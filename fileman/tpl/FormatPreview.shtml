@@ -1,0 +1,11 @@
+<main id="formatPreview" data-src="[#sourceUrl#]"
+      data-from="|От||From|*" data-to="|До||To|*" data-attachments="|Приложения||Attachments|*"
+      data-attachment="|Приложение||Attachment|*"
+      data-rtf-body="|Текстът на писмото е записан само в RTF. Можете да го прочетете в оригиналния MSG файл.||The message body is stored only as RTF. Open the original MSG file to read it.|*"
+      style="padding:1em;background:white;color:#222;overflow-wrap:anywhere">
+    <p class="loading" role="status">|Зареждане||Loading|*…</p>
+    <p class="error" role="alert" hidden>|Неуспешен преглед на файла.||Could not preview the file.|*</p>
+    <p class="empty" hidden>|Файлът няма вградено изображение за преглед.||The file has no embedded preview image.|*</p>
+    <p class="emptyPalette" hidden>|Палитрата няма цветове за преглед.||The palette has no colors to display.|*</p>
+    <section class="content"></section>
+</main>

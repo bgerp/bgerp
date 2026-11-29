@@ -15,6 +15,18 @@ class mejs_Stream extends core_Mvc
 {
     public function act_Play()
     {
+        $id = Request::get('objectId', 'int');
+        $slot = Request::get('source', 'int');
+        $source = self::getSource($id, $slot);
+        $data = $source && $source['dataId'] ? fileman_Data::fetch($source['dataId']) : null;
+        $path = $data ? fileman_Data::getGoodFilePath($data, false) : '';
+        self::sendFile($path, $source['mime'] ?? null);
+    }
+
+
+    /** Send a local file after the caller has checked access. */
+    public static function sendFile($path, $mime, $attachment = false)
+    {
         // Не допускаме HTML обвивката, компресирането или PHP буфера да променят диапазона.
         while (ob_get_level()) ob_end_clean();
         if (function_exists('apache_setenv')) apache_setenv('no-gzip', '1');
@@ -25,13 +37,7 @@ class mejs_Stream extends core_Mvc
             self::finish(405);
         }
 
-        $id = Request::get('objectId', 'int');
-        $slot = Request::get('source', 'int');
-        $source = self::getSource($id, $slot);
-        if (!$source) self::finish(403);
-
-        $data = $source['dataId'] ? fileman_Data::fetch($source['dataId']) : null;
-        $path = $data ? fileman_Data::getGoodFilePath($data, false) : '';
+        if (!$mime) self::finish(403);
         $input = $path !== '' && is_file($path) ? @fopen($path, 'rb') : false;
         if (!$input) self::finish(404);
 
@@ -58,7 +64,8 @@ class mejs_Stream extends core_Mvc
             header("Content-Range: bytes {$start}-{$end}/{$size}");
         }
         core_Session::pause();
-        header('Content-Type: ' . $source['mime']);
+        header('Content-Type: ' . $mime);
+        if ($attachment) header('Content-Disposition: attachment');
         self::setHeaders($length);
         if ($method === 'GET' && $length > 0) {
             $output = fopen('php://output', 'wb');

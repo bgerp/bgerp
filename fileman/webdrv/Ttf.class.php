@@ -13,6 +13,11 @@
  *
  * @since     v 0.1
  */
-class fileman_webdrv_Ttf extends fileman_webdrv_ImageT
+class fileman_webdrv_Ttf extends fileman_preview_Font
 {
+    public static function startProcessing($fRec)
+    {
+        // Keep generating the JPEG index for existing thumbnail consumers.
+        fileman_webdrv_ImageT::startProcessing($fRec);
+    }
 }

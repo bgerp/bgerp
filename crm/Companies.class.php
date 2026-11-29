@@ -2793,6 +2793,16 @@ class crm_Companies extends core_Master
     }
     
     
+    /** Change requests are visible only to staff with access to this company. */
+    protected static function on_AfterPrepareSingleToolbar($mvc, $data)
+    {
+        if (!crm_CompanyUpdates::available() || !crm_CompanyUpdates::haveRightFor('requests', (object) array('companyId' => $data->rec->id))) return;
+        if (crm_CompanyUpdates::fetchField(array('#companyId = [#1#]', $data->rec->id))) {
+            $data->toolbar->addBtn('Промени на данни', array('crm_CompanyUpdates', 'requests', 'companyId' => $data->rec->id), null, 'ef_icon=img/16/history.png,row=2');
+        }
+    }
+
+
     /**
      * Извличане на данните на фирмата според зададения източник
      * 

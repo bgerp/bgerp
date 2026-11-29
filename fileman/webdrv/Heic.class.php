@@ -39,7 +39,20 @@ class fileman_webdrv_Heic extends fileman_webdrv_ImageT
      */
     public static function startConvertingToJpg($fRec, $params)
     {
-        if ((!defined('TIFIG_PATH') || !TIFIG_PATH) && (!defined('LIBHEIF_PATH') || !LIBHEIF_PATH)) {
+        $libheif = defined('LIBHEIF_PATH') ? LIBHEIF_PATH : '';
+        if (!$libheif && TIFIG_PATH === 'tifig') {
+            // Current libheif uses heif-dec; older releases ship heif-convert.
+            foreach (array('heif-dec', 'heif-convert') as $program) {
+                $binary = PHP_OS_FAMILY === 'Windows' ? $program . '.exe' : $program;
+                foreach (explode(PATH_SEPARATOR, (string) getenv('PATH')) as $dir) {
+                    if ($dir !== '' && is_executable(trim($dir, '"') . DIRECTORY_SEPARATOR . $binary)) {
+                        $libheif = $program;
+                        break 2;
+                    }
+                }
+            }
+        }
+        if (!TIFIG_PATH && !$libheif) {
             fileman_webdrv_Heic::logAlert('Няма зададена стойност за "TIFIG_PATH" и "LIBHEIF_PATH"');
             
             core_Locks::release($params['lockId']);
@@ -56,7 +69,8 @@ class fileman_webdrv_Heic extends fileman_webdrv_ImageT
         $name = fileman_Files::getFileNameWithoutExt($fRec->fileHnd);
 
         // Задаваме пътя до изходния файла
-        $outFilePath = $Script->tempDir . $name . '-0.jpg';
+        // libheif adds its own page numbers only when the input contains multiple images.
+        $outFilePath = $Script->tempDir . $name . ($libheif ? '.jpg' : '-0.jpg');
 
         // Задаваме placeHolder' ите за входния и изходния файл
         $Script->setFile('INPUTF', $fRec->fileHnd);
@@ -64,8 +78,8 @@ class fileman_webdrv_Heic extends fileman_webdrv_ImageT
 
         $errFilePath = self::getErrLogFilePath($outFilePath);
 
-        if (defined('LIBHEIF_PATH') && LIBHEIF_PATH) {
-            $Script->setProgram('heif-convert', rtrim(LIBHEIF_PATH, '/'));
+        if ($libheif) {
+            $Script->setProgram('heif-convert', $libheif);
             $Script->setCheckProgramsArr('heif-convert');
 
             $Script->lineExec('heif-convert [#INPUTF#] [#OUTPUTF#]', array('errFilePath' => $errFilePath));
