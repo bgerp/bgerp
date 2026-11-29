@@ -4153,6 +4153,9 @@ en,Ролите са подменени при потребителите,Roles 
 en,Подмяна,Replace
 en,Подмяна на ролите,Replace the roles
 en,Очаква се текст,Text expected
+en,Очаква се списък с оператори,A list of operators is expected
+en,Невалидна стойност за оператор,Invalid operator value
+en,Няма оператор за лице с ID,No operator for person with ID
 en,Очаква се дата,Date expected
 en,Некоректна стойност,Invalid value
 en,Срок на годност,Shelf life
@@ -8897,6 +8900,7 @@ en,Конфликт на целево начало,Target start conflict
 en,Копирай текста,Copy text
 en,Копиране,Copying
 en,Копиране в,Copy to
+en,Копиране в клипборда,Copy to clipboard
 en,Копиране на файла,Copying the file
 en,Копирани детайли в клипборда,Details copied to clipboard
 en,Копия при печат,Copies when printing
@@ -16688,3 +16692,10 @@ en,"Копиране на сесия","Copy session"
 en,"Копира същия текст като експорта в клипборда - за поставяне направо пред ИИ асистент","Copies the same text as the export to the clipboard - for pasting straight into an AI assistant"
 en,"Сесията е копирана в клипборда","The session was copied to the clipboard"
 en,"Сесията не можа да бъде копирана","The session could not be copied"
+en,"Експорт с подсесиите (TXT)","Export with subsessions (TXT)"
+en,"Сваля сесията заедно с разговорите на всички подагенти","Downloads the session together with the conversations of all subagents"
+en,Задание за,Job for
+en,"Изчакване на отговор от Chrome","Waiting for a response from Chrome"
+en,Шаблонна операция,Template operation
+en,Нова операция в,New operation in
+en,Вече е създадена,Already created

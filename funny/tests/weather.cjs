@@ -662,4 +662,31 @@ check('icicle music needs two grown icicles on one visible bank and releases the
     pair.tap(1);assert.equal(ice.children[1].attrs['data-ringing'],'true');pair.release();assert(!ice.children[0].attrs['data-ringing']);
     e.setBlocks([]);e.tick(1200);assert(!pair.valid());pair.tap(0);assert(!ice.children[0].attrs['data-ringing']);
 });
+check('a real airborne autumn leaf can snag once and resume downwind from the antler',()=>{
+    for(const [bearing,sign] of [[90,-1],[270,1]]) {
+        const e=environment({icon:'wind',wind:20,windDirection:bearing,date:'2026-10-12T12:00:00',standalone:false});
+        const weather=e.window.funnyWeather;weather.trigger('manual');let piece,leaf;
+        for(let elapsed=0;elapsed<50000&&!leaf;elapsed+=100){
+            e.tick(100);piece=e.layer().children.find(n=>n.children[0]?.className==='funny-weather-leaf'&&!n.className.includes('funny-weather-resting'));
+            if(!piece)continue;
+            piece.children[0].rect={left:315,top:210,right:329,bottom:220,width:14,height:10};
+            assert.equal(weather.flyingLeafNear(60,80,20),null);leaf=weather.flyingLeafNear(322,215,20);
+        }
+        assert(leaf&&leaf.valid());assert.equal(weather.flyingLeafNear(322,215,20),null);
+        assert(leaf.move(330,218));leaf.release();assert(!leaf.valid());assert(!leaf.move(90,80));
+        assert.equal(piece.style.left,'324px');assert.equal(piece.style.top,'210px');
+        assert.equal(Math.sign(parseFloat(piece.style['--travel'])),sign);assert(piece.className.includes('funny-weather-kicked'));
+        e.tick(2500);assert(!e.layer().children.includes(piece));
+    }
+});
+
+check('winter boots: a dry bank becomes unavailable when snow accumulates on its edge',()=>{
+    const e=environment({icon:'snow',temperature:-4,standalone:false}),w=e.window.funnyWeather;
+    w.trigger('manual');
+    const dry=w.surfaceNear(100,100,'dry',45);assert(dry && dry.valid());
+    assert.equal(w.surfaceNear(100,100,'snow',45),null);
+    e.tick(30000);assert(!dry.valid());assert.equal(w.surfaceNear(100,100,'dry',45),null);
+    const snow=w.surfaceNear(100,100,'snow',45);assert(snow && snow.valid());
+    e.document.emit('pointermove',{clientX:50,clientY:50});assert(!snow.valid());
+});
 console.log(checks+' weather behavior checks passed');

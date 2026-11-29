@@ -122,7 +122,7 @@
 }
 
 .deal-documents .deal-documents-running-repeated {
-    opacity: 0.12;
+    opacity: 0.18;
 }
 
 /* Височината съвпада с редовете на известията в останалите колони. */
@@ -149,7 +149,7 @@
     position: absolute;
     inset: 0;
     background: linear-gradient(225deg, #888 50%, transparent 50%) top right / 6px 6px no-repeat;
-    cursor: help;
+    cursor: auto;
 }
 
 .deal-documents tr.deal-documents-unposted td,

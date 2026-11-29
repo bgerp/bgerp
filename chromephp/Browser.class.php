@@ -21,7 +21,7 @@ defIfNot('CHROMEPHP_TEMP_DIR', EF_TEMP_PATH . '/chromephp');
  *
  * @title    Chrome PHP конвертиране
  */
-class chromephp_Browser
+class chromephp_Browser extends core_BaseClass
 {
 
     /**
@@ -46,8 +46,13 @@ class chromephp_Browser
     {
         expect($this->isEnabled());
 
-        // Зареждаме опаковката
-        $wrapperTpl = cls::get('page_Print');
+        // Без window.print() от обвивката - Chrome отказва PDF, докато страницата се печата
+        Mode::push('runPrinting', false);
+        try {
+            $wrapperTpl = cls::get('page_Print');
+        } finally {
+            Mode::pop('runPrinting');
+        }
 
         // Обхождаме масива с JS файловете
         foreach ((array) ($jsArr['JS'] ?? array()) as $js) {
@@ -74,25 +79,7 @@ class chromephp_Browser
         // Трети параметър трябва да е TRUE, за да се вземе и CSS
         $html = $wrapperTpl->getContent(null, 'CONTENT', true);
 
-        $browserFactory = new BrowserFactory(self::getBinPath() ?: null);
-        $browserFactory->addOptions([
-            'ignoreCertificateErrors' => true,
-            'enableImages' => true,
-            // Под натоварване новият таб отговаря по-бавно от стандартните 5 секунди
-            'sendSyncDefaultTimeout' => 30000,
-            // Разрешава WebSocket връзката на chrome-php към Chrome DevTools.
-            // По-новите версии на Chrome иначе могат да върнат 403 при handshake-а.
-            'customFlags' => ['--remote-allow-origins=*'],
-        ]);
-
-        try {
-            $browser = $browserFactory->createBrowser();
-        } catch (\RuntimeException $e) {
-            // Chrome sandbox-а изисква user namespaces, които често са забранени за www-data
-            $browserFactory->addOptions(['noSandbox' => true]);
-            $browser = $browserFactory->createBrowser();
-        }
-
+        $browser = self::startBrowser(self::getResponseTimeout());
         try {
             $pdf = $this->renderPdf($browser, $html);
 
@@ -103,10 +90,92 @@ class chromephp_Browser
     }
 
 
+    /** Използва същия браузър и резервен режим при експорт и при ръчната проба. */
+    private static function startBrowser($timeout, $startupTimeout = 30, &$seconds = null)
+    {
+        $browserFactory = new BrowserFactory(self::getBinPath() ?: null);
+        $browserFactory->addOptions([
+            'ignoreCertificateErrors' => true,
+            'enableImages' => true,
+            // Под натоварване новият таб и печатът отговарят по-бавно от стандартните 5 секунди
+            'sendSyncDefaultTimeout' => $timeout,
+            'startupTimeout' => $startupTimeout,
+            // Разрешава WebSocket връзката на chrome-php към Chrome DevTools.
+            // По-новите версии на Chrome иначе могат да върнат 403 при handshake-а.
+            // Без JIT: услугата на Apache в Ubuntu 26.04 е с MemoryDenyWriteExecute и табът иначе не отговаря
+            'customFlags' => ['--remote-allow-origins=*', '--js-flags=--jitless'],
+        ]);
+
+        return self::measureStep('createBrowser', $timeout, function () use ($browserFactory) {
+            try {
+                return $browserFactory->createBrowser();
+            } catch (\RuntimeException $e) {
+                // Chrome sandbox-а изисква user namespaces, които често са забранени за www-data
+                $browserFactory->addOptions(['noSandbox' => true]);
+
+                return $browserFactory->createBrowser();
+            }
+        }, $seconds);
+    }
+
+
+    /** Снимка на готов HTML елемент в екранен режим. Селекторът е на извикващия драйвер. */
+    public function capturePng($html, $selector, $path)
+    {
+        $browser = self::startBrowser(self::getResponseTimeout());
+        try {
+            $page = $browser->createPage();
+            $page->setViewport(720, 720)->await();
+            $page->setHtml($html, max(1, (int) chromephp_Setup::get('LOAD_TIMEOUT')) * 1000);
+            $node = $page->dom()->querySelector($selector);
+            $clip = $node ? $node->getClip() : null;
+            if (!$clip || !$clip->getWidth() || !$clip->getHeight()) {
+                throw new UnexpectedValueException('The rendered element is missing or has no visible area.');
+            }
+            $page->screenshot(array('format' => 'png', 'clip' => $clip))->saveToFile($path);
+        } finally {
+            $browser->close();
+        }
+    }
+
+
+    /** Времето е достъпно и за администратор без включен debug режим. */
+    private static function measureStep($name, $responseTimeout, $operation, &$seconds = null)
+    {
+        $timer = 'CHROMEPHP_' . $name;
+        core_Debug::startTimer($timer);
+        $start = hrtime(true);
+        try {
+            return $operation();
+        } catch (core_exception_Redirect $e) {
+            throw $e;
+        } catch (Throwable $e) {
+            $errorClass = get_class($e);
+            throw $e;
+        } finally {
+            $seconds = round((hrtime(true) - $start) / 1e9, 2);
+            core_Debug::stopTimer($timer);
+            if (isset($errorClass)) {
+                log_System::add(__CLASS__, sprintf('%s: %.2f s, responseTimeout=%d ms, %s, %s',
+                    $name, $seconds, $responseTimeout, chromephp_Setup::getRuntimeInfo(), $errorClass), null, 'warning');
+            }
+        }
+    }
+
+
+    /** Милисекунди за изчакване на отговор от Chrome. */
+    protected static function getResponseTimeout()
+    {
+        return max(5, (int) chromephp_Setup::get('RESPONSE_TIMEOUT')) * 1000;
+    }
+
+
     /** Генерира PDF със съществуващите правила за A4 и широки справки. */
     protected function renderPdf($browser, $html)
     {
-        $page = $browser->createPage();
+        // Подава се изрично, защото не всички версии на chrome-php ползват общата настройка
+        $timeout = self::getResponseTimeout();
+        $page = self::measureStep('createPage', $timeout, array($browser, 'createPage'));
 
         // A4 размери и използваема ширина при зададените по-долу PDF полета
         $paperWidth = 8.27;
@@ -117,10 +186,10 @@ class chromephp_Browser
         $portraitHeight = (int) round(($paperHeight - 2 * $verticalMargin) * 96);
         $landscapeWidth = (int) round(($paperHeight - 2 * $horizontalMargin) * 96);
         $landscapeHeight = (int) round(($paperWidth - 2 * $verticalMargin) * 96);
-        $page->setViewport($portraitWidth, $portraitHeight)->await();
+        $page->setViewport($portraitWidth, $portraitHeight)->await($timeout);
         $page->getSession()->sendMessage(
             new Message('Emulation.setEmulatedMedia', array('media' => 'print'))
-        )->waitForResponse();
+        )->waitForResponse($timeout);
 
         // Съдържанието е заредено, а таймаутът е от бавен ресурс (картинка, скрипт) - печата се каквото е заредено
         try {
@@ -142,7 +211,7 @@ class chromephp_Browser
 
                 return maxColumns;
             })()"
-        )->getReturnValue();
+        )->getReturnValue($timeout);
         $useWideReportLayout = $reportColumnCount > 6;
 
         if ($useWideReportLayout) {
@@ -176,14 +245,14 @@ class chromephp_Browser
                     table.style.setProperty(\"table-layout\", \"auto\", \"important\");
                     table.style.setProperty(\"margin-left\", \"0\", \"important\");
                 });"
-            )->waitForResponse();
+            )->waitForResponse($timeout);
         } else {
             // Стандартни A4 полета и оригинална ширина за малките справки
             $horizontalMargin = 0.4;
             $verticalMargin = 0.4;
             $portraitWidth = (int) round(($paperWidth - 2 * $horizontalMargin) * 96);
             $portraitHeight = (int) round(($paperHeight - 2 * $verticalMargin) * 96);
-            $page->setViewport($portraitWidth, $portraitHeight)->await();
+            $page->setViewport($portraitWidth, $portraitHeight)->await($timeout);
         }
 
         $optArr = array();
@@ -209,7 +278,7 @@ class chromephp_Browser
 
                 return maxWidth;
             })()";
-            $reportTableWidth = (float) $page->evaluate($reportTableWidthScript)->getReturnValue();
+            $reportTableWidth = (float) $page->evaluate($reportTableWidthScript)->getReturnValue($timeout);
 
             if ($reportTableWidth > $portraitWidth) {
                 $portraitScale = $portraitWidth / $reportTableWidth;
@@ -218,8 +287,8 @@ class chromephp_Browser
                     $optArr["scale"] = round(0.98 * $portraitScale, 3);
                 } else {
                     $optArr["landscape"] = true;
-                    $page->setViewport($landscapeWidth, $landscapeHeight)->await();
-                    $reportTableWidth = (float) $page->evaluate($reportTableWidthScript)->getReturnValue();
+                    $page->setViewport($landscapeWidth, $landscapeHeight)->await($timeout);
+                    $reportTableWidth = (float) $page->evaluate($reportTableWidthScript)->getReturnValue($timeout);
                     $landscapeScale = min(1, 0.99 * $landscapeWidth / $reportTableWidth);
                     $optArr["scale"] = round(max(0.1, $landscapeScale), 3);
                 }
@@ -235,7 +304,7 @@ class chromephp_Browser
                 const height = Math.max(body.scrollHeight, body.getBoundingClientRect().bottom);
                 return Math.min(1, 0.97 * {$portraitWidth} / width, 0.97 * {$portraitHeight} / height);
             })()"
-        )->getReturnValue();
+        )->getReturnValue($timeout);
         if ($cmrScale > 0 && $cmrScale < 1) {
             $optArr['scale'] = max(0.1, floor($cmrScale * 1000) / 1000);
         }
@@ -247,7 +316,7 @@ class chromephp_Browser
         }
         core_Debug::startTimer('CHROMEPHP_CONVERT_TO_PDF');
         try {
-            return base64_decode($page->pdf($optArr)->getBase64());
+            return base64_decode($page->pdf($optArr)->getBase64($timeout));
         } finally {
             core_Debug::stopTimer('CHROMEPHP_CONVERT_TO_PDF');
         }
@@ -278,6 +347,49 @@ class chromephp_Browser
     }
 
 
+    /** Проверява празен таб със записаните настройки в средата на уеб потребителя. */
+    public function act_CheckBrowser()
+    {
+        requireRole('admin');
+        expect(Request::isConfirmed());
+
+        $result = array('time' => dt::now(), 'runtime' => chromephp_Setup::getRuntimeInfo());
+        $step = 'chrome-php';
+        try {
+            if (!$this->isEnabled()) {
+                throw new RuntimeException('Липсва избраната библиотека или изпълнимият файл на Chrome.');
+            }
+            // Кратка проба независимо от по-дългия лимит за печат на истински документ.
+            $timeout = 5000;
+            $step = 'createBrowser';
+            $browser = self::startBrowser($timeout, 5, $result['startup']);
+            $step = 'Browser.getVersion';
+            $version = $browser->getConnection()->sendMessageSync(new Message($step), $timeout);
+            $result['product'] = $version['result']['product'] ?? '';
+            $step = 'createPage';
+            self::measureStep($step, $timeout, array($browser, 'createPage'), $result['page']);
+        } catch (core_exception_Redirect $e) {
+            throw $e;
+        } catch (Throwable $e) {
+            $result['error'] = $step . ': ' . mb_substr($e->getMessage(), 0, 500);
+        } finally {
+            if (isset($browser)) {
+                try {
+                    $browser->close();
+                } catch (core_exception_Redirect $e) {
+                    throw $e;
+                } catch (Throwable $e) {
+                    $result['error'] = trim(($result['error'] ?? '') . ' close: ' . mb_substr($e->getMessage(), 0, 500));
+                }
+            }
+        }
+
+        Mode::setPermanent('chromephpLastProbe', $result);
+
+        return new Redirect(array('core_Packs', 'config', 'pack' => 'chromephp'));
+    }
+
+
     /**
      * Връща пътя до работещ изпълним файл на Chrome или FALSE, ако няма такъв
      *
@@ -296,20 +408,32 @@ class chromephp_Browser
 
         // Зададеният в конфигурацията бинарник
         $confPath = trim((string) chromephp_Setup::get('BIN_PATH'));
-        if (strlen($confPath) && is_executable($confPath)) {
+        if (is_file($confPath) && is_executable($confPath)) {
 
             return $binPath = $confPath;
         }
 
-        // Системно инсталиран Chrome/Chromium
-        foreach (array('chrome', 'google-chrome', 'google-chrome-stable', 'chromium', 'chromium-browser') as $bin) {
-            $found = trim((string) shell_exec("command -v {$bin} 2>/dev/null"));
-            if (strlen($found)) {
+        $paths = self::getSystemBinPaths();
 
-                return $binPath = $found;
+        return $binPath = reset($paths);
+    }
+
+
+    /** Открива изпълнимите файлове в PATH без стартиране на процеси. */
+    public static function getSystemBinPaths()
+    {
+        $paths = array();
+        $directories = explode(PATH_SEPARATOR, (string) getenv('PATH'));
+        foreach (array('chrome', 'google-chrome', 'google-chrome-stable', 'chromium', 'chromium-browser') as $bin) {
+            foreach ($directories as $directory) {
+                $path = $directory . '/' . $bin;
+                if ($directory !== '' && is_file($path) && is_executable($path)) {
+                    $paths[$path] = $path;
+                    break;
+                }
             }
         }
 
-        return $binPath;
+        return $paths;
     }
 }
