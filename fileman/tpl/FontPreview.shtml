@@ -1,15 +1,24 @@
-<div style="padding: 1em; background: white; color: #222;">
+<style>
+    .font-sheet {box-sizing:border-box; max-width:58rem; margin:auto; padding:clamp(14px,4vw,38px); background:white; color:#242323}
+    .font-sheet label {display:block; margin-bottom:5px}
+    .font-sheet [hidden] {display:none}
+    .font-sheet select, .font-sheet input {box-sizing:border-box; max-width:100%; margin-bottom:14px}
+    .font-sheet input {width:100%; padding:.45em .65em; font:inherit}
+    .font-sheet svg {display:block; max-width:100%; height:auto; overflow:visible}
+    #fontHeadline {padding:8px 0 18px}
+    #fontGlyphs {border-top:1px solid #ddd; padding-top:15px}
+    #fontGlyphs svg + svg {margin-top:6px}
+</style>
+<main class="font-sheet">
     <p id="fontPreviewLoading" role="status">|Зареждане на шрифта||Loading font|*…</p>
     <p id="fontPreviewError" role="status" hidden>|Браузърът не успя да зареди този шрифт.||The browser could not load this font.|*</p>
     <label hidden>|Шрифт от колекцията||Font in collection|* <select id="fontFace"></select></label>
-    <div id="fontPreview" data-url="[#fontUrl#]" data-collection="[#isCollection#]" hidden>
+    <div id="fontPreview" data-url="[#fontUrl#]" data-sample-url="[#sampleUrl#]" data-collection="[#isCollection#]" hidden>
         <label for="fontSample">|Пробен текст||Sample text|*</label>
-        <input id="fontSample" type="text" value="Аа Бб Вв · Aa Bb Cc" spellcheck="false"
-               style="display: block; box-sizing: border-box; width: 100%; margin: .25em 0 .6em; font: 36px/1.4 FilemanSpecimen;">
-        <div style="font: 26px/1.5 FilemanSpecimen; overflow-wrap: anywhere;">
-            <p lang="bg">АБВГДЕЖЗИЙКЛМНОПРСТУФХЦЧШЩЪЬЮЯ<br>абвгдежзийклмнопрстуфхцчшщъьюя</p>
-            <p lang="en">ABCDEFGHIJKLMNOPQRSTUVWXYZ<br>abcdefghijklmnopqrstuvwxyz</p>
-            <p>0123456789 · № € $ % &amp; @ ! ?</p>
-        </div>
+        <input id="fontSample" type="text" maxlength="240" spellcheck="false" dir="auto">
+        <div id="fontHeadline"></div>
+        <p id="fontMissing" role="status" hidden>|Шрифтът не съдържа част от въведените знаци.||Some characters in your text are missing from this font.|*</p>
+        <div id="fontGlyphs"></div>
+        <p id="fontNoSample" hidden>|Не е намерен автоматичен образец. Можете да въведете пробен текст.||No automatic sample is available. You can enter your own text.|*</p>
     </div>
-</div>
+</main>
