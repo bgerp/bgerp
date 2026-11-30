@@ -2615,11 +2615,11 @@ class crm_Companies extends core_Master
 
         // Проверка дали има дублиращи се записи
         $query = $mvc->getQuery();
-        if ($name = trim((string) $rec->name)) {
+        if ($name = trim((string) ($rec->name ?? ''))) {
             $query->where(array("#name = '[#1#]'", $name));
         }
         
-        if ($vatId = trim($rec->vatId)) {
+        if ($vatId = trim((string) ($rec->vatId ?? ''))) {
             $query->orWhere(array("#vatId = '[#1#]'", $vatId));
         }
         
@@ -2670,7 +2670,7 @@ class crm_Companies extends core_Master
                 return false;
             }
 
-            if ($rec->groupListInput) {
+            if (!empty($rec->groupListInput)) {
                 if (!empty($groupIdArr)) {
                     $rec->groupListInput = type_Keylist::merge($rec->groupListInput, type_Keylist::fromArray($groupIdArr));
                 }
