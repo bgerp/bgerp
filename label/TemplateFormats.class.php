@@ -67,7 +67,7 @@ class label_TemplateFormats extends core_Detail
     /**
      * Данни за тип
      */
-    protected static $typeEnumOpt = 'caption=Надпис,text=Текст,counter=Брояч,image=Картинка,html=HTML,barcode=Баркод';
+    protected static $typeEnumOpt = 'caption=Надпис,text=Текст,counter=Брояч,image=Картинка,html=HTML,barcode=Баркод,retail=GS1 за каса';
     
     
     /**
@@ -241,6 +241,8 @@ class label_TemplateFormats extends core_Detail
                     'id=btnAddBarcode',
                 'ef_icon = img/16/barcode-icon.png, title=Създаване на нов баркод'
             );
+            $barcodeUrl['type'] = 'retail';
+            $data->toolbar->addBtn('GS1 за каса', $barcodeUrl, 'id=btnAddRetail', 'ef_icon=img/16/barcode-icon.png,title=Продуктов EAN или UPC за каса');
         }
     }
     
@@ -314,7 +316,7 @@ class label_TemplateFormats extends core_Detail
                 foreach ($labelDataArr as $lName => $v) {
                     $unset = false;
                     if (($v->type ?? null) == 'text') {
-                        if ($type != 'caption' && $type != 'barcode') {
+                        if (!in_array($type, array('caption', 'barcode', 'retail'), true)) {
                             $unset = true;
                         }
                     }
@@ -361,7 +363,7 @@ class label_TemplateFormats extends core_Detail
             
             // Добавяме стойността по подразбиране
             if ($placeName && ($v = ($labelDataArr[$placeName] ?? null))) {
-                if (!empty($v->len)) {
+                if (!empty($v->len) && $type != 'retail') {
                     if ($type == 'caption') {
                         if ($data->form->cmd == 'refresh') {
                             Request::push(array('MaxLength' => $v->len));
@@ -469,6 +471,10 @@ class label_TemplateFormats extends core_Detail
         
         // В зависимост от типа
         switch ($type) {
+            case 'retail':
+                $form->FNC('Scale', 'int(min=80,max=200)', 'caption=Мащаб,input=input,unit=%,mandatory');
+                $form->setDefault('Scale', 100);
+            break;
             // Ако е плейсхолдер
             case 'caption':
                 
@@ -646,6 +652,8 @@ class label_TemplateFormats extends core_Detail
                 }
                 
                 $form->FNC($placeHolderField, $type, "caption={$caption}, input=input, silent");
+            } elseif ($rec->type == 'retail') {
+                $form->FNC($placeHolderField, 'varchar(13,valid=barcode_Retail::validateGtin)', "caption={$caption},input=input,mandatory,silent");
             } elseif ($rec->type == 'barcode') {
                 $bType = 'text(rows=2)';
                 $barcodeType = $rec->formatParams['BarcodeType'] ?? null;
@@ -759,6 +767,18 @@ class label_TemplateFormats extends core_Detail
                     } catch (core_exception_Expect $e) {
                         $verbalValArr[$valStr] = "<span style='color: #c00;'>" . tr('Грешка при показване на файл') . ': ' . $val . '</span>';
                     }
+                }
+            }
+        } elseif ($type == 'retail') {
+            $scale = (int) ($formatParams['Scale'] ?? 100);
+            $gtin = (string) ($val ?? '');
+            $valStr = "retail|{$scale}|{$gtin}";
+            if (!isset($verbalValArr[$valStr])) {
+                $symbol = barcode_Retail::render($gtin, array('scale' => $scale / 100));
+                if (isset($symbol['svg'])) {
+                    $verbalValArr[$valStr] = '<img alt="' . $gtin . '" src="data:image/svg+xml;base64,' . base64_encode($symbol['svg']) . '">';
+                } else {
+                    $verbalValArr[$valStr] = "<span class='red'>" . tr('Невалиден GTIN или мащаб за касов етикет') . '</span>';
                 }
             }
         } elseif (($type == 'counter') || ($type == 'barcode')) {
