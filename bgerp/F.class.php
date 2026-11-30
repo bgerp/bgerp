@@ -18,7 +18,7 @@ class bgerp_F extends core_Manager
     /**
      * Заглавие
      */
-    public $title = 'Лог на файлове';
+    public $title = 'Издадени линкове към файлове';
     
     
     /**
@@ -37,6 +37,18 @@ class bgerp_F extends core_Manager
     
     
     public $canEdit = 'no_one';
+    public $canRevoke = 'user';
+
+    public static function on_AfterGetRequiredRoles($mvc, &$roles, $action, $rec = null, $userId = null)
+    {
+        if ($action == 'revoke' && $rec) {
+            $file = fileman_Files::fetchByFh($rec->fileHnd);
+            if (!self::isActiveLink($rec) || !$file || !fileman_Files::haveRightFor('single', $file, $userId)
+                || ($rec->createdBy != $userId && !haveRole('admin', $userId))) {
+                $roles = 'no_one';
+            }
+        }
+    }
     
     
     public function description()
@@ -44,8 +56,21 @@ class bgerp_F extends core_Manager
         cls::get('fileman_Files');
         
         $this->FLD('fileHnd', 'varchar(' . strlen(fileman_Setup::get('HANDLER_PTR')) . ')', 'notNull, caption=Манипулатор, input=none');
-        $this->FLD('key', 'varchar(8)', 'notNull, caption=Ключ, input=none');
+        $this->FLD('key', 'varchar(64)', 'notNull, caption=Ключ, input=none,column=none');
         $this->FLD('validity', 'time(suggestions=1 ден|1 седмица|1 месец|1 година)', 'notNull, caption=Валидност, mandatory');
+        // Imported viewing links may have a lifetime longer than a signed 32-bit interval.
+        $this->getFieldType('validity')->dbFieldType = 'bigint';
+        $this->FLD('linkType', 'enum(download=Сваляне,view=Разглеждане)', 'caption=Предназначение,input=none,value=download');
+        $this->FLD('displayName', 'varchar(128)', 'caption=Име за клиента,input=none');
+        $this->FLD('viewer', 'varchar(64)', 'input=none,column=none');
+        $this->FLD('viewData', 'blob(serialize)', 'input=none,column=none');
+        $this->FLD('dataId', 'key(mvc=fileman_Data)', 'input=none,column=none');
+        $this->FLD('origin', 'varchar(96)', 'input=none,column=none');
+        $this->FLD('revokedOn', 'datetime', 'caption=Оттеглен на,input=none');
+        $this->setDbIndex('fileHnd,id');
+        $this->setDbIndex('key');
+        $this->setDbIndex('dataId,viewer');
+        $this->setDbUnique('origin');
     }
     
     
@@ -286,7 +311,82 @@ class bgerp_F extends core_Manager
      */
     public static function getShortLink($key, $name)
     {
-        return toUrl(array('F', 'G', $key, 'n' => $name), 'absolute', true, array('n'));
+        $url = toUrl(array('F', 'G', $key, 'n' => $name), 'absolute', true, array('n'));
+        return preg_replace('~^(https?://)[^/]*@~i', '$1', $url);
+    }
+
+    /** Store a viewer's immutable resource and, during migration, preserve its original issuance. */
+    public static function recordView($file, $viewer, $viewData, $ttl, $name, $legacy = null)
+    {
+        $rec = (object) array('fileHnd' => $file->fileHnd, 'linkType' => 'view', 'viewer' => $viewer,
+            'viewData' => $viewData, 'dataId' => $file->dataId, 'displayName' => mb_substr(trim(strip_tags($name)), 0, 128) ?: 'Preview',
+            'key' => bin2hex(random_bytes(16)), 'validity' => (int) $ttl);
+        if ($legacy) {
+            $rec->origin = $legacy->origin;
+            $rec->createdOn = $legacy->createdOn;
+            $rec->createdBy = $legacy->createdBy;
+            $rec->key = $legacy->digest;
+            self::save($rec, null, 'IGNORE');
+            return self::fetch(array("#origin = '[#1#]'", $rec->origin), '*', false);
+        }
+        expect($rec->validity > 0 && self::save($rec));
+        return $rec;
+    }
+
+    private static function viewToken($rec)
+    {
+        return $rec->id . '-' . substr(hash_hmac('sha256', 'file-view|' . $rec->id . '|' . $rec->key, EF_SALT), 0, 32);
+    }
+
+    public static function viewUrl($rec)
+    {
+        $slug = trim(preg_replace('/[^a-z0-9_.-]+/i', '-', str::utf2ascii($rec->displayName)), '.-') ?: 'Preview';
+        $url = toUrl(array('F', self::viewToken($rec), $slug), 'absolute-base', false);
+        return preg_replace('~^(https?://)[^/]*@~i', '$1', $url);
+    }
+
+    public function action_($act)
+    {
+        if (!preg_match('/^([1-9][0-9]*)-[a-f0-9]{32}$/D', $act, $m)) {
+            return parent::action_($act);
+        }
+        $rec = self::fetch((int) $m[1]);
+        expect404($rec && $rec->linkType == 'view' && hash_equals(self::viewToken($rec), $act));
+        return self::openView($rec);
+    }
+
+    public static function expiresOn($rec)
+    {
+        if ($rec->linkType == 'view') {
+            return dt::timestamp2Mysql(strtotime($rec->createdOn) + $rec->validity);
+        }
+        return dt::addSecs($rec->validity, $rec->createdOn);
+    }
+
+    public static function isActiveLink($rec)
+    {
+        return $rec && empty($rec->revokedOn) && self::expiresOn($rec) > dt::now();
+    }
+
+    /** Viewer actions must recheck the grant before serving each protected resource. */
+    public static function getGrantedView($id, $viewer)
+    {
+        $grant = core_Session::get('fileViewGrant' . $id);
+        $rec = $grant && $id > 0 ? self::fetch($id) : null;
+        return self::isActiveLink($rec) && $rec->linkType == 'view' && $rec->viewer === $viewer
+            && hash_equals(self::viewToken($rec), $grant) ? $rec : null;
+    }
+
+    public static function openView($rec)
+    {
+        expect404(self::isActiveLink($rec) && $rec->linkType == 'view');
+        $viewer = $rec->viewer;
+        $pack = explode('_', $viewer)[0];
+        expect404(core_Packs::isInstalled($pack) && cls::load($viewer, true) && method_exists($viewer, 'openPublishedView'));
+        core_Session::set('fileViewGrant' . $rec->id, self::viewToken($rec));
+        header('Cache-Control: private, no-store');
+        header('Referrer-Policy: no-referrer');
+        return $viewer::openPublishedView($rec);
     }
     
     
@@ -302,9 +402,11 @@ class bgerp_F extends core_Manager
     {
         $query = self::getQuery();
         $query->where(array("#fileHnd = '[#1#]'", $fileHnd));
+        $query->where("#linkType = 'download' AND #revokedOn IS NULL");
 
 //         $query->where(array("#createdBy = '[#1#]'", core_Users::getCurrent()));
         $query->XPR('expireOn', 'datetime', 'DATE_ADD(#createdOn, INTERVAL #validity SECOND)');
+        $query->where(array("#expireOn > '[#1#]'", dt::now()));
         
         $query->limit(1);
         
@@ -340,7 +442,19 @@ class bgerp_F extends core_Manager
         
         $form = $this->getForm();
         
-        $form->title = 'Генериране на линк за сваляне';
+        $form->title = 'Линк към файл|* ' . core_Type::escape($fRec->name);
+        $viewer = null;
+        // A file plugin can supply a provider with issueFileView(file, ttl, name) and openPublishedView(link).
+        cls::get('fileman_Files')->invoke('GetPublicLinkViewer', array(&$viewer, $fRec));
+        if ($viewer) {
+            $form->FNC('purpose', 'enum(download=Сваляне,view=Разглеждане)', 'caption=Предназначение,input,mandatory,radio,silent,removeAndRefreshForm=displayName,before=validity');
+            $form->setDefault('purpose', 'download');
+            $form->input('purpose', 'silent');
+            if ($form->rec->purpose == 'view') {
+                $form->setField('displayName', 'input');
+                $form->setDefault('displayName', $fRec->name);
+            }
+        }
         
         $form->setDefault('validity', 86400 * 7);
         
@@ -360,27 +474,43 @@ class bgerp_F extends core_Manager
         }
         
         if ($form->isSubmitted()) {
-            $rec = $form->rec;
-            $rec->key = str::getRand('********');
-            $rec->fileHnd = $fh;
-            
-            fileman_Files::logWrite('Генериране на линк за сваляне', $fRec->id);
-            
-            self::save($rec);
-            
-            self::logWrite('Генериран линк', $rec->id);
-            
-            $form->info .= '<b>' . tr('Линк|*: ') . "</b><span onmouseUp='selectInnerText(this);'>" . self::getShortLink($rec->key, $fRec->name) . '</span>';
-            
+            $ttl = $form->rec->validity;
+            if ($ttl <= 0) {
+                $form->setError('validity', 'Въведете положителен срок');
+            } elseif (!$viewer && Request::get('purpose') === 'view') {
+                $form->setError('validity', 'Разглеждането вече не е достъпно за този файл');
+            } elseif ($viewer && $form->rec->purpose == 'view') {
+                $result = $viewer::issueFileView($fRec, $ttl, $form->rec->displayName ?? null);
+                if (empty($result['url'])) {
+                    $form->setError('purpose', $result['error'] ?? 'Изгледът е недостъпен');
+                } else {
+                    $url = $result['url'];
+                }
+            } else {
+                $rec = (object) array('key' => bin2hex(random_bytes(16)), 'fileHnd' => $fh,
+                    'linkType' => 'download', 'validity' => $ttl, 'displayName' => $fRec->name);
+                expect(self::save($rec));
+                fileman_Files::logWrite('Генериране на линк за сваляне', $fRec->id);
+                self::logWrite('Генериран линк', $rec->id);
+                $url = self::getShortLink($rec->key, $fRec->name);
+            }
+        }
+        if (isset($url)) {
+            $form->info .= ht::createElement('input', array('type' => 'text', 'value' => $url,
+                'readonly' => 'readonly', 'onclick' => 'this.select()', 'style' => 'width:100%'));
             $form->setField('validity', 'input=none');
-            
+            $form->setField('displayName', 'input=none');
+            if ($viewer) {
+                $form->setField('purpose', 'input=none');
+            }
             $form->toolbar->addBtn('Затваряне', $retUrl, 'ef_icon = img/16/close-red.png, title=' . tr('Връщане към файла') . ', class=fright');
             
-            $form->title = 'Линк за сваляне активен|* ' . $this->getVerbal($rec, 'validity');
+            $form->title = (($form->rec->purpose ?? '') == 'view' ? 'Линк за разглеждане' : 'Линк за сваляне')
+                . '|* · ' . $form->getFieldType('validity')->toVerbal($ttl);
             
             fileman::updateLastUse($fRec);
         } else {
-            $form->toolbar->addSbBtn('Генериране', 'save', 'ef_icon = img/16/world_link.png, title = ' . tr('Генериране на линк за сваляне'));
+            $form->toolbar->addSbBtn('Създаване', 'save', 'ef_icon = img/16/world_link.png, title = ' . tr('Създаване на линк към файла'));
             $form->toolbar->addBtn('Отказ', $retUrl, 'ef_icon = img/16/close-red.png, title= ' . tr('Прекратяване на действията'));
         }
         
@@ -402,9 +532,9 @@ class bgerp_F extends core_Manager
         
         expect($key);
         
-        $rec = self::fetch(array("#key = '[#1#]'", $key));
+        $rec = self::fetch(array("#key = '[#1#]' AND #linkType = 'download'", $key));
         
-        if (!$rec || (dt::addSecs($rec->validity, $rec->createdOn) < dt::now())) {
+        if (!self::isActiveLink($rec)) {
             
             return new Redirect(array('Index'), '|Изтекла или липсваща връзка', 'error');
         }
@@ -421,13 +551,74 @@ class bgerp_F extends core_Manager
      */
     public function cron_removeOldDownloadLinks()
     {
-        // Текущото време
-        $now = dt::verbal2mysql();
-        
-        // Изтриваме всички изтекли записи
-        $delCnt = self::delete("DATE_ADD(#createdOn, INTERVAL #validity SECOND) < '{$now}'");
-        
-        return $delCnt;
+        // Older installations may still have this job scheduled before setup.
+        return 0;
+    }
+
+    public function act_Revoke()
+    {
+        expect($rec = self::fetch(Request::get('id', 'int')));
+        $this->requireRightFor('revoke', $rec);
+        $ret = array('fileman_Files', 'single', $rec->fileHnd, 'currentTab' => 'info');
+        $form = cls::get('core_Form');
+        $form->title = 'Оттегляне на линк|* · ' . core_Type::escape($rec->displayName ?: $rec->fileHnd);
+        $form->info = tr('След оттегляне клиентът няма да може да отвори този линк.');
+        $form->input();
+        if ($form->isSubmitted()) {
+            $rec->revokedOn = dt::now();
+            self::save($rec, 'revokedOn');
+            self::logWrite('Оттегляне на линк', $rec->id);
+            return new Redirect($ret);
+        }
+        $form->toolbar->addSbBtn('Оттегляне', 'save');
+        $form->toolbar->addBtn('Отказ', $ret);
+        return cls::get('fileman_Files')->renderWrapping($form->renderHtml());
+    }
+
+    public static function renderFileHistory($file)
+    {
+        if (!$file || !haveRole('user') || !fileman_Files::haveRightFor('single', $file)) {
+            return '';
+        }
+        $query = self::getQuery();
+        $query->where(array("#fileHnd = '[#1#]'", $file->fileHnd));
+        $query->orderBy('id', 'DESC');
+        $pager = cls::get('core_Pager', array('itemsPerPage' => 20));
+        $pager->setLimit($query);
+        $rows = '';
+        while ($rec = $query->fetch()) {
+            $view = $rec->linkType == 'view';
+            $type = tr($view ? 'Разглеждане' : 'Сваляне');
+            $name = $rec->displayName ?: $file->name;
+            $caption = core_Type::escape($name);
+            $status = tr('Изтекъл');
+            if (!empty($rec->revokedOn)) {
+                $status = tr('Оттеглен');
+            } elseif (self::isActiveLink($rec)) {
+                $status = tr('Активен');
+                $url = $view ? self::viewUrl($rec) : self::getShortLink($rec->key, $name);
+                $caption = ht::createLink($caption, $url, null, array('target' => '_blank', 'rel' => 'noreferrer'));
+                if (self::haveRightFor('revoke', $rec)) {
+                    $status .= ' ' . ht::createLink('', array('F', 'revoke', $rec->id), null,
+                        array('ef_icon' => 'img/16/close-red.png', 'title' => 'Оттегляне', 'target' => '_parent'));
+                }
+            }
+            $rows .= '<tr><td>' . $caption . '</td><td>' . $type . '</td><td>' . self::getVerbal($rec, 'createdBy')
+                . '</td><td>' . dt::mysql2verbal($rec->createdOn) . '</td><td>' . dt::mysql2verbal(self::expiresOn($rec))
+                . '</td><td>' . $status . '</td></tr>';
+        }
+        if (!$rows) {
+            return '';
+        }
+        $head = '';
+        foreach (array('Име', 'Предназначение', 'Издал', 'Създаден на', 'Валиден до', 'Състояние') as $column) {
+            $head .= '<th>' . tr($column) . '</th>';
+        }
+        // The file info iframe opens document links in its parent, but paging stays inside the tab.
+        $pages = str_replace('<a href=', '<a target="_self" href=', (string) $pager->getHtml());
+        return '<section class="fileLinkHistory" style="white-space:normal;overflow-x:auto;margin:0.75em 0">'
+            . '<b>' . tr('Издадени линкове') . '</b><table class="listTable"><thead><tr>' . $head
+            . '</tr></thead><tbody>' . $rows . '</tbody></table>' . $pages . '</section>';
     }
     
     
@@ -449,16 +640,7 @@ class bgerp_F extends core_Manager
      */
     public static function on_AfterSetupMVC($mvc, &$res)
     {
-        // Данни за работата на cron
-        $rec = new stdClass();
-        $rec->systemId = 'removeOldDownloadLinks';
-        $rec->description = 'Премахване на изтеклите линкове за сваляне';
-        $rec->controller = $mvc->className;
-        $rec->action = 'removeOldDownloadLinks';
-        $rec->period = 5;
-        $rec->offset = 0;
-        $rec->delay = 0;
-        $rec->timeLimit = 40;
-        $res .= core_Cron::addOnce($rec);
+        core_Cron::delete("#systemId = 'removeOldDownloadLinks'");
+        cls::get('fileman_Files')->invoke('PublicLinkRegistryReady');
     }
 }

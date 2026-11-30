@@ -626,14 +626,14 @@ class fileman_webdrv_Generic extends core_Manager
         
         // Вземаме текста
         $content = fileman_Indexes::getInfoContentByFh($fileHnd, 'metadata');
+        $history = bgerp_F::renderFileHistory($fRec);
         
         // Ако нама такъв запис
         if ($content === false) {
             
             // Сменяме мода на page_Waiting
             Mode::set('wrapper', 'page_Waiting');
-            
-            return ;
+            return $history;
         }
         
         // Ако е обект и има съобщение за грешка
@@ -643,7 +643,7 @@ class fileman_webdrv_Generic extends core_Manager
             Mode::set('wrapper', 'page_PreText');
             
             // Връщаме съобщението за грешка
-            return tr($content->errorProc);
+            return $history . tr($content->errorProc);
         }
         
         // Парсираме информцията и превеждаме таговете на редовете
@@ -652,22 +652,6 @@ class fileman_webdrv_Generic extends core_Manager
         // Сменяма wrapper'а да е празна страница
         Mode::set('wrapper', 'page_PreText');
         
-        // Записите за файла
-        $fRec = fileman_Files::fetchByFh($fileHnd);
-        
-        // Линк за сваляне
-        $link = bgerp_F::getLink($fileHnd, $expireOn);
-        $linkText = '';
-        if (!empty($link)) {
-            $linkText = tr('Линк|*: ');
-            
-            $expireOn = dt::mysql2verbal($expireOn, 'smartTime');
-            
-            $linkText .= tr("|*<span onmouseUp='selectInnerText(this);'>{$link}</span> <small>(|Изтича|*: {$expireOn})</small>");
-            
-            $linkText .= "\n";
-        }
-
         $documentWithFile = '';
 
         if (haveRole('powerUser')) {
@@ -732,7 +716,7 @@ class fileman_webdrv_Generic extends core_Manager
         }
 
         // Добавяме в текста
-        $content = $dangerRate . $containsIn . $createdText . $sizeText . $linkText . core_Type::escape($content);
+        $content = $dangerRate . $containsIn . $createdText . $sizeText . $history . core_Type::escape($content);
         
         // Обвивката се извежда от page_Wrapper след връщането на съдържанието
         $tpl = new ET();

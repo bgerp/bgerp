@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {test} from 'node:test';
 import {runInNewContext} from 'node:vm';
+import CFB from '../lib/cfb-1.2.2/cfb.min.js';
 
 function load(script, globals = {}) {
     const source = readFileSync(new URL('../js/' + script + '.js', import.meta.url), 'utf8');
@@ -9,6 +10,28 @@ function load(script, globals = {}) {
     runInNewContext(source, context);
     return context;
 }
+
+test('Outlook attachments with the same name retain their native file links and icons', async () => {
+    const compound = CFB.utils.cfb_new();
+    CFB.utils.cfb_add(compound, '__properties_version1.0', Buffer.alloc(32));
+    const urls = {'00000000': '/fileman_Files/single/first', '0000000a': '/fileman_Files/single/second'};
+    const saved = new Map();
+    for (const [id, href] of Object.entries(urls)) {
+        const path = '__attach_version1.0_#' + id.toUpperCase() + '/__substg1.0_';
+        CFB.utils.cfb_add(compound, path + '3707001F', Buffer.from('proof.pdf', 'utf16le'));
+        CFB.utils.cfb_add(compound, path + '37010102', Buffer.from(id));
+        const label = {textContent: 'stored-name.pdf'};
+        saved.set('msg-file-' + id, {href, label, querySelector: selector => selector === '.linkWithIcon' ? label : null});
+    }
+    const links = [];
+    const {renderFileFormat} = load('msgPreview', {CFB, readCompoundFile: async () => compound,
+        previewElement: () => ({appendChild: link => links.push(link)})
+    });
+    const template = {content: {getElementById: id => saved.get(id)}};
+    await renderFileFormat(null, {dataset: {}, querySelector: selector => selector === '.msg-file-links' ? template : {}});
+    assert.deepEqual(links, Array.from(saved.values()));
+    assert.ok(links.every(link => link.label.textContent === 'proof.pdf'));
+});
 
 test('font collections relocate shared tables and recalculate each face checksum', () => {
     const font = Buffer.alloc(88);
