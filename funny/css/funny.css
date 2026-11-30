@@ -720,3 +720,23 @@
 @keyframes funny-tap-boots { 50% { --boot-tap:11px; translate:0 -3px; } }
 .funny-boot-snow { width:9px; height:6px; border-radius:65%; background:#f0f9ff; box-shadow:inset 0 -2px #acc8db; animation:funny-boot-fall .8s ease-in forwards; }
 @keyframes funny-boot-fall { 0% { translate:0 -8px; } 60% { translate:6px 4px; } 100% { translate:9px 4px; opacity:0; } }
+
+/* Foot contact, wing movement and the drop use the same positions as the visitors. */
+.funny-robin[data-robin-face="left"] > svg { scale:-1 1; --robin-peck:-28deg; }
+.funny-robin[data-scene-step="puff-feathers"] { --robin-puff:1.13; }
+.funny-robin[data-robin-face="left"], .funny-robin[data-robin-face="right"] { --robin-puff:1.17; }
+.funny-robin:is([data-robin-face="left"],[data-robin-face="right"]) > svg:first-child { animation:funny-ruffle .7s ease-in-out infinite alternate; }
+@keyframes funny-ruffle { to { rotate:3deg; translate:0 -1px; } }
+.funny-robin[data-scene-step="peck-crumb"] > svg:first-child { animation:funny-peck .34s ease-in-out; transform-origin:50% 85%; }
+@keyframes funny-peck { 55% { rotate:var(--robin-peck,28deg); translate:0 3px; } }
+.funny-mouse[data-weather-act="runner-ride"] { z-index:10001; }
+.funny-sleigh[data-weather-act="runner-ride"] > svg { scale:var(--runner-facing,1) 1; }
+.funny-mouse[data-weather-act="runner-ride"] > svg { scale:calc(.77 * var(--runner-facing,1)) .77; }
+.funny-mouse[data-scene-step="hop-to-hole"] > svg { animation:funny-belly-hop .44s ease-out; }
+.funny-deer[data-scene-step="hoof-down"] > svg { animation:funny-paw-dip .3s ease-in-out; }
+.funny-penguin[data-scene-step="long-step"] > svg { rotate:-12deg; }
+.funny-penguin[data-scene-step="second-step"] > svg { rotate:13deg; }
+.funny-penguin[data-scene-step="belly-hop"] > svg { animation:funny-belly-hop .56s ease-out; }
+@keyframes funny-belly-hop { 50% { translate:0 -14px; } }
+.funny-penguin[data-scene-step="belly-print"] > svg { rotate:68deg; scale:1 .88; transition:rotate .17s; }
+.funny-shell-bead { position:fixed; z-index:10001; pointer-events:none; width:6px; height:7px; border:1px solid #6d9db4; border-radius:55% 55% 60% 60%; translate:-50% -50%; background:radial-gradient(circle at 35% 25%,#fff 12%,#a5d8f0 48%,#72abc5 92%); }

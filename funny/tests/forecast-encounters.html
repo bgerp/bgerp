@@ -2,13 +2,15 @@
 <html lang="bg">
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Funny — срещи според времето</title>
-<link rel="stylesheet" href="../css/funny.css">
+<link rel="stylesheet" href="../css/funny.css"><link rel="stylesheet" href="../css/weather.css">
 <style>
 body { margin:20px; background:#f2f5f7; color:#293948; font:16px/1.5 system-ui,sans-serif; }
 h1 { margin:0; font-size:21px; } select,button { font:inherit; } output { display:block; }
 #launch { position:fixed; left:min(45vw,425px); top:min(55vh,360px); width:146px; padding:22px 0; text-align:center; border:2px dashed #8498a7; border-radius:7px; user-select:none; }
 #launch::before { content:'Двоен клик тук'; pointer-events:none; }
 #blockPortal_anchor { position:fixed; width:145px; height:17px; border-radius:4px; background:#b0bfc8; box-shadow:inset 0 -3px #8c9eab; }
+.forecast-ledge { position:fixed; width:240px; height:16px; border-radius:5px; background:#bac7d0; }
+body[data-example="cornice"] :is(h1,p,output) { width:fit-content; max-width:65vw; }
 #pool { position:fixed; width:60px; height:6px; border-radius:50%; background:#95cce4; pointer-events:none; }
 #flash { position:fixed; left:72%; top:12%; color:#b7902f; font:28px sans-serif; pointer-events:none; }
 .food,.web-bank,#autumn,#drop { position:fixed; }
@@ -28,16 +30,22 @@ h1 { margin:0; font-size:21px; } select,button { font:inherit; } output { displa
 <option value="tunnel">Мишка под снега</option><option value="star">Звезда в скрежа</option>
 <option value="bell">Шейна в мъглата</option><option value="angel">Снежен ангел</option>
 <option value="boots">Мокри ботуши</option><option value="ribbon">Панделката от подаръка</option>
-</select></label>
+<option value="runner">Мишка на шейна</option><option value="cornice">Елен подронва снежен ръб</option>
+<option value="prints">По стъпките на мечката</option><option value="shell">Капка по черупката</option>
+<option value="robin">Червеношийка и троха</option></select></label>
 <button id="replay">Отначало</button>
 <button id="reverse" hidden>Обърни вятъра</button><button id="thunder" hidden>Светкавица</button>
 <p id="help">Двоен клик в рамката извиква героите.</p>
 <output id="status">Изчакване</output>
+<div><strong>Какво липсва?</strong> <span id="needs"></span></div>
 <div id="launch" aria-label="Празно място за двоен клик"></div>
-<script src="../js/scene.js"></script><script src="../js/funny.js"></script>
+<script src="../js/scene.js"></script><script src="../js/weather.js"></script><script src="../js/funny.js"></script>
 <script>
 /** Only the forecast, clock and test scenery are simulated. Actors use the normal page handlers. */
 const scenarios={
+    runner:{actors:['mouse'],weather:'clouds',seed:997},cornice:{actors:['deer'],weather:'snow',seed:997},
+    prints:{actors:['polarbear'],weather:'snow',seed:997},shell:{actors:['snail'],weather:'rain',seed:997},
+    robin:{actors:['muncher'],weather:'cold',seed:997},
     tunnel:{actors:['mouse'],weather:'snow',seed:997},star:{actors:['snowmaiden'],weather:'cold',seed:997},
     bell:{actors:['deer'],weather:'fog',seed:997},angel:{actors:['penguin'],weather:'snow',seed:997},
     boots:{actors:['elf'],weather:'snow',seed:997},ribbon:{actors:[],weather:'clouds',seed:403},
@@ -51,22 +59,26 @@ const scenarios={
 const params=new URLSearchParams(location.search),select=document.querySelector('#scene');
 const kind=Object.hasOwn(scenarios,params.get('scene'))?params.get('scene'):'march',config=scenarios[kind];
 document.querySelector('#replay').onclick=()=>location.reload();
-select.value=kind;select.onchange=()=>{if(select.value==='ribbon')location.href='present.html';else location.search=new URLSearchParams({scene:select.value});};
+document.body.dataset.example=kind;select.value=kind;select.onchange=()=>{if(select.value==='ribbon')location.href='present.html';else location.search=new URLSearchParams({scene:select.value});};
 let seed=Number(params.get('seed'))||config.seed;
 Math.random=()=>((seed=seed*16807%2147483647)-1)/2147483646;
 const ActualDate=Date,month=({antler:9,crumb:9,light:6,catnap:6,groove:0,strand:8,wing:6})[kind]??2;
 window.Date=class extends ActualDate { constructor(...args){super(...args);if(!args.length){this.setMonth(month,12);this.setHours(kind==='light'?21:11,0,0,0);}} };
-const wind={x:1,y:0,speed:['wolf','antler','crumb'].includes(kind)?16:7},launch=document.querySelector('#launch'),seen=new Set();
+const wind={x:1,y:0,speed:['wolf','antler','crumb','robin'].includes(kind)?16:7},launch=document.querySelector('#launch'),seen=new Set();
 const names={'on-beak':'На човката',hanging:'На ръба','nose-up':'Подушва въздуха',upwind:'Срещу вятъра','circle-scent':'Обикаля','last-scent':'Последна следа','give-up':'Отказва се','dip-toe':'Пробва с краче','flap-once':'Първи плясък','flap-twice':'Втори плясък','bath-turn':'Пристъпва второто пиле','send-echo':'Две дъги','hear-echo':'Върнато ехо','clear-edge':'Заобиколи ръба','brush-carrot':'Снегът пада','try-carrot':'Втори опит','turn-head':'Скрит морков',discharge:'Искра'};
 Object.assign(names,{'signal-pool':'Два светлинни сигнала','broken-reflection':'Вълничка във водата','nap':'Котето дреме','twitch-ear':'Мухата кацна','paw-on-nose':'Лапа на носа','carve-groove':'Първа бразда','follow-groove':'Втори пингвин','leaf-snag':'Листо на рогата','shake-antlers':'Разклащане','test-strand':'Проба с краче','rush-strand':'Паякът хуква',back:'Трохи по обувките',away:'Трохите отлитат'});
 Object.assign(names,{'under-snow':'Мишката е под снега','miss-mound':'Котето тупна след нея','tail-at-hole':'Опашка до дупката',
     'trace-star':'Снежанка рисува','admire-star':'Звездата е нарисувана','swing-bell':'Звънчето се люлее','fog-peek':'Еленът намери шейната','angel-wings':'Два маха с криле',
     'stand-up':'Отпечатък в снега','wet-boots':'Мокри стъпки','tap-boots':'Елфът тупва ботушите'});
+Object.assign(names,{'on-runner':'Мишката се качи','tail-in-wind':'Опашката се развява','hop-to-hole':'Скок към дупката',
+    'hoof-down':'Копитото натиска ръба','cornice-falls':'Снегът пада','long-step':'Първа стъпка','second-step':'Втора стъпка','belly-hop':'Скок','belly-print':'По корем',
+    'rain-on-shell':'Капка върху черупката','wet-feelers':'Охлювът прибира пипалата','puff-feathers':'Птичката настръхва','peck-crumb':'Клъвна трохата'});
 let since=Infinity,pool=null,dry=null;
 if(kind==='ribbon')location.replace('present.html');
 
 /** Position a visible fixture prop in the same coordinates as the visitors. */
 function prop(id,x,y){const node=document.createElement('div');node.id=id;node.style.left=x+'px';node.style.top=y+'px';document.body.appendChild(node);return node;}
+const liveWeather=window.funnyWeather;
 window.funnyWeather={current:()=>config.weather,visible:()=>document.visibilityState==='visible'&&document.hasFocus(),wind:()=>wind,trigger(){},trace(){},sky:()=>null,
     surfaceNear(x,y,type,radius){
         if(['star','boots','angel','tunnel'].includes(kind)){
@@ -90,7 +102,11 @@ window.funnyWeather={current:()=>config.weather,visible:()=>document.visibilityS
         if(!pool){const node=prop('pool',x-half,y);node.style.width=half*2+'px';if(snowy)node.style.background='#dce8f0';pool={x,y,left:x-half,right:x+half,valid:()=>node.isConnected};}
         return Math.hypot(pool.x-x,pool.y-y)<=radius?pool:null;
     }};
-funnyEffects.init({mode:'selected',characters:config.actors,trigger:'manual',sound:['bell','spark'].includes(kind)?'yes':'no',spriteUrl:'../img/characters.svg',forecast:{expires:Infinity,temperature:['carrot','groove','star','boots','tunnel','angel'].includes(kind)?-5:12}});
+if(kind==='cornice'){
+    window.funnyWeather=liveWeather;
+    liveWeather.init({mode:'on',icon:'snow',temperature:-5,standalone:false,expires:Date.now()+86400000});
+}
+funnyEffects.init({mode:'selected',characters:config.actors,trigger:'manual',sound:['bell','spark'].includes(kind)?'yes':'no',spriteUrl:'../img/characters.svg',forecast:{expires:Infinity,temperature:['carrot','groove','star','boots','tunnel','angel','cornice','prints'].includes(kind)?-5:kind==='robin'?4:12}});
 /** Exercise the same visitor notification that a rendered forecast bolt delivers. */
 function flash(){
     if(document.querySelector('#flash'))return;
@@ -137,7 +153,7 @@ launch.addEventListener('dblclick',event=>{
 });
 let leafUsed=false,dropUsed=false;
 /** A test leaf travels into range and resumes from its last contact position. */
-window.funnyWeather.flyingLeafNear=(x,y,radius)=>{
+if(kind==='antler')window.funnyWeather.flyingLeafNear=(x,y,radius)=>{
     if(kind!=='antler'||leafUsed)return null;
     let leaf=document.querySelector('#autumn');
     if(!leaf){leaf=prop('autumn',x-105*wind.x,y-7);leaf.animate([{translate:'0px'},{translate:210*wind.x+'px'}],{duration:3000,fill:'forwards'});return null;}
@@ -148,8 +164,8 @@ window.funnyWeather.flyingLeafNear=(x,y,radius)=>{
     }};
 };
 /** A visible test drop falls through the actual strand woven between the demo blocks. */
-window.funnyWeather.dripNear=(x,y)=>{
-    if(kind!=='strand'||dropUsed)return null;
+if(kind!=='cornice')window.funnyWeather.dripNear=(x,y)=>{
+    if(!['strand','shell'].includes(kind)||dropUsed)return null;
     const node=prop('drop',x,y-35),at=performance.now();dropUsed=true;
     node.animate([{translate:'0 0'},{translate:'0 70px'}],{duration:1000,fill:'forwards'});
     return {valid:()=>node.isConnected&&performance.now()-at<1000,reserve:()=>true,position:()=>({x,y:y-35+(performance.now()-at)*.07}),catch:()=>{node.remove();return true;},release:()=>node.remove()};
@@ -202,6 +218,112 @@ if(kind==='wing'){
     });
     watch.observe(document.body,{childList:true});
 }
+/** Arrange only scenery and ordinary gestures. Props used by the encounters belong to live actors. */
+function centerOf(node){
+    const r=node.getBoundingClientRect();
+    return {x:r.left+r.width/2,y:r.top+r.height/2};
+}
+function placePerch(x,y,width){
+    const edge=prop('blockPortal_anchor',Math.max(5,Math.min(innerWidth-width-5,x-width/2)),y);
+    edge.style.width=width+'px';return edge;
+}
+function catchVisitor(node){
+    const p=centerOf(node);
+    document.dispatchEvent(new PointerEvent('pointermove',{bubbles:true,pointerType:'mouse',clientX:p.x,clientY:p.y}));
+}
+const finalPose={runner:'hop-to-hole',cornice:'cornice-falls',prints:'belly-print',shell:'wet-feelers',robin:'peck-crumb'};
+let arranged=false;
+function arrangeEncounter(){
+    if(!Number.isFinite(since) || arranged || !document.hasFocus())return;
+    const actor=document.querySelector('.funny-visitor'),bank=document.querySelector('#blockPortal_anchor');
+    if(!actor || performance.now()-since<(kind==='robin'?420:720))return;
+    const p=centerOf(actor);
+    if(kind==='shell' && !bank){placePerch(p.x,p.y+20,175);arranged=true;}
+    if(kind==='cornice'){
+        if(!bank){
+            const x=innerWidth*.76,y=innerHeight*.39;
+            placePerch(x,y,200);const lower=prop('blockPortal_lower',x-117,y+95);lower.className='forecast-ledge';
+        }else{
+            const r=bank.getBoundingClientRect(),x=r.left+r.width/2;
+            if(liveWeather.corniceNear(x,r.top,3)){summonAt(x,r.top-35,'deer',{x,y:r.top});arranged=true;}
+        }
+    }
+    if(kind==='robin'){
+        if(!document.querySelector('.food')){
+            const food=prop('robin-food',p.x-8,p.y);food.className='food';food.textContent='бисквитка';
+            const extra=prop('next-food',p.x+155,p.y+65);extra.className='food';extra.textContent='втора бисквитка';
+        }
+        const bite=document.querySelector('.funny-meal-mark:not([data-swept])');
+        if(bite){
+            const x=parseFloat(bite.style.left),y=parseFloat(bite.style.top);
+            placePerch(x,y+7,205);
+            summonAt(x+(x<innerWidth/2?65:-65),y-42,'robin',{x,y});arranged=true;
+        }
+    }
+    if(kind==='prints'){
+        const tracks=[...document.querySelectorAll('.funny-polarbear-track')];
+        if(tracks.length>=4){
+            const x=parseFloat(tracks[1].style.left),y=parseFloat(tracks[1].style.top);
+            catchVisitor(actor);summonAt(x,y-28,'penguin',{x,y});arranged=true;
+        }
+    }
+    if(kind==='runner'){
+        const hole=document.querySelector('.funny-mouse-hole');if(!hole)return;
+        const x=parseFloat(hole.style.left),y=parseFloat(hole.style.top),sign=x<innerWidth/2?1:-1;
+        summonAt(x+sign*112,y,'sleigh',{x,y});
+        setTimeout(()=>summonAt(x+sign*245,y+12,'mouse',{x,y}),1400);arranged=true;
+    }
+}
+/** Explain visible prerequisites while the selected example is running. */
+function missing(){
+    const has=s=>document.querySelector(s),visitors=document.querySelectorAll('.funny-visitor');
+    if(!document.hasFocus() || document.hidden)return 'Нужен е активен таб на фокус.';
+    if(!Number.isFinite(since))return 'Двоен клик в рамката.';
+    if(finalPose[kind] && seen.has(names[finalPose[kind]]))return 'Сценката е показана.';
+    if(seen.size && finalPose[kind]){
+        const act={runner:'runner-ride',cornice:'cornice',prints:'bear-steps',shell:'shell-drop',robin:'robin-perch'}[kind];
+        if(has('[data-weather-act="'+act+'"]'))return 'Сценката е в ход.';
+        return 'Сценката бе прекъсната. За нов опит натиснете "Отначало".';
+    }
+    if(kind==='runner'){
+        if(!arranged)return 'Първата мишка още копае вход за слизане.';
+        if(!has('.funny-sleigh')||!has('.funny-mouse:not(.funny-burrowing)'))return 'Шейна и свободна мишка близо до нея.';
+        if(!has('.funny-mouse-hole'))return 'Наблизо няма отворена миша дупка.';
+        return 'Мишката се качва на задната плазка и чака завоя.';
+    }
+    if(kind==='cornice'){
+        if(!has('#blockPortal_lower'))return 'Втори ръб под копитото.';
+        if(!arranged)return 'По горния ръб още се натрупва сняг.';
+        return 'Еленът трябва да стъпи върху натрупания сняг над свободен ръб.';
+    }
+    if(kind==='prints'){
+        if(document.querySelectorAll('.funny-polarbear-track').length<3)return 'Нужни са три пресни стъпки от една бяла мечка.';
+        const bear=has('.funny-polarbear'),penguin=has('.funny-penguin');
+        if(bear && (!penguin || Math.hypot(centerOf(bear).x-centerOf(penguin).x,centerOf(bear).y-centerOf(penguin).y)<230))return 'Мечката е още близо до следите.';
+        return 'Пингвин трябва да стигне до първата стъпка, преди снегът да я покрие.';
+    }
+    if(kind==='shell')return has('.funny-snail[data-perched="true"]')?'Охлювът чака капка точно над черупката.':'Охлювът търси ръб, по който да пропълзи.';
+    if(kind==='robin')return has('.funny-robin')?'Птичката търси свободен ръб и троха в обсега на човката.':'Червеношийката чака първата хапка на лакомото чудовище.';
+    if(seen.size)return 'Сценката е започнала.';
+    if(!visitors.length)return 'Изчаква се появата на героите.';
+    const required={bell:'.funny-sleigh',march:'.funny-stork',tunnel:'.funny-mouse-hole',echo:'#blockPortal_anchor',wing:'.funny-spider-thread',strand:'.funny-spider-thread',antler:'#autumn',crumb:'.funny-meal-mark',bath:'#pool',light:'#pool',carrot:'.funny-snowman',catnap:'.funny-fly',angel:'#pool',star:'#pool',groove:'#pool',boots:'#dry'};
+    const clues={bell:'Очаква се шейната в мъглата.',march:'Очаква се щъркелът.',tunnel:'Мишката още копае дупка.',echo:'Нужен е ръб, който да върне ехото.',wing:'Паякът още плете мрежата.',strand:'Паякът още плете мрежата.',antler:'Очаква се листо до рогата.',crumb:'Трябват трохи от истинска хапка.',bath:'Още няма локва.',light:'Още няма локва.',carrot:'Очаква се снежният човек.',catnap:'Мухата още не е долетяла.',angel:'Нужен е ръб с натрупан сняг.',star:'Нужен е ръб със скреж.',groove:'Трябва снежна писта.',boots:'Елфът търси сух ръб.'};
+    return required[kind]&&!has(required[kind])?clues[kind]:'Изчаква се подходящо разстояние между героите и предметите.';
+}
+const needs=document.querySelector('#needs');
+function updateNeeds(){
+    arrangeEncounter();
+    const msg=missing();if(needs.textContent!==msg)needs.textContent=msg;
+}
+window.addEventListener('focus',updateNeeds);window.addEventListener('blur',updateNeeds);
+document.addEventListener('visibilitychange',updateNeeds);
+let previewTimer;
+launch.addEventListener('dblclick',()=>{if(!previewTimer)previewTimer=setInterval(()=>{
+    updateNeeds();
+    if(performance.now()-since>62000 || finalPose[kind]&&seen.has(names[finalPose[kind]])){clearInterval(previewTimer);previewTimer=null;}
+},150);});
+updateNeeds();
+
 new MutationObserver(records=>{
     for(const r of records){
         const pose=r.target.getAttribute(r.attributeName);

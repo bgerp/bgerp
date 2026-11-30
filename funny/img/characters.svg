@@ -17,7 +17,7 @@
     </g>
   </symbol>
   <symbol id="mouse" viewBox="0 0 120 100">
-    <path d="M30 69Q-2 49 10 32q12-13 19-3" fill="none" stroke="#c9a7a5" stroke-width="4" stroke-linecap="round"/>
+    <path style="transform-origin:30px 69px;transform:rotate(var(--runner-tail,0deg))" d="M30 69Q-2 49 10 32q12-13 19-3" fill="none" stroke="#c9a7a5" stroke-width="4" stroke-linecap="round"/>
     <ellipse cx="53" cy="63" rx="30" ry="22" fill="#9da5b0" stroke="#707d8c" stroke-width="2"/>
     <circle cx="58" cy="33" r="17" fill="#aeb6c0" stroke="#707d8c" stroke-width="2"/><circle cx="58" cy="33" r="11" fill="#e7b9bf"/>
     <path d="M58 48q11-20 31-7l22 21q-12 22-42 13z" fill="#c6ccd3" stroke="#707d8c" stroke-width="2"/>
@@ -619,6 +619,18 @@
     <path d="M33 42h54Q87 85 60 94 33 85 33 42" fill="#bd7739" stroke="#704b2b" stroke-width="4"/>
     <path d="M29 43Q27 16 60 16T91 43z" fill="#795133" stroke="#533c2b" stroke-width="4"/>
     <path d="M58 17q-4-13 7-14M38 30l9 7 12-9 12 9 10-8" fill="none" stroke="#b08b57" stroke-width="5" stroke-linecap="round"/>
+  </symbol>
+  <symbol id="robin" viewBox="0 0 120 100">
+    <path d="M52 76l-3 13-8 3m8-3 7 3m12-15-1 12-7 4m7-4 8 3" fill="none" stroke="#654532" stroke-width="3" stroke-linecap="round"/>
+    <g style="transform-origin:56px 81px;transform:scale(var(--robin-puff,1),1)">
+      <path d="M36 57 6 42l9 18 20 8q6 18 29 15 27-2 31-31 6-23-12-31-20-8-32 12z" fill="#84745b" stroke="#594c3b" stroke-width="2.4" stroke-linejoin="round"/>
+      <path d="M36 62q18-1 29-11 17-13 28-6-2 31-28 36-17 3-29-9z" fill="#efe3cd"/>
+      <path d="M63 38q4-21 21-15 15 4 12 21-1 19-22 24-12-2-16-13z" fill="#d66a38"/>
+      <path d="M35 58q7-24 29-18-4 18-28 26l4-8-10 2z" fill="#766348" stroke="#604e3a" stroke-width="2"/>
+      <path d="m40 55 13-9m-14 13 11-7" fill="none" stroke="#aa9471" stroke-width="2" stroke-linecap="round"/>
+      <circle cx="86" cy="34" r="3.8" fill="#251f20"/><circle cx="87" cy="33" r="1.1" fill="white"/>
+      <path d="m96 38 13 4-14 4z" fill="#433b32"/>
+    </g>
   </symbol>
   <symbol id="snail" viewBox="0 0 120 100">
     <path d="M8 79q10-13 41-10l40-15q17-1 15 17l10 10Q58 100 8 87z" fill="#98b66c" stroke="#566943" stroke-width="2"/>

@@ -21,6 +21,7 @@
         trigger: function () {},
         wind: function () { return {x:0,y:0,speed:0}; },
         surfaceNear: function () { return null; },
+        corniceNear: function () { return null; },
         iciclesNear: function () { return null; },
         dripNear: function () { return null; },
         heat: function () {},
@@ -154,6 +155,10 @@
             function animateDetails(time) {
                 details = details.filter(function (item) {
                     if (time < item.until) return true;
+                    if (item.land) {
+                        var settled=item.land(); item.land=null;
+                        if (settled) { item.until=time+4400; return true; }
+                    }
                     item.node.remove(); return false;
                 });
                 // A localized, single pulse belongs to an actual storm snapshot, never ordinary rain.
@@ -407,7 +412,7 @@
                                 // Full upper edges let new drops reach the next visible element below.
                                 if (bank.amount >= limit) continue;
                                 // Short travel to upper blocks must not fill their deposits in a few seconds.
-                                bank.amount = Math.min(limit, limit * (elapsed - bank.born) / (snowy ? 120000 : 90000), bank.amount + deposit);
+                                bank.amount = Math.max(bank.amount, Math.min(limit, limit * (elapsed - bank.born) / (snowy ? 120000 : 90000), bank.amount + deposit));
                                 bank.node.style.height = bank.amount + 'px'; resetParticle(p); break;
                             }
                         }
@@ -619,6 +624,47 @@
                 },collect:function () {
                     if (kind !== 'snow' || !valid()) return false;
                     bank.amount = Math.max(0, bank.amount - 0.35); bank.node.style.height = bank.amount + 'px';
+                    return true;
+                }};
+            };
+            /** Reserve a hoof-sized patch above the next overlapping edge, then move its snow on impact. */
+            window.funnyWeather.corniceNear = function (x,y,radius) {
+                var surface=window.funnyWeather.surfaceNear(x,y,'snow',radius);
+                if (!surface || !window.funnyWeather.visible()) return null;
+                var at=surface.x, source=banks.find(function (bank) {
+                    return bank.top===surface.y && bank.left===surface.left && bank.right===surface.right;
+                });
+                if (!source || source.amount<1) return null;
+                var below=banks.find(function (bank) { return bank.top>source.top+12 && at>=bank.left+5 && at<=bank.right-5; });
+                if (!below || below.amount>=12) return null;
+                var floor=below.top, left=below.left, right=below.right, used=false;
+                function landingValid() {
+                    if (banks.indexOf(below)<0 || !below.target.isConnected || below.top!==floor || below.left!==left || below.right!==right) return false;
+                    var rect=below.target.getBoundingClientRect();
+                    return rect.top===floor && Math.max(0,rect.left)===left && Math.min(width,rect.right)===right;
+                }
+                function valid() { return !used && surface.valid() && source.amount>=1 && landingValid() && below.amount<12; }
+                return {x:at,y:source.top,valid:valid,breakOff:function () {
+                    if (!valid()) return false;
+                    var duration=Math.min(850,220+1.6*(floor-source.top));
+                    var clump=detail('cornice-fall',at,source.top,duration);
+                    if (!clump) return false;
+                    used=true;
+                    var area=Math.min(source.amount*Math.min(20,source.right-source.left),(12-below.amount)*(right-left));
+                    source.amount-=area/(source.right-source.left);
+                    source.amount=Math.max(0,source.amount);
+                    source.node.style.height=source.amount+'px';
+                    clump.style.setProperty('--fall',(floor-source.top)+'px');
+                    clump.style.animationDuration=duration+'ms';
+                    details[details.length-1].land=function () {
+                        if (!landingValid()) return;
+                        below.amount=Math.min(12,below.amount+area/(right-left));
+                        below.node.style.height=below.amount+'px';
+                        // Keep the settled mound in the same bounded detail slot.
+                        clump.className='funny-weather-cornice-pile';
+                        clump.style.top=floor+'px'; clump.style.animationDuration=''; return true;
+                    };
+                    detail('hoof-notch',at,source.top,4200);
                     return true;
                 }};
             };

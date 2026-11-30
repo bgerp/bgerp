@@ -689,4 +689,19 @@ check('winter boots: a dry bank becomes unavailable when snow accumulates on its
     const snow=w.surfaceNear(100,100,'snow',45);assert(snow && snow.valid());
     e.document.emit('pointermove',{clientX:50,clientY:50});assert(!snow.valid());
 });
+check('a hoof transfers snow once to the next overlapping edge and keeps the displaced area',()=>{
+    const e=environment({icon:'snow',temperature:-4,standalone:false}),w=e.window.funnyWeather;
+    const edge=(top,left,right)=>{const n=new e.Element();n.rect={top,bottom:top+12,left,right,width:right-left,height:12};return n;};
+    const upper=edge(110,100,300),lower=edge(230,80,360),aside=edge(170,330,500);
+    e.setBlocks([lower,aside,upper]);w.trigger('manual');assert.equal(w.corniceNear(170,110,10),null);
+    e.tick(55000);
+    const surface=w.corniceNear(170,110,10);assert(surface&&surface.valid());
+    const bank=y=>e.layer().children.find(n=>n.className==='funny-weather-bank' && parseFloat(n.style.top)===y);
+    const depth=y=>parseFloat(bank(y).style.height)||0;
+    const above=depth(110),below=depth(230);assert(surface.breakOff());assert(!surface.breakOff());
+    const moved=(above-depth(110))*upper.rect.width;assert(moved>0);assert.equal(depth(230),below);
+    e.tick(650);assert(Math.abs((depth(230)-below)*lower.rect.width-moved)<.001);
+    assert(e.layer().children.some(n=>n.className==='funny-weather-cornice-pile'&&n.style.top==='230px'));
+    const next=w.corniceNear(170,110,10);assert(next);lower.isConnected=false;assert(!next.breakOff());
+});
 console.log(checks+' weather behavior checks passed');

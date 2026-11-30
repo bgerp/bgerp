@@ -359,7 +359,7 @@ check('touches on controls, scroll gestures and long presses do not summon chara
 });
 check('every character has a sprite and a distinct, short sound signature', () => {
     const signatures = new Set();
-    const characters=['ghost','ghostgirl','ghostplay','casper','zombie','sleigh','elf','snowmaiden','deer','pumpkin','vampire','bat','spiderweb','spiders','cat','blackcat','witch','muncher','wolf','imp','snowman','martenitsa','stork','bunny','chick','butterfly','firefly','fly','mosquito','polarbear','penguin','mouse','snail','squirrel'];
+    const characters=['ghost','ghostgirl','ghostplay','casper','zombie','sleigh','elf','snowmaiden','deer','pumpkin','vampire','bat','spiderweb','spiders','cat','blackcat','witch','muncher','wolf','imp','snowman','martenitsa','stork','bunny','chick','butterfly','firefly','fly','mosquito','polarbear','penguin','mouse','snail','squirrel','robin'];
     const sprites=fs.readFileSync(require('node:path').join(__dirname,'../img/characters.svg'),'utf8');
     for(const character of characters) {
         const e=environment({mode:'selected',characters:[character],trigger:'notification'});e.click();assert(e.visitors()[0].className.includes('funny-'+character));
@@ -3482,4 +3482,82 @@ check('winter visits: a mouse tunnels on a continuous bank and a cat strikes the
     const mouse=waitPose(e,'under-snow');waitPose(e,'miss-mound');waitPose(e,'tail-at-hole');e.tick(550);
     assert(mouse.className.includes('funny-burrowing'));assert(!mouse.attrs['data-swallowed']);
     assert.equal(hole.createdAt,e.document.body.children.find(n=>n.className==='funny-mouse-hole').createdAt);
+});
+
+check('weather meetings: a grazing hoof must reach real snow before breaking the bank once',()=>{
+    const e=environment({mode:'selected',characters:['deer'],trigger:'manual'},{weather:'snow',seed:997});
+    let broken=0,ready=false,surface;
+    e.window.funnyWeather.visible=()=>true;
+    e.window.funnyWeather.corniceNear=(x,y)=>ready?(surface||={x:x+20,y,valid:()=>!broken,breakOff(){broken++;return true;}}):null;
+    e.click();e.tick(2500);assert.equal(broken,0);
+    ready=true;waitPose(e,'hoof-down');assert.equal(broken,0);
+    waitPose(e,'cornice-falls');e.tick(1000);assert.equal(broken,1);
+});
+check('weather meetings: a real perched snail catches one reserved drop and releases it after rolling or blur',()=>{
+    for(const stop of ['finished','blur','moved']){
+        const {e}=gardenFixture('snail');let caught=0,released=0;
+        e.window.funnyWeather.visible=()=>true;
+        e.window.funnyWeather.dripNear=(x,y)=>{
+            const at=e.now();
+            return {position:()=>({x,y:y-13+(e.now()-at)*.07}),valid:()=>true,reserve:()=>true,catch(){caught++;return true;},release(){released++;}};
+        };
+        const snail=waitPose(e,'rain-on-shell');assert.equal(caught,1);
+        const bead=()=>e.document.body.children.find(n=>n.className==='funny-shell-bead');assert(bead());
+        if(stop==='finished'){waitPose(e,'wet-feelers');assert.equal(snail.attrs['data-shell'],'true');e.tick(1200);}
+        if(stop==='blur'){e.document.focused=false;e.window.emit('blur');}
+        if(stop==='moved'){e.block.rect.top+=7;e.tick(32);}
+        assert.equal(released,1);assert(!bead());assert(!snail.attrs['data-shell']);
+    }
+});
+check('weather meetings: a cold robin perches facing the gust and leaves an empty ledge intact',()=>{
+    const config={weather:'cold',wind:{x:1,y:0,speed:18},seed:997,width:1400,height:1000};
+    const e=environment({mode:'selected',characters:['robin'],trigger:'manual',forecast:{temperature:4,expires:Infinity}},config);
+    e.click();e.tick(700);const p=e.center(e.visitors()[0]);config.blocks=[e.block];
+    e.block.rect={left:p.x-75,right:p.x+75,top:p.y+35,bottom:p.y+55,width:150,height:20};
+    const bird=waitPose(e,'puff-feathers');assert.equal(bird.attrs['data-robin-face'],'left');
+    config.wind.x=-1;e.tick(400);assert.equal(bird.attrs['data-robin-face'],'right');
+    e.tick(800);assert(!bird.history.some(([,step])=>step==='peck-crumb'));
+    e.block.isConnected=false;e.tick(64);assert(!bird.attrs['data-weather-act']);assert(!bird.attrs['data-robin-face']);
+});
+
+/** Aim a normal manual summon from the far side without moving the pointer across the prop. */
+function meetingFixture(first,weather){
+    const cast=[first];let roll=null,seed=997;
+    const e=environment({mode:'selected',characters:cast,trigger:'manual',sound:'no',forecast:{temperature:weather==='snow'?-4:12,expires:Infinity}},
+        {width:1400,height:1000,weather,random:()=>roll??((seed=seed*16807%2147483647)-1)/2147483646});
+    e.window.funnyWeather.visible=()=>true;e.click();
+    return {e,summon(kind,x,y,side){
+        roll=side>0?.5:0;cast[0]=kind;
+        e.click({clientX:x+side*1000*(.23+.11*roll),clientY:y});roll=null;
+    }};
+}
+check('weather meetings: the mouse boards a moving runner, flutters at the turn and enters the existing hole',()=>{
+    const {e,summon}=meetingFixture('mouse','clouds');
+    let hole;
+    for(let t=0;t<48000&&!hole;t+=32){e.tick(32);hole=e.document.body.children.find(n=>n.className==='funny-mouse-hole');}
+    assert(hole);
+    const x=parseFloat(hole.style.left),y=parseFloat(hole.style.top),side=x<700?1:-1;
+    summon('sleigh',x+side*112,y,side);e.tick(1400);summon('mouse',x+side*245,y+12,side);
+    const rider=waitPose(e,'on-runner'),p=e.center(rider);
+    waitPose(e,'tail-in-wind');assert(Math.hypot(e.center(rider).x-p.x,e.center(rider).y-p.y)>30);
+    waitPose(e,'hop-to-hole');e.tick(380);assert(!rider.className.includes('burrowing'));
+    e.tick(700);assert(rider.className.includes('burrowing'));assert(e.document.body.children.includes(hole));
+});
+check('weather meetings: a penguin follows three existing tracks, and a returning bear interrupts it',()=>{
+    for(const interrupt of [false,true]){
+        const {e,summon}=meetingFixture('polarbear','snow');
+        const tracks=()=>e.document.body.children.filter(n=>n.className.includes('funny-polarbear-track'));
+        for(let t=0;t<9000&&tracks().length<4;t+=32)e.tick(32);
+        assert(tracks().length>=4);
+        const print=tracks()[1],x=parseFloat(print.style.left),y=parseFloat(print.style.top),side=x<700?1:-1;
+        const bear=e.center(e.visitors()[0]);e.document.emit('pointermove',e.event({clientX:bear.x,clientY:bear.y}));
+        summon('penguin',x,y-28,side);const penguin=waitPose(e,'long-step');
+        if(interrupt){
+            summon('polarbear',x+side*60,y-65,side);e.tick(1200);
+            assert(!penguin.attrs['data-weather-act']);assert(!penguin.history.some(([,pose])=>pose==='belly-print'));
+        }else{
+            waitPose(e,'second-step');waitPose(e,'belly-hop');waitPose(e,'belly-print');
+            assert(e.document.body.children.includes(print));
+        }
+    }
 });
