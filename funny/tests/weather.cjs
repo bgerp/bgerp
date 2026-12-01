@@ -717,4 +717,26 @@ check('December encounters: frost thaws locally once, refreezes and releases on 
     e.tick(5200);assert(!bank.className.includes('funny-thawed-edge'));assert(frost.thaw());
     e.window.emit('blur');assert(!e.layer());assert(!frost.thaw());
 });
+check('encounters: grounding requires a drained deposit on the same live edge',()=>{
+    const e=environment({icon:'rain',temperature:16,standalone:false}),w=e.window.funnyWeather;w.trigger('manual');e.tick(30000);
+    const pool=w.surfaceNear(100,100,'water',45);assert(pool && !pool.drained());
+    for(let i=0;i<20;i++)w.heat(100,100,90,1);
+    assert(!pool.valid() && pool.drained());e.block.isConnected=false;assert(!pool.drained());
+});
+check('encounters: only a bear-made visible crack ahead can interrupt a penguin',()=>{
+    const e=environment({icon:'snow',temperature:-4,standalone:false}),w=e.window.funnyWeather;
+    w.trigger('manual');e.tick(30000);const ice=()=>w.surfaceNear(100,100,'ice',45);
+    assert(ice().crack());assert(!w.crackAhead(45,100,1,0));assert(ice().crack('polarbear'));
+    assert(w.crackAhead(45,100,1,0));assert(!w.crackAhead(45,100,-1,0));assert(!w.crackAhead(45,170,1,0));
+    e.tick(2700);assert(!w.crackAhead(45,100,1,0));
+});
+check('encounters: a woven strand borrows actual falling snow only in the active forecast',()=>{
+    for(const icon of ['snow','rain']){
+        const e=environment({icon,standalone:false}),w=e.window.funnyWeather;
+        const strand={x:5,y:65,toX:990,toY:72};w.trigger('manual');
+        let flake;for(let i=0;i<250 && !flake;i++){e.tick(40);flake=w.catchWebFlake(strand);}
+        assert.equal(!!flake,icon==='snow');if(flake)assert(flake.t>=.24 && flake.t<=.76);
+        e.window.emit('blur');assert(!w.catchWebFlake(strand));
+    }
+});
 console.log(checks+' weather behavior checks passed');

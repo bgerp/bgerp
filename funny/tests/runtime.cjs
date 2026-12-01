@@ -3650,3 +3650,82 @@ check('December encounters: a closer cat pins the loose gift ribbon and releases
     assert.equal(waitPose(e,'tickled-nose'),cat);assert.equal(ribbon.attrs['data-pinned'],'true');
     e.tick(1150);assert(!ribbon.attrs['data-pinned']);assert(!cat.attrs['data-weather-act']);
 });
+
+check('weather encounters: stork shadow makes a pond frog submerge and peek out once',()=>{
+    for(const weather of ['rain sun','rain']){
+        const {e,summon}=meetingFixture('stork',weather,16);e.tick(850);
+        const bird=e.visitors()[0],p=e.center(bird),y=p.y+parseFloat(bird.style.height)*.46,side=p.x<700?1:-1;
+        e.window.funnyWeather.surfaceNear=()=>({x:p.x,y,left:p.x-45,right:p.x+45,valid:()=>true});
+        summon('frog',p.x,y,side);
+        const frog=e.visitors().find(n=>n.className.includes('funny-frog'));assert(frog);
+        if(weather==='rain sun'){
+            waitPose(e,'under-shadow');assert.equal(waitPose(e,'one-eye'),frog);
+            assert(Math.abs(e.center(frog).y-(y-parseFloat(frog.style.height)*.23))<4);
+            assert.equal(frog.history.filter(([,step])=>step==='sink-mouth').length,1);
+        }else{e.tick(2500);assert(!frog.history.some(([,step])=>step==='sink-mouth'));}
+    }
+});
+
+check('weather encounters: drying the boarded leaf is distinct from losing the ledge',()=>{
+    for(const drains of [true,false]){
+        const {e,stats}=natureFixture('boat');let wet=true,flat=0;
+        const water=e.window.funnyWeather.surfaceNear,leaf=e.window.funnyWeather.leafNear;
+        e.window.funnyWeather.surfaceNear=(...args)=>{const s=water(...args);return s && {...s,valid:()=>wet,drained:()=>drains&&!wet};};
+        e.window.funnyWeather.leafNear=(...args)=>{const l=leaf(...args);return l && {...l,flatten(){flat++;}};};
+        const mouse=waitWeatherAct(e,'sailing');wet=false;
+        if(drains){waitPose(e,'last-paddle');waitPose(e,'look-at-keel');waitPose(e,'step-ashore');}
+        e.tick(800);assert.equal(flat,drains?1:0);assert.equal(stats().released,1);assert(!mouse.attrs['data-weather-act']);
+    }
+});
+
+check('weather encounters: a large flake loads one owned web, recoils once and respects sound and blur',()=>{
+    for(const ending of ['silent','sound','blur']){
+        const {e,web}=wovenFixture({sound:ending==='sound'?'yes':'no'},{weather:'snow',wind:{x:0,y:0,speed:5}});
+        let caught=0;
+        e.window.funnyWeather.visible=()=>true;
+        e.window.funnyWeather.catchWebFlake=c=>{caught++;return {x:(c.x+c.toX)/2,y:(c.y+c.toY)/2,t:.5};};
+        waitPose(e,'snow-on-silk');assert.equal(web.attrs['data-web-flake'],'caught');
+        if(ending==='blur')e.window.emit('blur');else waitPose(e,'silk-recoil');
+        e.tick(1000);assert.equal(web.attrs['data-web-flake'],'');assert.equal(caught,1);
+        assert.equal(e.sounds.filter(n=>n.frequency===650).length,ending==='sound'?1:0);
+    }
+});
+
+check('weather encounters: without an elf a scarf needs two pulls, calm air leaves it in place',()=>{
+    for(const speed of [20,7]){
+        const {e}=meetingFixture('snowman','wind',4,{config:{wind:{x:1,y:0,speed}}});
+        const man=e.visitors()[0];
+        if(speed===20){waitPose(e,'scarf-over-eyes');waitPose(e,'first-tug');waitPose(e,'scarf-clear');}
+        e.tick(4200);assert(!man.attrs['data-weather-act']);
+        assert.equal(man.history.some(([,s])=>s==='first-tug'),speed===20);
+    }
+});
+
+check('weather encounters: the penguin stops short, peers down and goes around the end of the fracture',()=>{
+    const {e}=meetingFixture('penguin','snow',-4);let crack;
+    e.window.funnyWeather.crackAhead=(x,y,dx,dy)=>crack||={x:x+dx*45,y:y+dy*45,valid:()=>true};
+    const bird=waitPose(e,'belly-brake');waitPose(e,'peer-in-ice');
+    const before=e.center(bird);waitPose(e,'past-crack');
+    const around=e.center(bird);assert(Math.abs(around.x-crack.x)>38);assert(Math.abs(before.x-around.x)>14);
+    e.window.emit('blur');assert(!bird.attrs['data-weather-act']);
+});
+
+check('weather encounters: a returning mouse uses two real wolf prints and still exits through the hole',()=>{
+    const {e,summon}=meetingFixture('mouse','snow');
+    let hole;
+    for(let n=0;n<48000&&!hole;n+=50){e.tick(50);hole=e.document.body.children.find(n=>n.className==='funny-mouse-hole');}
+    assert(hole);const x=parseFloat(hole.style.left),y=parseFloat(hole.style.top),side=x<700?1:-1;
+    summon('wolf',x+side*110,y-32,side);
+    const prints=()=>e.document.body.children.filter(n=>n.className.includes('funny-wolf-track'));
+    for(let n=0;n<4200 && prints().length<2;n+=32)e.tick(32);
+    assert(prints().length>=2);
+    const wolf=e.center(e.visitors().find(n=>n.className.includes('funny-wolf')));
+    e.document.emit('pointermove',e.event({clientX:wolf.x,clientY:wolf.y}));
+    const outer=prints().map(n=>({x:parseFloat(n.style.left),y:parseFloat(n.style.top)})).sort((a,b)=>Math.hypot(b.x-x,b.y-y)-Math.hypot(a.x-x,a.y-y))[0];
+    const dx=outer.x-x,dy=outer.y-y,len=Math.hypot(dx,dy);
+    summon('mouse',outer.x+dx/len*45,outer.y+dy/len*45-20,side);
+    const mouse=waitPose(e,'step-in-print');
+    const small=()=>e.document.body.children.filter(n=>n.className.includes('funny-mouse-track')).length;
+    const count=small();e.tick(180);assert(small()<=count);
+    e.tick(4000);assert(mouse.className.includes('burrowing'));assert(!e.visitors().includes(mouse));
+});

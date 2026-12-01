@@ -770,3 +770,31 @@
 @keyframes funny-pond-dive { to { translate:0 10px; scale:.75 .25; opacity:0; } }
 @keyframes funny-pond-ring { from { scale:.28; } to { scale:1.55; opacity:0; } }
 .funny-pond-gone { visibility:hidden; }
+
+/* These gestures act on the existing sprite, strand or leaf in the click-through layer. */
+.funny-mouse[data-scene-step="step-in-print"] > svg:first-child { animation:funny-small-step .24s ease-in-out infinite alternate; }
+.funny-visitor[data-scene-step="inspect-wolf-print"] > svg:first-child { rotate:10deg; }
+.funny-visitor[data-scene-step="fold-paw"] { --funny-raised-paw:1; --funny-ear-turn:-18deg; }
+@keyframes funny-small-step { to { translate:0 -3px; rotate:3deg; } }
+.funny-frog:is([data-scene-step="sink-mouth"],[data-scene-step="one-eye"],[data-scene-step="under-shadow"]) { --frog-body:0; }
+.funny-frog[data-scene-step="under-shadow"] .funny-sun-shadow { visibility:hidden; }
+.funny-frog[data-scene-step="under-shadow"] { --frog-left-eye:0; --frog-right-eye:0; }
+.funny-frog[data-scene-step="one-eye"] { --frog-right-eye:0; }
+.funny-frog:is([data-scene-step="sink-mouth"],[data-scene-step="one-eye"],[data-scene-step="under-shadow"]) > svg { translate:0 12px; }
+.funny-spider-thread[data-web-flake="caught"] > svg { transform:scaleY(1.48); transform-origin:top; transition:transform .25s; }
+.funny-spider-thread:is([data-web-flake="caught"],[data-web-flake="released"])::after { content:'❄︎'; position:absolute; left:var(--flake-at); top:6px; color:#f8fcff; text-shadow:0 0 2px #657c9b; font:15px/1 sans-serif; translate:-50% -45%; }
+.funny-spider-thread[data-web-flake="released"]::after { animation:funny-loose-flake .8s ease-in both; }
+.funny-spider-thread[data-web-flake="released"] > svg { animation:funny-web-tug .24s ease-out 2; }
+.funny-visitor[data-scene-step="silk-recoil"] > svg:first-child { animation:funny-silk-hop .42s ease-out; }
+@keyframes funny-loose-flake { to { translate:-35% 36px; opacity:0; } }
+@keyframes funny-silk-hop { 40% { translate:0 -8px; rotate:-6deg; } }
+.funny-snowman[data-weather-act="scarf-gust"] .funny-accessory { visibility:hidden; }
+.funny-snowman[data-scene-step="scarf-over-eyes"] { --scarf-angle:155deg; --scarf-length:1.55; --snow-arms:1.6; }
+.funny-snowman[data-scene-step="first-tug"] { --scarf-angle:106deg; --scarf-length:1.35; --snow-arms:1.35; }
+.funny-snowman[data-scene-step="scarf-clear"] { --scarf-angle:18deg; }
+.funny-elf[data-scene-step="tuck-scarf"] { --elf-brace:100deg; }
+.funny-mouse[data-scene-step="last-paddle"] > svg:first-child { animation:funny-boat-rock .44s ease-in-out 1; }
+.funny-mouse[data-scene-step="look-at-keel"] > svg:first-child { rotate:14deg; }
+.funny-penguin[data-scene-step="belly-brake"] > svg:first-child { rotate:64deg; scale:1 .87; }
+.funny-penguin[data-scene-step="peer-in-ice"] > svg:first-child { rotate:24deg; }
+.funny-penguin:is([data-scene-step="waddle-around"],[data-scene-step="past-crack"]) > svg:first-child { animation:funny-small-step .18s ease-in-out infinite alternate; }

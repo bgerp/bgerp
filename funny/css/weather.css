@@ -105,3 +105,4 @@
 .funny-weather-breath-window { position:absolute; width:38px; height:20px; translate:-50% -40%; border-radius:50%; border:1px solid #b2d8e58c; box-shadow:inset 0 0 4px #d5edf4; animation:funny-refreeze-window 4.1s ease-in-out both; }
 .funny-weather-breath-window::after { content:''; position:absolute; width:5px; height:7px; left:48%; bottom:-3px; border-radius:60%; background:linear-gradient(#e9faff,#88bacc); }
 @keyframes funny-refreeze-window { 0% { scale:.3; opacity:0; } 22%,50% { scale:1; opacity:1; background:transparent; } 82% { background:#d9eef4b5; } to { opacity:0; } }
+.funny-weather-grounded-leaf .funny-weather-leaf { animation:none; transform:scaleY(.5) rotate(-5deg); transition:transform .25s; }

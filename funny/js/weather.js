@@ -228,6 +228,11 @@
                         drop.style.setProperty('--fall', fall + 'px');
                         details[details.length-1].drip = {x:Number.parseFloat(drop.style.left),y:bank.top,fall:fall,born:time};
                         if (bank.amount >= 4) detail('splash', Number.parseFloat(drop.style.left), bank.top, 850);
+                        // A shallow pool under a floating leaf loses water with its visible runoff.
+                        if (time<bank.leafUntil && bank.amount<.5) {
+                            bank.amount=Math.max(0,bank.amount-.16);
+                            bank.node.style.height=bank.amount+'px';
+                        }
                     }
                 });
             }
@@ -610,11 +615,14 @@
                 });
                 if (!best) return null;
                 var bank = best.bank, left = bank.left, right = bank.right, top = bank.top, consumed = false, cracked = false;
-                function valid() {
-                    return !!layer && active() && banks.indexOf(bank) >= 0 && bank.target.isConnected &&
-                        bank.left === left && bank.right === right && bank.top === top && matchesDeposit(bank);
+                function sameEdge() {
+                    return !!layer && active() && banks.indexOf(bank)>=0 && bank.target.isConnected &&
+                        bank.left===left && bank.right===right && bank.top===top;
                 }
-                return {x:best.x,y:best.y,left:bank.left,right:bank.right,valid:valid,step:function (x) {
+                function valid() { return sameEdge() && matchesDeposit(bank); }
+                return {x:best.x,y:best.y,left:bank.left,right:bank.right,valid:valid,
+                    floatLeaf:function () { if (kind==='water' && valid()) bank.leafUntil=performance.now()+2300; },
+                    drained:function () { return kind==='water' && sameEdge() && bank.amount<.25; },step:function (x) {
                     if (kind !== 'snow' || !valid() || x < bank.left || x > bank.right) return false;
                     detail('footprints', x, bank.top - bank.amount / 2, 3200); return true;
                 },thaw:function () {
@@ -633,10 +641,11 @@
                     if (kind !== 'water' || consumed || !valid()) return false;
                     consumed = true; bank.amount = Math.max(0,bank.amount-0.3); bank.node.style.height = bank.amount+'px';
                     detail('ripple',best.x,bank.top,1000); return true;
-                },crack:function () {
+                },crack:function (maker,turn) {
                     if (kind !== 'ice' || cracked || !valid()) return false;
                     var node = detail('ice-crack',best.x,bank.top,2600);
                     if (!node) return false;
+                    if (maker==='polarbear') details[details.length-1].bearCrack={x:best.x,y:bank.top,valid:valid,turn:turn};
                     cracked = true; return true;
                 },collect:function () {
                     if (kind !== 'snow' || !valid()) return false;
@@ -685,6 +694,33 @@
                     return true;
                 }};
             };
+            /** Return a bear-made fracture only while its weather decoration and edge still exist. */
+            window.funnyWeather.crackAhead=function (x,y,dx,dy) {
+                if (!window.funnyWeather.visible()) return null;
+                var item=details.find(function (d) {
+                    var c=d.bearCrack;
+                    if (!c || d.until-performance.now()<700 || !c.valid()) return false;
+                    var ahead=(c.x-x)*dx+(c.y-y)*dy, lateral=Math.abs((c.x-x)*dy-(c.y-y)*dx);
+                    return ahead>5 && ahead<90 && lateral<28;
+                });
+                return item && item.bearCrack;
+            };
+
+            /** Transfer a large canvas flake to a real strand just as it crosses the middle of the web. */
+            window.funnyWeather.catchWebFlake=function (c) {
+                if (!window.funnyWeather.visible() || !canvas || weather.indexOf('snow')<0) return null;
+                var dx=c.toX-c.x,dy=c.toY-c.y;
+                if (Math.abs(dx)<12) return null;
+                for (var i=0;i<particles.length;i++) {
+                    var p=particles[i], t=(p.x-c.x)/dx;
+                    if (!p.snow || p.size<2.5 || t<.24 || t>.76) continue;
+                    var y=c.y+t*dy+5;
+                    if (p.y>y || p.y<y-8) continue;
+                    var hit={x:p.x,y:y,t:t}; resetParticle(p);return hit;
+                }
+                return null;
+            };
+
             /** A cat can borrow one actual falling drop without renewing its original deadline. */
             window.funnyWeather.dripNear = function (x, y, radius) {
                 if (!layer || !active() || weather.indexOf('rain') < 0) return null;
@@ -746,6 +782,8 @@
                 },move:function (x, y) {
                     if (!borrowed || !valid()) return false;
                     item.node.style.left = (x - 24) + 'px'; item.node.style.top = (y - 8) + 'px'; return true;
+                },flatten:function () {
+                    if (borrowed && valid()) item.node.classList.add('funny-weather-grounded-leaf');
                 },release:function () {
                     if (!borrowed) return;
                     borrowed = item.borrowed = false; item.kicked = true; item.node.remove();
