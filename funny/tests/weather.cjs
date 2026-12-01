@@ -127,7 +127,7 @@ check('sun follows local time from right through high noon to left, stays in the
             const e=environment({icon,width,date:'2026-10-30T'+hour+':00:00'});e.window.funnyWeather.trigger('manual');
             const sun=e.layer().children.find(n=>n.className==='funny-weather-sun');
             const x=parseFloat(sun.style.left),y=parseFloat(sun.style.top);positions[hour]={x,y};
-            assert(x>=0 && x+90<=width);assert(y>=0 && y+90<=e.window.innerHeight);
+            assert(x>=0 && x+90<=width);assert(y>=0 && y+90<=e.window.funnyWeather.skyBottom());
         }
         assert(positions['08'].x+45>width/2);assert.equal(positions['12'].x+45,width/2);assert(positions['17'].x+45<width/2);
         assert(positions['12'].y<positions['08'].y && positions['12'].y<positions['17'].y);
@@ -137,6 +137,22 @@ check('sun follows local time from right through high noon to left, stays in the
     e.tick(4000);assert(parseFloat(sun.style.left)<before);assert(e.layer().children.includes(sun));
     e.document.emit('pointermove');e.tick(1100);assert(!e.layer());assert.equal(e.timers.size,1);assert.equal(e.frames.size,0);
 });
+check('only a drawn sky reserves space, including its fade, and the band scales down on short screens',()=>{
+    for (const height of [320, 900]) for (const icon of ['partly-cloudy-day','clear-night','cloudy','fog']) {
+        const e=environment({icon,height,standalone:false}), w=e.window.funnyWeather;
+        const band=w.skyBottom(true);
+        assert.equal(w.skyBottom(),0);
+        if (icon==='fog') assert.equal(band,0);
+        else assert(band>0 && band<=Math.min(height*.28+1,132));
+        w.trigger('manual');
+        assert.equal(w.skyBottom(),band);
+        assert.equal(parseFloat(e.layer().style['--funny-sky-height']),band);
+        const disc=e.layer().children.find(n=>/^funny-weather-(sun|moon)$/.test(n.className));
+        if (disc) assert(parseFloat(disc.style.top)+parseFloat(disc.style.height)<=band);
+        e.document.emit('pointermove');e.tick(999);assert.equal(w.skyBottom(),band);
+        e.tick(1);assert.equal(w.skyBottom(),0);
+    }
+});
 check('moon crosses the night from left to right through midnight, without a jump at the date change',()=>{
     for(const width of [320,1000]) for(const icon of ['clear-night','partly-cloudy-night','showers-night']) {
         const positions={};
@@ -144,7 +160,7 @@ check('moon crosses the night from left to right through midnight, without a jum
             const e=environment({icon,width,date:'2026-11-06T'+hour+':00:00'});e.window.funnyWeather.trigger('manual');
             const moon=e.layer().children.find(n=>n.className==='funny-weather-moon');
             const x=parseFloat(moon.style.left),y=parseFloat(moon.style.top);positions[hour]={x,y};
-            assert(x>=0 && x+52<=width);assert(y>=0 && y+52<=e.window.innerHeight);
+            assert(x>=0 && x+52<=width);assert(y>=0 && y+52<=e.window.funnyWeather.skyBottom());
         }
         assert(positions['20'].x+26<width/2);assert.equal(positions['00'].x+26,width/2);assert(positions['04'].x+26>width/2);
         assert(positions['00'].y<positions['20'].y && positions['00'].y<positions['04'].y);

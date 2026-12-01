@@ -26,6 +26,7 @@
             var pointer = {x: window.innerWidth / 2, y: window.innerHeight / 2};
             var visitors = [], portals = [], marks = [], surfaceEffects = [], departures = [], frame = 0, timer = 0;
             var bursts = [], restorations = [], peeker = null, peeked = false, weather = '', weatherAt = -Infinity, wind = {x:0,y:0,speed:0};
+            var skyBottom = 0;
             var stats = null, caughtLabel = null, escapedLabel = null, bestLabel = null, caughtCount = 0, escapedCount = 0, bestCount = 0;
             var gentle = options.strength === 'gentle';
             var IMP_LIMIT = 50, MAX_VISITOR_AGE = 180000;
@@ -534,10 +535,22 @@
                 if (chimeGains) return function () { chimeGains.forEach(function (gain) { gain.disconnect(); }); };
             }
 
+            /** A group opens its portal before the weather starts drawing the same scene. */
+            function readSkyBottom(upcoming) {
+                var api = window.funnyWeather;
+                return api && api.skyBottom ? api.skyBottom(upcoming) : 0;
+            }
+
+            /** Centre height that clears the sky, including the sprite's bob and any raised umbrella. */
+            function minimumY(height, outfit) {
+                return skyBottom ? skyBottom + height * (outfit === 'umbrella' ? 0.95 : 0.5) + 6 : 0;
+            }
+
             /** Finds a destination near the pointer, proportional to the viewport and apart from other visitors. */
-            function safePosition(width, height, origin) {
+            function safePosition(width, height, origin, outfit) {
                 var marginX = width / 2 + 20, marginY = height / 2 + 20;
-                if (window.innerWidth < width + 80 || window.innerHeight < height + 100) return null;
+                var top = Math.max(marginY, minimumY(height, outfit));
+                if (window.innerWidth < width + 80 || window.innerHeight < height + 100 || top > window.innerHeight - marginY) return null;
                 var size = Math.min(window.innerWidth, window.innerHeight);
                 var best = null, bestGap = -1;
                 // A nearby ring scales with the viewport; never push the visitor to a far corner.
@@ -545,7 +558,7 @@
                     var angle = random(0, Math.PI * 2), radius = origin ? random(size * 0.07, size * 0.14) : random(size * 0.23, size * 0.34);
                     var center = origin || pointer;
                     var x = clamp(center.x + Math.cos(angle) * radius, marginX, window.innerWidth - marginX);
-                    var y = clamp(center.y + Math.sin(angle) * radius, marginY, window.innerHeight - marginY);
+                    var y = clamp(center.y + Math.sin(angle) * radius, top, window.innerHeight - marginY);
                     var distance = Math.hypot(x - pointer.x, y - pointer.y);
                     if (distance < Math.max(width, size * 0.20)) continue;
                     var gap = visitors.reduce(function (min, v) {
@@ -1639,7 +1652,8 @@
                 if (!sky.rain || sky.temperature===null || sky.temperature<=12 || !visibleForecast() || !api.surfaceNear) return null;
                 var x=pointer.x<window.innerWidth/2?window.innerWidth*.75:window.innerWidth*.25;
                 var pond=api.surfaceNear(x,window.innerHeight*.55,'water',Math.hypot(window.innerWidth,window.innerHeight));
-                if (!pond || !pond.valid() || pond.right-pond.left<28 || pond.y<55) return null;
+                // At a rainy edge leave room for the frog and its umbrella above the waterline.
+                if (!pond || !pond.valid() || pond.right-pond.left<28 || pond.y<(skyBottom ? skyBottom+65 : 55)) return null;
                 var at=clamp(pond.x,Math.max(28,pond.left+12),Math.min(window.innerWidth-28,pond.right-12));
                 if (Math.hypot(at-pointer.x,pond.y-pointer.y)<165 || !sceneAvailable({x:at,y:pond.y},performance.now())) return null;
                 return {x:at,y:pond.y,valid:pond.valid};
@@ -3745,6 +3759,7 @@
                         if (Math.abs(wind.x)>=Math.abs(wind.y)) { x=wind.x>0?r.right+v.width/2+6:r.left-v.width/2-6; y=(r.top+r.bottom)/2; }
                         else y=wind.y>0?r.bottom+v.height/2+6:r.top-v.height/2-6;
                     }
+                    if (y < minimumY(v.height, v.outfit)) return;
                     var marginY = side === 'top' ? v.height/2 : v.height;
                     if (side && (x<v.width || x>window.innerWidth-v.width || y<marginY || y>window.innerHeight-marginY)) return;
                     var distance = Math.hypot(x - v.x, y - v.y);
@@ -4155,11 +4170,12 @@
             /** At most one silent peek per page, replacing an automatic group near a visible block. */
             function showPeek() {
                 if (!active()) return false;
+                var minTop = Math.max(90, readSkyBottom(true) + 34);
                 var pool = characters().filter(function (name) { return name !== 'fly' && name !== 'mosquito' && name !== 'present'; }), positions = [];
                 if (!pool.length) return false;
                 Array.prototype.forEach.call(document.querySelectorAll('[id^="blockPortal_"]'), function (block) {
                     var rect = block.getBoundingClientRect(), x = (rect.left + rect.right) / 2;
-                    if (rect.width > 80 && rect.height > 0 && rect.top >= 90 && rect.top < window.innerHeight - 40 && rect.left >= 0 && rect.right <= window.innerWidth && !block.closest('[aria-hidden="true"]') && Math.hypot(x - pointer.x, rect.top - pointer.y) > 180) positions.push({x:x,y:rect.top});
+                    if (rect.width > 80 && rect.height > 0 && rect.top >= minTop && rect.top < window.innerHeight - 40 && rect.left >= 0 && rect.right <= window.innerWidth && !block.closest('[aria-hidden="true"]') && Math.hypot(x - pointer.x, rect.top - pointer.y) > 180) positions.push({x:x,y:rect.top});
                 });
                 if (!positions.length) return false;
                 var place = positions[Math.floor(Math.random() * positions.length)];
@@ -4262,7 +4278,7 @@
                 if (character === 'spiders') {
                     // A vertical entry must not pass through the stationary pointer.
                     if (Math.abs(destination.x - pointer.x) < 110) destination.x = clamp(pointer.x + (pointer.x < window.innerWidth / 2 ? 130 : -130), width, window.innerWidth - width);
-                    visitor.x = destination.x; visitor.y = -height / 2; visitor.descending = true;
+                    visitor.x = destination.x; visitor.descending = true;
                     var line = document.createElement('div'); line.className = 'funny-spider-line'; line.setAttribute('aria-hidden', 'true');
                     [25, 60, 96].forEach(function (x) { var strand = document.createElement('i'); strand.style.left = x / 120 * 100 + '%'; line.appendChild(strand); });
                     document.body.appendChild(line); visitor.thread = line; node.setAttribute('data-descending', 'true');
@@ -4271,6 +4287,12 @@
                 visitors.push(visitor);
                 weather = window.funnyWeather ? window.funnyWeather.current() : '';
                 dress(visitor);
+                var top = minimumY(height, visitor.outfit);
+                if (skyBottom) {
+                    visitor.from.y = Math.max(visitor.from.y, top);
+                    destination.y = Math.max(destination.y, top);
+                }
+                if (visitor.descending) visitor.y = visitor.from.y = skyBottom ? top : -height / 2;
                 positionVisitor(visitor, now);
                 document.body.appendChild(node);
                 // Notifications already have their own sound.
@@ -4288,6 +4310,7 @@
                     return;
                 }
                 lastFrame = now;
+                skyBottom = readSkyBottom(false);
                 if (now - weatherAt >= 1000) {
                     weatherAt = now;
                     weather = window.funnyWeather ? window.funnyWeather.current() : '';
@@ -4351,11 +4374,13 @@
                     v.x = clamp(v.x, v.width / 2 + 8, window.innerWidth - v.width / 2 - 8);
                     v.y = clamp(v.y, v.height / 2 + 8, window.innerHeight - v.height / 2 - 8);
                 }
+                if (skyBottom) v.y = Math.max(v.y, minimumY(v.height, v.outfit));
                 var bob = v.leaving || v.descending || (v.perch && v.perch.arrived) ? 0 : Math.sin((now - v.born) / (v.fed ? 650 : 380)) * 3;
                 v.node.style.transform = 'translate(' + (v.x - v.width / 2) + 'px,' + (v.y - v.height / 2 + bob) + 'px)';
                 if (v.thread) {
                     v.thread.style.left = (v.x - v.width / 2) + 'px'; v.thread.style.width = v.width + 'px';
-                    v.thread.style.height = Math.max(0, v.y - v.height / 2) + 'px';
+                    v.thread.style.top = skyBottom + 'px';
+                    v.thread.style.height = Math.max(0, v.y - v.height / 2 - skyBottom) + 'px';
                 }
                 var kind = trailKinds[v.character], winter = v.character === 'sleigh' || v.character === 'deer';
                 if (v.character === 'snowman') {
@@ -4958,6 +4983,7 @@
                         y = r.bottom + v.height / 2 - 5;
                         if (y + v.height / 2 > window.innerHeight - 20 || segmentDistance(pointer.x, pointer.y, v.x, v.y, x, y) < 130) return;
                     }
+                    if (y < minimumY(v.height, v.outfit)) return;
                     var distance = Math.hypot(x - v.x, y - v.y);
                     if (distance >= nearest || Math.hypot(x - pointer.x, y - pointer.y) < 150 || visitors.some(function (other) {
                         return other !== v && other.perch && Math.hypot(x - other.perch.x, y - other.perch.y) < v.width + 12;
@@ -5169,7 +5195,7 @@
             function flyInsect(v, now, delta) {
                 if (!v.flight || now >= v.flight.until) {
                     var margin = v.width, x = clamp(v.x + random(-140, 140), margin, window.innerWidth - margin);
-                    var y = clamp(v.y + random(-100, 100), margin, window.innerHeight - margin);
+                    var y = clamp(v.y + random(-100, 100), Math.max(margin, minimumY(v.height, v.outfit)), window.innerHeight - margin);
                     if (segmentDistance(pointer.x, pointer.y, v.x, v.y, x, y) < 85) { x = v.x; y = v.y; }
                     v.flight = {x:x,y:y,until:now + random(1200, 2300)};
                 }
@@ -5257,7 +5283,7 @@
                     if (now < v.fleeUntil || elapsed >= 1800) releaseThread(v);
                     else {
                         var descent = 1 - Math.pow(1 - elapsed / 1800, 2);
-                        v.y = -v.height / 2 + (v.destination.y + v.height / 2) * descent;
+                        v.y = v.from.y + (v.destination.y - v.from.y) * descent;
                         v.launched = elapsed < 650;
                         return;
                     }
@@ -5316,6 +5342,10 @@
                             var awayLength = Math.hypot(awayX, awayY); awayX /= awayLength; awayY /= awayLength;
                             encounterState(v, 'avoiding-web');
                         }
+                        if (skyBottom && awayY < 0 && v.y <= minimumY(v.height, v.outfit) + 16) {
+                            awayX = Math.sign(awayX) || (v.x < window.innerWidth / 2 ? -1 : 1);
+                            awayY = 0;
+                        }
                         v.x += awayX * speed * delta;
                         v.y += awayY * speed * delta;
                     } else if (!divert && v.insect && !v.wander && distance > 130) flyInsect(v, now, delta);
@@ -5344,7 +5374,7 @@
                 var marginX = v.width / 2 + 20, marginY = v.height / 2 + 20;
                 if (v.x < marginX) v.wander.x = Math.abs(v.wander.x);
                 if (v.x > window.innerWidth - marginX) v.wander.x = -Math.abs(v.wander.x);
-                if (v.y < marginY) v.wander.y = Math.abs(v.wander.y);
+                if (v.y < Math.max(marginY, minimumY(v.height) + 20)) v.wander.y = Math.abs(v.wander.y);
                 if (v.y > window.innerHeight - marginY) v.wander.y = -Math.abs(v.wander.y);
                 v.x += v.wander.x * 6 * delta; v.y += v.wander.y * 6 * delta;
                 giftTag(v,performance.now());
@@ -5353,6 +5383,11 @@
             /** Curious visitors turn away after seeing the pointer; cats circle it and reach with a paw. */
             function idleMotion(v, now, delta, dx, dy, distance) {
                 var cat = v.character === 'cat' || v.character === 'blackcat', speed = v.character === 'wolf' ? 70 : 22;
+                var top = minimumY(v.height, v.outfit);
+                if (skyBottom && pointer.y < top) {
+                    dy = Math.max(1, v.y - top);
+                    distance = Math.hypot(dx, dy);
+                }
                 if (!cat && !v.wander && distance <= 145) {
                     var angle = Math.atan2(dy, dx) + random(-1.1, 1.1);
                     v.wander = {x:Math.cos(angle),y:Math.sin(angle)}; v.node.setAttribute('data-curious', 'wander');
@@ -5361,7 +5396,7 @@
                     var marginX = v.width / 2 + 35, marginY = v.height / 2 + 35;
                     if (v.x < marginX) v.wander.x = Math.abs(v.wander.x);
                     if (v.x > window.innerWidth - marginX) v.wander.x = -Math.abs(v.wander.x);
-                    if (v.y < marginY) v.wander.y = Math.abs(v.wander.y);
+                    if (v.y < Math.max(marginY, top + 20)) v.wander.y = Math.abs(v.wander.y);
                     if (v.y > window.innerHeight - marginY) v.wander.y = -Math.abs(v.wander.y);
                     if (distance < 140 && dx * v.wander.x + dy * v.wander.y < 0) {
                         v.wander.x = dx / distance; v.wander.y = dy / distance;
@@ -5454,6 +5489,7 @@
             function mealPoint(v, rect) {
                 var point = {x:clamp(rect.left + rect.width / 2, v.width / 2, window.innerWidth - v.width / 2),
                     y:clamp(rect.top + rect.height / 2, v.height / 2, window.innerHeight - v.height / 2)};
+                if (point.y < minimumY(v.height, v.outfit)) return null;
                 return segmentDistance(pointer.x, pointer.y, v.x, v.y, point.x, point.y) < Math.max(90, v.width) ? null : point;
             }
 
@@ -5611,11 +5647,14 @@
                 var cooldown = reason === 'random' && frequent ? 10000 : 45000;
                 if (!active() || (reason !== 'manual' && (visitors.length || portals.length || peeker || performance.now() - lastAppearance < cooldown))) return false;
                 if (reason === 'manual') removePeek();
+                skyBottom = readSkyBottom(true);
                 var pool = characters();
                 var count = Math.min(gentle ? 1 : 1 + Math.floor(Math.random() * 7), pool.length, visitorLimit() - visitors.length);
                 if (count <= 0) return false;
                 var width = Math.min(pool.indexOf('sleigh') !== -1 ? 120 : 76, Math.min(window.innerWidth, window.innerHeight) * 0.25);
-                var origin = reason === 'manual' ? {x: pointer.x, y: pointer.y} : safePosition(width, width * 5 / 6);
+                var outfit = skyBottom && window.funnyWeather.current().indexOf('rain') >= 0 ? 'umbrella' : '';
+                var height = width * 5 / 6;
+                var origin = reason === 'manual' ? {x: pointer.x, y: Math.max(pointer.y, minimumY(height, outfit))} : safePosition(width, height, null, outfit);
                 if (!origin) return false;
                 var delay = 0, portal = null;
                 var summonedAt = performance.now();

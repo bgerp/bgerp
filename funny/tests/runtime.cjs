@@ -1575,6 +1575,23 @@ check('a fly chased toward a web bends around it while increasing distance from 
     assert(verified,'a head-on chase was exercised through public pointer events');
 });
 
+check('portals, visitors and descending spiders stay below the visible sky from their first frame',()=>{
+    for (const height of [360, 800]) for (const character of ['spiders','sleigh','ghost','cat']) {
+        const e=environment({mode:'selected',characters:[character],trigger:'manual'},{realWeather:true,height});
+        e.click({clientY:12});
+        const v=e.visitors()[0], band=e.window.funnyWeather.skyBottom();
+        assert(v && band>0);
+        const portal=e.document.body.children.find(n=>n.className==='funny-portal');
+        if (character==='spiders') {
+            const thread=e.document.body.children.find(n=>n.className==='funny-spider-line');
+            assert.equal(parseFloat(thread.style.top),band);
+        } else assert(parseFloat(portal.style.top)>=band);
+        for (let i=0;i<200;i++) {
+            assert(e.center(v).y-parseFloat(v.style.height)/2>=band,character);
+            e.tick(32);
+        }
+    }
+});
 check('spiders descend on passive threads away from the pointer, then resume landing without an empty portal',()=>{
     for(const coarse of [false,true]) {
         const e=environment({mode:'selected',characters:['spiders'],trigger:'manual'},{coarse});e.click();
