@@ -5510,7 +5510,7 @@ function setEditFavIcon(iconPath, dotColor) {
 
     dotColor = dotColor || '#ff0000';
     var cacheName = 'bgerpEditFavicon|' + dotColor;
-    var source = iconPath + '|record-dot-v2';
+    var source = iconPath + '|record-dot-v3';
 
     try {
         var cached = JSON.parse(localStorage.getItem(cacheName));
@@ -5530,15 +5530,20 @@ function setEditFavIcon(iconPath, dotColor) {
             var context = canvas.getContext('2d');
             canvas.width = size;
             canvas.height = size;
+            context.globalAlpha = 0.6;
             context.drawImage(image, 0, 0, size, size);
+            context.globalAlpha = 1;
 
-            // Белият кант отделя цветната точка от произволен фон.
+            // При показване на 16 × 16 px белият кант от 5 px става 1,25 px.
+            var dotRadius = 13;
+            var outerRadius = dotRadius + 5;
+            var center = size - outerRadius - 1;
             context.beginPath();
-            context.arc(47, 47, 16, 0, 2 * Math.PI);
+            context.arc(center, center, outerRadius, 0, 2 * Math.PI);
             context.fillStyle = '#ffffff';
             context.fill();
             context.beginPath();
-            context.arc(47, 47, 13, 0, 2 * Math.PI);
+            context.arc(center, center, dotRadius, 0, 2 * Math.PI);
             context.fillStyle = dotColor;
             context.fill();
 
