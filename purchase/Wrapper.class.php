@@ -9,7 +9,7 @@
  * @package   purchase
  *
  * @author    Stefan Stefanov <stefan.bg@gmail.com>
- * @copyright 2006 - 2014 Experta OOD
+ * @copyright 2006 - 2026 Experta EOOD
  * @license   GPL 3
  *
  * @since     v 0.1
@@ -26,7 +26,6 @@ class purchase_Wrapper extends plg_ProtoWrapper
         $this->TAB('purchase_Quotations', 'Оферти', 'ceo,purchase');
         $this->TAB('purchase_Services', 'Протоколи->Приемателни', 'ceo,purchase');
         $this->TAB('purchase_SparePartsProtocols', 'Протоколи->Резервни части', 'ceo,purchase,acc');
-        $this->TAB('purchase_Vops', 'Протоколи->ВОП', 'ceo,purchase');
         $this->TAB('purchase_ClosedDeals', 'Приключвания', 'ceo,purchase');
         $this->TAB('purchase_PurchasesData', 'Дебъг->Покупки', 'admin,ceo,debug');
 

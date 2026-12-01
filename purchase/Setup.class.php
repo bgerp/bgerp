@@ -92,6 +92,36 @@ defIfNot('PURCHASE_ASSET_TRANSFER_REPLACEMENTS_FROM_INVOICE_ABOVE', '1000');
 
 
 /**
+ * Последният ръчно издаден номер на протокол за ВОП
+ */
+defIfNot('PURCHASE_VOP_LAST_MANUAL_NUMBER', 8715);
+
+
+/**
+ * От коя дата на протокола се генерират протоколи за ВОП
+ */
+defIfNot('PURCHASE_VOP_START_DATE', '');
+
+
+/**
+ * Основание за издаване на протокол за ВОП
+ */
+defIfNot('PURCHASE_VOP_ISSUE_REASON', 'чл. 117, ал. 1, т. 1 от ЗДДС');
+
+
+/**
+ * Основание за начисляване на ДДС в протокол за ВОП при стоки
+ */
+defIfNot('PURCHASE_VOP_VAT_REASON_GOODS', 'чл. 84 от ЗДДС');
+
+
+/**
+ * Основание за начисляване на ДДС в протокол за ВОП при услуги
+ */
+defIfNot('PURCHASE_VOP_VAT_REASON_SERVICES', 'чл. 82, ал. 2, т. 3 от ЗДДС');
+
+
+/**
  * Покупки - инсталиране / деинсталиране
  *
  *
@@ -99,7 +129,7 @@ defIfNot('PURCHASE_ASSET_TRANSFER_REPLACEMENTS_FROM_INVOICE_ABOVE', '1000');
  * @package   purchase
  *
  * @author    Stefan Stefanov <stefan.bg@gmail.com>
- * @copyright 2006 - 2014 Experta OOD
+ * @copyright 2006 - 2026 Experta EOOD
  * @license   GPL 3
  *
  * @since     v 0.1
@@ -141,7 +171,6 @@ class purchase_Setup extends core_ProtoSetup
         'purchase_ClosedDeals',
         'purchase_Invoices',
         'purchase_InvoiceDetails',
-        'purchase_Vops',
         'purchase_PurchasesData',
         'purchase_Quotations',
         'purchase_QuotationDetails',
@@ -185,6 +214,11 @@ class purchase_Setup extends core_ProtoSetup
         'PURCHASE_SET_DEFAULT_DEALER_ID' => array('enum(yes=Включено,no=Изключено)', 'caption=Попълване на дефолтен закупчик в покупката->Избор'),
         'PURCHASE_SHOW_CODE_IN_SEPARATE_COLUMN' => array('enum(no=Не,yes=Да)', 'caption=Показване на кода на артикула в покупката в отделна колонка->Избор'),
         'PURCHASE_ASSET_TRANSFER_REPLACEMENTS_FROM_INVOICE_ABOVE' => array('double(Min=0)', 'caption=Над каква сума за покупка на резервни части да се пуска протокол за предаване на ремонт->Сума'),
+        'PURCHASE_VOP_LAST_MANUAL_NUMBER' => array('int(Min=0)', 'caption=Протоколи за ВОП->Последен ръчно издаден номер'),
+        'PURCHASE_VOP_ISSUE_REASON' => array('varchar', 'caption=Протоколи за ВОП->Основание за издаване'),
+        'PURCHASE_VOP_VAT_REASON_GOODS' => array('varchar', 'caption=Протоколи за ВОП->Основание за ДДС (стоки)'),
+        'PURCHASE_VOP_VAT_REASON_SERVICES' => array('varchar', 'caption=Протоколи за ВОП->Основание за ДДС (услуги)'),
+        'PURCHASE_VOP_START_DATE' => array('date', 'caption=Протоколи за ВОП->Генериране от дата,hint=Фактури с по-ранна дата на протокола не получават протокол'),
     );
     
     

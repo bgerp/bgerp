@@ -12,21 +12,14 @@
                                         <div class='document-title'>|Протокол|*</div>
                                         <div class='small' style='margin-bottom:5px'>|по ЗДДС ( в т.ч. за ВОП )|*</div>
                                         <div class='invInfo'>|Номер|*</div>
-                                        <div class="bigData">[#vodNumber#]</div>
+                                        <div class="bigData">[#vopNumber#]</div>
                                         <div class='invInfo'>|Дата|*</div>
-                                        <div class="bigData">[#vodDate#]</div>
+                                        <div class="bigData">[#vopDate#]</div>
                                         <!--ET_BEGIN originInv-->
                                         <div class='bigData' style="margin-top: 10px;">
                                             <div id='origin-title'>към Фактура <b>[#originInv#]</b><br> от [#originInvDate#]</div>
                                         </div>
                                         <!--ET_END originInv-->
-                                        <!--ET_BEGIN protocolNum-->
-                                        <div class='bigData' style="margin-top: 10px;">
-
-                                            <div id='origin-title'>|корекция на протокол|* №<b>[#protocolNum#]</b><br> |от|* [#protocolDate#]</div>
-
-                                        </div>
-                                        <!--ET_END protocolNum-->
                                         <!--ET_BEGIN state-->
                                         <div class="state [#STATE_CLASS#]" style='margin:5px 0;'>[#state#]</div>
                                         <!--ET_END state-->
@@ -101,12 +94,12 @@
                             <tbody>
                                 <tr>
                                     <td style='line-height: 140%;'>
-                                        <!--ET_BEGIN vodIssueReason-->
-                                        <div><span class='quiet'>|Основание за издаване|*:</span> [#vodIssueReason#]</div>
-                                        <!--ET_END vodIssueReason-->
-                                        <!--ET_BEGIN vodVatReason-->
-                                        <div><span class='quiet'>|Основание за начисляване на ДДС|*:</span> [#vodVatReason#]</div>
-                                        <!--ET_END vodVatReason-->
+                                        <!--ET_BEGIN vopIssueReason-->
+                                        <div><span class='quiet'>|Основание за издаване|*:</span> [#vopIssueReason#]</div>
+                                        <!--ET_END vopIssueReason-->
+                                        <!--ET_BEGIN vopVatReason-->
+                                        <div><span class='quiet'>|Основание за начисляване на ДДС|*:</span> [#vopVatReason#]</div>
+                                        <!--ET_END vopVatReason-->
                                         <!--ET_BEGIN vatDate-->  
                                         <div><span class='quiet'>|Данъчно събитие|*:</span> [#vatDate#]</div>
                                         <!--ET_END vatDate-->
