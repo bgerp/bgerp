@@ -81,8 +81,11 @@ class plg_SelectPeriod extends core_Plugin
         $mandatory = (($form->fields[$fF]->mandatory ?? null) || ($form->fields[$fT]->mandatory ?? null)) ? ',mandatory' : '';
         $form->FLD('selectPeriod', 'varchar', "caption=Период,input,before=from,silent,printListFilter=none,before={$fF}{$mandatory}{$refresh},mustExist", array('attr' => array('onchange' => "spr(this,false, {$fFEsc}, {$fTEsc});")));
         
+        // Мениджър, чиито драйвери искат крайна дата (справките), затваря периода "Всички" до днес
+        $newestDate = !empty($mvc->filterAllPeriodToToday) ? dt::today() : null;
+
         $keySel = null;
-        $form->setOptions('selectPeriod', self::getOptions($keySel, $rec->{$fF} ?? null, $rec->{$fT} ?? null, $showFuturePeriods));
+        $form->setOptions('selectPeriod', self::getOptions($keySel, $rec->{$fF} ?? null, $rec->{$fT} ?? null, $showFuturePeriods, true, $newestDate));
 
         if (!$form->isSubmitted() && ($form->cmd != 'refresh')) {
             if (!$keySel) {
@@ -97,7 +100,7 @@ class plg_SelectPeriod extends core_Plugin
         }
 
         if (!empty($rec->selectPeriod) && $rec->selectPeriod != 'select') {
-            list($rec->{$fF}, $rec->{$fT}) = self::getFromTo($rec->selectPeriod);
+            list($rec->{$fF}, $rec->{$fT}) = self::getFromTo($rec->selectPeriod, $newestDate);
             Request::push(array($fF => $rec->{$fF}, $fT => $rec->{$fT}));
         }
         
@@ -110,11 +113,11 @@ class plg_SelectPeriod extends core_Plugin
         $form->input('selectPeriod');
         
         if (!empty($rec->selectPeriod) && $rec->selectPeriod != 'select') {
-            $selPerArr = self::getFromTo($rec->selectPeriod);
+            $selPerArr = self::getFromTo($rec->selectPeriod, $newestDate);
             if ($mandatory && (!$selPerArr || ((!$selPerArr[0]) && (!$selPerArr[1])))) {
                 $form->setError('selectPeriod', 'Трябва да изберете период');
             } else {
-                list($rec->{$fF}, $rec->{$fT}) = self::getFromTo($rec->selectPeriod);
+                list($rec->{$fF}, $rec->{$fT}) = self::getFromTo($rec->selectPeriod, $newestDate);
                 Request::push(array($fF => $rec->{$fF}, $fT => $rec->{$fT}));
             }
         }
@@ -244,8 +247,11 @@ class plg_SelectPeriod extends core_Plugin
     
     /**
      * Изчислява $from и $to
+     *
+     * @param string      $sel
+     * @param string|null $newestDate - крайна дата на периода "Всички"; null - без край
      */
-    public static function getFromTo($sel)
+    public static function getFromTo($sel, $newestDate = null)
     {
         if (date('N') == 7) {
             $now = dt::mysql2timestamp(dt::addDays(-1));
@@ -353,7 +359,7 @@ class plg_SelectPeriod extends core_Plugin
                 $oldestAvailableDate = self::getOldestAvailableDate();
 
                 $from = !empty($oldestAvailableDate) ? $oldestAvailableDate : '';
-                $to = self::getNewestAvailableDate();
+                $to = $newestDate ?? self::getNewestAvailableDate();
 
                 break;
             default:
@@ -407,7 +413,7 @@ class plg_SelectPeriod extends core_Plugin
     /**
      * Подготва опциите за избир на период
      */
-    public static function getOptions(&$keySel = null, $fromSel = null, $toSel = null, $showFutureOptions = false, $showSelect = true)
+    public static function getOptions(&$keySel = null, $fromSel = null, $toSel = null, $showFutureOptions = false, $showSelect = true, $newestDate = null)
     {
         $opt = array();
 
@@ -506,7 +512,7 @@ class plg_SelectPeriod extends core_Plugin
         // Добяваме вербално определение и търсим евентуално ключа отговарящ на избрания период
         foreach ($opt as $key => $val) {
             if (is_scalar($val)) {
-                @list($from, $to) = self::getFromTo($key);
+                @list($from, $to) = self::getFromTo($key, $newestDate);
                 if (!$from || !$to) {
                     continue;
                 }
