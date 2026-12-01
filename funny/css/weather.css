@@ -106,3 +106,4 @@
 .funny-weather-breath-window::after { content:''; position:absolute; width:5px; height:7px; left:48%; bottom:-3px; border-radius:60%; background:linear-gradient(#e9faff,#88bacc); }
 @keyframes funny-refreeze-window { 0% { scale:.3; opacity:0; } 22%,50% { scale:1; opacity:1; background:transparent; } 82% { background:#d9eef4b5; } to { opacity:0; } }
 .funny-weather-grounded-leaf .funny-weather-leaf { animation:none; transform:scaleY(.5) rotate(-5deg); transition:transform .25s; }
+.funny-weather-collar-bead { position:absolute; width:7px; height:9px; margin:-3px; border-radius:54% 46% 55% 45%; background:radial-gradient(circle at 32% 28%,#f0fcff 8%,#9dc8d9 35%,#5990a8 85%); pointer-events:none; }

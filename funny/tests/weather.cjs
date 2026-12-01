@@ -739,4 +739,31 @@ check('encounters: a woven strand borrows actual falling snow only in the active
         e.window.emit('blur');assert(!w.catchWebFlake(strand));
     }
 });
+check('passing clouds cover the actual sun only in visible partly cloudy daylight',()=>{
+    for(const icon of ['partly-cloudy-day','clear-day','partly-cloudy-night']){
+        const e=environment({icon,standalone:false}),w=e.window.funnyWeather;
+        assert.equal(w.sunCovered(),null);w.trigger('manual');
+        if(icon!=='partly-cloudy-day'){assert.equal(w.sunCovered(),null);continue;}
+        const sun=w.sky(),original=e.window.getComputedStyle;
+        let offset=0;
+        e.window.DOMMatrixReadOnly=class {constructor(){Object.assign(this,{a:1,d:1,e:offset,f:0});}};
+        e.window.getComputedStyle=(node,lane)=>lane?{width:'140px',height:'55px',left:sun.x-70+'px',top:sun.y-27.5+'px',transform:'matrix(1,0,0,1,0,0)'}:original(node);
+        assert.equal(w.sunCovered(),true);offset=220;assert.equal(w.sunCovered(),false);
+        e.window.emit('blur');assert.equal(w.sunCovered(),null);
+    }
+});
+check('one hanging runoff bead belongs to a wet edge and yields to expiry, spilling or focus loss',()=>{
+    const e=environment({icon:'rain',temperature:14,standalone:false}),w=e.window.funnyWeather;
+    w.trigger('manual');assert.equal(w.hangingDropNear(100,100,90),null);
+    function borrow(){
+        for(let i=0;i<650;i++){e.tick(100);const bead=w.hangingDropNear(100,100,90);if(bead)return bead;}
+        assert.fail('Expected a wet ledge with runoff due');
+    }
+    const bead=borrow();assert(bead.valid());assert.equal(w.hangingDropNear(bead.x,bead.y,20),null);
+    const pixel=e.layer().children.find(n=>n.className==='funny-weather-collar-bead');
+    bead.move(bead.x+8,bead.y+3);assert.equal(parseFloat(pixel.style.left),bead.x+8);
+    bead.spill();bead.release();assert(!bead.valid());assert(!e.layer().children.includes(pixel));
+    const again=borrow();e.tick(3650);assert(!again.valid());again.release();
+    const last=borrow();e.window.emit('blur');assert(!last.valid());last.release();assert.equal(w.hangingDropNear(100,100,90),null);
+});
 console.log(checks+' weather behavior checks passed');

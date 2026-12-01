@@ -94,18 +94,23 @@ function environment(settings = {}, config = {}) {
 let checks = 0;
 /** Let completed audio promises release each VM fixture before starting the next check. */
 function check(name, fn) { if (process.env.FUNNY_TEST_PATTERN && !new RegExp(process.env.FUNNY_TEST_PATTERN).test(name)) return; setImmediate(()=>{ fn(); checks++; console.log('PASS '+name); }); }
-check('first appearance waits 60-120 seconds and repeat intervals grow to 10-20 minutes', () => {
-    const e = environment({sound:false,mode:'selected',characters:['ghost']});
-    let delay = [...e.timers.values()][0].at;
-    assert(delay>=60000 && delay<=120000);
-    for(let i=0;i<6;i++) {
-        e.tick(delay);
-        assert.equal(e.visitors().length,1);
-        e.tick(60000);
-        assert.equal(e.visitors().length,0);
-        delay = [...e.timers.values()][0].at-e.now();
-        assert(delay>0 && delay<=1200000);
-        if(i>=3) assert(delay+60000>=600000);
+check('every idle interval uses the selected range after automatic and manual groups', () => {
+    for (const [frequency,min,max] of [['normal',60000,120000],['frequent',10000,24000]]) {
+        for (const manual of [true,false]) {
+            const e=environment({frequency,sound:false,mode:'selected',characters:['ghost']});
+            if (manual) e.click();
+            for (let group=0;group<4;group++) {
+                if (group || !manual) {
+                    const delay=Math.max(...[...e.timers.values()].map(timer=>timer.at))-e.now();
+                    assert(delay>=min && delay<=max,frequency+' delay '+delay);
+                    e.tick(delay-1);assert.equal(e.visitors().length,0);
+                    e.tick(1);
+                }
+                assert.equal(e.visitors().length,1);
+                for(let age=0;age<181000 && e.visitors().length;age+=16) e.tick(16);
+                assert.equal(e.visitors().length,0);
+            }
+        }
     }
 });
 check('a page first loaded in the background waits a full initial interval after both visibility and focus arrive',()=>{
@@ -131,9 +136,9 @@ check('automatic appearances require uninterrupted inactivity after mouse, keybo
     }
 });
 check('activity restarts the initial interval after an appearance and repeated pointer coordinates do not postpone it',()=>{
-    const e=environment({frequency:'frequent',sound:'no',mode:'selected',characters:['ghost']});e.tick([...e.timers.values()][0].at);e.tick(60000);
-    e.document.emit('pointermove',e.event({clientX:100,clientY:100}));const due=[...e.timers.values()][0].at;
-    assert(due-e.now()>=10000 && due-e.now()<=24000);e.tick(4000);e.document.emit('pointermove',e.event({clientX:100,clientY:100}));assert.equal([...e.timers.values()][0].at,due);
+    const e=environment({frequency:'frequent',sound:'no',mode:'selected',characters:['ghost']});e.tick([...e.timers.values()][0].at);while(e.visitors().length)e.tick(32);
+    e.document.emit('pointermove',e.event({clientX:100,clientY:100}));const due=Math.max(...[...e.timers.values()].map(t=>t.at));
+    assert(due-e.now()>=10000 && due-e.now()<=24000);e.tick(4000);e.document.emit('pointermove',e.event({clientX:100,clientY:100}));assert.equal(Math.max(...[...e.timers.values()].map(t=>t.at)),due);
     e.tick(due-e.now()+20);assert(e.visitors().length>0);
 });
 check('frequent, fully disabled and double-click-only modes keep their separate triggers', () => {
@@ -155,7 +160,7 @@ check('each double click adds an independent group at different positions', () =
     for(let i=0;i<3;i++) {const before=e.visitors().length;e.click();const added=e.visitors().length-before;assert(added>=1 && added<=3);e.tick(700);}
     assert(e.visitors().length>=3);
     const points=e.visitors().map(e.center);assert(new Set(points.map(p=>`${Math.round(p.x)},${Math.round(p.y)}`)).size>=3);
-    e.tick(80000);assert.equal(e.visitors().length,0);assert.equal(e.raf.size,0);
+    e.tick(200000,250);assert.equal(e.visitors().length,0);assert.equal(e.raf.size,0);
 });
 check('each group has unique characters, with one visitor for a single available character', () => {
     for (const pool of [['ghost'], ['ghost','ghost','unknown'], ['ghost','casper'], ['ghost','casper','zombie','bat'], ['ghost','casper','zombie','sleigh','elf','deer','pumpkin','bat']]) {
@@ -215,13 +220,13 @@ check('seven unique visitors share one portal, stagger their launches and cancel
 check('focused score counts each catch once, counts exits and ignores Escape', () => {
     const e=environment({trigger:'manual',mode:'selected',characters:['ghost']});
     const score=()=>e.document.body.children.find(n=>n.className==='funny-stats').children.slice(0,2).map(n=>n.textContent);
-    e.click();e.tick(60000);assert(!e.document.body.children.some(n=>n.className==='funny-stats'));
+    e.click();e.tick(200000,250);assert(!e.document.body.children.some(n=>n.className==='funny-stats'));
     e.click();assert(!e.document.body.children.some(n=>n.className==='funny-stats'));e.tick(700);
     const p=e.center(e.visitors()[0]);e.document.emit('pointermove',e.event({clientX:p.x,clientY:p.y}));
     e.document.emit('pointermove',e.event({clientX:p.x,clientY:p.y}));e.tick(300);
     assert.deepEqual(score(),['Уцелени: 1','Избягали: 0']);
     e.click();e.document.emit('keydown',{key:'Escape'});e.tick(3000);assert.deepEqual(score(),['Уцелени: 1','Избягали: 0']);
-    e.click();e.tick(60000);assert.deepEqual(score(),['Уцелени: 1','Избягали: 1']);assert.equal(e.raf.size,0);
+    e.click();e.tick(200000,250);assert.deepEqual(score(),['Уцелени: 1','Избягали: 1']);assert.equal(e.raf.size,0);
     const reset=environment({trigger:'manual'});reset.click();
     assert(!reset.document.body.children.some(n=>n.className==='funny-stats'));
 });
@@ -231,7 +236,7 @@ check('blur or a hidden tab resets the score, blocks background catches and star
         const e=environment({trigger:'manual',mode:'selected',characters:['ghost'],scoreKey:key},{storage});
         const stats=()=>e.document.body.children.find(n=>n.className==='funny-stats');
         function catchOne(){e.click();e.tick(700);const p=e.center(e.visitors()[0]);e.document.emit('pointermove',e.event({clientX:p.x,clientY:p.y}));e.tick(300);}
-        catchOne();catchOne();e.click();e.tick(60000);assert.deepEqual(stats().children.map(n=>n.textContent),['Уцелени: 2','Избягали: 1','Рекорд: 2']);
+        catchOne();catchOne();e.click();e.tick(200000,250);assert.deepEqual(stats().children.map(n=>n.textContent),['Уцелени: 2','Избягали: 1','Рекорд: 2']);
         e.click();e.tick(700);const p=e.center(e.visitors()[0]);
         if(hidden)e.document.visibilityState='hidden';else e.document.focused=false;
         // Input queued before the blur/visibility handler must not count as a catch.
@@ -240,7 +245,7 @@ check('blur or a hidden tab resets the score, blocks background catches and star
         assert(!stats());assert.equal(e.visitors().length,0);assert.equal(e.raf.size,0);e.tick(500);assert.equal(e.timers.size,0);
         e.click();e.tick(900000);assert(!stats());assert.equal(e.visitors().length,0);assert.equal(storage.get(key),'2');
         e.document.visibilityState='visible';e.document.focused=true;e.window.emit('focus');assert(!stats());
-        e.click();e.tick(60000);assert(!stats());catchOne();
+        e.click();e.tick(200000,250);assert(!stats());catchOne();
         assert.deepEqual(stats().children.map(n=>n.textContent),['Уцелени: 1','Избягали: 0','Рекорд: 2']);
     }
 });
@@ -302,7 +307,7 @@ check('nearby visitors repel after emerging instead of converging through each o
             assert(Math.hypot(points[i].x-points[j].x,points[i].y-points[j].y)>=76,'visitors overlap');
         }
     }
-    e.tick(60000);assert.equal(e.visitors().length,0);assert.equal(e.raf.size,0);
+    e.tick(200000,250);assert.equal(e.visitors().length,0);assert.equal(e.raf.size,0);
 });
 check('returning to a visible focused tab restarts the full initial interval, even one second before a due appearance',()=>{
     for(const frequency of ['normal','frequent']) for(const hidden of [false,true]) {
@@ -360,7 +365,7 @@ check('touches on controls, scroll gestures and long presses do not summon chara
 });
 check('every character has a sprite and a distinct, short sound signature', () => {
     const signatures = new Set();
-    const characters=['ghost','ghostgirl','ghostplay','casper','zombie','sleigh','elf','snowmaiden','deer','pumpkin','vampire','bat','spiderweb','spiders','cat','blackcat','witch','muncher','wolf','imp','snowman','martenitsa','stork','bunny','chick','butterfly','firefly','fly','mosquito','polarbear','penguin','mouse','snail','squirrel','robin','frog'];
+    const characters=['ghost','ghostgirl','ghostplay','casper','zombie','sleigh','elf','snowmaiden','deer','pumpkin','vampire','bat','spiderweb','spiders','cat','blackcat','witch','muncher','wolf','imp','snowman','martenitsa','stork','bunny','chick','butterfly','firefly','fly','mosquito','polarbear','penguin','mouse','snail','squirrel','robin','frog','hedgehog'];
     const sprites=fs.readFileSync(require('node:path').join(__dirname,'../img/characters.svg'),'utf8');
     for(const character of characters) {
         const e=environment({mode:'selected',characters:[character],trigger:'notification'});e.click();assert(e.visitors()[0].className.includes('funny-'+character));
@@ -370,10 +375,10 @@ check('every character has a sprite and a distinct, short sound signature', () =
     assert.equal(signatures.size,characters.length);
 });
 check('season boundaries, moving Orthodox Easter and manual choices outside the season', () => {
-    const halloween=['squirrel','ghost','ghostgirl','ghostplay','casper','zombie','pumpkin','vampire','bat','spiderweb','spiders','blackcat','witch','muncher','imp'];
+    const halloween=['hedgehog','squirrel','ghost','ghostgirl','ghostplay','casper','zombie','pumpkin','vampire','bat','spiderweb','spiders','blackcat','witch','muncher','imp'];
     const christmas=['sleigh','elf','snowmaiden','deer','snowman','present','spiders'], winter=['snowman','casper','spiders'];
     const march=['martenitsa','stork','spiders'], easter=['bunny','chick','butterfly','spiders'], spring=['stork','butterfly','chick','spiders'];
-    const summer=['butterfly','firefly','mosquito','spiders'], normal=['ghost','ghostgirl','ghostplay','casper','cat','muncher','wolf','spiders','imp','squirrel'];
+    const summer=['butterfly','firefly','mosquito','spiders'], normal=['ghost','ghostgirl','ghostplay','casper','cat','muncher','wolf','spiders','imp','squirrel','hedgehog'];
     for(const [date,pool] of [['2026-10-14',normal],['2026-10-15',halloween],['2026-11-02',halloween],['2026-11-03',normal],
         ['2026-12-01',christmas],['2027-01-07',christmas],['2027-01-08',winter],['2026-02-28',winter],
         ['2026-03-01',march],['2026-03-28',march],['2026-03-29',easter],['2026-04-19',easter],['2026-04-20',spring],
@@ -389,7 +394,7 @@ check('season boundaries, moving Orthodox Easter and manual choices outside the 
             group.forEach(c=>{assert(pool.includes(c),date+': '+c);seen.add(c);});
         }
         // Rare year-round guests need not appear in every finite seasonal sample.
-        pool.filter(name=>!['wolf','spiders','mouse','present'].includes(name) && !(name==='squirrel' && pool===halloween) && (pool===halloween || !['imp','muncher'].includes(name))).forEach(name=>assert(seen.has(name),date+': '+name));
+        pool.filter(name=>!['wolf','spiders','mouse','present'].includes(name) && !(['squirrel','hedgehog'].includes(name) && pool===halloween) && (pool===halloween || !['imp','muncher'].includes(name))).forEach(name=>assert(seen.has(name),date+': '+name));
     }
     const manual=environment({mode:'selected',characters:['sleigh'],trigger:'notification'},{date:'2026-07-01T12:00:00'});
     manual.click();assert(manual.visitors()[0].className.includes('funny-sleigh'));
@@ -693,7 +698,7 @@ check('scary sound is opt-in, short, silent for notifications and stops on blur'
 check('a stalled frame never keeps visitors beyond their hard lifetime', () => {
     for(const character of ['casper','muncher']) {
         const e=environment({trigger:'notification',mode:'selected',characters:[character]});
-        e.click();const elapsed=character==='muncher'?81000:61000;e.tick(elapsed,elapsed);assert.equal(e.visitors().length,0);
+        e.click();const elapsed=character==='muncher'?80000:180000;e.tick(elapsed,elapsed);assert.equal(e.visitors().length,0);
     }
 });
 check('weather outfits follow the forecast, update visitors and leave bounded trails',()=>{
@@ -719,7 +724,7 @@ check('sleigh runners and deer hooves leave bounded, fading directional tracks w
         assert.equal(e.traces.length,0,'winter tracks replace generic weather footprints');
         e.tick(12100);assert(!e.document.body.children.includes(first),'each mark expires within twelve seconds');
         for(let i=0;i<10;i++) {e.click();e.tick(500);assert(tracks().length<=(strength==='gentle'?12:24));}
-        e.tick(80000);assert.equal(tracks().length,0);assert.equal(e.raf.size,0);assert.equal(e.timers.size,0);
+        e.tick(200000,250);assert.equal(tracks().length,0);assert.equal(e.raf.size,0);assert.equal(e.timers.size,0);
     }
 });
 check('winter tracks clear on scroll, escape, resize, lost focus, hiding, print and reduced motion',()=>{
@@ -749,7 +754,7 @@ check('all roaming characters leave their own short traces without weather and s
     for(const strength of ['normal','gentle']) {
         const e=environment({trigger:'manual',mode:'selected',characters:Object.keys(kinds),strength});
         for(let i=0;i<20;i++) {e.click();e.tick(500);assert(e.document.body.children.filter(n=>n.className.includes('funny-character-trail')).length<=(strength==='gentle'?12:24));}
-        e.tick(80000);assert.equal(e.timers.size,0);assert.equal(e.raf.size,0);
+        e.tick(200000,250);assert.equal(e.timers.size,0);assert.equal(e.raf.size,0);
     }
 });
 check('a caught snowman melts once, leaves a temporary puddle and stops on focus loss',()=>{
@@ -782,7 +787,7 @@ check('catch effects match the character, finish promptly and clean up on blur',
 });
 check('rare silent peeking is automatic only, away from the pointer and once per page',()=>{
     function findPeek(e) {
-        for(let i=0;i<2400;i++) {
+        for(let i=0;i<20000;i++) {
             e.tick(250,50);
             const peek=e.document.body.children.find(n=>n.className==='funny-peeker');if(peek) return peek;
         }
@@ -837,7 +842,7 @@ check('weather gestures happen once, stay brief and never delay escape or the ha
         const e=environment({trigger:'manual',mode:'selected',characters:['casper']},{weather});e.click();e.tick(2500);
         const v=e.visitors()[0];assert.equal(v.attrs['data-reaction'],reaction);e.tick(1000);assert.equal(v.attrs['data-reaction'],'');
         assert.equal(v.history.filter(a=>a[0]==='data-reaction' && a[1]===reaction).length,1);
-        e.tick(60000);assert.equal(e.visitors().length,0);
+        e.tick(200000,250);assert.equal(e.visitors().length,0);
     }
 });
 check('nearby characters greet in pairs once without overlapping',()=>{
@@ -861,7 +866,7 @@ check('flying characters land on a block and leave on approach, touch, scroll, r
         if(exit==='scroll') e.document.emit('scroll');
         if(exit==='replacement') e.block.isConnected=false;
         e.tick(exit==='timeout'?2500:600);assert.equal(v.attrs['data-perched'],'');
-        e.tick(60000);assert.equal(e.visitors().length,0);assert.equal(e.raf.size,0);
+        e.tick(200000,250);assert.equal(e.visitors().length,0);assert.equal(e.raf.size,0);
     }
 });
 
@@ -941,7 +946,7 @@ check('flies rub their legs before walking and leave bounded temporary tracks at
     const tracks=e.document.body.children.filter(n=>n.className.includes('funny-insect-tracks'));
     assert(tracks.length>=2 && tracks.length<=24);
     for(const node of tracks) {assert.equal(node.attrs['aria-hidden'],'true');assert(parseFloat(node.style.left)>=e.block.rect.left);assert(parseFloat(node.style.left)<=e.block.rect.right);assert(parseFloat(node.style.top)>=e.block.rect.top);assert(parseFloat(node.style.top)<=e.block.rect.bottom);}
-    e.tick(2000);assert.equal(v.attrs['data-perched'],'');e.tick(60000);
+    e.tick(2000);assert.equal(v.attrs['data-perched'],'');e.tick(200000,250);
     assert.equal(e.visitors().length,0);assert(!e.document.body.children.some(n=>n.className.includes('funny-insect-mark')));assert.equal(e.raf.size,0);
 });
 check('mosquitoes feed once, turn red, leave a bite at the proboscis and resume flight',()=>{
@@ -950,7 +955,7 @@ check('mosquitoes feed once, turn red, leave a bite at the proboscis and resume 
     const bites=e.document.body.children.filter(n=>n.className.includes('funny-insect-bite'));assert.equal(bites.length,1);
     const p=e.center(v);assert(Math.abs(parseFloat(bites[0].style.left)-(p.x-58*.13))<.1);assert(Math.abs(parseFloat(bites[0].style.top)-(p.y+58/1.2*.3))<.1);
     e.tick(2000);assert.equal(v.attrs['data-perched'],'');const flying=e.center(v);e.tick(600);assert.notDeepEqual(e.center(v),flying);
-    e.tick(60000);assert.equal(e.visitors().length,0);assert(!e.document.body.children.some(n=>n.className.includes('funny-insect-mark')));
+    e.tick(200000,250);assert.equal(e.visitors().length,0);assert(!e.document.body.children.some(n=>n.className.includes('funny-insect-mark')));
 });
 check('a pointer hit squashes landed insects once, stays briefly and disappears without counting an escape',()=>{
     for(const character of ['fly','mosquito']) {
@@ -1100,11 +1105,11 @@ check('mobile keyboard input without keydown restarts idle time and restores a m
         m.tick(50);assert(m.block.className.includes('funny-eaten'));m.document.emit(type,{target:m.block});assert(!m.block.className.includes('funny-eaten'));
     }
 });
-check('ordinary visitors stay at least twenty seconds when unchased and traces outlive the former four-second limit',()=>{
+check('ordinary visitors stay two minutes when unchased and traces outlive the former four-second limit',()=>{
     for(const coarse of [false,true]) {
-        const e=environment({trigger:'manual',mode:'selected',characters:['ghost']},{coarse});e.click();e.tick(16000);
+        const e=environment({trigger:'manual',mode:'selected',characters:['ghost']},{coarse});e.click();e.tick(116000);
         assert.equal(e.visitors().length,1);e.tick(3900);assert.equal(e.visitors().length,1);
-        e.tick(40100);assert.equal(e.visitors().length,0);e.tick(13000);assert.equal(e.timers.size,0);
+        e.tick(60100);assert.equal(e.visitors().length,0);e.tick(13000);assert.equal(e.timers.size,0);
     }
     const e=environment({trigger:'manual',mode:'selected',characters:['deer']});e.click();e.tick(2500);
     const track=e.document.body.children.find(n=>n.className.includes('funny-character-trail'));
@@ -1161,7 +1166,7 @@ check('waiting hunters notice compatible visitors summoned ten seconds after the
         assert.equal(actor.className,'funny-visitor funny-'+hunter);e.tick(8000);const before=actor.history.length;
         e.click();e.tick(6000);assert(e.visitors().includes(actor),hunter);
         assert(actor.history.slice(before).some(([k,v])=>k==='data-encounter' && v==='chasing'),hunter+' notices the later group');
-        e.tick(80000);assert.equal(e.visitors().length,0);assert.equal(e.raf.size,0);assert.equal(e.timers.size,0);
+        e.tick(200000,250);assert.equal(e.visitors().length,0);assert.equal(e.raf.size,0);assert.equal(e.timers.size,0);
     }
 });
 /** Find a normal encounter using only public summons and a seeded clock. */
@@ -1187,7 +1192,7 @@ check('wolves and munchers retreat from all four ghosts and never eat them',()=>
         const actors=watchVisitors(e,12000);
         assert(![actor,...actors].some(v=>(v.history||[]).some(([k,val])=>k==='data-reaction' && val==='gulp')));
         assert(!spirit.className.includes('funny-leaving'),'ghost is never swallowed');
-        assert.equal(e.audio.length,0);e.tick(80000);assert.equal(e.visitors().length,0);assert.equal(e.raf.size,0);
+        assert.equal(e.audio.length,0);e.tick(200000,250);assert.equal(e.visitors().length,0);assert.equal(e.raf.size,0);
     }
 });
 check('a wolf chases an unfamiliar ghost, recognizes it close up and gives one quiet short cue',()=>{
@@ -1233,7 +1238,7 @@ check('ghost avoidance respects pointer capture, focus, reduced motion and mobil
         if(exit==='hidden') {e.document.visibilityState='hidden';e.document.emit('visibilitychange');}
         if(exit==='escape') e.document.emit('keydown',{key:'Escape'});
         if(exit==='reduced') {e.reduced.matches=true;e.reduced.emit('change');}
-        e.tick(81000);assert.equal(e.visitors().length,0);assert.equal(e.raf.size,0);assert.equal(e.timers.size,0);
+        e.tick(200000,250);assert.equal(e.visitors().length,0);assert.equal(e.raf.size,0);assert.equal(e.timers.size,0);
     }
 });
 check('wolf hunting swallows a visitor briefly without recording a pointer catch',()=>{
@@ -1591,7 +1596,7 @@ check('a descending spider can be caught, interrupted by a chase, or cleared wit
         if(exit==='hidden') {e.document.visibilityState='hidden';e.document.emit('visibilitychange');}
         if(exit==='escape') e.document.emit('keydown',{key:'Escape'});if(exit==='resize') e.window.emit('resize');
         if(exit==='print') e.window.emit('beforeprint');if(exit==='reduced') {e.reduced.matches=true;e.reduced.emit('change');}if(exit==='pagehide') e.window.emit('pagehide');
-        assert(!e.document.body.children.some(n=>n.className==='funny-spider-line'),exit);e.tick(80000);assert.equal(e.raf.size,0);
+        assert(!e.document.body.children.some(n=>n.className==='funny-spider-line'),exit);e.tick(200000,250);assert.equal(e.raf.size,0);
     }
 });
 check('rain gradually washes dust while sun dries puddles; night and ongoing rain do not evaporate them',()=>{
@@ -1683,7 +1688,7 @@ check('a wolf becomes full after two or three meals, licks and hiccups once, the
         assert.equal(Number(v.attrs['data-meals']),meals);
         const p=e.center(v);e.tick(200);const q=e.center(v);assert(Math.hypot(q.x-p.x,q.y-p.y)<30,'satisfied exit is slower than an ordinary escape');
         if(sound==='no' || trigger==='notification') assert.equal(e.sounds.length,0);else assert(e.sounds.slice(first).some(s=>s.type==='triangle' && s.frequency===180 && s.time-s.start<.2));
-        e.tick(80000);assert.equal(e.visitors().length,0);assert.equal(e.raf.size,0);assert.equal(e.timers.size,0);
+        e.tick(200000,250);assert.equal(e.visitors().length,0);assert.equal(e.raf.size,0);assert.equal(e.timers.size,0);
     }
 });
 check('a prey gets at most one lateral escape and warns just one nearby friend without an alarm chain',()=>{
@@ -1828,8 +1833,8 @@ check('a present keeps its appearance, ignores hovering and expires without scor
     e.tick(10000);const moved=e.center(present);
     assert(Math.hypot(moved.x-start.x,moved.y-start.y)<80,'slow drift');
     e.document.emit('pointermove',e.event({clientX:moved.x,clientY:moved.y}));assert(!present.className.includes('funny-leaving'));
-    while(e.visitors().includes(present) && e.now()<36000)e.tick(100);
-    assert(e.now()>=20000 && e.now()<=35700,'unopened gift uses the normal 20-35 second lifetime');
+    while(e.visitors().includes(present) && e.now()<151000)e.tick(100);
+    assert(e.now()>=120000 && e.now()<=150700,'unopened gift uses the normal 120-150 second lifetime');
     assert(!e.visitors().includes(present));assert(present.className.includes('funny-present-fading'));
     assert(!e.document.body.children.some(n=>n.className==='funny-stats'));
 });
@@ -1988,7 +1993,8 @@ check('rain splits slowly, each new copy waits twelve seconds and the family exp
         if(first && e.now()<first.createdAt+12000) assert.equal(all.size,2,'a copy must wait its own full interval');
     }
     assert(first && first.createdAt>=12000 && first.createdAt<=18032);
-    assert(all.size>2,'rain can split the family again');assert.equal(e.visitors().length,0);assert.equal(e.raf.size,0);
+    assert(all.size>2,'rain can split the family again');assert(e.visitors().length>0);
+    e.tick(180000-e.now(),180000-e.now());assert.equal(e.visitors().length,0);assert.equal(e.raf.size,0);
     e.tick(20000);assert.equal(e.timers.size,0);
 });
 check('dry weather, expired forecasts and background pages never multiply gremlins',()=>{
@@ -2123,7 +2129,7 @@ check('snow builds on heads and ears gradually, shakes off once and melts when t
 });
 check('snow stays off insects and umbrellas, and clearing a scene removes its covers and flakes',()=>{
     for(const [character,weather] of [['fly','snow clouds'],['casper','snow rain']]) {
-        const e=environment({mode:'selected',characters:[character],trigger:'manual'},{weather});e.click();e.tick(16000);
+        const e=environment({mode:'selected',characters:[character],trigger:'manual'},{weather});e.click();e.tick(116000);
         assert(e.visitors().every(v=>!v.children.some(n=>n.attrs['class']==='funny-snow-cover')));
     }
     for(const end of ['pointer','hidden','escape']) {
@@ -2304,7 +2310,7 @@ check('crowded mice all use a hole before the hard deadline, even when one exit 
 });
 
 check('all selectable characters keep finite positions and release effects across weather and input lifecycles',()=>{
-    const names=['ghost','ghostgirl','ghostplay','casper','zombie','sleigh','elf','snowmaiden','deer','pumpkin','vampire','bat','spiderweb','spiders','cat','blackcat','witch','muncher','wolf','imp','snowman','martenitsa','stork','bunny','chick','butterfly','firefly','fly','mosquito','polarbear','penguin','mouse','snail','squirrel','robin','frog'];
+    const names=['ghost','ghostgirl','ghostplay','casper','zombie','sleigh','elf','snowmaiden','deer','pumpkin','vampire','bat','spiderweb','spiders','cat','blackcat','witch','muncher','wolf','imp','snowman','martenitsa','stork','bunny','chick','butterfly','firefly','fly','mosquito','polarbear','penguin','mouse','snail','squirrel','robin','frog','hedgehog'];
     for(const weather of ['sun','rain wind','snow cold','fog'])for(const character of names) {
         const e=environment({trigger:'manual',mode:'selected',characters:[character],sound:'yes',forecast:{temperature:weather==='snow cold'?-4:18,expires:Infinity}},
             {seed:7919,scene:true,weather,wind:{x:-1,y:0.1,speed:30},coarse:weather==='fog',width:weather==='fog'?390:1000,height:800});
@@ -2611,7 +2617,7 @@ check('season scenes: water interrupts only the approach to a rain shelter and n
     for(const kind of ['hop','detour']){
         const {e,config}=seasonFixture(kind);e.tick(900);const actor=e.visitors()[0],p=e.center(actor);
         config.blocks=[e.block];e.block.rect={left:p.x-100,right:p.x+100,top:p.y-45,bottom:p.y-20,width:200,height:25};
-        waitWeatherAct(e,kind==='hop'?'hopping':'going-around');e.tick(60000);assert.equal(e.visitors().length,0);assert.equal(e.raf.size,0);
+        waitWeatherAct(e,kind==='hop'?'hopping':'going-around');e.tick(200000,250);assert.equal(e.visitors().length,0);assert.equal(e.raf.size,0);
     }
 });
 
@@ -2693,7 +2699,7 @@ check('weather tricks: one mouse clears snow for followers, tiny steps persist a
     e.tick(1500);assert(!hole.attrs['data-snow-covered']);assert(!v.attrs['data-weather-act']);assert(v.className.includes('funny-burrowing'));
     e.tick(Math.max(0,hole.createdAt+10500-e.now()));assert(!e.document.body.children.includes(hole));
     assert(mice.filter(a=>a.history.some(([k,x])=>k==='data-weather-act'&&x==='snow-hole')).length===1);
-    e.tick(60000);assert.equal(e.visitors().length,0);assert.equal(e.raf.size,0);
+    e.tick(200000,250);assert.equal(e.visitors().length,0);assert.equal(e.raf.size,0);
 });
 check('weather tricks: every new scene releases on pointer, scroll, Escape, focus loss and reduced motion',()=>{
     for(const kind of ['wolf','bear','butterfly','ghost','spider','mouse'])for(const exit of ['pointer','scroll','escape','blur','reduced']) {
@@ -2956,7 +2962,8 @@ check('garden: a mouse steals the stashed acorn, squirrel follows, and the mouse
     assert.equal(stats().released,1);assert(!e.document.body.children.some(n=>n.className==='funny-acorn'));
     const before=e.center(squirrel);e.tick(400);assert(Math.hypot(e.center(squirrel).x-before.x,e.center(squirrel).y-before.y)>5);
     e.tick(6000);assert(!mouse.attrs['data-weather-act']);assert(!squirrel.attrs['data-weather-act']);assert(!mouse.children.some(n=>n.attrs.class==='funny-held-acorn'));
-    e.tick(55000);assert(mouse.className.includes('funny-burrowing'));assert.equal(e.visitors().length,0);
+    e.tick(55000);assert(mouse.className.includes('funny-burrowing'));assert(!e.visitors().includes(mouse));
+    e.tick(180000,1000);assert.equal(e.visitors().length,0);
 });
 check('garden: focus loss releases the stashed leaf once and removes all garden props and timers',()=>{
     const {e,stats}=gardenFixture('stash');waitWeatherAct(e,'bury-acorn');e.tick(800);assert(e.document.body.children.some(n=>n.className==='funny-acorn'));
@@ -3010,7 +3017,7 @@ check('shelter: an elf dries one gremlin, delaying only rain copies and preservi
     const {e}=refugeFixture('towel',4),elf=waitWeatherAct(e,'towel-wipe');const imp=e.visitors().find(n=>n.className.includes('funny-imp'));
     assert.equal(imp.attrs['data-weather-act'],'towel-wriggle');e.tick(2100);assert(!elf.attrs['data-weather-act']);assert(!imp.attrs['data-weather-act']);
     const count=e.visitors().filter(n=>n.className.includes('funny-imp')).length;e.tick(10000);assert(e.visitors().filter(n=>n.className.includes('funny-imp')).length<=count);
-    e.tick(60000);assert.equal(e.visitors().length,0);assert.equal(e.raf.size,0);
+    e.tick(200000,250);assert.equal(e.visitors().length,0);assert.equal(e.raf.size,0);
 });
 check('shelter: wet glasses build up gradually, wipe once and return to the weather outfit',()=>{
     const {e}=refugeFixture('glasses');e.tick(1000);const v=e.visitors()[0];assert.equal(v.attrs['data-weather'],'glasses');
@@ -3401,7 +3408,7 @@ check('small encounters: only the final unswept bite leaves loose crumbs after a
     e.click();e.tick(650);const p=e.center(e.visitors()[0]);
     e.block.rect={left:p.x-10,right:p.x+10,top:p.y-10,bottom:p.y+10,width:20,height:20};
     e.tick(1600);assert(e.block.className.includes('funny-eaten'));
-    e.tick(80000,80000);assert.equal(e.visitors().length,0);assert(!e.block.className.includes('funny-eaten'));
+    e.tick(180000,180000);assert.equal(e.visitors().length,0);assert(!e.block.className.includes('funny-eaten'));
     const loose=e.document.body.children.filter(n=>n.className.includes('funny-last-crumbs'));assert.equal(loose.length,1);
     e.tick(2000);assert(e.document.body.children.includes(loose[0]));e.tick(4600);assert(!e.document.body.children.includes(loose[0]));
 });
@@ -3527,9 +3534,11 @@ function meetingFixture(first,weather,temperature=weather==='snow'?-4:12,options
     const e=environment({mode:'selected',characters:cast,trigger:'manual',sound:'no',forecast:{temperature,expires:Infinity},...options.settings},
         {width:1400,height:1000,weather,...options.config,random:()=>roll??((seed=seed*16807%2147483647)-1)/2147483646});
     e.window.funnyWeather.visible=()=>true;e.click();
-    return {e,summon(kind,x,y,side){
+    return {e,summon(kind,x,y,side,tap){
         roll=side>0?.5:0;cast[0]=kind;
-        e.click({clientX:x+side*1000*(.23+.11*roll),clientY:y});roll=null;
+        const px=x+side*1000*(.23+.11*roll);
+        if(tap){e.touch(px,y);e.touch(px,y);}else e.click({clientX:px,clientY:y});
+        roll=null;
     }};
 }
 check('weather meetings: the mouse boards a moving runner, flutters at the turn and enters the existing hole',()=>{
@@ -3728,4 +3737,89 @@ check('weather encounters: a returning mouse uses two real wolf prints and still
     const small=()=>e.document.body.children.filter(n=>n.className.includes('funny-mouse-track')).length;
     const count=small();e.tick(180);assert(small()<=count);
     e.tick(4000);assert(mouse.className.includes('burrowing'));assert(!e.visitors().includes(mouse));
+});
+
+check('autumn pile sheds one leaf downwind, curls in front of a wolf and stays silent',()=>{
+    const {e,summon}=meetingFixture('hedgehog','wind',12,{settings:{sound:'scary'},config:{wind:{x:-1,y:0,speed:14}}});
+    const hedgehog=e.visitors()[0];e.tick(3000);assert.equal(hedgehog.attrs['data-leaf-coat'],'peeking');
+    e.window.funnyEffects.gust({x:-1,y:0,speed:14});e.tick(950);assert.equal(hedgehog.attrs['data-leaf-coat'],'one-leaf');
+    assert(hedgehog.history.some(([,pose])=>pose==='peeking'));assert(parseFloat(hedgehog.style['--coat-drift'])<0);assert.equal(e.sounds.length,0);
+    const p=e.center(hedgehog),side=p.x<700?1:-1;summon('wolf',p.x+side*78,p.y,side,true);
+    e.tick(1800);assert(hedgehog.history.some(([,pose])=>pose==='curled'),JSON.stringify(e.visitors().map(n=>[n.className,e.center(n)])));assert.notEqual(hedgehog.attrs['data-encounter'],'evading');
+    e.window.emit('blur');assert.equal(e.visitors().length,0);
+});
+check('vampire waits for visible cloud cover and raises its cloak only if the sun returns mid-crossing',()=>{
+    for(const returns of [false,true]){
+        const {e,config}=refugeFixture('bat'),edge=new e.Element(),r=e.block.rect;
+        const sign=r.left>700?-1:1;
+        edge.rect={...r,left:r.left+sign*160,right:r.right+sign*160,top:r.top+17,bottom:r.bottom+17};edge.isConnected=true;
+        config.blocks.push(edge);let covered=false;e.window.funnyWeather.visible=()=>true;e.window.funnyWeather.sunCovered=()=>covered;
+        const vampire=waitPose(e,'wait-cloud');e.tick(450);assert.equal(vampire.attrs['data-scene-step'],'wait-cloud');
+        covered=true;waitPose(e,'cross-shade');if(returns){covered=false;waitPose(e,'cloak-last-steps');}
+        waitPose(e,'next-shade');e.tick(720);assert.equal(vampire.history.some(([,step])=>step==='cloak-last-steps'),returns);
+        assert(!vampire.children.some(n=>n.attrs.class==='funny-vampire-cloak'));
+    }
+});
+check('two warm evening lanterns answer through their bellies, separate and clean up together',()=>{
+    for(const [hour,temp,eligible] of [[20,18,true],[10,18,false],[20,5,false]]){
+        const {e,summon}=meetingFixture('firefly','moon',temp,{config:{date:'2026-07-04T'+hour+':00:00'}});
+        e.tick(720);const first=e.visitors()[0],p=e.center(first),side=p.x<700?1:-1;
+        summon('firefly',p.x+side*100,p.y,side);
+        if(!eligible){e.tick(3500);assert(!first.history.some(([,x])=>x==='lantern-call'));continue;}
+        waitPose(e,'lantern-call');const nodes=e.visitors().slice(),lit=()=>nodes.filter(n=>n.style['--belly-light']==='1');
+        const caller=lit()[0];assert(caller);assert.equal(lit().length,1);e.tick(320);assert.equal(lit().length,0);e.tick(180);assert.equal(lit()[0],caller);
+        e.tick(600);assert.equal(lit().length,1);assert.notEqual(lit()[0],caller);
+        e.tick(850);assert.equal(lit().length,2);waitPose(e,'lantern-farewell');
+        const before=nodes.map(e.center);e.tick(510);const after=nodes.map(e.center);assert(Math.abs(after[0].x-after[1].x)>Math.abs(before[0].x-before[1].x));
+        e.window.emit('blur');assert(nodes.every(n=>!n.style['--belly-light']));e.tick(500);assert.equal(e.timers.size,0);
+    }
+});
+check('a gremlin collar drop only splits a due rain family and the shoulder copy is silent',()=>{
+    for(const due of [false,true]){
+        const e=gremlinFixture({weather:'rain',width:2000,height:1200,random:()=>.5},{sound:'yes'}),imp=e.visitors()[0];
+        let spills=0;e.window.funnyWeather.visible=()=>true;
+        e.window.funnyWeather.hangingDropNear=(x,y)=>e.now()<(due?14200:0)?null:{
+            x:x-12,y,left:x-15,right:x+75,valid:()=>true,move(){},spill(){spills++;},release(){}
+        };
+        const before=e.sounds.length;waitPose(e,'blame-ledge',18000);
+        const copy=e.visitors().find(n=>n!==imp);assert.equal(!!copy,due);assert.equal(spills,1);
+        assert.equal(e.sounds.length,before);if(copy) assert.equal(copy.attrs['data-collar-copy'],'true');
+        e.window.emit('blur');assert.equal(e.visitors().length,0);
+    }
+});
+check('an empty mouse hole and two distinct landing drops are needed for the cat’s short paw sound',()=>{
+    for(const sound of ['yes','no']){
+        const {e,summon}=meetingFixture('mouse','rain',16,{settings:{sound}});
+        let hole;
+        for(let i=0;i<530 && !hole;i++){e.tick(100);hole=e.document.body.children.find(n=>n.className==='funny-mouse-hole');}
+        assert(hole);e.tick(740);
+        const x=parseFloat(hole.style.left),y=parseFloat(hole.style.top),side=x<700?1:-1;
+        let caught=0,inUse=false,second=false;
+        e.window.funnyWeather.dripNear=(px,py)=>{
+            if(Math.abs(x-px)>16||Math.abs(py-y+20)>8||inUse||caught===2||caught===1&&!second)return null;
+            const at=e.now();return {bottom:y,valid:()=>true,reserve(){return inUse=true;},position:()=>({x,y:y-25+25*Math.min(1,(e.now()-at)/320)}),
+                catch(){caught++;return true;},release(){inUse=false;}};
+        };
+        summon('cat',x+side*70,y-18,side,true);waitPose(e,'offer-paw');e.tick(600);
+        assert.equal(caught,1);assert(!e.sounds.some(n=>n.frequency===720));second=true;waitPose(e,'look-at-drip');
+        assert.equal(caught,2);assert.equal(e.sounds.filter(n=>n.frequency===720).length,sound==='yes'?1:0);
+    }
+});
+check('the elf returns the windblown tag to a closed gift and only a blank double click opens it',()=>{
+    let roll=null,seed=1703;
+    const {e,present}=presentFixture({width:1400,height:1000,weather:'wind',wind:{x:1,y:0,speed:14},
+        random:()=>roll??((seed=seed*16807%2147483647)-1)/2147483646});
+    e.window.funnyWeather.visible=()=>true;e.tick(1300);assert.equal(present.attrs['data-tag'],'loose');
+    const p=e.center(present),label=present.children.find(n=>n.className==='funny-present-tag');
+    const tx=p.x+parseFloat(label.style.left)-parseFloat(present.style.width)/2,ty=p.y+parseFloat(label.style.top)-parseFloat(present.style.height)/2;
+    e.options.mode='selected';e.options.characters=['elf'];
+    const side=tx<700?1:-1;roll=side>0?.5:0;
+    const px=tx+side*(65+1000*(.23+.11*roll));e.touch(px,ty);e.touch(px,ty);roll=null;
+    waitPose(e,'press-corners');const corners=new Set();
+    for(let i=0;i<11;i++){e.tick(100);corners.add(label.style['--press-x']+label.style['--press-y']);}
+    assert.equal(corners.size,4);assert.equal(present.attrs['data-tag'],'smooth');
+    const pos=e.center(present),event=e.event({clientX:pos.x,clientY:pos.y});e.document.emit('pointerdown',event);e.document.emit('pointerup',event);
+    assert(e.visitors().includes(present));
+    e.document.emit('dblclick',{...event,target:Object.assign(new e.Element(),{interactive:true})});assert(e.visitors().includes(present));
+    e.document.emit('dblclick',event);assert(!e.visitors().includes(present));assert(e.document.body.children.some(n=>n.className.includes('funny-present-open')));
 });
