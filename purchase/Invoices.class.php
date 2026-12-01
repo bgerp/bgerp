@@ -259,6 +259,7 @@ class purchase_Invoices extends deals_InvoiceMaster
 
         parent::prepareInvoiceForm($mvc, $data);
         if(empty($rec->id)){
+            $mvc->invoke('AfterPrepareNewInvoiceForm', array($form));
             $form->setDefault('importProducts', 'shippedNotInvoiced');
         }
 

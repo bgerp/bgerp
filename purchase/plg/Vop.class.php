@@ -116,24 +116,22 @@ class purchase_plg_Vop extends core_Plugin
 
 
     /**
-     * След подготовка на формата
+     * При редакция обхватът на ВОП се определя по данните от записаната фактура
      */
     public static function on_AfterPrepareEditForm($mvc, &$data)
     {
-        self::showFields($data->form);
+        if (!empty($data->form->rec->id)) {
+            self::showFields($data->form);
+        }
     }
 
 
     /**
-     * След подготовка на тулбара на формата
-     *
-     * При нова фактура режимът на ДДС се попълва след плъгините - тогава полетата се показват оттук
+     * При нова фактура режимът на ДДС вече е попълнен от покупката, преди въвеждане на полетата
      */
-    public static function on_AfterPrepareEditToolbar($mvc, &$res, $data)
+    public static function on_AfterPrepareNewInvoiceForm($mvc, $form)
     {
-        if (is_object($data->form ?? null) && empty($data->form->rec->id)) {
-            self::showFields($data->form);
-        }
+        self::showFields($form);
     }
 
 
