@@ -27,6 +27,7 @@
         heat: function () {},
         visible: function () { return false; },
         sky: function () { return null; },
+        skyBottom: function () { return 0; },
         /** Uses the forecast snapshot loaded with the page, without background requests. */
         init: function (options) {
             if (initialized || ['on', 'sound'].indexOf(options.mode) < 0 || window.self !== window.top) return;
@@ -41,6 +42,7 @@
             var frequent = options.frequency === 'frequent';
             var remaining = nextDelay();
             var lastFrame = 0, lastLayout = 0, width = 0, height = 0, weather = '';
+            var skyHeight = 0;
             var elapsed = 0, lastProgress = 0, maxParticles = 0;
             var particles = [], banks = [];
             var surfaces = '[id^="blockPortal_"], .listTable, .singleView, .formTable, button, input:not([type="hidden"]), select, textarea, a, span, label, summary, h1, h2, h3, h4, p, li, td, th';
@@ -359,15 +361,21 @@
                 particle.phase = Math.random() * Math.PI * 2;
             }
 
+            /** Keep both arcs and the cloud lanes together at the top, including on short screens. */
+            function skyBand(kind) {
+                return /sun|moon|clouds/.test(kind) ? Math.min(132, Math.round(window.innerHeight * 0.28)) : 0;
+            }
+
             /** Local decorative arcs run in opposite directions: sun 06:00-18:00, moon 18:00-06:00. */
             function positionSky() {
                 var node = sun || moon;
                 if (!node) { skyState = null; return; }
                 var now = new Date(), hour = now.getHours() + now.getMinutes() / 60 + now.getSeconds() / 3600;
                 var progress = Math.max(0, Math.min(1, moon ? (hour < 12 ? hour + 6 : hour - 18) / 12 : (hour - 6) / 12));
-                var size = moon ? 52 : 90, x = moon ? 0.1 + 0.8 * progress : 0.9 - 0.8 * progress;
+                var size = Math.min(moon ? 52 : 90, Math.round(skyHeight * 0.74)), x = moon ? 0.1 + 0.8 * progress : 0.9 - 0.8 * progress;
+                node.style.width = node.style.height = size + 'px';
                 node.style.left = (Math.max(0, width - size) * x).toFixed(2) + 'px';
-                node.style.top = (Math.max(0, height - size) * (0.08 + 0.3 * (1 - Math.sin(progress * Math.PI)))).toFixed(2) + 'px';
+                node.style.top = ((skyHeight - size) * (0.06 + 0.80 * (1 - Math.sin(progress * Math.PI)))).toFixed(2) + 'px';
                 skyState = {kind:moon ? 'moon' : 'sun',x:Number.parseFloat(node.style.left) + size / 2,y:Number.parseFloat(node.style.top) + size / 2};
                 if (moon) {
                     // Mean phase from NASA's 2000-01-06 18:14 UTC new moon; decorative, not an ephemeris.
@@ -456,7 +464,9 @@
                 starAt = 18000 + Math.random() * 22000;
                 lightningAt = /^thunder/.test(options.icon) ? 8000 + Math.random() * 6000 : 0;
                 width = window.innerWidth; height = window.innerHeight;
+                skyHeight = skyBand(weather);
                 layer = element('layer', document.body);
+                layer.style.setProperty('--funny-sky-height', skyHeight + 'px');
                 layer.setAttribute('aria-hidden', 'true'); layer.setAttribute('data-weather', weather);
                 layer.style.opacity = '0';
                 document.body.style.setProperty('--funny-weather-exposure', '0');
@@ -561,6 +571,11 @@
             /** Share the position and phase already used to draw the visible sky. */
             window.funnyWeather.visible = function () { return !!layer && active() && forecast() === weather; };
             window.funnyWeather.sky = function () { return window.funnyWeather.visible() ? skyState : null; };
+            /** A group chooses its portal just before starting the sky. Input releases the band after its fade. */
+            window.funnyWeather.skyBottom = function (upcoming) {
+                if (layer || fadingLayer) return skyHeight;
+                return upcoming && active() ? skyBand(forecast()) : 0;
+            };
             /** Local heat melts only our accumulated snow/water, using cached edges without layout reads. */
             window.funnyWeather.heat = function (x, y, radius, power) {
                 if (!layer || !active() || !/rain|snow/.test(weather)) return;
