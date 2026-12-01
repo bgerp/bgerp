@@ -740,3 +740,84 @@
 @keyframes funny-belly-hop { 50% { translate:0 -14px; } }
 .funny-penguin[data-scene-step="belly-print"] > svg { rotate:68deg; scale:1 .88; transition:rotate .17s; }
 .funny-shell-bead { position:fixed; z-index:10001; pointer-events:none; width:6px; height:7px; border:1px solid #6d9db4; border-radius:55% 55% 60% 60%; translate:-50% -50%; background:radial-gradient(circle at 35% 25%,#fff 12%,#a5d8f0 48%,#72abc5 92%); }
+
+/* The actors borrow existing props and keep their usual click-through layer. */
+.funny-cat[data-scene-step="pin-ribbon"],.funny-blackcat[data-scene-step="pin-ribbon"] { --funny-raised-paw:1; }
+.funny-visitor[data-scene-step="tickled-nose"] { --funny-cat-blink:.18; --funny-ear-turn:-22deg; }
+.funny-visitor[data-scene-step="tickled-nose"] > svg { animation:funny-antlers .24s ease-in-out 2; }
+.funny-visitor[data-reaction="watch-ribbon"] > svg { rotate:calc(var(--gaze-side) * 9deg); }
+.funny-gift-ribbon[data-pinned="true"] { z-index:10001; }
+.funny-gift-ribbon[data-pinned="true"]::after { content:''; position:absolute; left:64%; bottom:0; width:15px; height:var(--tip-height,24px); border:3px solid #bc354e; border-bottom:0; border-right:0; border-radius:80% 0 20% 60%; animation:funny-ribbon-lift .38s ease-out both; transform-origin:bottom; }
+@keyframes funny-ribbon-lift { from { transform:scaleY(.13); } 70% { transform:scaleY(1.16); } }
+.funny-sleigh[data-scene-step="tilted-box"] { --parcel-x:11px; --parcel-tilt:32deg; }
+.funny-elf[data-scene-step="brace-box"] { --elf-brace:134deg; }
+.funny-elf[data-scene-step="tap-sleigh"] > svg { --elf-brace:56deg; animation:funny-paw-dip .30s ease-in-out 2; }
+.funny-deer[data-scene-step="eyes-up"] { --deer-glance:-3px; --bell-ear:-12deg; }
+.funny-robin[data-weather-act="antler-perch"] { z-index:10001; }
+.funny-robin[data-scene-step="on-antler"] > svg { scale:.73; }
+.funny-casper[data-scene-step="catch-star"] { --star-hands:1; --hands-close:7px; --hands-up:-19px; }
+.funny-casper[data-scene-step="empty-palms"] { --star-hands:1; --hands-close:-3px; --hands-up:-4px; }
+.funny-casper[data-scene-step="empty-palms"] > svg { --star-look:9deg; }
+.funny-frog[data-scene-step="pond-eyes"] { --frog-body:0; }
+.funny-frog[data-scene-step="pond-eyes"] > svg { translate:0 12px; }
+.funny-frog[data-weather-act="pond-hunt"] .funny-accessory { visibility:hidden; }
+.funny-frog[data-scene-step="tongue-strike"]::after { content:''; position:absolute; top:49%; left:50%; width:var(--tongue-reach); height:4px; border-radius:3px 65% 65% 3px; background:#de8090; transform-origin:left center; rotate:var(--tongue-angle); animation:funny-tongue .23s ease-in-out both; }
+@keyframes funny-tongue { 0% { scale:.05 1; } 80%,100% { scale:1; } }
+.funny-frog[data-scene-step="frog-gulp"] > svg { scale:1.10 .92; }
+.funny-frog[data-scene-step="pond-dive"] > svg { animation:funny-pond-dive .55s ease-in both; }
+.funny-frog[data-scene-step="pond-dive"]::before,.funny-frog[data-scene-step="pond-dive"]::after { content:''; position:absolute; top:70%; left:22%; width:56%; height:12%; border:1px solid #74aac2; border-radius:50%; animation:funny-pond-ring .48s ease-out both; }
+.funny-frog[data-scene-step="pond-dive"]::after { animation-delay:.1s; }
+@keyframes funny-pond-dive { to { translate:0 10px; scale:.75 .25; opacity:0; } }
+@keyframes funny-pond-ring { from { scale:.28; } to { scale:1.55; opacity:0; } }
+.funny-pond-gone { visibility:hidden; }
+
+/* These gestures act on the existing sprite, strand or leaf in the click-through layer. */
+.funny-mouse[data-scene-step="step-in-print"] > svg:first-child { animation:funny-small-step .24s ease-in-out infinite alternate; }
+.funny-visitor[data-scene-step="inspect-wolf-print"] > svg:first-child { rotate:10deg; }
+.funny-visitor[data-scene-step="fold-paw"] { --funny-raised-paw:1; --funny-ear-turn:-18deg; }
+@keyframes funny-small-step { to { translate:0 -3px; rotate:3deg; } }
+.funny-frog:is([data-scene-step="sink-mouth"],[data-scene-step="one-eye"],[data-scene-step="under-shadow"]) { --frog-body:0; }
+.funny-frog[data-scene-step="under-shadow"] .funny-sun-shadow { visibility:hidden; }
+.funny-frog[data-scene-step="under-shadow"] { --frog-left-eye:0; --frog-right-eye:0; }
+.funny-frog[data-scene-step="one-eye"] { --frog-right-eye:0; }
+.funny-frog:is([data-scene-step="sink-mouth"],[data-scene-step="one-eye"],[data-scene-step="under-shadow"]) > svg { translate:0 12px; }
+.funny-spider-thread[data-web-flake="caught"] > svg { transform:scaleY(1.48); transform-origin:top; transition:transform .25s; }
+.funny-spider-thread:is([data-web-flake="caught"],[data-web-flake="released"])::after { content:'❄︎'; position:absolute; left:var(--flake-at); top:6px; color:#f8fcff; text-shadow:0 0 2px #657c9b; font:15px/1 sans-serif; translate:-50% -45%; }
+.funny-spider-thread[data-web-flake="released"]::after { animation:funny-loose-flake .8s ease-in both; }
+.funny-spider-thread[data-web-flake="released"] > svg { animation:funny-web-tug .24s ease-out 2; }
+.funny-visitor[data-scene-step="silk-recoil"] > svg:first-child { animation:funny-silk-hop .42s ease-out; }
+@keyframes funny-loose-flake { to { translate:-35% 36px; opacity:0; } }
+@keyframes funny-silk-hop { 40% { translate:0 -8px; rotate:-6deg; } }
+.funny-snowman[data-weather-act="scarf-gust"] .funny-accessory { visibility:hidden; }
+.funny-snowman[data-scene-step="scarf-over-eyes"] { --scarf-angle:155deg; --scarf-length:1.55; --snow-arms:1.6; }
+.funny-snowman[data-scene-step="first-tug"] { --scarf-angle:106deg; --scarf-length:1.35; --snow-arms:1.35; }
+.funny-snowman[data-scene-step="scarf-clear"] { --scarf-angle:18deg; }
+.funny-elf[data-scene-step="tuck-scarf"] { --elf-brace:100deg; }
+.funny-mouse[data-scene-step="last-paddle"] > svg:first-child { animation:funny-boat-rock .44s ease-in-out 1; }
+.funny-mouse[data-scene-step="look-at-keel"] > svg:first-child { rotate:14deg; }
+.funny-penguin[data-scene-step="belly-brake"] > svg:first-child { rotate:64deg; scale:1 .87; }
+.funny-penguin[data-scene-step="peer-in-ice"] > svg:first-child { rotate:24deg; }
+.funny-penguin:is([data-scene-step="waddle-around"],[data-scene-step="past-crack"]) > svg:first-child { animation:funny-small-step .18s ease-in-out infinite alternate; }
+
+/* Leaf cover, borrowed props and gestures stay inside the decorative layer. */
+.funny-hedgehog[data-leaf-coat="pile"], .funny-hedgehog[data-leaf-coat="curled"] { --hedge-nose:-31px; --hedge-turn:14deg; --hedge-leaf:13deg; }
+.funny-hedgehog[data-leaf-coat="curled"] { --hedge-feet:0; }
+.funny-hedgehog[data-leaf-coat="curled"][data-shed="true"] { --hedge-loose:0; --hedge-leaf:19deg; }
+.funny-hedgehog[data-leaf-coat="windblown"], .funny-hedgehog[data-leaf-coat="one-leaf"] { --hedge-loose:0; --hedge-dx:var(--coat-drift); --hedge-dy:var(--coat-rise); --hedge-turn:75deg; }
+.funny-vampire[data-scene-step="test-sun"] { --test-sun:1; }
+.funny-firefly[data-weather-act="lantern-reply"]::before { opacity:0; transition:none; }
+.funny-firefly[data-weather-act="lantern-reply"] > svg:first-child { filter:none; }
+.funny-visitor[data-scene-step="listen-at-hole"] > svg:first-child { transform-origin:50% 85%; scale:1 .84; }
+.funny-visitor[data-scene-step="offer-paw"], .funny-visitor[data-scene-step="shake-wet-paw"] { --funny-raised-paw:1; }
+.funny-visitor[data-scene-step="shake-wet-paw"] > svg:first-child { animation:funny-paw-flick .14s ease-in-out 3 alternate; }
+@keyframes funny-paw-flick { from { rotate:-5deg; } to { rotate:6deg; } }
+.funny-visitor[data-scene-step="look-at-drip"] > svg:first-child,.funny-imp[data-scene-step="blame-ledge"] > svg:first-child { rotate:-11deg; translate:0 -3px; }
+.funny-imp[data-scene-step="poke-bead"] > svg:first-child { transform-origin:50% 90%; rotate:9deg; }
+.funny-imp[data-scene-step="down-collar"] > svg:first-child { scale:.94 1.08; }
+.funny-imp[data-collar-copy="true"] > svg:first-child { transform-origin:30% 65%; animation:funny-shoulder-peek 1.7s ease-out both; }
+@keyframes funny-shoulder-peek { 0% { opacity:0; scale:.45; } 45% { opacity:.9; scale:.7; rotate:10deg; } 100% { opacity:1; scale:1; rotate:-11deg; } }
+.funny-present-tag { position:absolute; z-index:1; left:74%; top:58%; width:18px; height:12px; margin:-6px -9px; border:1px solid #916a42; border-radius:4px 2px 2px 4px; background:radial-gradient(circle at 16% 50%,#775232 1px,transparent 2px),linear-gradient(12deg,#edcc91,#fff1ce); rotate:-14deg; pointer-events:none; }
+.funny-present[data-tag="loose"] .funny-present-tag { rotate:18deg; }
+.funny-present[data-tag="attached"] .funny-present-tag::after { content:''; position:absolute; left:var(--press-x); top:var(--press-y); width:4px; height:4px; margin:-2px; border-radius:50%; background:#946738; }
+.funny-elf[data-scene-step="press-corners"] > svg:first-child { transform-origin:50% 95%; animation:funny-tag-press .24s ease-in-out 4; }
+@keyframes funny-tag-press { 60% { rotate:7deg; scale:1 .96; } }

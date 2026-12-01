@@ -113,7 +113,7 @@ if (strpos(jquery_Jquery::$script, '"sound":"scary"') === false || strpos(jquery
     throw new RuntimeException('Sound mode or Easter dates lost');
 }
 $defaultCharacters = explode(',', FUNNY_CHARACTERS);
-if (FUNNY_MODE !== 'auto' || FUNNY_TRIGGER !== 'both' || FUNNY_FREQUENCY !== 'normal' || FUNNY_SOUND !== 'yes' || FUNNY_WEATHER !== 'on' || FUNNY_STRENGTH !== 'normal' || FUNNY_MOBILE !== 'no' || count($defaultCharacters) !== 35 || array_diff(array('wolf', 'robin'), $defaultCharacters)) {
+if (FUNNY_MODE !== 'auto' || FUNNY_TRIGGER !== 'both' || FUNNY_FREQUENCY !== 'normal' || FUNNY_SOUND !== 'yes' || FUNNY_WEATHER !== 'on' || FUNNY_STRENGTH !== 'normal' || FUNNY_MOBILE !== 'no' || count($defaultCharacters) !== 37 || array_diff(array('wolf', 'robin', 'frog', 'hedgehog'), $defaultCharacters)) {
     throw new RuntimeException('Unexpected package defaults');
 }
 if (date('Y-m-d', dt::getOrthodoxEasterTms(2026)) !== '2026-04-12' || date('Y-m-d', dt::getOrthodoxEasterTms(2027)) !== '2027-05-02') {

@@ -260,6 +260,9 @@ abstract class deals_InvoiceMaster extends core_Master
 
         if ($mvc->getField('type', false)) {
             $typeEnumOptions = "enum(all=Всички,invoice=Фактура, credit_note=Кредитно известие, debit_note=Дебитно известие,accrued=Фактура с начислен аванс,deducted=Фактура с приспаднат аванс)";
+            if ($mvc->getField('vopNumber', false)) {
+                $typeEnumOptions = str_replace(')', ',withVop=С издаден ВОП)', $typeEnumOptions);
+            }
         } else {
             $typeEnumOptions = "enum(all=Всички,accrued=Проформа фактура с начислен аванс,deducted=Проформа фактура с приспаднат аванс)";
         }
@@ -275,6 +278,8 @@ abstract class deals_InvoiceMaster extends core_Master
                 if ($rec->invType != 'all') {
                     if ($rec->invType == 'invoice') {
                         $data->query->where("#type = '{$rec->invType}'");
+                    } elseif ($rec->invType == 'withVop') {
+                        $data->query->where('#vopNumber IS NOT NULL');
                     } elseif(in_array($rec->invType, array('accrued', 'deducted'))){
                         $data->query->where("#dpOperation = '{$rec->invType}'");
                         if ($mvc->getField('type', false)) {
@@ -461,6 +466,9 @@ abstract class deals_InvoiceMaster extends core_Master
         expect($invArr['type'] == 'invoice');
         $baseCurrencyCode = acc_Periods::getBaseCurrencyCode($form->rec->date);
         $unsetArr = array('id', 'number', 'date', 'containerId', 'additionalInfo', 'dealValue', 'vatAmount', 'state', 'discountAmount', 'createdOn', 'createdBy', 'modifiedOn', 'modifiedBy', 'vatDate', 'dpAmount', 'dpOperation', 'sourceContainerId', 'dueDate', 'type', 'originId', 'changeAmount', 'activatedOn', 'activatedBy', 'journalDate', 'dcReason', 'fileHnd', 'responsible', 'numlimit', 'username', 'issuerId', 'dpReason');
+
+        // Полета, които плъгините не искат да се наследяват от оригиналната фактура
+        $unsetArr = array_merge($unsetArr, array_keys(arr::make($this->fieldsNotToCopyInNote ?? null, true)));
 
         $invArr['currencyId'] = isset($form->rec->id) ? ($form->rec->currencyId ?? $invArr['currencyId']) : $invArr['currencyId'];
         $displayCurrencyId = $invArr['currencyId'];

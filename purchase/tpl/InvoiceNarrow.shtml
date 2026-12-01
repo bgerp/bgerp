@@ -74,6 +74,9 @@
                                         <!--ET_BEGIN vatReason-->
                                         <div><span class='quiet'>|Основание за неначисляване на ДДС|*:</span> [#vatReason#]</div>
                                         <!--ET_END vatReason-->
+                                        <!--ET_BEGIN vopInfo-->
+                                        <div><span class='quiet'>|Протокол за ВОП|*:</span> [#vopInfo#]</div>
+                                        <!--ET_END vopInfo-->
                                         <!--ET_BEGIN vatDate-->  
                                         <span class='quiet'>|Данъчно събитие|*:</span> [#vatDate#] &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;
                                         <!--ET_END vatDate-->  
