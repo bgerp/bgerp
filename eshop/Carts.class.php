@@ -2386,6 +2386,13 @@ class eshop_Carts extends core_Master
         }
 
         $lockedInvoiceData = self::setDefaultsFromFolder($form, $form->rec->saleFolderId ?? null);
+        if ($lockedInvoiceData && ($form->rec->makeInvoice ?? null) == 'company' && haveRole('partner')) {
+            $companyCover = doc_Folders::getCover($form->rec->saleFolderId);
+            if ($companyCover->isInstanceOf('crm_Companies')) {
+                $link = crm_CompanyUpdates::partnerLink(crm_Companies::fetch($companyCover->that), array($this, 'order', $id, 'saleFolderId' => $form->rec->saleFolderId, 'ret_url' => getRetUrl()));
+                if ($link) $form->info = new core_ET('[#1#]<p>[#2#]</p>', $form->info ?? '', $link);
+            }
+        }
         
         if(empty($form->rec->termId)){
             $form->setField('deliveryCountry', 'input=hidden');
@@ -3672,6 +3679,36 @@ class eshop_Carts extends core_Master
                 $res = ' ' . $res . ' ' . plg_Search::normalizeText(voucher_Cards::fetchField($rec->voucherId, 'number'));
             }
         }
+    }
+
+
+    /** Refresh billing fields in unfinished carts under the same lock as finalization. */
+    public static function updateDraftCompanyData($folderId, $values, $before)
+    {
+        $map = array('name' => 'invoiceNames', 'pCode' => 'invoicePCode', 'place' => 'invoicePlace', 'address' => 'invoiceAddress');
+        $q = self::getQuery();
+        $q->where(array("#saleFolderId = [#1#] AND #makeInvoice = 'company' AND #state = 'draft' AND #saleId IS NULL", $folderId));
+        $q->show('id');
+        while ($candidate = $q->fetch()) {
+            $lock = 'finalize_' . $candidate->id;
+            if (!core_Locks::obtain($lock, 20, 2, 2)) return false;
+            try {
+                $cart = self::fetch($candidate->id, '*', false);
+                if (!$cart || $cart->state != 'draft' || $cart->saleId || $cart->saleFolderId != $folderId || $cart->makeInvoice != 'company') continue;
+                $fields = array();
+                foreach ($values as $field => $value) {
+                    $target = $map[$field];
+                    if (crm_CompanyRegistry::same($field, $cart->{$target}, $before[$field])) {
+                        $cart->{$target} = $value;
+                        $fields[] = $target;
+                    }
+                }
+                if ($fields) self::save($cart, $fields);
+            } finally {
+                core_Locks::release($lock);
+            }
+        }
+        return true;
     }
 
 

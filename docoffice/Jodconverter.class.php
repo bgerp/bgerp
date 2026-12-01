@@ -73,6 +73,14 @@ class docoffice_Jodconverter extends core_Manager
         if ($modern) {
             // Новият CLI управлява собствен временен Office процес и не прекратява чужд процес на зает порт.
             $lineExecStr = 'java -cp [#JODPATH#] org.jodconverter.cli.Convert --port [#PORT#] --existing-process-action fail [#INPUTF#] [#OUTPUTF#]';
+        } else {
+            $sourceName = strstr($fileHnd, '/') ? $fileHnd : fileman_Files::fetchByFh($fileHnd, 'name');
+            $extension = strtolower(pathinfo((string) $sourceName, PATHINFO_EXTENSION));
+            // The bundled legacy CLI rejects extensions missing from its built-in registry.
+            if (in_array($extension, array('dotx', 'potx', 'pages', 'numbers'), true)) {
+                $Script->setParam('REGISTRY', getFullPath('docoffice/jodconverter/3.0b4/conf/document-formats.js'), true);
+                $lineExecStr = 'java -jar [#JODPATH#] -r [#REGISTRY#] [#INPUTF#] [#OUTPUTF#]';
+            }
         }
         
         // @todo

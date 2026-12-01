@@ -2615,11 +2615,11 @@ class crm_Companies extends core_Master
 
         // Проверка дали има дублиращи се записи
         $query = $mvc->getQuery();
-        if ($name = trim((string) $rec->name)) {
+        if ($name = trim((string) ($rec->name ?? ''))) {
             $query->where(array("#name = '[#1#]'", $name));
         }
         
-        if ($vatId = trim($rec->vatId)) {
+        if ($vatId = trim((string) ($rec->vatId ?? ''))) {
             $query->orWhere(array("#vatId = '[#1#]'", $vatId));
         }
         
@@ -2670,7 +2670,7 @@ class crm_Companies extends core_Master
                 return false;
             }
 
-            if ($rec->groupListInput) {
+            if (!empty($rec->groupListInput)) {
                 if (!empty($groupIdArr)) {
                     $rec->groupListInput = type_Keylist::merge($rec->groupListInput, type_Keylist::fromArray($groupIdArr));
                 }
@@ -2793,6 +2793,16 @@ class crm_Companies extends core_Master
     }
     
     
+    /** Change requests are visible only to staff with access to this company. */
+    protected static function on_AfterPrepareSingleToolbar($mvc, $data)
+    {
+        if (!crm_CompanyUpdates::available() || !crm_CompanyUpdates::haveRightFor('requests', (object) array('companyId' => $data->rec->id))) return;
+        if (crm_CompanyUpdates::fetchField(array('#companyId = [#1#]', $data->rec->id))) {
+            $data->toolbar->addBtn('Промени на данни', array('crm_CompanyUpdates', 'requests', 'companyId' => $data->rec->id), null, 'ef_icon=img/16/history.png,row=2');
+        }
+    }
+
+
     /**
      * Извличане на данните на фирмата според зададения източник
      * 

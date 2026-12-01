@@ -238,6 +238,10 @@ class fileman_webdrv_Image extends fileman_webdrv_Generic
         
         // От всички открити файлове вземаме само тези, които съвпадат с търсенето
         foreach ((array) $allFilesArr as $file) {
+            if ($file === $script->fName . '.jpg' && $script->tempDir . $file === $script->outFilePath) {
+                $matchedFilesArr[0] = $file;
+                continue;
+            }
             if (!preg_match($pattern, $file, $matches)) {
                 continue;
             }

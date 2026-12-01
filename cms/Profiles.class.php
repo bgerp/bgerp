@@ -131,6 +131,15 @@ class cms_Profiles extends core_Master
         
         // Рендираме изгледа
         $tpl = $this->Profile->renderSingle($data);
+        if (haveRole('partner') && core_Packs::isInstalled('colab')) {
+            foreach (colab_Folders::getSharedFolders($userId, false, 'crm_ContragentAccRegIntf') as $folderId) {
+                $cover = doc_Folders::getCover($folderId);
+                if (!$cover->isInstanceOf('crm_Companies')) continue;
+                $company = crm_Companies::fetch($cover->that);
+                $link = crm_CompanyUpdates::partnerLink($company, array($this, 'single'));
+                if ($link) $tpl->append(new core_ET('<p>[#1#] · [#2#]</p>', core_Type::escape($company->name), $link));
+            }
+        }
         
         // Опаковаме изгледа
         $tpl = $this->renderWrapping($tpl, $data);

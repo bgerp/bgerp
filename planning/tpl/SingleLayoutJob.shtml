@@ -234,38 +234,46 @@
         </tr>
         <tr>
             <td colspan="2">
-                <table>
-                    <!--ET_BEGIN sourceId-->
-                    <tr>
-                        <td class='quiet'>|Сделка|*</td>
-                        <td>[#sourceId#]</td>
-                    </tr>
-                    <!--ET_END sourceId-->
-                    <!--ET_BEGIN sourceFolderId-->
-                    <tr>
-                        <td class='quiet'>|В папка|*</td>
-                        <td>[#sourceFolderId#]</td>
-                    </tr>
-                    <!--ET_END sourceFolderId-->
-                    <!--ET_BEGIN deliveryTermId-->
-                    <tr>
-                        <td class='quiet'>|Условие на доставка|*</td>
-                        <td>[#deliveryTermId#]<!--ET_BEGIN sourceDeliveryAddress-->: [#sourceDeliveryAddress#]<!--ET_END sourceDeliveryAddress--></td>
-                    </tr>
-                    <!--ET_END deliveryTermId-->
-                    <!--ET_BEGIN deliveryPlace-->
-                    <tr>
-                        <td class='quiet'>|Място на доставка|*</td>
-                        <td>[#deliveryPlace#]</td>
-                    </tr>
-                    <!--ET_END deliveryPlace-->
-                    <!--ET_BEGIN deliveryDate-->
-                    <tr>
-                        <td class='quiet'>|Срок|*</td>
-                        <td>[#deliveryDate#]</td>
-                    </tr>
-                    <!--ET_END deliveryDate-->
-                </table>
+                <div class="jobHeaderColumns jobDealColumns">
+                    <div>
+                        <table>
+                            <!--ET_BEGIN sourceId-->
+                            <tr>
+                                <td class='quiet'>|Сделка|*:</td>
+                                <td>[#sourceId#]</td>
+                            </tr>
+                            <!--ET_END sourceId-->
+                            <!--ET_BEGIN sourceFolderId-->
+                            <tr>
+                                <td class='quiet'>|В папка|*:</td>
+                                <td>[#sourceFolderId#]</td>
+                            </tr>
+                            <!--ET_END sourceFolderId-->
+                        </table>
+                    </div>
+                    <div>
+                        <table>
+                            <!--ET_BEGIN deliveryTermId-->
+                            <tr>
+                                <td class='quiet'>|Условие на доставка|*:</td>
+                                <td>[#deliveryTermId#]<!--ET_BEGIN sourceDeliveryAddress-->: [#sourceDeliveryAddress#]<!--ET_END sourceDeliveryAddress--></td>
+                            </tr>
+                            <!--ET_END deliveryTermId-->
+                            <!--ET_BEGIN deliveryPlace-->
+                            <tr>
+                                <td class='quiet'>|Място на доставка|*:</td>
+                                <td>[#deliveryPlace#]</td>
+                            </tr>
+                            <!--ET_END deliveryPlace-->
+                            <!--ET_BEGIN deliveryDate-->
+                            <tr>
+                                <td class='quiet'>|Срок|*:</td>
+                                <td>[#deliveryDate#]</td>
+                            </tr>
+                            <!--ET_END deliveryDate-->
+                        </table>
+                    </div>
+                </div>
             </td>
         </tr>
         <!--ET_END SALE_INFO-->
