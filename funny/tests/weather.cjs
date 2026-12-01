@@ -299,9 +299,12 @@ check('character-triggered weather has no timer, repeats after movement and igno
 });
 check('rainbows require sunshine with rain and meteors require a clear night, with bounded lifetimes',()=>{
     for(const [icon,expected] of [['showers-day','rainbow'],['clear-night','meteor'],['partly-cloudy-night',''],['clear-day',''],['rain',''],['cloudy','']]) {
-        const e=environment({icon,standalone:false});e.window.funnyWeather.trigger('manual');
+        const e=environment({icon,standalone:false}),signals=[];
+        e.window.funnyEffects={meteor:(x,y,travel)=>signals.push({x,y,travel})};e.window.funnyWeather.trigger('manual');
         const effects=new Set();for(let i=0;i<450;i++){e.tick(100);e.layer().children.filter(n=>/rainbow|meteor/.test(n.className)).forEach(n=>effects.add(n.className));}
         assert.deepEqual([...effects],expected?['funny-weather-'+expected]:[],icon);
+        assert.equal(signals.length,expected==='meteor'?1:0);
+        if(signals.length)assert(signals[0].x>0 && signals[0].y>0 && signals[0].travel>0);
         assert(!e.layer().children.some(n=>/rainbow|meteor/.test(n.className)));
         e.document.emit('pointermove');assert(!e.layer());e.window.funnyWeather.trigger('manual');
         if(expected==='meteor'){e.tick(45000);assert(!e.layer().children.some(n=>n.className==='funny-weather-meteor'));}
@@ -703,5 +706,64 @@ check('a hoof transfers snow once to the next overlapping edge and keeps the dis
     e.tick(650);assert(Math.abs((depth(230)-below)*lower.rect.width-moved)<.001);
     assert(e.layer().children.some(n=>n.className==='funny-weather-cornice-pile'&&n.style.top==='230px'));
     const next=w.corniceNear(170,110,10);assert(next);lower.isConnected=false;assert(!next.breakOff());
+});
+check('December encounters: frost thaws locally once, refreezes and releases on blur',()=>{
+    const e=environment({icon:'cloudy',temperature:-3,standalone:false}),w=e.window.funnyWeather;w.trigger('manual');
+    assert.equal(w.surfaceNear(100,100,'frost',45),null);e.tick(6500);
+    const frost=w.surfaceNear(100,100,'frost',45);assert(frost && frost.thaw());
+    const bank=e.layer().children.find(n=>n.className.includes('funny-thawed-edge'));assert(bank);
+    assert.equal(w.surfaceNear(100,100,'frost',45).thaw(),false);
+    assert(e.layer().children.some(n=>n.className==='funny-weather-breath-window'));
+    e.tick(5200);assert(!bank.className.includes('funny-thawed-edge'));assert(frost.thaw());
+    e.window.emit('blur');assert(!e.layer());assert(!frost.thaw());
+});
+check('encounters: grounding requires a drained deposit on the same live edge',()=>{
+    const e=environment({icon:'rain',temperature:16,standalone:false}),w=e.window.funnyWeather;w.trigger('manual');e.tick(30000);
+    const pool=w.surfaceNear(100,100,'water',45);assert(pool && !pool.drained());
+    for(let i=0;i<20;i++)w.heat(100,100,90,1);
+    assert(!pool.valid() && pool.drained());e.block.isConnected=false;assert(!pool.drained());
+});
+check('encounters: only a bear-made visible crack ahead can interrupt a penguin',()=>{
+    const e=environment({icon:'snow',temperature:-4,standalone:false}),w=e.window.funnyWeather;
+    w.trigger('manual');e.tick(30000);const ice=()=>w.surfaceNear(100,100,'ice',45);
+    assert(ice().crack());assert(!w.crackAhead(45,100,1,0));assert(ice().crack('polarbear'));
+    assert(w.crackAhead(45,100,1,0));assert(!w.crackAhead(45,100,-1,0));assert(!w.crackAhead(45,170,1,0));
+    e.tick(2700);assert(!w.crackAhead(45,100,1,0));
+});
+check('encounters: a woven strand borrows actual falling snow only in the active forecast',()=>{
+    for(const icon of ['snow','rain']){
+        const e=environment({icon,standalone:false}),w=e.window.funnyWeather;
+        const strand={x:5,y:65,toX:990,toY:72};w.trigger('manual');
+        let flake;for(let i=0;i<250 && !flake;i++){e.tick(40);flake=w.catchWebFlake(strand);}
+        assert.equal(!!flake,icon==='snow');if(flake)assert(flake.t>=.24 && flake.t<=.76);
+        e.window.emit('blur');assert(!w.catchWebFlake(strand));
+    }
+});
+check('passing clouds cover the actual sun only in visible partly cloudy daylight',()=>{
+    for(const icon of ['partly-cloudy-day','clear-day','partly-cloudy-night']){
+        const e=environment({icon,standalone:false}),w=e.window.funnyWeather;
+        assert.equal(w.sunCovered(),null);w.trigger('manual');
+        if(icon!=='partly-cloudy-day'){assert.equal(w.sunCovered(),null);continue;}
+        const sun=w.sky(),original=e.window.getComputedStyle;
+        let offset=0;
+        e.window.DOMMatrixReadOnly=class {constructor(){Object.assign(this,{a:1,d:1,e:offset,f:0});}};
+        e.window.getComputedStyle=(node,lane)=>lane?{width:'140px',height:'55px',left:sun.x-70+'px',top:sun.y-27.5+'px',transform:'matrix(1,0,0,1,0,0)'}:original(node);
+        assert.equal(w.sunCovered(),true);offset=220;assert.equal(w.sunCovered(),false);
+        e.window.emit('blur');assert.equal(w.sunCovered(),null);
+    }
+});
+check('one hanging runoff bead belongs to a wet edge and yields to expiry, spilling or focus loss',()=>{
+    const e=environment({icon:'rain',temperature:14,standalone:false}),w=e.window.funnyWeather;
+    w.trigger('manual');assert.equal(w.hangingDropNear(100,100,90),null);
+    function borrow(){
+        for(let i=0;i<650;i++){e.tick(100);const bead=w.hangingDropNear(100,100,90);if(bead)return bead;}
+        assert.fail('Expected a wet ledge with runoff due');
+    }
+    const bead=borrow();assert(bead.valid());assert.equal(w.hangingDropNear(bead.x,bead.y,20),null);
+    const pixel=e.layer().children.find(n=>n.className==='funny-weather-collar-bead');
+    bead.move(bead.x+8,bead.y+3);assert.equal(parseFloat(pixel.style.left),bead.x+8);
+    bead.spill();bead.release();assert(!bead.valid());assert(!e.layer().children.includes(pixel));
+    const again=borrow();e.tick(3650);assert(!again.valid());again.release();
+    const last=borrow();e.window.emit('blur');assert(!last.valid());last.release();assert.equal(w.hangingDropNear(100,100,90),null);
 });
 console.log(checks+' weather behavior checks passed');
