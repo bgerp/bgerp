@@ -756,24 +756,25 @@ class drdata_Vats extends core_Manager
     public static function getFromBrra($eik, $timeout = null)
     {
         // Ако е валиден български ЕИК, прави се опит за извличане от търговския регистър
-        if (drdata_Vats::isBulstat($eik)) {
+        if (preg_match('/^(?:\d{9}|\d{13})$/D', (string) $eik) && drdata_Vats::isBulstat($eik)) {
             $contextOptions = [
+                "http" => ["follow_location" => 0],
                 "ssl" => [
-                        "verify_peer" => false,
-                        "verify_peer_name" => false,
+                        "verify_peer" => true,
+                        "verify_peer_name" => true,
                     ]
             ];
 
             // Без таймаут заявката чака до default_socket_timeout
             if (isset($timeout)) {
-                $contextOptions['http'] = array('timeout' => $timeout);
+                $contextOptions['http']['timeout'] = $timeout;
             }
             $context = stream_context_create($contextOptions);
             $registryContent = @file_get_contents("https://portal.registryagency.bg/CR/api/Deeds/{$eik}", false, $context);
-            $result = json_decode($registryContent);
+            $result = $registryContent === false ? null : json_decode($registryContent);
             
             // Ако е намерена фирма, извлича се
-            if (!empty($result->fullName)) {
+            if (isset($result->fullName) && is_string($result->fullName) && trim($result->fullName) !== '' && (!isset($result->uic) || (is_scalar($result->uic) && (string) $result->uic === (string) $eik))) {
                 $data = new stdClass();
                 $data->name = $result->fullName;
                 $data->country = drdata_Countries::fetchField("#letterCode2 = 'BG'", 'id');

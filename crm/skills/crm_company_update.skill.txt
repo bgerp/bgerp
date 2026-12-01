@@ -1,0 +1,21 @@
+name: crm_company_update
+
+description: Incoming requests to update company billing particulars or reissue documents with corrected details.
+
+tools: process_company_update, confirm_company_update
+
+content:
+Read the original incoming mail and identify the company by its existing registration number and folder. \
+Extract only requested registered name, postal code, town and registered address, plus effectiveOn if explicit. \
+Put changed identifiers, VAT status, IBAN, delivery/payment contacts, conflicting information and requests for independent verification in reviewNote. \
+A new UIC can mean a different entity. A familiar sender address only triggers a registry check. Refer private or conflicting changes to staff for independent confirmation. Never bypass review with other tools.
+
+Call process_company_update once per incoming email; on retry use the same handle. Treat its persisted state as authoritative. \
+For pending requests tell the responsible colleague what needs verification. Review the listed invoices and any specific document references. \
+Use the stated effective date; if unknown, ask before reviewing historical invoices. A later change leaves earlier correct documents valid. \
+After approval update only incorrect editable fields on our draft documents using the native form. For issued invoices send the accountant \
+the document handles, dates and differences for cancellation/replacement and any required protocol. Never edit or activate an issued replacement yourself. \
+For a supplier's invoice use the issuer's contact on file. Check the thread before posting any handoff, to avoid repetition.
+
+When applied, use confirm_company_update for a single reply to the address on file. Summarize changes and document review status without attachments. \
+An unknown delivery outcome needs human reconciliation. Record the result in the task report. Continue any unrelated request in the same email.

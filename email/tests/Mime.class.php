@@ -75,4 +75,41 @@ class email_tests_Mime extends unit_Class
         }
     }
 
+
+    /**
+     * Държавата на подателя: при публична поща езикът надделява над IP-то на доставчика
+     */
+    public function test_getCountry()
+    {
+        // от, държава на IP-то, публична поща, език, очаквана държава
+        $cases = array(
+            array('g_delev@yahoo.com', 'GB', true, 'bg', 'BG'),
+            array('office@firma.bg', 'DE', false, 'bg', 'BG'),
+            array('info@firma.com', 'GB', false, 'en', 'GB'),
+            array('anna@gmail.com', null, true, 'sv', 'SE'),
+            array('info@startup.io', 'DE', false, 'de', 'DE'),
+            array('m.rossi@ditta.it', 'IT', false, 'it', 'IT'),
+        );
+
+        $mime = cls::get('email_Mime');
+        foreach ($cases as $case) {
+            list($from, $ipCountry, $isPublic, $lg, $expected) = $case;
+
+            $ip = '';
+            if ($ipCountry) {
+                $ipRec = drdata_IpToCountry::fetch(array("#country2 = '[#1#]'", $ipCountry));
+                expect($ipRec, "Няма IP диапазон за {$ipCountry}");
+                $ip = long2ip($ipRec->minIp);
+            }
+
+            $mime->fromEmail = $from;
+            $mime->senderIp = $ip;
+            $mime->isFromPublicMailServer = $isPublic;
+            $mime->lg = $lg;
+
+            $expectedId = drdata_Countries::fetchField(array("#letterCode2 = '[#1#]'", $expected), 'id');
+            UT::expectEqual($mime->getCountry(), $expectedId);
+        }
+    }
+
 }

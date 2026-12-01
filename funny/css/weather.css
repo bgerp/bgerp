@@ -88,3 +88,12 @@
 @keyframes funny-ice-crack { 0% { opacity: 0; transform: scaleX(.2); } 15%,65% { opacity: .85; transform: scaleX(1); } 100% { opacity: 0; } }
 .funny-weather-wind-piece.funny-weather-snagged { opacity:.9; transform:none; }
 .funny-weather-snagged .funny-weather-leaf { animation-play-state:paused; }
+
+/* A loose cornice lands on the next visible bank. All three details belong to the weather layer. */
+.funny-weather-cornice-fall,.funny-weather-cornice-pile,.funny-weather-hoof-notch { position:absolute; pointer-events:none; border-radius:58% 70% 30% 40%; translate:-50% -65%; }
+.funny-weather-cornice-fall,.funny-weather-cornice-pile { width:19px; height:8px; background:linear-gradient(#fff,#d6e9f1 75%,#abc7d7); }
+.funny-weather-cornice-fall { animation:funny-cornice-fall .55s ease-in forwards; }
+@keyframes funny-cornice-fall { to { transform:translateY(var(--fall)) rotate(35deg); } }
+.funny-weather-cornice-pile { width:23px; animation:funny-snow-settles 4.4s ease-in forwards; }
+.funny-weather-hoof-notch { width:11px; height:4px; background:#849faea8; animation:funny-snow-settles 4.2s ease-in forwards; }
+@keyframes funny-snow-settles { 55% { opacity:.9; } to { opacity:0; } }

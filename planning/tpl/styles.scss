@@ -24,7 +24,8 @@
 .document .jobHeaderColumns {
 	display: flex;
 	flex-wrap: wrap;
-	column-gap: 8px;
+	// По 0.5em до разделителя с дебелина 1px.
+	column-gap: unquote("calc(1em + 1px)");
 }
 
 .document .jobHeaderColumns > div {
@@ -47,6 +48,21 @@
 
 .document .jobHeaderColumns td {
 	white-space: nowrap;
+}
+
+.document .jobDealColumns {
+	column-gap: 1em;
+}
+
+.document .jobDealColumns.jobHeaderPaired > div + div::before {
+	left: auto;
+	right: 100%;
+	margin-right: 0.5em;
+}
+
+.document .jobDealColumns td + td {
+	white-space: normal;
+	overflow-wrap: anywhere;
 }
 
 .document .jobHeaderDetails > tbody > tr > td:first-child {

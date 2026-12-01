@@ -28,6 +28,11 @@ class minify_Plugin extends core_Plugin
             return;
         }
 
+        // Preserve the distributed preview libraries, including shader template literals.
+        if (preg_match('#(?:^|/)fileman/lib/(?:three-r146|cfb-1\.2\.2)/[^/]+\.js$#', str_replace('\\', '/', $path ?? ''))) {
+            return;
+        }
+
         $ext = str::getFileExt($path);
 
         try {
