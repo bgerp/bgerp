@@ -30,12 +30,13 @@ class purchase_plg_Vop extends core_Plugin
      */
     public static function on_AfterDescription(core_Mvc $mvc)
     {
-        // Във формата секцията е над споделянето
+        // Във формата секцията е над споделянето. Полетата от една група се редят едно след друго,
+        // затова мястото се задава на всички, включително на скритите
         $before = $mvc->getField('sharedUsers', false) ? ',before=sharedUsers' : '';
 
         // Показват се само при доставчик от ЕС извън нашата държава
-        $mvc->FLD('vopIssue', 'enum(yes=Да,no=Не)', 'caption=Протокол за ВОП->Издаване,input=none');
-        $mvc->FLD('vopNumber', 'int', 'caption=Протокол за ВОП->Номер,input=none');
+        $mvc->FLD('vopIssue', 'enum(yes=Да,no=Не)', 'caption=Протокол за ВОП->Издаване,input=none' . $before);
+        $mvc->FLD('vopNumber', 'int', 'caption=Протокол за ВОП->Номер,input=none' . $before);
         $mvc->FLD('vopDate', 'date', 'caption=Протокол за ВОП->Дата,input=none,notChangeableIfHidden,hint=Ако е празна|*&comma; |при генерирането се взима датата на първата складова разписка' . $before);
         $mvc->FLD('vopIssueReason', 'varchar(255)', 'caption=Протокол за ВОП->Основание за издаване,input=none,notChangeableIfHidden,placeholder=Автоматично' . $before);
         $mvc->FLD('vopVatReason', 'varchar(255)', 'caption=Протокол за ВОП->Основание за ДДС,input=none,notChangeableIfHidden,placeholder=Автоматично' . $before);
