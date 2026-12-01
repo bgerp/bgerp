@@ -56,7 +56,8 @@ class purchase_VopGenerator
     /**
      * Дата на протокола по подразбиране - датата на доставката
      *
-     * За фактура: най-ранната доставка по сделката, а без доставка - null (протокол не се издава).
+     * За фактура: най-ранната доставка по сделката; без доставка - датата на фактурата, ако е само за услуги,
+     * иначе null (протокол не се издава).
      * За известие: документът за връщане/заприхождаване към него, а без такъв - датата на известието.
      *
      * @param stdClass $rec
@@ -93,7 +94,8 @@ class purchase_VopGenerator
 
             if (!countR($dates)) {
 
-                return null;
+                // Фактура само за услуги няма какво да се достави - протоколът е с нейната дата
+                return (self::getProductsKind($rec) == 'services') ? $noteDate : null;
             }
             $fromDocument = true;
 
@@ -236,22 +238,10 @@ class purchase_VopGenerator
      */
     public static function getDefaultVatReason($rec)
     {
-        $invoiceId = $rec->id ?? null;
-        $dQuery = purchase_InvoiceDetails::getQuery();
-        $dQuery->where(array('#invoiceId = [#1#]', (int) $invoiceId));
-        $dQuery->show('productId');
-
-        $count = 0;
-        while ($dRec = $dQuery->fetch()) {
-            $count++;
-            if (cat_Products::fetchField($dRec->productId, 'canStore') == 'yes') {
-
-                return purchase_Setup::get('VOP_VAT_REASON_GOODS');
-            }
-        }
+        $kind = self::getProductsKind($rec);
 
         // Известие без редове взима основанието от оригиналната фактура
-        if (!$count && !empty($rec->originId)) {
+        if (!isset($kind) && !empty($rec->originId)) {
             $originReason = purchase_Invoices::fetchField(array('#containerId = [#1#]', (int) $rec->originId), 'vopVatReason');
             if (!empty($originReason)) {
 
@@ -259,7 +249,33 @@ class purchase_VopGenerator
             }
         }
 
-        return purchase_Setup::get($count ? 'VOP_VAT_REASON_SERVICES' : 'VOP_VAT_REASON_GOODS');
+        return purchase_Setup::get($kind == 'services' ? 'VOP_VAT_REASON_SERVICES' : 'VOP_VAT_REASON_GOODS');
+    }
+
+
+    /**
+     * Какво има в редовете на фактурата
+     *
+     * @param stdClass $rec
+     *
+     * @return string|null - goods при поне един складируем артикул, services при само услуги, null без редове
+     */
+    protected static function getProductsKind($rec)
+    {
+        $dQuery = purchase_InvoiceDetails::getQuery();
+        $dQuery->where(array('#invoiceId = [#1#]', (int) ($rec->id ?? 0)));
+        $dQuery->show('productId');
+
+        $kind = null;
+        while ($dRec = $dQuery->fetch()) {
+            if (cat_Products::fetchField($dRec->productId, 'canStore') == 'yes') {
+
+                return 'goods';
+            }
+            $kind = 'services';
+        }
+
+        return $kind;
     }
 
 
@@ -383,7 +399,8 @@ class purchase_VopGenerator
                 continue;
             }
 
-            if (!$fromDocument) {
+            // Предупреждение само за известията - фактурата за услуги по правило е със своята дата
+            if (!$fromDocument && ($rec->type ?? null) != 'invoice') {
                 $res->noDoc[$rec->id] = $rec->id;
             }
             $recs[$rec->id] = $rec;
