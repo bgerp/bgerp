@@ -299,9 +299,12 @@ check('character-triggered weather has no timer, repeats after movement and igno
 });
 check('rainbows require sunshine with rain and meteors require a clear night, with bounded lifetimes',()=>{
     for(const [icon,expected] of [['showers-day','rainbow'],['clear-night','meteor'],['partly-cloudy-night',''],['clear-day',''],['rain',''],['cloudy','']]) {
-        const e=environment({icon,standalone:false});e.window.funnyWeather.trigger('manual');
+        const e=environment({icon,standalone:false}),signals=[];
+        e.window.funnyEffects={meteor:(x,y,travel)=>signals.push({x,y,travel})};e.window.funnyWeather.trigger('manual');
         const effects=new Set();for(let i=0;i<450;i++){e.tick(100);e.layer().children.filter(n=>/rainbow|meteor/.test(n.className)).forEach(n=>effects.add(n.className));}
         assert.deepEqual([...effects],expected?['funny-weather-'+expected]:[],icon);
+        assert.equal(signals.length,expected==='meteor'?1:0);
+        if(signals.length)assert(signals[0].x>0 && signals[0].y>0 && signals[0].travel>0);
         assert(!e.layer().children.some(n=>/rainbow|meteor/.test(n.className)));
         e.document.emit('pointermove');assert(!e.layer());e.window.funnyWeather.trigger('manual');
         if(expected==='meteor'){e.tick(45000);assert(!e.layer().children.some(n=>n.className==='funny-weather-meteor'));}
@@ -703,5 +706,15 @@ check('a hoof transfers snow once to the next overlapping edge and keeps the dis
     e.tick(650);assert(Math.abs((depth(230)-below)*lower.rect.width-moved)<.001);
     assert(e.layer().children.some(n=>n.className==='funny-weather-cornice-pile'&&n.style.top==='230px'));
     const next=w.corniceNear(170,110,10);assert(next);lower.isConnected=false;assert(!next.breakOff());
+});
+check('December encounters: frost thaws locally once, refreezes and releases on blur',()=>{
+    const e=environment({icon:'cloudy',temperature:-3,standalone:false}),w=e.window.funnyWeather;w.trigger('manual');
+    assert.equal(w.surfaceNear(100,100,'frost',45),null);e.tick(6500);
+    const frost=w.surfaceNear(100,100,'frost',45);assert(frost && frost.thaw());
+    const bank=e.layer().children.find(n=>n.className.includes('funny-thawed-edge'));assert(bank);
+    assert.equal(w.surfaceNear(100,100,'frost',45).thaw(),false);
+    assert(e.layer().children.some(n=>n.className==='funny-weather-breath-window'));
+    e.tick(5200);assert(!bank.className.includes('funny-thawed-edge'));assert(frost.thaw());
+    e.window.emit('blur');assert(!e.layer());assert(!frost.thaw());
 });
 console.log(checks+' weather behavior checks passed');

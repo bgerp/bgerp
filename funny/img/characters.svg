@@ -124,13 +124,19 @@
   </symbol>
   <symbol id="casper" viewBox="0 0 120 100">
     <path d="M48 51Q27 53 20 70q13 3 22-7-7 18 3 23 14 9 33-2 12-7 21-1-2-15-22-15l-4-12q14 7 23 0-7-13-23-12z" fill="#f5fbff" stroke="#a7bacf" stroke-width="2" stroke-linejoin="round"/>
-    <path d="M34 30Q32 8 56 7q24-7 30 15 9 29-19 35-29 5-33-27z" fill="#f5fbff" stroke="#a7bacf" stroke-width="2"/>
-    <path d="M52 8q-2-7 8-6-4 4 3 7" fill="#f5fbff" stroke="#a7bacf" stroke-width="2"/>
-    <g style="transform-origin:60px 40px;transform:rotate(var(--funny-ghost-angle,0rad)) scaleX(var(--funny-ghost-face-scale,1)) rotate(calc(-1 * var(--funny-ghost-angle,0rad)))">
-      <ellipse cx="51" cy="30" rx="7" ry="10" fill="white"/><ellipse cx="71" cy="29" rx="7" ry="10" fill="white"/>
-      <ellipse cx="54" cy="32" rx="3.5" ry="6" fill="#40516e"/><ellipse cx="73" cy="31" rx="3.5" ry="6" fill="#40516e"/>
-      <path d="M51 44q12 13 24-3-11 5-24 3z" fill="#737e9b"/>
-      <ellipse cx="42" cy="40" rx="6" ry="3" fill="#f8c6cf"/><ellipse cx="80" cy="38" rx="5" ry="3" fill="#f8c6cf"/>
+    <g style="transform-origin:60px 48px;transform:rotate(var(--star-look,0deg))">
+      <path d="M34 30Q32 8 56 7q24-7 30 15 9 29-19 35-29 5-33-27z" fill="#f5fbff" stroke="#a7bacf" stroke-width="2"/>
+      <path d="M52 8q-2-7 8-6-4 4 3 7" fill="#f5fbff" stroke="#a7bacf" stroke-width="2"/>
+      <g style="transform-origin:60px 40px;transform:rotate(var(--funny-ghost-angle,0rad)) scaleX(var(--funny-ghost-face-scale,1)) rotate(calc(-1 * var(--funny-ghost-angle,0rad)))">
+        <ellipse cx="51" cy="30" rx="7" ry="10" fill="white"/><ellipse cx="71" cy="29" rx="7" ry="10" fill="white"/>
+        <ellipse cx="54" cy="32" rx="3.5" ry="6" fill="#40516e"/><ellipse cx="73" cy="31" rx="3.5" ry="6" fill="#40516e"/>
+        <path d="M51 44q12 13 24-3-11 5-24 3z" fill="#737e9b"/>
+        <ellipse cx="42" cy="40" rx="6" ry="3" fill="#f8c6cf"/><ellipse cx="80" cy="38" rx="5" ry="3" fill="#f8c6cf"/>
+      </g>
+    </g>
+    <g fill="#f3faff" stroke="#a7bacf" stroke-width="2" style="opacity:var(--star-hands,0)">
+      <path d="M32 65q-8-5-5-12l5-3 6 6 7 1 11-2q3 10-10 14z" style="transform:translate(var(--hands-close,0px),var(--hands-up,0px))"/>
+      <path d="M83 64q10-6 7-14l-5-1-6 7-9 1-10-2q-2 10 12 13z" style="transform:translate(calc(0px - var(--hands-close,0px)),var(--hands-up,0px))"/>
     </g>
   </symbol>
   <symbol id="zombie" viewBox="0 0 120 100">
@@ -150,7 +156,9 @@
     <path d="M15 76h83q17 0 17-13M26 68l-4 8m64-8 4 8" fill="none" stroke="#c49645" stroke-width="4" stroke-linecap="round"/>
     <path d="M17 43q8 8 7 19h67q14-3 14-20l-11 4-5 8H42l-8-16z" fill="#ce4858" stroke="#9c3448" stroke-width="2"/>
     <rect x="46" y="29" width="22" height="26" rx="2" fill="#7da489"/><path d="M57 29v26m-11-15h22" stroke="#f2d186" stroke-width="4"/>
-    <rect x="68" y="36" width="20" height="19" rx="2" fill="#dcad57"/><path d="M78 36v19" stroke="#fff1c7" stroke-width="4"/>
+    <g style="transform-origin:84px 54px;transform:translateX(var(--parcel-x,0px)) rotate(var(--parcel-tilt,0deg));transition:transform .48s ease">
+      <rect x="68" y="36" width="20" height="19" rx="2" fill="#dcad57"/><path d="M78 36v19" stroke="#fff1c7" stroke-width="4"/>
+    </g>
     <circle cx="32" cy="30" r="12" fill="#f0c5a7"/><path d="M19 28l7-19 19 17z" fill="#ce4858"/>
     <circle cx="26" cy="10" r="5" fill="#fff7e9"/><path d="M22 34q10 20 21 0" fill="#fff7e9"/>
     <circle cx="36" cy="29" r="2" fill="#493b49"/>
@@ -162,7 +170,10 @@
       <path d="M44 86l-12 6 17 1" style="transform:translateX(var(--boot-tap,0px))"/>
       <path d="M74 86l14 6-18 1" style="transform:translateX(calc(0px - var(--boot-tap,0px)))"/>
     </g>
-    <path d="M42 48L26 61m52-13 15 13" stroke="#edc2a0" stroke-width="9" stroke-linecap="round"/>
+    <g fill="none" stroke="#edc2a0" stroke-width="9" stroke-linecap="round">
+      <path d="M42 48L26 61" style="transform-origin:42px 48px;transform:rotate(var(--elf-brace,0deg))"/>
+      <path d="M78 48l15 13" style="transform-origin:78px 48px;transform:rotate(calc(0deg - var(--elf-brace,0deg)))"/>
+    </g>
     <path d="M44 45h31l9 28H35z" fill="#579b7e"/>
     <path d="M39 65h40" stroke="#725540" stroke-width="5"/><rect x="55" y="61" width="10" height="8" rx="1" fill="#e7c666"/>
     <path d="M39 26l-13-6 7 17 12 3m34-14 14-6-7 17-11 3" fill="#edc2a0"/>
@@ -207,7 +218,7 @@
     <ellipse cx="90" cy="31" rx="16" ry="13" fill="#c79b72"/>
     <path d="M79 27Q58 14 68 35" fill="#b38460" style="transform-origin:79px 27px;transform:rotate(var(--bell-ear,0deg))"/>
     <ellipse cx="101" cy="37" rx="11" ry="7" fill="#e1ba90"/><circle cx="109" cy="34" r="5" fill="#d9505b"/>
-    <circle cx="92" cy="27" r="3" fill="#473d40"/>
+    <circle cx="92" cy="27" r="3" fill="#473d40" style="transform:translateY(var(--deer-glance,0px))"/>
     <path d="M79 45l17 5" stroke="#c94f59" stroke-width="7"/><circle cx="90" cy="52" r="4" fill="#f3d184"/>
     <path d="M31 55l-9-8" stroke="#b38460" stroke-width="7" stroke-linecap="round"/>
   </symbol>
@@ -619,6 +630,17 @@
     <path d="M33 42h54Q87 85 60 94 33 85 33 42" fill="#bd7739" stroke="#704b2b" stroke-width="4"/>
     <path d="M29 43Q27 16 60 16T91 43z" fill="#795133" stroke="#533c2b" stroke-width="4"/>
     <path d="M58 17q-4-13 7-14M38 30l9 7 12-9 12 9 10-8" fill="none" stroke="#b08b57" stroke-width="5" stroke-linecap="round"/>
+  </symbol>
+  <symbol id="frog" viewBox="0 0 120 100">
+    <g fill="#779c55" stroke="#496a3e" stroke-width="2.7" style="opacity:var(--frog-body,1);transition:opacity .32s">
+      <path d="M43 69q-18-15-26 1-5 11 12 12l-12 5q16 4 33-4m28-16q19-15 25 3 2 10-11 12l11 6q-18 2-34-5"/>
+      <ellipse cx="60" cy="66" rx="31" ry="20" fill="#96b96d"/><ellipse cx="60" cy="68" rx="21" ry="13" fill="#dbe4a4" stroke="none"/>
+      <path d="M36 45q0-24 23-19 26-9 30 18 2 15-26 16-26 0-27-15z" fill="#91b660"/>
+      <path d="M43 47q17 13 36-2" fill="none" stroke-width="2.3"/>
+    </g>
+    <g stroke="#4b6c3e" stroke-width="2.5"><circle cx="46" cy="32" r="11" fill="#9abb6d"/><circle cx="75" cy="31" r="11" fill="#9abb6d"/></g>
+    <g fill="#f5e8a9"><ellipse cx="46" cy="31" rx="8" ry="7"/><ellipse cx="75" cy="30" rx="8" ry="7"/></g>
+    <g fill="#304034"><ellipse cx="47" cy="31" rx="5" ry="2.8"/><ellipse cx="76" cy="30" rx="5" ry="2.8"/></g>
   </symbol>
   <symbol id="robin" viewBox="0 0 120 100">
     <path d="M52 76l-3 13-8 3m8-3 7 3m12-15-1 12-7 4m7-4 8 3" fill="none" stroke="#654532" stroke-width="3" stroke-linecap="round"/>

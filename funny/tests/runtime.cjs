@@ -73,7 +73,8 @@ function environment(settings = {}, config = {}) {
     class ClockDate extends Date { constructor() {super(config.date || '2026-10-30T12:00:00');} }
     vm.runInNewContext((config.scene ? sceneSource : '') + (config.realWeather ? weatherSource : '') + source, {window,document,Element,performance:{now:()=>now},Math:math,Date:ClockDate});
     if (config.realWeather) window.funnyWeather.init({mode:'on',icon:'cloudy',expires:Infinity,standalone:settings.mode==='off',frequency:'normal'});
-    window.funnyEffects.init(Object.assign({mode:'auto', characters:['ghost'], trigger:'random',sound:'yes',spriteUrl:'/characters.svg',easterDates:{2026:'2026-04-12',2027:'2027-05-02'}},settings));
+    const options=Object.assign({mode:'auto', characters:['ghost'], trigger:'random',sound:'yes',spriteUrl:'/characters.svg',easterDates:{2026:'2026-04-12',2027:'2027-05-02'}},settings);
+    window.funnyEffects.init(options);
     const visitors = () => document.body.children.filter(n => n.className.includes('funny-visitor'));
     const center = node => {const m = node.style.transform.match(/translate\(([-\d.]+)px,([-\d.]+)px\)/); return {x:Number(m[1])+parseFloat(node.style.width)/2,y:Number(m[2])+parseFloat(node.style.height)/2};};
     function tick(ms, step=16) {
@@ -88,7 +89,7 @@ function environment(settings = {}, config = {}) {
     const event = (extra={}) => Object.assign({target:blank,button:0,clientX:500,clientY:400,pointerType:'mouse'},extra);
     const click = extra => {document.emit('pointerdown',event(extra));document.emit('dblclick',event(extra));};
     const touch = (x,y) => {document.emit('pointerdown',event({pointerType:'touch',clientX:x,clientY:y}));tick(50);document.emit('pointerup',event({pointerType:'touch',clientX:x,clientY:y}));};
-    return {window,document,reduced,visitors,center,tick,event,click,touch,timers,raf,audio,sounds,volumes,buffers,blank,block,traces,weatherTriggers,storage, Element, now:()=>now};
+    return {options,window,document,reduced,visitors,center,tick,event,click,touch,timers,raf,audio,sounds,volumes,buffers,blank,block,traces,weatherTriggers,storage, Element, now:()=>now};
 }
 let checks = 0;
 /** Let completed audio promises release each VM fixture before starting the next check. */
@@ -359,7 +360,7 @@ check('touches on controls, scroll gestures and long presses do not summon chara
 });
 check('every character has a sprite and a distinct, short sound signature', () => {
     const signatures = new Set();
-    const characters=['ghost','ghostgirl','ghostplay','casper','zombie','sleigh','elf','snowmaiden','deer','pumpkin','vampire','bat','spiderweb','spiders','cat','blackcat','witch','muncher','wolf','imp','snowman','martenitsa','stork','bunny','chick','butterfly','firefly','fly','mosquito','polarbear','penguin','mouse','snail','squirrel','robin'];
+    const characters=['ghost','ghostgirl','ghostplay','casper','zombie','sleigh','elf','snowmaiden','deer','pumpkin','vampire','bat','spiderweb','spiders','cat','blackcat','witch','muncher','wolf','imp','snowman','martenitsa','stork','bunny','chick','butterfly','firefly','fly','mosquito','polarbear','penguin','mouse','snail','squirrel','robin','frog'];
     const sprites=fs.readFileSync(require('node:path').join(__dirname,'../img/characters.svg'),'utf8');
     for(const character of characters) {
         const e=environment({mode:'selected',characters:[character],trigger:'notification'});e.click();assert(e.visitors()[0].className.includes('funny-'+character));
@@ -2302,8 +2303,8 @@ check('crowded mice all use a hole before the hard deadline, even when one exit 
     }
 });
 
-check('all thirty-two characters keep finite positions and release effects across weather and input lifecycles',()=>{
-    const names=['ghost','ghostgirl','ghostplay','casper','zombie','sleigh','elf','snowmaiden','deer','pumpkin','vampire','bat','spiderweb','spiders','cat','blackcat','witch','muncher','wolf','imp','snowman','martenitsa','stork','bunny','chick','butterfly','firefly','fly','mosquito','polarbear','penguin','mouse'];
+check('all selectable characters keep finite positions and release effects across weather and input lifecycles',()=>{
+    const names=['ghost','ghostgirl','ghostplay','casper','zombie','sleigh','elf','snowmaiden','deer','pumpkin','vampire','bat','spiderweb','spiders','cat','blackcat','witch','muncher','wolf','imp','snowman','martenitsa','stork','bunny','chick','butterfly','firefly','fly','mosquito','polarbear','penguin','mouse','snail','squirrel','robin','frog'];
     for(const weather of ['sun','rain wind','snow cold','fog'])for(const character of names) {
         const e=environment({trigger:'manual',mode:'selected',characters:[character],sound:'yes',forecast:{temperature:weather==='snow cold'?-4:18,expires:Infinity}},
             {seed:7919,scene:true,weather,wind:{x:-1,y:0.1,speed:30},coarse:weather==='fog',width:weather==='fog'?390:1000,height:800});
@@ -3521,10 +3522,10 @@ check('weather meetings: a cold robin perches facing the gust and leaves an empt
 });
 
 /** Aim a normal manual summon from the far side without moving the pointer across the prop. */
-function meetingFixture(first,weather){
+function meetingFixture(first,weather,temperature=weather==='snow'?-4:12,options={}){
     const cast=[first];let roll=null,seed=997;
-    const e=environment({mode:'selected',characters:cast,trigger:'manual',sound:'no',forecast:{temperature:weather==='snow'?-4:12,expires:Infinity}},
-        {width:1400,height:1000,weather,random:()=>roll??((seed=seed*16807%2147483647)-1)/2147483646});
+    const e=environment({mode:'selected',characters:cast,trigger:'manual',sound:'no',forecast:{temperature,expires:Infinity},...options.settings},
+        {width:1400,height:1000,weather,...options.config,random:()=>roll??((seed=seed*16807%2147483647)-1)/2147483646});
     e.window.funnyWeather.visible=()=>true;e.click();
     return {e,summon(kind,x,y,side){
         roll=side>0?.5:0;cast[0]=kind;
@@ -3560,4 +3561,92 @@ check('weather meetings: a penguin follows three existing tracks, and a returnin
             assert(e.document.body.children.includes(print));
         }
     }
+});
+
+check('December encounters: only a focused Casper underneath the meteor follows it and checks his hands',()=>{
+    const {e}=meetingFixture('casper','moon');
+    e.tick(900);
+    const ghost=e.visitors()[0],p=e.center(ghost),meteor=e.window.funnyEffects.meteor;
+    meteor(p.x,p.y+80,250);assert(!ghost.attrs['data-scene-step']);
+    meteor(p.x-100,p.y-150,250);waitPose(e,'follow-star');
+    assert.equal(waitPose(e,'catch-star'),ghost);assert.equal(waitPose(e,'empty-palms'),ghost);
+    e.window.emit('blur');assert(!ghost.attrs['data-weather-act']);
+    meteor(p.x-100,p.y-150,250);assert(!ghost.attrs['data-weather-act']);
+});
+
+check('December encounters: both elf taps use one optional sound after securing the actual sleigh parcel',()=>{
+    for(const sound of ['yes','no']){
+        const {e,summon}=meetingFixture('sleigh','snow',-5,{settings:{sound}});
+        e.tick(850);const sled=e.visitors()[0],p=e.center(sled),side=p.x<700?1:-1;
+        let bank;
+        e.window.funnyWeather.surfaceNear=(x,y,type)=>type==='snow'?(bank||={x,y,left:x-80,right:x+80,valid:()=>true}):null;
+        summon('elf',p.x+85*side,p.y+6,side);
+        assert.equal(waitPose(e,'tilted-box'),sled);const elf=waitPose(e,'brace-box');
+        assert.equal(waitPose(e,'tap-sleigh'),elf);assert.equal(e.sounds.filter(n=>n.frequency===405).length,sound==='yes'?1:0);
+        e.tick(1600);assert(!elf.attrs['data-weather-act']&&!sled.attrs['data-weather-act']);
+    }
+});
+
+check('December encounters: the robin perches on the lee antler before the deer steps away',()=>{
+    for(const dir of [-1,1]){
+        const {e,summon}=meetingFixture('deer','wind',4,{config:{wind:{x:dir,y:0,speed:16}}});
+        e.tick(850);const deer=e.visitors()[0],p=e.center(deer),side=p.x<700?1:-1;
+        summon('robin',p.x+side*90,p.y-35,side);
+        const bird=waitPose(e,'on-antler'),at=e.center(bird);
+        assert.equal(deer.attrs['data-scene-step'],'eyes-up');assert(at.y<e.center(deer).y);
+        assert(Math.abs(at.x-e.center(deer).x-(dir>0?.29:.12)*parseFloat(deer.style.width))<3);
+        assert.equal(waitPose(e,'leave-antler'),bird);assert.equal(deer.attrs['data-scene-step'],'deer-step');
+        e.window.emit('blur');assert(!deer.attrs['data-weather-act']&&!bird.attrs['data-weather-act']);
+    }
+});
+
+check('December encounters: frog needs a warm visible pond, strikes only once and dives',()=>{
+    for(const outcome of ['cold','catch','gone']){
+        const temperature=outcome==='cold'?12:18;
+        const {e,summon}=meetingFixture('mosquito','rain',temperature);
+        e.tick(900);const bug=e.visitors()[0],p=e.center(bug),side=p.x<700?1:-1;
+        const x=p.x+side*45,y=p.y+20;
+        e.window.funnyWeather.surfaceNear=()=>({x,y,left:x-42,right:x+42,valid:()=>true});
+        summon('frog',x,y,side);const frog=e.visitors().find(n=>n.className.includes('funny-frog'));assert(frog);
+        if(temperature===12){assert(!frog.attrs['data-weather-act']);continue;}
+        assert.equal(frog.attrs['data-scene-step'],'pond-eyes');
+        assert.equal(waitPose(e,'tongue-strike'),frog);
+        if(outcome==='gone'){
+            // A tap removes the insect during the strike, then focus returns to a distant point.
+            const at=e.center(bug);
+            for(const point of [at,{x:10,y:10}]){
+                const event=e.event({pointerType:'touch',clientX:point.x,clientY:point.y});
+                e.document.emit('pointerdown',event);e.document.emit('pointerup',event);
+            }
+        }
+        waitPose(e,'pond-dive');
+        assert.equal(frog.history.filter(([,step])=>step==='tongue-strike').length,1);
+        assert(frog.history.some(([,step])=>step===(outcome==='catch'?'frog-gulp':'pond-miss')));
+        e.tick(920);assert(!e.visitors().includes(frog));
+    }
+});
+
+check('December encounters: wolf breath requires both a chase and a real subzero edge',()=>{
+    for(const temperature of [-5,1]){
+        const {e,summon}=meetingFixture('wolf','clouds',temperature);let thaws=0;
+        e.window.funnyWeather.surfaceNear=(x,y,type)=>type==='frost'?{x,y,valid:()=>true,thaw(){thaws++;return true;}}:null;
+        e.tick(7300);assert.equal(thaws,0);const wolf=e.visitors()[0],p=e.center(wolf),side=p.x<700?1:-1;
+        summon('bunny',p.x+side*185,p.y+10,side);
+        if(temperature<0){assert.equal(waitPose(e,'warm-frost'),wolf);assert.equal(wolf.attrs['data-reaction'],'tired');}
+        e.tick(3500);assert.equal(thaws,temperature<0?1:0);
+    }
+});
+
+check('December encounters: a closer cat pins the loose gift ribbon and releases it after the tickle',()=>{
+    let roll=null,seed=1703;
+    const {e,present}=presentFixture({width:1400,height:1000,weather:'wind',wind:{x:1,y:0,speed:16},
+        random:()=>roll??((seed=seed*16807%2147483647)-1)/2147483646});
+    const p=e.center(present);e.click({clientX:p.x,clientY:p.y});
+    const opened=e.document.body.children.find(n=>n.className.includes('funny-present-open'));assert(opened);
+    while(!opened.className.includes('funny-portal-closing') && e.now()<24000)e.tick(32);
+    e.options.mode='selected';e.options.characters=['cat'];const side=p.x<700?1:-1;
+    roll=side>0?.5:0;e.click({clientX:p.x+side*1000*(.23+.11*roll),clientY:p.y+18});roll=null;
+    const cat=waitPose(e,'pin-ribbon'),ribbon=e.document.body.children.find(n=>n.className.includes('funny-gift-ribbon'));assert(ribbon);
+    assert.equal(waitPose(e,'tickled-nose'),cat);assert.equal(ribbon.attrs['data-pinned'],'true');
+    e.tick(1150);assert(!ribbon.attrs['data-pinned']);assert(!cat.attrs['data-weather-act']);
 });

@@ -154,7 +154,8 @@
             /** Quiet seasonal gusts and occasional runoff only while the idle weather is visible. */
             function animateDetails(time) {
                 details = details.filter(function (item) {
-                    if (time < item.until) return true;
+                    if (time < item.until && (!item.valid || item.valid())) return true;
+                    if (item.clean) item.clean();
                     if (item.land) {
                         var settled=item.land(); item.land=null;
                         if (settled) { item.until=time+4400; return true; }
@@ -168,7 +169,11 @@
                 }
                 // A clear night gets at most one small meteor per page, without flashes or sound.
                 if (!starSeen && weather.indexOf('moon') >= 0 && !/clouds|rain|snow|fog/.test(weather) && elapsed >= starAt) {
-                    if (detail('meteor', width * (0.15 + Math.random() * 0.25), height * 0.12, 2400)) starSeen = true;
+                    var meteorX=width*(.15+Math.random()*.25), meteorY=height*.12;
+                    if (detail('meteor',meteorX,meteorY,2400)) {
+                        starSeen=true;
+                        if (window.funnyEffects && typeof window.funnyEffects.meteor === 'function') window.funnyEffects.meteor(meteorX,meteorY,Math.min(width*.32,350));
+                    }
                 }
                 if (!rainbowSeen && weather.indexOf('rain') >= 0 && weather.indexOf('sun') >= 0 && elapsed >= 9000) {
                     if (detail('rainbow', width * 0.15, height * 0.18, 14000)) rainbowSeen = true;
@@ -612,6 +617,18 @@
                 return {x:best.x,y:best.y,left:bank.left,right:bank.right,valid:valid,step:function (x) {
                     if (kind !== 'snow' || !valid() || x < bank.left || x > bank.right) return false;
                     detail('footprints', x, bank.top - bank.amount / 2, 3200); return true;
+                },thaw:function () {
+                    if (kind!=='frost' || !valid() || bank.thaw) return false;
+                    var patch=detail('breath-window',best.x,top,4100);
+                    if (!patch) return false;
+                    bank.thaw=patch;
+                    bank.node.style.setProperty('--thaw-x',(best.x-left)+'px');
+                    bank.node.classList.add('funny-thawed-edge');
+                    details[details.length-1].clean=function () {
+                        bank.thaw=null;bank.node.classList.remove('funny-thawed-edge');bank.node.style.removeProperty('--thaw-x');
+                    };
+                    details[details.length-1].valid=valid;
+                    return true;
                 },drink:function () {
                     if (kind !== 'water' || consumed || !valid()) return false;
                     consumed = true; bank.amount = Math.max(0,bank.amount-0.3); bank.node.style.height = bank.amount+'px';

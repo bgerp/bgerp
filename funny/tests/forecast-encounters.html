@@ -32,7 +32,9 @@ body[data-example="cornice"] :is(h1,p,output) { width:fit-content; max-width:65v
 <option value="boots">Мокри ботуши</option><option value="ribbon">Панделката от подаръка</option>
 <option value="runner">Мишка на шейна</option><option value="cornice">Елен подронва снежен ръб</option>
 <option value="prints">По стъпките на мечката</option><option value="shell">Капка по черупката</option>
-<option value="robin">Червеношийка и троха</option></select></label>
+<option value="robin">Червеношийка и троха</option><option value="kitten">Коте и коледна панделка</option><option value="parcel">Елфът спасява пакета</option>
+<option value="perch">Червеношийка на рогата</option><option value="breath">Вълчи дъх върху скрежа</option>
+<option value="meteor">Каспър и падащата звезда</option><option value="frog">Жабка в локвата</option></select></label>
 <button id="replay">Отначало</button>
 <button id="reverse" hidden>Обърни вятъра</button><button id="thunder" hidden>Светкавица</button>
 <p id="help">Двоен клик в рамката извиква героите.</p>
@@ -43,6 +45,9 @@ body[data-example="cornice"] :is(h1,p,output) { width:fit-content; max-width:65v
 <script>
 /** Only the forecast, clock and test scenery are simulated. Actors use the normal page handlers. */
 const scenarios={
+    kitten:{actors:['cat'],weather:'wind',seed:1703},parcel:{actors:['sleigh'],weather:'snow',seed:997},
+    perch:{actors:['deer'],weather:'wind',seed:997},breath:{actors:['wolf'],weather:'cold',seed:997},
+    meteor:{actors:['casper'],weather:'moon',seed:997},frog:{actors:['mosquito'],weather:'rain',seed:997},
     runner:{actors:['mouse'],weather:'clouds',seed:997},cornice:{actors:['deer'],weather:'snow',seed:997},
     prints:{actors:['polarbear'],weather:'snow',seed:997},shell:{actors:['snail'],weather:'rain',seed:997},
     robin:{actors:['muncher'],weather:'cold',seed:997},
@@ -62,9 +67,9 @@ document.querySelector('#replay').onclick=()=>location.reload();
 document.body.dataset.example=kind;select.value=kind;select.onchange=()=>{if(select.value==='ribbon')location.href='present.html';else location.search=new URLSearchParams({scene:select.value});};
 let seed=Number(params.get('seed'))||config.seed;
 Math.random=()=>((seed=seed*16807%2147483647)-1)/2147483646;
-const ActualDate=Date,month=({antler:9,crumb:9,light:6,catnap:6,groove:0,strand:8,wing:6})[kind]??2;
-window.Date=class extends ActualDate { constructor(...args){super(...args);if(!args.length){this.setMonth(month,12);this.setHours(kind==='light'?21:11,0,0,0);}} };
-const wind={x:1,y:0,speed:['wolf','antler','crumb','robin'].includes(kind)?16:7},launch=document.querySelector('#launch'),seen=new Set();
+const ActualDate=Date,month=({kitten:11,parcel:11,antler:9,crumb:9,light:6,catnap:6,groove:0,strand:8,wing:6})[kind]??2;
+window.Date=class extends ActualDate { constructor(...args){super(...args);if(!args.length){this.setMonth(month,12);this.setHours(['light','meteor'].includes(kind)?21:11,0,0,0);}} };
+const wind={x:1,y:0,speed:['wolf','antler','crumb','robin','perch','kitten'].includes(kind)?16:7},launch=document.querySelector('#launch'),seen=new Set();
 const names={'on-beak':'На човката',hanging:'На ръба','nose-up':'Подушва въздуха',upwind:'Срещу вятъра','circle-scent':'Обикаля','last-scent':'Последна следа','give-up':'Отказва се','dip-toe':'Пробва с краче','flap-once':'Първи плясък','flap-twice':'Втори плясък','bath-turn':'Пристъпва второто пиле','send-echo':'Две дъги','hear-echo':'Върнато ехо','clear-edge':'Заобиколи ръба','brush-carrot':'Снегът пада','try-carrot':'Втори опит','turn-head':'Скрит морков',discharge:'Искра'};
 Object.assign(names,{'signal-pool':'Два светлинни сигнала','broken-reflection':'Вълничка във водата','nap':'Котето дреме','twitch-ear':'Мухата кацна','paw-on-nose':'Лапа на носа','carve-groove':'Първа бразда','follow-groove':'Втори пингвин','leaf-snag':'Листо на рогата','shake-antlers':'Разклащане','test-strand':'Проба с краче','rush-strand':'Паякът хуква',back:'Трохи по обувките',away:'Трохите отлитат'});
 Object.assign(names,{'under-snow':'Мишката е под снега','miss-mound':'Котето тупна след нея','tail-at-hole':'Опашка до дупката',
@@ -73,6 +78,7 @@ Object.assign(names,{'under-snow':'Мишката е под снега','miss-mo
 Object.assign(names,{'on-runner':'Мишката се качи','tail-in-wind':'Опашката се развява','hop-to-hole':'Скок към дупката',
     'hoof-down':'Копитото натиска ръба','cornice-falls':'Снегът пада','long-step':'Първа стъпка','second-step':'Втора стъпка','belly-hop':'Скок','belly-print':'По корем',
     'rain-on-shell':'Капка върху черупката','wet-feelers':'Охлювът прибира пипалата','puff-feathers':'Птичката настръхва','peck-crumb':'Клъвна трохата'});
+Object.assign(names,{'pin-ribbon':'Лапа върху панделката','tickled-nose':'Панделката погъделичка носа','tilted-box':'Кутията се наклони','brace-box':'Елфът подпря кутията','tap-sleigh':'Двойно потупване','on-antler':'Птичката кацна','leave-antler':'Птичката отлетя','warm-frost':'Мокро прозорче в скрежа','follow-star':'Следи звездата','catch-star':'Събира ръце','empty-palms':'Проверява шепите','pond-eyes':'Очи над водата','tongue-strike':'Опит с езика','pond-miss':'Комарът избяга','frog-gulp':'Хвана комара','pond-dive':'Гмуркане в локвата'});
 let since=Infinity,pool=null,dry=null;
 if(kind==='ribbon')location.replace('present.html');
 
@@ -81,6 +87,16 @@ function prop(id,x,y){const node=document.createElement('div');node.id=id;node.s
 const liveWeather=window.funnyWeather;
 window.funnyWeather={current:()=>config.weather,visible:()=>document.visibilityState==='visible'&&document.hasFocus(),wind:()=>wind,trigger(){},trace(){},sky:()=>null,
     surfaceNear(x,y,type,radius){
+        if(kind==='frog' && type==='water' || kind==='parcel' && type==='snow'){
+            if(!pool){
+                const half=kind==='frog'?42:85;
+                const px=kind==='frog'?innerWidth*.72:x,py=kind==='frog'?innerHeight*.63:y+3;
+                const node=prop('pool',px-half,py);node.style.width=2*half+'px';
+                if(kind==='parcel')node.style.background='linear-gradient(#fff,#bfd6e5)';
+                pool={x:px,y:py,left:px-half,right:px+half,valid:()=>node.isConnected};
+            }
+            return Math.hypot(x-pool.x,y-pool.y)<radius?pool:null;
+        }
         if(['star','boots','angel','tunnel'].includes(kind)){
             if(kind==='boots' && type==='dry' && pool){
                 if(!dry){const side=pool.x+145<innerWidth?1:-1,dx=pool.x+side*72,dy=pool.y+19,n=prop('dry',dx-40,dy);
@@ -102,11 +118,12 @@ window.funnyWeather={current:()=>config.weather,visible:()=>document.visibilityS
         if(!pool){const node=prop('pool',x-half,y);node.style.width=half*2+'px';if(snowy)node.style.background='#dce8f0';pool={x,y,left:x-half,right:x+half,valid:()=>node.isConnected};}
         return Math.hypot(pool.x-x,pool.y-y)<=radius?pool:null;
     }};
-if(kind==='cornice'){
+if(['cornice','breath','meteor'].includes(kind)){
     window.funnyWeather=liveWeather;
-    liveWeather.init({mode:'on',icon:'snow',temperature:-5,standalone:false,expires:Date.now()+86400000});
+    liveWeather.init({mode:'on',icon:kind==='meteor'?'clear-night':kind==='breath'?'cloudy':'snow',temperature:kind==='meteor'?10:-5,standalone:false,expires:Date.now()+86400000});
 }
-funnyEffects.init({mode:'selected',characters:config.actors,trigger:'manual',sound:['bell','spark'].includes(kind)?'yes':'no',spriteUrl:'../img/characters.svg',forecast:{expires:Infinity,temperature:['carrot','groove','star','boots','tunnel','angel','cornice','prints'].includes(kind)?-5:kind==='robin'?4:12}});
+const visitorOptions={mode:kind==='kitten'?'auto':'selected',characters:config.actors,trigger:'manual',sound:['parcel','bell','spark'].includes(kind)?'yes':'no',spriteUrl:'../img/characters.svg',forecast:{expires:Infinity,icon:kind==='frog'?'rain':'',temperature:['carrot','groove','star','boots','tunnel','angel','cornice','prints','parcel','breath'].includes(kind)?-5:['robin','perch'].includes(kind)?4:kind==='frog'?18:12}};
+funnyEffects.init(visitorOptions);
 /** Exercise the same visitor notification that a rendered forecast bolt delivers. */
 function flash(){
     if(document.querySelector('#flash'))return;
@@ -231,13 +248,53 @@ function catchVisitor(node){
     const p=centerOf(node);
     document.dispatchEvent(new PointerEvent('pointermove',{bubbles:true,pointerType:'mouse',clientX:p.x,clientY:p.y}));
 }
-const finalPose={runner:'hop-to-hole',cornice:'cornice-falls',prints:'belly-print',shell:'wet-feelers',robin:'peck-crumb'};
-let arranged=false;
+const finalPose={kitten:'tickled-nose',parcel:'tap-sleigh',perch:'leave-antler',breath:'warm-frost',meteor:'empty-palms',frog:'pond-dive',runner:'hop-to-hole',cornice:'cornice-falls',prints:'belly-print',shell:'wet-feelers',robin:'peck-crumb'};
+let arranged=false,secondLaunched=0;
 function arrangeEncounter(){
     if(!Number.isFinite(since) || arranged || !document.hasFocus())return;
     const actor=document.querySelector('.funny-visitor'),bank=document.querySelector('#blockPortal_anchor');
     if(!actor || performance.now()-since<(kind==='robin'?420:720))return;
     const p=centerOf(actor);
+    if(kind==='kitten'){
+        const gift=document.querySelector('.funny-present'), open=document.querySelector('.funny-present-open');
+        if(gift && !open && !secondLaunched && performance.now()-since>2400){
+            const spot=centerOf(gift), target=document.elementFromPoint(spot.x,spot.y);
+            target.dispatchEvent(new MouseEvent('dblclick',{bubbles:true,clientX:spot.x,clientY:spot.y}));
+            if(document.querySelector('.funny-present-open')){secondLaunched=performance.now();visitorOptions.mode='selected';}
+        }
+        if(open && !arranged && open.classList.contains('funny-portal-closing')){
+            const spot=centerOf(open);
+            summonAt(spot.x+30,spot.y-38,'cat',spot);arranged=true;
+        }
+        const ribbon=document.querySelector('.funny-gift-ribbon');
+        if(ribbon && !arranged){
+            const spot=centerOf(ribbon);
+            summonAt(spot.x+26,spot.y-30,'cat',spot);arranged=true;
+        }
+    }
+    if(['parcel','perch','frog'].includes(kind)){
+        const guest={parcel:'elf',perch:'robin',frog:'frog'}[kind],side=p.x<innerWidth/2?1:-1;
+        if(kind==='frog'){
+            const x=p.x+side*53,y=p.y+22,edge=prop('pool',x-42,y);edge.style.width='84px';
+            pool={x,y,left:x-42,right:x+42,valid:()=>edge.isConnected};
+        }
+        summonAt(p.x+side*100,p.y+(kind==='perch'?-35:5),guest,p);arranged=true;
+    }
+    if(kind==='meteor' && performance.now()-since>16000){
+        summonAt(innerWidth*.36,innerHeight*.57,'casper',{x:innerWidth*.36,y:innerHeight*.57});arranged=true;
+    }
+    if(kind==='breath'){
+        if(!bank){
+            for(let y=140;y<innerHeight-8;y+=60){
+                const edge=prop('blockPortal_'+y,12,y);edge.className='forecast-ledge';edge.style.width=(innerWidth-24)+'px';
+                if(y===140)edge.id='blockPortal_anchor';
+            }
+        }
+        if(performance.now()-since>7200 && !secondLaunched){
+            const side=p.x<innerWidth/2?1:-1;
+            summonAt(p.x+side*185,p.y+10,'bunny',p);secondLaunched=performance.now();
+        }
+    }
     if(kind==='shell' && !bank){placePerch(p.x,p.y+20,175);arranged=true;}
     if(kind==='cornice'){
         if(!bank){
@@ -281,10 +338,16 @@ function missing(){
     if(!Number.isFinite(since))return 'Двоен клик в рамката.';
     if(finalPose[kind] && seen.has(names[finalPose[kind]]))return 'Сценката е показана.';
     if(seen.size && finalPose[kind]){
-        const act={runner:'runner-ride',cornice:'cornice',prints:'bear-steps',shell:'shell-drop',robin:'robin-perch'}[kind];
+        const act={kitten:'ribbon-paw',parcel:'loose-parcel',perch:'antler-perch',breath:'wolf-breath',meteor:'meteor-watch',frog:'pond-hunt',runner:'runner-ride',cornice:'cornice',prints:'bear-steps',shell:'shell-drop',robin:'robin-perch'}[kind];
         if(has('[data-weather-act="'+act+'"]'))return 'Сценката е в ход.';
         return 'Сценката бе прекъсната. За нов опит натиснете "Отначало".';
     }
+    if(kind==='kitten')return has('.funny-gift-ribbon')?'Трябва свободно коте до края на панделката.':'Панделката остава, след като подаръкът се смачка.';
+    if(kind==='parcel')return 'Трябват близък елф и натрупан сняг под плазката.';
+    if(kind==='perch')return 'Птичката търси свободен елен на завет.';
+    if(kind==='meteor')return 'Изчаква се истинската падаща звезда от ясното нощно небе.';
+    if(kind==='breath')return 'Вълкът трябва да завърши гонитба до заскрежения ръб.';
+    if(kind==='frog')return 'Жабката чака в локвата да прелети комар.';
     if(kind==='runner'){
         if(!arranged)return 'Първата мишка още копае вход за слизане.';
         if(!has('.funny-sleigh')||!has('.funny-mouse:not(.funny-burrowing)'))return 'Шейна и свободна мишка близо до нея.';

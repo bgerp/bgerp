@@ -97,3 +97,11 @@
 .funny-weather-cornice-pile { width:23px; animation:funny-snow-settles 4.4s ease-in forwards; }
 .funny-weather-hoof-notch { width:11px; height:4px; background:#849faea8; animation:funny-snow-settles 4.2s ease-in forwards; }
 @keyframes funny-snow-settles { 55% { opacity:.9; } to { opacity:0; } }
+
+/* The mask belongs to the snow decoration; the control and its text remain interactive. */
+@property --funny-thaw-radius { syntax:'<length>'; inherits:false; initial-value:16px; }
+.funny-thawed-edge { mask-image:radial-gradient(ellipse var(--funny-thaw-radius) 10px at var(--thaw-x) 60%,transparent 55%,#000 100%); animation:funny-close-thaw 4.1s ease-in-out both; }
+@keyframes funny-close-thaw { from,to { --funny-thaw-radius:1px; } 22%,50% { --funny-thaw-radius:16px; } }
+.funny-weather-breath-window { position:absolute; width:38px; height:20px; translate:-50% -40%; border-radius:50%; border:1px solid #b2d8e58c; box-shadow:inset 0 0 4px #d5edf4; animation:funny-refreeze-window 4.1s ease-in-out both; }
+.funny-weather-breath-window::after { content:''; position:absolute; width:5px; height:7px; left:48%; bottom:-3px; border-radius:60%; background:linear-gradient(#e9faff,#88bacc); }
+@keyframes funny-refreeze-window { 0% { scale:.3; opacity:0; } 22%,50% { scale:1; opacity:1; background:transparent; } 82% { background:#d9eef4b5; } to { opacity:0; } }
