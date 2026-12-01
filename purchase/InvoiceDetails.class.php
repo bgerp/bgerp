@@ -164,6 +164,12 @@ class purchase_InvoiceDetails extends deals_InvoiceDetail
                 $row->cnCode = $mvc->getVopCnCode($rec);
             }
         }
-        arr::placeInAssocArray($data->listFields, array('cnCode' => 'Код по КН'), null, 'productId');
+
+        // Преди колоната с нашия код, а ако я няма - преди артикула
+        $before = isset($data->listFields['code']) ? 'code' : 'productId';
+        arr::placeInAssocArray($data->listFields, array('cnCode' => 'Код по КН'), $before);
+        if (is_object($data->listTableMvc ?? null)) {
+            $data->listTableMvc->FNC('cnCode', 'varchar', 'tdClass=small-field morePadding nowrap');
+        }
     }
 }
