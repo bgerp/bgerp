@@ -230,7 +230,7 @@ class purchase_plg_Vop extends core_Plugin
         if (isset($fields['-single'])) {
             $info = null;
             if (!empty($rec->vopNumber)) {
-                $info = new core_ET('№ [#number#] / [#date#]');
+                $info = new core_ET('№ <b>[#number#]</b> / [#date#]');
                 $info->replace($row->vopNumber, 'number');
             } elseif (purchase_VopGenerator::isInScope($rec)) {
                 $info = new core_ET("<span class='red'>n/a</span><!--ET_BEGIN date--> / [#date#]<!--ET_END date-->");
