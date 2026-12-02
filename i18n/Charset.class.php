@@ -1077,7 +1077,8 @@ class i18n_Charset extends core_MVC
         }
         
         // Ако функцията iconv разпознава $findCharset като кодова таблица, връщаме $findCharset
-        if (self::iconv('OK', $findCharset) == 'OK') {
+        // Непознатата таблица е очакван резултат, а iconv дава E_WARNING за нея
+        if (@self::iconv('OK', $findCharset) == 'OK') {
             $charsetArr[$charset] = $findCharset;
         } else {
             $charsetArr[$charset] = false;

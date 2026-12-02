@@ -43,7 +43,7 @@ class purchase_Invoices extends deals_InvoiceMaster
     /**
      * Плъгини за зареждане
      */
-    public $loadList = 'plg_RowTools2, purchase_Wrapper, doc_plg_TplManager, plg_Sorting, deals_plg_SaveValiorOnActivation, acc_plg_Contable, cond_plg_DefaultValues,plg_Clone, doc_DocumentPlg,
+    public $loadList = 'plg_RowTools2, purchase_Wrapper, purchase_plg_Vop, doc_plg_TplManager, plg_Sorting, deals_plg_SaveValiorOnActivation, acc_plg_Contable, cond_plg_DefaultValues,plg_Clone, doc_DocumentPlg,
 					doc_EmailCreatePlg, price_plg_TotalDiscount, bgerp_plg_Blank, plg_Printing,deals_plg_DpInvoice, 
                     doc_plg_HidePrices, acc_plg_DocumentSummary,cat_plg_UsingProductVat, drdata_plg_Canonize,cat_plg_AddSearchKeywords, plg_Search,change_Plugin,bgerp_plg_Export, doc_SharablePlg';
     
@@ -259,6 +259,7 @@ class purchase_Invoices extends deals_InvoiceMaster
 
         parent::prepareInvoiceForm($mvc, $data);
         if(empty($rec->id)){
+            $mvc->invoke('AfterPrepareNewInvoiceForm', array($form));
             $form->setDefault('importProducts', 'shippedNotInvoiced');
         }
 
@@ -430,11 +431,6 @@ class purchase_Invoices extends deals_InvoiceMaster
     public static function on_BeforeSave($mvc, $id, $rec)
     {
         parent::beforeInvoiceSave($mvc, $rec);
-
-        if(!empty($rec->number)){
-            $number = $mvc->getVerbal($rec, 'number');
-            $rec->searchKeywords = ($rec->searchKeywords ?? '') . ' ' . plg_Search::normalizeText($number) . " " . plg_Search::normalizeText($rec->number);
-        }
     }
     
     
@@ -570,17 +566,6 @@ class purchase_Invoices extends deals_InvoiceMaster
                 }
             }
             
-            if (purchase_Vops::haveRightFor('add', (object) array('invoiceId' => $rec->id))) {
-                $rowNumber = (drdata_Countries::isEu($rec->contragentCountryId)) ? 1 : 2;
-                $data->toolbar->addBtn('ВОП', array('purchase_Vops', 'add', 'invoiceId' => $rec->id), "ef_icon=img/16/page_2.png,title=Създаване на нов протокол за вътреобщностно придобиване, row={$rowNumber}");
-            }
-            
-            if ($vopId = purchase_Vops::fetchField("#invoiceId = {$rec->id}")) {
-                if (purchase_Vops::haveRightFor('print', $vopId)) {
-                    $data->toolbar->addBtn('ВОП', array('purchase_Vops', 'print', $vopId, 'Printing' => 'yes'), 'ef_icon=img/16/print_go.png,title=Разпечатване на нов протокол за вътреобщностно придобиване,target=_blank');
-                }
-            }
-
             if($rec->type == 'dc_note'){
                 if(!isset($rec->changeAmount)){
                     if($rec->dealValue <= 0) {
@@ -1183,7 +1168,8 @@ class purchase_Invoices extends deals_InvoiceMaster
     public static function on_AfterGetSearchKeywords($mvc, &$res, $rec)
     {
         if(!empty($rec->number)){
-            $res .= ' ' . plg_Search::normalizeText($rec->number);
+            $number = $mvc->getVerbal($rec, 'number');
+            $res .= ' ' . plg_Search::normalizeText($rec->number) . ' ' . plg_Search::normalizeText($number);
         }
     }
     

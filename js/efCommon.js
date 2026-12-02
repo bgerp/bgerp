@@ -5501,7 +5501,7 @@ function prepareFavIcon(iconPath) {
 
 
 /**
- * Добавя цветен индикатор върху текущата икона
+ * Добавя цветна точка и заоблена рамка върху иконата за редакция
  * @param iconPath - пътят до основната икона
  * @param dotColor - цветът на точката (по подразбиране червен)
  */
@@ -5509,8 +5509,9 @@ function setEditFavIcon(iconPath, dotColor) {
     if (!iconPath) return;
 
     dotColor = dotColor || '#ff0000';
-    var cacheName = 'bgerpEditFavicon|' + dotColor;
-    var source = iconPath + '|record-dot-v2';
+    var isDark = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches;
+    var cacheName = 'bgerpEditFavicon|' + dotColor + '|' + (isDark ? 'dark' : 'light');
+    var source = iconPath + '|record-dot-v5';
 
     try {
         var cached = JSON.parse(localStorage.getItem(cacheName));
@@ -5530,16 +5531,42 @@ function setEditFavIcon(iconPath, dotColor) {
             var context = canvas.getContext('2d');
             canvas.width = size;
             canvas.height = size;
+            context.globalAlpha = isDark ? 0.7 : 0.5;
             context.drawImage(image, 0, 0, size, size);
+            context.globalAlpha = 1;
 
-            // Белият кант отделя цветната точка от произволен фон.
+            // При 16 × 16 px и рамката, и белият кант на точката са широки 1,25 px.
+            var borderWidth = 5;
+            var dotRadius = 13;
+            var outerRadius = dotRadius + borderWidth;
+            var center = size - outerRadius - 1;
             context.beginPath();
-            context.arc(47, 47, 16, 0, 2 * Math.PI);
+            context.arc(center, center, outerRadius, 0, 2 * Math.PI);
             context.fillStyle = '#ffffff';
             context.fill();
             context.beginPath();
-            context.arc(47, 47, 13, 0, 2 * Math.PI);
+            context.arc(center, center, dotRadius, 0, 2 * Math.PI);
             context.fillStyle = dotColor;
+            context.fill();
+
+            // Същият външен контур оформя рамката и изрязва иконата с радиус 4 px при 16 × 16 px.
+            var radius = 16;
+            context.beginPath();
+            context.moveTo(size / 2, 0);
+            context.arcTo(size, 0, size, size, radius);
+            context.arcTo(size, size, 0, size, radius);
+            context.arcTo(0, size, 0, 0, radius);
+            context.arcTo(0, 0, size, 0, radius);
+            context.closePath();
+            // След изрязването остава само вътрешната половина на щриха.
+            context.lineWidth = 2 * borderWidth;
+            context.strokeStyle = isDark ? '#ffffff' : '#ff0000';
+            context.globalAlpha = 0.6;
+            context.stroke();
+
+            context.globalCompositeOperation = 'destination-in';
+            context.globalAlpha = 1;
+            context.fillStyle = '#ffffff';
             context.fill();
 
             var icon = canvas.toDataURL('image/png');

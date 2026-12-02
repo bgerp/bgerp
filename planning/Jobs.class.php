@@ -3098,11 +3098,20 @@ class planning_Jobs extends core_Master
             $subProductArr = planning_ProductionTaskProducts::getSubProductsArr($data->rec->threadId);
             if(!Mode::is('printBlank')){
                 if(countR($wasteArr) || countR($subProductArr)){
+                    $totalWastePercent = $wasteArr['total']->quantityVerbal ?? null;
+                    unset($wasteArr['total']);
+                    if (countR($wasteArr)) {
+                        $tpl->replace($totalWastePercent ?? 'n/a', 'totalWastePercent');
+                        if (!isset($totalWastePercent)) {
+                            $tpl->replace(ht::escapeAttr(tr('Общият процент не може да се изчисли, защото за един или повече от отчетените отпадъци липсва преобразуване в килограми.')), 'totalWastePercentHint');
+                        }
+                    }
+
                     foreach ($wasteArr as $wasteRow){
                         $cloneTpl = clone $tpl->getBlock('WASTE_BLOCK_ROW');
                         $cloneTpl->replace($wasteRow->productLink, 'wasteProducedProductId');
                         $cloneTpl->replace($wasteRow->class, 'wasteClass');
-                        $cloneTpl->replace($wasteRow->quantityVerbal, 'wasteQuantity');
+                        $cloneTpl->placeArray(static::getSummaryQuantityParts($wasteRow));
                         $cloneTpl->removeBlocksAndPlaces();
                         $tpl->append($cloneTpl, 'WASTE_BLOCK_TABLE_ROW');
                     }
@@ -3110,13 +3119,31 @@ class planning_Jobs extends core_Master
                     foreach ($subProductArr as $subRow){
                         $cloneTpl = clone $tpl->getBlock('SUB_PRODUCT_BLOCK_ROW');
                         $cloneTpl->replace($subRow->productLink, 'subProductId');
-                        $cloneTpl->replace($subRow->quantityVerbal, 'subProductQuantity');
+                        $cloneTpl->placeArray(static::getSummaryQuantityParts($subRow));
                         $cloneTpl->removeBlocksAndPlaces();
                         $tpl->append($cloneTpl, 'SUB_BLOCK_TABLE_ROW');
                     }
                 }
             }
         }
+    }
+
+
+    /**
+     * Разделя количеството за подравняване по реалната или виртуалната десетична позиция.
+     */
+    protected static function getSummaryQuantityParts($rec)
+    {
+        $quantity = $rec->quantity ?? 0;
+        $number = core_Type::getByName('double(smartRound)')->toVerbal($quantity);
+        list($decimalPoint) = type_Double::getNumberSeparators();
+        $parts = explode($decimalPoint, $number ?? '', 2);
+
+        return array(
+            'quantityInteger' => $parts[0],
+            'quantityFraction' => isset($parts[1]) ? $decimalPoint . $parts[1] : '',
+            'quantityMeasure' => cat_UoM::getSmartName($rec->packagingId ?? null, $quantity),
+        );
     }
 
 

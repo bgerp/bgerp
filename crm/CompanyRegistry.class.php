@@ -26,6 +26,10 @@ class crm_CompanyRegistry
             if ($field == 'address') {
                 $value = preg_replace('/\b(?:улица|ул)\.?\s*/u', 'ул. ', $value);
                 $value = preg_replace('/\b(?:булевард|бул)\.?\s*/u', 'бул. ', $value);
+                // Регистърът и визитката се различават само по изписване: №, кирилица/латиница, празни "ап,", пунктуация
+                $value = preg_replace('/(?<![\p{L}\d])(?:ап|ет|вх|бл|офис|стая)\.?\s*(?=,|$)/u', '', $value);
+                $value = str_replace(array('№', 'а', 'е', 'о', 'р', 'с', 'х', 'у', 'і'), array(' ', 'a', 'e', 'o', 'p', 'c', 'x', 'y', 'i'), $value);
+                $value = preg_replace('/[.,;:]+/u', ' ', $value);
             }
 
             return trim(preg_replace('/\s+/u', ' ', $value));
