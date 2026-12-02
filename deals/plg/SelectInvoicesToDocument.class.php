@@ -8,7 +8,7 @@
  * @package   deals
  *
  * @author    Ivelin Dimov <ivelin_pdimov@abv.com>
- * @copyright 2006 - 2021 Experta OOD
+ * @copyright 2006 - 2026 Experta EOOD
  * @license   GPL 3
  *
  * @since     v 0.1
@@ -302,7 +302,9 @@ class deals_plg_SelectInvoicesToDocument extends core_Plugin
                 } else {
                     $amount = doc_plg_HidePrices::getBuriedElement(true);
                 }
-                $text .= "- " . tr($iInst->singleTitle) . " {$number}: {$amount}\n";
+                // Оттеглената ф-ра остава в разпределението - без белега изглежда платена
+                $state = (!empty($iRec->state) && $iRec->state != 'active') ? ' (' . $iInst->getVerbal($iRec, 'state') . ')' : '';
+                $text .= "- " . tr($iInst->singleTitle) . " {$number}{$state}: {$amount}\n";
             }
         } finally {
             Mode::pop('text');
