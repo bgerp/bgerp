@@ -9,7 +9,7 @@
  * @package   type
  *
  * @author    Milen Georgiev <milen@download.bg>
- * @copyright 2006 - 2012 Experta OOD
+ * @copyright 2006 - 2026 Experta EOOD
  * @license   GPL 3
  *
  * @since     v 0.1
@@ -188,7 +188,7 @@ class type_Ip extends type_Varchar
      * @return string $ip
      */
     public static function getRealIp() {
-        $ip = $_SERVER['REMOTE_ADDR'];
+        $ip = $_SERVER['REMOTE_ADDR'] ?? '';
         if (!empty($_SERVER['HTTP_X_FORWARDED_FOR'])) {
             list($ip) = explode(',', $_SERVER['HTTP_X_FORWARDED_FOR']); // може да има повече IP-та разделени със запетайка
             $ip = trim($ip);
