@@ -44,7 +44,8 @@ class purchase_plg_Vop extends core_Plugin
         $mvc->setDbUnique('vopNumber');
         $mvc->setDbIndex('vopDate');
 
-        setPartIfNot($mvc, 'canGeneratevop', 'acc, ceo');
+        // @todo Засега генерирането е само за тестване - да се върне на 'acc, ceo' преди пускане
+        setPartIfNot($mvc, 'canGeneratevop', 'debug');
         setPartIfNot($mvc, 'canPrintvop', 'ceo, purchase, acc');
         setPartIfNot($mvc, 'canResetvop', 'debug');
 
