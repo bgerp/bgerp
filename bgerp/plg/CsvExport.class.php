@@ -11,7 +11,7 @@
  * @package   bgerp
  *
  * @author    Ivelin Dimov <ivelin_pdimov@abv.bg>
- * @copyright 2006 - 2015 Experta OOD
+ * @copyright 2006 - 2026 Experta EOOD
  * @license   GPL 3
  *
  * @since     v 0.1
@@ -155,9 +155,8 @@ class bgerp_plg_CsvExport extends core_BaseClass
     public function export($filter)
     {
         $this->exportedRowCount = 0;
-        $cu = core_Users::getCurrent();
         if(empty($filter->_recs)){
-            $recs = core_Cache::get($this->mvc->className, "exportRecs{$cu}");
+            $recs = bgerp_plg_Export::getExportRecs($this->mvc);
         } else {
             $recs = $filter->_recs;
         }
