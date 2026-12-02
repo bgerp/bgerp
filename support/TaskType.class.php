@@ -741,7 +741,7 @@ class support_TaskType extends core_Mvc
 
 
     /**
-     * Подготовка на сигналите към дадено оборудване
+     * Таб за неприключените сигнали към оборудването
      *
      * @param stdClass $data
      * @return void
@@ -749,9 +749,28 @@ class support_TaskType extends core_Mvc
     public static function prepareAssetSupport($data)
     {
         $data->TabCaption = tr('Сигнали');
+    }
 
-        // Подготовка на данните
+
+    /**
+     * Таб за приключените сигнали към оборудването
+     */
+    public static function prepareClosedAssetSupport($data)
+    {
+        $data->TabCaption = tr('Приключени сигнали');
+    }
+
+
+    /**
+     * Зарежда само страницата със сигнали от показваната таблица.
+     */
+    private static function prepareAssetSupportRows($data, $closed)
+    {
         $data->listFields = arr::make("hnd=Сигнал,title=Заглавие,progress=Прогрес,folderId=Папка", true);
+        $isAssetTab = ($data->masterMvc ?? null) instanceof planning_AssetResources;
+        if ($isAssetTab) {
+            $data->listFields = array('createdDate' => 'Създаване') + $data->listFields;
+        }
         $Tasks = cls::get('cal_Tasks');
         $data->recs = $data->rows = array();
         $me = cls::get(get_called_class());
@@ -760,7 +779,7 @@ class support_TaskType extends core_Mvc
         if (!empty($data->_statesArr)) {
             $query->orWhereArr('state', $data->_statesArr);
         } else {
-            $query->where("#state != 'rejected'");
+            $query->where($closed ? "#state = 'closed'" : "#state NOT IN ('closed', 'rejected')");
         }
         if (!empty($data->_ignoreId)) {
             $query->where("#id != {$data->_ignoreId}");
@@ -770,8 +789,8 @@ class support_TaskType extends core_Mvc
         $data->Pager = cls::get('core_Pager', array('itemsPerPage' => $data->itemsPerPage ?? null));
         
         // При показване в сингъла на сигнала няма мастер мениджър (@see on_AfterRenderSingle)
-        $masterClassName = isset($data->masterMvc) ? $data->masterMvc->className : 'planning_AssetResources';
-        $data->Pager->setPageVar($masterClassName, $data->masterId);
+        $masterClassName = $data->masterMvc->className ?? 'planning_AssetResources';
+        $data->Pager->setPageVar($masterClassName, $data->masterId, $closed ? 'closedAssetSupport' : null);
         if (!empty($data->_itemsPerPage)) {
             $data->Pager->itemsPerPage = $data->_itemsPerPage;
         }
@@ -783,6 +802,16 @@ class support_TaskType extends core_Mvc
         while($rec = $query->fetch()){
             $data->recs[$rec->id] = $rec;
             $row = cal_Tasks::recToVerbal($rec, $fields);
+            if ($isAssetTab) {
+                $row->createdDate = dt::mysql2verbal($rec->createdOn ?? '', 'd.m.Y') ?: '—';
+                // При спиране или повторно отваряне може да остане записано време на затваряне.
+                $closedOn = $closed ? ($rec->timeClosed ?? '') : '';
+                $row->dateHint = array(
+                    tr('Създаване') => $row->createdDate,
+                    tr('Активиране') => dt::mysql2verbal($rec->activatedOn ?? $rec->timeActivated ?? '', 'd.m.Y') ?: '—',
+                    tr('Приключване') => dt::mysql2verbal($closedOn, 'd.m.Y') ?: '—',
+                );
+            }
             $row->hnd = $Tasks->getLink($rec->id, 0);
             $row->title = $Tasks->getVerbal($rec, 'title');
             $data->rows[$rec->id] = $row;
@@ -794,16 +823,19 @@ class support_TaskType extends core_Mvc
      * Рендиране на сигналите към дадено оборудване
      *
      * @param stdClass $data
+     * @param bool $closed
      * @return core_ET $tpl
      */
-    public static function renderAssetSupport($data)
+    public static function renderAssetSupport($data, $closed = false)
     {
+        self::prepareAssetSupportRows($data, $closed);
         $tpl = getTplFromFile('crm/tpl/ContragentDetail.shtml');
         $tpl->append('asset-support', 'TAB_NAME');
 
         $Tasks = cls::get('cal_Tasks');
         $Tasks->rowToolsColumn['hnd'] = 'nowrap';
         $table = cls::get('core_TableView', array('mvc' => clone $Tasks));
+        $table->cellHintFields = array('createdDate' => 'dateHint');
         $Tasks->invoke('BeforeRenderListTable', array($tpl, &$data));
         $tableTpl = $table->get($data->rows, $data->listFields);
         if (isset($data->Pager)) {
@@ -811,9 +843,18 @@ class support_TaskType extends core_Mvc
         }
 
         $tpl->append($tableTpl, 'content');
-        $tpl->append(tr("Сигнали към оборудването"), 'title');
+        $tpl->append(tr($closed ? 'Приключени сигнали към оборудването' : 'Сигнали към оборудването'), 'title');
 
         return $tpl;
+    }
+
+
+    /**
+     * Показва списъка с приключени сигнали при отваряне на таба.
+     */
+    public static function renderClosedAssetSupport($data)
+    {
+        return self::renderAssetSupport($data, true);
     }
 
 
@@ -833,7 +874,6 @@ class support_TaskType extends core_Mvc
             $data->_statesArr = array('active', 'waiting', 'pending');
             $data->_ignoreId = $data->rec->id;
             $data->_itemsPerPage = 5;
-            $Driver->prepareAssetSupport($data);
             $tpl->append($Driver->renderAssetSupport($data), 'DETAILS');
         }
     }
