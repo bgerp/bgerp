@@ -66,6 +66,27 @@ function render_alignJobHeaderFields() {
             header[0].style.setProperty('--jobHeaderDividerOffset', dividerOffset + 'px');
         }
     });
+    alignJobWasteSummary();
+}
+
+function alignJobWasteSummary() {
+    $('.jobByproductSummary:visible').each(function () {
+        var summary = $(this);
+        var total = summary.find('.jobWasteTotal');
+        if (!total.length) return;
+
+        total.removeClass('jobWasteTotalStacked');
+        var products = summary.find('.wasteBlockInThread');
+        var cell = products.parent()[0];
+        var cellStyle = window.getComputedStyle(cell);
+        var availableWidth = cell.clientWidth - parseFloat(cellStyle.paddingLeft) - parseFloat(cellStyle.paddingRight);
+
+        // Първо освобождаваме място от общия процент, преди да се пренасят имената.
+        summary.addClass('jobWasteMeasure');
+        var requiredWidth = products[0].getBoundingClientRect().width;
+        summary.removeClass('jobWasteMeasure');
+        total.toggleClass('jobWasteTotalStacked', requiredWidth > availableWidth + 1);
+    });
 }
 
 function getJobHeaderCaptionWidth(captions) {
