@@ -623,7 +623,7 @@ select.tabHolder {
 		-webkit-box-orient: vertical;
 		overflow: hidden;
 		line-height: 1.2em;
-		max-height: unquote("calc(1.3em * 2)");   /* максимум 2 реда */
+		max-height: 2.6em;   /* максимум 2 реда */
 		-webkit-line-clamp: 2;         /* ограничение до 2 реда */
 		text-align: center;
 		line-height: 1.1em;
