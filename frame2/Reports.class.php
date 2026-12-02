@@ -41,6 +41,14 @@ class frame2_Reports extends embed_Manager
     
     
     /**
+     * Периодът "Всички" завършва днес: драйверите очакват крайна дата
+     *
+     * @see plg_SelectPeriod
+     */
+    public $filterAllPeriodToToday = true;
+    
+    
+    /**
      * Необходими плъгини
      */
     public $loadList = 'plg_RowTools2, doc_Wrapper, doc_plg_Prototype, doc_DocumentPlg, doc_plg_SelectFolder, plg_Search, plg_Printing, bgerp_plg_Blank, doc_SharablePlg, plg_Clone, doc_plg_Close, doc_EmailCreatePlg, plg_Sorting, plg_SelectPeriod';
@@ -292,8 +300,6 @@ class frame2_Reports extends embed_Manager
     public static function on_AfterDescription(core_Master &$mvc)
     {
         $mvc->setField('priority', 'caption=Обновяване и известяване->Приоритет,after=sharedUsers');
-
-        Mode::set('periodDefaultNewestDate', dt::today());
     }
     
     

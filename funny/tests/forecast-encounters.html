@@ -32,7 +32,14 @@ body[data-example="cornice"] :is(h1,p,output) { width:fit-content; max-width:65v
 <option value="boots">Мокри ботуши</option><option value="ribbon">Панделката от подаръка</option>
 <option value="runner">Мишка на шейна</option><option value="cornice">Елен подронва снежен ръб</option>
 <option value="prints">По стъпките на мечката</option><option value="shell">Капка по черупката</option>
-<option value="robin">Червеношийка и троха</option></select></label>
+<option value="robin">Червеношийка и троха</option><option value="kitten">Коте и коледна панделка</option><option value="parcel">Елфът спасява пакета</option>
+<option value="perch">Червеношийка на рогата</option><option value="breath">Вълчи дъх върху скрежа</option>
+<option value="meteor">Каспър и падащата звезда</option><option value="frog">Жабка в локвата</option>
+<option value="pawpath">Мишка във вълчите следи</option><option value="shadepool">Жабка под сянката на щъркела</option>
+<option value="silkflake">Снежинка в паяжината</option><option value="scarf">Шал през очите</option>
+<option value="ashore">Лодка на сухо</option><option value="fracture">Пингвин пред пукнатината</option><option value="pile">Таралеж под листата</option><option value="sunrun">Вампир между две сенки</option><option value="sunbreak">Слънцето застига вампира</option>
+<option value="wetpaw">Капка пред миша дупка</option><option value="label">Елфът връща етикета</option>
+<option value="lanterns">Две светулки привечер</option><option value="collar">Капка в яката на гремлина</option><option value="collarsplit">Капка при готово дъждовно копие</option></select></label>
 <button id="replay">Отначало</button>
 <button id="reverse" hidden>Обърни вятъра</button><button id="thunder" hidden>Светкавица</button>
 <p id="help">Двоен клик в рамката извиква героите.</p>
@@ -43,6 +50,15 @@ body[data-example="cornice"] :is(h1,p,output) { width:fit-content; max-width:65v
 <script>
 /** Only the forecast, clock and test scenery are simulated. Actors use the normal page handlers. */
 const scenarios={
+    pile:{actors:['hedgehog'],weather:'wind',seed:997},sunrun:{actors:['vampire'],weather:'sun clouds',seed:4},sunbreak:{actors:['vampire'],weather:'sun clouds',seed:4},
+    wetpaw:{actors:['mouse'],weather:'rain',seed:997},label:{actors:[],weather:'wind',seed:1703},
+    lanterns:{actors:['firefly'],weather:'moon',seed:997},collar:{actors:['imp'],weather:'rain',seed:997},collarsplit:{actors:['imp'],weather:'rain',seed:997},
+    pawpath:{actors:['mouse'],weather:'snow',seed:997},shadepool:{actors:['stork'],weather:'rain sun',seed:997},
+    silkflake:{actors:['spiders'],weather:'snow',seed:997},scarf:{actors:['snowman'],weather:'wind',seed:997},
+    ashore:{actors:['mouse'],weather:'rain',seed:997},fracture:{actors:['polarbear','penguin'],weather:'snow',seed:10967},
+    kitten:{actors:['cat'],weather:'wind',seed:1703},parcel:{actors:['sleigh'],weather:'snow',seed:997},
+    perch:{actors:['deer'],weather:'wind',seed:997},breath:{actors:['wolf'],weather:'cold',seed:997},
+    meteor:{actors:['casper'],weather:'moon',seed:997},frog:{actors:['mosquito'],weather:'rain',seed:997},
     runner:{actors:['mouse'],weather:'clouds',seed:997},cornice:{actors:['deer'],weather:'snow',seed:997},
     prints:{actors:['polarbear'],weather:'snow',seed:997},shell:{actors:['snail'],weather:'rain',seed:997},
     robin:{actors:['muncher'],weather:'cold',seed:997},
@@ -62,9 +78,9 @@ document.querySelector('#replay').onclick=()=>location.reload();
 document.body.dataset.example=kind;select.value=kind;select.onchange=()=>{if(select.value==='ribbon')location.href='present.html';else location.search=new URLSearchParams({scene:select.value});};
 let seed=Number(params.get('seed'))||config.seed;
 Math.random=()=>((seed=seed*16807%2147483647)-1)/2147483646;
-const ActualDate=Date,month=({antler:9,crumb:9,light:6,catnap:6,groove:0,strand:8,wing:6})[kind]??2;
-window.Date=class extends ActualDate { constructor(...args){super(...args);if(!args.length){this.setMonth(month,12);this.setHours(kind==='light'?21:11,0,0,0);}} };
-const wind={x:1,y:0,speed:['wolf','antler','crumb','robin'].includes(kind)?16:7},launch=document.querySelector('#launch'),seen=new Set();
+const ActualDate=Date,month=({label:11,pile:9,lanterns:6,kitten:11,parcel:11,antler:9,crumb:9,light:6,catnap:6,groove:0,strand:8,wing:6})[kind]??2;
+window.Date=class extends ActualDate { constructor(...args){super(...args);if(!args.length){this.setMonth(month,12);this.setHours(['lanterns','light','meteor'].includes(kind)?21:11,0,0,0);}} };
+const wind={x:1,y:0,speed:kind==='scarf'?20:['pile','label','wolf','antler','crumb','robin','perch','kitten'].includes(kind)?16:7},launch=document.querySelector('#launch'),seen=new Set();
 const names={'on-beak':'На човката',hanging:'На ръба','nose-up':'Подушва въздуха',upwind:'Срещу вятъра','circle-scent':'Обикаля','last-scent':'Последна следа','give-up':'Отказва се','dip-toe':'Пробва с краче','flap-once':'Първи плясък','flap-twice':'Втори плясък','bath-turn':'Пристъпва второто пиле','send-echo':'Две дъги','hear-echo':'Върнато ехо','clear-edge':'Заобиколи ръба','brush-carrot':'Снегът пада','try-carrot':'Втори опит','turn-head':'Скрит морков',discharge:'Искра'};
 Object.assign(names,{'signal-pool':'Два светлинни сигнала','broken-reflection':'Вълничка във водата','nap':'Котето дреме','twitch-ear':'Мухата кацна','paw-on-nose':'Лапа на носа','carve-groove':'Първа бразда','follow-groove':'Втори пингвин','leaf-snag':'Листо на рогата','shake-antlers':'Разклащане','test-strand':'Проба с краче','rush-strand':'Паякът хуква',back:'Трохи по обувките',away:'Трохите отлитат'});
 Object.assign(names,{'under-snow':'Мишката е под снега','miss-mound':'Котето тупна след нея','tail-at-hole':'Опашка до дупката',
@@ -73,7 +89,15 @@ Object.assign(names,{'under-snow':'Мишката е под снега','miss-mo
 Object.assign(names,{'on-runner':'Мишката се качи','tail-in-wind':'Опашката се развява','hop-to-hole':'Скок към дупката',
     'hoof-down':'Копитото натиска ръба','cornice-falls':'Снегът пада','long-step':'Първа стъпка','second-step':'Втора стъпка','belly-hop':'Скок','belly-print':'По корем',
     'rain-on-shell':'Капка върху черупката','wet-feelers':'Охлювът прибира пипалата','puff-feathers':'Птичката настръхва','peck-crumb':'Клъвна трохата'});
-let since=Infinity,pool=null,dry=null;
+Object.assign(names,{'pin-ribbon':'Лапа върху панделката','tickled-nose':'Панделката погъделичка носа','tilted-box':'Кутията се наклони','brace-box':'Елфът подпря кутията','tap-sleigh':'Двойно потупване','on-antler':'Птичката кацна','leave-antler':'Птичката отлетя','warm-frost':'Мокро прозорче в скрежа','follow-star':'Следи звездата','catch-star':'Събира ръце','empty-palms':'Проверява шепите','pond-eyes':'Очи над водата','tongue-strike':'Опит с езика','pond-miss':'Комарът избяга','frog-gulp':'Хвана комара','pond-dive':'Гмуркане в локвата'});
+Object.assign(names,{'step-in-print':'Във вълчите стъпки','fold-paw':'Котето прибира лапа','sink-mouth':'Жабката се потапя','under-shadow':'Под сянката','one-eye':'Наднича с едно око',
+    'snow-on-silk':'Нишката се огъва','silk-recoil':'Снежинката пада','scarf-over-eyes':'Шалът закрива очите','first-tug':'Първо дръпване','tuck-scarf':'Елфът подпъхва шала','scarf-clear':'Очите се виждат',
+    'last-paddle':'Последен замах','look-at-keel':'Листото е на сухо','step-ashore':'Мишката слиза','belly-brake':'Спира по корем','peer-in-ice':'Наднича в леда','past-crack':'Заобикаля пукнатината'});
+Object.assign(names,{peeking:'Показва муцунка','one-leaf':'Едно листо остана',curled:'Свива се пред вълка','test-sun':'Пробва светлината с ръка','wait-cloud':'Чака облака','cross-shade':'Пресича под облака','cloak-last-steps':'Вдига плаща','next-shade':'Стига втората сянка',
+    'listen-at-hole':'Котето чу капка','offer-paw':'Протяга лапа','shake-wet-paw':'Отръсква мократа лапа','look-at-drip':'Поглежда нагоре','chase-tag':'Елфът догонва етикета','carry-tag':'Връща етикета','press-corners':'Притиска четирите ъгъла',
+    'lantern-call':'Два кратки сигнала','lantern-answer':'Дълъг отговор','lantern-together':'Светват заедно','lantern-farewell':'Разлитат се','poke-bead':'Побутва капката','down-collar':'Капката влиза в яката','blame-ledge':'Поглежда към ръба'});
+names.peek='Копието наднича зад рамото';
+let since=Infinity,pool=null,dry=null,fracture=null,flake=null;
 if(kind==='ribbon')location.replace('present.html');
 
 /** Position a visible fixture prop in the same coordinates as the visitors. */
@@ -81,6 +105,31 @@ function prop(id,x,y){const node=document.createElement('div');node.id=id;node.s
 const liveWeather=window.funnyWeather;
 window.funnyWeather={current:()=>config.weather,visible:()=>document.visibilityState==='visible'&&document.hasFocus(),wind:()=>wind,trigger(){},trace(){},sky:()=>null,
     surfaceNear(x,y,type,radius){
+        if(kind==='shadepool' && type==='water')return pool;
+        if(kind==='ashore' && type==='water'){
+            if(!pool){const edge=prop('pool',x-100,y);edge.style.width='200px';
+                pool={x,y,left:x-100,right:x+100,wet:true,valid:()=>pool.wet,drained:()=>!pool.wet};}
+            return pool;
+        }
+        if(kind==='fracture' && ['ice','frost'].includes(type)){
+            if(!pool){const ice=prop('pool',x-80,y);ice.style.cssText+=';width:160px;background:#d9e8f4';
+                pool={x,y,left:x-80,right:x+80,valid:()=>true,crack(maker,turn){
+                    if(maker!=='polarbear'||fracture)return false;
+                    const n=prop('fracture',x,y);n.className='funny-weather-ice-crack';n.style.position='fixed';
+                    fracture={x,y,turn,valid:()=>n.isConnected};setTimeout(()=>n.remove(),2600);return true;
+                }};}
+            return pool;
+        }
+        if(kind==='frog' && type==='water' || kind==='parcel' && type==='snow'){
+            if(!pool){
+                const half=kind==='frog'?42:85;
+                const px=kind==='frog'?innerWidth*.72:x,py=kind==='frog'?innerHeight*.63:y+3;
+                const node=prop('pool',px-half,py);node.style.width=2*half+'px';
+                if(kind==='parcel')node.style.background='linear-gradient(#fff,#bfd6e5)';
+                pool={x:px,y:py,left:px-half,right:px+half,valid:()=>node.isConnected};
+            }
+            return Math.hypot(x-pool.x,y-pool.y)<radius?pool:null;
+        }
         if(['star','boots','angel','tunnel'].includes(kind)){
             if(kind==='boots' && type==='dry' && pool){
                 if(!dry){const side=pool.x+145<innerWidth?1:-1,dx=pool.x+side*72,dy=pool.y+19,n=prop('dry',dx-40,dy);
@@ -102,11 +151,31 @@ window.funnyWeather={current:()=>config.weather,visible:()=>document.visibilityS
         if(!pool){const node=prop('pool',x-half,y);node.style.width=half*2+'px';if(snowy)node.style.background='#dce8f0';pool={x,y,left:x-half,right:x+half,valid:()=>node.isConnected};}
         return Math.hypot(pool.x-x,pool.y-y)<=radius?pool:null;
     }};
-if(kind==='cornice'){
+if(['pile','cornice','breath','meteor'].includes(kind)){
     window.funnyWeather=liveWeather;
-    liveWeather.init({mode:'on',icon:'snow',temperature:-5,standalone:false,expires:Date.now()+86400000});
+    liveWeather.init({mode:'on',wind:kind==='pile'?16:undefined,icon:kind==='pile'?'wind':kind==='meteor'?'clear-night':kind==='breath'?'cloudy':'snow',temperature:kind==='meteor'?10:-5,standalone:false,expires:Date.now()+86400000});
 }
-funnyEffects.init({mode:'selected',characters:config.actors,trigger:'manual',sound:['bell','spark'].includes(kind)?'yes':'no',spriteUrl:'../img/characters.svg',forecast:{expires:Infinity,temperature:['carrot','groove','star','boots','tunnel','angel','cornice','prints'].includes(kind)?-5:kind==='robin'?4:12}});
+// Keep the rare forecast events repeatable while visitors retain their normal controllers.
+if(kind==='silkflake')window.funnyWeather.catchWebFlake=c=>{
+    const x=(c.x+c.toX)/2,y=(c.y+c.toY)/2+5;
+    if(!flake){const n=prop('demo-flake',x-6,y-30);n.style.cssText+=';position:fixed;color:#7694ad';n.textContent='❄';flake={n,at:performance.now()};}
+    const age=performance.now()-flake.at;flake.n.style.top=(y-30+Math.min(25,age/22))+'px';
+    if(age<520 || !flake.n.isConnected)return null;
+    flake.n.remove();return {x,y,t:.5};
+};
+if(kind==='ashore')window.funnyWeather.leafNear=(x,y)=>{
+    if(leafUsed)return null;
+    const n=prop('autumn',x,y);
+    return {x,y,valid:()=>n.isConnected,reserve:()=>{leafUsed=true;return true;},move:(x,y)=>{n.style.left=x-7+'px';n.style.top=y-5+'px';},
+        flatten:()=>n.style.transform='scaleY(.5)',release:()=>n.remove()};
+};
+if(kind==='fracture')window.funnyWeather.crackAhead=(x,y,dx,dy)=>{
+    if(!fracture || !fracture.valid())return null;
+    const ax=fracture.x-x,ay=fracture.y-y,ahead=ax*dx+ay*dy;
+    return ahead>5 && ahead<90 && Math.abs(ax*dy-ay*dx)<28?fracture:null;
+};
+const visitorOptions={mode:['label','kitten'].includes(kind)?'auto':'selected',characters:config.actors,trigger:'manual',sound:['wetpaw','parcel','bell','spark','silkflake'].includes(kind)?'yes':'no',spriteUrl:'../img/characters.svg',forecast:{expires:Infinity,icon:kind==='shadepool'?'showers-day':kind==='frog'?'rain':'',temperature:['pawpath','silkflake','fracture','carrot','groove','star','boots','tunnel','angel','cornice','prints','parcel','breath'].includes(kind)?-5:['robin','perch'].includes(kind)?4:['lanterns','frog','shadepool'].includes(kind)?16:12}};
+funnyEffects.init(visitorOptions);
 /** Exercise the same visitor notification that a rendered forecast bolt delivers. */
 function flash(){
     if(document.querySelector('#flash'))return;
@@ -117,6 +186,10 @@ const thunder=document.querySelector('#thunder'),reverse=document.querySelector(
 thunder.hidden=kind!=='spark';thunder.onclick=flash;
 reverse.hidden=!['wolf','crumb','antler'].includes(kind);reverse.onclick=()=>{wind.x*=-1;reverse.textContent=wind.x===1?'Вятър надясно':'Вятър наляво';};
 if(['bath','spark','groove'].includes(kind))document.querySelector('#help').textContent='Двоен клик в рамката извиква първия герой. В примера се повтаря автоматично за втория.';
+// The ordinary rain timer is 15 s for this draw. The ledge lends its bead just before then.
+if(kind==='collarsplit')launch.addEventListener('dblclick',()=>{
+    const original=Math.random;Math.random=()=>.5;setTimeout(()=>{Math.random=original;},0);
+});
 launch.addEventListener('dblclick',event=>{
     if(!event.isTrusted)return;
     since=performance.now();
@@ -145,7 +218,7 @@ launch.addEventListener('dblclick',event=>{
             food.style.left=r.left+(i%5)*14+'px';food.style.top=r.bottom-14+Math.floor(i/5)*16+'px';document.body.appendChild(food);
         }
     },1900);
-    if(['strand','wing'].includes(kind))setTimeout(()=>{
+    if(['strand','wing','silkflake'].includes(kind))setTimeout(()=>{
         const spider=document.querySelector('.funny-spiders');if(!spider||document.querySelector('.web-bank'))return;
         const r=spider.getBoundingClientRect(),x=Math.max(0,Math.min(innerWidth-230,r.left-15)),y=Math.min(innerHeight-30,r.bottom+9);
         [0,122].forEach((dx,i)=>{const b=prop('blockPortal_web'+i,x+dx,y);b.className='web-bank';});
@@ -186,7 +259,12 @@ function summonAt(x,y,character='fly',hole=null) {
     if(!target)return;
     config.actors.splice(0,config.actors.length,character);
     Math.random=()=>p.angle;
-    try {target.dispatchEvent(new MouseEvent('dblclick',{bubbles:true,clientX:p.px,clientY:p.py}));}
+    try {
+        if(['pile','wetpaw','label','collar','lanterns','scarf'].includes(kind)){
+            for(let i=0;i<2;i++)for(const type of ['pointerdown','pointerup'])
+                target.dispatchEvent(new PointerEvent(type,{bubbles:true,pointerType:'touch',clientX:p.px,clientY:p.py}));
+        }else target.dispatchEvent(new MouseEvent('dblclick',{bubbles:true,clientX:p.px,clientY:p.py}));
+    }
     finally {Math.random=random;}
     if(kind==='catnap'){Math.random=()=>.24;setTimeout(()=>{Math.random=random;},1000);}
 }
@@ -231,13 +309,131 @@ function catchVisitor(node){
     const p=centerOf(node);
     document.dispatchEvent(new PointerEvent('pointermove',{bubbles:true,pointerType:'mouse',clientX:p.x,clientY:p.y}));
 }
-const finalPose={runner:'hop-to-hole',cornice:'cornice-falls',prints:'belly-print',shell:'wet-feelers',robin:'peck-crumb'};
-let arranged=false;
+const finalPose={collarsplit:'peek',pile:'curled',sunrun:'next-shade',sunbreak:'next-shade',wetpaw:'look-at-drip',label:'press-corners',lanterns:'lantern-farewell',collar:'blame-ledge',pawpath:'fold-paw',shadepool:'one-eye',silkflake:'silk-recoil',scarf:'scarf-clear',ashore:'step-ashore',fracture:'past-crack',kitten:'tickled-nose',parcel:'tap-sleigh',perch:'leave-antler',breath:'warm-frost',meteor:'empty-palms',frog:'pond-dive',runner:'hop-to-hole',cornice:'cornice-falls',prints:'belly-print',shell:'wet-feelers',robin:'peck-crumb'};
+let arranged=false,secondLaunched=0;
 function arrangeEncounter(){
     if(!Number.isFinite(since) || arranged || !document.hasFocus())return;
     const actor=document.querySelector('.funny-visitor'),bank=document.querySelector('#blockPortal_anchor');
     if(!actor || performance.now()-since<(kind==='robin'?420:720))return;
     const p=centerOf(actor);
+    if(kind==='pile' && actor.dataset.leafCoat==='one-leaf'){summonAt(p.x+(p.x>innerWidth/2?-85:85),p.y,'wolf',p);arranged=true;}
+    if(kind==='lanterns'){summonAt(p.x+(p.x>innerWidth/2?-105:105),p.y+10,'firefly',p);arranged=true;}
+    if(kind==='label'){
+        const gift=document.querySelector('.funny-present[data-tag="loose"]');if(!gift)return;
+        const tag=centerOf(gift.querySelector('.funny-present-tag'));visitorOptions.mode='selected';
+        summonAt(tag.x+(tag.x>innerWidth/2?-80:80),tag.y,'elf',tag);arranged=true;
+    }
+    if(kind==='sunrun'||kind==='sunbreak'){
+        const dir=p.x>innerWidth/2?-1:1;
+        placePerch(p.x,p.y-40,120);const next=placePerch(p.x+dir*148,p.y-13,120);
+        next.id='blockPortal_second';next.className='forecast-ledge';
+        const sun=prop('sun-disc',innerWidth-133,50),cloud=prop('demo-cloud',innerWidth-205,50);
+        sun.style.cssText+=';position:fixed;width:22px;height:22px;border-radius:50%;background:#dfad46';
+        cloud.style.cssText+=';position:fixed;width:48px;height:23px;border-radius:50%;background:#b3c5d5';
+        let wait=0;
+        window.funnyWeather.sunCovered=()=>{
+            if(actor.dataset.sceneStep==='wait-cloud' && !wait)wait=performance.now();
+            const t=wait?performance.now()-wait:0;
+            const x=Math.min(56,t*.079)+(kind==='sunbreak'?Math.max(0,t-780)*.25:0);
+            cloud.style.transform='translateX('+x+'px)';
+            const c=cloud.getBoundingClientRect(),pt=centerOf(sun);return pt.x>=c.left && pt.x<=c.right;
+        };
+        arranged=true;
+    }
+    if(kind==='wetpaw'){
+        const hole=document.querySelector('.funny-mouse-hole');if(!hole)return;
+        const x=parseFloat(hole.style.left),y=parseFloat(hole.style.top);
+        placePerch(x,y-48,100);
+        window.funnyWeather.dripNear=(px,py)=>{
+            if(Math.abs(x-px)>18 || Math.abs(y-20-py)>20)return null;
+            const dot=prop('paw-rain',x,y-32);dot.className='funny-weather-collar-bead';dot.style.position='fixed';
+            const at=performance.now();return {valid:()=>dot.isConnected,bottom:y,reserve:()=>true,
+                position(){const yy=y-32+32*Math.min(1,(performance.now()-at)/460);dot.style.top=yy+'px';return {x,y:yy};},
+                catch(){dot.remove();return true;},release(){dot.remove();}};
+        };
+        summonAt(x+(x>innerWidth/2?-75:75),y-18,'cat',{x,y});arranged=true;
+    }
+    if(kind==='collar' || kind==='collarsplit'){
+        window.funnyWeather.hangingDropNear=(x,y)=>{
+            if(kind==='collarsplit' && performance.now()-since<14200)return null;
+            const ledge=placePerch(x+43,y,100),r=ledge.getBoundingClientRect(),px=r.left+4;
+            const n=prop('collar-rain',px,y);n.className='funny-weather-collar-bead';n.style.position='fixed';
+            return {x:px,y,left:r.left,right:r.right,valid:()=>n.isConnected,move(a,b){n.style.left=a+'px';n.style.top=b+'px';},spill(){n.remove();},release(){n.remove();}};
+        };arranged=true;
+    }
+    if(kind==='scarf'){summonAt(p.x-55,p.y+10,'elf',p);arranged=true;}
+    if(kind==='shadepool'){
+        const bird=document.querySelector('.funny-stork .funny-sun-shadow');
+        if(!bird)return;
+        const q=bird.getBoundingClientRect(),x=q.left+q.width/2,y=q.bottom-q.height*.04;
+        const node=prop('pool',x-44,y);node.style.width='88px';
+        pool={x,y,left:x-44,right:x+44,valid:()=>node.isConnected};
+        summonAt(x,y,'frog',{x,y});arranged=true;
+    }
+    if(kind==='ashore'){
+        if(!bank)placePerch(p.x,p.y+22,190);
+        if(actor.dataset.weatherAct==='sailing' && pool && !secondLaunched){
+            secondLaunched=performance.now();
+            setTimeout(()=>{pool.wet=false;document.querySelector('#pool').style.height='1px';},460);
+        }
+    }
+    if(kind==='fracture' && fracture && !secondLaunched){
+        const {x,y}=fracture;
+        summonAt(x-49,y-26,'penguin',{x:x-150,y});secondLaunched=performance.now();
+    }
+    if(kind==='pawpath'){
+        const hole=document.querySelector('.funny-mouse-hole');if(!hole)return;
+        const x=parseFloat(hole.style.left),y=parseFloat(hole.style.top),side=x<innerWidth/2?1:-1;
+        if(!secondLaunched){summonAt(x+side*110,y-32,'wolf',{x,y});secondLaunched=performance.now();return;}
+        const tracks=[...document.querySelectorAll('.funny-wolf-track')];
+        if(tracks.length>=2){
+            const wolf=document.querySelector('.funny-wolf');if(wolf)catchVisitor(wolf);
+            const points=tracks.map(n=>({x:parseFloat(n.style.left),y:parseFloat(n.style.top)})).sort((a,b)=>Math.hypot(b.x-x,b.y-y)-Math.hypot(a.x-x,a.y-y));
+            const at=points[0],dx=at.x-x,dy=at.y-y,length=Math.hypot(dx,dy)||1;
+            summonAt(at.x-dy/length*75,at.y+dx/length*75,'cat',at);
+            setTimeout(()=>summonAt(at.x+dx/length*45,at.y+dy/length*45-20,'mouse',at),1350);arranged=true;
+        }
+    }
+    if(kind==='kitten'){
+        const gift=document.querySelector('.funny-present'), open=document.querySelector('.funny-present-open');
+        if(gift && !open && !secondLaunched && performance.now()-since>2400){
+            const spot=centerOf(gift), target=document.elementFromPoint(spot.x,spot.y);
+            target.dispatchEvent(new MouseEvent('dblclick',{bubbles:true,clientX:spot.x,clientY:spot.y}));
+            if(document.querySelector('.funny-present-open')){secondLaunched=performance.now();visitorOptions.mode='selected';}
+        }
+        if(open && !arranged && open.classList.contains('funny-portal-closing')){
+            const spot=centerOf(open);
+            summonAt(spot.x+30,spot.y-38,'cat',spot);arranged=true;
+        }
+        const ribbon=document.querySelector('.funny-gift-ribbon');
+        if(ribbon && !arranged){
+            const spot=centerOf(ribbon);
+            summonAt(spot.x+26,spot.y-30,'cat',spot);arranged=true;
+        }
+    }
+    if(['parcel','perch','frog'].includes(kind)){
+        const guest={parcel:'elf',perch:'robin',frog:'frog'}[kind],side=p.x<innerWidth/2?1:-1;
+        if(kind==='frog'){
+            const x=p.x+side*53,y=p.y+22,edge=prop('pool',x-42,y);edge.style.width='84px';
+            pool={x,y,left:x-42,right:x+42,valid:()=>edge.isConnected};
+        }
+        summonAt(p.x+side*100,p.y+(kind==='perch'?-35:5),guest,p);arranged=true;
+    }
+    if(kind==='meteor' && performance.now()-since>16000){
+        summonAt(innerWidth*.36,innerHeight*.57,'casper',{x:innerWidth*.36,y:innerHeight*.57});arranged=true;
+    }
+    if(kind==='breath'){
+        if(!bank){
+            for(let y=140;y<innerHeight-8;y+=60){
+                const edge=prop('blockPortal_'+y,12,y);edge.className='forecast-ledge';edge.style.width=(innerWidth-24)+'px';
+                if(y===140)edge.id='blockPortal_anchor';
+            }
+        }
+        if(performance.now()-since>7200 && !secondLaunched){
+            const side=p.x<innerWidth/2?1:-1;
+            summonAt(p.x+side*185,p.y+10,'bunny',p);secondLaunched=performance.now();
+        }
+    }
     if(kind==='shell' && !bank){placePerch(p.x,p.y+20,175);arranged=true;}
     if(kind==='cornice'){
         if(!bank){
@@ -280,11 +476,19 @@ function missing(){
     if(!document.hasFocus() || document.hidden)return 'Нужен е активен таб на фокус.';
     if(!Number.isFinite(since))return 'Двоен клик в рамката.';
     if(finalPose[kind] && seen.has(names[finalPose[kind]]))return 'Сценката е показана.';
+    if(kind==='pile' && document.querySelector('.funny-hedgehog'))return 'Таралежът се ослушва за вълка.';
     if(seen.size && finalPose[kind]){
-        const act={runner:'runner-ride',cornice:'cornice',prints:'bear-steps',shell:'shell-drop',robin:'robin-perch'}[kind];
-        if(has('[data-weather-act="'+act+'"]'))return 'Сценката е в ход.';
+        const act={collarsplit:'collar-drop',sunrun:'cloud-crossing',sunbreak:'cloud-crossing',lanterns:'lantern-reply',wetpaw:'wet-hole',label:'gift-label',collar:'collar-drop',scarf:'scarf-gust',pawpath:'hidden-tracks',ashore:'sailing',shadepool:'pond-hunt',silkflake:'snowy-web',fracture:'crack-detour',kitten:'ribbon-paw',parcel:'loose-parcel',perch:'antler-perch',breath:'wolf-breath',meteor:'meteor-watch',frog:'pond-hunt',runner:'runner-ride',cornice:'cornice',prints:'bear-steps',shell:'shell-drop',robin:'robin-perch'}[kind];
+        if(has('[data-weather-act="'+act+'"]') || kind==='pawpath' && has('[data-weather-act="lost-tracks"]'))return 'Сценката е в ход.';
+        if(kind==='pawpath' && has('.funny-wolf-track') && has('.funny-cat'))return 'Котето търси къде свършват малките отпечатъци.';
         return 'Сценката бе прекъсната. За нов опит натиснете "Отначало".';
     }
+    if(kind==='kitten')return has('.funny-gift-ribbon')?'Трябва свободно коте до края на панделката.':'Панделката остава, след като подаръкът се смачка.';
+    if(kind==='parcel')return 'Трябват близък елф и натрупан сняг под плазката.';
+    if(kind==='perch')return 'Птичката търси свободен елен на завет.';
+    if(kind==='meteor')return 'Изчаква се истинската падаща звезда от ясното нощно небе.';
+    if(kind==='breath')return 'Вълкът трябва да завърши гонитба до заскрежения ръб.';
+    if(kind==='frog')return 'Жабката чака в локвата да прелети комар.';
     if(kind==='runner'){
         if(!arranged)return 'Първата мишка още копае вход за слизане.';
         if(!has('.funny-sleigh')||!has('.funny-mouse:not(.funny-burrowing)'))return 'Шейна и свободна мишка близо до нея.';
@@ -328,9 +532,11 @@ new MutationObserver(records=>{
     for(const r of records){
         const pose=r.target.getAttribute(r.attributeName);
         if(names[pose])seen.add(names[pose]);
+        if(r.attributeName==='data-collar-copy' && pose==='true')seen.add(names.peek);
         if(r.attributeName==='data-static'&&pose==='true')seen.add('Щръкнала козина');
     }
+    if(document.querySelector('[data-collar-copy="true"]'))seen.add(names.peek);
     if(seen.size)document.querySelector('#status').textContent=[...seen].join(' · ');
-}).observe(document.body,{subtree:true,attributes:true,attributeFilter:['data-scene-step','data-static','data-sweep-wind']});
+}).observe(document.body,{subtree:true,attributes:true,attributeFilter:['data-collar-copy','data-leaf-coat','data-scene-step','data-static','data-sweep-wind']});
 </script>
 </html>

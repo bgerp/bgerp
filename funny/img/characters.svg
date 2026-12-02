@@ -124,13 +124,19 @@
   </symbol>
   <symbol id="casper" viewBox="0 0 120 100">
     <path d="M48 51Q27 53 20 70q13 3 22-7-7 18 3 23 14 9 33-2 12-7 21-1-2-15-22-15l-4-12q14 7 23 0-7-13-23-12z" fill="#f5fbff" stroke="#a7bacf" stroke-width="2" stroke-linejoin="round"/>
-    <path d="M34 30Q32 8 56 7q24-7 30 15 9 29-19 35-29 5-33-27z" fill="#f5fbff" stroke="#a7bacf" stroke-width="2"/>
-    <path d="M52 8q-2-7 8-6-4 4 3 7" fill="#f5fbff" stroke="#a7bacf" stroke-width="2"/>
-    <g style="transform-origin:60px 40px;transform:rotate(var(--funny-ghost-angle,0rad)) scaleX(var(--funny-ghost-face-scale,1)) rotate(calc(-1 * var(--funny-ghost-angle,0rad)))">
-      <ellipse cx="51" cy="30" rx="7" ry="10" fill="white"/><ellipse cx="71" cy="29" rx="7" ry="10" fill="white"/>
-      <ellipse cx="54" cy="32" rx="3.5" ry="6" fill="#40516e"/><ellipse cx="73" cy="31" rx="3.5" ry="6" fill="#40516e"/>
-      <path d="M51 44q12 13 24-3-11 5-24 3z" fill="#737e9b"/>
-      <ellipse cx="42" cy="40" rx="6" ry="3" fill="#f8c6cf"/><ellipse cx="80" cy="38" rx="5" ry="3" fill="#f8c6cf"/>
+    <g style="transform-origin:60px 48px;transform:rotate(var(--star-look,0deg))">
+      <path d="M34 30Q32 8 56 7q24-7 30 15 9 29-19 35-29 5-33-27z" fill="#f5fbff" stroke="#a7bacf" stroke-width="2"/>
+      <path d="M52 8q-2-7 8-6-4 4 3 7" fill="#f5fbff" stroke="#a7bacf" stroke-width="2"/>
+      <g style="transform-origin:60px 40px;transform:rotate(var(--funny-ghost-angle,0rad)) scaleX(var(--funny-ghost-face-scale,1)) rotate(calc(-1 * var(--funny-ghost-angle,0rad)))">
+        <ellipse cx="51" cy="30" rx="7" ry="10" fill="white"/><ellipse cx="71" cy="29" rx="7" ry="10" fill="white"/>
+        <ellipse cx="54" cy="32" rx="3.5" ry="6" fill="#40516e"/><ellipse cx="73" cy="31" rx="3.5" ry="6" fill="#40516e"/>
+        <path d="M51 44q12 13 24-3-11 5-24 3z" fill="#737e9b"/>
+        <ellipse cx="42" cy="40" rx="6" ry="3" fill="#f8c6cf"/><ellipse cx="80" cy="38" rx="5" ry="3" fill="#f8c6cf"/>
+      </g>
+    </g>
+    <g fill="#f3faff" stroke="#a7bacf" stroke-width="2" style="opacity:var(--star-hands,0)">
+      <path d="M32 65q-8-5-5-12l5-3 6 6 7 1 11-2q3 10-10 14z" style="transform:translate(var(--hands-close,0px),var(--hands-up,0px))"/>
+      <path d="M83 64q10-6 7-14l-5-1-6 7-9 1-10-2q-2 10 12 13z" style="transform:translate(calc(0px - var(--hands-close,0px)),var(--hands-up,0px))"/>
     </g>
   </symbol>
   <symbol id="zombie" viewBox="0 0 120 100">
@@ -150,7 +156,9 @@
     <path d="M15 76h83q17 0 17-13M26 68l-4 8m64-8 4 8" fill="none" stroke="#c49645" stroke-width="4" stroke-linecap="round"/>
     <path d="M17 43q8 8 7 19h67q14-3 14-20l-11 4-5 8H42l-8-16z" fill="#ce4858" stroke="#9c3448" stroke-width="2"/>
     <rect x="46" y="29" width="22" height="26" rx="2" fill="#7da489"/><path d="M57 29v26m-11-15h22" stroke="#f2d186" stroke-width="4"/>
-    <rect x="68" y="36" width="20" height="19" rx="2" fill="#dcad57"/><path d="M78 36v19" stroke="#fff1c7" stroke-width="4"/>
+    <g style="transform-origin:84px 54px;transform:translateX(var(--parcel-x,0px)) rotate(var(--parcel-tilt,0deg));transition:transform .48s ease">
+      <rect x="68" y="36" width="20" height="19" rx="2" fill="#dcad57"/><path d="M78 36v19" stroke="#fff1c7" stroke-width="4"/>
+    </g>
     <circle cx="32" cy="30" r="12" fill="#f0c5a7"/><path d="M19 28l7-19 19 17z" fill="#ce4858"/>
     <circle cx="26" cy="10" r="5" fill="#fff7e9"/><path d="M22 34q10 20 21 0" fill="#fff7e9"/>
     <circle cx="36" cy="29" r="2" fill="#493b49"/>
@@ -162,7 +170,10 @@
       <path d="M44 86l-12 6 17 1" style="transform:translateX(var(--boot-tap,0px))"/>
       <path d="M74 86l14 6-18 1" style="transform:translateX(calc(0px - var(--boot-tap,0px)))"/>
     </g>
-    <path d="M42 48L26 61m52-13 15 13" stroke="#edc2a0" stroke-width="9" stroke-linecap="round"/>
+    <g fill="none" stroke="#edc2a0" stroke-width="9" stroke-linecap="round">
+      <path d="M42 48L26 61" style="transform-origin:42px 48px;transform:rotate(var(--elf-brace,0deg))"/>
+      <path d="M78 48l15 13" style="transform-origin:78px 48px;transform:rotate(calc(0deg - var(--elf-brace,0deg)))"/>
+    </g>
     <path d="M44 45h31l9 28H35z" fill="#579b7e"/>
     <path d="M39 65h40" stroke="#725540" stroke-width="5"/><rect x="55" y="61" width="10" height="8" rx="1" fill="#e7c666"/>
     <path d="M39 26l-13-6 7 17 12 3m34-14 14-6-7 17-11 3" fill="#edc2a0"/>
@@ -207,7 +218,7 @@
     <ellipse cx="90" cy="31" rx="16" ry="13" fill="#c79b72"/>
     <path d="M79 27Q58 14 68 35" fill="#b38460" style="transform-origin:79px 27px;transform:rotate(var(--bell-ear,0deg))"/>
     <ellipse cx="101" cy="37" rx="11" ry="7" fill="#e1ba90"/><circle cx="109" cy="34" r="5" fill="#d9505b"/>
-    <circle cx="92" cy="27" r="3" fill="#473d40"/>
+    <circle cx="92" cy="27" r="3" fill="#473d40" style="transform:translateY(var(--deer-glance,0px))"/>
     <path d="M79 45l17 5" stroke="#c94f59" stroke-width="7"/><circle cx="90" cy="52" r="4" fill="#f3d184"/>
     <path d="M31 55l-9-8" stroke="#b38460" stroke-width="7" stroke-linecap="round"/>
   </symbol>
@@ -228,6 +239,7 @@
     <path d="M35 27Q28 0 60 4q32-4 25 23L71 16 60 24 49 16z" fill="#3d354e"/>
     <circle cx="49" cy="31" r="3.5" fill="#54445c"/><circle cx="71" cy="31" r="3.5" fill="#54445c"/>
     <path d="M47 40q13 15 26 0" fill="#a9526b"/><path d="M49 41l4 8 3-6m8 0 3 6 4-8" fill="white"/>
+    <g style="opacity:var(--test-sun,0)"><path d="M79 54l14-4 9-8" fill="none" stroke="#53455e" stroke-width="7" stroke-linecap="round"/><path d="M98 44l5-7 3 2-1 5 6-2q3 6-10 7z" fill="#e0d9eb"/></g>
   </symbol>
   <!-- A separate raised cloak keeps the normal vampire and its feeding sprite unchanged. -->
   <symbol id="vampire-cloak" viewBox="0 0 120 100">
@@ -431,7 +443,7 @@
     <path d="M46 16h28" stroke="#c95065" stroke-width="5"/>
   </symbol>
   <symbol id="snowman" viewBox="0 0 120 100">
-    <path d="M38 58L17 43m65 15 20-15M22 47l-2-10m78 10 3-10" stroke="#987555" stroke-width="3" stroke-linecap="round"/>
+    <path style="transform-origin:60px 58px;transform:scaleY(var(--snow-arms,1))" d="M38 58L17 43m65 15 20-15M22 47l-2-10m78 10 3-10" stroke="#987555" stroke-width="3" stroke-linecap="round"/>
     <ellipse cx="60" cy="70" rx="28" ry="25" fill="#eef7fa" stroke="#b7ceda" stroke-width="2" style="transform:translateY(95px) scaleY(var(--funny-snow-body,1)) translateY(-95px)"/>
     <g style="transform:translateX(60px) scaleX(var(--funny-head-facing,1)) translateX(-60px)">
       <circle cx="60" cy="36" r="21" fill="#f8fcff" stroke="#b7ceda" stroke-width="2"/>
@@ -440,7 +452,8 @@
       <path d="M59 38l20 5-20 2" fill="#ed9b44"/><path d="M58 38q2-7 7-5 4-3 7 2l6 6q-9-2-20 0z" fill="#f4fbff" stroke="#b7d3e6" stroke-width="1.4" style="opacity:var(--funny-carrot-snow,0)"/>
       <path d="M51 47q8 6 16 0" fill="none" stroke="#667a8c" stroke-width="2"/>
     </g>
-    <path d="M40 53q20 6 40 0m-8 3 4 20" stroke="#d56778" stroke-width="8"/>
+    <path d="M40 53q20 6 40 0" fill="#d56778" stroke="#d56778" stroke-width="8"/>
+    <path d="M72 56l4 20" stroke="#d56778" stroke-width="8" style="transform-origin:72px 56px;transform:rotate(var(--scarf-angle,0deg)) scaleY(var(--scarf-length,1));transition:transform .28s ease"/>
     <circle cx="58" cy="67" r="3" fill="#6d8495"/><circle cx="58" cy="81" r="3" fill="#6d8495"/>
   </symbol>
   <symbol id="accessory-snow-patch" viewBox="0 0 120 100">
@@ -506,10 +519,11 @@
     <circle cx="57" cy="34" r="2" fill="#fff9f5"/><circle cx="63" cy="34" r="2" fill="#fff9f5"/>
   </symbol>
   <symbol id="firefly" viewBox="0 0 120 100">
-    <circle cx="60" cy="68" r="28" fill="#f3dc6e" opacity=".18"/><circle cx="60" cy="68" r="21" fill="#f3dc6e" opacity=".25"/>
+    <g style="opacity:var(--belly-light,1)"><circle cx="60" cy="68" r="28" fill="#f3dc6e" opacity=".18"/><circle cx="60" cy="68" r="21" fill="#f3dc6e" opacity=".25"/></g>
     <ellipse cx="41" cy="45" rx="16" ry="25" transform="rotate(-35 41 45)" fill="#d3eae2" stroke="#95b9b0" stroke-width="2"/>
     <ellipse cx="79" cy="45" rx="16" ry="25" transform="rotate(35 79 45)" fill="#d3eae2" stroke="#95b9b0" stroke-width="2"/>
-    <ellipse cx="60" cy="62" rx="15" ry="24" fill="#f4d56d" stroke="#beab59" stroke-width="2"/>
+    <ellipse cx="60" cy="62" rx="15" ry="24" fill="#9a955e" stroke="#beab59" stroke-width="2"/>
+    <ellipse cx="60" cy="62" rx="14" ry="23" fill="#ffe478" style="opacity:var(--belly-light,1)"/>
     <path d="M46 55h28m-27 9h26" stroke="#8e9570" stroke-width="4"/>
     <circle cx="60" cy="32" r="14" fill="#7f9d86"/><path d="M53 21l-7-12m21 12 7-12" stroke="#728a79" stroke-width="2" stroke-linecap="round"/>
     <circle cx="55" cy="31" r="4" fill="#f6f8eb"/><circle cx="66" cy="31" r="4" fill="#f6f8eb"/><circle cx="56" cy="32" r="2" fill="#43544b"/><circle cx="65" cy="32" r="2" fill="#43544b"/>
@@ -619,6 +633,42 @@
     <path d="M33 42h54Q87 85 60 94 33 85 33 42" fill="#bd7739" stroke="#704b2b" stroke-width="4"/>
     <path d="M29 43Q27 16 60 16T91 43z" fill="#795133" stroke="#533c2b" stroke-width="4"/>
     <path d="M58 17q-4-13 7-14M38 30l9 7 12-9 12 9 10-8" fill="none" stroke="#b08b57" stroke-width="5" stroke-linecap="round"/>
+  </symbol>
+  <!-- The fallen leaves move independently of the face and short feet. -->
+  <symbol id="hedgehog" viewBox="0 0 120 100">
+    <g stroke="#583f32" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M37 78v8l-6 2m39-10 4 7 6 1" stroke-width="6" fill="none" style="opacity:var(--hedge-feet,1)"/>
+      <path d="M14 72l-6-10 7-2-5-10 9 1-3-12 9 3 2-13 9 6 4-14 8 8 9-13 4 13 12-9 1 11 12-4-3 12q14 18 2 34-31 18-61 1z" fill="#806349" stroke-width="2.8"/>
+      <path d="M22 56l7 6m5-18 6 8m5-15 5 9m3 11 6 6m7-24 2 7" fill="none" stroke="#cfac80" stroke-width="3"/>
+      <g style="transform:translateX(var(--hedge-nose,0px));transition:transform .35s">
+        <path d="M65 70q-1-30 17-28 13 1 15 15l15 9q-7 12-24 13-16 4-23-9z" fill="#e1bd8f" stroke-width="2.5"/>
+        <ellipse cx="76" cy="48" rx="6" ry="8" fill="#bd926c" stroke-width="2"/>
+        <circle cx="92" cy="58" r="3.3" fill="#332b27"/><circle cx="93" cy="57" r="1" fill="#fff6dc" stroke="none"/>
+        <ellipse cx="110" cy="65" rx="5" ry="4" fill="#45362f"/>
+      </g>
+    </g>
+    <g stroke-linejoin="round" style="transform:rotate(var(--hedge-leaf,-8deg));transform-origin:42px 61px;transition:transform .45s">
+      <path d="M12 63l6-14-7-5 15-2-3-11 13 3 7-13 6 12 13-3-2 12 9 4-13 6q-17 19-44 11z" fill="#ac5934" stroke="#77482e" stroke-width="2"/>
+      <path d="M12 67l38-29m-20 15-4-10m11 7 13-1" fill="none" stroke="#e9a65a" stroke-width="2"/>
+    </g>
+    <g style="transform:translate(var(--hedge-dx,0px),var(--hedge-dy,0px)) rotate(var(--hedge-turn,0deg));transform-origin:67px 54px;opacity:var(--hedge-loose,1);transition:transform .8s,opacity .8s">
+      <path d="M39 60q3-24 31-31l-2 9 16-8-4 9 14-1q-4 28-43 27z" fill="#d6973b" stroke="#946132" stroke-width="2.4"/>
+      <path d="M33 67l50-28m-27 16 1-10m6 7 12 1" fill="none" stroke="#ffe0a2" stroke-width="2"/>
+    </g>
+  </symbol>
+  <symbol id="frog" viewBox="0 0 120 100">
+    <g fill="#779c55" stroke="#496a3e" stroke-width="2.7" style="opacity:var(--frog-body,1);transition:opacity .32s">
+      <path d="M43 69q-18-15-26 1-5 11 12 12l-12 5q16 4 33-4m28-16q19-15 25 3 2 10-11 12l11 6q-18 2-34-5"/>
+      <ellipse cx="60" cy="66" rx="31" ry="20" fill="#96b96d"/><ellipse cx="60" cy="68" rx="21" ry="13" fill="#dbe4a4" stroke="none"/>
+      <path d="M36 45q0-24 23-19 26-9 30 18 2 15-26 16-26 0-27-15z" fill="#91b660"/>
+      <path d="M43 47q17 13 36-2" fill="none" stroke-width="2.3"/>
+    </g>
+    <g style="opacity:var(--frog-left-eye,1)">
+      <circle cx="46" cy="32" r="11" fill="#9abb6d" stroke="#4b6c3e" stroke-width="2.5"/><ellipse cx="46" cy="31" rx="8" ry="7" fill="#f5e8a9"/><ellipse cx="47" cy="31" rx="5" ry="2.8" fill="#304034"/>
+    </g>
+    <g style="opacity:var(--frog-right-eye,1)">
+      <circle cx="75" cy="31" r="11" fill="#9abb6d" stroke="#4b6c3e" stroke-width="2.5"/><ellipse cx="75" cy="30" rx="8" ry="7" fill="#f5e8a9"/><ellipse cx="76" cy="30" rx="5" ry="2.8" fill="#304034"/>
+    </g>
   </symbol>
   <symbol id="robin" viewBox="0 0 120 100">
     <path d="M52 76l-3 13-8 3m8-3 7 3m12-15-1 12-7 4m7-4 8 3" fill="none" stroke="#654532" stroke-width="3" stroke-linecap="round"/>
