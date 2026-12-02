@@ -4,8 +4,8 @@
   top: 44px;
   right: 12px;
   width: 1040px;
-  max-width: calc(100vw - 24px);
-  max-height: calc(100vh - 58px);
+  max-width: unquote("calc(100vw - 24px)");
+  max-height: unquote("calc(100vh - 58px)");
   box-sizing: border-box;
   overflow-x: hidden;
   overflow-y: auto;
@@ -105,7 +105,7 @@
 
 .optimizationPlanMetric {
   display: grid;
-  grid-template-columns: minmax(220px, 0.9fr) minmax(300px, 1.5fr) minmax(155px, 0.7fr);
+  grid-template-columns: unquote("minmax(220px, 0.9fr) minmax(300px, 1.5fr) minmax(155px, 0.7fr)");
   align-items: start;
   gap: 3px 14px;
   padding: 4px 0; }
@@ -124,7 +124,7 @@
   overflow-wrap: anywhere; }
 
 .optimizationPlanMetricDetail {
-  grid-column: 1 / -1;
+  grid-column: unquote("1 / -1");
   color: #666666;
   font-weight: 400; }
 
@@ -153,7 +153,7 @@
   color: #555555; }
 
 .optimizationIdleTableHolder {
-  max-height: calc(100vh - 280px);
+  max-height: unquote("calc(100vh - 280px)");
   overflow: auto; }
 
 #optimizationIdleReport .optimizationIdleTable {
@@ -216,7 +216,7 @@
 
 @media (max-width: 780px) {
   .optimizationPlanMetric {
-    grid-template-columns: 1fr; }
+    grid-template-columns: unquote("1fr"); }
 
   .optimizationPlanMetricDetail {
     grid-column: auto; } }
@@ -232,7 +232,7 @@
 .targetTimeLegend { margin-left: 4px; font-weight: normal; cursor: help; }
 .targetTimePreviewOpen .fuiHintLayer,
 .targetTimePreviewOpen .tooltip { z-index: 100002; }
-.targetTimePreviewOpen .fuiHintLayer { max-width: min(480px, calc(100vw - 24px)) !important; }
+.targetTimePreviewOpen .fuiHintLayer { max-width: unquote("min(480px, calc(100vw - 24px))") !important; }
 .targetTimeMachine { margin: 14px 0; }
 .targetTimeMachine h3 { margin: 8px 0; font-size: 14px; }
 .targetTimeComparisonHolder { overflow: visible; }
@@ -259,7 +259,7 @@
   #optimizationIdleReport .targetTimeOrderTable th:first-child { width: 26px; }
   #optimizationIdleReport .targetTimeOrderTable th, #optimizationIdleReport .targetTimeOrderTable td { font-size: 11px; padding: 4px 2px !important; }
 }
-.targetTimeComparison { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; min-width: 620px; }
+.targetTimeComparison { display: unquote("grid"); grid-template-columns: unquote("1fr 1fr"); gap: 12px; min-width: 620px; }
 .targetTimeSide { min-width: 0; }
 .targetTimeSide h4 { margin: 0; padding: 6px; text-align: center; background: #eeeeee; }
 #optimizationIdleReport .targetTimeOrderTable { width: 100%; border-collapse: collapse; table-layout: fixed; }
