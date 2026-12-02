@@ -30,12 +30,16 @@ class purchase_plg_Vop extends core_Plugin
      */
     public static function on_AfterDescription(core_Mvc $mvc)
     {
+        // Във формата секцията е над споделянето. Полетата от една група се редят едно след друго,
+        // затова мястото се задава на всички, включително на скритите
+        $before = $mvc->getField('sharedUsers', false) ? ',before=sharedUsers' : '';
+
         // Показват се само при доставчик от ЕС извън нашата държава
-        $mvc->FLD('vopIssue', 'enum(yes=Да,no=Не)', 'caption=Протокол за ВОП->Издаване,input=none');
-        $mvc->FLD('vopNumber', 'int', 'caption=Протокол за ВОП->Номер,input=none');
-        $mvc->FLD('vopDate', 'date', 'caption=Протокол за ВОП->Дата,input=none,notChangeableIfHidden,hint=Ако е празна|*&comma; |при генерирането се взима датата на първата складова разписка');
-        $mvc->FLD('vopIssueReason', 'varchar(255)', 'caption=Протокол за ВОП->Основание за издаване,input=none,notChangeableIfHidden,placeholder=Автоматично');
-        $mvc->FLD('vopVatReason', 'varchar(255)', 'caption=Протокол за ВОП->Основание за ДДС,input=none,notChangeableIfHidden,placeholder=Автоматично');
+        $mvc->FLD('vopIssue', 'enum(yes=Да,no=Не)', 'caption=Протокол за ВОП->Издаване,input=none' . $before);
+        $mvc->FLD('vopNumber', 'int', 'caption=Протокол за ВОП->Номер,input=none' . $before);
+        $mvc->FLD('vopDate', 'date', 'caption=Протокол за ВОП->Дата,input=none,notChangeableIfHidden,hint=Ако е празна|*&comma; |при генерирането се взима датата на първата складова разписка' . $before);
+        $mvc->FLD('vopIssueReason', 'varchar(255)', 'caption=Протокол за ВОП->Основание за издаване,input=none,notChangeableIfHidden,placeholder=Автоматично' . $before);
+        $mvc->FLD('vopVatReason', 'varchar(255)', 'caption=Протокол за ВОП->Основание за ДДС,input=none,notChangeableIfHidden,placeholder=Автоматично' . $before);
 
         $mvc->setDbUnique('vopNumber');
         $mvc->setDbIndex('vopDate');
@@ -112,24 +116,22 @@ class purchase_plg_Vop extends core_Plugin
 
 
     /**
-     * След подготовка на формата
+     * При редакция обхватът на ВОП се определя по данните от записаната фактура
      */
     public static function on_AfterPrepareEditForm($mvc, &$data)
     {
-        self::showFields($data->form);
+        if (!empty($data->form->rec->id)) {
+            self::showFields($data->form);
+        }
     }
 
 
     /**
-     * След подготовка на тулбара на формата
-     *
-     * При нова фактура режимът на ДДС се попълва след плъгините - тогава полетата се показват оттук
+     * При нова фактура режимът на ДДС вече е попълнен от покупката, преди въвеждане на полетата
      */
-    public static function on_AfterPrepareEditToolbar($mvc, &$res, $data)
+    public static function on_AfterPrepareNewInvoiceForm($mvc, $form)
     {
-        if (is_object($data->form ?? null) && empty($data->form->rec->id)) {
-            self::showFields($data->form);
-        }
+        self::showFields($form);
     }
 
 
@@ -230,7 +232,7 @@ class purchase_plg_Vop extends core_Plugin
         if (isset($fields['-single'])) {
             $info = null;
             if (!empty($rec->vopNumber)) {
-                $info = new core_ET('№ [#number#] / [#date#]');
+                $info = new core_ET('№ <b>[#number#]</b> / [#date#]');
                 $info->replace($row->vopNumber, 'number');
             } elseif (purchase_VopGenerator::isInScope($rec)) {
                 $info = new core_ET("<span class='red'>n/a</span><!--ET_BEGIN date--> / [#date#]<!--ET_END date-->");

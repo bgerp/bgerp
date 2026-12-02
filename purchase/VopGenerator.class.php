@@ -305,6 +305,45 @@ class purchase_VopGenerator
 
 
     /**
+     * Ограничава заявката до контираните фактури, към които трябва да се издаде протокол, но още нямат
+     *
+     * Обхватът е като в isInScope(), но в заявката - "Издаване" може да е празно при по-стари фактури
+     *
+     * @param core_Query $query
+     *
+     * @return void
+     */
+    public static function addPendingWhere(core_Query $query)
+    {
+        $query->where("#state = 'active' AND #vopNumber IS NULL AND #vatRate IN ('no', 'exempt')");
+
+        // Държавите от ЕС без нашата - Великобритания вече не е в ЕС, както в drdata_Countries::isEu()
+        $cQuery = drdata_Countries::getQuery();
+        $cQuery->in('letterCode2', array_diff(drdata_Countries::$euCountries, array('GB')));
+        $cQuery->show('id');
+        $countryIds = array();
+        while ($cRec = $cQuery->fetch()) {
+            $countryIds[$cRec->id] = $cRec->id;
+        }
+        $ownCountryId = crm_Companies::fetchOwnCompany()->countryId ?? null;
+        unset($countryIds[$ownCountryId]);
+        if (!countR($countryIds)) {
+            $query->where('1 = 0');
+
+            return;
+        }
+        $query->in('contragentCountryId', $countryIds);
+
+        // Преди началната дата протоколите са издавани извън системата; без дата на протокола се гледа датата на фактурата
+        $startDate = purchase_Setup::get('VOP_START_DATE');
+        if (!empty($startDate)) {
+            $startDate = dt::verbal2mysql($startDate, false);
+            $query->where(array("#vopDate >= '[#1#]' OR (#vopDate IS NULL AND #date >= '[#1#]')", $startDate));
+        }
+    }
+
+
+    /**
      * Следващият свободен номер на протокол
      *
      * @return int

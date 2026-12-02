@@ -261,7 +261,7 @@ abstract class deals_InvoiceMaster extends core_Master
         if ($mvc->getField('type', false)) {
             $typeEnumOptions = "enum(all=Всички,invoice=Фактура, credit_note=Кредитно известие, debit_note=Дебитно известие,accrued=Фактура с начислен аванс,deducted=Фактура с приспаднат аванс)";
             if ($mvc->getField('vopNumber', false)) {
-                $typeEnumOptions = str_replace(')', ',withVop=С издаден ВОП)', $typeEnumOptions);
+                $typeEnumOptions = str_replace(')', ',withVop=С издаден ВОП,pendingVop=Чакащи ВОП)', $typeEnumOptions);
             }
         } else {
             $typeEnumOptions = "enum(all=Всички,accrued=Проформа фактура с начислен аванс,deducted=Проформа фактура с приспаднат аванс)";
@@ -280,6 +280,8 @@ abstract class deals_InvoiceMaster extends core_Master
                         $data->query->where("#type = '{$rec->invType}'");
                     } elseif ($rec->invType == 'withVop') {
                         $data->query->where('#vopNumber IS NOT NULL');
+                    } elseif ($rec->invType == 'pendingVop') {
+                        purchase_VopGenerator::addPendingWhere($data->query);
                     } elseif(in_array($rec->invType, array('accrued', 'deducted'))){
                         $data->query->where("#dpOperation = '{$rec->invType}'");
                         if ($mvc->getField('type', false)) {
