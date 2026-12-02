@@ -168,9 +168,13 @@ class drdata_ParseAddressBg extends core_Manager
                     
                     return array($key, $name, $type, $arr[$key]);
                 }
+                if (!is_string($key) || $key === '') {
+                    continue;
+                }
+
                 $keyLen = strlen($key);
                 foreach ($arr as $k => $v) {
-                    if ($k[0] == $key[0] && abs($keyLen - strlen($k)) <= 1) {
+                    if (is_string($k) && $k !== '' && $k[0] == $key[0] && abs($keyLen - strlen($k)) <= 1) {
                         $d = levenshtein($k, $key) / $keyLen;
                         if ($d < 0.15 && $d < $bestDist) {
                             $a = substr($k, -1) == 'o' || substr($k, -1) == 'о';
@@ -385,6 +389,12 @@ class drdata_ParseAddressBg extends core_Manager
         
         $str = str_replace(array('В/у', ' И ', ' Вец ', ' Проф. ', ' Инж. ', ' Ген. ', ' Д-Р ', ' М-Р ', ' Д-Р. ', ' М-Р. ', ' Зпз ', ' Iii ', ' Ii ', ' Ндк ', ' Бпс '), array('в/у', ' и ', ' ВЕЦ ', ' проф. ', ' инж. ', ' ген. ', ' д-р ', ' м-р ', ' д-р ',' м-р ', ' Западна Промишлена Зона ', ' III ', ' II ', ' НДК ', ' Бизнес Парк София'), $str);
         
+        // Римски числа след MB_CASE_TITLE, вкл. с кирилско І: "Ііі" -> "ІІІ"
+        $str = preg_replace_callback('/(?<![\p{L}\d])[IVXІ][ivxі]+(?![\p{L}\d])/u', function ($a) {
+            
+            return mb_strtoupper($a[0]);
+        }, $str);
+        
         $str = preg_replace('/, ул. ([0-9]{2,4}) ([0-9]{1,2})/iu', ', ул. "$1" №$2', $str);
         
         $arr = explode(',', $str);
@@ -419,6 +429,12 @@ class drdata_ParseAddressBg extends core_Manager
         
         foreach ($parts as $k => &$v) {
             $v = trim($v, ' ,.-');
+            
+            // Етикет без стойност, напр. "ап." без номер
+            if (is_numeric($k) && preg_match('/^(ап|ет|вх|бл|офис|стая)$/iu', $v)) {
+                unset($parts[$k]);
+                continue;
+            }
             if (is_numeric($k)) {
                 $p = ', ' . $v;
                 unset($parts[$k]);

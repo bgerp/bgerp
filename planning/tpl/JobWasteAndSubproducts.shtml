@@ -1,0 +1,48 @@
+<!--
+    Компактни обобщения за отпадъците и субпродуктите по задание.
+    @package planning
+    @author Stefan Arsov <stefan.arsof@gmail.com> with Codex
+    @copyright 2026 Experta EOOD
+    @license GPL 3
+-->
+<!--ET_BEGIN WASTE_SECTION-->
+[#WASTE_SECTION#]
+<table class="jobByproductSummary">
+    <tr>
+        <td class="jobByproductCaption"><b>|Отпадъци|*:</b></td>
+        <!--ET_BEGIN totalWastePercent-->
+        <td class="jobWasteTotal" title="[#totalWastePercentHint#]"><b>|Общ|*:</b> <span class="jobWasteTotalValue">[#totalWastePercent#]</span></td>
+        <!--ET_END totalWastePercent-->
+        <td>
+            <table class="wasteBlockInThread">
+                [#WASTE_BLOCK_TABLE_ROW#]
+                <!--ET_BEGIN WASTE_BLOCK_ROW-->
+                [#WASTE_BLOCK_ROW#]
+                <tr class="[#wasteClass#]">
+                    <td class="leftCol">[#wasteProducedProductId#]:</td><td class="rightCol jobByproductInteger">[#quantityInteger#]</td><td class="leftCol jobByproductFraction">[#quantityFraction#]</td><td class="leftCol nowrap">[#quantityMeasure#]</td>
+                </tr>
+                <!--ET_END WASTE_BLOCK_ROW-->
+            </table>
+        </td>
+    </tr>
+</table>
+<!--ET_END WASTE_SECTION-->
+<!--ET_BEGIN SUB_PRODUCT_SECTION-->
+[#SUB_PRODUCT_SECTION#]
+<table class="jobByproductSummary">
+    <tr>
+        <td class="jobByproductCaption"><b>|Субпродукти|*:</b></td>
+        <td>
+            <table class="wasteBlockInThread">
+                [#SUB_BLOCK_TABLE_ROW#]
+                <!--ET_BEGIN SUB_PRODUCT_BLOCK_ROW-->
+                [#SUB_PRODUCT_BLOCK_ROW#]
+                <tr>
+                    <td class="leftCol">[#subProductId#]:</td><td class="rightCol jobByproductInteger">[#quantityInteger#]</td><td class="leftCol jobByproductFraction">[#quantityFraction#]</td><td class="leftCol nowrap">[#quantityMeasure#]</td>
+                </tr>
+                <!--ET_END SUB_PRODUCT_BLOCK_ROW-->
+            </table>
+        </td>
+    </tr>
+</table>
+<!--ET_END SUB_PRODUCT_SECTION-->

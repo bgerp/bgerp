@@ -668,6 +668,12 @@ class purchase_plg_Vop extends core_Plugin
             // Да се рендира като с отделно ДДС
             $invoiceRec->vatRate = 'separate';
 
+            // QR кодът на разпечатката да отваря протокола, а не фактурата (виж on_BeforeGetDocumentBody)
+            if (Request::get('Printing')) {
+                Mode::push('doclogActionData', array('vopPrint' => true) + (array) Mode::get('doclogActionData'));
+                $modeDepth++;
+            }
+
             Mode::push('preventChangeTemplateOnPrint', true);
             $modeDepth++;
             $data = $mvc->prepareDocument($invoiceRec, (object) array('rec' => $invoiceRec));
@@ -687,6 +693,28 @@ class purchase_plg_Vop extends core_Plugin
         }
 
         return $tpl;
+    }
+
+
+    /**
+     * Външният изглед по QR кода от разпечатан протокол показва протокола, а не фактурата
+     *
+     * @param core_Mvc      $mvc
+     * @param core_ET|null  $res
+     * @param int           $id
+     * @param string        $mode
+     * @param stdClass|null $options - данните на екшъна за печат (bgerp_L::getDocOptions)
+     */
+    public static function on_BeforeGetDocumentBody($mvc, &$res, $id, $mode = 'html', $options = null)
+    {
+        if (empty($options->vopPrint) || $mode != 'xhtml') {
+
+            return;
+        }
+
+        $res = self::renderVop($mvc, $mvc->fetchRec($id));
+
+        return false;
     }
 
 

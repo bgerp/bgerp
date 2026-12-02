@@ -8,7 +8,7 @@
  * @package   email
  *
  * @author    Yusein Yuseinov <yyuseinov@gmail.com>
- * @copyright 2006 - 2012 Experta OOD
+ * @copyright 2006 - 2026 Experta EOOD
  * @license   GPL 3
  *
  * @since     v 0.1
@@ -749,14 +749,16 @@ class email_Mime extends core_BaseClass
      */
     public function getHeader($name, $part = 1, $headerIndex = 0, $decode = true)
     {
+        // Писмо без разпознати части или хедъри
+        $headersArr = array();
         if (is_object($part)) {
-            $headersArr = $part->headersArr;
+            $headersArr = $part->headersArr ?? array();
         } else {
             
             //Ако искаме всички части
             if ($part == '*') {
-                foreach ($this->parts as $tPart) {
-                    foreach ($tPart->headersArr as $key => $type) {
+                foreach (($this->parts ?? array()) as $tPart) {
+                    foreach (($tPart->headersArr ?? array()) as $key => $type) {
                         foreach ($type as $id => $val) {
                             
                             //Масив с всички хедъри
@@ -767,7 +769,7 @@ class email_Mime extends core_BaseClass
             } else {
                 
                 //Ако искаме точно определена част
-                $headersArr = $this->parts[$part]->headersArr;
+                $headersArr = $this->parts[$part]->headersArr ?? array();
             }
         }
         
