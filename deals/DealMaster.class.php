@@ -950,13 +950,13 @@ abstract class deals_DealMaster extends deals_DealBase
         $fields['-subTitle'] = true;
         $row = $this->recToVerbal($rec, $fields);
 
-        $subTitle = tr('Дост:') . " {$row->amountDelivered} ({$row->amountToDeliver})";
+        $subTitle = tr('Дост:||Delivered:') . " {$row->amountDelivered} ({$row->amountToDeliver})";
         if (!empty($rec->amountPaid)) {
-            $subTitle .= ', ' . tr('Плат:') . " {$row->amountPaid} ({$row->amountToPay})";
+            $subTitle .= ', ' . tr('Плат:||Paid:') . " {$row->amountPaid} ({$row->amountToPay})";
         }
         
         if ($rec->makeInvoice != 'no' && !empty($rec->amountInvoiced)) {
-            $subTitle .= ', ' . tr('Факт:') . " {$row->amountInvoiced} ({$row->amountToInvoice})";
+            $subTitle .= ', ' . tr('Факт:||Invoiced:') . " {$row->amountInvoiced} ({$row->amountToInvoice})";
         }
         
         return $subTitle;
