@@ -109,6 +109,10 @@ verify(crm_CompanyRegistry::contactAddress($original, $mail) === crm_Persons::$b
 crm_Persons::$businessEmail = null;
 verify(crm_CompanyRegistry::same('address', 'улица Първа 3', 'ул. Първа 3'), 'Address formatting');
 verify(!crm_CompanyRegistry::same('name', 'Пример ООД', 'Пример АД'), 'Legal form change');
+verify(crm_CompanyRegistry::same('address', 'р-н Красно село, ж.к. Хиподрума, бул. Цар Борис ІІІ, № 7А, ет. 8, офис 10', 'р-н Красно Село, ж.к. Хиподрума, бул. Цар Борис Iii 7A, ет. 8, ап, офис 10'), 'Number sign, look-alike letters and an empty apartment label');
+verify(!crm_CompanyRegistry::same('address', 'бул. Цар Борис III 7А, ет. 8', 'бул. Цар Борис III 7А, ет. 9'), 'A different floor is a change');
+verify(!crm_CompanyRegistry::same('address', 'ул. Първа 3, ап. 5', 'ул. Първа 3, ап. 6'), 'A different apartment is a change');
+verify(!crm_CompanyRegistry::same('address', 'ул. Първа 3', 'ул. Първа 13'), 'A different street number is a change');
 verify(!crm_CompanyRegistry::changes($original, array('pCode' => '', 'email' => 'new@example.test')), 'Blank and sensitive fields excluded');
 
 crm_Companies::$company = clone $original;
