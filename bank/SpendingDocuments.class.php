@@ -218,6 +218,44 @@ class bank_SpendingDocuments extends bank_Document
 
 
     /**
+     * Бележка за LLM за скондото на контиран РБД - иначе "Платено" в сделката изглежда като недоплащане
+     *
+     * @param stdClass $rec
+     * @return string
+     */
+    public static function getCashDiscountLlmNote($rec)
+    {
+        if (($rec->state ?? null) != 'active' || ($rec->isReverse ?? null) == 'yes') return '';
+        if (empty($rec->earlyPaymentUntil) || empty($rec->earlyPaymentPercent)) return '';
+        if (($rec->valior ?? dt::today()) > $rec->earlyPaymentUntil) return '';
+
+        $currencyCode = currency_Currencies::getCodeById($rec->dealCurrencyId ?? $rec->currencyId ?? null);
+        $fullAmount = round($rec->amountDeal ?? $rec->amount, 2);
+        $discountAmount = round($fullAmount * $rec->earlyPaymentPercent, 2);
+        $full = number_format($fullAmount, 2, '.', '');
+        $discount = number_format($discountAmount, 2, '.', '');
+        $paid = number_format($fullAmount - $discountAmount, 2, '.', '');
+        $handle = '#' . static::getHandle($rec->id);
+
+        return doc_plg_LlmExportable::systemNote("Сконто: {$handle} settles {$full} {$currencyCode} of the supplier liability - {$paid} {$currencyCode} paid by bank and {$discount} {$currencyCode} early payment discount (сконто) posted to 729. The deal's \"Paid\" counts only the money; its payment rows, the 401 balance and the invoice distribution count the full amount. The difference is the сконто, not a debt.");
+    }
+
+
+    /**
+     * Добавя бележката за скондото към LLM експорта
+     */
+    public static function on_AfterAfterGetLlmExport($mvc, &$text, $rec, $params)
+    {
+        if (empty($text)) return;
+
+        $note = static::getCashDiscountLlmNote($rec);
+        if ($note !== '') {
+            $text .= "\n\n" . $note;
+        }
+    }
+
+
+    /**
      * Обработки по вербалното представяне на данните
      */
     protected static function on_AfterRecToVerbal($mvc, &$row, $rec, $fields = array())
