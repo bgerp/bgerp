@@ -1504,9 +1504,7 @@ class email_Outgoings extends core_Master
     {
         core_Lg::push($lg);
         
-        self::appendToBody($oRec);
-        
-        $textTpl = static::getDocumentBody($oRec->id, 'plain', (object) array('rec' => $oRec));
+        $textTpl = static::getBodyForSending($oRec, 'plain');
         $text = $textTpl->getContent();
         
         core_Lg::pop();
@@ -1552,11 +1550,7 @@ class email_Outgoings extends core_Master
     {
         core_Lg::push($lg);
         
-        self::appendToBody($rec);
-        
-        // Използваме интерфейсния метод doc_DocumentIntf::getDocumentBody() за да рендираме
-        // тялото на документа (изходящия имейл)
-        $res = static::getDocumentBody($rec->id, 'xhtml', (object) array('rec' => $rec));
+        $res = static::getBodyForSending($rec, 'xhtml');
         
         if ($res instanceof core_ET) {
             $content = $res->getContent();
@@ -1608,6 +1602,23 @@ class email_Outgoings extends core_Master
     }
     
     
+    /**
+     * Запазва изрично избрания език при подготовка на писмото за изпращане.
+     */
+    protected static function getBodyForSending($rec, $mode)
+    {
+        self::appendToBody($rec);
+        $id = (int) ($rec->id ?? 0);
+        $langMode = 'outgoingBodyLg' . $id;
+        Mode::push($langMode, core_Lg::getCurrent());
+        try {
+            return static::getDocumentBody($id, $mode, (object) array('rec' => $rec));
+        } finally {
+            Mode::pop($langMode);
+        }
+    }
+
+
     /**
      * Добавя допълнителна информация в края на имейла
      *
@@ -2687,6 +2698,30 @@ class email_Outgoings extends core_Master
     }
     
     
+    /**
+     * Авторите в цитатите се изписват на езика на писмото и при преглед в нишката.
+     */
+    public static function getVerbal_($rec, $fieldName)
+    {
+        if ($fieldName === 'body' && is_numeric($rec) && $rec > 0) {
+            $rec = static::fetch($rec);
+        }
+        $body = $rec->body ?? '';
+        if ($fieldName !== 'body' || stripos($body, '[bQuote=') === false) {
+            return parent::getVerbal_($rec, $fieldName);
+        }
+
+        $lg = Mode::get('outgoingBodyLg' . (int) ($rec->id ?? 0))
+            ?? static::getLanguage($rec->originId ?? null, $rec->threadId ?? null, $rec->folderId ?? null, $body);
+        core_Lg::push($lg);
+        try {
+            return parent::getVerbal_($rec, $fieldName);
+        } finally {
+            core_Lg::pop();
+        }
+    }
+
+
     /**
      * Подготвя иконата за единичния изглед
      */
