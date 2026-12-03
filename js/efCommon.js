@@ -7348,9 +7348,22 @@ var EF_CONFIRM_SEVERITY_ICONS = {
  */
 var EF_CONFIRM_SEVERITY_TITLES = {
     notice:  '',
-    warning: 'Внимание',
-    error:   'Внимание'
+    warning: 'warning',
+    error:   'warning'
 };
+
+
+/**
+ * Надпис на модала на езика на потребителя - от efConfirmTexts (page_Html::addJs()), иначе на български
+ */
+function efConfirmText(key) {
+    var defaults = {ok: 'Да', cancel: 'Отказ', okOnly: 'ОК', warning: 'Внимание'};
+    if (typeof efConfirmTexts !== 'undefined' && efConfirmTexts && efConfirmTexts[key]) {
+        return efConfirmTexts[key];
+    }
+
+    return defaults[key];
+}
 
 
 /**
@@ -7388,7 +7401,8 @@ function efConfirm(message, opts) {
             modal.append('<div class="ef-confirm-icon">' + icon + '</div>');
         }
 
-        var title = (opts.title !== undefined) ? opts.title : (EF_CONFIRM_SEVERITY_TITLES[severity] ?? 'Внимание');
+        var titleKey = EF_CONFIRM_SEVERITY_TITLES[severity] ?? 'warning';
+        var title = (opts.title !== undefined) ? opts.title : (titleKey ? efConfirmText(titleKey) : '');
         if (title) {
             modal.append($('<div class="ef-confirm-title"></div>').text(title));
         }
@@ -7400,10 +7414,10 @@ function efConfirm(message, opts) {
         var btnRow = $('<div class="ef-confirm-buttons"></div>');
         var cancelBtn = null;
         if (!opts.okOnly) {
-            cancelBtn = $('<button type="button" class="ef-confirm-btn ef-confirm-cancel"></button>').text(opts.cancelText || 'Отказ');
+            cancelBtn = $('<button type="button" class="ef-confirm-btn ef-confirm-cancel"></button>').text(opts.cancelText || efConfirmText('cancel'));
             btnRow.append(cancelBtn);
         }
-        var okBtn = $('<button type="button" class="ef-confirm-btn ef-confirm-ok"></button>').text(opts.okText || 'Да');
+        var okBtn = $('<button type="button" class="ef-confirm-btn ef-confirm-ok"></button>').text(opts.okText || efConfirmText('ok'));
         btnRow.append(okBtn);
         modal.append(btnRow);
 
@@ -7487,7 +7501,7 @@ function efAlert(ev, message) {
         if (ev.preventDefault) { ev.preventDefault(); }
     }
 
-    efConfirm(message, {severity: 'error', okOnly: true, okText: 'ОК'});
+    efConfirm(message, {severity: 'error', okOnly: true, okText: efConfirmText('okOnly')});
 
     return false;
 }
@@ -7512,7 +7526,7 @@ function efShowInfo(ev, message, cssClass, noIcon) {
         if (ev.preventDefault) { ev.preventDefault(); }
     }
 
-    efConfirm(message, {severity: 'notice', okOnly: true, okText: 'ОК', cssClass: cssClass, noIcon: !!noIcon});
+    efConfirm(message, {severity: 'notice', okOnly: true, okText: efConfirmText('okOnly'), cssClass: cssClass, noIcon: !!noIcon});
 
     return false;
 }

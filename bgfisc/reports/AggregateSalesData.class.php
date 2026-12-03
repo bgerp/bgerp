@@ -8,7 +8,7 @@
  * @package   bgfisc
  *
  * @author    Angel Trifonov <angel.trifonoff@gmail.com>
- * @copyright 2006 - 2019 Experta OOD
+ * @copyright 2006 - 2026 Experta EOOD
  * @license   GPL 3
  *
  * @since     v 0.1
@@ -240,7 +240,7 @@ class bgfisc_reports_AggregateSalesData extends frame2_driver_TableData
                 //Клиент код
                 $contragentClassName = cls::getClassName($posRec->contragentClass);
                 
-                $contragentCode = phpsubstr($contragentClassName, 4, 1) . $posRec->contragentObjectId;
+                $contragentCode = substr($contragentClassName, 4, 1) . $posRec->contragentObjectId;
                 
                 //Клиент име
                 $contragentName = $posRec->contragentName;
@@ -401,7 +401,7 @@ class bgfisc_reports_AggregateSalesData extends frame2_driver_TableData
                     //Клиент код
                     $contragentClassName = cls::getClassName($saleRec->contragentClassId);
                     
-                    $contragentCode = phpsubstr($contragentClassName, 4, 1) . $saleRec->contragentId;
+                    $contragentCode = substr($contragentClassName, 4, 1) . $saleRec->contragentId;
                     
                     //Клиент име
                     $contragentName = $contragentClassName::getTitleById($saleRec->contragentId);
