@@ -16706,3 +16706,8 @@ en,Повторни опити,Retries
 en,Без статус,No status
 en,Средно време,Average time
 en,Няма отчетено време,No time recorded
+en,Филтър на заявките,Request filter
+en,Опит,Attempt
+en,Първи опит,First attempt
+en,Повторен опит,Retry
+en,Ключ на кеша,Cache key
