@@ -198,6 +198,43 @@ class core_Lg extends core_Manager
     {
         Mode::pop('lg');
     }
+
+
+    /**
+     * Спира транслитерацията на имената, докато важи текущо зададеният език.
+     * Следваща смяна с push() (напр. документ на езика на клиента) пак транслитерира.
+     */
+    public static function pushOriginalNames()
+    {
+        Mode::push('lgOriginalNames', self::countPushes());
+    }
+
+
+    /**
+     * Възстановява транслитерацията отпреди pushOriginalNames()
+     */
+    public static function popOriginalNames()
+    {
+        Mode::pop('lgOriginalNames');
+    }
+
+
+    /**
+     * Колко временни смени на езика са в сила
+     *
+     * @return int
+     */
+    protected static function countPushes()
+    {
+        $count = 0;
+        foreach (Mode::$stack as $rec) {
+            if (($rec->name ?? null) == 'lg') {
+                $count++;
+            }
+        }
+
+        return $count;
+    }
     
     
     /**
@@ -592,6 +629,13 @@ class core_Lg extends core_Manager
         
         // Ако е празен стринг
         if (!trim((string) $str)) {
+            
+            return $str;
+        }
+        
+        // Поискани са оригиналните имена и езикът не е сменян оттогава
+        $originalNames = Mode::get('lgOriginalNames');
+        if (isset($originalNames) && $originalNames === self::countPushes()) {
             
             return $str;
         }

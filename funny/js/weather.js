@@ -21,25 +21,28 @@
         trigger: function () {},
         wind: function () { return {x:0,y:0,speed:0}; },
         surfaceNear: function () { return null; },
+        corniceNear: function () { return null; },
         iciclesNear: function () { return null; },
         dripNear: function () { return null; },
         heat: function () {},
         visible: function () { return false; },
         sky: function () { return null; },
+        skyBottom: function () { return 0; },
         /** Uses the forecast snapshot loaded with the page, without background requests. */
         init: function (options) {
             if (initialized || ['on', 'sound'].indexOf(options.mode) < 0 || window.self !== window.top) return;
             initialized = true;
             var scene = window.funnyScene;
             var reduced = window.matchMedia('(prefers-reduced-motion: reduce)');
-            var layer = null, canvas = null, context = null, audio = null, sun = null, moon = null, skyState = null;
-            var timer = 0, frame = 0, printing = false, appearances = 0, focused = document.hasFocus();
+            var layer = null, canvas = null, context = null, audio = null, sun = null, moon = null, clouds = null, skyState = null;
+            var timer = 0, frame = 0, printing = false, focused = document.hasFocus();
             var fadingLayer = null, fadeTimer = 0;
             var lastPointer = null;
             var gentle = options.strength === 'gentle', strength = gentle ? 0.55 : 1;
             var frequent = options.frequency === 'frequent';
-            var remaining = initialDelay();
+            var remaining = nextDelay();
             var lastFrame = 0, lastLayout = 0, width = 0, height = 0, weather = '';
+            var skyHeight = 0;
             var elapsed = 0, lastProgress = 0, maxParticles = 0;
             var particles = [], banks = [];
             var surfaces = '[id^="blockPortal_"], .listTable, .singleView, .formTable, button, input:not([type="hidden"]), select, textarea, a, span, label, summary, h1, h2, h3, h4, p, li, td, th';
@@ -54,7 +57,7 @@
             var interactive = 'a,button,input,select,textarea,label,summary,[role="button"],[role="link"],[role="textbox"],[tabindex],[onclick],[contenteditable]:not([contenteditable="false"])';
 
             /** Every new idle period starts with the same interval as a freshly loaded page. */
-            function initialDelay() {
+            function nextDelay() {
                 return frequent ? 10000 + Math.random() * 14000 : 60000 + Math.random() * 60000;
             }
 
@@ -153,7 +156,12 @@
             /** Quiet seasonal gusts and occasional runoff only while the idle weather is visible. */
             function animateDetails(time) {
                 details = details.filter(function (item) {
-                    if (time < item.until) return true;
+                    if (time < item.until && (!item.valid || item.valid())) return true;
+                    if (item.clean) item.clean();
+                    if (item.land) {
+                        var settled=item.land(); item.land=null;
+                        if (settled) { item.until=time+4400; return true; }
+                    }
                     item.node.remove(); return false;
                 });
                 // A localized, single pulse belongs to an actual storm snapshot, never ordinary rain.
@@ -163,7 +171,11 @@
                 }
                 // A clear night gets at most one small meteor per page, without flashes or sound.
                 if (!starSeen && weather.indexOf('moon') >= 0 && !/clouds|rain|snow|fog/.test(weather) && elapsed >= starAt) {
-                    if (detail('meteor', width * (0.15 + Math.random() * 0.25), height * 0.12, 2400)) starSeen = true;
+                    var meteorX=width*(.15+Math.random()*.25), meteorY=height*.12;
+                    if (detail('meteor',meteorX,meteorY,2400)) {
+                        starSeen=true;
+                        if (window.funnyEffects && typeof window.funnyEffects.meteor === 'function') window.funnyEffects.meteor(meteorX,meteorY,Math.min(width*.32,350));
+                    }
                 }
                 if (!rainbowSeen && weather.indexOf('rain') >= 0 && weather.indexOf('sun') >= 0 && elapsed >= 9000) {
                     if (detail('rainbow', width * 0.15, height * 0.18, 14000)) rainbowSeen = true;
@@ -184,6 +196,7 @@
                         var delay = season === 'leaf' ? Math.random() * 2000 : 0;
                         var piece = detail('wind-piece', x, y, duration + delay);
                         if (!piece) break;
+                        if (i === 0 && window.funnyEffects && window.funnyEffects.gust) window.funnyEffects.gust(wind);
                         piece.style.animationDelay = delay + 'ms';
                         piece.style.animationFillMode = 'both';
                         piece.style.setProperty('--travel', (wind.x * distance + (Math.random() - 0.5) * 50) + 'px');
@@ -210,7 +223,7 @@
                 }
                 if (weather.indexOf('rain') < 0) return;
                 banks.forEach(function (bank) {
-                    if (elapsed < bank.dripAt || bank.amount < 0.35) return;
+                    if (bank.bead || elapsed < bank.dripAt || bank.amount < 0.35) return;
                     bank.dripAt = elapsed + 6000 + Math.random() * 6000;
                     var drop = detail('runoff', Math.random() < 0.5 ? bank.left + 4 : bank.right - 4, bank.top, 1200);
                     if (drop) {
@@ -218,6 +231,11 @@
                         drop.style.setProperty('--fall', fall + 'px');
                         details[details.length-1].drip = {x:Number.parseFloat(drop.style.left),y:bank.top,fall:fall,born:time};
                         if (bank.amount >= 4) detail('splash', Number.parseFloat(drop.style.left), bank.top, 850);
+                        // A shallow pool under a floating leaf loses water with its visible runoff.
+                        if (time<bank.leafUntil && bank.amount<.5) {
+                            bank.amount=Math.max(0,bank.amount-.16);
+                            bank.node.style.height=bank.amount+'px';
+                        }
                     }
                 });
             }
@@ -343,15 +361,21 @@
                 particle.phase = Math.random() * Math.PI * 2;
             }
 
+            /** Keep both arcs and the cloud lanes together at the top, including on short screens. */
+            function skyBand(kind) {
+                return /sun|moon|clouds/.test(kind) ? Math.min(132, Math.round(window.innerHeight * 0.28)) : 0;
+            }
+
             /** Local decorative arcs run in opposite directions: sun 06:00-18:00, moon 18:00-06:00. */
             function positionSky() {
                 var node = sun || moon;
                 if (!node) { skyState = null; return; }
                 var now = new Date(), hour = now.getHours() + now.getMinutes() / 60 + now.getSeconds() / 3600;
                 var progress = Math.max(0, Math.min(1, moon ? (hour < 12 ? hour + 6 : hour - 18) / 12 : (hour - 6) / 12));
-                var size = moon ? 52 : 90, x = moon ? 0.1 + 0.8 * progress : 0.9 - 0.8 * progress;
+                var size = Math.min(moon ? 52 : 90, Math.round(skyHeight * 0.74)), x = moon ? 0.1 + 0.8 * progress : 0.9 - 0.8 * progress;
+                node.style.width = node.style.height = size + 'px';
                 node.style.left = (Math.max(0, width - size) * x).toFixed(2) + 'px';
-                node.style.top = (Math.max(0, height - size) * (0.08 + 0.3 * (1 - Math.sin(progress * Math.PI)))).toFixed(2) + 'px';
+                node.style.top = ((skyHeight - size) * (0.06 + 0.80 * (1 - Math.sin(progress * Math.PI)))).toFixed(2) + 'px';
                 skyState = {kind:moon ? 'moon' : 'sun',x:Number.parseFloat(node.style.left) + size / 2,y:Number.parseFloat(node.style.top) + size / 2};
                 if (moon) {
                     // Mean phase from NASA's 2000-01-06 18:14 UTC new moon; decorative, not an ephemeris.
@@ -407,7 +431,7 @@
                                 // Full upper edges let new drops reach the next visible element below.
                                 if (bank.amount >= limit) continue;
                                 // Short travel to upper blocks must not fill their deposits in a few seconds.
-                                bank.amount = Math.min(limit, limit * (elapsed - bank.born) / (snowy ? 120000 : 90000), bank.amount + deposit);
+                                bank.amount = Math.max(bank.amount, Math.min(limit, limit * (elapsed - bank.born) / (snowy ? 120000 : 90000), bank.amount + deposit));
                                 bank.node.style.height = bank.amount + 'px'; resetParticle(p); break;
                             }
                         }
@@ -434,15 +458,15 @@
                 finishFade();
                 window.clearTimeout(timer); timer = 0;
                 if (scene) scene.reveal();
-                appearances++;
-                var max = frequent ? 60000 : Math.min(1200000, 120000 * Math.pow(2, Math.min(appearances, 4)));
-                remaining = max / 2 + Math.random() * max / 2;
+                remaining = nextDelay();
                 elapsed = 0; gustAt = 6000; lastTrace = -Infinity; rainbowSeen = false; rippleAt = 0;
                 windPicked = false; fallen = 0; fallAt = 14000;
                 starAt = 18000 + Math.random() * 22000;
                 lightningAt = /^thunder/.test(options.icon) ? 8000 + Math.random() * 6000 : 0;
                 width = window.innerWidth; height = window.innerHeight;
+                skyHeight = skyBand(weather);
                 layer = element('layer', document.body);
+                layer.style.setProperty('--funny-sky-height', skyHeight + 'px');
                 layer.setAttribute('aria-hidden', 'true'); layer.setAttribute('data-weather', weather);
                 layer.style.opacity = '0';
                 document.body.style.setProperty('--funny-weather-exposure', '0');
@@ -456,6 +480,7 @@
                     if (kind === 'sun') sun = node;
                     if (kind === 'moon') moon = node;
                     if (kind !== 'clouds') return;
+                    clouds = node;
                     // Both ends lie beyond the viewport, including the puff shadows, so loops cannot jump visibly.
                     // Keep clouds in the top strip, with only a small vertical component of the wind.
                     var distance = width + 1040, dx = (wind.x >= 0 ? 1 : -1) * distance, dy = wind.y * 30;
@@ -504,11 +529,11 @@
                     if (layer) { layer.remove(); layer = null; }
                     finishFade();
                 }
-                particles = []; banks = []; canvas = context = sun = moon = null;
+                particles = []; banks = []; canvas = context = sun = moon = clouds = null;
                 details = [];
             }
 
-            /** Disabled characters leave weather its own timer with the same growing intervals. */
+            /** Disabled characters leave weather its own timer with the same idle range on every appearance. */
             function schedule() {
                 if (!options.standalone || layer || timer || !active() || !forecast()) return;
                 timer = window.setTimeout(function () {
@@ -527,8 +552,7 @@
                     // Browsers may emit a move at the same coordinates before a click.
                     if (unchanged) return;
                 }
-                appearances = 0;
-                remaining = initialDelay();
+                remaining = nextDelay();
                 if (layer) {
                     if (event.type === 'pointerdown' && (!event.target || !event.target.closest(interactive))) return;
                     stop(true);
@@ -547,6 +571,11 @@
             /** Share the position and phase already used to draw the visible sky. */
             window.funnyWeather.visible = function () { return !!layer && active() && forecast() === weather; };
             window.funnyWeather.sky = function () { return window.funnyWeather.visible() ? skyState : null; };
+            /** A group chooses its portal just before starting the sky. Input releases the band after its fade. */
+            window.funnyWeather.skyBottom = function (upcoming) {
+                if (layer || fadingLayer) return skyHeight;
+                return upcoming && active() ? skyBand(forecast()) : 0;
+            };
             /** Local heat melts only our accumulated snow/water, using cached edges without layout reads. */
             window.funnyWeather.heat = function (x, y, radius, power) {
                 if (!layer || !active() || !/rain|snow/.test(weather)) return;
@@ -585,33 +614,52 @@
             };
             /** Actors use accumulated, visible deposits; collecting never changes the underlying element. */
             window.funnyWeather.surfaceNear = function (x, y, kind, radius) {
-                if (!layer || !active() || ['snow','frost','ice','water'].indexOf(kind) < 0) return null;
+                if (!layer || !active() || ['snow','frost','ice','water','dry'].indexOf(kind) < 0) return null;
                 if ((kind === 'frost' || kind === 'ice') && !(typeof options.temperature === 'number' && options.temperature < 0 && elapsed >= 6000)) return null;
-                if (kind === 'snow' && weather.indexOf('snow') < 0) return null;
+                if ((kind === 'snow' || kind === 'dry') && weather.indexOf('snow') < 0) return null;
                 if (kind === 'water' && (weather.indexOf('rain') < 0 || weather.indexOf('snow') >= 0 || options.temperature < 0)) return null;
                 var best = null, nearest = radius;
+                function matchesDeposit(bank) {
+                    return kind === 'frost' || (kind === 'dry' ? bank.amount < 0.25 : bank.amount >= 0.25);
+                }
                 banks.forEach(function (bank) {
-                    if (kind !== 'frost' && bank.amount < 0.25) return;
+                    if (!matchesDeposit(bank)) return;
                     var px = Math.max(bank.left + 4, Math.min(bank.right - 4, x)), distance = Math.hypot(px - x, bank.top - y);
                     if (distance < nearest) { nearest = distance; best = {bank:bank,x:px,y:bank.top}; }
                 });
                 if (!best) return null;
                 var bank = best.bank, left = bank.left, right = bank.right, top = bank.top, consumed = false, cracked = false;
-                function valid() {
-                    return !!layer && active() && banks.indexOf(bank) >= 0 && bank.target.isConnected &&
-                        bank.left === left && bank.right === right && bank.top === top && (kind === 'frost' || bank.amount >= 0.25);
+                function sameEdge() {
+                    return !!layer && active() && banks.indexOf(bank)>=0 && bank.target.isConnected &&
+                        bank.left===left && bank.right===right && bank.top===top;
                 }
-                return {x:best.x,y:best.y,left:bank.left,right:bank.right,valid:valid,step:function (x) {
+                function valid() { return sameEdge() && matchesDeposit(bank); }
+                return {x:best.x,y:best.y,left:bank.left,right:bank.right,valid:valid,
+                    floatLeaf:function () { if (kind==='water' && valid()) bank.leafUntil=performance.now()+2300; },
+                    drained:function () { return kind==='water' && sameEdge() && bank.amount<.25; },step:function (x) {
                     if (kind !== 'snow' || !valid() || x < bank.left || x > bank.right) return false;
                     detail('footprints', x, bank.top - bank.amount / 2, 3200); return true;
+                },thaw:function () {
+                    if (kind!=='frost' || !valid() || bank.thaw) return false;
+                    var patch=detail('breath-window',best.x,top,4100);
+                    if (!patch) return false;
+                    bank.thaw=patch;
+                    bank.node.style.setProperty('--thaw-x',(best.x-left)+'px');
+                    bank.node.classList.add('funny-thawed-edge');
+                    details[details.length-1].clean=function () {
+                        bank.thaw=null;bank.node.classList.remove('funny-thawed-edge');bank.node.style.removeProperty('--thaw-x');
+                    };
+                    details[details.length-1].valid=valid;
+                    return true;
                 },drink:function () {
                     if (kind !== 'water' || consumed || !valid()) return false;
                     consumed = true; bank.amount = Math.max(0,bank.amount-0.3); bank.node.style.height = bank.amount+'px';
                     detail('ripple',best.x,bank.top,1000); return true;
-                },crack:function () {
+                },crack:function (maker,turn) {
                     if (kind !== 'ice' || cracked || !valid()) return false;
                     var node = detail('ice-crack',best.x,bank.top,2600);
                     if (!node) return false;
+                    if (maker==='polarbear') details[details.length-1].bearCrack={x:best.x,y:bank.top,valid:valid,turn:turn};
                     cracked = true; return true;
                 },collect:function () {
                     if (kind !== 'snow' || !valid()) return false;
@@ -619,6 +667,113 @@
                     return true;
                 }};
             };
+            /** Reserve a hoof-sized patch above the next overlapping edge, then move its snow on impact. */
+            window.funnyWeather.corniceNear = function (x,y,radius) {
+                var surface=window.funnyWeather.surfaceNear(x,y,'snow',radius);
+                if (!surface || !window.funnyWeather.visible()) return null;
+                var at=surface.x, source=banks.find(function (bank) {
+                    return bank.top===surface.y && bank.left===surface.left && bank.right===surface.right;
+                });
+                if (!source || source.amount<1) return null;
+                var below=banks.find(function (bank) { return bank.top>source.top+12 && at>=bank.left+5 && at<=bank.right-5; });
+                if (!below || below.amount>=12) return null;
+                var floor=below.top, left=below.left, right=below.right, used=false;
+                function landingValid() {
+                    if (banks.indexOf(below)<0 || !below.target.isConnected || below.top!==floor || below.left!==left || below.right!==right) return false;
+                    var rect=below.target.getBoundingClientRect();
+                    return rect.top===floor && Math.max(0,rect.left)===left && Math.min(width,rect.right)===right;
+                }
+                function valid() { return !used && surface.valid() && source.amount>=1 && landingValid() && below.amount<12; }
+                return {x:at,y:source.top,valid:valid,breakOff:function () {
+                    if (!valid()) return false;
+                    var duration=Math.min(850,220+1.6*(floor-source.top));
+                    var clump=detail('cornice-fall',at,source.top,duration);
+                    if (!clump) return false;
+                    used=true;
+                    var area=Math.min(source.amount*Math.min(20,source.right-source.left),(12-below.amount)*(right-left));
+                    source.amount-=area/(source.right-source.left);
+                    source.amount=Math.max(0,source.amount);
+                    source.node.style.height=source.amount+'px';
+                    clump.style.setProperty('--fall',(floor-source.top)+'px');
+                    clump.style.animationDuration=duration+'ms';
+                    details[details.length-1].land=function () {
+                        if (!landingValid()) return;
+                        below.amount=Math.min(12,below.amount+area/(right-left));
+                        below.node.style.height=below.amount+'px';
+                        // Keep the settled mound in the same bounded detail slot.
+                        clump.className='funny-weather-cornice-pile';
+                        clump.style.top=floor+'px'; clump.style.animationDuration=''; return true;
+                    };
+                    detail('hoof-notch',at,source.top,4200);
+                    return true;
+                }};
+            };
+            /** Return a bear-made fracture only while its weather decoration and edge still exist. */
+            window.funnyWeather.crackAhead=function (x,y,dx,dy) {
+                if (!window.funnyWeather.visible()) return null;
+                var item=details.find(function (d) {
+                    var c=d.bearCrack;
+                    if (!c || d.until-performance.now()<700 || !c.valid()) return false;
+                    var ahead=(c.x-x)*dx+(c.y-y)*dy, lateral=Math.abs((c.x-x)*dy-(c.y-y)*dx);
+                    return ahead>5 && ahead<90 && lateral<28;
+                });
+                return item && item.bearCrack;
+            };
+
+            /** Transfer a large canvas flake to a real strand just as it crosses the middle of the web. */
+            window.funnyWeather.catchWebFlake=function (c) {
+                if (!window.funnyWeather.visible() || !canvas || weather.indexOf('snow')<0) return null;
+                var dx=c.toX-c.x,dy=c.toY-c.y;
+                if (Math.abs(dx)<12) return null;
+                for (var i=0;i<particles.length;i++) {
+                    var p=particles[i], t=(p.x-c.x)/dx;
+                    if (!p.snow || p.size<2.5 || t<.24 || t>.76) continue;
+                    var y=c.y+t*dy+5;
+                    if (p.y>y || p.y<y-8) continue;
+                    var hit={x:p.x,y:y,t:t}; resetParticle(p);return hit;
+                }
+                return null;
+            };
+
+            /** Sample the two rendered cloud puffs only while a vampire is watching the sun. */
+            window.funnyWeather.sunCovered=function () {
+                if (!window.funnyWeather.visible() || !clouds || !sun || !skyState || options.icon!=='partly-cloudy-day') return null;
+                return ['::before','::after'].some(function (lane) {
+                    var s=window.getComputedStyle(clouds,lane);
+                    if (!window.DOMMatrixReadOnly || !s.transform || s.transform==='none') return false;
+                    var m=new window.DOMMatrixReadOnly(s.transform), w=parseFloat(s.width), h=parseFloat(s.height);
+                    var x=parseFloat(s.left)+(parseFloat(s.marginLeft)||0)+w/2+m.e;
+                    var y=parseFloat(s.top)+(parseFloat(s.marginTop)||0)+h/2+m.f;
+                    return Math.hypot((skyState.x-x)/(w*m.a/2+17),(skyState.y-y)/(h*m.d/2+17))<1;
+                });
+            };
+
+            /** Lend the next runoff bead from a wet edge before it falls, within the weather detail budget. */
+            window.funnyWeather.hangingDropNear=function (x,y,radius) {
+                if (!window.funnyWeather.visible() || weather.indexOf('rain')<0) return null;
+                var nearest=radius,bank=null,px=0;
+                banks.forEach(function (b) {
+                    if (b.amount<.35 || b.bead || b.dripAt-elapsed>2600 || b.right-b.left<30) return;
+                    var edge=x<(b.left+b.right)/2?b.left+4:b.right-4, gap=Math.hypot(edge-x,b.top-y);
+                    if (gap<nearest) {nearest=gap;px=edge;bank=b;}
+                });
+                if (!bank) return null;
+                var node=detail('collar-bead',px,bank.top,3600);
+                if (!node) return null;
+                var top=bank.top,left=bank.left,right=bank.right, item=details[details.length-1];
+                bank.bead=node;
+                function release() {
+                    if (bank.bead!==node) return;
+                    bank.bead=null;node.remove();var index=details.indexOf(item);if (index>=0) details.splice(index,1);
+                }
+                item.clean=function () { if (bank.bead===node) bank.bead=null; };
+                return {x:px,y:top,left:left,right:right,release:release,valid:function () {
+                    return window.funnyWeather.visible() && bank.bead===node && bank.target.isConnected && banks.indexOf(bank)>=0 &&
+                        bank.left===left && bank.right===right && bank.top===top && details.indexOf(item)>=0;
+                },move:function (xx,yy) {node.style.left=xx+'px';node.style.top=yy+'px';},
+                spill:function () {bank.dripAt=elapsed+8000;release();}};
+            };
+
             /** A cat can borrow one actual falling drop without renewing its original deadline. */
             window.funnyWeather.dripNear = function (x, y, radius) {
                 if (!layer || !active() || weather.indexOf('rain') < 0) return null;
@@ -628,7 +783,7 @@
                 if (!item) return null;
                 var borrowed = false;
                 function valid() { return !!layer && active() && details.indexOf(item)>=0 && performance.now()<item.until; }
-                return {valid:valid,reserve:function () { if (item.borrowed || !valid()) return false; item.borrowed=borrowed=true; return true; },
+                return {bottom:item.drip.y+item.drip.fall,valid:valid,reserve:function () { if (item.borrowed || !valid()) return false; item.borrowed=borrowed=true; return true; },
                     position:function () { return {x:item.drip.x,y:item.drip.y+item.drip.fall*Math.pow(Math.min(1,(performance.now()-item.drip.born)/1200),2)}; },
                     catch:function () { if (!borrowed || !valid()) return false; item.node.remove(); details.splice(details.indexOf(item),1); return true; },
                     release:function () { item.borrowed=borrowed=false; }};
@@ -680,6 +835,8 @@
                 },move:function (x, y) {
                     if (!borrowed || !valid()) return false;
                     item.node.style.left = (x - 24) + 'px'; item.node.style.top = (y - 8) + 'px'; return true;
+                },flatten:function () {
+                    if (borrowed && valid()) item.node.classList.add('funny-weather-grounded-leaf');
                 },release:function () {
                     if (!borrowed) return;
                     borrowed = item.borrowed = false; item.kicked = true; item.node.remove();

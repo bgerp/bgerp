@@ -72,7 +72,7 @@ class crm_Setup extends core_ProtoSetup
     /**
      * Версия на пакета
      */
-    public $version = '0.1';
+    public $version = '0.2';
     
     
     /**
@@ -124,6 +124,7 @@ class crm_Setup extends core_ProtoSetup
      * Настройки за Cron
      */
     public $cronSettings = array(
+        array('systemId' => 'checkCustomerRegistry', 'description' => 'Проверка на фирмени данни на активни клиенти', 'controller' => 'crm_CompanyUpdates', 'action' => 'CheckCustomers', 'period' => 15, 'offset' => 4, 'timeLimit' => 100),
         array(
             'systemId' => 'Gather_contragent_info',
             'description' => 'Събиране на информация за контрагентите',
@@ -151,6 +152,7 @@ class crm_Setup extends core_ProtoSetup
         'crm_Groups',
         'crm_Persons',
         'crm_Companies',
+        'crm_CompanyUpdates',
         'crm_ext_IdCards',
         'crm_Personalization',
         'crm_ext_CourtReg',
@@ -249,6 +251,21 @@ class crm_Setup extends core_ProtoSetup
 
         core_Interfaces::add('crm_interface_CardSourceIntf');
 
+        return $html;
+    }
+
+
+    /** Register the optional adapter after AI tables exist and before seeding its skills. */
+    public function loadSetupData($itr = '')
+    {
+        $html = parent::loadSetupData($itr);
+        if (core_Packs::isInstalled('ai') && cls::load('ai_Tools', true) && method_exists('ai_Tools', 'registerToolbox')
+            && method_exists('ai_Setup', 'seedPackSkills') && cls::load('ai_toolbox_QuickDocs', true)
+            && method_exists('ai_ScheduledTasks', 'authorizeTool') && method_exists('ai_utility_Helper', 'normalizeText')) {
+            $html .= core_Classes::add('crm_CompanyUpdateTools');
+            $html .= ai_Tools::registerToolbox('crm_CompanyUpdateTools');
+            $html .= ai_Setup::seedPackSkills('crm');
+        }
         return $html;
     }
 

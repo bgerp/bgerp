@@ -2628,10 +2628,10 @@ class fileman_Files extends core_Master
 
         // Рендираме табовете
         fileman_Indexes::prepare($data, $fileHnd);
+        Mode::set('printing');
         $fileInfo = fileman_Indexes::render($data);
 
         Mode::set('wrapper', 'page_Print');
-        Mode::set('printing');
 
         if (stripos($fileInfo, '<iframe') !== false) {
             $fileInfo->append("function runFramePrinting(){document.getElementsByTagName('iframe')[0].contentWindow.print();};", 'SCRIPTS');

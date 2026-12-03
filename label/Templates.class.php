@@ -771,6 +771,8 @@ class label_Templates extends core_Master
                     if ($placeholder == 'BARCODE') {
                         $params = array('Showing' => 'barcodeAndStr', 'BarcodeType' => 'code128', 'Ratio' => '4', 'Width' => '160', 'Height' => '60', 'Rotation' => 'yes');
                         label_TemplateFormats::addToTemplate($tRec->id, $placeholder, 'barcode', $params);
+                    } elseif ($placeholder == 'EAN' && !empty($array['retail'])) {
+                        label_TemplateFormats::addToTemplate($tRec->id, $placeholder, 'retail', array('Scale' => 100));
                     } elseif ($placeholder == 'EAN') {
                         $params = array('Showing' => 'barcodeAndStr', 'BarcodeType' => 'ean13', 'Ratio' => '4', 'Width' => '260', 'Height' => '70', 'Rotation' => 'no');
                         label_TemplateFormats::addToTemplate($tRec->id, $placeholder, 'barcode', $params);
@@ -825,6 +827,7 @@ class label_Templates extends core_Master
         $res = '';
         $modified = $skipped = 0;
         $array = array('defaultTplPack' => array('title' => 'Етикети от опаковки', 'path' => 'label/tpl/DefaultLabelPack.shtml', 'lang' => 'bg', 'class' => 'cat_products_Packagings', 'sizes' => array('100', '72')),
+                       'defaultTplRetailPack' => array('title' => 'GS1 за каса', 'path' => 'label/tpl/RetailPack.shtml', 'lang' => 'bg', 'class' => 'cat_products_Packagings', 'sizes' => array('64.5', '33.5'), 'retail' => true),
                        'defaultTplProductionNotePack' => array('title' => 'Етикети от протоколи за производство', 'path' => 'label/tpl/DefaultLabelProductionNote.shtml', 'lang' => 'bg', 'class' => 'planning_DirectProductionNote', 'sizes' => array('100', '72')),
                        'defaultTplProductionTaskPack' => array('title' => 'Етикети от производствена операция', 'path' => 'label/tpl/DefaultLabelProductionTask.shtml', 'lang' => 'bg', 'class' => 'planning_Tasks', 'sizes' => array('100', '72')),
                        'defaultTplPackiningList' => array('title' => 'Packaging List label', 'path' => 'label/tpl/DefaultLabelPallet.shtml', 'lang' => 'en', 'class' => 'store_ShipmentOrders', 'sizes' => array('170', '105')),

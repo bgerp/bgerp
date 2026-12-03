@@ -102,11 +102,6 @@ class fileman_Indexes extends core_Manager
     
     
     /**
-     * Масив с файлови разширения, които ще се избягват при вземане на драйвер
-     */
-    protected static $ignoreExtArr = array('p7s');
-    
-    /**
      * Дали за този модел ще се прави репликация на SQL заявките
      */
     public $doReplication = false;
@@ -270,24 +265,6 @@ class fileman_Indexes extends core_Manager
         // Разширението на файла
         $ext = strtolower($ext);
         
-        
-        // Ако тово разширение трябва да се игнорира
-        $ignoreExtArr = arr::make(self::$ignoreExtArr, true);
-        if ($ignoreExtArr[$ext] ?? null) {
-            $fArr = fileman_Files::getNameAndExt($fName);
-            
-            $nExt = fileman_Files::getExt($fArr['name']);
-            
-            if ($nExt && $fArr['name']) {
-                // Вземаме уеб-драйверите за това файлово разширение
-                $res = self::getDriver($nExt, $fArr['name'], $pathArr);
-                
-                if (!empty($res[0]) && ($res[0]->className != 'fileman_webdrv_Generic')) {
-                    
-                    return $res;
-                }
-            }
-        }
         
         // Масив с инстанциите на всички драйвери, които отговарят за съответното разширение
         $res = array();

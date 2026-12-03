@@ -24,7 +24,7 @@ class core_TableView extends core_BaseClass
 
 
     /**
-     * Име на колона => поле от реда с текст за подсказката на клетката.
+     * Име на колона => поле с текст или масив „етикет => стойност“ за подсказка на цялата клетка.
      */
     public $cellHintFields = array();
     
@@ -437,13 +437,18 @@ class core_TableView extends core_BaseClass
                         $value = '&nbsp;';
                     }
                     
+                    if (isset($this->cellHintFields[$name])) {
+                        $hint = $r[$this->cellHintFields[$name]] ?? null;
+                        $hintAttr = '';
+                        if (is_array($hint) && $hint) {
+                            $hintAttr = ' data-cell-hint="rows"';
+                            $value = self::renderCellHintRows($value, $hint);
+                        } elseif (is_scalar($hint) && (string) $hint !== '') {
+                            $hintAttr = ' data-cell-hint="text" title="' . ht::escapeAttr($hint) . '"';
+                        }
+                        $rowTpl->replace($hintAttr, "TD_HINT:{$name}", false, false);
+                    }
                     $rowTpl->replace($value, $name);
-                }
-
-                foreach ($this->cellHintFields as $column => $hintField) {
-                    $hint = $r[$hintField] ?? null;
-                    $titleAttr = is_scalar($hint) && (string) $hint !== '' ? ' title="' . ht::escapeAttr($hint) . '"' : '';
-                    $rowTpl->replace($titleAttr, "TD_HINT:{$column}", false, false);
                 }
 
                 if (!empty($r['TBODY_ROW_ATTR']) && is_array($r['TBODY_ROW_ATTR'])) {
@@ -498,5 +503,21 @@ class core_TableView extends core_BaseClass
         }
 
         return $tpl;
+    }
+
+
+    /**
+     * Подравнява текстовите стойности спрямо най-дългия етикет в подсказката.
+     */
+    private static function renderCellHintRows($value, $rows)
+    {
+        $hint = new ET("<span class='cellHintRows'>[#rows#]</span>");
+        foreach ($rows as $label => $text) {
+            $hint->append('<span>' . ht::escapeAttr($label) . ':</span><span>' . ht::escapeAttr($text) . '</span>', 'rows');
+        }
+
+        $body = new ET("<span class='cellHintValue'>[#1#]</span>", $value);
+
+        return ht::createHint($body, $hint, 'noicon', true, array('isHtml' => true));
     }
 }

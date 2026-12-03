@@ -8,7 +8,7 @@
  * @package   bgerp
  *
  * @author    Ivelin Dimov <ivelin_pdimov@abv.bg>
- * @copyright 2006 - 2015 Experta OOD
+ * @copyright 2006 - 2026 Experta EOOD
  * @license   GPL 3
  *
  * @since     v 0.1
@@ -44,25 +44,64 @@ class bgerp_plg_Export extends core_Plugin
     
     
     /**
-     * Преди подготовката на записите
+     * Записите за експорт - маркираните или тези от листа, от който е натиснат бутона
+     *
+     * @param core_Mvc $mvc
+     * @return array
      */
-    public static function on_BeforePrepareListPager($mvc, &$res, $data)
+    public static function getExportRecs(core_Mvc $mvc)
     {
-        if (Request::get('export', 'int')) {
-            $nQuery = clone $data->query;
-            $mvc->invoke('AfterPrepareExportQuery', array($nQuery));
-            $recs = $nQuery->fetchAll();
-            $mvc->invoke('AfterPrepareExportRecs', array(&$recs));
-            
-            $userId = core_Users::getCurrent();
-            core_Cache::remove($mvc->className, "exportRecs{$userId}");
-            core_Cache::set($mvc->className, "exportRecs{$userId}", $recs, 20);
+        $cu = core_Users::getCurrent();
+        $recs = core_Cache::get($mvc->className, "exportRecs{$cu}");
+        if (is_array($recs)) {
 
-            $retUrl = getCurrentUrl();
-            unset($retUrl['export']);
-
-            redirect(array($mvc, 'export', 'ret_url' => $retUrl));
+            return $recs;
         }
+
+        $listUrl = core_Cache::get($mvc->className, "exportList{$cu}");
+        if (!is_array($listUrl)) {
+
+            return array();
+        }
+
+        // Заявката на листа се сглобява наново с неговите параметри, без обобщението и страницирането
+        $backupVars = Request::$vars;
+        Request::$vars = array('exportList' => $listUrl);
+        try {
+            $mvc->requireRightFor('list');
+            $data = new stdClass();
+            $data->action = 'list';
+            $data->ListId = Request::get('id', 'int');
+            $data->query = $mvc->getQuery();
+            $data->query->onReplica = !empty($mvc->listOnReplica);
+            $mvc->prepareListFields($data);
+            $mvc->prepareListFilter($data);
+            $query = clone $data->query;
+        } finally {
+            Request::$vars = $backupVars;
+        }
+
+        // Blob и функционалните полета се зареждат само ако са за експорт - иначе при много записи паметта свършва.
+        // Функционално поле без зависимости би заредило отново всички полета.
+        // Ако обработката на записите има нужда от такова поле, то се добавя с show() в AfterPrepareExportQuery.
+        if (!countR($query->show)) {
+            $exportable = arr::make($mvc->exportableCsvFields ?? null, true);
+            $show = array();
+            foreach ($query->selectFields('!#dbAutoselectExcluded') as $name => $field) {
+                $isHeavy = (($field->type ?? null) instanceof type_Blob) || (($field->kind ?? null) == 'FNC');
+                if ($isHeavy && !isset($exportable[$name])) {
+                    continue;
+                }
+                $show[] = $name;
+            }
+            $query->show(implode(',', $show));
+        }
+
+        $mvc->invoke('AfterPrepareExportQuery', array($query));
+        $recs = $query->fetchAll();
+        $mvc->invoke('AfterPrepareExportRecs', array(&$recs));
+
+        return $recs;
     }
     
     
@@ -94,6 +133,21 @@ class bgerp_plg_Export extends core_Plugin
      */
     public static function on_BeforeAction(core_Mvc $mvc, &$tpl, $action)
     {
+        // Бутонът в листа само запомня параметрите му - записите се извличат, когато драйверът ги поиска
+        if (in_array(strtolower($action ?? ''), array('list', 'default')) && Request::get('export', 'int')) {
+            $mvc->requireRightFor('list');
+            $mvc->requireRightFor('export');
+
+            $listUrl = getCurrentUrl();
+            $cu = core_Users::getCurrent();
+            core_Cache::remove($mvc->className, "exportRecs{$cu}");
+            core_Cache::remove($mvc->className, "exportList{$cu}");
+            core_Cache::set($mvc->className, "exportList{$cu}", $listUrl, 20);
+
+            unset($listUrl['export']);
+            redirect(array($mvc, 'export', 'ret_url' => $listUrl));
+        }
+
         if ($action == 'export') {
             if ($selected = Request::get('Selected')) {
                 $selectedArr = type_Set::toArray($selected);

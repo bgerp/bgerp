@@ -17,21 +17,22 @@
             if (scene) scene.init(options.labels);
             var recentCharacters = [], recentTricks = [], voices = [], sceneTurns = [];
             var reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
-            var trailKinds = {ghost:'mist',ghostgirl:'mist',ghostplay:'mist',casper:'mist',zombie:'dust',sleigh:'runners',elf:'boots',snowmaiden:'magic',deer:'hooves',pumpkin:'seeds',bat:'echo',spiderweb:'web',cat:'paws',blackcat:'paws',wolf:'paws',imp:'paws',witch:'magic',snowman:'snow',martenitsa:'thread',stork:'feather',bunny:'paws',chick:'bird',butterfly:'pollen',firefly:'glow',polarbear:'paws',penguin:'slide',mouse:'paws',squirrel:'paws',snail:'slime'};
+            var trailKinds = {ghost:'mist',ghostgirl:'mist',ghostplay:'mist',casper:'mist',zombie:'dust',sleigh:'runners',elf:'boots',snowmaiden:'magic',deer:'hooves',pumpkin:'seeds',bat:'echo',spiderweb:'web',cat:'paws',blackcat:'paws',wolf:'paws',imp:'paws',witch:'magic',snowman:'snow',martenitsa:'thread',stork:'feather',bunny:'paws',chick:'bird',butterfly:'pollen',firefly:'glow',polarbear:'paws',penguin:'slide',mouse:'paws',squirrel:'paws',snail:'slime',robin:'bird',hedgehog:'paws'};
             var pursuitPartners = {polarbear:['penguin'],cat:['mouse','fly','spiders','butterfly'],blackcat:['mouse','fly','spiders','butterfly'],bunny:['butterfly'],imp:['butterfly','firefly'],stork:['mosquito'],ghost:['ghostgirl'],casper:['ghostgirl']};
-            var faceAnchors = {ghost:[60,44,1.1],ghostgirl:[60,45,1],ghostplay:[60,32,.85],casper:[63,31,.9],zombie:[61,34,1],sleigh:[33,29,.55],elf:[60,33,.8],snowmaiden:[60,29,.7],deer:[92,27,.5],pumpkin:[60,48,1.2],vampire:[60,31,.8],bat:[60,45,.6],spiderweb:[61,59,.45],spiders:[60,50,.5],cat:[50,41,.7],blackcat:[60,37,.75],witch:[62,39,.55],muncher:[60,34,.75],wolf:[60,30,.85],imp:[60,35,.9],snowman:[60,34,.7],martenitsa:[39,35,.5],stork:[85,19,.45],bunny:[60,47,.85],chick:[60,49,.8],butterfly:[60,34,.35],firefly:[60,32,.4],polarbear:[72,31,.85],penguin:[60,30,.6],mouse:[73,45,.5],snail:[92,23,.9],squirrel:[77,35,.55]};
+            var faceAnchors = {ghost:[60,44,1.1],ghostgirl:[60,45,1],ghostplay:[60,32,.85],casper:[63,31,.9],zombie:[61,34,1],sleigh:[33,29,.55],elf:[60,33,.8],snowmaiden:[60,29,.7],deer:[92,27,.5],pumpkin:[60,48,1.2],vampire:[60,31,.8],bat:[60,45,.6],spiderweb:[61,59,.45],spiders:[60,50,.5],cat:[50,41,.7],blackcat:[60,37,.75],witch:[62,39,.55],muncher:[60,34,.75],wolf:[60,30,.85],imp:[60,35,.9],snowman:[60,34,.7],martenitsa:[39,35,.5],stork:[85,19,.45],bunny:[60,47,.85],chick:[60,49,.8],butterfly:[60,34,.35],firefly:[60,32,.4],polarbear:[72,31,.85],penguin:[60,30,.6],mouse:[73,45,.5],snail:[92,23,.9],squirrel:[77,35,.55],robin:[79,38,.58],frog:[64,40,.64]};
             var ghostKinds = ['ghost', 'ghostgirl', 'ghostplay', 'casper'];
             var seasonalPool = [], christmasCharacters = ['sleigh', 'elf', 'snowmaiden', 'deer', 'snowman'];
             var coarsePointer = window.matchMedia('(hover: none) and (pointer: coarse)');
             var pointer = {x: window.innerWidth / 2, y: window.innerHeight / 2};
             var visitors = [], portals = [], marks = [], surfaceEffects = [], departures = [], frame = 0, timer = 0;
             var bursts = [], restorations = [], peeker = null, peeked = false, weather = '', weatherAt = -Infinity, wind = {x:0,y:0,speed:0};
+            var skyBottom = 0;
             var stats = null, caughtLabel = null, escapedLabel = null, bestLabel = null, caughtCount = 0, escapedCount = 0, bestCount = 0;
             var gentle = options.strength === 'gentle';
-            var IMP_LIMIT = 50;
+            var IMP_LIMIT = 50, MAX_VISITOR_AGE = 180000;
             var labels = options.labels || {caught: 'Уцелени', escaped: 'Избягали'};
             var frequent = options.frequency === 'frequent';
-            var appearances = 0, lastAppearance = -Infinity, lastActivityPointer = null, lastKnock = -Infinity, lastHowl = -Infinity;
+            var appearedSinceActivity = false, lastAppearance = -Infinity, lastActivityPointer = null, lastKnock = -Infinity, lastHowl = -Infinity;
             var remaining = nextDelay();
             var audio = null, printing = false, focused = document.hasFocus();
             var touchStart = null, lastTap = null, lastTouch = -Infinity, lastFrame = 0;
@@ -46,10 +47,10 @@
             function clamp(value, min, max) { return Math.max(min, Math.min(max, value)); }
 
             /** Nearby actors take turns; distant groups may play independently without a global queue. */
-            function sceneAvailable(v, now) {
+            function sceneAvailable(v, now, shared) {
                 sceneTurns = sceneTurns.filter(function (turn) { return now < turn.until + 2500; });
                 return !sceneTurns.some(function (turn) {
-                    return turn.actors.some(function (actor) { return actor === v || Math.hypot(actor.x - v.x, actor.y - v.y) < 240; });
+                    return turn!==shared && turn.actors.some(function (actor) { return actor === v || Math.hypot(actor.x - v.x, actor.y - v.y) < 240; });
                 });
             }
 
@@ -127,8 +128,10 @@
                     }
                     var fresh = forecast.expires > now.getTime() && typeof forecast.temperature === 'number';
                     var warm = fresh && forecast.temperature > 10;
+                    if (fresh && forecast.temperature>12 && frogPool()) pool.push('frog');
+                    if (fresh && forecast.temperature <= 8) pool.push('robin');
                     if (fresh && forecast.temperature > 0 && /^(rain|showers|thunder)/.test(forecast.icon || '')) pool.push('snail');
-                    if (month >= 9 && month <= 11 && pool.indexOf('squirrel') < 0) pool.push('squirrel');
+                    if (month >= 9 && month <= 11 && pool.indexOf('squirrel') < 0) pool.push('squirrel', 'hedgehog');
                     if (fresh && forecast.temperature < 0) { pool.push('polarbear', 'penguin'); seasonalPool.push('polarbear', 'penguin'); }
                     // Gate rare out-of-season visitors before sampling, regardless of group size.
                     if (fresh && forecast.temperature > 9 && ['clear-day', 'partly-cloudy-day'].indexOf(forecast.icon) !== -1 &&
@@ -144,7 +147,7 @@
                     return pool.filter(function (name) { return seasonalPool.indexOf(name) >= 0 || Math.random() < (name === 'imp' || name === 'muncher' ? 0.04 : 0.15); });
                 }
                 return (options.characters || []).filter(function (name, index, pool) {
-                    return ['ghost', 'ghostgirl', 'ghostplay', 'casper', 'zombie', 'sleigh', 'elf', 'snowmaiden', 'deer', 'pumpkin', 'vampire', 'bat', 'spiderweb', 'spiders', 'cat', 'blackcat', 'witch', 'muncher', 'wolf', 'imp', 'snowman', 'martenitsa', 'stork', 'bunny', 'chick', 'butterfly', 'firefly', 'fly', 'mosquito', 'polarbear', 'penguin', 'mouse', 'snail', 'squirrel'].indexOf(name) !== -1 && pool.indexOf(name) === index;
+                    return ['ghost', 'ghostgirl', 'ghostplay', 'casper', 'zombie', 'sleigh', 'elf', 'snowmaiden', 'deer', 'pumpkin', 'vampire', 'bat', 'spiderweb', 'spiders', 'cat', 'blackcat', 'witch', 'muncher', 'wolf', 'imp', 'snowman', 'martenitsa', 'stork', 'bunny', 'chick', 'butterfly', 'firefly', 'fly', 'mosquito', 'polarbear', 'penguin', 'mouse', 'snail', 'squirrel', 'robin', 'frog', 'hedgehog'].indexOf(name) !== -1 && pool.indexOf(name) === index;
                 });
             }
 
@@ -164,7 +167,7 @@
                 if (month === 3) return ['martenitsa', 'stork'];
                 if (month <= 5) return ['stork', 'butterfly', 'chick'];
                 if (month <= 8) return ['butterfly', 'firefly'];
-                return ['ghost', 'ghostgirl', 'ghostplay', 'casper', 'cat', 'squirrel'];
+                return ['ghost', 'ghostgirl', 'ghostplay', 'casper', 'cat', 'squirrel', 'hedgehog'];
             }
 
             /** Seasonal actors lead the group; manual choices stay uniform and groups remain unique. */
@@ -174,6 +177,7 @@
                     if (options.mode !== 'auto') return 1;
                     var weight = seasonalPool.indexOf(name) >= 0 ? 6 : 1;
                     if (weight === 1 && (name === 'imp' || name === 'muncher')) weight *= 0.25;
+                    if (name === 'frog') weight *= 0.15;
                     if (name === 'fly') weight *= hour >= 8 && hour < 18 ? 3 : 0.5;
                     if (name === 'mosquito') weight *= hour >= 18 && hour < 23 ? 3 : 1;
                     return weight * (recentCharacters.indexOf(name) >= 0 ? 0.3 : 1);
@@ -185,11 +189,9 @@
                 return chosen;
             }
 
+            /** Every group draws a fresh idle delay from the selected frequency. */
             function nextDelay() {
-                if (!appearances) return frequent ? random(10000, 24000) : random(60000, 120000);
-                if (frequent) return random(30000, 60000);
-                var max = Math.min(1200000, 120000 * Math.pow(2, Math.min(appearances, 4)));
-                return random(max / 2, max);
+                return frequent ? random(10000, 24000) : random(60000, 120000);
             }
 
             /** Counts focused idle time and keeps automatic appearances out of manual groups. */
@@ -198,7 +200,7 @@
                 timer = window.setTimeout(function () {
                     timer = 0;
                     remaining = 1000;
-                    if (appearances && performance.now() > 90000 && !peeked && Math.random() < 0.25 && showPeek()) return;
+                    if (appearedSinceActivity && performance.now() > 90000 && !peeked && Math.random() < 0.25 && showPeek()) return;
                     if (!summon('random')) schedule();
                 }, remaining);
             }
@@ -212,7 +214,7 @@
                     if (unchanged) return;
                 }
                 coolPointerHeat();
-                appearances = 0;
+                appearedSinceActivity = false;
                 remaining = nextDelay();
                 window.clearTimeout(timer); timer = 0;
                 schedule();
@@ -463,17 +465,23 @@
                     fly: {notes: [185], duration: 0.55, spacing: 0, pitch: 1.15, wave: 'sawtooth', vibrato: true, low: true, volume: 0.3},
                     mosquito: {notes: [620], duration: 0.65, spacing: 0, pitch: 0.85, wave: 'sine', vibrato: true, volume: 0.25},
                     polarbear: {notes: [145, 110], duration: 0.22, spacing: 0.25, pitch: 0.8, wave: 'triangle'},
+                    frog: {notes:[340,265],duration:.09,spacing:.105,pitch:.60,wave:'triangle',volume:.30},
+                    'silk-pluck': {notes:[650],duration:.09,spacing:0,pitch:.52,wave:'sine',volume:.23},
+                    'paw-drop': {notes:[720],duration:.075,spacing:0,pitch:.43,wave:'sine',volume:.22},
+                    'wood-tap': {notes:[405],duration:.075,spacing:0,pitch:.35,wave:'triangle',volume:.33},
+                    robin: {notes:[1640,2020],duration:0.075,spacing:0.10,pitch:1.12,wave:'sine',volume:0.3},
                     snail: {notes:[440,550],duration:0.1,spacing:0.14,pitch:0.9,wave:'sine',volume:0.25},
                     squirrel: {notes:[1100,1350,1050],duration:0.055,spacing:0.09,pitch:0.85,wave:'sine',volume:0.35},
                     mouse: {notes: [1250, 1550], duration: 0.07, spacing: 0.11, pitch: 0.85, wave: 'sine', volume: 0.4},
                     penguin: {notes: [740, 520], duration: 0.10, spacing: 0.15, pitch: 1.1, wave: 'sine'},
                     sneeze: {notes: [210, 480], duration: 0.16, spacing: 0.14, pitch: 0.32, wave: 'triangle', voice: true, volume: 0.35},
                     'static-click': {notes:[1300],duration:0.044,spacing:0,pitch:0.32,wave:'triangle',volume:0.27},
+                    'sleigh-bell': {notes:[1568,2093],duration:0.15,spacing:0.105,pitch:0.99,wave:'sine',volume:0.32},
                     'ice-chime': {notes:[988,740], duration:0.17, spacing:0.35, pitch:1, wave:'sine', volume:0.38},
                     pop: {notes: [380], duration: 0.09, spacing: 0, pitch: 0.25, wave: 'triangle'}
                 };
                 var sound = sounds[character];
-                if (options.sound === 'scary' && character !== 'pop' && character !== 'ice-chime' && character !== 'static-click') {
+                if (options.sound === 'scary' && character !== 'pop' && character !== 'ice-chime' && character !== 'static-click' && character !== 'sleigh-bell' && character !== 'wood-tap' && character !== 'silk-pluck' && character !== 'paw-drop') {
                     sound = Object.assign({}, sound, {notes: sound.notes.map(function (note) { return note * 0.65; }),
                         wave: 'sawtooth', pitch: 0.35, vibrato: true, low: true, voice: false});
                 }
@@ -527,10 +535,22 @@
                 if (chimeGains) return function () { chimeGains.forEach(function (gain) { gain.disconnect(); }); };
             }
 
+            /** A group opens its portal before the weather starts drawing the same scene. */
+            function readSkyBottom(upcoming) {
+                var api = window.funnyWeather;
+                return api && api.skyBottom ? api.skyBottom(upcoming) : 0;
+            }
+
+            /** Centre height that clears the sky, including the sprite's bob and any raised umbrella. */
+            function minimumY(height, outfit) {
+                return skyBottom ? skyBottom + height * (outfit === 'umbrella' ? 0.95 : 0.5) + 6 : 0;
+            }
+
             /** Finds a destination near the pointer, proportional to the viewport and apart from other visitors. */
-            function safePosition(width, height, origin) {
+            function safePosition(width, height, origin, outfit) {
                 var marginX = width / 2 + 20, marginY = height / 2 + 20;
-                if (window.innerWidth < width + 80 || window.innerHeight < height + 100) return null;
+                var top = Math.max(marginY, minimumY(height, outfit));
+                if (window.innerWidth < width + 80 || window.innerHeight < height + 100 || top > window.innerHeight - marginY) return null;
                 var size = Math.min(window.innerWidth, window.innerHeight);
                 var best = null, bestGap = -1;
                 // A nearby ring scales with the viewport; never push the visitor to a far corner.
@@ -538,7 +558,7 @@
                     var angle = random(0, Math.PI * 2), radius = origin ? random(size * 0.07, size * 0.14) : random(size * 0.23, size * 0.34);
                     var center = origin || pointer;
                     var x = clamp(center.x + Math.cos(angle) * radius, marginX, window.innerWidth - marginX);
-                    var y = clamp(center.y + Math.sin(angle) * radius, marginY, window.innerHeight - marginY);
+                    var y = clamp(center.y + Math.sin(angle) * radius, top, window.innerHeight - marginY);
                     var distance = Math.hypot(x - pointer.x, y - pointer.y);
                     if (distance < Math.max(width, size * 0.20)) continue;
                     var gap = visitors.reduce(function (min, v) {
@@ -590,6 +610,7 @@
             }
 
             function removeVisitor(v, escaped, depart) {
+                if (v.tag && v.tag.owner) endWeatherAct(v.tag.owner);
                 endWeatherAct(v);
                 if (v.staticUntil) { v.staticUntil = 0; v.node.setAttribute('data-static',''); }
                 endPair(v);
@@ -620,7 +641,7 @@
                     var lid = sprite('present-lid'); lid.setAttribute('class', 'funny-present-lid'); node.appendChild(lid);
                 }
                 document.body.appendChild(node);
-                var portal = {node:node,timers:[]};
+                var portal = {node:node,timers:[],gift:present && {x:origin.x,y:present.y+present.height*.35}};
                 portals.push(portal);
                 return portal;
             }
@@ -632,7 +653,12 @@
                     portal.node.classList.add('funny-portal-closing');
                     if (sound && performance.now() - closingAt < 500) playSound(sound);
                 }, delay + 350));
-                portal.timers.push(window.setTimeout(function () { removePortal(portal); }, delay + 350 + (duration || 200)));
+                portal.timers.push(window.setTimeout(function () {
+                    if (portal.gift && active() && performance.now()-closingAt < duration+500) {
+                        winterMark('gift-ribbon',portal.gift.x,portal.gift.y,10500);
+                    }
+                    removePortal(portal);
+                }, delay + 350 + (duration || 200)));
             }
 
             /** Cancels delayed launches as well as their portal, so they cannot reappear after blur. */
@@ -684,13 +710,13 @@
             }
 
             /** Clicks and rain share the cap, notification silence and the original family's deadline. */
-            function multiplyImp(imp, now, rain) {
+            function multiplyImp(imp, now, rain, quiet) {
                 if (impCount() >= IMP_LIMIT || now >= imp.deadline - 2000) return false;
                 if (!show('copy', true, 'imp', {x:imp.x,y:imp.y,silent:imp.silent,deadline:imp.deadline,rain:rain})) return false;
                 imp.splitAfter = visitors[visitors.length - 1].splitAfter = now + 400;
                 imp.rainSplitAfter = now + random(12000, 18000);
                 burst(imp, rain ? 'bubble' : 'star');
-                if (!imp.silent) playSound('imp');
+                if (!quiet && !imp.silent) playSound('imp');
                 return true;
             }
 
@@ -717,7 +743,7 @@
                         Math.abs(v.x - event.clientX) <= v.width / 2 && Math.abs(v.y - event.clientY) <= v.height / 2;
                 })[0];
                 if (!present) return false;
-                var origin = {x:present.x,y:present.y - present.height * 0.06,silent:present.silent,deadline:now + 60000};
+                var origin = {x:present.x,y:present.y - present.height * 0.06,silent:present.silent,deadline:now + MAX_VISITOR_AGE};
                 burst(present);
                 removeVisitor(present, false);
                 var count = Math.min(visitorLimit() - visitors.length, gentle ? Math.floor(random(3, 6)) : Math.floor(random(10, 17)));
@@ -796,7 +822,7 @@
 
             /** Accessories use the same hourly snapshot as the page's weather effects. */
             function dress(v) {
-                if (v.insect || v.leaving || v.character === 'present') return;
+                if (v.insect || v.leaving || v.character === 'hedgehog' || v.character === 'present') return;
                 var kind = weather.indexOf('rain') !== -1 ? 'umbrella' : /snow|cold|wind/.test(weather) ? 'scarf' : weather.indexOf('sun') !== -1 ? 'glasses' : '';
                 if ((/rain|fog/.test(weather) && v.outfit === 'glasses' && !v.glassesWiped) || /sun/.test(weather) && /rain/.test(weather) && !v.glassesWiped) kind = 'glasses';
                 if (v.sunHide) kind = '';
@@ -922,6 +948,7 @@
                     if (mark.cover && (wind.speed >= 24 || !mark.cover.valid())) { mark.cover.release(); mark.cover = null; mark.node.setAttribute('data-uncovered', 'true'); }
                     if (c.kind === 'hole') mark.node.setAttribute('data-rain-roof', mark.cover && climate().rain ? 'true' : '');
                     if (c.kind==='snow-hat' && mark.edge && !mark.edge.valid()) { removeMark(mark); return; }
+                    if (mark.winterSurface && (!visibleForecast() || !mark.winterSurface.valid())) { removeMark(mark); return; }
                     if (c.kind === 'snow-groove' && (!mark.surface.valid() || !climate().snow)) { removeMark(mark); return; }
                     if (c.kind !== 'puddle') return;
                     var actor = visitors.filter(function (v) { return !v.launched && !v.leaving && ghostKinds.indexOf(v.character) < 0 && v.character !== 'vampire' && Math.hypot(v.x - c.x, v.y + v.height / 2 - c.y) < 70; })[0];
@@ -1006,7 +1033,9 @@
                     if (distance < nearest) { nearest = distance; hole = mark; }
                 });
                 v.holeTarget = hole;
-                if ((hole || digging) && !(v.weatherAct && /^(snow-hole|rain-roof)$/.test(v.weatherAct.kind) && v.weatherAct.mark === hole)) endWeatherAct(v);
+                var current = v.weatherAct;
+                if ((hole || digging) && current && !(/^(hidden-tracks|snow-tunnel)$/.test(current.kind) && current.hole === hole) &&
+                    !(/^(snow-hole|rain-roof)$/.test(current.kind) && current.mark === hole)) endWeatherAct(v);
                 if (!hole) {
                     v.node.setAttribute('data-hole-running', '');
                     if (!digging) return false;
@@ -1025,6 +1054,7 @@
                 if (v.perch) { takeOff(v, now); v.fleeUntil = 0; }
                 v.digStarted = 0; v.node.setAttribute('data-insect', '');
                 v.node.setAttribute('data-hole-running', 'true');
+                if (hideMouseTracks(v,hole,now,delta) || snowTunnel(v,hole,nearest,now,delta)) return true;
                 var dx = hole.contact.x - v.x, dy = hole.contact.y - v.y, step = Math.min(nearest, 165 * delta);
                 if (nearest < 45 && (clearMouseSnow(v, hole, now) || coverMouseHole(v, hole, now))) return true;
                 if (nearest < 18) { enterMouseHole(v, hole.contact, now); return true; }
@@ -1140,7 +1170,19 @@
                 if (act.kind === 'balance') { v.node.style.removeProperty('--funny-tail-turn'); v.node.style.removeProperty('--funny-balance'); v.node.style.removeProperty('--funny-carry-acorn'); }
                 if (act.kind === 'wipe-glasses') { v.glassesWiped = true; v.glassesWet = 0; v.node.style.removeProperty('--funny-lens-wet'); v.node.style.removeProperty('--funny-glasses-wipe'); v.node.style.removeProperty('--funny-wipe-x'); dress(v); }
                 if (act.kind === 'rain-roof') act.mark.roofer = null;
+                if (act.kind==='wet-hole' && act.drop) act.drop.release();
+                if (act.kind==='gift-label') { act.gift.tag.owner=null;act.gift.tag.carried=false; }
+                if (act.kind==='lantern-reply') v.node.style.removeProperty('--belly-light');
+                if (act.kind==='collar-drop' && !act.spilled) act.bead.release();
                 if (act.kind === 'drip-watch') { act.drop.release(); v.node.style.removeProperty('--funny-drop-side'); v.node.style.removeProperty('--funny-cat-blink'); }
+                if (act.kind === 'shell-drop') {
+                    act.drop.release(); v.node.setAttribute('data-shell','');
+                    if (act.bead) act.bead.remove();
+                }
+                if (act.kind === 'runner-ride') {
+                    v.node.style.removeProperty('--runner-tail'); v.node.style.removeProperty('--runner-facing');
+                }
+                if (act.kind === 'robin-perch') v.node.setAttribute('data-robin-face','');
                 if (act.kind === 'wind-rest') { v.windRestAfter=performance.now()+6000; v.perchAfter=performance.now()+1800; }
                 if (act.kind === 'save-hat') act.mark.node.setAttribute('data-carried','');
                 if (act.kind === 'towel') v.node.style.removeProperty('--funny-towel-side');
@@ -1159,6 +1201,14 @@
                     if (act.kind === 'mend' && !act.mark.ending) act.mark.node.setAttribute('data-web-repair', act.mark.repaired ? 'done' : 'broken');
                 }
                 if (act.leaf) act.leaf.release();
+                if (act.kind==='snowy-web') {
+                    act.mark.node.setAttribute('data-web-flake','');act.mark.node.style.removeProperty('--flake-at');
+                }
+                if (act.kind==='ribbon-paw') {
+                    act.mark.node.setAttribute('data-pinned',''); act.mark.node.style.removeProperty('--ribbon-width');
+                    act.mark.node.style.removeProperty('--ribbon-flip'); act.mark.node.style.removeProperty('--tip-height');
+                }
+                if (act.kind==='meteor-watch') v.node.style.removeProperty('--star-look');
                 if (act.kind === 'snow-run') v.node.style.removeProperty('--belly-turn');
                 if (act.kind === 'web-signal') {
                     if (act.drop) act.drop.release();
@@ -1169,6 +1219,14 @@
                     v.node.style.removeProperty('--funny-wand-length'); v.node.style.removeProperty('--funny-wand-angle');
                     if (act.step === 'tap-short' && act.cancelChime) act.cancelChime();
                 }
+                if (act.kind === 'frost-star') {
+                    v.node.style.removeProperty('--finger-x'); v.node.style.removeProperty('--finger-y');
+                }
+                if (act.kind === 'snow-tunnel') v.node.style.removeProperty('--mound-y');
+                if (act.kind === 'fog-bell') v.node.style.removeProperty('--bell-ear');
+                if (act.prints && act.kind==='bear-steps') act.prints.forEach(function (m) { m.reserved=false; });
+                if (act.kind === 'snow-angel') v.node.style.removeProperty('--flipper-turn');
+                if (act.kind === 'gift-ribbon' && act.mark && !act.finished && marks.indexOf(act.mark)>=0) removeMark(act.mark);
                 if (act.kind === 'carrot-nudge') v.node.style.removeProperty('--funny-deer-face');
                 if (act.kind === 'bird-bath') v.node.style.removeProperty('--funny-chick-flap');
                 if (act.kind === 'ear-spark') { v.staticUntil = 0; v.node.setAttribute('data-static',''); }
@@ -1182,8 +1240,8 @@
             }
 
             /** Optional scenes cannot take over an existing encounter, perch or gesture. */
-            function freeForWeather(v, now) {
-                return availableForEncounter(v, now) && !v.pair && !v.leaf && !v.pursuit && !v.fear && !v.perch && !v.holeTarget && !v.reactionUntil;
+            function freeForWeather(v, now, allowHole) {
+                return availableForEncounter(v, now) && !v.pair && !v.leaf && !v.pursuit && !v.fear && !v.perch && (allowHole || !v.holeTarget) && !v.reactionUntil;
             }
 
             /** Huddles disperse before a bear chooses its target, so friends flee in distinct directions. */
@@ -1231,9 +1289,12 @@
                     v.repairPatch.style.opacity = v.repairAmount.toFixed(3);
                 }
                 if (v.repairAmount !== undefined || v.shadeMelt !== undefined) v.node.style.setProperty('--funny-snow-body', ((v.repairAmount === undefined ? 1 : 0.88 + v.repairAmount * 0.12) * (1 - (v.shadeMelt || 0))).toFixed(3));
+                if (act && act.kind==='boat' && act.boarded && !act.grounded && act.surface.drained && act.surface.drained()) {
+                    act.grounded=true;act.until=Math.min(v.born+v.lifetime,now+1900);act.turn.until=act.until;
+                }
                 if (act && (now >= act.until || (act.valid && !act.valid()) || !availableForEncounter(v, now) || v.fear || v.pair ||
                     (v.pursuit && !/^(slide|brake|ice-wary)$/.test(act.kind)) ||
-                    (act.surface && !act.collected && !act.surface.valid()) ||
+                    (act.surface && !act.collected && !act.surface.valid() && !(act.grounded && act.surface.drained())) ||
                     ((act.kind === 'gather' || act.kind === 'plow' || act.kind === 'snow-follow' || act.kind === 'stuck' || act.kind === 'tow') && !sky.snow) ||
                     (act.boat && ((act.kind === 'boat' && !sky.rain) || !act.boat.valid())) ||
                     (act.group && act.kind !== 'huddle' && act.group.some(function (actor) { return !freeForWeather(actor, now); })) ||
@@ -1259,6 +1320,27 @@
                     (act.kind === 'wind-rest' && (wind.speed<24 || wind.x*act.wind.x+wind.y*act.wind.y<0.6)) ||
                     (act.kind === 'mend' && (marks.indexOf(act.mark) < 0 || act.mark.ending)))) {
                     endWeatherAct(v); act = null;
+                }
+                if (v.character==='penguin' && sky.temperature!==null && sky.temperature<0 && (!act || act.kind==='slide') && !v.pursuit && !v.fear && !v.reactionUntil &&
+                    availableForEncounter(v,now) && now>=(v.iceProbe || 0) && visibleForecast() && window.funnyWeather.crackAhead && (act || !v.weatherDone)) {
+                    v.iceProbe=now+180;
+                    var previous=v.icePosition;
+                    v.icePosition={x:v.x,y:v.y};
+                    var dx=act?act.dx:previous?v.x-previous.x:0;
+                    var dy=act?act.dy:previous?v.y-previous.y:0;
+                    var length=Math.hypot(dx,dy), foot=v.y+v.height*.42;
+                    var crack=length>.1 && window.funnyWeather.crackAhead(v.x,foot,dx/length,dy/length);
+                    if (crack && crack.valid() && sceneAvailable(v,now,act?act.turn:crack.turn)) {
+                        var sign=v.x<crack.x?-1:1, above=foot<=crack.y?-1:1;
+                        var round=clamp(crack.x+sign*50,32,window.innerWidth-32);
+                        if (Math.abs(round-crack.x)<40) round=crack.x-sign*50;
+                        var edgeY=crack.y+above*13-v.height*.42, beyond=crack.y-above*20-v.height*.42;
+                        if (edgeY>30 && beyond>30 && segmentDistance(pointer.x,pointer.y,v.x,v.y,round,beyond)>145) {
+                            if (act) endWeatherAct(v);
+                            beginWeatherAct(v,'crack-detour',now,3300,{turn:crack.turn,edgeX:clamp(v.x,crack.x-30,crack.x+30),edgeY:edgeY,
+                                aroundX:round,beyondY:beyond,valid:function () { return visibleForecast() && crack.valid(); },motion:bypassCrack});
+                        }
+                    }
                 }
                 updateSnowHat(v,now,sky); act=v.weatherAct;
                 if (!act && !sceneAvailable(v, now)) return;
@@ -1392,6 +1474,1047 @@
                 return true;
             }
 
+            /** Winter props share the normal trace budget, deadlines and page cleanup. */
+            function winterMark(kind,x,y,life,surface) {
+                var node=document.createElement('div');
+                node.className='funny-winter-mark funny-'+kind;
+                node.style.left=x+'px'; node.style.top=y+'px';
+                if (kind==='frost-drawing' || kind==='angel-print') node.appendChild(sprite(kind));
+                var mark=addMark(node,life,{kind:kind,x:x,y:y});
+                mark.winterSurface=surface;
+                return mark;
+            }
+
+            /** A buried mouse follows actual snow to an existing entrance; a watching cat strikes behind it. */
+            function snowTunnel(v,hole,distance,now,delta) {
+                var act=v.weatherAct, target=hole.contact;
+                if (!act) {
+                    if (v.weatherDone || now<v.tunnelProbe || distance<62 || distance>230 || !climate().snow ||
+                        !visibleForecast() || !availableForEncounter(v,now) || !sceneAvailable(v,now) ||
+                        (v.pursuit && !/^(cat|blackcat)$/.test(v.pursuit.other.character)) ||
+                        segmentDistance(pointer.x,pointer.y,v.x,v.y,target.x,target.y)<140) return false;
+                    v.tunnelProbe=now+350;
+                    var api=window.funnyWeather, bank=api.surfaceNear && api.surfaceNear(v.x,v.y,'snow',38);
+                    if (!bank || !bank.valid() || Math.abs(bank.y-target.y)>25 || Math.abs(v.y-bank.y)>35 ||
+                        Math.min(v.x,target.x)<bank.left || Math.max(v.x,target.x)>bank.right || hole.expires-now<distance/65*1000+1000) return false;
+                    var cat=v.pursuit ? v.pursuit.other : natureCompanions(v,['cat','blackcat'],now,220,1)[0];
+                    if (v.pursuit) {
+                        v.pursuit=cat.pursuit=null; encounterState(v,''); encounterState(cat,'');
+                    }
+                    beginWeatherAct(v,'snow-tunnel',now,4700,{hole:hole,surface:bank,valid:function () {
+                        return visibleForecast() && climate().snow && marks.indexOf(hole)>=0;
+                    }});
+                    act=v.weatherAct; edgePose(v,act,'under-snow',now);
+                    if (cat) {
+                        var sign=target.x>v.x?1:-1;
+                        beginWeatherAct(cat,'snow-pounce',now,3000,{turn:act.turn,mouse:v,x:v.x+sign*14,y:bank.y-cat.height*.38,motion:snowPounce,
+                            valid:function () { return visibleForecast() && bank.valid() && v.weatherAct===act; }});
+                    }
+                }
+                if (act.kind!=='snow-tunnel' || act.hole!==hole) return false;
+                if (distance<12) {
+                    if (act.step!=='tail-at-hole') edgePose(v,act,'tail-at-hole',now);
+                    else if (now-act.since>=460) { endWeatherAct(v); enterMouseHole(v,target,now); v.node.setAttribute('data-snow-tail','true'); }
+                } else {
+                    var step=Math.min(distance,86*delta);
+                    v.x+=(target.x-v.x)/distance*step; v.y+=(target.y-v.y)/distance*step;
+                    v.node.style.setProperty('--mound-y',(act.surface.y-v.y)+'px');
+                }
+                return true;
+            }
+
+            /** Wait for the mound to move beyond the paw before striking its last position. */
+            function snowPounce(v,act,now) {
+                var move=walkTo(v,act.x,act.y,155);
+                if (!act.step) edgePose(v,act,'watch-mound',now);
+                if (act.step==='watch-mound' && move) return move;
+                if (act.step==='watch-mound' && Math.abs(act.mouse.x-act.x)>17) edgePose(v,act,'miss-mound',now);
+                if (act.step==='miss-mound' && now-act.since>680) endWeatherAct(v);
+                return {};
+            }
+
+            /** Borrow the real gift ribbon once, or let a nearby cat watch the gremlin carrying it. */
+            function playRibbon(v,act,now) {
+                var ribbon=act.mark, c=ribbon.contact;
+                var gust=clamp((now-act.born)/640,0,1)*24*act.side;
+                var tip=c.x+gust;
+                ribbon.node.style.setProperty('--ribbon-width',(17+Math.abs(gust))+'px');
+                ribbon.node.style.setProperty('--ribbon-flip',String(act.side));
+                if (!act.step) {
+                    var move=walkTo(v,tip+v.width*.18,c.y-v.height*.33,140);
+                    if (move) return move;
+                    edgePose(v,act,'pin-ribbon',now);
+                }
+                if (act.step==='pin-ribbon' && now-act.since>520) {
+                    ribbon.node.setAttribute('data-pinned','true');
+                    ribbon.node.style.setProperty('--tip-height',Math.max(8, c.y-v.y+v.height*.09)+'px');
+                    edgePose(v,act,'tickled-nose',now);
+                }
+                if (act.step==='tickled-nose' && now-act.since>920) endWeatherAct(v);
+                return {};
+            }
+
+            /** Cross a deposited snow edge before the elf braces the actual box on the sleigh. */
+            function steadyParcel(v,act,now) {
+                if (act.leader) {
+                    var sled=act.leader, trip=sled.weatherAct;
+                    if (trip && trip.step==='tilted-box') {
+                        var move=walkTo(v,sled.x+sled.width*.27,sled.y+v.height*.26,145);
+                        if (!move && !trip.braced) {
+                            trip.braced=now;
+                            edgePose(v,act,'brace-box',now);
+                        }
+                        return move || {};
+                    }
+                    return {};
+                }
+                if (!act.step) {
+                    var to=walkTo(v,act.surface.x,act.surface.y-v.height*.26,100);
+                    if (to) return to;
+                    edgePose(v,act,'tilted-box',now);
+                }
+                if (act.braced && act.step==='tilted-box' && now-act.braced>=520) {
+                    edgePose(v,act,'box-secure',now);
+                    edgePose(act.other,act.other.weatherAct,'tap-sleigh',now);
+                    if (!v.silent && !act.other.silent) playSound('wood-tap');
+                }
+                if (act.step==='box-secure' && now-act.since>720) {
+                    var roll=walkTo(v,act.surface.x+28,act.surface.y-v.height*.26,70);
+                    if (roll) return roll;
+                    endWeatherAct(v);
+                }
+                return {};
+            }
+
+            /** Perch on the sheltered antler until the deer's first step sends the bird aloft. */
+            function antlerPerch(v,act,now) {
+                if (act.leader) {
+                    var bird=act.leader, visit=bird.weatherAct;
+                    if (!visit) return {};
+                    if (visit.step==='on-antler' && now-visit.since>1100) {
+                        edgePose(v,act,'deer-step',now); edgePose(bird,visit,'leave-antler',now);
+                    }
+                    return act.step==='deer-step' ? walkTo(v,visit.deerX+12,visit.deerY,40) || {} : {};
+                }
+                var deer=act.other;
+                var x=deer.x+(act.side>0?.29:.12)*deer.width, y=deer.y-deer.height*.38-v.height*.33;
+                if (!act.step) {
+                    var approach=walkTo(v,x,y,145);
+                    if (approach) return approach;
+                    v.x=x;v.y=y;act.deerX=deer.x;act.deerY=deer.y;
+                    edgePose(v,act,'on-antler',now);edgePose(deer,deer.weatherAct,'eyes-up',now);
+                }
+                if (act.step==='leave-antler') {
+                    var away=walkTo(v,act.deerX+act.side*85,act.deerY-105,150);
+                    if (away) return away;
+                    endWeatherAct(v);
+                }
+                return {};
+            }
+
+            /** The weather reports only a meteor actually drawn in a clear sky. */
+            window.funnyEffects.meteor=function (x,y,travel) {
+                if (!active() || !visibleForecast()) return;
+                var now=performance.now(), watcher=visitors.find(function (v) {
+                    return v.character==='casper' && !v.weatherAct && !v.weatherDone && freeForWeather(v,now) &&
+                        sceneAvailable(v,now) && v.y>y && v.x>=x-150 && v.x<=x+travel+150;
+                });
+                if (!watcher) return;
+                beginWeatherAct(watcher,'meteor-watch',now,3200,{x:x,travel:travel,motion:catchStarlight,valid:visibleForecast});
+                edgePose(watcher,watcher.weatherAct,'follow-star',now);
+            };
+
+            /** Casper follows the streak, closes both hands, then checks the empty palms. */
+            function catchStarlight(v,act,now) {
+                var time=now-act.born, dx=act.x+act.travel*Math.min(1,time/2400)-v.x;
+                v.node.style.setProperty('--star-look',clamp(dx/20,-8,8)+'deg');
+                if (act.step==='follow-star' && time>=1400) edgePose(v,act,'catch-star',now);
+                if (act.step==='catch-star' && time>=2150) edgePose(v,act,'empty-palms',now);
+                return {};
+            }
+
+            /** Only a completed chase at a frozen edge can leave a patch of wolf breath. */
+            function pantOnFrost(v,now) {
+                var api=window.funnyWeather, sky=climate();
+                if (v.weatherAct || v.weatherDone || !sceneAvailable(v,now) || !visibleForecast() ||
+                    sky.temperature===null || sky.temperature>=0 || !api.surfaceNear) return false;
+                var x=v.x, y=v.y-v.height*.12, frost=api.surfaceNear(x,y,'frost',42);
+                if (!frost || !frost.thaw || !frost.thaw()) return false;
+                interactionEffect('cold-breath',x,y,[{x:frost.x,y:frost.y}],1100);
+                beginWeatherAct(v,'wolf-breath',now,1700,{surface:frost,valid:visibleForecast,motion:function () { return {}; }});
+                edgePose(v,v.weatherAct,'warm-frost',now);
+                return true;
+            }
+
+            /** Choose an existing rain deposit away from the pointer, using the current page snapshot. */
+            function frogPool() {
+                var sky=climate(), api=window.funnyWeather;
+                if (!sky.rain || sky.temperature===null || sky.temperature<=12 || !visibleForecast() || !api.surfaceNear) return null;
+                var x=pointer.x<window.innerWidth/2?window.innerWidth*.75:window.innerWidth*.25;
+                var pond=api.surfaceNear(x,window.innerHeight*.55,'water',Math.hypot(window.innerWidth,window.innerHeight));
+                // At a rainy edge leave room for the frog and its umbrella above the waterline.
+                if (!pond || !pond.valid() || pond.right-pond.left<28 || pond.y<(skyBottom ? skyBottom+65 : 55)) return null;
+                var at=clamp(pond.x,Math.max(28,pond.left+12),Math.min(window.innerWidth-28,pond.right-12));
+                if (Math.hypot(at-pointer.x,pond.y-pointer.y)<165 || !sceneAvailable({x:at,y:pond.y},performance.now())) return null;
+                return {x:at,y:pond.y,valid:pond.valid};
+            }
+
+            /** One tongue strike tracks its original point. A moving or departed mosquito can escape. */
+            function frogHunt(v,act,now) {
+                if (hideFromStork(v,act,now)) return {};
+                var age=now-act.since;
+                if (act.step==='pond-eyes' && age>=650) edgePose(v,act,'pond-wait',now);
+                if (act.step==='pond-wait' && now>=(act.probeAt || 0)) {
+                    act.probeAt=now+120;
+                    var bug=visitors.find(function (p) {
+                        return p.character==='mosquito' && !p.weatherAct && !p.pursuit && availableForEncounter(p,now) &&
+                            Math.hypot(p.x-v.x,p.y-v.y)<=105 && segmentDistance(pointer.x,pointer.y,v.x,v.y,p.x,p.y)>125;
+                    });
+                    if (bug) {
+                        act.struck=true;act.bug=bug;act.tip={x:bug.x,y:bug.y};
+                        var dx=bug.x-v.x,dy=bug.y-v.y;
+                        v.node.style.setProperty('--tongue-angle',Math.atan2(dy,dx)+'rad');
+                        v.node.style.setProperty('--tongue-reach',Math.hypot(dx,dy)+'px');
+                        edgePose(v,act,'tongue-strike',now);
+                    } else if (age>5000) edgePose(v,act,'pond-dive',now);
+                } else if (act.step==='tongue-strike' && age>=230) {
+                    var prey=act.bug;
+                    var hit=availableForEncounter(prey,now) && !prey.pursuit && !prey.weatherAct && Math.hypot(prey.x-act.tip.x,prey.y-act.tip.y)<18;
+                    if (hit) {
+                        takeOff(prey,now);prey.leaving=now;prey.leaveDuration=350;
+                        prey.node.classList.add('funny-caught-insect');
+                    }
+                    edgePose(v,act,hit?'frog-gulp':'pond-miss',now);
+                } else if ((act.step==='frog-gulp' || act.step==='pond-miss') && age>=420) {
+                    edgePose(v,act,'pond-dive',now);
+                } else if (act.step==='pond-dive' && age>=550) {
+                    endWeatherAct(v);v.leaving=now;v.leaveDuration=180;v.pondEscaped=true;
+                    v.node.classList.add('funny-pond-gone');
+                }
+                return {};
+            }
+
+            /** Pick up to three fresh prints in walking order, each closer to the same open hole. */
+            function wolfPrintRoute(v,hole,now) {
+                var goal=hole.contact, previous={x:v.x,y:v.y+v.height*.42};
+                var route=[], owner=null;
+                for (var i=0;i<3;i++) {
+                    var best=null, nearest=i?92:100;
+                    marks.forEach(function (m) {
+                        var c=m.contact;
+                        if (!c || c.kind!=='paws' || !m.owner || m.owner.character!=='wolf' ||
+                            (owner && owner!==m.owner) || m.ending || !uncovered(m,now) || m.expires-now<1800) return;
+                        var gap=Math.hypot(previous.x-c.x,previous.y-c.y);
+                        if (gap>=nearest || (i && gap<12) || Math.hypot(c.x-goal.x,c.y-goal.y)+5>=Math.hypot(previous.x-goal.x,previous.y-goal.y) ||
+                            segmentDistance(pointer.x,pointer.y,previous.x,previous.y,c.x,c.y)<135) return;
+                        best=m;nearest=gap;
+                    });
+                    if (!best) break;
+                    route.push(best);owner=best.owner;previous=best.contact;
+                }
+                return route;
+            }
+
+            /** A mouse can hide its small prints in an actual wolf's trail en route to its hole. */
+            function hideMouseTracks(v,hole,now,delta) {
+                var act=v.weatherAct;
+                if (!act) {
+                    if (v.weatherDone || now<(v.printProbe || 0) || !climate().snow || !visibleForecast() ||
+                        !sceneAvailable(v,now) || !availableForEncounter(v,now) || v.fear || v.pair || v.reactionUntil ||
+                        (v.pursuit && !/^(cat|blackcat)$/.test(v.pursuit.other.character)) || hole.expires-now<3500) return false;
+                    v.printProbe=now+350;
+                    var route=wolfPrintRoute(v,hole,now);
+                    if (route.length<2) return false;
+                    var small=marks.slice().reverse().find(function (m) {return m.owner===v && m.contact && m.contact.kind==='paws' && !m.ending;});
+                    var kitten=v.pursuit?v.pursuit.other:natureCompanions(v,['cat','blackcat'],now,220,1)[0];
+                    if (v.pursuit) {
+                        v.pursuit=kitten.pursuit=null;encounterState(v,'');encounterState(kitten,'');
+                    }
+                    beginWeatherAct(v,'hidden-tracks',now,3200,{hole:hole,route:route,index:0});
+                    act=v.weatherAct;edgePose(v,act,'step-in-print',now);
+                    if (kitten) {
+                        beginWeatherAct(kitten,'lost-tracks',now,3500,{turn:act.turn,small:small,big:route[0],motion:inspectTracks});
+                    } else act.clue={small:small,until:now+4200};
+                }
+                if (act.kind!=='hidden-tracks') return false;
+                var print=act.route[act.index];
+                if (!visibleForecast() || marks.indexOf(print)<0 || !uncovered(print,now)) {endWeatherAct(v);return false;}
+                var dx=print.contact.x-v.x,dy=print.contact.y-v.height*.42-v.y,dist=Math.hypot(dx,dy);
+                if (dist>3) {
+                    var step=Math.min(dist,delta*145);v.x+=dx/dist*step;v.y+=dy/dist*step;
+                } else if (now>=(act.pauseUntil || 0)) {
+                    if (!act.index && act.clue) print.hiddenMouse=act.clue;
+                    act.index++;act.pauseUntil=now+140;
+                    if (act.index===act.route.length) {endWeatherAct(v);v.trail=null;}
+                }
+                return true;
+            }
+
+            /** The cat investigates the last tiny paw marks and draws back from the larger print. */
+            function inspectTracks(v,act,now) {
+                if (act.big.ending || marks.indexOf(act.big)<0) {endWeatherAct(v);return {};}
+                var small=act.small && marks.indexOf(act.small)>=0 && !act.small.ending && act.small.contact;
+                if (!act.step || (act.step==='sniff-mouse-print' && !small)) {
+                    var sniff=small && segmentDistance(pointer.x,pointer.y,v.x,v.y,small.x,small.y)>125;
+                    edgePose(v,act,sniff?'sniff-mouse-print':'inspect-wolf-print',now);
+                }
+                if (act.step==='fold-paw') {if (now-act.since>550) endWeatherAct(v);return {};}
+                var point=act.step==='sniff-mouse-print'?small:act.big.contact;
+                var move=walkTo(v,point.x-v.width*.12,point.y-v.height*.36,145);
+                if (move) return move;
+                edgePose(v,act,act.step==='sniff-mouse-print'?'inspect-wolf-print':'fold-paw',now);return {};
+            }
+
+            /** A frog in a sun shower reacts to the moving footprint of a flying stork's rendered shadow. */
+            function hideFromStork(v,act,now) {
+                if (act.shadowSeen && !/^(sink-mouth|under-shadow|one-eye)$/.test(act.step)) return false;
+                var shade=visitors.some(function (s) {
+                    if (s.character!=='stork' || !s.shadow || s.launched || s.leaving || s.exiting || s.perch) return false;
+                    var dx=(s.x+s.shadowOffset-act.surface.x)/(s.width*.44);
+                    var dy=(s.y+s.height*.46-act.surface.y)/12;
+                    return dx*dx+dy*dy<=1;
+                });
+                if (shade && !act.shadowSeen && /^(pond-eyes|pond-wait|tongue-strike)$/.test(act.step)) {
+                    act.shadowSeen=true;act.bug=null;edgePose(v,act,'sink-mouth',now);
+                }
+                if (act.step==='sink-mouth' && now-act.since>280) edgePose(v,act,'under-shadow',now);
+                if (act.step==='under-shadow' && !shade && now-act.since>300) edgePose(v,act,'one-eye',now);
+                if (act.step==='one-eye' && now-act.since>380) edgePose(v,act,act.struck?'pond-dive':'pond-eyes',now);
+                return /^(sink-mouth|under-shadow|one-eye)$/.test(act.step);
+            }
+
+            /** A weighted web dips until the owner tugs the flake off its strand. */
+            function snowyWeb(v,act,now) {
+                var web=act.mark,hit=act.hit;
+                if (!act.step) edgePose(v,act,'snow-on-silk',now);
+                if (act.step==='snow-on-silk') {
+                    var move=walkTo(v,hit.x+v.width*.15,hit.y-v.height*.12,125);
+                    if (move) return move;
+                    if (now-act.since<440) return {};
+                    web.node.setAttribute('data-web-flake','released');
+                    edgePose(v,act,'silk-recoil',now);
+                    if (!v.silent) playSound('silk-pluck');
+                }
+                if (now-act.since>850) endWeatherAct(v);
+                return {};
+            }
+
+            /** A nearby elf reaches the scarf; a lone snowman lowers it with two distinct pulls. */
+            function scarfGust(v,act,now) {
+                if (act.leader) {
+                    if (act.step==='tuck-scarf') return {};
+                    var man=act.leader, move=walkTo(v,man.x+act.leader.weatherAct.side*42,man.y+3,130);
+                    if (move) return move;
+                    if (now-man.weatherAct.born>=600) {
+                        edgePose(v,act,'tuck-scarf',now);edgePose(man,man.weatherAct,'scarf-clear',now);
+                    }
+                    return {};
+                }
+                if (!act.step) edgePose(v,act,'scarf-over-eyes',now);
+                if (!act.other && act.step==='scarf-over-eyes' && now-act.since>580) edgePose(v,act,'first-tug',now);
+                if (act.step==='first-tug' && now-act.since>480) edgePose(v,act,'scarf-clear',now);
+                if (act.step==='scarf-clear' && now-act.since>650) endWeatherAct(v);
+                return {};
+            }
+
+            /** A leaf can ground only on the same ledge after its visible deposit drains. */
+            function groundedBoat(v,act,now) {
+                if (!act.step) {
+                    if (act.boat.flatten) act.boat.flatten();
+                    edgePose(v,act,'last-paddle',now);
+                }
+                if (act.step==='last-paddle' && now-act.since>470) edgePose(v,act,'look-at-keel',now);
+                if (act.step==='look-at-keel' && now-act.since>450) {
+                    act.landX=clamp(v.x+(act.toX>act.x?32:-32),act.surface.left,act.surface.right);
+                    edgePose(v,act,'step-ashore',now);
+                }
+                if (act.step==='step-ashore') {
+                    var move=walkTo(v,act.landX,act.y-4,85);
+                    if (move) return move;
+                    v.perchAfter=now+500;endWeatherAct(v);
+                }
+                return {};
+            }
+
+            /** Brake before the visible crack, look down, then walk around its nearest end. */
+            function bypassCrack(v,act,now) {
+                if (!act.step) edgePose(v,act,'belly-brake',now);
+                var x=act.edgeX,y=act.edgeY,speed=130;
+                if (act.step==='peer-in-ice') {
+                    if (now-act.since>420) edgePose(v,act,'waddle-around',now);
+                    return {};
+                }
+                if (act.step==='waddle-around') {x=act.aroundX;y=act.edgeY;speed=90;}
+                if (act.step==='past-crack') {x=act.aroundX;y=act.beyondY;speed=85;}
+                var move=walkTo(v,x,y,speed);
+                if (move) return move;
+                if (act.step==='past-crack') endWeatherAct(v);
+                else edgePose(v,act,act.step==='belly-brake'?'peer-in-ice':'past-crack',now);
+                return {};
+            }
+
+            /** The first visible gust after a hedgehog peeks carries a single loose leaf. */
+            window.funnyEffects.gust = function (direction) {
+                if (!active() || direction.speed < 10) return;
+                var now = performance.now();
+                visitors.forEach(function (v) {
+                    if (v.character !== 'hedgehog' || v.shedAt || v.coatPose !== 'peeking' || !availableForEncounter(v, now)) return;
+                    v.shedAt = now;
+                    v.node.setAttribute('data-shed', 'true');
+                    v.node.style.setProperty('--coat-drift', (direction.x * 65) + 'px');
+                    v.node.style.setProperty('--coat-rise', (direction.y * 38 - 16) + 'px');
+                });
+            };
+
+            /** The walking pile uncovers its face, sheds a leaf downwind and curls when a wolf passes. */
+            function leafCoat(v,now) {
+                var age=now-v.born, safe=availableForEncounter(v,now) && !v.pursuit && !v.fear;
+                var wolf=safe && visitors.some(function (w) {
+                    return w.character==='wolf' && !w.launched && !w.leaving && !w.exiting && Math.hypot(w.x-v.x,w.y-v.y)<155;
+                });
+                var pose=wolf?'curled':age<2000?'pile':'peeking';
+                if (!wolf && v.shedAt) pose=now-v.shedAt<850?'windblown':'one-leaf';
+                if (v.coatPose!==pose) {v.coatPose=pose;v.node.setAttribute('data-leaf-coat',pose);}
+                return !!wolf;
+            }
+
+            /** A vampire tests the light at a real ledge and crosses to a different ledge under a passing cloud. */
+            function cloudCrossing(v,act,now) {
+                if (!act.step) edgePose(v,act,'test-sun',now);
+                if (act.step==='test-sun' && now-act.since>400) edgePose(v,act,'wait-cloud',now);
+                if (now>=(act.probe || 0)) {act.probe=now+120;act.covered=window.funnyWeather.sunCovered();}
+                if (act.step==='wait-cloud' && act.covered) edgePose(v,act,'cross-shade',now);
+                if (act.step==='cross-shade' && act.covered===false) {
+                    edgePose(v,act,'cloak-last-steps',now);
+                    v.cloak=sprite('vampire-cloak');v.cloak.setAttribute('class','funny-vampire-cloak');v.node.appendChild(v.cloak);
+                }
+                if (act.step==='cross-shade' || act.step==='cloak-last-steps') {
+                    var move=walkTo(v,act.target.x,act.target.y,act.covered?145:185);
+                    if (move) return move;
+                    v.sunShelter=act.target;edgePose(v,act,'next-shade',now);
+                    if (v.cloak) {v.cloak.remove();v.cloak=null;}
+                }
+                if (act.step==='next-shade' && now-act.since>520) endWeatherAct(v);
+                return {};
+            }
+
+            /** Borrow only a descending drop whose path actually reaches the hole or the waiting paw. */
+            function dropAbove(x,y) {
+                var api=window.funnyWeather, drop=api.dripNear && api.dripNear(x,y-20,55);
+                if (!drop || !drop.valid()) return null;
+                var p=drop.position();
+                return Math.abs(x-p.x)<16 && p.y<=y && (!drop.bottom || drop.bottom>=y-3) && drop.reserve()?drop:null;
+            }
+
+            /** Two different drops make the false alarm; a returning mouse or a lost hole ends the wait. */
+            function wetPaw(v,act,now) {
+                var hole=act.mark.contact;
+                if (act.step==='shake-wet-paw') {
+                    if (now-act.since>420) edgePose(v,act,'look-at-drip',now);
+                } else if (act.step==='look-at-drip') {
+                    if (now-act.since>650) endWeatherAct(v);
+                } else if (act.step==='listen-at-hole') {
+                    var move=walkTo(v,hole.x+act.side*v.width*.23,hole.y-v.height*.30,140);
+                    if (move) return move;
+                    edgePose(v,act,'offer-paw',now);
+                } else {
+                    if (!act.drop && now>=(act.probe || 0)) {act.probe=now+100;act.drop=dropAbove(hole.x,hole.y);}
+                    if (!act.drop) return {};
+                    if (!act.drop.valid()) {act.drop.release();act.drop=null;return {};}
+                    var pt=act.drop.position();
+                    if (pt.y>=hole.y-3 && act.drop.catch()) {
+                        act.drop.release();act.drop=null;
+                        interactionEffect('pool-ripple',hole.x,hole.y,[{x:hole.x,y:hole.y}],480);
+                        if (!act.step) edgePose(v,act,'listen-at-hole',now);
+                        else {edgePose(v,act,'shake-wet-paw',now);if (!v.silent) playSound('paw-drop');}
+                    }
+                }
+                return {};
+            }
+
+            /** Drift the detachable label from its original corner while the closed gift keeps its normal lifetime. */
+            function giftTag(gift,now) {
+                var tag = gift.tag;
+                if (tag.done) return;
+                if (!tag.free) {
+                    if (wind.speed < 10 || now - gift.born <= 2000 || !visibleForecast()) return;
+                    tag.free = now;
+                    tag.fromX = gift.x + gift.width * .24;
+                    tag.fromY = gift.y + gift.height * .08;
+                    tag.dx = wind.x * 72;
+                    tag.dy = wind.y * 30 - 18;
+                    gift.node.setAttribute('data-tag', 'loose');
+                }
+                if (!tag.carried) {
+                    var progress = clamp((now - tag.free) / 1200, 0, 1);
+                    tag.x = clamp(tag.fromX + tag.dx * progress, 12, window.innerWidth - 12);
+                    tag.y = clamp(tag.fromY + tag.dy * progress - 16 * Math.sin(progress * Math.PI), 10, window.innerHeight - 10);
+                }
+                tag.node.style.left = (tag.x - gift.x + gift.width / 2) + 'px';
+                tag.node.style.top = (tag.y - gift.y + gift.height / 2) + 'px';
+            }
+
+            /** Carry the loose tag by hand and press all four corners without opening the gift. */
+            function returnLabel(v,act,now) {
+                var gift=act.gift,tag=gift.tag,x=gift.x+gift.width*.24,y=gift.y+gift.height*.08;
+                if (!act.step) edgePose(v,act,'chase-tag',now);
+                if (act.step==='chase-tag') {
+                    var reach=walkTo(v,tag.x-v.width*.22,tag.y+5,150);if (reach) return reach;
+                    tag.carried=true;edgePose(v,act,'carry-tag',now);
+                }
+                if (act.step==='carry-tag') {
+                    tag.x=v.x+v.width*.22;tag.y=v.y-5;
+                    var back=walkTo(v,x-v.width*.22,y+5,125);if (back) return back;
+                    tag.done=true;tag.carried=false;
+                    tag.node.style.removeProperty('left');tag.node.style.removeProperty('top');
+                    gift.node.setAttribute('data-tag','attached');edgePose(v,act,'press-corners',now);
+                }
+                if (act.step==='press-corners') {
+                    var corner=Math.min(3,Math.floor((now-act.since)/240));
+                    tag.node.style.setProperty('--press-x',corner%2?'85%':'15%');
+                    tag.node.style.setProperty('--press-y',corner<2?'15%':'85%');
+                    if (now-act.since>960) {gift.node.setAttribute('data-tag','smooth');endWeatherAct(v);}
+                }
+                return {};
+            }
+
+            /** The two abdominal lanterns share one clock, with a call, a reply and one common pulse. */
+            function lanternReply(v,act,now) {
+                var host=act.leader?act.leader.weatherAct:act;
+                if (!host) return {};
+                var t=now-host.born,reply=!!act.leader;
+                var lit=t<260 || (t>440 && t<700);
+                if (reply) lit=t>900 && t<1580;
+                if (t>1840 && t<2220) lit=true;
+                var pose=t<800?'lantern-call':t<1700?'lantern-answer':t<2300?'lantern-together':'lantern-farewell';
+                if (act.step!==pose) edgePose(v,act,pose,now);
+                v.node.style.setProperty('--belly-light',lit?'1':'0.12');
+                if (t<2300) return {};
+                if (t>3150) {if (!reply) endWeatherAct(v);return {};}
+                return {dx:reply?-host.side:host.side,dy:-.4,speed:57,cruise:true};
+            }
+
+            /** Poke a real hanging bead along its ledge and down the collar. Only an already-due rain split may follow. */
+            function collarDrop(v,act,now) {
+                var bead=act.bead;
+                if (!act.step) {
+                    var move=walkTo(v,act.x,bead.y+v.height*.42,145);
+                    if (move) return move;
+                    edgePose(v,act,'poke-bead',now);
+                }
+                var age=now-act.since;
+                if (act.step==='poke-bead') {
+                    var p=clamp(age/480,0,1);bead.move(bead.x+(act.back-bead.x)*p,bead.y+2);
+                    if (p===1) edgePose(v,act,'down-collar',now);
+                } else if (act.step==='down-collar') {
+                    var fall=clamp(age/360,0,1);bead.move(act.back,bead.y+2+fall*v.height*.36);
+                    if (fall===1) {
+                        bead.spill();act.spilled=true;edgePose(v,act,'blame-ledge',now);
+                        if (now>=v.rainSplitAfter && !(now<v.dryUntil) && climate().rain && multiplyImp(v,now,true,true)) {
+                            var copy=visitors[visitors.length-1];
+                            copy.from={x:v.x,y:v.y};copy.destination={x:clamp(v.x+act.side*42,32,window.innerWidth-32),y:v.y-5};
+                            copy.collarCopy=true;copy.node.setAttribute('data-collar-copy','true');
+                        } else if (now>=v.rainSplitAfter) v.rainSplitAfter=now+random(12000,18000);
+                    }
+                } else if (act.step==='blame-ledge' && age>1700) endWeatherAct(v);
+                return {};
+            }
+
+
+            /** Keep each encounter tied to actors, traces and surfaces already on the page. */
+            function weatherMeeting(v,now,sky) {
+                var api=window.funnyWeather, kind=v.character;
+                if ((kind==='cat' || kind==='blackcat') && sky.rain && visibleForecast()) {
+                    var hole=marks.find(function (m) {
+                        return m.contact && m.contact.kind==='hole' && !m.reserved && !m.ending && m.expires-now>1600 &&
+                            Math.hypot(m.contact.x-v.x,m.contact.y-v.y)<160 &&
+                            segmentDistance(pointer.x,pointer.y,v.x,v.y,m.contact.x,m.contact.y)>140;
+                    });
+                    var empty=function () {
+                        return marks.indexOf(hole)>=0 && !hole.ending && !visitors.some(function (mouse) {
+                            return mouse.character==='mouse' && Math.hypot(mouse.x-hole.contact.x,mouse.y-hole.contact.y)<50;
+                        });
+                    };
+                    var drop=hole && empty() && dropAbove(hole.contact.x,hole.contact.y);
+                    if (drop) {
+                        hole.reserved=true;
+                        beginWeatherAct(v,'wet-hole',now,Math.min(9000,hole.expires-now),{mark:hole,drop:drop,
+                            side:v.x<hole.contact.x?-1:1,motion:wetPaw,valid:function () { return visibleForecast() && climate().rain && empty(); }});
+                        return true;
+                    }
+                }
+                if (kind==='imp' && sky.rain && visibleForecast() && api.hangingDropNear) {
+                    var bead=api.hangingDropNear(v.x,v.y-v.height*.4,90);
+                    if (bead) {
+                        var inward=bead.x<(bead.left+bead.right)/2?1:-1, collar=bead.x+inward*15;
+                        if (segmentDistance(pointer.x,pointer.y,v.x,v.y,collar,bead.y+v.height*.42)>140) {
+                            beginWeatherAct(v,'collar-drop',now,4800,{bead:bead,x:collar,side:inward,back:clamp(collar+inward*10,bead.left,bead.right),
+                                motion:collarDrop,valid:function () {return visibleForecast() && climate().rain && (v.weatherAct.spilled || bead.valid());}});
+                            return true;
+                        }
+                        bead.release();
+                    }
+                }
+                if (kind==='elf' && visibleForecast()) {
+                    var gift=visitors.find(function (item) {
+                        var tag=item.tag;
+                        return tag && tag.free && !tag.done && !tag.owner && !item.leaving && item.born+item.lifetime-now>2200 &&
+                            Math.hypot(tag.x-v.x,tag.y-v.y)<190 && segmentDistance(pointer.x,pointer.y,v.x,v.y,tag.x,tag.y)>140;
+                    });
+                    if (gift) {
+                        gift.tag.owner=v;
+                        beginWeatherAct(v,'gift-label',now,5300,{gift:gift,motion:returnLabel,valid:function () {return visibleForecast() && !gift.leaving && visitors.indexOf(gift)>=0;}});
+                        return true;
+                    }
+                }
+                if (kind==='firefly' && visibleForecast() && sky.temperature>=15 && !sky.rain && new Date().getHours()>=18) {
+                    var friend=natureCompanions(v,['firefly'],now,220,1)[0];
+                    if (friend) {
+                        startForecastPair(v,friend,'lantern-reply',now,3450,{side:v.x<friend.x?-1:1,motion:lanternReply,valid:visibleForecast});
+                        return true;
+                    }
+                }
+                if ((kind==='cat' || kind==='blackcat') && sky.snow) {
+                    var print=marks.find(function (m) { return m.hiddenMouse && m.hiddenMouse.until>now && !m.ending && uncovered(m,now) &&
+                        Math.hypot(m.contact.x-v.x,m.contact.y-v.y)<205 && segmentDistance(pointer.x,pointer.y,v.x,v.y,m.contact.x,m.contact.y)>130; });
+                    if (print) {
+                        beginWeatherAct(v,'lost-tracks',now,2900,{big:print,small:print.hiddenMouse.small,motion:inspectTracks});
+                        print.hiddenMouse=null;return true;
+                    }
+                }
+                if (kind==='snowman' && v.outfit==='scarf' && wind.speed>=18 && Math.abs(wind.x)>.3 && visibleForecast()) {
+                    var helper=natureCompanions(v,['elf'],now,165,1)[0], side=helper ? Math.sign(helper.x-v.x)||1 : Math.sign(wind.x);
+                    // Let a nearby elf finish shivering before the snowman takes the solo turn.
+                    if (!helper && visitors.some(function (elf) {
+                        return elf.character==='elf' && elf.reaction==='shiver' && !elf.weatherDone && !elf.pursuit &&
+                            Math.hypot(v.x-elf.x,v.y-elf.y)<165 && availableForEncounter(elf,now);
+                    })) return false;
+                    var props={side:side,motion:scarfGust,valid:visibleForecast};
+                    if (helper) startForecastPair(v,helper,'scarf-gust',now,3900,props);
+                    else beginWeatherAct(v,'scarf-gust',now,2600,props);
+                    return true;
+                }
+                if (kind==='sleigh') {
+                    if (sky.snow && visibleForecast() && api.surfaceNear) {
+                        var elf=natureCompanions(v,['elf'],now,200,1)[0];
+                        var bank=elf && api.surfaceNear(v.x+v.width*.19,v.y+v.height*.26,'snow',65);
+                        if (bank && bank.valid() && segmentDistance(pointer.x,pointer.y,elf.x,elf.y,bank.x+v.width*.32,bank.y)>140) {
+                            startForecastPair(v,elf,'loose-parcel',now,5200,{surface:bank,motion:steadyParcel,valid:visibleForecast});
+                            return true;
+                        }
+                    }
+                    var mouse=natureCompanions(v,['mouse'],now,160,1,true)[0];
+                    if (!mouse) return false;
+                    var hole=mouse.holeTarget && mouse.holeTarget.contact;
+                    var sign=hole && Math.abs(hole.x-v.x)>20 ? Math.sign(hole.x-v.x) : (v.x>window.innerWidth/2?-1:1);
+                    var x=clamp(v.x+sign*90,80,window.innerWidth-80);
+                    var y=clamp(hole && Math.abs(hole.y-v.y)<80 ? hole.y : v.y+(v.y>window.innerHeight/2?-48:48),55,window.innerHeight-55);
+                    if (segmentDistance(pointer.x,pointer.y,v.x,v.y,x,y)<145) return false;
+                    mouse.holeTarget=null;
+                    mouse.node.setAttribute('data-hole-running','');
+                    v.node.style.setProperty('--runner-facing',String(sign)); mouse.node.style.setProperty('--runner-facing',String(sign));
+                    startForecastPair(v,mouse,'runner-ride',now,6400,{x:x,y:y,sign:sign,motion:runnerRide});
+                    return true;
+                }
+                if (kind==='robin') {
+                    if (sky.temperature!==null && sky.temperature<=8 && wind.speed>=14 && Math.abs(wind.x)>=.3) {
+                        var deer=natureCompanions(v,['deer'],now,180,1)[0];
+                        if (deer && deer.y>110) {
+                            var side=wind.x>0?1:-1;
+                            startForecastPair(v,deer,'antler-perch',now,5400,{side:side,motion:antlerPerch,valid:function () {
+                                return wind.speed>=14 && wind.x*side>.2;
+                            }});
+                            return true;
+                        }
+                    }
+                    var edge=shadeSpot(v,'top');
+                    if (!edge || visitors.some(function (p) { return p!==v && Math.hypot(p.x-edge.x,p.y-edge.y)<48; })) return false;
+                    beginWeatherAct(v,'robin-perch',now,6100,{surface:edge,motion:robinPerch});
+                    return true;
+                }
+                if ((kind!=='deer' && kind!=='penguin') || !visibleForecast()) return false;
+                if (kind==='deer' && sky.snow && api.corniceNear) {
+                    var snow=api.corniceNear(v.x+v.width*.16,v.y+v.height*.39,75);
+                    if (!snow || segmentDistance(pointer.x,pointer.y,v.x,v.y,snow.x,snow.y)<140) return false;
+                    beginWeatherAct(v,'cornice',now,3200,{surface:snow,motion:hoofCornice,valid:visibleForecast});
+                    return true;
+                }
+                if (kind!=='penguin' || bearNear(v)) return false;
+                var prints=marks.filter(function (m) {
+                    return m.contact && m.owner && m.owner.character==='polarbear' && m.contact.kind==='paws' &&
+                        !m.ending && !m.reserved && !m.followed && m.expires-now>=2400 && uncovered(m,now);
+                });
+                var trail=[];
+                // A lone print from another bear cannot hide a complete trail behind it.
+                for (var i=0;i<prints.length && trail.length<3;i++) {
+                    trail=[];
+                    for (var j=i;j<prints.length && trail.length<3;j++) {
+                        var mark=prints[j], c=mark.contact, prev=trail.length ? trail[trail.length-1].contact : v;
+                        if (mark.owner!==prints[i].owner) continue;
+                        var gap=Math.hypot(prev.x-c.x,prev.y-c.y);
+                        if (gap>(trail.length?110:145) || (trail.length && gap<12) ||
+                            segmentDistance(pointer.x,pointer.y,prev.x,prev.y,c.x,c.y)<135) continue;
+                        trail.push(mark);
+                    }
+                }
+                if (trail.length!==3) return false;
+                trail.forEach(function (m) { m.reserved=true; });
+                beginWeatherAct(v,'bear-steps',now,5200,{prints:trail,index:0,motion:bearSteps,valid:function () {
+                    var next=v.weatherAct.index;
+                    return visibleForecast() && !bearNear(v) && trail.every(function (m,i) { return i<next || (marks.indexOf(m)>=0 && uncovered(m,performance.now())); });
+                }});
+                return true;
+            }
+
+            /** Snow covers a paw in nine seconds, matching its visible CSS transition. */
+            function uncovered(mark,now) {
+                return mark.node.getAttribute('data-weathering')!=='cover' || now-mark.born<9000;
+            }
+
+            /** Nearby bears keep priority for the ordinary chase. */
+            function bearNear(v) {
+                return visitors.some(function (p) { return p.character==='polarbear' && !p.leaving && Math.hypot(v.x-p.x,v.y-p.y)<230; });
+            }
+
+            /** The driver waits for boarding, turns once and lets a rider hop to a real open hole. */
+            function runnerRide(v,act,now) {
+                var driver=act.leader, move;
+                if (driver) {
+                    var trip=driver.weatherAct;
+                    if (!trip) return {};
+                    var x=driver.x-trip.sign*driver.width*.34, y=driver.y+driver.height*.26-v.height*.28;
+                    if (trip.hole) {
+                        if (trip.hole.ending || marks.indexOf(trip.hole)<0) { endWeatherAct(v); return {}; }
+                        var c=trip.hole.contact;
+                        move=walkTo(v,c.x,c.y,185);
+                        if (move || now-act.since<460) return move || {};
+                        endWeatherAct(v); enterMouseHole(v,c,now);
+                        return {};
+                    }
+                    move=walkTo(v,x,y,trip.boarded?210:145);
+                    if (!move && !trip.boarded) { trip.boarded=true; edgePose(v,act,'on-runner',now); }
+                    return move || {};
+                }
+                if (act.boarded && act.step==='sled-turn') act.other.node.style.setProperty('--runner-tail',(Math.sin((now-act.since)/72)*23)+'deg');
+                if (!act.boarded) return walkTo(v,act.x-act.sign*66,v.y,20) || {};
+                if (act.hole) {
+                    if (marks.indexOf(act.hole)<0 || act.hole.ending) endWeatherAct(v);
+                    return {};
+                }
+                if (!act.step) {
+                    move=walkTo(v,act.x,v.y,105);
+                    if (move) return move;
+                    edgePose(v,act,'sled-turn',now); edgePose(act.other,act.other.weatherAct,'tail-in-wind',now);
+                }
+                // Let the turn and the fluttering tail read before a nearby entrance takes over.
+                if (now-act.since<460) return walkTo(v,act.x+act.sign*12,act.y,55) || {};
+                act.hole=marks.find(function (m) {
+                    return m.contact && m.contact.kind==='hole' && !m.ending && m.expires-now>900 &&
+                        Math.hypot(act.other.x-m.contact.x,act.other.y-m.contact.y)<115 &&
+                        segmentDistance(pointer.x,pointer.y,act.other.x,act.other.y,m.contact.x,m.contact.y)>135;
+                });
+                if (act.hole) { edgePose(act.other,act.other.weatherAct,'hop-to-hole',now); return {}; }
+                move=walkTo(v,act.x+act.sign*20,act.y,74);
+                if (move) return move;
+                if (now-act.since>1200) endWeatherAct(v);
+                return {};
+            }
+
+            /** The weight transfers only after the front hoof actually reaches this patch. */
+            function hoofCornice(v,act,now) {
+                if (!act.step) {
+                    var move=walkTo(v,act.surface.x-v.width*.16,act.surface.y-v.height*.39,100);
+                    if (move) return move;
+                    edgePose(v,act,'hoof-down',now);
+                }
+                if (!act.collected && now-act.since>260) {
+                    if (!act.surface.breakOff()) { endWeatherAct(v); return {}; }
+                    act.collected=true; edgePose(v,act,'cornice-falls',now);
+                } else if (act.collected && now-act.since>900) endWeatherAct(v);
+                return {};
+            }
+
+            /** Follow the bear's own prints in order, with one jump and a belly landing at the third. */
+            function bearSteps(v,act,now) {
+                var poses=['long-step','second-step','belly-hop'];
+                if (!act.step) edgePose(v,act,poses[0],now);
+                if (act.index===3) {
+                    if (now-act.since>650) endWeatherAct(v);
+                    return {};
+                }
+                var c=act.prints[act.index].contact, move=walkTo(v,c.x,c.y-v.height*.4,act.index===2?118:84);
+                if (move) return move;
+                if (!act.footAt) act.footAt=now;
+                if (now-act.footAt>190) {
+                    act.prints[act.index].followed=true; act.index++; act.footAt=0;
+                    edgePose(v,act,act.index===3?'belly-print':poses[act.index],now);
+                }
+                return {};
+            }
+
+            /** Follow one incoming drop to the shell. A near miss releases it to the forecast. */
+            function startShellDrop(v,now) {
+                var x=v.x-v.width*.14,y=v.y-v.height*.25,drop=window.funnyWeather.dripNear(x,y,58);
+                if (!drop) return false;
+                var pos=drop.position(), perch=v.perch;
+                if (Math.abs(pos.x-x)>15 || pos.y>y+7 || !drop.reserve()) return false;
+                beginWeatherAct(v,'shell-drop',now,3600,{drop:drop,perch:perch,motion:shellDrop,valid:function () {
+                    if (!visibleForecast() || v.perch!==perch || !perch.block.isConnected || !climate().rain) return false;
+                    var r=perch.block.getBoundingClientRect();
+                    return r.left===perch.left && r.right===perch.right && r.top===perch.top && r.height===perch.height && performance.now()<perch.until;
+                }});
+                return true;
+            }
+
+            /** Roll from the shell to the nose, then over the nearest end of the same ledge. */
+            function shellDrop(v,act,now) {
+                var perch=act.perch;
+                if (!act.step) {
+                    if (!act.drop.valid()) { endWeatherAct(v); return {}; }
+                    var pos=act.drop.position(), shell=v.y-v.height*.25;
+                    if (pos.y<shell-6) return {};
+                    if (pos.y>shell+15 || !act.drop.catch()) { endWeatherAct(v); return {}; }
+                    act.bead=document.createElement('i'); act.bead.className='funny-shell-bead';
+                    act.bead.setAttribute('aria-hidden','true');document.body.appendChild(act.bead);
+                    act.from=v.x; edgePose(v,act,'rain-on-shell',now);
+                }
+                var t=clamp((now-act.since)/850,0,1), x,y;
+                if (act.step==='rain-on-shell') {
+                    v.x=clamp(act.from+6*t,perch.left+12,perch.right-12);
+                    x=v.x+v.width*(-.14+.46*t); y=v.y-v.height*.25-4*Math.sin(Math.PI*t);
+                    if (t===1) {
+                        act.noseX=x;act.noseY=y;act.edge=Math.abs(x-perch.right)<Math.abs(x-perch.left)?perch.right:perch.left;
+                        v.node.setAttribute('data-shell','true'); edgePose(v,act,'wet-feelers',now);
+                    }
+                } else {
+                    var travel=clamp((now-act.since)/680,0,1), fall=clamp((now-act.since-680)/450,0,1);
+                    x=act.noseX+(act.edge-act.noseX)*travel;
+                    y=act.noseY+(perch.block.getBoundingClientRect().top-act.noseY)*travel+36*fall*fall;
+                    if (fall===1) { endWeatherAct(v); return {}; }
+                }
+                act.bead.style.left=x+'px';act.bead.style.top=y+'px';return {};
+            }
+
+            /** Settle on a free edge and take one still-visible crumb from a nearby bite. */
+            function robinPerch(v,act,now) {
+                var edge=act.surface,move;
+                if (!act.step) {
+                    move=walkTo(v,edge.x,edge.y+6,145);
+                    if (move) return move;
+                    edgePose(v,act,climate().temperature!==null && climate().temperature<=8?'puff-feathers':'perch-robin',now);
+                }
+                var facing=wind.speed>=16 && Math.abs(wind.x)>.2 ? (wind.x>0?'left':'right') : '';
+                if ((v.node.getAttribute('data-robin-face') || '')!==facing) v.node.setAttribute('data-robin-face',facing);
+                if (act.step==='peck-crumb') {
+                    if (now-act.since>520) endWeatherAct(v);
+                    return {};
+                }
+                if (now-act.since<600) return {};
+                var food=act.food;
+                if (!food || !food.node.isConnected || !food.node.children.length || food.node.getAttribute('data-swept')) {
+                    if (now<act.searchAt) return {};
+                    act.searchAt=now+300;
+                    food=act.food=nearbyDebris(v,135,true).find(function (item) {
+                        return item.node && item.node.isConnected && item.node.children.length && item.x>=edge.rect.left && item.x<=edge.rect.right &&
+                            Math.abs(item.y-edge.rect.top)<35 && segmentDistance(pointer.x,pointer.y,v.x,v.y,item.x,item.y)>135;
+                    });
+                    if (!food) return {};
+                }
+                var x=food.x+(v.node.getAttribute('data-robin-face')==='left'?1:-1)*v.width*.34;
+                move=walkTo(v,x,edge.y+6,110);
+                if (move) return move;
+                food.node.children[food.node.children.length-1].remove();
+                if (!food.node.children.length) food.clear();
+                edgePose(v,act,'peck-crumb',now);return {};
+            }
+
+            /** Select an existing festive prop or a pair of sufficiently wide, nearby banks. */
+            function winterEncounter(v,now,sky) {
+                var kind=v.character, other, api=window.funnyWeather;
+                var cat=kind==='cat' || kind==='blackcat';
+                if (kind==='imp' || (cat && wind.speed>=10 && Math.abs(wind.x)>.25)) {
+                    var ribbon=marks.find(function (mark) {
+                        return mark.contact && mark.contact.kind==='gift-ribbon' && !mark.reserved && mark.expires-now>2700 &&
+                            Math.hypot(mark.contact.x-v.x,mark.contact.y-v.y)<255 &&
+                            segmentDistance(pointer.x,pointer.y,v.x,v.y,mark.contact.x,mark.contact.y)>125;
+                    });
+                    if (!ribbon) return false;
+                    // The visitor nearest the loose end reaches it first, regardless of spawn order.
+                    var tip=ribbon.contact, distance=Math.hypot(v.x-tip.x,v.y-tip.y);
+                    if (visitors.some(function (other) {
+                        var canPlay=other.character==='imp' || (wind.speed>=10 && Math.abs(wind.x)>.25 &&
+                            (other.character==='cat' || other.character==='blackcat'));
+                        return other!==v && canPlay && !other.weatherDone && !other.weatherAct && freeForWeather(other,now) &&
+                            Math.hypot(other.x-tip.x,other.y-tip.y)<distance && sceneAvailable(other,now) &&
+                            segmentDistance(pointer.x,pointer.y,other.x,other.y,tip.x,tip.y)>125;
+                    })) return false;
+                    ribbon.reserved=true;
+                    if (cat) {
+                        beginWeatherAct(v,'ribbon-paw',now,5000,{mark:ribbon,side:wind.x>0?1:-1,motion:playRibbon,
+                            valid:function () { return marks.indexOf(ribbon)>=0 && !ribbon.ending; }});
+                        return true;
+                    }
+                    beginWeatherAct(v,'gift-ribbon',now,5500,{mark:ribbon,motion:unwrapRibbon,valid:function () { return marks.indexOf(ribbon)>=0; }});
+                    return true;
+                }
+                if (!visibleForecast()) return false;
+                if (kind==='deer' && weather.indexOf('fog')>=0) {
+                    other=natureCompanions(v,['sleigh'],now,235,1)[0];
+                    if (!other) return false;
+                    startForecastPair(v,other,'fog-bell',now,5000,{motion:fogBell,valid:function () { return visibleForecast() && weather.indexOf('fog')>=0; }});
+                    return true;
+                }
+                if (kind==='snowmaiden' && !sky.snow && sky.temperature!==null && sky.temperature<0) return startFrostStar(v,now);
+                if (!sky.snow || !api.surfaceNear || (kind!=='elf' && kind!=='penguin') || wind.speed>=24) return false;
+                var bank=api.surfaceNear(v.x,v.y+v.height*.4,'snow',82);
+                if (!bank || !bank.valid() || segmentDistance(pointer.x,pointer.y,v.x,v.y,bank.x,bank.y)<140) return false;
+                if (kind==='penguin') {
+                    // Paired penguins keep their shared slide; a lone penguin needs room for both wings.
+                    if (bank.right-bank.left<Math.max(145,v.width*1.65) || visitors.some(function (p) { return p!==v && p.character==='penguin' && !p.leaving && Math.hypot(p.x-v.x,p.y-v.y)<245; }) ||
+                        marks.some(function (m) { return m.contact && m.contact.kind==='snow-groove' && !m.followed && Math.hypot(v.x-m.contact.x,v.y-m.contact.y)<150; })) return false;
+                    if (v.prefersAngel===undefined) v.prefersAngel=Math.random()<0.55;
+                    if (!v.prefersAngel) return false;
+                    var x=clamp(bank.x,bank.left+v.width*.5,bank.right-v.width*.5);
+                    beginWeatherAct(v,'snow-angel',now,5600,{surface:bank,x:x,motion:makeAngel,valid:visibleForecast});
+                } else {
+                    var dry=api.surfaceNear(bank.x,bank.y,'dry',110);
+                    if (!dry || !dry.valid() || dry.right-dry.left<55 || Math.hypot(dry.x-bank.x,dry.y-bank.y)<15 ||
+                        segmentDistance(pointer.x,pointer.y,bank.x,bank.y,dry.x,dry.y)<140) return false;
+                    beginWeatherAct(v,'boot-clean',now,6200,{surface:bank,dry:dry,motion:cleanBoots,valid:function () { return visibleForecast() && dry.valid(); }});
+                }
+                return true;
+            }
+
+            /** Pull the visible ribbon from its original box until it springs onto the two ears. */
+            function unwrapRibbon(v,act,now) {
+                var c=act.mark.contact, sign=v.x<c.x?-1:1;
+                if (!act.step) {
+                    var move=walkTo(v,c.x+sign*12,c.y-v.height*.22,140);
+                    if (move) return move;
+                    act.sign=sign; edgePose(v,act,'pull-ribbon',now);
+                }
+                if (act.step==='pull-ribbon') {
+                    var extension=clamp((now-act.since)/850,0,1)*32;
+                    act.mark.node.style.setProperty('--ribbon-width',(16+extension)+'px');
+                    act.mark.node.style.setProperty('--ribbon-flip',String(act.sign));
+                    if (now-act.since<900) return walkTo(v,c.x+act.sign*(12+extension),c.y-v.height*.22,65) || {};
+                    act.mark.node.style.visibility='hidden'; edgePose(v,act,'ribbon-ears',now);
+                    var cat=visitors.find(function (p) { return (p.character==='cat' || p.character==='blackcat') && !p.weatherAct &&
+                        freeForWeather(p,now) && Math.hypot(v.x-p.x,v.y-p.y)<210; });
+                    if (cat) { cat.node.style.setProperty('--gaze-side',v.x<cat.x?'-1':'1');react(cat,'watch-ribbon',now); }
+                } else if (now-act.since>1350) {
+                    act.finished=true; removeMark(act.mark); endWeatherAct(v);
+                }
+                return {};
+            }
+
+            /** The deer follows one quiet bell on the actual sleigh and can read its swing in silent mode. */
+            function fogBell(v,act,now) {
+                if (act.leader) {
+                    if (!act.step) {
+                        edgePose(v,act,'swing-bell',now);
+                        if (!v.silent && !act.leader.silent) playSound('sleigh-bell');
+                    }
+                    return {};
+                }
+                if (!act.step) {
+                    v.node.style.setProperty('--bell-ear',act.other.x<v.x?'-28deg':'28deg');
+                    edgePose(v,act,'listen-bell',now);
+                }
+                if (now-act.born<650) return {};
+                var sled=act.other, dx=v.x-sled.x, dy=v.y-sled.y, gap=Math.hypot(dx,dy)||1;
+                if (gap>(v.width+sled.width)*.43+6) return {dx:-dx,dy:-dy,speed:108};
+                if (act.step!=='fog-peek') edgePose(v,act,'fog-peek',now);
+                else if (now-act.since>700) endWeatherAct(v);
+                return {};
+            }
+
+            /** Follow the five strokes with the mitten on a frosted edge. Cold slowly refills the groove. */
+            function startFrostStar(v,now) {
+                var api=window.funnyWeather, bank=visibleForecast() && api.surfaceNear && api.surfaceNear(v.x,v.y,'frost',105);
+                if (!bank || !bank.valid() || bank.right-bank.left<40) return false;
+                var x=clamp(bank.x,bank.left+19,bank.right-19), y=bank.y+8;
+                if (segmentDistance(pointer.x,pointer.y,v.x,v.y,x-v.width*.28,y)<140) return false;
+                beginWeatherAct(v,'frost-star',now,5500,{surface:bank,x:x,y:y,motion:drawStar,valid:visibleForecast});
+                return true;
+            }
+
+            /** Move the mitten along the same pentagram that opens in the frost mask. */
+            function drawStar(v,act,now) {
+                if (act.step==='admire-star') {
+                    var back=walkTo(v,act.x-v.width*.65,act.y-v.height*.16,66);
+                    if (back) return back;
+                    endWeatherAct(v);
+                    return {};
+                }
+                if (!act.step) {
+                    var move=walkTo(v,act.x-v.width*.28,act.y-v.height*.13,105);
+                    if (move) return move;
+                    act.prop=winterMark('frost-drawing',act.x,act.y,8200,act.surface);
+                    edgePose(v,act,'trace-star',now);
+                }
+                if (marks.indexOf(act.prop)<0) { endWeatherAct(v); return {}; }
+                var t=clamp((now-act.since)/1500,0,1), stroke=Math.min(4,Math.floor(t*5)), part=t*5-stroke;
+                var from=(-90+stroke*144)*Math.PI/180, to=from+Math.PI*.8;
+                v.node.style.setProperty('--finger-x',((Math.cos(from)*(1-part)+Math.cos(to)*part)*11*120/v.width)+'px');
+                v.node.style.setProperty('--finger-y',((Math.sin(from)*(1-part)+Math.sin(to)*part)*11*100/v.height)+'px');
+                act.prop.node.style.setProperty('--star-dash',String(1-t));
+                if (t===1) {
+                    act.prop.node.appendChild(sprite('refrost-stroke'));
+                    act.prop.node.setAttribute('data-filled','true');
+                    act.prop=null;
+                    edgePose(v,act,'admire-star',now);
+                }
+                return {};
+            }
+
+            /** The flippers sweep twice; the penguin steps off its own print before snow covers it. */
+            function makeAngel(v,act,now) {
+                var y=act.surface.y-v.height*.36;
+                if (!act.step) {
+                    var move=walkTo(v,act.x,y,115);
+                    if (move) return move;
+                    edgePose(v,act,'angel-wings',now);
+                }
+                if (act.step==='angel-wings') {
+                    var t=Math.min(1,(now-act.since)/1580);
+                    v.node.style.setProperty('--flipper-turn',(Math.pow(Math.sin(t*Math.PI*2),2)*48)+'deg');
+                    if (t===1) {
+                        winterMark('angel-print',act.x,act.surface.y-4,8200,act.surface);
+                        edgePose(v,act,'stand-up',now);
+                    }
+                } else {
+                    var side=act.x-act.surface.left>act.surface.right-act.x?-1:1;
+                    var exit=walkTo(v,act.x+side*v.width*.68,y-8,85);
+                    if (exit) return exit;
+                    endWeatherAct(v);
+                }
+                return {};
+            }
+
+            /** Three diminishing prints follow actual footfalls on the dry ledge. */
+            function cleanBoots(v,act,now) {
+                var dry=act.dry, move;
+                if (!act.step) {
+                    move=walkTo(v,act.surface.x,act.surface.y-v.height*.4,115);
+                    if (move) return move;
+                    act.sign=dry.x<=(dry.left+dry.right)/2?1:-1;
+                    act.start=clamp(dry.x,dry.left+6+(act.sign<0?36:0),dry.right-6-(act.sign>0?36:0));
+                    act.prints=0; edgePose(v,act,'wet-boots',now);
+                }
+                if (act.step==='wet-boots') {
+                    var x=act.start+act.sign*act.prints*17;
+                    move=walkTo(v,x,dry.y-v.height*.4,92);
+                    if (move) return move;
+                    var print=winterMark('wet-boot',x,dry.y+(act.prints%2)*2,3500,dry);
+                    print.node.style.setProperty('--wet-ink',String(.85-act.prints*.26));
+                    if (++act.prints===3) edgePose(v,act,'tap-boots',now);
+                } else if (now-act.since>620) {
+                    winterMark('boot-snow',v.x,dry.y-6,1200,dry); endWeatherAct(v);
+                }
+                return {};
+            }
+
             /** Walk within broom reach before gathering, then hold still as the wind returns the crumbs. */
             function broomCrumbs(v,act,now) {
                 var move=walkTo(v,act.crumbs.x+v.width*.38,act.crumbs.y-v.height*.32,100);
@@ -1522,6 +2645,26 @@
                 var web = marks.find(function (m) { return m.owner===v && m.woven && !m.ending && !m.broken && !m.reserved && m.expires-now>2000; });
                 if (!web || distanceToMark(web.contact,v.x,v.y)>225) return false;
                 var c=web.contact, dx=c.toX-c.x, dy=c.toY-c.y, hit, drop;
+                var checkAt=0, anchored=true;
+                function intact() {
+                    var at=performance.now();
+                    if (at>=checkAt) {checkAt=at+300;anchored=webAnchorsStable(c);}
+                    return marks.indexOf(web)>=0 && !web.broken && !web.ending && anchored;
+                }
+                var api=window.funnyWeather;
+                if (sky.snow && visibleForecast() && api.catchWebFlake && intact() &&
+                    segmentDistance(pointer.x,pointer.y,v.x,v.y,(c.x+c.toX)/2,(c.y+c.toY)/2)>160) {
+                    hit=api.catchWebFlake(c);
+                    if (hit) {
+                        if (v.perch) {takeOff(v,now);v.fleeUntil=0;}
+                        web.reserved=true;web.node.setAttribute('data-web-flake','caught');
+                        web.node.style.setProperty('--flake-at',(hit.t*100)+'%');
+                        beginWeatherAct(v,'snowy-web',now,3800,{mark:web,hit:hit,motion:snowyWeb,valid:function () {
+                            return visibleForecast() && intact();
+                        }});
+                        return true;
+                    }
+                }
                 var fly=visitors.find(function (f) { return f.character==='fly' && !f.weatherAct && !f.weatherDone &&
                     freeForWeather(f,now) && sceneAvailable(f,now) && distanceToMark(c,f.x,f.y)<115; });
                 if (fly) {
@@ -1538,12 +2681,8 @@
                 if (segmentDistance(pointer.x,pointer.y,v.x,v.y,hit.x,hit.y)<135 || (drop && !drop.reserve())) return false;
                 if (v.perch) { takeOff(v,now); v.fleeUntil=0; }
                 web.reserved=true;
-                var checkAt=0, anchored=true;
                 var props={mark:web,drop:drop,hit:hit,motion:webSignal,valid:function () {
-                    var at=performance.now();
-                    if (at>=checkAt) { checkAt=at+300; anchored=webAnchorsStable(c); }
-                    return marks.indexOf(web)>=0 && !web.broken && !web.ending && anchored &&
-                        (!drop || climate().rain);
+                    return intact() && (!drop || climate().rain);
                 }};
                 if (fly) startForecastPair(v,fly,'web-signal',now,3200,props);
                 else beginWeatherAct(v,'web-signal',now,3300,props);
@@ -1751,11 +2890,11 @@
             function startEdgeScene(v, now, sky) {
                 if (now-v.born < 1800 || now < v.edgeProbeAt) return false;
                 var kind = v.character;
-                if (['cat','blackcat','spiders','zombie','snowmaiden','butterfly','martenitsa','chick','bat','deer','imp','firefly','penguin','witch'].indexOf(kind) < 0) return false;
+                if (['cat','blackcat','spiders','zombie','snowmaiden','butterfly','martenitsa','chick','bat','deer','imp','firefly','penguin','witch','elf','sleigh','robin','snowman'].indexOf(kind) < 0) return false;
                 v.edgeProbeAt = now + 350;
                 if (kind === 'spiders') return startWebSignal(v,now,sky) || startSilkRide(v, now);
                 if (!freeForWeather(v, now)) return false;
-                if (forecastEncounter(v,now,sky)) return true;
+                if (weatherMeeting(v,now,sky) || forecastEncounter(v,now,sky) || winterEncounter(v,now,sky)) return true;
                 if (kind === 'witch' && !v.trickDone && wind.speed>=8) {
                     var crumbs=nearbyDebris(v,190,true).find(function (item) {
                         return segmentDistance(pointer.x,pointer.y,v.x,v.y,item.x+v.width*.38,item.y-v.height*.32)>135;
@@ -1797,7 +2936,7 @@
                     beginWeatherAct(v,'lost-shoe',now,6000,{surface:pool,mark:pool.mark});
                 } else if (kind === 'snowmaiden' && sky.snow && sky.temperature !== null && sky.temperature < 0) {
                     var api = window.funnyWeather, chimes = api && api.iciclesNear && api.iciclesNear(v.x,v.y,155);
-                    if (!chimes) return false;
+                    if (!chimes) return startFrostStar(v,now);
                     beginWeatherAct(v,'ice-music',now,4600,{chimes:chimes,valid:chimes.valid});
                 } else if (kind === 'butterfly' && sky.sun && sky.temperature > 10) {
                     var bloom = nearbyBloom(v);
@@ -2089,7 +3228,7 @@
                     var x=act.surface.x,y=act.surface.y-v.height/2;
                     if (!act.cracked) {
                         if (Math.hypot(x-v.x,y-v.y)>45) return {dx:x-v.x,dy:y-v.y,speed:110};
-                        if (!act.surface.crack()) { endWeatherAct(v); return {}; }
+                        if (!act.surface.crack('polarbear',act.turn)) { endWeatherAct(v); return {}; }
                         act.cracked=now; act.dx=v.x-x || -1; act.dy=v.y-y;
                         if (v.pursuit) { var prey=v.pursuit.other; prey.pursuit=null; prey.chaseAfter=now+4500; encounterState(prey,''); v.pursuit=null; }
                         v.chaseAfter=now+4500; encounterState(v,''); v.node.setAttribute('data-weather-act','ice-retreat');
@@ -2234,6 +3373,19 @@
                         act.arrived = now; v.node.firstChild.firstChild.setAttribute('href',options.spriteUrl+'#vampire');
                         v.node.setAttribute('data-weather-act','shade-rest'); v.sunShelter = act.surface;
                     }
+                    if (!act.tested && now-act.arrived>420) {
+                        act.tested=true;
+                        var api=window.funnyWeather;
+                        if (api && api.sunCovered && typeof api.sunCovered()==='boolean') {
+                            var next=shadeSpot(v,null,act.surface.node);
+                            if (next) {
+                                act.target=next;act.motion=cloudCrossing;
+                                act.until=act.turn.until=Math.min(v.born+v.lifetime-1600,now+7200);
+                                act.valid=function () { return visibleForecast() && next.valid(); };
+                                v.node.setAttribute('data-weather-act','cloud-crossing');
+                            }
+                        }
+                    }
                     if (now-act.arrived > 1800) endWeatherAct(v);
                     return {};
                 }
@@ -2304,6 +3456,10 @@
                 var kind = v.character, api = window.funnyWeather, cat = kind === 'cat' || kind === 'blackcat';
                 var perched = v.perch && v.perch.arrived && (kind === 'snail' || kind === 'vampire');
                 if (!(freeForWeather(v,now) || perched && !v.pursuit && !v.fear && !v.pair && !v.reactionUntil)) return false;
+                if (kind==='snail' && perched && sky.rain && visibleForecast() && api.dripNear && !(now<v.shellDropProbe)) {
+                    v.shellDropProbe=now+180;
+                    if (startShellDrop(v,now)) return true;
+                }
                 if (cat) {
                     var snail = visitors.filter(function (other) {
                         return other.character === 'snail' && !other.weatherDone && !other.weatherAct && !other.shellTried &&
@@ -2446,9 +3602,9 @@
             }
 
             /** Reserve nearby free companions once; a shared deadline prevents chains of followers. */
-            function natureCompanions(v, kinds, now, radius, count) {
+            function natureCompanions(v, kinds, now, radius, count, allowHole) {
                 return visitors.filter(function (other) {
-                    return other !== v && kinds.indexOf(other.character) >= 0 && !other.weatherAct && !other.weatherDone && freeForWeather(other, now) &&
+                    return other !== v && kinds.indexOf(other.character) >= 0 && !other.weatherAct && !other.weatherDone && freeForWeather(other, now, allowHole) &&
                         sceneAvailable(other, now) && Math.hypot(other.x - v.x, other.y - v.y) < radius && segmentDistance(pointer.x, pointer.y, v.x, v.y, other.x, other.y) > 130;
                 }).slice(0, count);
             }
@@ -2590,10 +3746,10 @@
             }
 
             /** Shade borrows a visible edge; scrolling, removal or a changed rectangle invalidates it. */
-            function shadeSpot(v, side) {
+            function shadeSpot(v, side, previous) {
                 var found = null, nearest = 180;
                 Array.prototype.slice.call(document.querySelectorAll('button,[id^="blockPortal_"],.listTable'), 0, 180).forEach(function (block) {
-                    if (block.closest('.funny-eaten,.funny-controls,[aria-hidden="true"],details:not([open]),[hidden]')) return;
+                    if (block===previous || block.closest('.funny-eaten,.funny-controls,[aria-hidden="true"],details:not([open]),[hidden]')) return;
                     var r = block.getBoundingClientRect(), style = window.getComputedStyle(block);
                     if (r.width < v.width + 20 || r.height < 8 || r.top < 0 || r.bottom > window.innerHeight - (side === 'top' ? 0 : v.height) || r.left < 0 || r.right > window.innerWidth ||
                         style.visibility !== 'visible' || Number(style.opacity) === 0) return;
@@ -2603,10 +3759,11 @@
                         if (Math.abs(wind.x)>=Math.abs(wind.y)) { x=wind.x>0?r.right+v.width/2+6:r.left-v.width/2-6; y=(r.top+r.bottom)/2; }
                         else y=wind.y>0?r.bottom+v.height/2+6:r.top-v.height/2-6;
                     }
+                    if (y < minimumY(v.height, v.outfit)) return;
                     var marginY = side === 'top' ? v.height/2 : v.height;
                     if (side && (x<v.width || x>window.innerWidth-v.width || y<marginY || y>window.innerHeight-marginY)) return;
                     var distance = Math.hypot(x - v.x, y - v.y);
-                    if (distance >= nearest || segmentDistance(pointer.x, pointer.y, v.x, v.y, x, y) < 140) return;
+                    if ((previous && distance<55) || distance >= nearest || segmentDistance(pointer.x, pointer.y, v.x, v.y, x, y) < 140) return;
                     nearest = distance;
                     var checkAt = 0, valid = true;
                     found = {x:x,y:y,rect:r,node:block,valid:function () {
@@ -2856,9 +4013,11 @@
                     return {};
                 }
                 if (act.kind === 'boat') {
+                    if (act.grounded) return groundedBoat(v,act,now);
                     if (!act.boarded) {
                         var dx = act.x - v.x, dy = act.y - v.y;
                         if (Math.hypot(dx, dy) > 18) return {dx:dx,dy:dy,speed:110};
+                        if (act.surface.floatLeaf) act.surface.floatLeaf();
                         act.boarded = now; v.node.setAttribute('data-weather-act', 'sailing');
                     }
                     var progress = Math.min(1, (now - act.boarded) / 2300);
@@ -3011,11 +4170,12 @@
             /** At most one silent peek per page, replacing an automatic group near a visible block. */
             function showPeek() {
                 if (!active()) return false;
+                var minTop = Math.max(90, readSkyBottom(true) + 34);
                 var pool = characters().filter(function (name) { return name !== 'fly' && name !== 'mosquito' && name !== 'present'; }), positions = [];
                 if (!pool.length) return false;
                 Array.prototype.forEach.call(document.querySelectorAll('[id^="blockPortal_"]'), function (block) {
                     var rect = block.getBoundingClientRect(), x = (rect.left + rect.right) / 2;
-                    if (rect.width > 80 && rect.height > 0 && rect.top >= 90 && rect.top < window.innerHeight - 40 && rect.left >= 0 && rect.right <= window.innerWidth && !block.closest('[aria-hidden="true"]') && Math.hypot(x - pointer.x, rect.top - pointer.y) > 180) positions.push({x:x,y:rect.top});
+                    if (rect.width > 80 && rect.height > 0 && rect.top >= minTop && rect.top < window.innerHeight - 40 && rect.left >= 0 && rect.right <= window.innerWidth && !block.closest('[aria-hidden="true"]') && Math.hypot(x - pointer.x, rect.top - pointer.y) > 180) positions.push({x:x,y:rect.top});
                 });
                 if (!positions.length) return false;
                 var place = positions[Math.floor(Math.random() * positions.length)];
@@ -3056,13 +4216,15 @@
                 var insect = character === 'fly' || character === 'mosquito';
                 var feeds = character === 'mosquito' || character === 'vampire';
                 var visitsElements = insect || feeds || character === 'spiders' || character === 'mouse' || character === 'snail';
-                var width = character === 'sleigh' ? 120 : character === 'muncher' ? 96 : character === 'polarbear' ? 100 : character === 'mouse' || character === 'snail' ? 58 : character === 'penguin' ? 64 : character === 'wolf' ? 86 : character === 'present' ? Math.min(200, Math.min(window.innerWidth, window.innerHeight) * 0.25) : character === 'imp' ? 64 : insect ? 58 : 76, height = width * 5 / 6;
+                var width = character === 'sleigh' ? 120 : character === 'muncher' ? 96 : character === 'polarbear' ? 100 : ['mouse','snail','robin','frog','hedgehog'].indexOf(character) >= 0 ? 58 : character === 'penguin' ? 64 : character === 'wolf' ? 86 : character === 'present' ? Math.min(200, Math.min(window.innerWidth, window.innerHeight) * 0.25) : character === 'imp' ? 64 : insect ? 58 : 76, height = width * 5 / 6;
                 // A split copy jumps right beside its original, which is under the pointer that clicked it
                 // Visitors from a present scatter from the lid, with a short delay between arrivals.
                 var destination = reason === 'present' ? {x: random(width / 2 + 20, window.innerWidth - width / 2 - 20), y: random(height / 2 + 20, window.innerHeight - height / 2 - 20)} :
                     reason === 'copy' ? {x: clamp(origin.x + random(-1.2, 1.2) * width, width / 2 + 20, window.innerWidth - width / 2 - 20),
                     y: clamp(origin.y + random(-1.2, 1.2) * height, height / 2 + 20, window.innerHeight - height / 2 - 20)} : safePosition(width, height, reason === 'manual' ? null : origin);
                 if (!destination) return false;
+                var pond=character==='frog' ? frogPool() : null;
+                if (character==='frog' && options.mode==='auto' && !pond) return false;
                 if (timer) {
                     window.clearTimeout(timer);
                     timer = 0;
@@ -3084,16 +4246,24 @@
                     x: origin.x, y: origin.y,
                     from: {x: origin.x, y: origin.y}, destination: destination,
                     launched: true, born: now, previous: now, leaving: 0,
-                    lifetime: character === 'muncher' ? 77000 : character === 'mouse' ? 45000 : random(20000, 35000), fleeUntil: 0, silent: reason === 'notification', eaten: [], mealMarks: [], insect: insect, feeds: feeds, visitsElements: visitsElements,
+                    lifetime: character === 'muncher' ? 77000 : character === 'mouse' ? 45000 : random(120000, 150000), fleeUntil: 0, silent: reason === 'notification', eaten: [], mealMarks: [], insect: insect, feeds: feeds, visitsElements: visitsElements,
                     contact: {x:character === 'mouse' ? width * 0.4 : character === 'mosquito' ? -width * 0.13 : 0,y:height * (character === 'mouse' ? 0.11 : character === 'vampire' ? -0.05 : 0.3)}
                 };
+                if (pond) {
+                    visitor.x=pond.x;visitor.y=pond.y-height*.23;visitor.launched=false;
+                    beginWeatherAct(visitor,'pond-hunt',now,8500,{surface:pond,valid:visibleForecast,motion:frogHunt});
+                    edgePose(visitor,visitor.weatherAct,'pond-eyes',now);
+                }
                 if (reason === 'copy' || reason === 'present') visitor.silent = !!origin.silent;
                 if (character === 'imp') {
-                    visitor.deadline = origin.deadline || now + 60000;
+                    visitor.deadline = origin.deadline || now + MAX_VISITOR_AGE;
                     visitor.rainSplitAfter = now + random(12000, 18000);
                     if (reason === 'copy' && origin.rain) node.setAttribute('data-rain-born', 'true');
                 }
+                if (character === 'hedgehog') node.setAttribute('data-leaf-coat','pile');
                 if (character === 'present') {
+                    var label=document.createElement('i');label.className='funny-present-tag';node.appendChild(label);
+                    visitor.tag={node:label};
                     visitor.greeted = true;
                     var drift = random(0, Math.PI * 2);
                     visitor.wander = {x:Math.cos(drift),y:Math.sin(drift)};
@@ -3108,7 +4278,7 @@
                 if (character === 'spiders') {
                     // A vertical entry must not pass through the stationary pointer.
                     if (Math.abs(destination.x - pointer.x) < 110) destination.x = clamp(pointer.x + (pointer.x < window.innerWidth / 2 ? 130 : -130), width, window.innerWidth - width);
-                    visitor.x = destination.x; visitor.y = -height / 2; visitor.descending = true;
+                    visitor.x = destination.x; visitor.descending = true;
                     var line = document.createElement('div'); line.className = 'funny-spider-line'; line.setAttribute('aria-hidden', 'true');
                     [25, 60, 96].forEach(function (x) { var strand = document.createElement('i'); strand.style.left = x / 120 * 100 + '%'; line.appendChild(strand); });
                     document.body.appendChild(line); visitor.thread = line; node.setAttribute('data-descending', 'true');
@@ -3117,10 +4287,16 @@
                 visitors.push(visitor);
                 weather = window.funnyWeather ? window.funnyWeather.current() : '';
                 dress(visitor);
+                var top = minimumY(height, visitor.outfit);
+                if (skyBottom) {
+                    visitor.from.y = Math.max(visitor.from.y, top);
+                    destination.y = Math.max(destination.y, top);
+                }
+                if (visitor.descending) visitor.y = visitor.from.y = skyBottom ? top : -height / 2;
                 positionVisitor(visitor, now);
                 document.body.appendChild(node);
                 // Notifications already have their own sound.
-                if (reason !== 'notification' && !silent) playSound(character);
+                if (reason !== 'notification' && !silent && character!=='hedgehog') playSound(character);
                 if (!frame) frame = window.requestAnimationFrame(animate);
                 return true;
             }
@@ -3134,6 +4310,7 @@
                     return;
                 }
                 lastFrame = now;
+                skyBottom = readSkyBottom(false);
                 if (now - weatherAt >= 1000) {
                     weatherAt = now;
                     weather = window.funnyWeather ? window.funnyWeather.current() : '';
@@ -3158,7 +4335,12 @@
                     for (var i = 0; i < free.length; i++) {
                         for (var j = i + 1; j < free.length; j++) {
                             var a = free[i], b = free[j];
+                            var pondA=a.weatherAct && a.weatherAct.kind==='pond-hunt', pondB=b.weatherAct && b.weatherAct.kind==='pond-hunt';
+                            // The stork flies above the water; its shadow can cross without pushing the frog out of the pond.
+                            if ((pondA && b.character==='stork' && !b.perch) || (pondB && a.character==='stork' && !a.perch)) continue;
                             // An active meal pair may overlap; other visitors normally keep their distance.
+                            if (a.weatherAct && a.weatherAct.group && b.weatherAct && a.weatherAct.group===b.weatherAct.group && /^(runner-ride|loose-parcel|antler-perch|scarf-gust)$/.test(a.weatherAct.kind)) continue;
+                            if ((a.tag && a.tag.owner===b) || (b.tag && b.tag.owner===a)) continue;
                             if ((a.weatherAct && a.weatherAct.stork === b) || (b.weatherAct && b.weatherAct.stork === a)) continue;
                             if (a.pursuit && a.pursuit.hunt && a.pursuit.other === b) continue;
                             // The shared doorway is narrow; allow mice to cross only while entering it.
@@ -3178,8 +4360,9 @@
                             var nx = distance ? dx / distance : Math.cos(i + j);
                             var ny = distance ? dy / distance : Math.sin(i + j);
                             var push = (spacing - distance) / 2;
-                            if (!a.perch || !a.perch.arrived) { a.x -= nx * push * (b.perch && b.perch.arrived ? 2 : 1); a.y -= ny * push * (b.perch && b.perch.arrived ? 2 : 1); }
-                            if (!b.perch || !b.perch.arrived) { b.x += nx * push * (a.perch && a.perch.arrived ? 2 : 1); b.y += ny * push * (a.perch && a.perch.arrived ? 2 : 1); }
+                            var fixedA=pondA || (a.perch && a.perch.arrived), fixedB=pondB || (b.perch && b.perch.arrived);
+                            if (!fixedA) { a.x-=nx*push*(fixedB?2:1); a.y-=ny*push*(fixedB?2:1); }
+                            if (!fixedB) { b.x+=nx*push*(fixedA?2:1); b.y+=ny*push*(fixedA?2:1); }
                         }
                     }
                 }
@@ -3191,11 +4374,13 @@
                     v.x = clamp(v.x, v.width / 2 + 8, window.innerWidth - v.width / 2 - 8);
                     v.y = clamp(v.y, v.height / 2 + 8, window.innerHeight - v.height / 2 - 8);
                 }
+                if (skyBottom) v.y = Math.max(v.y, minimumY(v.height, v.outfit));
                 var bob = v.leaving || v.descending || (v.perch && v.perch.arrived) ? 0 : Math.sin((now - v.born) / (v.fed ? 650 : 380)) * 3;
                 v.node.style.transform = 'translate(' + (v.x - v.width / 2) + 'px,' + (v.y - v.height / 2 + bob) + 'px)';
                 if (v.thread) {
                     v.thread.style.left = (v.x - v.width / 2) + 'px'; v.thread.style.width = v.width + 'px';
-                    v.thread.style.height = Math.max(0, v.y - v.height / 2) + 'px';
+                    v.thread.style.top = skyBottom + 'px';
+                    v.thread.style.height = Math.max(0, v.y - v.height / 2 - skyBottom) + 'px';
                 }
                 var kind = trailKinds[v.character], winter = v.character === 'sleigh' || v.character === 'deer';
                 if (v.character === 'snowman') {
@@ -3212,7 +4397,7 @@
                 var footY = v.y + v.height * (v.character === 'sleigh' ? 0.26 : v.character === 'deer' ? 0.39 : v.character === 'snail' ? 0.3 : 0.5) + bob;
                 var escaping = v.exiting || now < v.fleeUntil || now - v.born >= v.lifetime || !!v.pursuit || !!v.fear || !!v.holeTarget;
                 var trailDelay = (kind ? (kind === 'feather' ? 1200 : 500) * (gentle ? 1.8 : 1) : 350) * (escaping ? 2.2 : 1) / (scene ? scene.quality() : 1);
-                if (v.trail && !v.launched && !v.descending && !v.leaving && now - v.trail.time >= trailDelay && Math.hypot(v.x - v.trail.x, footY - v.trail.y) >= (kind ? 14 : 8)) {
+                if (v.trail && !(v.weatherAct && (/^(hidden-tracks|snow-tunnel)$/.test(v.weatherAct.kind) || (v.character==='mouse' && v.weatherAct.kind==='runner-ride'))) && !v.launched && !v.descending && !v.leaving && now - v.trail.time >= trailDelay && Math.hypot(v.x - v.trail.x, footY - v.trail.y) >= (kind ? 14 : 8)) {
                     if (kind) characterTrail(v, footY, kind, escaping);
                     if (!winter && window.funnyWeather) window.funnyWeather.trace(v.trail.x, v.trail.y, v.x, footY);
                     v.trail = null;
@@ -3252,7 +4437,8 @@
                     var wolf = v.character === 'wolf' ? v : other.character === 'wolf' ? other : null;
                     if (wolf && !wolf.fear && !wolf.sated) wolf.lostPrey = wolf === v ? other : v;
                     [v, other].forEach(function (actor) {
-                        if (actor.pursuit.chasing && !actor.pursuit.hunt && now - actor.pursuit.started >= 600 && availableForEncounter(actor, now)) react(actor, 'tired', now);
+                        if (actor.pursuit.chasing && now-actor.pursuit.started>=600 && availableForEncounter(actor,now) &&
+                            (!actor.pursuit.hunt || (actor===wolf && pantOnFrost(actor,now)))) react(actor,'tired',now);
                         actor.pursuit = null; actor.chaseAfter = now + rest; encounterState(actor, '');
                     });
                 });
@@ -3262,7 +4448,7 @@
                     var prey = null, nearest = Infinity;
                     visitors.forEach(function (v) {
                         var distance = Math.hypot(wolf.x - v.x, wolf.y - v.y);
-                        if (v === wolf || v.character === 'wolf' || v.character === 'polarbear' || v.character === 'penguin' || v.fear || (wolf.knowsGhosts && ghostKinds.indexOf(v.character) >= 0) || v.pursuit || !availableForEncounter(v, now) || distance >= nearest) return;
+                        if ((v.weatherAct && v.weatherAct.kind === 'snow-tunnel') || v === wolf || v.character === 'wolf' || v.character === 'polarbear' || v.character === 'penguin' || v.character === 'hedgehog' || v.fear || (wolf.knowsGhosts && ghostKinds.indexOf(v.character) >= 0) || v.pursuit || !availableForEncounter(v, now) || distance >= nearest) return;
                         prey = v; nearest = distance;
                     });
                     if (!prey) return;
@@ -3275,13 +4461,13 @@
                 visitors.forEach(function (hunter) {
                     var choices = pursuitPartners[hunter.character];
                     if (!choices || hunter.pursuit || now < hunter.chaseAfter || hunter.reactionUntil || hunter.pair || !availableForEncounter(hunter, now)) return;
-                    if (hunter.weatherAct && /^(boat-watch|sneeze|windbreak|nose-fly)$/.test(hunter.weatherAct.kind)) return;
+                    if (hunter.weatherAct && /^(boat-watch|sneeze|windbreak|nose-fly|snow-pounce|lost-tracks)$/.test(hunter.weatherAct.kind)) return;
                     if ((hunter.character === 'cat' || hunter.character === 'blackcat') && !hunter.weatherAct && !hunter.weatherDone) {
                         var passenger = visitors.filter(function (v) { return v.weatherAct && v.weatherAct.kind === 'boat' && v.weatherAct.boarded && Math.hypot(v.x - hunter.x, v.y - hunter.y) < 240; })[0];
                         if (passenger) { beginWeatherAct(hunter, 'boat-watch', now, Math.min(3000, passenger.weatherAct.until - now), {leader:passenger,turn:passenger.weatherAct.turn}); return; }
                     }
                     var prey = visitors.filter(function (v) {
-                        return !(v.weatherAct && v.weatherAct.kind === 'boat' && v.weatherAct.boarded) && choices.indexOf(v.character) >= 0 && !v.pair && !v.pursuit && !(now < v.chaseAfter) && availableForEncounter(v, now) &&
+                        return !(v.weatherAct && (/^(hidden-tracks|snow-tunnel)$/.test(v.weatherAct.kind) || (v.weatherAct.kind === 'boat' && v.weatherAct.boarded))) && choices.indexOf(v.character) >= 0 && !v.pair && !v.pursuit && !(now < v.chaseAfter) && availableForEncounter(v, now) &&
                             Math.hypot(hunter.x - v.x, hunter.y - v.y) < 240 && segmentDistance(pointer.x, pointer.y, hunter.x, hunter.y, v.x, v.y) > 100;
                     })[0];
                     if (!prey) return;
@@ -3423,6 +4609,7 @@
 
             /** A visible bite and a short rest keep meals distinct; they never change the score. */
             function devour(wolf, prey, now) {
+                wolf.pantAfterMeal = now-wolf.pursuit.started>=600 && climate().temperature<0;
                 wolf.pursuit = prey.pursuit = null; wolf.chaseAfter = now + 1800; encounterState(wolf, '');
                 wolf.meals = (wolf.meals || 0) + 1;
                 if (!wolf.mealLimit) wolf.mealLimit = Math.random() < 0.5 ? 2 : 3;
@@ -3604,10 +4791,10 @@
                     if (!foodOnly && mark.contact && mark.contact.kind === 'dust' && !mark.ending) debris.push({x:mark.contact.x,y:mark.contact.y,clear:function () { removeMark(mark); }});
                 });
                 bursts.forEach(function (effect) {
-                    if (effect.kind === 'crumb') debris.push({food:true,x:effect.x,y:effect.y,clear:function () { removeBurst(effect); }});
+                    if (effect.kind === 'crumb') debris.push({food:true,node:effect.node,x:effect.x,y:effect.y,clear:function () { removeBurst(effect); }});
                 });
                 function biteCrumbs(node) {
-                    if (!node.getAttribute('data-swept')) debris.push({food:true,x:parseFloat(node.style.left),y:parseFloat(node.style.top),clear:function () { node.setAttribute('data-swept','true'); }});
+                    if (!node.getAttribute('data-swept')) debris.push({food:true,node:node,x:parseFloat(node.style.left),y:parseFloat(node.style.top),clear:function () { node.setAttribute('data-swept','true'); }});
                 }
                 visitors.forEach(function (actor) { actor.mealMarks.forEach(biteCrumbs); });
                 restorations.forEach(function (effect) { if (effect.remove) biteCrumbs(effect.node); });
@@ -3796,6 +4983,7 @@
                         y = r.bottom + v.height / 2 - 5;
                         if (y + v.height / 2 > window.innerHeight - 20 || segmentDistance(pointer.x, pointer.y, v.x, v.y, x, y) < 130) return;
                     }
+                    if (y < minimumY(v.height, v.outfit)) return;
                     var distance = Math.hypot(x - v.x, y - v.y);
                     if (distance >= nearest || Math.hypot(x - pointer.x, y - pointer.y) < 150 || visitors.some(function (other) {
                         return other !== v && other.perch && Math.hypot(x - other.perch.x, y - other.perch.y) < v.width + 12;
@@ -3861,7 +5049,7 @@
                 // Keep interactive props longer than expendable footprints, within the same total cap.
                 var limit = clamp(Math.floor(window.innerWidth * window.innerHeight / 33000 * (scene ? scene.quality() : 1)), 6, gentle ? 12 : 24);
                 if (marks.length >= limit) removeMark(marks.filter(function (mark) {
-                    return !mark.reserved && (!mark.contact || ['web', 'gift', 'hole', 'puddle', 'swept-pile', 'cooling-flakes', 'meal-remains', 'snow-hat', 'snow-groove'].indexOf(mark.contact.kind) < 0);
+                    return !mark.reserved && (!mark.contact || ['web', 'gift', 'hole', 'puddle', 'swept-pile', 'cooling-flakes', 'meal-remains', 'snow-hat', 'snow-groove', 'gift-ribbon'].indexOf(mark.contact.kind) < 0);
                 })[0] || marks[0]);
                 node.setAttribute('aria-hidden', 'true');
                 document.body.appendChild(node);
@@ -4007,7 +5195,7 @@
             function flyInsect(v, now, delta) {
                 if (!v.flight || now >= v.flight.until) {
                     var margin = v.width, x = clamp(v.x + random(-140, 140), margin, window.innerWidth - margin);
-                    var y = clamp(v.y + random(-100, 100), margin, window.innerHeight - margin);
+                    var y = clamp(v.y + random(-100, 100), Math.max(margin, minimumY(v.height, v.outfit)), window.innerHeight - margin);
                     if (segmentDistance(pointer.x, pointer.y, v.x, v.y, x, y) < 85) { x = v.x; y = v.y; }
                     v.flight = {x:x,y:y,until:now + random(1200, 2300)};
                 }
@@ -4050,7 +5238,7 @@
                 return false;
             }
 
-            /** Approaches slowly and flees quickly; the monster has an 80-second limit, others 60. */
+            /** Approaches slowly and flees quickly; the monster has an 80-second limit and ordinary visitors have three minutes. */
             function animateVisitor(v, now) {
                 if (v.pair && !pairActive(v.pair, now)) endPair(v);
                 if (v.leaf && (!availableForEncounter(v, now) || v.pursuit || v.fear)) { v.leaf = null; v.node.setAttribute('data-leaf-play', ''); }
@@ -4063,18 +5251,20 @@
                 if (v.peckTarget && (marks.indexOf(v.peckTarget) < 0 || v.peckTarget.ending)) v.reactionUntil = now;
                 if (v.reactionUntil && now >= v.reactionUntil) {
                     if (v.reaction === 'sweep') v.node.setAttribute('data-sweep-wind','');
+                    var finishedMeal = v.reaction === 'gulp' && v.pantAfterMeal;
                     var startled = v.reaction === 'paw' && availableForEncounter(v, now, 65);
                     var seed = v.peckTarget;
                     var peck = v.reaction === 'forage' && availableForEncounter(v, now, 65) && marks.indexOf(seed) >= 0 && !seed.ending && distanceToMark(seed.contact, v.x, v.y + v.height / 2) < 40;
                     releaseSeeds(v);
                     v.reaction = ''; v.reactionUntil = 0; v.propDirection = null; v.node.setAttribute('data-reaction', '');
+                    if (finishedMeal && !v.fear && !v.pursuit && availableForEncounter(v,now) && pantOnFrost(v,now)) react(v,'tired',now);
                     if (startled) react(v, 'jump', now);
                     if (peck) peckSeeds(v, seed, now);
                 }
                 satisfiedWolf(v, now);
-                if ((v.deadline && now >= v.deadline) || elapsed >= (v.character === 'muncher' ? 80000 : 60000) || (v.leaving && now - v.leaving >= (v.leaveDuration || v.splatDuration || 250))) {
+                if ((v.deadline && now >= v.deadline) || elapsed >= (v.character === 'muncher' ? 80000 : MAX_VISITOR_AGE) || (v.leaving && now - v.leaving >= (v.leaveDuration || v.splatDuration || 250))) {
                     if (v.swallowed && !v.remainsCancelled) leaveMealRemains(v);
-                    removeVisitor(v, !v.leaving || v.holeEscaped); return;
+                    removeVisitor(v, !v.leaving || v.holeEscaped || v.pondEscaped); return;
                 }
                 if (v.insect && wind.speed>=24 && v.perch && !v.pursuit) takeOff(v,now);
                 weatherScenes(v, now, delta);
@@ -4093,15 +5283,16 @@
                     if (now < v.fleeUntil || elapsed >= 1800) releaseThread(v);
                     else {
                         var descent = 1 - Math.pow(1 - elapsed / 1800, 2);
-                        v.y = -v.height / 2 + (v.destination.y + v.height / 2) * descent;
+                        v.y = v.from.y + (v.destination.y - v.from.y) * descent;
                         v.launched = elapsed < 650;
                         return;
                     }
                 }
-                if (v.character === 'mouse' && !v.launched && !v.leaving && !v.exiting && mouseExit(v, now, delta)) return;
+                if (v.character === 'mouse' && !(v.weatherAct && (v.weatherAct.kind==='runner-ride' || v.weatherAct.grounded)) && !v.launched && !v.leaving && !v.exiting && mouseExit(v, now, delta)) return;
                 if (v.character === 'muncher' && !v.fear && !v.pursuit && !v.launched && !v.leaving && !v.exiting && elapsed < v.lifetime && munch(v, now, delta)) return;
+                if (v.collarCopy && elapsed>2100) {v.collarCopy=false;v.node.setAttribute('data-collar-copy','');}
                 if (v.launched) {
-                    var progress = Math.min(1, elapsed / 650), ease = 1 - Math.pow(1 - progress, 3);
+                    var progress = Math.min(1, elapsed / (v.collarCopy ? 1050 : 650)), ease = 1 - Math.pow(1 - progress, 3);
                     v.x = v.from.x + (v.destination.x - v.from.x) * ease;
                     v.y = v.from.y + (v.destination.y - v.from.y) * ease;
                     if (progress === 1) { v.launched = false; v.node.setAttribute('data-rain-born', ''); }
@@ -4109,11 +5300,12 @@
                     drawPresent(v, elapsed, delta);
                 } else if (!v.leaving) {
                     // A wet gremlin splits slowly; a new copy waits a full interval and cannot renew the family.
-                    if (v.character === 'imp' && now >= v.rainSplitAfter) {
+                    if (v.character === 'imp' && now >= v.rainSplitAfter && !(v.weatherAct && v.weatherAct.kind==='collar-drop')) {
                         v.rainSplitAfter = now + random(12000, 18000);
                         if (climate().rain && !v.weatherAct && !(now < v.dryUntil) && !v.pursuit && !v.reactionUntil && availableForEncounter(v, now)) multiplyImp(v, now, true);
                     }
                     var dx = v.x - pointer.x, dy = v.y - pointer.y, distance = Math.hypot(dx, dy);
+                    if (v.character==='hedgehog' && leafCoat(v,now)) return;
                     if (hideFromSun(v, now)) return;
                     encounterProps(v, now);
                     var divert = availableForEncounter(v, now, v.reaction === 'forage' ? 65 : 120) && encounterMotion(v, now, delta);
@@ -4150,6 +5342,10 @@
                             var awayLength = Math.hypot(awayX, awayY); awayX /= awayLength; awayY /= awayLength;
                             encounterState(v, 'avoiding-web');
                         }
+                        if (skyBottom && awayY < 0 && v.y <= minimumY(v.height, v.outfit) + 16) {
+                            awayX = Math.sign(awayX) || (v.x < window.innerWidth / 2 ? -1 : 1);
+                            awayY = 0;
+                        }
                         v.x += awayX * speed * delta;
                         v.y += awayY * speed * delta;
                     } else if (!divert && v.insect && !v.wander && distance > 130) flyInsect(v, now, delta);
@@ -4178,14 +5374,20 @@
                 var marginX = v.width / 2 + 20, marginY = v.height / 2 + 20;
                 if (v.x < marginX) v.wander.x = Math.abs(v.wander.x);
                 if (v.x > window.innerWidth - marginX) v.wander.x = -Math.abs(v.wander.x);
-                if (v.y < marginY) v.wander.y = Math.abs(v.wander.y);
+                if (v.y < Math.max(marginY, minimumY(v.height) + 20)) v.wander.y = Math.abs(v.wander.y);
                 if (v.y > window.innerHeight - marginY) v.wander.y = -Math.abs(v.wander.y);
                 v.x += v.wander.x * 6 * delta; v.y += v.wander.y * 6 * delta;
+                giftTag(v,performance.now());
             }
 
             /** Curious visitors turn away after seeing the pointer; cats circle it and reach with a paw. */
             function idleMotion(v, now, delta, dx, dy, distance) {
                 var cat = v.character === 'cat' || v.character === 'blackcat', speed = v.character === 'wolf' ? 70 : 22;
+                var top = minimumY(v.height, v.outfit);
+                if (skyBottom && pointer.y < top) {
+                    dy = Math.max(1, v.y - top);
+                    distance = Math.hypot(dx, dy);
+                }
                 if (!cat && !v.wander && distance <= 145) {
                     var angle = Math.atan2(dy, dx) + random(-1.1, 1.1);
                     v.wander = {x:Math.cos(angle),y:Math.sin(angle)}; v.node.setAttribute('data-curious', 'wander');
@@ -4194,7 +5396,7 @@
                     var marginX = v.width / 2 + 35, marginY = v.height / 2 + 35;
                     if (v.x < marginX) v.wander.x = Math.abs(v.wander.x);
                     if (v.x > window.innerWidth - marginX) v.wander.x = -Math.abs(v.wander.x);
-                    if (v.y < marginY) v.wander.y = Math.abs(v.wander.y);
+                    if (v.y < Math.max(marginY, top + 20)) v.wander.y = Math.abs(v.wander.y);
                     if (v.y > window.innerHeight - marginY) v.wander.y = -Math.abs(v.wander.y);
                     if (distance < 140 && dx * v.wander.x + dy * v.wander.y < 0) {
                         v.wander.x = dx / distance; v.wander.y = dy / distance;
@@ -4287,6 +5489,7 @@
             function mealPoint(v, rect) {
                 var point = {x:clamp(rect.left + rect.width / 2, v.width / 2, window.innerWidth - v.width / 2),
                     y:clamp(rect.top + rect.height / 2, v.height / 2, window.innerHeight - v.height / 2)};
+                if (point.y < minimumY(v.height, v.outfit)) return null;
                 return segmentDistance(pointer.x, pointer.y, v.x, v.y, point.x, point.y) < Math.max(90, v.width) ? null : point;
             }
 
@@ -4444,11 +5647,14 @@
                 var cooldown = reason === 'random' && frequent ? 10000 : 45000;
                 if (!active() || (reason !== 'manual' && (visitors.length || portals.length || peeker || performance.now() - lastAppearance < cooldown))) return false;
                 if (reason === 'manual') removePeek();
+                skyBottom = readSkyBottom(true);
                 var pool = characters();
                 var count = Math.min(gentle ? 1 : 1 + Math.floor(Math.random() * 7), pool.length, visitorLimit() - visitors.length);
                 if (count <= 0) return false;
                 var width = Math.min(pool.indexOf('sleigh') !== -1 ? 120 : 76, Math.min(window.innerWidth, window.innerHeight) * 0.25);
-                var origin = reason === 'manual' ? {x: pointer.x, y: pointer.y} : safePosition(width, width * 5 / 6);
+                var outfit = skyBottom && window.funnyWeather.current().indexOf('rain') >= 0 ? 'umbrella' : '';
+                var height = width * 5 / 6;
+                var origin = reason === 'manual' ? {x: pointer.x, y: Math.max(pointer.y, minimumY(height, outfit))} : safePosition(width, height, null, outfit);
                 if (!origin) return false;
                 var delay = 0, portal = null;
                 var summonedAt = performance.now();
@@ -4458,7 +5664,7 @@
                         if (!show(reason, false, character, origin)) return false;
                         // Delayed visitors must not restart weather stopped by the user's input.
                         if (window.funnyWeather) window.funnyWeather.trigger(reason);
-                        appearances++;
+                        appearedSinceActivity = true;
                         lastAppearance = summonedAt;
                         if (reason === 'random') startPointerHeat();
                         if (count === 1 && character === 'spiders') return true;

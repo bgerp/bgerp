@@ -1,0 +1,2 @@
+<audio controls preload="metadata" style="width:100%" src="[#sourceUrl#]" onerror="document.getElementById('audioError').hidden=false"></audio>
+<p id="audioError" hidden>|Браузърът не може да възпроизведе този запис.||The browser cannot play this recording.|*</p>

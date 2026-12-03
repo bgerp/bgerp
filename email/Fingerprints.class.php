@@ -8,7 +8,7 @@
  * @package   email
  *
  * @author    Milen Georgiev <milen2experta.bg>
- * @copyright 2006 - 2013 Experta OOD
+ * @copyright 2006 - 2026 Experta OOD
  * @license   GPL 3
  *
  * @since     v 0.1
@@ -106,8 +106,9 @@ class email_Fingerprints extends core_Manager
         
         $form->input('accountId', 'silent');
         
-        if ($form->rec->accountId) {
-            $data->query->where(array("#accountId = '[#1#]'", $form->rec->accountId));
+        $accountId = $form->rec->accountId ?? null;
+        if ($accountId) {
+            $data->query->where(array("#accountId = '[#1#]'", $accountId));
         }
         
         $data->query->orderBy('id', 'DESC');

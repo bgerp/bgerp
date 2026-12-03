@@ -8,7 +8,7 @@
  * @package   purchase
  *
  * @author    Ivelin Dimov <ivelin_pdimov@abv.bg>
- * @copyright 2006 - 2017 Experta OOD
+ * @copyright 2006 - 2026 Experta EOOD
  * @license   GPL 3
  *
  * @since     v 0.1
@@ -126,6 +126,50 @@ class purchase_InvoiceDetails extends deals_InvoiceDetail
                     }
                 }
             }
+        }
+    }
+
+
+    /**
+     * Код по Комбинираната номенклатура на артикула за протокола за ВОП
+     *
+     * @param stdClass $rec
+     *
+     * @return string|null
+     */
+    public function getVopCnCode_($rec)
+    {
+        if (empty($rec->productId)) {
+
+            return null;
+        }
+
+        return cat_Products::getParams($rec->productId, 'customsTariffNumber', true);
+    }
+
+
+    /**
+     * Преди рендиране на таблицата - в протокола за ВОП се показва и кодът по КН
+     */
+    public static function on_BeforeRenderListTable($mvc, &$res, $data)
+    {
+        if (!Mode::is('vopPrint') || !countR($data->rows) || !isset($data->listFields['productId'])) {
+
+            return;
+        }
+
+        foreach ($data->rows as $id => $row) {
+            $rec = $data->recs[$id] ?? null;
+            if (is_object($rec) && is_object($row)) {
+                $row->cnCode = $mvc->getVopCnCode($rec);
+            }
+        }
+
+        // Преди колоната с нашия код, а ако я няма - преди артикула
+        $before = isset($data->listFields['code']) ? 'code' : 'productId';
+        arr::placeInAssocArray($data->listFields, array('cnCode' => 'Код по КН'), $before);
+        if (is_object($data->listTableMvc ?? null)) {
+            $data->listTableMvc->FNC('cnCode', 'varchar', 'tdClass=small-field morePadding nowrap');
         }
     }
 }

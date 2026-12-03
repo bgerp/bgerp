@@ -24,7 +24,8 @@
 .document .jobHeaderColumns {
 	display: flex;
 	flex-wrap: wrap;
-	column-gap: 8px;
+	// По 0.5em до разделителя с дебелина 1px.
+	column-gap: unquote("calc(1em + 1px)");
 }
 
 .document .jobHeaderColumns > div {
@@ -49,6 +50,21 @@
 	white-space: nowrap;
 }
 
+.document .jobDealColumns {
+	column-gap: 1em;
+}
+
+.document .jobDealColumns.jobHeaderPaired > div + div::before {
+	left: auto;
+	right: 100%;
+	margin-right: 0.5em;
+}
+
+.document .jobDealColumns td + td {
+	white-space: normal;
+	overflow-wrap: anywhere;
+}
+
 .document .jobHeaderDetails > tbody > tr > td:first-child {
 	white-space: nowrap;
 }
@@ -61,6 +77,86 @@
 .document .jobHeaderColumns td,
 .document .jobHeaderDetails > tbody > tr > td {
 	text-align: left;
+}
+
+.document .jobByproductSummary {
+	width: 100%;
+	margin-bottom: 3px;
+	border-collapse: collapse;
+
+	&:last-child {
+		margin-bottom: 10px;
+	}
+}
+
+.document .jobByproductSummary > tbody > tr > td {
+	font-size: 13px;
+	font-weight: normal;
+	text-align: left;
+	vertical-align: top !important;
+	padding: 2px 4px;
+}
+
+.document .jobByproductSummary > tbody > tr > td:last-child {
+	padding-top: 0;
+	padding-bottom: 0;
+}
+
+.document .jobByproductSummary .jobByproductCaption,
+.document .jobByproductSummary .jobWasteTotal {
+	width: 1%;
+	white-space: nowrap;
+}
+
+.document .jobByproductSummary .jobByproductCaption {
+	background-color: #e0e0e0;
+}
+
+.document .jobByproductSummary .jobWasteTotal {
+	background-color: #f0f0f0;
+
+	&[title]:not([title=""]) {
+		background-image: linear-gradient(225deg, #080 50%, transparent 50%);
+		background-position: right top;
+		background-size: 5px 5px;
+		background-repeat: no-repeat;
+	}
+
+	&.jobWasteTotalStacked {
+		white-space: normal;
+
+		> b, > .jobWasteTotalValue {
+			display: block;
+			white-space: nowrap;
+		}
+	}
+}
+
+.document .jobByproductSummary.jobWasteMeasure .specialLink {
+	white-space: nowrap;
+}
+
+.document .jobByproductSummary .leftCol {
+	overflow-wrap: anywhere;
+}
+
+.document .jobByproductSummary .wasteBlockInThread {
+	width: auto;
+	max-width: 100%;
+	border-collapse: collapse;
+}
+
+.document .jobByproductSummary .wasteBlockInThread td {
+	vertical-align: middle !important;
+}
+
+.document .jobByproductSummary .wasteBlockInThread .jobByproductInteger {
+	padding-right: 0 !important;
+}
+
+.document .jobByproductSummary .wasteBlockInThread .jobByproductFraction {
+	padding-left: 0 !important;
+	padding-right: 0 !important;
 }
 
 .product-title {

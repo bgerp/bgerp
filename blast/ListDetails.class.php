@@ -163,7 +163,7 @@ class blast_ListDetails extends doc_Detail
      */
     public static function on_BeforePrepareListFields($mvc, &$res, $data)
     {
-        $mvc->addFNC($data->masterData->rec->allFields);
+        $mvc->addFNC($data->masterData->rec->allFields ?? null);
         $mvc->setField('id,createdOn,createdBy', 'column=none');
         $mvc->setField('createdOn,createdBy', 'column=50');
         $mvc->setField('state', 'column=49');

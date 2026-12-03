@@ -1,4 +1,8 @@
 [
+  {"name":"Word Template","extension":"dotx","mediaType":"application/vnd.openxmlformats-officedocument.wordprocessingml.template","inputFamily":"TEXT"},
+  {"name":"PowerPoint Template","extension":"potx","mediaType":"application/vnd.openxmlformats-officedocument.presentationml.template","inputFamily":"PRESENTATION"},
+  {"name":"Apple Pages","extension":"pages","mediaType":"application/x-iwork-pages-sffpages","inputFamily":"TEXT"},
+  {"name":"Apple Numbers","extension":"numbers","mediaType":"application/x-iwork-numbers-sffnumbers","inputFamily":"SPREADSHEET"},
   {
     "name": "Portable Document Format",
     "extension": "pdf",

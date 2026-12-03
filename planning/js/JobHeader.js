@@ -1,5 +1,5 @@
 /**
- * Подравняване на стойностите в лявата колона на заданието.
+ * Адаптивни колони и подравняване на полетата в заданието.
  *
  * @package planning
  * @author Stefan Arsov <stefan.arsof@gmail.com> with Codex
@@ -10,6 +10,7 @@ function render_alignJobHeaderFields() {
     $('.jobHeaderColumns:visible').each(function () {
         var header = $(this);
         var columns = header.children('div');
+        var isDeal = header.hasClass('jobDealColumns');
         var tables = columns.first().children('table').add(header.next('.jobHeaderDetails'));
         var captions = tables.children('tbody').children('tr').children('td:first-child').filter(':visible');
         var secondaryCaptions = columns.eq(1).children('table').children('tbody').children('tr').children('td:first-child').filter(':visible');
@@ -18,6 +19,19 @@ function render_alignJobHeaderFields() {
         captions.add(secondaryCaptions).css({'width': '', 'min-width': ''});
         var captionWidth = getJobHeaderCaptionWidth(captions);
         captions.css('min-width', captionWidth + 'px');
+
+        if (isDeal) {
+            // Колоните се събират само ако данните се побират без пренасяне.
+            columns.css('min-width', '');
+            var availableWidth = header[0].getBoundingClientRect().width;
+            var values = columns.children('table').children('tbody').children('tr').children('td + td');
+            values.css('white-space', 'nowrap');
+            columns.each(function () {
+                var tableWidth = $(this).children('table')[0].getBoundingClientRect().width;
+                $(this).css('min-width', Math.min(tableWidth, availableWidth) + 'px');
+            });
+            values.css('white-space', '');
+        }
 
         var paired = secondaryCaptions.length > 0
             && Math.abs(columns[0].getBoundingClientRect().top - columns[1].getBoundingClientRect().top) < 1;
@@ -35,20 +49,43 @@ function render_alignJobHeaderFields() {
             var secondaryTableRect = columns.eq(1).children('table')[0].getBoundingClientRect();
             var secondaryColumnRect = columns[1].getBoundingClientRect();
             var dividerWidth = parseFloat(window.getComputedStyle(columns[1], '::before').borderLeftWidth) || 1;
-            var secondaryCaptionWidth = secondaryCaptions[0].getBoundingClientRect().right - secondaryTableRect.left;
+            if (!isDeal) {
+                var secondaryCaptionWidth = secondaryCaptions[0].getBoundingClientRect().right - secondaryTableRect.left;
 
-            // Стойностите започват в средата между чертата и десния край,
-            // а чертата остава в средата на празното между таблиците.
-            var secondaryTableLeft = (primaryTableRect.right + 2 * header[0].getBoundingClientRect().right
-                + dividerWidth - 4 * secondaryCaptionWidth) / 3;
-            var secondaryOffset = Math.max(0, Math.min(secondaryColumnRect.width - secondaryTableRect.width,
-                secondaryTableLeft - secondaryColumnRect.left));
-            header[0].style.setProperty('--jobHeaderSecondaryOffset', secondaryOffset + 'px');
+                // Стойностите започват в средата между чертата и десния край,
+                // а чертата остава в средата на празното между таблиците.
+                var secondaryTableLeft = (primaryTableRect.right + 2 * header[0].getBoundingClientRect().right
+                    + dividerWidth - 4 * secondaryCaptionWidth) / 3;
+                var secondaryOffset = Math.max(0, Math.min(secondaryColumnRect.width - secondaryTableRect.width,
+                    secondaryTableLeft - secondaryColumnRect.left));
+                header[0].style.setProperty('--jobHeaderSecondaryOffset', secondaryOffset + 'px');
+            }
 
             secondaryTableRect = columns.eq(1).children('table')[0].getBoundingClientRect();
             var dividerOffset = (primaryTableRect.right + secondaryTableRect.left - dividerWidth) / 2 - secondaryColumnRect.left;
             header[0].style.setProperty('--jobHeaderDividerOffset', dividerOffset + 'px');
         }
+    });
+    alignJobWasteSummary();
+}
+
+function alignJobWasteSummary() {
+    $('.jobByproductSummary:visible').each(function () {
+        var summary = $(this);
+        var total = summary.find('.jobWasteTotal');
+        if (!total.length) return;
+
+        total.removeClass('jobWasteTotalStacked');
+        var products = summary.find('.wasteBlockInThread');
+        var cell = products.parent()[0];
+        var cellStyle = window.getComputedStyle(cell);
+        var availableWidth = cell.clientWidth - parseFloat(cellStyle.paddingLeft) - parseFloat(cellStyle.paddingRight);
+
+        // Първо освобождаваме място от общия процент, преди да се пренасят имената.
+        summary.addClass('jobWasteMeasure');
+        var requiredWidth = products[0].getBoundingClientRect().width;
+        summary.removeClass('jobWasteMeasure');
+        total.toggleClass('jobWasteTotalStacked', requiredWidth > availableWidth + 1);
     });
 }
 

@@ -9,7 +9,7 @@
  * @package   deals
  *
  * @author    Ivelin Dimov <ivelin_pdimov@abv.bg>
- * @copyright 2006 - 2018 Experta OOD
+ * @copyright 2006 - 2026 Experta EOOD
  * @license   GPL 3
  *
  * @since     v 0.1
@@ -228,18 +228,27 @@ abstract class deals_Document extends deals_PaymentDocument
      */
     public static function on_AfterInputEditForm($mvc, &$form)
     {
+        // core_Form не проверява задължително поле, липсващо изцяло в заявката (напр. подаване от AI)
+        if ($form->isSubmitted()) {
+            foreach (array('dealHandler', 'amount') as $fld) {
+                if (!isset($form->rec->{$fld}) || $form->rec->{$fld} === '') {
+                    $form->setError($fld, 'Непопълнено задължително поле');
+                }
+            }
+        }
+        
         if ($form->isSubmitted()) {
             $rec = &$form->rec;
 
             $origin = $mvc->getOrigin($form->rec);
             $currencyId = $origin->fetchField('currencyId');
-            $code = currency_Currencies::getCodeById($rec->currencyId);
+            $code = currency_Currencies::getCodeById($rec->currencyId ?? null);
             
             if ($code == $currencyId) {
                 $rec->amountDeal = $rec->amount;
             }
             
-            if ($msg = currency_CurrencyRates::checkAmounts($rec->amount, $rec->amountDeal, $rec->valior, $currencyId, $code)) {
+            if ($msg = currency_CurrencyRates::checkAmounts($rec->amount, $rec->amountDeal ?? null, $rec->valior ?? null, $currencyId, $code)) {
                 $form->setError('amount', $msg);
             }
             

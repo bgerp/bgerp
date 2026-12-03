@@ -8,7 +8,7 @@
  * @package   email
  *
  * @author    Yusein Yuseinov <yyuseinov@gmail.com>
- * @copyright 2006 - 2012 Experta OOD
+ * @copyright 2006 - 2026 Experta EOOD
  * @license   GPL 3
  *
  * @since     v 0.1
@@ -397,18 +397,19 @@ class email_Mime extends core_BaseClass
      */
     public function getCountry()
     {
-        $from = $this->getFromEmail();
+        $from = (string) $this->getFromEmail();
         $lg = $this->getLg();
         $ip = $this->getSenderIp();
-        
-        // Вземаме топ-левъл-домейна на имейл-а на изпращача
-        $tld = strtolower(substr($from, strrpos($from, '.')));
-        
+
+        // Вземаме топ-левъл-домейна на имейл-а на изпращача - с точката, както е в drdata_Countries
+        $tld = strtolower(substr($from, (int) strrpos($from, '.')));
+
         $countries = array();
-        
+
         // Двубуквен код на държава, според домейна, на изпращача на имейл-а
-        if (strlen($tld) == 2) {
-            if ($ccByEmail = strtolower(drdata_Countries::fetchField("#domain = '{$tld}'", 'letterCode2'))) {
+        // .io, .co и подобните се ползват като общи домейни, не говорят за държава
+        if (strlen($tld) == 3 && !in_array($tld, array('.ai', '.cc', '.co', '.io', '.me', '.tv'))) {
+            if ($ccByEmail = strtolower((string) drdata_Countries::fetchField(array("#domain = '[#1#]'", $tld), 'letterCode2'))) {
                 switch ($ccByEmail) {
                     case 'us':
                         $rate = 10;
@@ -417,18 +418,18 @@ class email_Mime extends core_BaseClass
                     case 'de':
                     case 'ru':
                         $rate = 20;
-                        
-                        // no break
+                        break;
                     default:
                     $rate = 40;
                 }
                 $countries[$ccByEmail] = ($countries[$ccByEmail] ?? 0) + $rate;
             }
         }
-        
-        // Двубуквен код на държава според $ip-то на изпращача
+
+        // Двубуквен код на държава според $ip-то на изпращача; '??' - IP-то го няма в таблицата
         if ($ip) {
-            if ($ccByIp = strtolower(drdata_ipToCountry::get($ip))) {
+            $ccByIp = strtolower((string) drdata_ipToCountry::get($ip));
+            if ($ccByIp && $ccByIp != '??') {
                 switch ($ccByIp) {
                     case 'us':
                         $rate = 30;
@@ -437,26 +438,28 @@ class email_Mime extends core_BaseClass
                     case 'de':
                     case 'ru':
                         $rate = 40;
-                        
-                        // no break
+                        break;
                     default:
                     $rate = 60;
                 }
-                
-                // Намаме голямо доверие на IP-то получено от публична услуга
+
+                // При публична поща IP-то е на сървъра на доставчика, а не на подателя - езикът тежи повече
                 if ($this->isFromPublicMailServer()) {
-                    $rate = $rate / 1.2;
+                    $rate = $rate / 3;
                 }
-                
+
                 $countries[$ccByIp] = ($countries[$ccByIp] ?? 0) + $rate;
             }
         }
-        
+
         // Според държавата където е локиран маил-сървъра на изпращача
-        
-        // Списък с държави в които се говори намерения език
+
+        // Държавата на намерения език; кодовете, които не съвпадат с държавата (sv е Салвадор, sl - Сиера Леоне)
         if ($lg) {
-            $countries[$lg] = ($countries[$lg] ?? 0) + 30;
+            $lgCountries = array('cs' => 'cz', 'da' => 'dk', 'el' => 'gr', 'et' => 'ee', 'ja' => 'jp',
+                'sl' => 'si', 'sq' => 'al', 'sr' => 'rs', 'sv' => 'se', 'zh' => 'cn');
+            $ccByLg = $lgCountries[$lg] ?? $lg;
+            $countries[$ccByLg] = ($countries[$ccByLg] ?? 0) + 30;
         }
         
         // Намираме страната с най-много събрани точки
@@ -746,14 +749,16 @@ class email_Mime extends core_BaseClass
      */
     public function getHeader($name, $part = 1, $headerIndex = 0, $decode = true)
     {
+        // Писмо без разпознати части или хедъри
+        $headersArr = array();
         if (is_object($part)) {
-            $headersArr = $part->headersArr;
+            $headersArr = $part->headersArr ?? array();
         } else {
             
             //Ако искаме всички части
             if ($part == '*') {
-                foreach ($this->parts as $tPart) {
-                    foreach ($tPart->headersArr as $key => $type) {
+                foreach (($this->parts ?? array()) as $tPart) {
+                    foreach (($tPart->headersArr ?? array()) as $key => $type) {
                         foreach ($type as $id => $val) {
                             
                             //Масив с всички хедъри
@@ -764,7 +769,7 @@ class email_Mime extends core_BaseClass
             } else {
                 
                 //Ако искаме точно определена част
-                $headersArr = $this->parts[$part]->headersArr;
+                $headersArr = $this->parts[$part]->headersArr ?? array();
             }
         }
         

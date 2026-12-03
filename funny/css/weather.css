@@ -2,12 +2,12 @@
 .funny-weather-layer { position: fixed; inset: 0; z-index: 9998; overflow: hidden; pointer-events: none; user-select: none; contain: strict; transition: opacity 1s linear; }
 .funny-weather-layer * { pointer-events: none; }
 .funny-weather-layer canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
-.funny-weather-sun, .funny-weather-moon { position: absolute; right: 10%; top: 8%; width: 90px; height: 90px; border-radius: 50%; }
+.funny-weather-sun, .funny-weather-moon { position: absolute; top: 0; width: 90px; height: 90px; border-radius: 50%; }
 .funny-weather-sun { right: auto; background: radial-gradient(circle, #fff9ce 18%, #ffe792 46%, #ffe29100 70%); box-shadow: 0 0 100px 45px #ffe9a644; animation: funny-weather-glow 9s ease-in-out infinite alternate; }
 .funny-weather-moon { right: auto; width: 52px; height: 52px; overflow: hidden; background: #657184; box-shadow: 0 0 65px 20px rgba(212,225,237,var(--moon-glow,.2)); }
 .funny-weather-moon::before { content: ''; position: absolute; top: 0; bottom: 0; left: var(--moon-lit-left,50%); width: 50%; background: #f1f4ea; }
 .funny-weather-moon::after { content: ''; position: absolute; inset: 0; border-radius: 50%; background: var(--moon-curve-color,#657184); transform: scaleX(var(--moon-curve,1)); }
-.funny-weather-clouds { position: absolute; inset: 0; background: radial-gradient(ellipse 45vw 18vh at 18% 0%, #b7c8d955, transparent), radial-gradient(ellipse 45vw 24vh at 65% 0%, #e6edf288, transparent); }
+.funny-weather-clouds { position: absolute; inset: 0 0 auto; height: var(--funny-sky-height); overflow: hidden; mask-image: linear-gradient(to bottom, #000 85%, transparent); background: radial-gradient(ellipse 45vw 100% at 18% 0%, #b7c8d955, transparent), radial-gradient(ellipse 45vw 100% at 65% 0%, #e6edf288, transparent); }
 .funny-weather-clouds::before, .funny-weather-clouds::after { content: ''; position: absolute; top: var(--cloud-start-y); left: var(--cloud-start-x); width: clamp(170px,24vw,360px); height: 56px; border-radius: 50%; background: #b4c2d3; box-shadow: 30px -20px 0 -6px #c0cddd, 70px -34px 0 -9px #b4c2d3, 105px -14px 0 -4px #bdcad9, 0 8px 14px -6px #788ba4; opacity: .65; animation: funny-weather-cloud-wind var(--cloud-duration) linear infinite; animation-delay: calc(var(--cloud-duration) * -.25); }
 .funny-weather-clouds::after { margin-left: var(--cloud-lane-x); margin-top: var(--cloud-lane-y); --cloud-scale: .75; opacity: .55; animation-delay: calc(var(--cloud-duration) * -.75); }
 .funny-weather-fog { position: absolute; inset: 0 -15%; opacity: .48; background: repeating-linear-gradient(174deg, transparent 0%, #dce5ed88 14%, #f5f9fcbb 20%, transparent 31%); animation: funny-weather-drift 18s ease-in-out infinite alternate; }
@@ -88,3 +88,22 @@
 @keyframes funny-ice-crack { 0% { opacity: 0; transform: scaleX(.2); } 15%,65% { opacity: .85; transform: scaleX(1); } 100% { opacity: 0; } }
 .funny-weather-wind-piece.funny-weather-snagged { opacity:.9; transform:none; }
 .funny-weather-snagged .funny-weather-leaf { animation-play-state:paused; }
+
+/* A loose cornice lands on the next visible bank. All three details belong to the weather layer. */
+.funny-weather-cornice-fall,.funny-weather-cornice-pile,.funny-weather-hoof-notch { position:absolute; pointer-events:none; border-radius:58% 70% 30% 40%; translate:-50% -65%; }
+.funny-weather-cornice-fall,.funny-weather-cornice-pile { width:19px; height:8px; background:linear-gradient(#fff,#d6e9f1 75%,#abc7d7); }
+.funny-weather-cornice-fall { animation:funny-cornice-fall .55s ease-in forwards; }
+@keyframes funny-cornice-fall { to { transform:translateY(var(--fall)) rotate(35deg); } }
+.funny-weather-cornice-pile { width:23px; animation:funny-snow-settles 4.4s ease-in forwards; }
+.funny-weather-hoof-notch { width:11px; height:4px; background:#849faea8; animation:funny-snow-settles 4.2s ease-in forwards; }
+@keyframes funny-snow-settles { 55% { opacity:.9; } to { opacity:0; } }
+
+/* The mask belongs to the snow decoration; the control and its text remain interactive. */
+@property --funny-thaw-radius { syntax:'<length>'; inherits:false; initial-value:16px; }
+.funny-thawed-edge { mask-image:radial-gradient(ellipse var(--funny-thaw-radius) 10px at var(--thaw-x) 60%,transparent 55%,#000 100%); animation:funny-close-thaw 4.1s ease-in-out both; }
+@keyframes funny-close-thaw { from,to { --funny-thaw-radius:1px; } 22%,50% { --funny-thaw-radius:16px; } }
+.funny-weather-breath-window { position:absolute; width:38px; height:20px; translate:-50% -40%; border-radius:50%; border:1px solid #b2d8e58c; box-shadow:inset 0 0 4px #d5edf4; animation:funny-refreeze-window 4.1s ease-in-out both; }
+.funny-weather-breath-window::after { content:''; position:absolute; width:5px; height:7px; left:48%; bottom:-3px; border-radius:60%; background:linear-gradient(#e9faff,#88bacc); }
+@keyframes funny-refreeze-window { 0% { scale:.3; opacity:0; } 22%,50% { scale:1; opacity:1; background:transparent; } 82% { background:#d9eef4b5; } to { opacity:0; } }
+.funny-weather-grounded-leaf .funny-weather-leaf { animation:none; transform:scaleY(.5) rotate(-5deg); transition:transform .25s; }
+.funny-weather-collar-bead { position:absolute; width:7px; height:9px; margin:-3px; border-radius:54% 46% 55% 45%; background:radial-gradient(circle at 32% 28%,#f0fcff 8%,#9dc8d9 35%,#5990a8 85%); pointer-events:none; }

@@ -991,4 +991,22 @@ class purchase_Purchases extends deals_DealMaster
 
         return cls::get($class);
     }
+
+
+    /**
+     * Добавя към LLM експорта бележки за скондото по контираните РБД-та в нишката
+     */
+    public static function on_AfterAfterGetLlmExport($mvc, &$text, $rec, $params)
+    {
+        if (empty($text) || empty($rec->threadId)) return;
+
+        $query = bank_SpendingDocuments::getQuery();
+        $query->where(array("#threadId = [#1#] AND #state = 'active' AND #earlyPaymentPercent IS NOT NULL", $rec->threadId));
+        while ($sRec = $query->fetch()) {
+            $note = bank_SpendingDocuments::getCashDiscountLlmNote($sRec);
+            if ($note !== '') {
+                $text .= "\n\n" . $note;
+            }
+        }
+    }
 }
