@@ -662,10 +662,22 @@ class doc_RichTextPlg extends core_Plugin
         $author = '';
 
         // Ако има създател
-        if ($cRec->createdBy > 0) {
+        $userId = (int) ($cRec->createdBy ?? 0);
+        if ($userId > 0) {
+            $personId = (int) crm_Profiles::getPersonByUser($userId);
+            $personName = $personId ? crm_Persons::fetchField($personId, 'name') : null;
 
-            // Добавяме имената на автора
-            $author = core_Users::getVerbal($cRec->createdBy, 'names');
+            if ($personName && !Mode::is('forSearch')) {
+                $lg = core_Lg::getCurrent();
+                $name = core_UserTranslates::getUserTranslatedStr(crm_Persons::getClassId(), $personId, $lg, 'name', $personName);
+                if ($name === null) {
+                    $userName = core_Users::fetchField($userId, 'names');
+                    $name = core_UserTranslates::getUserTranslatedStr(core_Users::getClassId(), $userId, $lg, 'names', $userName ?? '');
+                }
+                $author = cls::get('type_Varchar')->toVerbal($name ?? core_Lg::transliterate($personName));
+            } else {
+                $author = core_Users::getVerbal($userId, 'names');
+            }
         } else {
 
             // Ако няма създател или е системата
@@ -693,28 +705,20 @@ class doc_RichTextPlg extends core_Plugin
 
         // Определяме данните за цитата
         $authorInfo = '';
+        $isPlain = Mode::is('text', 'plain');
         if ($date) {
             $authorInfo = $date . ' ';
         }
         if ($author) {
-            $authorInfo .= "&lt;{$author}&gt;";
+            $authorInfo .= $isPlain ? $author : "&lt;{$author}&gt;";
         }
 
         // Ако има данни ги добавяме към цитата
         if ($authorInfo) {
-            // Ако сме в текстов режим
-            if (Mode::is('text', 'plain')) {
-
-                // Добавяме към цитата автора и дата
-                $quote = $authorInfo . $quote;
-            } else {
-
-                // Автора и датата
+            if (!$isPlain) {
                 $authorInfo = "<span class='quote-title'>{$authorInfo}</span>";
-
-                // Добавяме информация за автора
-                $quote = $authorInfo . $quote;
             }
+            $quote = $authorInfo . $quote;
         }
     }
 

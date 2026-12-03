@@ -9,7 +9,7 @@
  * @package   cond
  *
  * @author    Kristiyan Serafimov <kristian.plamenov@gmail.com>
- * @copyright 2006 - 2016 Experta OOD
+ * @copyright 2006 - 2026 Experta EOOD
  * @license   GPL 3
  *
  * @since     v 0.1
@@ -40,12 +40,9 @@ class cond_RichTextPlg extends core_Plugin
             // Име на функцията и на прозореца
             $callbackName = 'placePassage_' . $id;
             
-            // Ако е мобилен/тесем режим
-            if (Mode::is('screenMode', 'narrow')) {
-                // Парамтери към отварянето на прозореца
-                $args = 'resizable=yes,scrollbars=yes,status=no,location=no,menubar=no,location=no';
-            } else {
-                $args = 'width=600,height=600,resizable=yes,scrollbars=yes,status=no,location=no,menubar=no,location=no';
+            $args = "'resizable=yes,scrollbars=yes,status=no,location=no,menubar=no'";
+            if (!Mode::is('screenMode', 'narrow')) {
+                $args .= " + ',width=' + Math.round(screen.availWidth * 0.8) + ',height=' + Math.round(screen.availHeight * 0.8)";
             }
             
             Request::setProtected('groupName, callback');
@@ -54,7 +51,7 @@ class cond_RichTextPlg extends core_Plugin
             $url = toUrl(array('cond_Texts', 'Dialog', 'callback' => $callbackName, 'groupName' => $mvc->params['passage']));
             
             // JS фунцкията, която отваря прозореца
-            $js = "openWindow('{$url}', '{$callbackName}', '{$args}'); return false;";
+            $js = "openWindow('{$url}', '{$callbackName}', {$args}); return false;";
             
             // Бутон за отвяряне на прозореца
             $addPassage = new ET("<a class=rtbutton title='" . tr('Добавяне на пасаж') . "' onclick=\"{$js}\">" . tr('Пасаж') . '</a>');

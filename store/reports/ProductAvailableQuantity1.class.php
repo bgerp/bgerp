@@ -698,9 +698,9 @@ class store_reports_ProductAvailableQuantity1 extends frame2_driver_TableData
 
         $res->code = (!empty($pRec->code)) ? $pRec->code : "Art{$pRec->id}";
 
-        $res->suggQuantity = $orderArr->suggQuantity;
+        $res->suggQuantity = is_object($orderArr) ? $orderArr->suggQuantity : null;
 
-        $res->packOrder = $orderArr->packOrder;
+        $res->packOrder = is_object($orderArr) ? $orderArr->packOrder : null;
 
         if ($dRec->orderMeasure) {
             $res->orderMeasure = cat_UoM::fetchField($dRec->orderMeasure, 'shortName');
