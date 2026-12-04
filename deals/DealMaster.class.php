@@ -2364,7 +2364,7 @@ abstract class deals_DealMaster extends deals_DealBase
         $jobsMvc = clone cls::get('planning_Jobs');
         foreach (arr::make('packQuantity=Планирано,quantityFromTasks=Произведено,quantityProduced=Заскладено') as $name => $hint) {
             $field = clone $jobsMvc->getField($name);
-            $field->thAttr = array('title' => $hint) + arr::make($field->thAttr ?? null);
+            $field->thAttr = array('title' => $hint, 'class' => 'centered') + arr::make($field->thAttr ?? null);
             $jobsMvc->fields[$name] = $field;
         }
 
