@@ -586,7 +586,7 @@ class batch_plg_DocumentMovementDetail extends core_Plugin
     public static function on_AfterGetRolesToModifyBatches($mvc, &$res, $rec)
     {
         $rec = $mvc->fetchRec($rec);
-        if (!batch_Defs::getBatchDef($rec->{$mvc->productFieldName})) {
+        if (!$rec || !batch_Defs::getBatchDef($rec->{$mvc->productFieldName})) {
             $res = 'no_one';
         } else {
             // Ако има склад и документа е входящ, не може
