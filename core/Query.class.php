@@ -1261,7 +1261,7 @@ class core_Query extends core_FieldSet
         }
         
         // Задължително показваме полето id
-        if ($this->fields['id']) {
+        if (!empty($this->fields['id'])) {
             $this->show['id'] = true;
         }
 

@@ -481,6 +481,7 @@ class sync_Settings extends core_Manager
      *
      * Работи само на импортиращата система (тази с настроен URL към експортиращата). С една
      * заявка (syncSysId + syncPass) се изтегля всичко, което експортиращата реши да върне.
+     * Ръчното пускане и пропуснатият по график import изпълняват само корекциите.
      *
      * @return string|null|false false при неприключил import
      */
@@ -492,6 +493,12 @@ class sync_Settings extends core_Manager
             return;
         }
 
+        // Ръчното пускане поправя импортираното, без нова заявка към master-а.
+        if (Request::get('forced')) {
+
+            return self::repairImportedRecords();
+        }
+
         // Празен час допуска всяко минутно извикване. Зададеният час ограничава
         // импорта до един опит дневно, независимо от резултата му.
         $syncTime = sync_Setup::get('AUTO_SYNC_TIME');
@@ -501,7 +508,7 @@ class sync_Settings extends core_Manager
             (dt::mysql2verbal(null, 'H:i') < $syncTime ||
             core_Permanent::get(self::LAST_AUTO_SYNC_KEY) === $today)) {
 
-            return;
+            return self::repairImportedRecords();
         }
 
         ini_set('memory_limit', '2048M');
@@ -518,17 +525,54 @@ class sync_Settings extends core_Manager
                 sleep($delay);
             }
 
-            // Друг forced/cron процес може да е започнал опита, докато сме изчаквали.
+            // Друг cron процес може да е започнал опита, докато сме изчаквали.
             $today = dt::mysql2verbal(null, 'Y-m-d');
             if ($attemptDate !== null &&
                 ($today !== $attemptDate ||
                 core_Permanent::get(self::LAST_AUTO_SYNC_KEY) === $attemptDate)) {
 
-                return;
+                return self::repairImportedRecords();
             }
         }
 
         return self::importAll($attemptDate);
+    }
+
+
+    /**
+     * Поправките са независими от дневния график, но не вървят успоредно с import.
+     */
+    protected static function repairImportedRecords()
+    {
+        if (!self::obtainImportLock()) {
+
+            return false;
+        }
+
+        try {
+
+            return self::runImportRepairs();
+        } finally {
+            self::releaseImportLock();
+        }
+    }
+
+
+    /**
+     * Извиква корекциите под вече придобития import lock.
+     */
+    protected static function runImportRepairs()
+    {
+        core_Users::forceSystemUser();
+        try {
+            $result = '';
+            $Settings = cls::get('sync_Settings');
+            $Settings->invoke('AfterRepairSyncImport', array(&$result));
+
+            return $result ?: null;
+        } finally {
+            core_Users::cancelSystemUser();
+        }
     }
 
 
@@ -560,7 +604,7 @@ class sync_Settings extends core_Manager
                 if ($today !== $autoAttemptDate ||
                     core_Permanent::get(self::LAST_AUTO_SYNC_KEY) === $autoAttemptDate) {
 
-                    return null;
+                    return self::runImportRepairs();
                 }
                 if (!core_Permanent::set(
                     self::LAST_AUTO_SYNC_KEY,
@@ -597,6 +641,11 @@ class sync_Settings extends core_Manager
                 $success = self::importData($resArr);
                 if (!$success) {
                     self::logErr('Автоматичният sync import приключи частично. Проверете логовете за пропуснатите записи');
+
+                    // Записаните записи могат да изискват корекция и при частичен import.
+                    if (self::renewImportLock(true)) {
+                        self::runImportRepairs();
+                    }
 
                     return false;
                 }

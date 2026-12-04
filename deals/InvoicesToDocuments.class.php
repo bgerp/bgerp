@@ -399,7 +399,7 @@ class deals_InvoicesToDocuments extends core_Manager
                 $iInst = $Invoice->getInstance();
 
                 if(round(abs(round($iRec->amount, 2)) - abs(round($eAmount, 2)), 2) > $overTolerance){
-                    if ($iInst->fields['number']) {
+                    if (!empty($iInst->fields['number'])) {
                         $number = $iInst->getVerbal($invRec, 'number');
                     } else {
                         $number = "#" . $Invoice->getHandle();

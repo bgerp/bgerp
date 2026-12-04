@@ -63,12 +63,12 @@ class purchase_plg_Vop extends core_Plugin
 
 
     /**
-     * След подготовка на редовете в списъка - при филтър "С издаден ВОП" се показват номерът и датата на протокола
+     * След подготовка на редовете в списъка - при филтър "ВОП" и "С издаден ВОП" се показват номерът и датата на протокола
      */
     public static function on_AfterPrepareListRows($mvc, &$data)
     {
         $filterRec = is_object($data->listFilter ?? null) ? ($data->listFilter->rec ?? null) : null;
-        if (!is_object($filterRec) || ($filterRec->invType ?? null) != 'withVop' || !is_array($data->listFields ?? null)) {
+        if (!is_object($filterRec) || !in_array($filterRec->invType ?? null, array('vop', 'withVop')) || !is_array($data->listFields ?? null)) {
 
             return;
         }
@@ -379,9 +379,15 @@ class purchase_plg_Vop extends core_Plugin
      */
     protected static function addMonthField($form)
     {
-        $form->FLD('month', 'varchar(7)', 'caption=Месец,mandatory');
+        $form->FLD('month', 'varchar(7)', 'caption=Месец,mandatory,silent');
         $options = self::getMonthOptions();
         $form->setOptions('month', $options);
+
+        // Месецът може да дойде от линк (напр. от експорт), иначе е предходният
+        $form->input('month', 'silent');
+        if (isset($form->rec->month) && !isset($options[$form->rec->month])) {
+            unset($form->rec->month);
+        }
         $keys = array_keys($options);
         $form->setDefault('month', $keys[1] ?? $keys[0]);
     }

@@ -364,6 +364,7 @@ class crm_Companies extends core_Master
         $this->FLD('tel', 'drdata_PhoneType(type=tel,unrecognized=warning)', 'caption=Телефони,class=contactData,silent,export=Csv');
         $this->FLD('fax', 'drdata_PhoneType(type=fax)', 'caption=Факс,class=contactData,silent,export=Csv');
         $this->FLD('website', 'urls', 'caption=Web сайт,class=contactData,export=Csv');
+        $this->FLD('registryCheck', 'enum(yes=Да,no=Не)', 'caption=Търговски регистър->Сверяване,notNull,value=yes,input=none,autohide,hint=Да се предлагат ли промени на името и адреса по данните от Търговския регистър');
         
         // Вземаме конфига
         $visibleNKID = crm_Setup::get('VISIBLE_NKID');
@@ -618,6 +619,10 @@ class crm_Companies extends core_Master
             $data->form->setField($mvc->expandInputFieldName, array('maxColumns' => 2));
         }
         
+        if (crm_Setup::get('REGISTRY_USE_BRRA') == 'yes') {
+            $form->setField('registryCheck', 'input');
+        }
+
         $mvc->autoChangeFields($form);
 
         $form->setFieldTypeParams('vatId', array('countryId' => Request::get('country', 'int') ?? ($form->rec->country ?? null)));

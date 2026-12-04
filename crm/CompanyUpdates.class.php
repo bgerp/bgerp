@@ -416,11 +416,33 @@ class crm_CompanyUpdates extends core_Manager
     public static function callback_checkCompany($id)
     {
         $company = crm_Companies::fetch((int) $id);
-        if (!crm_CompanyRegistry::eligible($company)) return;
+        if (!crm_CompanyRegistry::eligible($company) || ($company->registryCheck ?? 'yes') == 'no') return;
         $data = crm_CompanyRegistry::lookup($company);
-        $changes = crm_CompanyRegistry::changes($company, $data['values']);
+        $vatReview = (string) ($data['vatReview'] ?? '');
+        $changes = self::withoutDeclined($company, crm_CompanyRegistry::changes($company, $data['values']), $vatReview);
         if ($changes) self::notifyReviewer(self::record('registry', $company, $changes), $company);
-        if (!empty($data['vatReview'])) self::notifyReviewer(self::record('registry', $company, array(), null, $data['vatReview']), $company);
+        if ($vatReview !== '') self::notifyReviewer(self::record('registry', $company, array(), null, $vatReview), $company);
+    }
+
+
+    /**
+     * Отказана стойност от регистъра остава отказана за полето, каквото и да се промени по визитката.
+     * Предлага се отново само ако в регистъра се появи друга стойност.
+     */
+    private static function withoutDeclined($company, $changes, &$vatReview)
+    {
+        if (!$changes && $vatReview === '') return $changes;
+        $q = self::getQuery();
+        $q->where(array("#companyId = [#1#] AND #source = 'registry' AND #state = 'declined'", $company->id));
+        $q->show('proposal,note');
+        while ($rec = $q->fetch()) {
+            foreach ((array) $rec->proposal as $field => $value) {
+                if (isset($changes[$field]) && crm_CompanyRegistry::same($field, $changes[$field], $value)) unset($changes[$field]);
+            }
+            if (!$rec->proposal && $vatReview !== '' && $rec->note === $vatReview) $vatReview = '';
+        }
+
+        return $changes;
     }
 
 

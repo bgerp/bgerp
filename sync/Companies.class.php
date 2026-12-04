@@ -9,7 +9,7 @@
  * @package   synck
  *
  * @author    Milen Georgiev <milen@experta.bg>
- * @copyright 2020 - 2026 Experta OOD
+ * @copyright 2020 - 2026 Experta EOOD
  * @license   GPL 3
  *
  * @since     v 0.1
@@ -177,8 +177,7 @@ class sync_Companies extends sync_Helper
                 if (($cDetKey == ($rec->listId ?? null)) && !empty($cDetArr->_companyId)) {
                     $cId = sync_Map::importRec('crm_Companies', $cDetArr->_companyId, $resArr, $controller, $update);
                     if (cond_Parameters::getParameter('crm_Companies', $cId, 'salesList')) {
-                        unset($resArr['cat_Listings'][$cDetKey]);
-                        unset($resArr['cat_ListingDetails'][$id]);
+                        self::removeListingFromPayload($resArr, $cDetKey);
                         $skip = true;
                     }
                 }
@@ -189,17 +188,29 @@ class sync_Companies extends sync_Helper
             if (!empty($rec->_companyId)) {
                 $cId = sync_Map::importRec('crm_Companies', $rec->_companyId, $resArr, $controller, $update);
                 if (cond_Parameters::getParameter('crm_Companies', $cId, 'salesList')) {
-                    foreach ((array) ($resArr['cat_ListingDetails'] ?? array()) as $cDetKey => $cDetArr) {
-                        if (($cDetArr->listId ?? null) == $id) {
-                            unset($resArr['cat_ListingDetails'][$cDetKey]);
-                        }
-                    }
-
-                    unset($resArr['cat_Listings'][$id]);
+                    self::removeListingFromPayload($resArr, $id);
                     $skip = true;
                 }
             }
         }
+    }
+
+
+    /**
+     * Пропуска целия листинг, включително когато детайлите идват преди него.
+     *
+     * @param array $resArr
+     * @param int   $listId
+     */
+    protected static function removeListingFromPayload(&$resArr, $listId)
+    {
+        foreach ((array) ($resArr['cat_ListingDetails'] ?? array()) as $id => $rec) {
+            if (($rec->listId ?? null) == $listId) {
+                unset($resArr['cat_ListingDetails'][$id]);
+            }
+        }
+
+        unset($resArr['cat_Listings'][$listId]);
     }
 
 
