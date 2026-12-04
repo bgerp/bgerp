@@ -991,20 +991,21 @@ class cms_Content extends core_Master
     
     
     /**
-     * Връща началото на дадения текст, като се опитва точни изречения
+     * Връща началото на текста, по възможност до края на изречение
      */
     public static function getSeoDescription($text, $minLen = 280, $maxLen = 350)
     {
-        // Обръща се текства в хтмл, ако е ричтекст
-        $rt = cls::get('type_RichText');
-        $text = $rt->toHtml($text);
-
-        // Реплейсват се стиловете и таговете, ако има такива
-        $text = preg_replace('/<style(.*?)>(.*?)<\/style>/is', '', $text);
-        $text = strip_tags($text);
+        // Имейлите са чист текст, а заглавията и надписите на връзките запазват вида си.
+        Mode::push('htmlEntity', 'none');
+        try {
+            $html = cls::get('type_Richtext')->toHtml($text);
+        } finally {
+            Mode::pop('htmlEntity');
+        }
+        $text = strip_tags(self::prepareHtmlForPlainText((string) $html));
 
         $text = preg_replace("/([\p{L}0-9_]{3,16}\\.) /ui", "$1\n", $text);
-        $lines = explode("\n", $text);
+        $lines = preg_split('/\n+/', $text, -1, PREG_SPLIT_NO_EMPTY);
         
         $res = '';
         foreach ($lines as $l) {
@@ -1789,11 +1790,17 @@ class cms_Content extends core_Master
         $tpl->setContent(core_ET::unEscape($html));
         $tpl->removePlaces();
         $html = $tpl->getContent();
-        $html = preg_replace('#<(script|style)\b.*?</\1>#is', ' ', $html);
+        return self::getCleanText(self::prepareHtmlForPlainText($html));
+    }
 
-        // Интервал на мястото на блоковите елементи, за да не се слепват думите
-        $html = preg_replace('#<(?:br|/?(?:p|div|li|ul|ol|h[1-6]|tr|td|th|table|blockquote|pre|hr))\b[^>]*>#i', ' $0', $html);
 
-        return self::getCleanText($html);
+    /**
+     * Премахва скриптовете и стиловете и разделя видимите текстови блокове.
+     */
+    private static function prepareHtmlForPlainText($html)
+    {
+        $html = preg_replace('#<(script|style)\b[^>]*>.*?</\1\s*>#is', ' ', $html);
+
+        return preg_replace('#</?(?:br|p|div|li|ul|ol|h[1-6]|tr|td|th|table|blockquote|pre|hr)\b[^>]*>#i', "\n$0", $html);
     }
 }
