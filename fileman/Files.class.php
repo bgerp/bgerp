@@ -2523,6 +2523,9 @@ class fileman_Files extends core_Master
         // Очакваме да има права за разглеждане на записа
         $this->requireRightFor('printfiles', $fRec);
         
+        // Отпечатаният файл влиза в последните файлове на потребителя
+        fileman_Log::updateLogInfo($fRec, 'preview');
+        
         // Вземаме масива с изображенията
         $jpgArr = fileman_Indexes::getInfoContentByFh($fileHnd, 'jpg');
         
@@ -2618,6 +2621,9 @@ class fileman_Files extends core_Master
 
         // Очакваме да има права за разглеждане на записа
         $this->requireRightFor('printfiles', $fRec);
+
+        // Отпечатаният файл влиза в последните файлове на потребителя
+        fileman_Log::updateLogInfo($fRec, 'preview');
 
         $currentTab = Request::get('currentTab');
 

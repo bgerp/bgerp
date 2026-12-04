@@ -508,7 +508,8 @@ class bgerp_F extends core_Manager
             $form->title = (($form->rec->purpose ?? '') == 'view' ? 'Линк за разглеждане' : 'Линк за сваляне')
                 . '|* · ' . $form->getFieldType('validity')->toVerbal($ttl);
             
-            fileman::updateLastUse($fRec);
+            // Споделеният файл влиза в последните файлове на потребителя
+            fileman_Log::updateLogInfo($fRec, 'preview');
         } else {
             $form->toolbar->addSbBtn('Създаване', 'save', 'ef_icon = img/16/world_link.png, title = ' . tr('Създаване на линк към файла'));
             $form->toolbar->addBtn('Отказ', $retUrl, 'ef_icon = img/16/close-red.png, title= ' . tr('Прекратяване на действията'));
