@@ -19,7 +19,71 @@ class zbar_Reader
      * Масив със стойности, които ще се приемат за тип на баркод
      */
     protected static $barcodesArr = array('qr', 'ean', 'code', 'datamatrix', 'std', 'int', 'msi', 'codabar');
-    
+
+
+    /**
+     * Резолюция, с която се рендират страниците на PDF за търсене на баркодове
+     */
+    protected static $pdfDensity = 300;
+
+
+    /**
+     * Максимален брой страници от PDF, в които се търсят баркодове
+     */
+    protected static $maxPdfPages = 10;
+
+
+    /**
+     * Проверява дали файлът е PDF по сигнатурата му
+     *
+     * @param string $filePath
+     *
+     * @return bool
+     */
+    protected static function isPdf($filePath)
+    {
+        $head = @file_get_contents($filePath, false, null, 0, 1024);
+
+        return is_string($head) && (strpos($head, '%PDF-') !== false);
+    }
+
+
+    /**
+     * Рендира първите страници на PDF като PNG в сиво
+     *
+     * @param string $pdfPath      - Пътя до PDF файла
+     * @param string $outDir       - Папката за изображенията
+     * @param string $timeLimitScr - Скрипт за ограничаване на времето
+     *
+     * @return array - Пътищата до изображенията на страниците
+     */
+    protected static function renderPdfPages($pdfPath, $outDir, $timeLimitScr)
+    {
+        core_Os::requireDir($outDir);
+
+        $gs = escapeshellcmd(fileman_Setup::get('GHOSTSCRIPT_PATH'));
+        $density = (int) self::$pdfDensity;
+        $lastPage = (int) self::$maxPdfPages;
+        $outPattern = escapeshellarg($outDir . '/page-%03d.png');
+
+        $exec = $timeLimitScr . "{$gs} -q -dSAFER -dBATCH -dNOPAUSE -sDEVICE=pnggray -r{$density} -dFirstPage=1 -dLastPage={$lastPage} -sOutputFile={$outPattern} " . escapeshellarg($pdfPath) . ' 2>&1';
+
+        $execOut = array();
+        $execCode = 0;
+        exec($exec, $execOut, $execCode);
+
+        $pagesArr = glob($outDir . '/page-*.png');
+        if (!is_array($pagesArr)) {
+            $pagesArr = array();
+        }
+
+        if ($execCode || empty($pagesArr)) {
+            log_System::add(get_called_class(), "Грешка при рендиране на PDF за баркодове (exit code {$execCode}): " . implode("\n", $execOut), null, 'warning');
+        }
+
+        return $pagesArr;
+    }
+
     
     /**
      * Връща баркодовете във файла
@@ -45,10 +109,27 @@ class zbar_Reader
         if ($timeLimitScr) {
             $timeLimitScr .= ' ';
         }
-        
-        // Изпълняваме командата за намиране на баркодове
-        exec($timeLimitScr . 'zbarimg -q ' . escapeshellarg($filePath), $allBarcodesArr, $errorCode);
-        
+
+        // Временните файлове на ImageMagick (magick-*) в папката на извлечения файл, която се трие и при убит zbarimg
+        $tmpDir = dirname($filePath);
+        $magickTmpDir = $tmpDir . '/magick';
+        core_Os::requireDir($magickTmpDir);
+
+        // zbarimg рендира PDF през ImageMagick с 900 dpi (~600MB на страница), затова страниците се рендират предварително с gs
+        $scanPaths = array($filePath);
+        if (self::isPdf($filePath)) {
+            $scanPaths = self::renderPdfPages($filePath, $tmpDir . '/pages', $timeLimitScr);
+        }
+
+        $allBarcodesArr = array();
+        $errorCode = -1;
+        if (!empty($scanPaths)) {
+            $scanPathsEsc = implode(' ', array_map('escapeshellarg', $scanPaths));
+
+            // Изпълняваме командата за намиране на баркодове
+            exec('MAGICK_TMPDIR=' . escapeshellarg($magickTmpDir) . ' ' . $timeLimitScr . 'zbarimg -q ' . $scanPathsEsc, $allBarcodesArr, $errorCode);
+        }
+
         // Изтриване на временния файл
         fileman::deleteTempPath($filePath);
         
