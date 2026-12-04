@@ -579,10 +579,7 @@ class fconv_Script
         $checkProgramsArr = $this->getCheckProgramsArr();
         
         // Ако са зададени програми, които да се проверят преди обработка.
-        $which = 'which';
-        if (stristr(PHP_OS, 'WIN')) {
-            $which = 'where.exe';
-        }
+        $windows = core_Os::isWindows();
         if (!empty($checkProgramsArr)) {
             foreach ($checkProgramsArr as $program) {
                 if($missing[$program] ?? null) return false; // Това се изпълнява винаги
@@ -592,8 +589,12 @@ class fconv_Script
                     $path = escapeshellcmd($program);
                 }
                 
-                $executablePath = stristr(PHP_OS, 'WIN') ? trim($path, '"') : $path;
-                if (!(is_executable($executablePath) || exec("{$which} {$path}"))) {
+                $executablePath = $windows ? trim($path, '"') : $path;
+                if (is_executable($executablePath)) {
+                    continue;
+                }
+                $found = $windows ? self::runWindowsCommand("where.exe {$path}") === 0 : exec("which {$path}");
+                if (!$found) {
                     // Тук няма отдалечен запис - дотук се стига само ако за нито една програма
                     // не е намерен такъв, тоест $rRec е от предишния цикъл
                     log_System::add('fconv_Remote', 'Липсва програма: ' . $path, null, 'warning');
@@ -672,16 +673,43 @@ class fconv_Script
             $shell = $this->addRunAsinchronWin() . escapeshellarg($shellName) . $this->addRunAsinchronLinux();
 
             // Под Windows скриптът наследява канала на popen() и заявката би чакала края му
-            if (stristr(PHP_OS, 'WIN')) {
+            if ($windows) {
                 $shell .= ' <nul >nul 2>&1';
             }
         } else {
-            $shell = $shellName;
+            $shell = $windows ? escapeshellarg($shellName) : $shellName;
         }
         
         log_System::add('fconv_Script', 'Стартиран скрипт: ' . $logScript);
 
-        pclose(popen($shell, 'r'));
+        if ($windows) {
+            self::runWindowsCommand($shell);
+        } else {
+            pclose(popen($shell, 'r'));
+        }
+    }
+
+
+    /** Give each converter its own PATH without modifying the threaded Apache process. */
+    private static function runWindowsCommand($command)
+    {
+        $env = getenv();
+        foreach (array_keys($env) as $key) {
+            if (strcasecmp($key, 'PATH') === 0) {
+                unset($env[$key]);
+            }
+        }
+        $dirs = array((getenv('SystemRoot') ?: 'C:\Windows') . '\System32');
+        if (defined('FCONV_WINDOWS_PATH')) {
+            $dirs = array_merge($dirs, explode(';', FCONV_WINDOWS_PATH));
+        }
+        $dirs = array_merge($dirs, explode(';', (string) getenv('PATH')));
+        $env['PATH'] = implode(';', array_unique(array_filter($dirs, 'strlen')));
+
+        $streams = array(0 => array('file', 'NUL', 'r'), 1 => array('file', 'NUL', 'w'));
+        $process = proc_open($command, $streams, $pipes, null, $env);
+
+        return is_resource($process) ? proc_close($process) : -1;
     }
     
     

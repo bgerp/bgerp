@@ -2088,7 +2088,7 @@ class fileman_Files extends core_Master
             Mode::pop('text');
         }
         
-        $linkBtn = ht::createLink(tr('Линк'), array('F', 'GetLink', 'fileHnd' => $fh, 'ret_url' => true), null, array('ef_icon' => 'img/16/link.png', 'title' => 'Генериране на линк за сваляне', 'class' => 'button'));
+        $linkBtn = ht::createLink(tr('Линк'), array('F', 'GetLink', 'fileHnd' => $fh, 'ret_url' => true), null, array('ef_icon' => 'img/16/link.png', 'title' => 'Създаване на линк към файла', 'class' => 'button'));
         $tpl->append($linkBtn);
         
         if ($printAttr = $this->checkForPrintBtn($this, $fRec)) {
@@ -2430,7 +2430,7 @@ class fileman_Files extends core_Master
         // Добавяме бутон за сваляне
         $downloadUrl = toUrl(array('fileman_Download', 'Download', 'fh' => $data->rec->fileHnd, 'forceDownload' => true), false);
         $data->toolbar->addBtn('Сваляне', $downloadUrl, 'id=btn-download', 'ef_icon = img/16/down16.png, order=8');
-        $data->toolbar->addBtn('Линк', array('F', 'GetLink', 'fileHnd' => $data->rec->fileHnd, 'ret_url' => true), 'id=btn-downloadLink', 'ef_icon = img/16/link.png, title=Генериране на линк за сваляне, order=9');
+        $data->toolbar->addBtn('Линк', array('F', 'GetLink', 'fileHnd' => $data->rec->fileHnd, 'ret_url' => true), 'id=btn-downloadLink', 'ef_icon = img/16/link.png, title=Създаване на линк към файла, order=9');
         
         if ($mvc->haveRightFor('regenerate', $data->rec->id)) {
             $data->toolbar->addBtn('Регенериране', array($mvc, 'Regenerate', 'fileHnd' => $data->rec->fileHnd, 'ret_url' => true), 'id=btn-regenerate', 'ef_icon = img/16/recycle.png, title=Повторна обработка на файла, order=19.99, row=2');
@@ -2522,6 +2522,9 @@ class fileman_Files extends core_Master
         
         // Очакваме да има права за разглеждане на записа
         $this->requireRightFor('printfiles', $fRec);
+        
+        // Отпечатаният файл влиза в последните файлове на потребителя
+        fileman_Log::updateLogInfo($fRec, 'preview');
         
         // Вземаме масива с изображенията
         $jpgArr = fileman_Indexes::getInfoContentByFh($fileHnd, 'jpg');
@@ -2618,6 +2621,9 @@ class fileman_Files extends core_Master
 
         // Очакваме да има права за разглеждане на записа
         $this->requireRightFor('printfiles', $fRec);
+
+        // Отпечатаният файл влиза в последните файлове на потребителя
+        fileman_Log::updateLogInfo($fRec, 'preview');
 
         $currentTab = Request::get('currentTab');
 

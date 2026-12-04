@@ -348,14 +348,8 @@ class fileman_webdrv_Inkscape extends fileman_webdrv_ImageT
         $Script->setFile('INPUTF', $fRec->fileHnd);
         $Script->setFile('OUTPUTF', $outFilePath);
         
-        $height = static::$pngExportHeight;
-        
-        $Script->setProgram('inkscape', fileman_Setup::get('INKSCAPE_PATH'));
-        
         $errFilePath = self::getErrLogFilePath($outFilePath);
-        
-        // Скрипта, който ще конвертира файла в PNG формат
-        $Script->lineExec('inkscape [#INPUTF#] ' . self::getExportOption('png') . " --export-area-drawing --export-height={$height}", array('errFilePath' => $errFilePath));
+        static::addPngPreviewCommand($Script, $fRec, $errFilePath);
         
         // Функцията, която ще се извика след приключване на обработката на файла
         $Script->callBack($params['callBack']);
@@ -368,12 +362,19 @@ class fileman_webdrv_Inkscape extends fileman_webdrv_ImageT
         $Script->outFilePath = $outFilePath;
         $Script->fh = $fRec->fileHnd;
         
-        $Script->setCheckProgramsArr('inkscape');
-        
         // Стартираме скрипта синхронно
         if ($Script->run() === false) {
             fileman_Indexes::createError($params);
+            core_Locks::release($params['lockId']);
         }
+    }
+
+
+    protected static function addPngPreviewCommand($Script, $fRec, $errFilePath)
+    {
+        $Script->setProgram('inkscape', fileman_Setup::get('INKSCAPE_PATH'));
+        $Script->setCheckProgramsArr('inkscape');
+        $Script->lineExec('inkscape [#INPUTF#] ' . self::getExportOption('png') . ' --export-area-drawing --export-height=' . static::$pngExportHeight, array('errFilePath' => $errFilePath));
     }
     
     

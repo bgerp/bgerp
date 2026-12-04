@@ -19,6 +19,14 @@
             var reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
             var trailKinds = {ghost:'mist',ghostgirl:'mist',ghostplay:'mist',casper:'mist',zombie:'dust',sleigh:'runners',elf:'boots',snowmaiden:'magic',deer:'hooves',pumpkin:'seeds',bat:'echo',spiderweb:'web',cat:'paws',blackcat:'paws',wolf:'paws',imp:'paws',witch:'magic',snowman:'snow',martenitsa:'thread',stork:'feather',bunny:'paws',chick:'bird',butterfly:'pollen',firefly:'glow',polarbear:'paws',penguin:'slide',mouse:'paws',squirrel:'paws',snail:'slime',robin:'bird',hedgehog:'paws'};
             var pursuitPartners = {polarbear:['penguin'],cat:['mouse','fly','spiders','butterfly'],blackcat:['mouse','fly','spiders','butterfly'],bunny:['butterfly'],imp:['butterfly','firefly'],stork:['mosquito'],ghost:['ghostgirl'],casper:['ghostgirl']};
+            // Pairs with a shared scene in the rendered forecast. Both directions use the same weight.
+            var forecastPairs = {
+                snow:[['sleigh','penguin'],['sleigh','deer'],['sleigh','elf'],['deer','elf'],['deer','snowman'],['snowmaiden','snowman'],['cat','mouse']],
+                rain:[['elf','imp'],['elf','bunny'],['elf','chick'],['wolf','cat'],['stork','chick']],
+                fog:[['deer','sleigh'],['firefly','pumpkin'],['firefly','bunny'],['wolf','ghost']],
+                sun:[['cat','stork'],['cat','fly'],['stork','frog']], moon:[['bat','mosquito'],['firefly','pumpkin']],
+                wind:[['witch','muncher'],['elf','snowman']], cold:[['polarbear','penguin'],['robin','deer']]
+            };
             var faceAnchors = {ghost:[60,44,1.1],ghostgirl:[60,45,1],ghostplay:[60,32,.85],casper:[63,31,.9],zombie:[61,34,1],sleigh:[33,29,.55],elf:[60,33,.8],snowmaiden:[60,29,.7],deer:[92,27,.5],pumpkin:[60,48,1.2],vampire:[60,31,.8],bat:[60,45,.6],spiderweb:[61,59,.45],spiders:[60,50,.5],cat:[50,41,.7],blackcat:[60,37,.75],witch:[62,39,.55],muncher:[60,34,.75],wolf:[60,30,.85],imp:[60,35,.9],snowman:[60,34,.7],martenitsa:[39,35,.5],stork:[85,19,.45],bunny:[60,47,.85],chick:[60,49,.8],butterfly:[60,34,.35],firefly:[60,32,.4],polarbear:[72,31,.85],penguin:[60,30,.6],mouse:[73,45,.5],snail:[92,23,.9],squirrel:[77,35,.55],robin:[79,38,.58],frog:[64,40,.64]};
             var ghostKinds = ['ghost', 'ghostgirl', 'ghostplay', 'casper'];
             var seasonalPool = [], christmasCharacters = ['sleigh', 'elf', 'snowmaiden', 'deer', 'snowman'];
@@ -170,17 +178,31 @@
                 return ['ghost', 'ghostgirl', 'ghostplay', 'casper', 'cat', 'squirrel', 'hedgehog'];
             }
 
-            /** Seasonal actors lead the group; manual choices stay uniform and groups remain unique. */
-            function chooseCharacter(pool) {
+            /** A partner nudges only the remaining draws; several matches never stack. */
+            function companionWeight(name, group, pairs) {
+                if (!group.length) return 1;
+                if (pairs.some(function (pair) {
+                    return pair[0]===name && group.indexOf(pair[1])>=0 || pair[1]===name && group.indexOf(pair[0])>=0;
+                })) return 1.3;
+                var compatible = group.some(function (other) {
+                    return (pursuitPartners[name] || []).indexOf(other)>=0 || (pursuitPartners[other] || []).indexOf(name)>=0 ||
+                        (name==='snail' && other==='zombie' || name==='zombie' && other==='snail');
+                });
+                return compatible ? 1.15 : 1;
+            }
+
+            /** The first draw keeps the seasonal or personal distribution; all draws are without replacement. */
+            function chooseCharacter(pool, group, pairs) {
                 var hour = new Date().getHours();
                 var weights = pool.map(function (name) {
-                    if (options.mode !== 'auto') return 1;
+                    var affinity = companionWeight(name, group, pairs);
+                    if (options.mode !== 'auto') return affinity;
                     var weight = seasonalPool.indexOf(name) >= 0 ? 6 : 1;
                     if (weight === 1 && (name === 'imp' || name === 'muncher')) weight *= 0.25;
                     if (name === 'frog') weight *= 0.15;
                     if (name === 'fly') weight *= hour >= 8 && hour < 18 ? 3 : 0.5;
                     if (name === 'mosquito') weight *= hour >= 18 && hour < 23 ? 3 : 1;
-                    return weight * (recentCharacters.indexOf(name) >= 0 ? 0.3 : 1);
+                    return weight * (recentCharacters.indexOf(name) >= 0 ? 0.3 : 1) * affinity;
                 });
                 var pick = Math.random() * weights.reduce(function (sum, weight) { return sum + weight; }, 0);
                 for (var i = 0; i < pool.length - 1; i++) { pick -= weights[i]; if (pick < 0) break; }
@@ -952,7 +974,7 @@
                     if (c.kind === 'snow-groove' && (!mark.surface.valid() || !climate().snow)) { removeMark(mark); return; }
                     if (c.kind !== 'puddle') return;
                     var actor = visitors.filter(function (v) { return !v.launched && !v.leaving && ghostKinds.indexOf(v.character) < 0 && v.character !== 'vampire' && Math.hypot(v.x - c.x, v.y + v.height / 2 - c.y) < 70; })[0];
-                    if (actor && actor.weatherAct && actor.weatherAct.kind === 'pool-light' && actor.weatherAct.surface.mark === mark) actor = null;
+                    if (actor && actor.weatherAct && /^(pool-light|moon-paw)$/.test(actor.weatherAct.kind) && actor.weatherAct.surface.mark === mark) actor = null;
                     if (mark.reflection && (!actor || mark.reflected !== actor.character)) { mark.reflection.remove(); mark.reflection = null; }
                     if (actor && !mark.reflection) {
                         var reflection = sprite(actor.character); reflection.setAttribute('class', 'funny-reflection');
@@ -1173,6 +1195,8 @@
                 if (act.kind==='wet-hole' && act.drop) act.drop.release();
                 if (act.kind==='gift-label') { act.gift.tag.owner=null;act.gift.tag.carried=false; }
                 if (act.kind==='lantern-reply') v.node.style.removeProperty('--belly-light');
+                if (act.kind==='drift-roll') v.node.style.removeProperty('--drift-turn');
+                if (act.kind==='dust-crossing') v.node.setAttribute('data-dust-nose','');
                 if (act.kind==='collar-drop' && !act.spilled) act.bead.release();
                 if (act.kind === 'drip-watch') { act.drop.release(); v.node.style.removeProperty('--funny-drop-side'); v.node.style.removeProperty('--funny-cat-blink'); }
                 if (act.kind === 'shell-drop') {
@@ -1344,7 +1368,7 @@
                 }
                 updateSnowHat(v,now,sky); act=v.weatherAct;
                 if (!act && !sceneAvailable(v, now)) return;
-                if (!act && !v.weatherDone && availableForEncounter(v, now) && (startEdgeScene(v, now, sky) || startCycleAct(v,now,sky) || startShelterAct(v, now, sky) || startGardenAct(v, now, sky) || startWeatherTrick(v, now, sky) || startSeasonAct(v, now, sky) || startNatureAct(v, now, sky))) return;
+                if (!act && !v.weatherDone && availableForEncounter(v, now) && (startWeatherDetail(v, now, sky) || startEdgeScene(v, now, sky) || startCycleAct(v,now,sky) || startShelterAct(v, now, sky) || startGardenAct(v, now, sky) || startWeatherTrick(v, now, sky) || startSeasonAct(v, now, sky) || startNatureAct(v, now, sky))) return;
                 if (act || v.weatherDone || !availableForEncounter(v, now) || ['penguin','snowman','wolf','spiders','elf'].indexOf(v.character) < 0) return;
                 var surfaces = window.funnyWeather && window.funnyWeather.surfaceNear;
                 if (v.character === 'snowman' && (!sky.snow || !surfaces) ||
@@ -1472,6 +1496,251 @@
                     startForecastPair(v,other,'ear-spark',now,Math.min(2200,v.staticUntil-now),{motion:sparkMotion,sign:v.x < other.x ? 1 : -1,valid:visibleForecast});
                 } else return false;
                 return true;
+            }
+
+            /** A detail may borrow an edge only if the actor can reach it below the sky and away from the pointer. */
+            function detailReachable(v, x, y) {
+                return x >= v.width/2 && x <= window.innerWidth-v.width/2 && y >= Math.max(v.height/2,minimumY(v.height,v.outfit)) &&
+                    y <= window.innerHeight-v.height/2 && segmentDistance(pointer.x,pointer.y,v.x,v.y,x,y)>130;
+            }
+
+            /** Sample nearby scenery on the shared encounter clock. Each participant uses its ordinary scene turn. */
+            function startWeatherDetail(v, now, sky) {
+                if (now-v.born<1600 || now<(v.detailProbe || 0) || v.fear || v.pursuit || v.pair || v.reactionUntil) return false;
+                var kind=v.character, api=window.funnyWeather;
+                if (['casper','sleigh','penguin','cat','blackcat','muncher','butterfly','snail'].indexOf(kind)<0) return false;
+                v.detailProbe=now+350;
+                var perched=v.perch && v.perch.arrived;
+                if (kind==='snail') return perched && startDustCrossing(v,now);
+                if ((!freeForWeather(v,now) && !(kind==='butterfly' && perched)) || !visibleForecast()) return false;
+                if (kind==='casper' && sky.rain) {
+                    var escapeX=v.x+(v.x<window.innerWidth/2?58:-58);
+                    if (!detailReachable(v,escapeX,v.y)) return false;
+                    beginWeatherAct(v,'rain-outline',now,3400,{x:escapeX,y:v.y,valid:function () { return visibleForecast() && climate().rain; },motion:rainOutline});
+                } else if (kind==='sleigh' && sky.snow && api.surfaceNear) {
+                    return startSnowdrift(v,now);
+                } else if (kind==='penguin' && sky.snow) {
+                    return startDriftRoll(v,now);
+                } else if ((kind==='cat' || kind==='blackcat') && api.sky) {
+                    var moon=api.sky();
+                    if (!moon || moon.kind!=='moon' || !Number.isFinite(moon.phase) || moon.phase<0.05 || moon.phase>0.95) return false;
+                    var pool=wetSpot(v,now), side=pool && v.x<pool.x?-1:1;
+                    if (!pool || !pool.valid() || !detailReachable(v,pool.x+side*13,pool.y-v.height*.38)) return false;
+                    if (pool.mark) pool.mark.reserved=true;
+                    beginWeatherAct(v,'moon-paw',now,4600,{surface:pool,mark:pool.mark,side:side,phase:moon.phase,
+                        valid:function () { var light=api.sky(); return visibleForecast() && light && light.kind==='moon'; },motion:moonPaw});
+                } else if (kind==='muncher' && !v.eating && sky.temperature!==null && sky.temperature<0 && api.iciclesNear) {
+                    var ice=api.iciclesNear(v.x,v.y-15,105);
+                    if (!ice || !ice.canBite || !ice.canBite()) return false;
+                    var tip=ice.tips[1], mouth=v.height*.13;
+                    if (tip.y>v.y+4 || !detailReachable(v,tip.x,tip.y-mouth)) return false;
+                    beginWeatherAct(v,'ice-bite',now,3700,{surface:ice,x:tip.x,y:tip.y-mouth,mouth:mouth,motion:biteIcicle});
+                } else if (kind==='butterfly' && sky.sun && !sky.rain && api.sunCovered && api.sunCovered()===false) {
+                    var edge=shadeSpot(v,'top');
+                    if (!edge || !detailReachable(v,edge.x,edge.y)) return false;
+                    beginWeatherAct(v,'sun-wings',now,32000,{surface:edge,valid:function () { return visibleForecast() && climate().sun; },motion:sunWings});
+                } else return false;
+                return true;
+            }
+
+            /** Let beads trace the stationary head and shoulders before Casper slips out of the outline. */
+            function rainOutline(v,act,now) {
+                if (!act.step) {
+                    act.prop=winterMark('rain-outline',v.x,v.y,3300);
+                    act.prop.node.appendChild(sprite('rain-outline'));
+                    edgePose(v,act,'gather-drops',now);
+                }
+                if (act.step==='gather-drops' && now-act.since>1000) {
+                    act.prop.node.setAttribute('data-empty','true');
+                    edgePose(v,act,'leave-outline',now);
+                }
+                if (act.step==='leave-outline') {
+                    var move=walkTo(v,act.x,act.y,95);
+                    if (move) return move;
+                    if (now-act.since>1500) endWeatherAct(v);
+                }
+                return {};
+            }
+
+            /** Two consecutive runner positions must actually cross the same strip of accumulated snow. */
+            function startSnowdrift(v,now) {
+                var foot=v.y+v.height*.26, bank=window.funnyWeather.surfaceNear(v.x,foot,'snow',12), prior=v.snowContact;
+                v.snowContact=null;
+                if (!bank || !bank.collect || !bank.edgeValid || !bank.valid() || v.x<bank.left || v.x>bank.right) return false;
+                v.snowContact={x:v.x,y:bank.y,left:bank.left,right:bank.right,at:now};
+                if (!prior || now-prior.at>700 || prior.y!==bank.y || prior.left!==bank.left || prior.right!==bank.right || Math.abs(v.x-prior.x)<1) return false;
+                var sign=v.x>prior.x?1:-1, to=v.x+sign*32;
+                if (to<bank.left+8 || to>bank.right-8 || !detailReachable(v,to,bank.y-v.height*.26)) return false;
+                beginWeatherAct(v,'push-drift',now,2000,{surface:bank,x:to,y:bank.y-v.height*.26,
+                    valid:function () { return visibleForecast() && bank.edgeValid(); },motion:pushDrift});
+                return true;
+            }
+
+            /** Snow moves from the deposit to the end of the runners' track and outlives the sleigh's turn. */
+            function pushDrift(v,act,now) {
+                if (!act.step) {
+                    if (!act.surface.collect()) { endWeatherAct(v); return {}; }
+                    act.collected=true;
+                    act.prop=winterMark('runner-drift',v.x,act.surface.y,14000,{valid:act.surface.edgeValid});
+                    act.prop.reserved=true;
+                    edgePose(v,act,'push-snow',now);
+                }
+                act.prop.contact.x=v.x;
+                act.prop.node.style.left=v.x+'px';
+                act.prop.node.style.transform='scale('+clamp(1-Math.abs(act.x-v.x)/45,.35,1)+')';
+                var move=walkTo(v,act.x,act.y,48);
+                if (move) return move;
+                act.prop.reserved=false;
+                act.prop=null;
+                endWeatherAct(v);
+                return {};
+            }
+
+            /** A later penguin may use a nearby intact pile once, within its original expiry. */
+            function startDriftRoll(v,now) {
+                var pile=marks.find(function (m) {
+                    return m.contact && m.contact.kind==='runner-drift' && !m.reserved && !m.used && m.expires>now+2800 &&
+                        m.winterSurface.valid() && Math.hypot(m.contact.x-v.x,m.contact.y-v.y-v.height*.4)<135;
+                });
+                if (!pile) return false;
+                var x=pile.contact.x, y=pile.contact.y-v.height*.4, side=v.x<x?1:-1;
+                if (!detailReachable(v,x-side*28,y) || !detailReachable(v,x+side*38,y)) return false;
+                pile.reserved=true;
+                beginWeatherAct(v,'drift-roll',now,3500,{mark:pile,x:x,y:y,side:side,valid:function () {
+                    return visibleForecast() && marks.indexOf(pile)>=0 && pile.winterSurface.valid();
+                },motion:rollDrift});
+                return true;
+            }
+
+            /** Split the pile only on contact, then slide out on the opposite side. */
+            function rollDrift(v,act,now) {
+                if (!act.step) edgePose(v,act,'drift-runup',now);
+                var offset=act.step==='drift-runup'?-28:act.step==='drift-tumble'?0:38;
+                var move=walkTo(v,act.x+act.side*offset,act.y,act.step==='drift-belly'?85:145);
+                if (move) return move;
+                if (act.step==='drift-runup') {
+                    v.node.style.setProperty('--drift-turn',(act.side*145)+'deg');
+                    edgePose(v,act,'drift-tumble',now);
+                } else if (act.step==='drift-tumble') {
+                    act.mark.used=true; act.mark.node.setAttribute('data-gap','true');
+                    edgePose(v,act,'drift-belly',now);
+                } else endWeatherAct(v);
+                return {};
+            }
+
+            /** Project the current lunar phase onto existing water, break it with a paw and let it settle. */
+            function moonPaw(v,act,now) {
+                var water=act.surface;
+                if (!act.step) {
+                    act.prop=winterMark('moon-glint',water.x,water.y,4600);
+                    var curve=Math.cos(act.phase*Math.PI*2);
+                    act.prop.node.style.setProperty('--lit-side',act.phase<.5?'50%':'0%');
+                    act.prop.node.style.setProperty('--lit-curve',Math.abs(curve).toFixed(3));
+                    act.prop.node.style.setProperty('--lit-fill',curve>=0?'#718398':'#fff9ce');
+                    edgePose(v,act,'watch-moon',now);
+                }
+                if (act.step==='watch-moon') {
+                    var move=walkTo(v,water.x+act.side*13,water.y-v.height*.38,105);
+                    if (move) return move;
+                    act.prop.node.setAttribute('data-ripple','true');
+                    interactionEffect('pool-ripple',water.x,water.y,[{x:water.x,y:water.y}],800);
+                    edgePose(v,act,'tap-moon',now);
+                } else if (act.step==='tap-moon' && now-act.since>400) edgePose(v,act,'inspect-paw',now);
+                else if (act.step==='inspect-paw') {
+                    if (now-act.since>1350) endWeatherAct(v);
+                    else {
+                        var back=clamp(water.x+act.side*40,v.width/2,window.innerWidth-v.width/2);
+                        return walkTo(v,back,v.y,80) || {};
+                    }
+                }
+                return {};
+            }
+
+            /** Only the real tip at the mouth can be bitten, and a cold pause precedes ordinary meals. */
+            function biteIcicle(v,act,now) {
+                if (!act.step) edgePose(v,act,'reach-ice',now);
+                if (act.step==='reach-ice') {
+                    var move=walkTo(v,act.x,act.y,95);
+                    if (move) return move;
+                    if (!act.surface.biteTip(v.x,v.y+act.mouth)) { endWeatherAct(v); return {}; }
+                    edgePose(v,act,'nibble-ice',now);
+                } else if (act.step==='nibble-ice' && now-act.since>350) edgePose(v,act,'cold-teeth',now);
+                else if (act.step==='cold-teeth') {
+                    if (now-act.since>1100) endWeatherAct(v);
+                    else {
+                        var back=clamp(act.x+(act.x>pointer.x?38:-38),v.width/2,window.innerWidth-v.width/2);
+                        return walkTo(v,back,Math.min(window.innerHeight-v.height/2,act.y+18),110) || {};
+                    }
+                }
+                return {};
+            }
+
+            /** Watch the drawn cloud lanes while perched. A sunny spell opens the wings for take-off. */
+            function sunWings(v,act,now) {
+                if (!act.step) {
+                    var move=walkTo(v,act.surface.x,act.surface.y,90);
+                    if (move) return move;
+                    edgePose(v,act,'bask-folded',now);
+                }
+                if (act.step==='sun-takeoff') {
+                    if (now-act.since>600) {
+                        if (v.perch) takeOff(v,now);
+                        v.perchAfter=now+2500;
+                        endWeatherAct(v);
+                        return {};
+                    }
+                    return {dx:14,dy:-12,speed:45,cruise:true};
+                }
+                if (now<(act.checkAt || 0)) return {};
+                act.checkAt=now+200;
+                var covered=window.funnyWeather.sunCovered();
+                if (covered===null) endWeatherAct(v);
+                else if (covered && act.step!=='bask-shade') edgePose(v,act,'bask-shade',now);
+                else if (!covered && (act.step==='bask-shade' || now-act.since>6000)) edgePose(v,act,'sun-takeoff',now);
+                return {};
+            }
+
+            /** Match a zombie's actual dust with the snail's current ledge and walking height. */
+            function startDustCrossing(v,now) {
+                var p=v.perch, foot=v.y+v.height*.30;
+                var dust=marks.find(function (m) {
+                    var c=m.contact;
+                    return c && c.kind==='dust' && m.owner && m.owner.character==='zombie' && !m.reserved && !m.wiped &&
+                        m.expires>now+2400 && Math.abs(c.y-foot)<9 && Math.abs(c.x-v.x)<43 && c.x>=p.left+20 && c.x<=p.right-20;
+                });
+                if (!dust) return false;
+                var sign=v.x<dust.contact.x?1:-1, to=dust.contact.x+sign*15;
+                if (!detailReachable(v,to,v.y)) return false;
+                dust.reserved=true;
+                var hadWeather=visibleForecast();
+                beginWeatherAct(v,'dust-crossing',now,3800,{mark:dust,x:to,y:v.y,side:sign,valid:function () {
+                    if (v.perch!==p || !p.block.isConnected || performance.now()>=p.until || marks.indexOf(dust)<0 || (hadWeather && !visibleForecast())) return false;
+                    if (performance.now()>=p.checkAt) {
+                        p.checkAt=performance.now()+350;
+                        var edge=p.block.getBoundingClientRect();
+                        if (edge.left!==p.left || edge.top!==p.top || edge.width!==p.width || edge.height!==p.height) return false;
+                    }
+                    return true;
+                },motion:wipeDust});
+                return true;
+            }
+
+            /** Leave the clean slit on the track; the grey speck stays with the snail until it shakes. */
+            function wipeDust(v,act,now) {
+                if (!act.step) edgePose(v,act,'cross-dust',now);
+                if (act.step==='cross-dust') {
+                    var c=act.mark.contact;
+                    if (!act.mark.wiped && (v.x-c.x)*act.side>=-5) {
+                        act.mark.wiped=true;
+                        act.mark.node.style.setProperty('--dust-angle',(-Math.atan2(c.toY-c.y,c.toX-c.x))+'rad');
+                        act.mark.node.setAttribute('data-wiped','true');
+                        v.node.setAttribute('data-dust-nose','true');
+                    }
+                    var move=walkTo(v,act.x,act.y,23);
+                    if (move) return move;
+                    edgePose(v,act,'shake-dust',now);
+                } else if (now-act.since>680) endWeatherAct(v);
+                return {};
             }
 
             /** Winter props share the normal trace budget, deadlines and page cleanup. */
@@ -5289,7 +5558,7 @@
                     }
                 }
                 if (v.character === 'mouse' && !(v.weatherAct && (v.weatherAct.kind==='runner-ride' || v.weatherAct.grounded)) && !v.launched && !v.leaving && !v.exiting && mouseExit(v, now, delta)) return;
-                if (v.character === 'muncher' && !v.fear && !v.pursuit && !v.launched && !v.leaving && !v.exiting && elapsed < v.lifetime && munch(v, now, delta)) return;
+                if (v.character === 'muncher' && !(v.weatherAct && v.weatherAct.kind === 'ice-bite') && !v.fear && !v.pursuit && !v.launched && !v.leaving && !v.exiting && elapsed < v.lifetime && munch(v, now, delta)) return;
                 if (v.collarCopy && elapsed>2100) {v.collarCopy=false;v.node.setAttribute('data-collar-copy','');}
                 if (v.launched) {
                     var progress = Math.min(1, elapsed / (v.collarCopy ? 1050 : 650)), ease = 1 - Math.pow(1 - progress, 3);
@@ -5658,8 +5927,11 @@
                 if (!origin) return false;
                 var delay = 0, portal = null;
                 var summonedAt = performance.now();
+                var group = [], pairs = [], forecast = window.funnyWeather ? window.funnyWeather.current() : '';
+                if (count > 1) forecast.split(' ').forEach(function (kind) { if (forecastPairs[kind]) pairs = pairs.concat(forecastPairs[kind]); });
                 for (var j = 0; j < count; j++) {
-                    var character = chooseCharacter(pool);
+                    var character = chooseCharacter(pool, group, pairs);
+                    group.push(character);
                     if (j === 0) {
                         if (!show(reason, false, character, origin)) return false;
                         // Delayed visitors must not restart weather stopped by the user's input.
