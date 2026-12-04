@@ -379,9 +379,15 @@ class purchase_plg_Vop extends core_Plugin
      */
     protected static function addMonthField($form)
     {
-        $form->FLD('month', 'varchar(7)', 'caption=Месец,mandatory');
+        $form->FLD('month', 'varchar(7)', 'caption=Месец,mandatory,silent');
         $options = self::getMonthOptions();
         $form->setOptions('month', $options);
+
+        // Месецът може да дойде от линк (напр. от експорт), иначе е предходният
+        $form->input('month', 'silent');
+        if (isset($form->rec->month) && !isset($options[$form->rec->month])) {
+            unset($form->rec->month);
+        }
         $keys = array_keys($options);
         $form->setDefault('month', $keys[1] ?? $keys[0]);
     }
