@@ -63,12 +63,12 @@ class purchase_plg_Vop extends core_Plugin
 
 
     /**
-     * След подготовка на редовете в списъка - при филтър "С издаден ВОП" се показват номерът и датата на протокола
+     * След подготовка на редовете в списъка - при филтър "ВОП" и "С издаден ВОП" се показват номерът и датата на протокола
      */
     public static function on_AfterPrepareListRows($mvc, &$data)
     {
         $filterRec = is_object($data->listFilter ?? null) ? ($data->listFilter->rec ?? null) : null;
-        if (!is_object($filterRec) || ($filterRec->invType ?? null) != 'withVop' || !is_array($data->listFields ?? null)) {
+        if (!is_object($filterRec) || !in_array($filterRec->invType ?? null, array('vop', 'withVop')) || !is_array($data->listFields ?? null)) {
 
             return;
         }
