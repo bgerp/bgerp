@@ -452,7 +452,7 @@ class bnav_bnavExport_SalesInvoicesExport extends frame2_driver_TableData
             }
 
             $measure = cat_UoM::getShortName($dRec->packagingId);
-            $detAmount = $dRec->amount;
+            $detAmount = $dRec->amount ?? 0;
 
             // Запис в масива
             if (!array_key_exists($id, $recs)) {

@@ -179,7 +179,7 @@ class tags_LinkedTags extends core_Mvc
             return ;
         }
 
-        if ($form->fields['comment']) {
+        if (!empty($form->fields['comment'])) {
             $form->setField('comment', 'input=none');
         }
 
