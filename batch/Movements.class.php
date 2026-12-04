@@ -9,7 +9,7 @@
  * @package   batch
  *
  * @author    Ivelin Dimov <ivelin_pdimov@abv.bg>
- * @copyright 2006 - 2024 Experta OOD
+ * @copyright 2006 - 2026 Experta EOOD
  * @license   GPL 3
  *
  * @since     v 0.1
@@ -433,11 +433,16 @@ class batch_Movements extends core_Detail
      */
     protected static function on_AfterRenderListTable($mvc, &$tpl, &$data)
     {
-        if (!countR($data->recs)) return;
+        if (!countR($data->recs ?? null)) return;
+
+        // Без подготвено резюме (напр. списък извън менюто) обобщаващ ред не се показва
+        $listSummary = $data->listSummary ?? null;
+        $summaryQuery = is_object($listSummary) ? ($listSummary->query ?? null) : null;
+        if (!is_object($summaryQuery)) return;
 
         // Сумиране по филтрираните артикули
         $total = array();
-        $summaryQuery = clone $data->listSummary->query;
+        $summaryQuery = clone $summaryQuery;
         $summaryQuery->show('productId,operation,quantity');
         while($sumRec = $summaryQuery->fetch()){
             $sign = ($sumRec->operation == 'in') ? 1 : (($sumRec->operation == 'out') ? -1 : 0);
