@@ -995,7 +995,7 @@ class cms_Content extends core_Master
      */
     public static function getSeoDescription($text, $minLen = 280, $maxLen = 350)
     {
-        // Имейлите са чист текст, а заглавията и надписите на връзките запазват вида си.
+        // Рендираме имейлите като текст, за да ги премахнем и при анонимен посетител.
         Mode::push('htmlEntity', 'none');
         try {
             $html = cls::get('type_Richtext')->toHtml($text);
@@ -1003,6 +1003,7 @@ class cms_Content extends core_Master
             Mode::pop('htmlEntity');
         }
         $text = strip_tags(self::prepareHtmlForPlainText((string) $html));
+        $text = self::removeSeoEmails($text);
 
         $text = preg_replace("/([\p{L}0-9_]{3,16}\\.) /ui", "$1\n", $text);
         $lines = preg_split('/\n+/', $text, -1, PREG_SPLIT_NO_EMPTY);
@@ -1031,6 +1032,36 @@ class cms_Content extends core_Master
         $res = preg_replace('/ +/ui', ' ', trim($res));
         
         return $res;
+    }
+
+
+    /**
+     * Премахва имейлите от автоматичния откъс, преди той да бъде съкратен.
+     */
+    private static function removeSeoEmails($text)
+    {
+        $plain = html_entity_decode($text, ENT_QUOTES | ENT_HTML5, 'UTF-8');
+        if (strpbrk($plain, '@[') === false) {
+            return $text;
+        }
+
+        $localChar = "[\p{L}\p{M}\p{N}.!#$%&'*+\/=?^_`{|}~-]";
+        $domain = '[\p{L}\p{M}\p{N}-]+(?:\.[\p{L}\p{M}\p{N}-]+)+';
+        $mailbox = "(?<!{$localChar})(?:mailto:)?{$localChar}++(?:@|\h*\[[aа]t\]\h*){$domain}";
+        $address = "(?:\({$mailbox}\)|<{$mailbox}>|{$mailbox})";
+        $list = $address . '(?:(?:\h*[,;]\h*|\h+)' . $address . ')*';
+        $label = '\b(?:имейл(?:и)?|e-?mails?|електронна\h+поща)\h*:\s*';
+        // Разделителят след поле за имейл отпада, а пунктуацията в изречение се запазва.
+        $clean = preg_replace("/(?:{$label}|^\h*){$list}[.,;]?|{$list}/imu", '', $plain, -1, $removed);
+        if ($clean === null) {
+            return '';
+        }
+        if (!$removed) {
+            return $text;
+        }
+
+        // Откъсът се използва и като HTML анотация в блога.
+        return htmlspecialchars($clean, ENT_NOQUOTES | ENT_SUBSTITUTE, 'UTF-8');
     }
     
     
