@@ -122,6 +122,13 @@
     <path d="M104 22l2 5 5 1-5 2-2 5-2-5-5-2 5-1z" fill="#ffcf4d"/>
     <path d="M14 30l1.4 3.5 3.6.7-3.6 1.4-1.4 3.5-1.4-3.5-3.6-1.4 3.6-.7z" fill="#ffcf4d"/>
   </symbol>
+  <symbol id="rain-outline" viewBox="0 0 120 100">
+    <g fill="none" stroke-linecap="round">
+      <path d="M37 46Q27 21 43 12Q58 1 74 11Q94 23 84 44M41 49Q30 49 21 66M78 47Q91 47 97 55" stroke="#548ba9" stroke-width="4" stroke-dasharray="1 9 5 7"/>
+      <path d="M37 45Q28 21 44 12Q60 3 75 13Q94 26 84 44M40 50L26 59M81 47L95 54" stroke="#d6f5ff" stroke-width="2.4" stroke-dasharray="3 8"/>
+    </g>
+    <g fill="#a5d6eb"><ellipse cx="22" cy="68" rx="3" ry="5"/><ellipse cx="36" cy="49" rx="2.5" ry="4"/><ellipse cx="94" cy="58" rx="3" ry="5"/></g>
+  </symbol>
   <symbol id="casper" viewBox="0 0 120 100">
     <path d="M48 51Q27 53 20 70q13 3 22-7-7 18 3 23 14 9 33-2 12-7 21-1-2-15-22-15l-4-12q14 7 23 0-7-13-23-12z" fill="#f5fbff" stroke="#a7bacf" stroke-width="2" stroke-linejoin="round"/>
     <g style="transform-origin:60px 48px;transform:rotate(var(--star-look,0deg))">

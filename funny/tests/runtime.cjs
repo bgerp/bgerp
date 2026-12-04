@@ -3840,3 +3840,85 @@ check('the elf returns the windblown tag to a closed gift and only a blank doubl
     e.document.emit('dblclick',{...event,target:Object.assign(new e.Element(),{interactive:true})});assert(e.visitors().includes(present));
     e.document.emit('dblclick',event);assert(!e.visitors().includes(present));assert(e.document.body.children.some(n=>n.className.includes('funny-present-open')));
 });
+
+check('companion weights change the second draw with snow while preserving group size, timing and the personal pool',()=>{
+    function group(weather,roll,cast,automatic=false) {
+        const e=environment({mode:'selected',characters:cast,trigger:automatic?'random':'manual'},{weather,random:()=>roll});
+        if (automatic) {
+            const delay=Array.from(e.timers.values())[0].at;
+            e.tick(delay-1,delay-1);assert.equal(e.visitors().length,0);e.tick(1);
+        } else e.click();
+        e.tick(1550);
+        return e.visitors().map(n=>({name:n.className.split(' ')[1],born:n.createdAt}));
+    }
+    const cast=['zombie','sleigh','penguin','ghost','pumpkin'];
+    const dry=group('clouds',.24,cast), snow=group('snow clouds',.24,cast);
+    assert.deepEqual(dry.map(v=>v.born),snow.map(v=>v.born));
+    assert.equal(snow.length,2);assert.equal(dry[0].name,'funny-sleigh');assert.equal(snow[0].name,dry[0].name);
+    assert.equal(dry[1].name,'funny-zombie');assert.equal(snow[1].name,'funny-penguin');
+    assert.equal(new Set(snow.map(v=>v.name)).size,2);
+    const autoDry=group('clouds',.24,cast,true), autoSnow=group('snow clouds',.24,cast,true);
+    assert.deepEqual(autoDry.map(v=>v.born),autoSnow.map(v=>v.born));
+    assert.deepEqual(autoSnow.map(v=>v.name),snow.map(v=>v.name));assert.deepEqual(autoDry.map(v=>v.name),dry.map(v=>v.name));
+    const chase=group('clouds',.32,['zombie','cat','mouse','ghost']);
+    assert.equal(chase[0].name,'funny-cat');assert.equal(chase[1].name,'funny-mouse');
+    assert.deepEqual(group('snow',.1,cast),group('clouds',.1,cast));
+    assert.deepEqual(group('snow',.8,['sleigh']).map(v=>v.name),['funny-sleigh']);
+});
+check('rain beads keep the vacated Casper outline at its original position and clear when rain is hidden',()=>{
+    const {e}=meetingFixture('casper','rain');
+    waitPose(e,'gather-drops');
+    const outline=e.document.body.children.find(n=>n.className.includes('funny-rain-outline'));
+    const x=outline.style.left, actor=waitPose(e,'leave-outline');e.tick(550);
+    assert.equal(outline.style.left,x);assert(Math.abs(e.center(actor).x-parseFloat(x))>30);
+    e.window.funnyWeather.visible=()=>false;e.tick(32);
+    assert(!e.document.body.children.includes(outline));assert(!actor.attrs['data-scene-step']);
+});
+check('a moonlit cat only dips a paw in real water and releases its reflection when the pool dries',()=>{
+    const {e}=meetingFixture('cat','moon'),api=e.window.funnyWeather;
+    let wet=false,phase=0;api.sky=()=>({kind:'moon',phase});
+    api.surfaceNear=(x,y,k)=>wet&&k==='water'?{x,y,valid:()=>wet}:null;
+    e.tick(2000);wet=true;e.tick(350);assert(!e.visitors()[0].attrs['data-weather-act']);
+    phase=.33;waitPose(e,'tap-moon');assert(e.document.body.children.some(n=>n.className.includes('moon-glint')));
+    wet=false;e.tick(32);assert(!e.document.body.children.some(n=>n.className.includes('moon-glint')));
+});
+check('an icicle loses its tip only at the mouth, then ordinary munching can resume',()=>{
+    const {e}=meetingFixture('muncher','snow',-5),api=e.window.funnyWeather;let ice=null,bites=0;
+    api.iciclesNear=(x,y)=>ice ||= {tips:[{}, {x:x+14,y:y-3}],valid:()=>true,canBite:()=>!bites,
+        biteTip:(a,b)=>{assert(Math.hypot(a-ice.tips[1].x,b-ice.tips[1].y)<=8);bites++;return true;}};
+    waitPose(e,'cold-teeth');assert.equal(bites,1);e.tick(1800);assert(!e.visitors()[0].attrs['data-weather-act']);
+});
+check('a perched butterfly waits for real cloud cover to pass before spreading its wings',()=>{
+    const {e}=meetingFixture('butterfly','sun clouds',18,{config:{blocks:true}});e.tick(720);
+    const p=e.center(e.visitors()[0]);e.block.rect={left:p.x-78,right:p.x+78,top:p.y+32,bottom:p.y+50,height:18,width:156};
+    let covered=false;e.window.funnyWeather.sunCovered=()=>covered;
+    waitPose(e,'bask-folded');covered=true;waitPose(e,'bask-shade');e.tick(800);
+    assert.equal(e.visitors()[0].attrs['data-scene-step'],'bask-shade');covered=false;waitPose(e,'sun-takeoff');
+    e.window.emit('blur');assert.equal(e.visitors().length,0);
+});
+
+check('a moving runner collects actual snow once and a later penguin splits the pile only on contact',()=>{
+    const {e,summon}=meetingFixture('sleigh','snow'),api=e.window.funnyWeather;
+    let bank=null,collected=0;api.surfaceNear=(x,y,k,r)=>{
+        if(k!=='snow')return null;
+        if(!bank && r===12)bank={x,y,left:x-100,right:x+100,valid:()=>!collected,edgeValid:()=>true,collect:()=>++collected===1};
+        return bank && !collected && Math.abs(y-bank.y)<=r?bank:null;
+    };
+    waitPose(e,'push-snow');e.tick(1300);assert.equal(collected,1);
+    const pile=e.document.body.children.find(n=>n.className.includes('runner-drift'));
+    const x=parseFloat(pile.style.left),y=parseFloat(pile.style.top),side=x<700?1:-1;
+    summon('penguin',x+side*84,y-23,side,true);
+    waitPose(e,'drift-runup');assert(!pile.attrs['data-gap']);waitPose(e,'drift-belly');assert.equal(pile.attrs['data-gap'],'true');
+    e.window.emit('blur');assert(!e.document.body.children.includes(pile));
+});
+check('a snail cleans an actual zombie track where it crosses the ledge, then shakes the speck off',()=>{
+    const {e,summon}=meetingFixture('zombie','clouds',12,{config:{blocks:true}});
+    let dust;for(let i=0;i<120&&!dust;i++){e.tick(48);dust=e.document.body.children.find(n=>n.className.includes('funny-zombie-track'));}
+    assert(dust);const x=parseFloat(dust.style.left),y=parseFloat(dust.style.top),side=x<700?1:-1;
+    e.block.rect={left:x-70,right:x+70,top:y,bottom:y+17,width:140,height:17};
+    summon('snail',x-16,y-14,side,true);
+    const snail=waitPose(e,'shake-dust'),marked=e.document.body.children.filter(n=>n.attrs['data-wiped']);
+    assert.equal(marked.length,1);assert(marked[0].className.includes('funny-zombie-track'));
+    const at=e.center(snail);assert(Math.abs(parseFloat(marked[0].style.left)-at.x)<20);
+    assert(snail.attrs['data-dust-nose']);e.tick(900);assert(!snail.attrs['data-dust-nose']);
+});
