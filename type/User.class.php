@@ -15,7 +15,7 @@
  * @package   type
  *
  * @author    Milen Georgiev <milen@download.bg>
- * @copyright 2006 - 2012 Experta OOD
+ * @copyright 2006 - 2026 Experta EOOD
  * @license   GPL 3
  *
  * @since     v 0.1
@@ -251,13 +251,17 @@ class type_User extends type_Key
     protected function fetchVal(&$value)
     {
         if ($value && (strpos($value, '_') !== false)) {
-            list(, $userId) = explode('_', $value);
-            
-            if ($userId) {
-                $value = $userId;
+            list(, $userId) = explode('_', $value) + array('', '');
+
+            // Ключ "екип_потребител" без валидно ид на потребител не е допустим
+            if (!ctype_digit($userId) || !$userId) {
+
+                return false;
             }
+
+            $value = $userId;
         }
-        
+
         return parent::fetchVal($value);
     }
     

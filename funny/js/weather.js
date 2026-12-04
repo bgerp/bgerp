@@ -587,7 +587,7 @@
                     if (bank.ice && bank.amount < 0.8) { bank.ice.remove(); bank.ice = null; }
                 });
             };
-            /** Two icicles on the same snowy edge can ring separately while that edge is visible. */
+            /** A snowy edge lends two chimes and one edible tip. The bite belongs to the drawn icicle until it melts. */
             window.funnyWeather.iciclesNear = function (x, y, radius) {
                 if (!window.funnyWeather.visible()) return null;
                 var nearest = radius, pair = null;
@@ -604,7 +604,14 @@
                         return window.funnyWeather.visible() && banks.indexOf(bank) >= 0 && bank.ice === ice &&
                             bank.target.isConnected && bank.left === left && bank.right === right && bank.top === top;
                     }
-                    pair = {x:px,y:py,tips:[{x:(first.left+first.right)/2,y:first.bottom},{x:(second.left+second.right)/2,y:second.bottom}],valid:valid,tap:function (index) {
+                    pair = {x:px,y:py,tips:[{x:(first.left+first.right)/2,y:first.bottom},{x:(second.left+second.right)/2,y:second.bottom}],valid:valid,
+                        biteTip:function (mouthX,mouthY) {
+                            if (!valid() || b.getAttribute('data-bitten')) return false;
+                            var tip=b.getBoundingClientRect();
+                            if (Math.hypot((tip.left+tip.right)/2-mouthX,tip.bottom-mouthY)>8) return false;
+                            b.setAttribute('data-bitten','true');
+                            return true;
+                        },canBite:function () { return valid() && !b.getAttribute('data-bitten'); },tap:function (index) {
                         if (valid()) (index ? b : a).setAttribute('data-ringing','true');
                     },release:function () {
                         a.setAttribute('data-ringing',''); b.setAttribute('data-ringing','');
@@ -634,7 +641,7 @@
                         bank.left===left && bank.right===right && bank.top===top;
                 }
                 function valid() { return sameEdge() && matchesDeposit(bank); }
-                return {x:best.x,y:best.y,left:bank.left,right:bank.right,valid:valid,
+                return {x:best.x,y:best.y,left:bank.left,right:bank.right,valid:valid,edgeValid:sameEdge,
                     floatLeaf:function () { if (kind==='water' && valid()) bank.leafUntil=performance.now()+2300; },
                     drained:function () { return kind==='water' && sameEdge() && bank.amount<.25; },step:function (x) {
                     if (kind !== 'snow' || !valid() || x < bank.left || x > bank.right) return false;

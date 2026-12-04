@@ -37,7 +37,12 @@ abstract class fileman_preview_Browser extends fileman_webdrv_ImageT
 
     public function act_Preview()
     {
-        $rec = $this->getPreviewRecord();
+        return $this->renderPreview($this->getPreviewRecord());
+    }
+
+
+    protected function renderPreview($rec)
+    {
         Mode::set('wrapper', 'page_Empty');
         $tpl = getTplFromFile('fileman/tpl/' . $this->previewTemplate . '.shtml');
         $tpl->replace(ht::escapeAttr(toUrl(array($this, 'source', $rec->fileHnd))), 'sourceUrl');

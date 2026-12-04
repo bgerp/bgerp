@@ -67,10 +67,11 @@ class zenquotes_Quotes extends core_Manager
         $jsonRes = @file_get_contents("https://zenquotes.io/api/quotes?apikey={$apiKey}");
 
         if ($jsonRes === false) {
-        $error = error_get_last();
-        self::logWarning('HTTP error: ' . $error['message']);
-        return;
-}
+            $error = error_get_last();
+            self::logWarning('HTTP error: ' . ($error['message'] ?? 'неуспешна заявка към zenquotes.io'));
+
+            return;
+        }
         $quotes = json_decode($jsonRes, true);
         // Обхожда върнатите от API-то записи и ги записва,
         // като 'IGNORE' пропуска записи, които нарушават UNIQUE ограничението

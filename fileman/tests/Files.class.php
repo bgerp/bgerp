@@ -9,7 +9,7 @@
  * @package   tests
  *
  * @author    Yusein Yuseinov
- * @copyright 2006 - 2012 Experta OOD
+ * @copyright 2006 - 2026 Experta EOOD
  * @license   GPL 3
  *
  * @since     v 0.1
@@ -118,19 +118,13 @@ class fileman_tests_Files extends unit_Class
         $bucket = self::$bucket;
         
         // Пътя до файла
-        $path1 = getFullPath(self::$path1);
-        $path2 = getFullPath(self::$path2);
+        expect($path1 = getFullPath(self::$path1), 'Липсва тестовият файл ' . self::$path1);
         
         // Съдържанието на файла
         $content1 = file_get_contents($path1);
-
-//        $content2 = file_get_contents($path2);
         
         // Генерираме съдържание, за да тестваме качването на несъществуващ файл
         $content2 = str::getRand();
-        
-        // Очакваме да има такива файлове
-        ut::expectEqual(($path1 && $path2), true);
         
         // Очакваме да има такива файлове
         ut::expectEqual(($content1 && $content2), true);
@@ -218,15 +212,12 @@ class fileman_tests_Files extends unit_Class
     public static function test_addVersionStr($mvc)
     {
         // Пътя до файла
-        $path1 = getFullPath(self::$path1);
-        $path2 = getFullPath(self::$path2);
+        expect($path1 = getFullPath(self::$path1), 'Липсва тестовият файл ' . self::$path1);
+        expect($path2 = getFullPath(self::$path2), 'Липсва тестовият файл ' . self::$path2);
         
         // Съдържанието на файла
         $content1 = file_get_contents($path1);
         $content2 = file_get_contents($path2);
-        
-        // Очакваме да има такива файлове
-        ut::expectEqual(($path1 && $path2), true);
         
         // Очакваме да има такива файлове
         ut::expectEqual(($content1 && $content2), true);
@@ -291,15 +282,8 @@ class fileman_tests_Files extends unit_Class
      */
     public static function test_extractStr($mvc)
     {
-        // Ако няма добавен файл
-        if (!countR(self::$fhArr)) {
-            
-            // Извикваме теста за абсорбиране на файл, който добавя в масива
-            self::test_absorbStr($mvc);
-        }
-        
-        // Манипулатора на файла
-        $fh = self::$fhArr[1];
+        $expected = 'Test2';
+        $fh = fileman::absorbStr($expected, self::$bucket, 'extractStr.txt');
         
         // Екстрактваме файла и вземаме съдържанието
         $fileContent = fileman::extractStr($fh);
@@ -308,7 +292,7 @@ class fileman_tests_Files extends unit_Class
         ut::expectEqual($fileContent, true);
         
         // Очакваме съдържанието да е точно определено
-        ut::expectEqual($fileContent, 'Test2');
+        ut::expectEqual($fileContent, $expected);
     }
     
     
@@ -415,7 +399,9 @@ class fileman_tests_Files extends unit_Class
         
         // Очакваме да има 2 id' та
         ut::expectEqual(countR($idsArr), 2);
-        
+
+        $keyList = '';
+
         // Обхождаме масива с манипуалтори и го привръщаме в keyList
         foreach (self::$fhArr as $value) {
             $keyList .= '|' . $value;
@@ -494,7 +480,9 @@ class fileman_tests_Files extends unit_Class
         
         // Очакваме броя им да е 2
         ut::expectEqual(countR($fhsArr), 2);
-        
+
+        $keyList = '';
+
         // Обхождаме масива с id' та и го превръщаме в keylist
         foreach (self::$idsArr as $value) {
             $keyList .= '|' . $value;
@@ -640,6 +628,7 @@ class fileman_tests_Files extends unit_Class
             
             // Вземаме записите за файла
             $fRec = fileman_Files::fetchByFh($fh);
+            expect(isset($fRec->dataId, $fRec->bucketId, $fRec->name), 'Липсват данни за тестовия файл ' . $fh);
             
             // Проверяваме файла дали съществува и вземаме манипуалтора им
             $fhChecked = fileman::checkFileNameExist($fRec->dataId, $fRec->bucketId, $fRec->name);

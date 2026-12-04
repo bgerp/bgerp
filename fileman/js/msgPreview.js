@@ -35,7 +35,8 @@ async function renderFileFormat(response, frame) {
         if (/^__recip_version1\.0_#[0-9a-f]{8}\/$/i.test(folder)) {
             recipients.push(address(property(folder,'3001'),property(folder,'39FE') || property(folder,'3003')));
         }
-        if (/^__attach_version1\.0_#[0-9a-f]{8}\/$/i.test(folder)) attachments.push(folder);
+        const attachment = /^__attach_version1\.0_#([0-9a-f]{8})\/$/i.exec(folder);
+        if (attachment) attachments.push({folder, id: attachment[1].toLowerCase()});
     }
     const to = recipients.filter(Boolean).join(', ') || property('','0E04');
     if (to) previewElement(content,'div',frame.dataset.to+' '+to);
@@ -58,13 +59,23 @@ async function renderFileFormat(response, frame) {
         previewElement(content,'p',frame.dataset.rtfBody);
     }
     if (attachments.length) previewElement(content,'h3',frame.dataset.attachments);
-    for (const folder of attachments) {
+    const savedLinks = frame.querySelector('.msg-file-links');
+    for (const {folder, id} of attachments) {
         const name = property(folder,'3707') || property(folder,'3704') || property(folder,'3001') || frame.dataset.attachment;
         const file = entry(folder+'__substg1.0_37010102');
         const row = previewElement(content,'div');
-        if (!file || !file.content) { row.textContent = name; continue; }
-        const link = previewElement(row,'a',name);
-        link.download = name.replace(/[\\/]/g,'_');
-        link.href = URL.createObjectURL(new Blob([file.content],{type:'application/octet-stream'}));
+        const link = savedLinks && savedLinks.content.getElementById('msg-file-' + id);
+        if (link) {
+            // Show the original attachment name even if fileman renamed the stored file.
+            link.querySelector('.linkWithIcon').textContent = name;
+            row.appendChild(link);
+        } else if (file && file.content) {
+            // Keep the attachment accessible if server-side extraction is unavailable.
+            const link = previewElement(row, 'a', name + ' (' + frame.dataset.download + ')');
+            link.download = name.replace(/[\\/]/g,'_');
+            link.href = URL.createObjectURL(new Blob([file.content],{type:'application/octet-stream'}));
+        } else {
+            row.textContent = name;
+        }
     }
 }

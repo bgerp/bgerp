@@ -188,7 +188,11 @@ class page_Html extends core_ET
         // Реално URL - за директни AJAX заявки, които не минават през efae
         $ajaxUrl = json_encode(toUrl(array('bgerp_A', 'wp')));
         $tpl->appendOnce("var wpAjaxUrl = {$ajaxUrl};", 'SCRIPTS');
-        
+
+        // Надписите на модала за потвърждение (efConfirm() в js/efCommon.js) - на езика на потребителя
+        $confirmTexts = json_encode(array('ok' => tr('Да'), 'cancel' => tr('Отказ'), 'okOnly' => tr('ОК'), 'warning' => tr('Внимание')));
+        $tpl->appendOnce("var efConfirmTexts = {$confirmTexts};", 'SCRIPTS');
+
         return $tpl;
     }
     

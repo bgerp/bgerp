@@ -20,6 +20,19 @@ class core_Manager {
         return isset(self::$rows[$id]) ? clone self::$rows[$id] : null;
     }
     public static function haveRightFor($action, $rec, $user = null) { return true; }
+    public static function getQuery() { return new FakeQuery(self::$rows); }
+}
+class FakeQuery {
+    private $rows, $companyId;
+    public function __construct($rows) { $this->rows = $rows; }
+    public function where($cond) { $this->companyId = $cond[1]; }
+    public function show($fields) {}
+    public function fetch() {
+        while ($row = array_shift($this->rows)) {
+            if ($row->companyId == $this->companyId && $row->source === 'registry' && $row->state === 'declined') return clone $row;
+        }
+        return null;
+    }
 }
 class crm_Setup {
     const BGERP_OWN_COMPANY_ID = 1;
@@ -81,7 +94,8 @@ class drdata_VatRegister { public static function isActual() { return false; } }
 class drdata_Countries { public static function getIdByName($name) { return 1; } }
 class drdata_Vats {
     public static function isBulstat($id) { return true; }
-    public static function getFromBrra($id, $timeout) { return (object) array('name' => 'Example AD', 'address' => 'New street 4'); }
+    public static $brra;
+    public static function getFromBrra($id, $timeout) { return self::$brra ?: (object) array('name' => 'Example AD', 'address' => 'New street 4'); }
 }
 class type_Emails { public static function toArray($v) { return array($v); } }
 class bgerp_Notifications { public static function add(...$args) {} }
@@ -150,4 +164,31 @@ $apply = new ReflectionMethod('crm_CompanyUpdates', 'apply');
 $apply->setAccessible(true);
 crm_Companies::$company->address = 'Another edit';
 verify($apply->invoke(null, core_Manager::fetch($r['requestId']), true) === 'conflict', 'Stale approval preserves staff edit');
+// Отказ от регистъра важи по поле, независимо от последващи редакции на визитката
+$registryRows = function () { return array_values(array_filter(core_Manager::$rows, function ($row) { return $row->source === 'registry'; })); };
+drdata_Vats::$brra = (object) array('name' => 'ПРОИЗВОДСТВЕНА ПОТРЕБИТЕЛНА ОБСЛУЖВАЩА КООПЕРАЦИЯ "ИЗГРЕВ-93-Ганчо Ламбев"', 'address' => 'ул. Първа 3');
+$coop = clone $original;
+$coop->id = 50;
+$coop->name = 'ППОК "Изгрев-93-Ганчо Ламбев"';
+crm_Companies::$company = clone $coop;
+crm_CompanyUpdates::callback_checkCompany(50);
+$proposals = $registryRows();
+verify(count($proposals) === 1 && isset($proposals[0]->proposal['name'], $proposals[0]->proposal['address']), 'Registry proposes name and address');
+core_Manager::$rows[$proposals[0]->id]->state = 'declined';
+crm_Companies::$company->address = 'ул. Първа 3';
+crm_CompanyUpdates::callback_checkCompany(50);
+verify(count($registryRows()) === 1, 'A declined name is not proposed again after an unrelated edit');
+crm_Companies::$company->place = 'Somewhere else';
+crm_CompanyUpdates::callback_checkCompany(50);
+verify(count($registryRows()) === 1, 'Nor after any other edit of the company');
+drdata_Vats::$brra->name = 'ППОК "Изгрев-94"';
+crm_CompanyUpdates::callback_checkCompany(50);
+$proposals = $registryRows();
+verify(count($proposals) === 2 && $proposals[1]->proposal === array('name' => 'ППОК "Изгрев-94"'), 'A new registry value is proposed again');
+drdata_Vats::$brra->name = 'ППОК "Изгрев-95"';
+crm_Companies::$company->registryCheck = 'no';
+crm_CompanyUpdates::callback_checkCompany(50);
+verify(count($registryRows()) === 2, 'Companies opted out of the registry check get no proposals');
+drdata_Vats::$brra = null;
+
 echo "OK: CRM registry, sender, review, dates, replay, stale proposals and confirmation delivery\n";

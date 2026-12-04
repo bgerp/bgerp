@@ -21,6 +21,7 @@ function environment(config = {}) {
         appendChild(node) { this.children.push(node); node.parent = this; }
         remove() { this.parent?.children.splice(this.parent.children.indexOf(this), 1); }
         setAttribute(key, value) { this.attrs[key] = value; }
+        getAttribute(key) { return this.attrs[key] ?? null; }
         getBoundingClientRect() { return this.rect; }
         closest() { return this.hidden ? this : null; }
         querySelector() { return null; }
@@ -679,6 +680,10 @@ check('icicle music needs two grown icicles on one visible bank and releases the
     const pair=api.iciclesNear(260,300,180);assert(pair&&pair.valid());assert.equal(api.iciclesNear(1100,850,40),null);
     pair.tap(0);assert.equal(ice.children[0].attrs['data-ringing'],'true');assert(!ice.children[1].attrs['data-ringing']);
     pair.tap(1);assert.equal(ice.children[1].attrs['data-ringing'],'true');pair.release();assert(!ice.children[0].attrs['data-ringing']);
+    const tip=pair.tips[1];
+    assert(pair.canBite());assert(!pair.biteTip(tip.x+40,tip.y));assert(pair.biteTip(tip.x,tip.y));
+    assert.equal(ice.children[1].attrs['data-bitten'],'true');assert(!ice.children[0].attrs['data-bitten']);
+    assert(!api.iciclesNear(tip.x,tip.y,180).canBite());assert(!pair.biteTip(tip.x,tip.y));
     e.setBlocks([]);e.tick(1200);assert(!pair.valid());pair.tap(0);assert(!ice.children[0].attrs['data-ringing']);
 });
 check('a real airborne autumn leaf can snag once and resume downwind from the antler',()=>{
