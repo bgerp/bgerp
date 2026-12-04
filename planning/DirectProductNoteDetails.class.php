@@ -146,6 +146,12 @@ class planning_DirectProductNoteDetails extends deals_ManifactureDetail
         $rec = &$form->rec;
         $masterRec = &$data->masterRec;
 
+        // Нов ред без вид (отворен не от бутоните в протокола) се приема за влагане
+        if (empty($rec->id) && empty($rec->type)) {
+            $rec->type = 'input';
+        }
+        $rec->type = $rec->type ?? null;
+
         $data->singleTitle = ($rec->type == 'pop') ? 'отпадък' : (($rec->type == 'input') ? 'материал' : (($rec->type == 'subProduct') ? 'субпродукт' : 'отнесен разход'));
         $data->defaultMeta = ($rec->type == 'pop') ? 'canConvert,canStore' : (($rec->type == 'input') ? 'canConvert' : ($rec->type == 'subProduct' ? 'canManifacture,canStore' : null));
         if(empty($rec->id)){

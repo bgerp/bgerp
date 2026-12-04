@@ -308,10 +308,15 @@ class fileman_Download extends core_Manager
         // Вземаме записа на манипулатора
         $fRec = $this->Files->fetchByFh($fh);
         
-        fileman::updateLastUse($fRec);
-        
         // Очакваме да има такъв запис
         expect($fRec, 'Няма такъв запис.');
+        
+        // Изричното сваляне влиза в последните файлове на потребителя, вградените картинки в писмата - не
+        if (Request::get('forceDownload')) {
+            fileman_Log::updateLogInfo($fRec, 'preview');
+        } else {
+            fileman::updateLastUse($fRec);
+        }
         
         // TODO не е необходимо да има права за сваляне ?
         // Очакваме да има права за сваляне

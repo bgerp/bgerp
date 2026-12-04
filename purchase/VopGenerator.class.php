@@ -315,7 +315,28 @@ class purchase_VopGenerator
      */
     public static function addPendingWhere(core_Query $query)
     {
-        $query->where("#state = 'active' AND #vopNumber IS NULL AND #vatRate IN ('no', 'exempt')");
+        $query->where("#state = 'active' AND #vopNumber IS NULL");
+        self::addScopeWhere($query);
+
+        // Преди началната дата протоколите са издавани извън системата; без дата на протокола се гледа датата на фактурата
+        $startDate = purchase_Setup::get('VOP_START_DATE');
+        if (!empty($startDate)) {
+            $startDate = dt::verbal2mysql($startDate, false);
+            $query->where(array("#vopDate >= '[#1#]' OR (#vopDate IS NULL AND #date >= '[#1#]')", $startDate));
+        }
+    }
+
+
+    /**
+     * Ограничава заявката до фактурите, към които може да се издава протокол за ВОП - обхватът на isInScope()
+     *
+     * @param core_Query $query
+     *
+     * @return void
+     */
+    public static function addScopeWhere(core_Query $query)
+    {
+        $query->where("#vatRate IN ('no', 'exempt')");
 
         // Държавите от ЕС без нашата - Великобритания вече не е в ЕС, както в drdata_Countries::isEu()
         $cQuery = drdata_Countries::getQuery();
@@ -333,13 +354,6 @@ class purchase_VopGenerator
             return;
         }
         $query->in('contragentCountryId', $countryIds);
-
-        // Преди началната дата протоколите са издавани извън системата; без дата на протокола се гледа датата на фактурата
-        $startDate = purchase_Setup::get('VOP_START_DATE');
-        if (!empty($startDate)) {
-            $startDate = dt::verbal2mysql($startDate, false);
-            $query->where(array("#vopDate >= '[#1#]' OR (#vopDate IS NULL AND #date >= '[#1#]')", $startDate));
-        }
     }
 
 

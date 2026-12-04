@@ -29,6 +29,7 @@
 .funny-weather-icicles > * { position: absolute; top: 0; background: linear-gradient(90deg,#b6d6e7,#faffff 40%,#91b7d1); clip-path: polygon(0 0,100% 0,50% 100%); transform-origin: 50% 0; }
 .funny-weather-icicle-short { left: 0; width: 10%; height: 80%; }
 .funny-weather-icicle-long { left: 40%; width: 16%; height: 100%; }
+.funny-weather-icicle-long[data-bitten="true"] { height: 64%; clip-path: polygon(0 0,100% 0,68% 96%,55% 90%,32% 100%); }
 .funny-weather-icicle-tip { right: 0; width: 15%; height: 70%; }
 .funny-weather-icicles > [data-ringing="true"] { animation: funny-ice-ring .35s ease-out; }
 @keyframes funny-ice-ring { 20% { transform: rotate(14deg); } 55% { transform: rotate(-10deg); } 80% { transform: rotate(5deg); } }

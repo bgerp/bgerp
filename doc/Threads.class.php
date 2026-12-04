@@ -693,6 +693,7 @@ class doc_Threads extends core_Manager
      */
     public function doRejectOrRestore($act)
     {
+        $res = null;
         if ($selected = Request::get('Selected')) {
             Debug::log('Selected = ' . $selected);
             $selArr = arr::makeIds($selected);
@@ -705,10 +706,15 @@ class doc_Threads extends core_Manager
                     Request::pop($act . '/' . $id);
                 }
             }
+
+            // Нито една от избраните нишки не е достъпна за потребителя
+            if (!isset($res)) {
+                $res = new Redirect(getRetUrl(), '|Нито една от избраните нишки не може да бъде обработена', 'warning');
+            }
         } else {
             expect($id = Request::get('id', 'int'));
             expect($rec = $this->fetch($id));
-            if (!$this->haveRightForSingle[$id]) {
+            if (empty($this->haveRightForSingle[$id])) {
                 $this->requireRightFor('single', $rec);
             }
             $fDoc = doc_Containers::getDocument($rec->firstContainerId);
