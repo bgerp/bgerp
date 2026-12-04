@@ -245,18 +245,20 @@ class tesseract_Converter extends core_Manager
             $tiffPathEsc = escapeshellarg($tiffPath);
             
             $density = 300;
-            
+
+            $pdfPageCnt = @exec("pdfinfo {$pdfPathEsc}| grep Pages | awk '{print $2}'");
+            $pdfPageCnt = ($pdfPageCnt && is_numeric($pdfPageCnt)) ? (int) $pdfPageCnt : 0;
+
             // Може и да е вектор или текст, тогава density трябва да е по-ниска стойност
             // За да не се получават огромни файлове
             if (!@exec("grep -c -i '/image' {$pdfPathEsc}")) {
                 $density = 72;
             } else {
-                $pdfPageCnt = @exec("pdfinfo {$pdfPathEsc}| grep Pages | awk '{print $2}'");
-                
                 // Защита от пускане на много голям PDF файл, който да срине системата
-                if ($pdfPageCnt && is_numeric($pdfPageCnt)) {
+                if ($pdfPageCnt) {
                     if ($pdfPageCnt > 200) {
-                        
+                        static::abortPdfConvert($pdfPath, $params);
+
                         return '';
                     } elseif ($pdfPageCnt > 100) {
                         $density = 50;
@@ -270,26 +272,45 @@ class tesseract_Converter extends core_Manager
                 }
             }
 
-            $exec = "convert -background white +matte -density {$density} {$pdfPathEsc} -depth 8 {$tiffPathEsc}";
+            // Рендират се само страниците за OCR - по 3 от началото, средата и края при дълги документи
+            $pageRanges = array();
+            if ($pdfPageCnt > $maxPageCnt) {
+                $midStart = (int) ($pdfPageCnt / 2) - 1;
+                $pageRanges[] = array(0, $midPageCnt - 1);
+                $pageRanges[] = array($midStart, $midStart + $midPageCnt - 1);
+                $pageRanges[] = array($pdfPageCnt - $midPageCnt, $pdfPageCnt - 1);
+            } else {
+                $pageRanges[] = array(0, $maxPageCnt - 1);
+            }
 
             $timeLimit = fconv_Script::getTimeLimitScript();
-            if ($timeLimit) {
-                $exec = $timeLimit . ' ' . $exec;
-            }
 
             // Временните файлове на ImageMagick в отделна папка, която се трие и при убит процес
             $magickTmpDir = $pdfPath . '-magick';
             core_Os::requireDir($magickTmpDir);
-            $exec = 'MAGICK_TMPDIR=' . escapeshellarg($magickTmpDir) . ' ' . $exec;
 
-            $execOut = array();
-            $execCode = 0;
-            exec($exec . ' 2>&1', $execOut, $execCode);
-            core_Os::deleteDir($magickTmpDir);
-            if ($execCode) {
-                log_System::add(get_called_class(), "Грешка при конвертиране на PDF към TIFF (exit code {$execCode}): " . implode("\n", $execOut), null, 'warning');
+            // Лимитите карат ImageMagick да спре с грешка, вместо да запълни паметта и /tmp (tmpfs)
+            $limits = '-limit memory 256MiB -limit map 512MiB -limit disk 1GiB';
+
+            foreach ($pageRanges as $range) {
+                list($fromPage, $toPage) = $range;
+                $pageSel = escapeshellarg($pdfPath . "[{$fromPage}-{$toPage}]");
+
+                $exec = "convert {$limits} -background white +matte -density {$density} {$pageSel} -scene {$fromPage} -depth 8 {$tiffPathEsc}";
+                if ($timeLimit) {
+                    $exec = $timeLimit . ' ' . $exec;
+                }
+                $exec = 'MAGICK_TMPDIR=' . escapeshellarg($magickTmpDir) . ' ' . $exec;
+
+                $execOut = array();
+                $execCode = 0;
+                exec($exec . ' 2>&1', $execOut, $execCode);
+                if ($execCode) {
+                    log_System::add(get_called_class(), "Грешка при конвертиране на PDF към TIFF (exit code {$execCode}): " . implode("\n", $execOut), null, 'warning');
+                }
             }
-            
+            core_Os::deleteDir($magickTmpDir);
+
             $dir = dirname($pdfPath);
             
             // Вземаме всички файлове във временната директория
@@ -347,6 +368,13 @@ class tesseract_Converter extends core_Manager
             
             if (empty($params['isPath'])) {
                 $params['delPath'] = $pdfPath;
+            }
+
+            // tesseract не чете PDF - без TIFF записваме грешка, за да не се опитва отново
+            if (empty($convArr)) {
+                static::abortPdfConvert($pdfPath, $params);
+
+                return '';
             }
         }
         
@@ -456,16 +484,51 @@ class tesseract_Converter extends core_Manager
                 core_Locks::release($params['lockId']);
             } else {
                 fileman_Indexes::saveContent($params);
-                
+
                 core_Locks::release($params['lockId']);
-                
-                if (!empty($params['delPath'])) {
-                    fileman::deleteTempPath($params['delPath']);
-                }
             }
+
+            static::deleteExtractedPdf($params['delPath'] ?? '');
         }
-        
+
         return $text;
+    }
+
+
+    /**
+     * Прекратява OCR на PDF без страници за разпознаване
+     * Записва грешка в индекса, изтрива извлечения файл и отключва процеса
+     *
+     * @param string $pdfPath - Пътя до PDF файла
+     * @param array  $params  - Параметрите на обработката
+     */
+    protected static function abortPdfConvert($pdfPath, $params)
+    {
+        if (!empty($params['dataId'])) {
+            fileman_Indexes::createError($params);
+            fileman_Indexes::createErrorLog($params['dataId'], $params['type'] ?? '');
+        }
+
+        if (empty($params['isPath'])) {
+            static::deleteExtractedPdf($pdfPath);
+        }
+
+        if (!empty($params['lockId'])) {
+            core_Locks::release($params['lockId']);
+        }
+    }
+
+
+    /**
+     * Изтрива временната папка с извлечения PDF и TIFF файловете
+     *
+     * @param string $pdfPath - Пътя до извлечения PDF файл
+     */
+    protected static function deleteExtractedPdf($pdfPath)
+    {
+        if ($pdfPath && is_file($pdfPath)) {
+            fileman::deleteTempPath($pdfPath);
+        }
     }
     
     
@@ -486,12 +549,10 @@ class tesseract_Converter extends core_Manager
             
             // Записваме данните
             fileman_Indexes::saveContent($params);
-            
-            if (!empty($params['delPath'])) {
-                fileman::deleteTempPath($params['delPath']);
-            }
         }
-        
+
+        static::deleteExtractedPdf($params['delPath'] ?? '');
+
         core_Locks::release($params['lockId']);
         
         return true;
