@@ -46,6 +46,7 @@ class core_Session {
     public static function pause() {}
     public static function getDecoratePrefix() { return 'redirectTest'; }
     public static function get($key) { return array(); }
+    public static function set($key, $value) {}
 }
 class str { public static function getRand() { return 'test-hit'; } public static function addHash($s,$len=0,$name='') {return $s;} public static function checkHash($s,$len=0,$name='') {return $s;} }
 class arr { public static function make($v,$keys=false) { return (array)$v; } }
