@@ -11,7 +11,7 @@
  * @package   type
  *
  * @author    Milen Georgiev <milen@download.bg>
- * @copyright 2006 - 2012 Experta OOD
+ * @copyright 2006 - 2026 Experta EOOD
  * @license   GPL 3
  *
  * @since     v 0.1
@@ -148,39 +148,28 @@ class type_Email extends type_Varchar
             return;
         }
         
-        $email = self::removeBadPart($email);
-
-        if (empty($this->params['showOriginal'])) {
-            $emailOrig = $email;
-            $email = email_AddressesInfo::getEmail($email);
-            if (trim($email) != trim($emailOrig)) {
-                $email .= " ({$emailOrig})";
-            }
-        }
-
-        $cu = core_Users::getCurrent();
-        if (!haveRole('user') && !Mode::is('text', 'plain') && ($cu != -1)) {
-            $verbal = str_replace('@', ' [аt] ', $email); //CyrLat
-        } else {
-            $verbal = $email;
+        $emailOrig = self::removeBadPart($email);
+        $email = empty($this->params['showOriginal']) ? email_AddressesInfo::getEmail($emailOrig) : $emailOrig;
+        $verbal = $email;
+        if (trim($email) != trim($emailOrig)) {
+            $verbal .= " ({$emailOrig})";
         }
 
         if (Mode::is('text', 'plain') || Mode::is('htmlEntity', 'none')) {
-            $verbal = $email;
-        } elseif (($this->params['link'] ?? null) != 'no') {
-            if (!empty($this->params['maskVerbal'])) {
-                $verbal = str::maskEmail($email);
-            }
-            $verbal = $this->addHyperlink($email, $verbal);
-        } else {
-            if (!empty($this->params['maskVerbal'])) {
-                $email = str::maskEmail($email);
-            }
-            $verbal = str_replace('@', '&#64;', $email);
+            return $verbal;
         }
 
+        $noLink = ($this->params['link'] ?? null) == 'no';
+        if (!empty($this->params['maskVerbal'])) {
+            $verbal = str::maskEmail($email);
+        } elseif (!$noLink && !haveRole('user') && core_Users::getCurrent() != -1) {
+            $verbal = str_replace('@', ' [аt] ', $verbal); // Кирилско "а"
+        }
+        if ($noLink) {
+            return str_replace('@', '&#64;', $verbal);
+        }
 
-        return $verbal;
+        return $this->addHyperlink($email, $verbal);
     }
     
     
@@ -227,22 +216,13 @@ class type_Email extends type_Varchar
      */
     public function addHyperlink_($email, $verbal)
     {
-        if (Mode::is('text', 'html') || !Mode::is('text')) {
-            $emailParts = explode('@', $email);
-            $user = $emailParts[0];
-            $domain = $emailParts[1] ?? '';
-            $domain = '&#64;' . $domain;
-            
-            $attr = array();
-            ht::setUniqId($attr);
-            $spanId = $attr['id'];
-            $value = "<span id='{$spanId}'>{$verbal}</span>";
-            $value .= "<script> document.getElementById('{$spanId}').innerHTML = \"<a href='mailto:{$user}\" + \"{$domain}'><span style='display:none;'>{$verbal}<\/span>\" + \"{$user}\" + \"{$domain}<\/a>\";</script>";
-        } else {
-            $value = $verbal;
+        if (Mode::is('text') && !Mode::is('text', 'html')) {
+            return $verbal;
         }
-        
-        return $value;
+
+        $recipient = str_replace('%40', '@', rawurlencode($email));
+
+        return (string) ht::createElement('bgerp-email', array('data-recipient' => base64_encode($recipient)), type_Varchar::escape($verbal));
     }
     
     

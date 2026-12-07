@@ -238,7 +238,7 @@ class core_Mode
             self::$mode = null;
         }
         
-        self::$stack = array();
+        // Стекът не се нулира: отворените push() още ще се затворят с pop() във finally при редиректа
     }
     
     
