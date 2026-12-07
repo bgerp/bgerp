@@ -9,7 +9,7 @@
  * @package   batch
  *
  * @author    Ivelin Dimov <ivelin_pdimov@abv.bg>
- * @copyright 2006 - 2015 Experta OOD
+ * @copyright 2006 - 2026 Experta EOOD
  * @license   GPL 3
  *
  * @since     v 0.1
@@ -269,19 +269,23 @@ class batch_definitions_Serial extends batch_definitions_Proto
         }
         
         
-        if (!is_array($rec->prefixHistory)) {
+        $prefix = $rec->prefix ?? '';
+        $suffix = $rec->suffix ?? '';
+
+        if (!is_array($rec->prefixHistory ?? null)) {
             $rec->prefixHistory = array();
         }
-        $rec->prefixHistory[$rec->prefix] = $rec->prefix;
+        $rec->prefixHistory[$prefix] = $prefix;
         
-        if (!is_array($rec->suffixHistory)) {
+        if (!is_array($rec->suffixHistory ?? null)) {
             $rec->suffixHistory = array();
         }
-        $rec->suffixHistory[$rec->suffix] = $rec->suffix;
+        $rec->suffixHistory[$suffix] = $suffix;
 
         if($form->isSubmitted()){
-            if($rec->length && (!empty($rec->prefix) || !empty($rec->suffix))){
-                if(mb_strlen("{$rec->prefix}{$rec->suffix}") > $rec->length){
+            $length = $rec->length ?? null;
+            if($length && (!empty($prefix) || !empty($suffix))){
+                if(mb_strlen($prefix . $suffix) > $length){
                     $form->setError('length,prefix,suffix', "Представката + надставката е повече от дължината");
                 }
             }
