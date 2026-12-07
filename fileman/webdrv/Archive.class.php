@@ -377,7 +377,7 @@ class fileman_webdrv_Archive extends fileman_webdrv_Generic
                                 try {
                                     $eText = $intf->getTextByOcr($extractedPath);
                                     
-                                    fileman_Data::logDebug('OCR обработка на файл в архив - ' . $path, $params['dataId']);
+                                    fileman_Data::logDebug('OCR обработка на файл в архив - ' . $path, $params['dataId'] ?? null);
                                 } catch (ErrorException $e) {
                                     reportException($e);
                                 }

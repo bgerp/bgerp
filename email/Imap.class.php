@@ -8,7 +8,7 @@
  * @package   email
  *
  * @author    Yusein Yuseinov <yyuseinov@gmail.com>
- * @copyright 2006 - 2012 Experta OOD
+ * @copyright 2006 - 2026 Experta EOOD
  * @license   GPL 3
  *
  * @since     v 0.1
@@ -146,8 +146,14 @@ class email_Imap extends core_BaseClass
     public function getStatistic($varName = 'messages')
     {
         $this->statistic = imap_status($this->connection, $this->getServerString(), SA_ALL);
-        
-        return $this->statistic->{$varName};
+
+        // imap_status връща false, ако сървърът не отговори на STATUS
+        if (!is_object($this->statistic)) {
+
+            return;
+        }
+
+        return $this->statistic->{$varName} ?? null;
     }
     
     

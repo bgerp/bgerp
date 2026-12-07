@@ -3019,12 +3019,15 @@ pre.rich-text {
 @media screen {
   .richtext-code-block {
     position: relative; }
+
   .richtext-code-block > pre.rich-text {
     padding-right: 38px; }
+
   .narrow .richtext-code-block {
     margin: 0 -10px; }
     .narrow .richtext-code-block > pre.rich-text {
       margin: 0; }
+
   .richtext-code-copy {
     display: block;
     position: absolute;
@@ -3034,11 +3037,12 @@ pre.rich-text {
     height: 26px;
     margin: 0;
     padding: 0;
-    border: 1px solid transparent;
+    border: 1px solid rgba(0, 0, 0, 0);
     border-radius: 4px;
-    background: transparent url('../img/16/page_copy.png') center no-repeat;
+    background: rgba(0, 0, 0, 0) url('../img/16/page_copy.png') center no-repeat;
     cursor: pointer; }
-    .richtext-code-copy:hover, .richtext-code-copy:focus {
+    .richtext-code-copy:hover,
+    .richtext-code-copy:focus {
       background-color: white;
       border-color: #bbbbbb; }
     .richtext-code-copy.is-copied {
