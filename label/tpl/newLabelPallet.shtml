@@ -1,0 +1,98 @@
+<style>
+    .pallet-label {
+        width: 170mm;
+        height: 105mm;
+        color: #000;
+        font-family: Arial, sans-serif;
+    }
+
+    .pallet-label table {
+        width: 100%;
+        height: 100%;
+        table-layout: fixed;
+        border-collapse: collapse;
+    }
+
+    .pallet-label td {
+        padding: 2mm 4mm;
+        vertical-align: middle;
+    }
+
+    .pallet-label .pallet-header {
+        height: 25mm;
+        border-bottom: 1px solid #000;
+    }
+
+    .pallet-label .pallet-heading {
+        display: block;
+        font-size: 14px;
+        line-height: 1.3;
+        font-weight: normal;
+    }
+
+    .pallet-label .pallet-number {
+        font-size: 48px;
+        line-height: 1.1;
+        font-weight: bold;
+    }
+
+    .pallet-label .pallet-number div {
+        display: inline;
+    }
+
+    .pallet-label .pallet-total {
+        color: #666;
+    }
+
+    .pallet-label .pallet-right {
+        text-align: right;
+    }
+
+    .pallet-label .pallet-receiver {
+        font-size: 26px;
+        line-height: 1.2;
+        overflow-wrap: break-word;
+    }
+
+    .pallet-label .pallet-country,
+    .pallet-label .pallet-place {
+        font-weight: bold;
+    }
+
+    .pallet-label .pallet-footer {
+        height: 16mm;
+        border-top: 1px solid #000;
+        font-size: 20px;
+        line-height: 1.2;
+        overflow-wrap: break-word;
+    }
+</style>
+<div class="pallet-label">
+    <table>
+        <tr class="pallet-header">
+            <td>
+                <span class="pallet-heading">Pallet № / Total</span>
+                <div class="pallet-number">[#Текущ_етикет#] / <span class="pallet-total">[#Общо_етикети#]</span></div>
+            </td>
+            <td class="pallet-right">
+                <span class="pallet-heading">Packing list №</span>
+                <div class="pallet-number">[#NOMER#]</div>
+            </td>
+        </tr>
+        <tr>
+            <td class="pallet-receiver" colspan="2">
+                <!--ET_BEGIN TO_COUNTRY--><div class="pallet-country">[#TO_COUNTRY#]</div><!--ET_END TO_COUNTRY-->
+                <!--ET_BEGIN TO_PLACE--><div class="pallet-place">[#TO_PLACE#]</div><!--ET_END TO_PLACE-->
+                <!--ET_BEGIN TO_ADDRESS--><div>[#TO_ADDRESS#]</div><!--ET_END TO_ADDRESS-->
+                <!--ET_BEGIN TO_COMPANY--><div>[#TO_COMPANY#]</div><!--ET_END TO_COMPANY-->
+                <!--ET_BEGIN TO_PERSON--><div>[#TO_PERSON#]</div><!--ET_END TO_PERSON-->
+                <!--ET_BEGIN TO_TEL--><div>[#TO_TEL#]</div><!--ET_END TO_TEL-->
+                <!--ET_BEGIN TO_EMAIL--><div>[#TO_EMAIL#]</div><!--ET_END TO_EMAIL-->
+            </td>
+        </tr>
+        <tr class="pallet-footer">
+            <td><!--ET_BEGIN SPEDITOR--><span class="pallet-heading">Speditor</span>[#SPEDITOR#]<!--ET_END SPEDITOR--></td>
+            <td class="pallet-right">[#DATE#]</td>
+        </tr>
+    </table>
+</div>
