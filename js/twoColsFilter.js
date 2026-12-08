@@ -5,6 +5,35 @@ var twoColsFilterResizeFrame = null;
 var twoColsFilterMeasureFrame = null;
 var twoColsFilterResizeBound = false;
 var twoColsFilterEventsBound = false;
+var twoColsFilterViewportKey = null;
+var twoColsFilterDebugEnabled = false;
+var twoColsFilterFreezeLayout = false;
+var twoColsFilterDebugRecords = [];
+try {
+    twoColsFilterDebugEnabled = window.localStorage.getItem('debugFilters') === '1' ||
+        /[?&]debugFilters=1(?:&|$)/.test(window.location.search);
+    twoColsFilterFreezeLayout = window.localStorage.getItem('freezeFilterLayout') === '1' ||
+        /[?&]freezeFilterLayout=1(?:&|$)/.test(window.location.search);
+} catch (e) {
+    // Забраненото localStorage не трябва да спира филтрите.
+}
+
+// Записваме само събития и геометрия, без стойности от полетата.
+function logTwoColsFilter(event, details) {
+    if (!twoColsFilterDebugEnabled) return;
+    var record = {time: Math.round(performance.now()), event: event, details: details};
+    twoColsFilterDebugRecords.push(record);
+    if (twoColsFilterDebugRecords.length > 500) twoColsFilterDebugRecords.shift();
+    console.log('[twoColsFilter] ' + JSON.stringify(record));
+}
+
+logTwoColsFilter('init', {
+    userAgent: navigator.userAgent,
+    width: window.innerWidth,
+    height: window.innerHeight,
+    dpr: window.devicePixelRatio,
+    freezeLayout: twoColsFilterFreezeLayout
+});
 
 if (document.readyState === 'loading' && typeof window.jQuery === 'function') {
     document.documentElement.classList.add('twoColsFilterPreparing');
@@ -39,7 +68,11 @@ function scheduleTwoColsFilterModeUpdate() {
 /**
  * Преизмерва филтрите след промяна на поле, което може да промени широчината си.
  */
-function scheduleTwoColsFilterWidthUpdate() {
+function scheduleTwoColsFilterWidthUpdate(reason) {
+    logTwoColsFilter('measure:request', {
+        reason: typeof reason === 'string' ? reason : (reason && reason.type) || 'refresh',
+        pending: twoColsFilterMeasureFrame !== null
+    });
     // Първото измерване изчаква инициализацията на полетата в шаблона.
     if (twoColsFilterMeasureFrame !== null ||
         document.documentElement.classList.contains('twoColsFilterPreparing')) {
@@ -56,6 +89,16 @@ function scheduleTwoColsFilterWidthUpdate() {
 
     twoColsFilterMeasureFrame = window.requestAnimationFrame ?
         window.requestAnimationFrame(refresh) : window.setTimeout(refresh, 16);
+}
+
+
+// Височината и появата на скролбар не са промяна на ширината на прозореца.
+function resizeTwoColsFilterViewport(event) {
+    var key = [window.innerWidth, window.devicePixelRatio,
+        window.visualViewport ? window.visualViewport.scale : 1].join(':');
+    if (key === twoColsFilterViewportKey) return;
+    twoColsFilterViewportKey = key;
+    scheduleTwoColsFilterWidthUpdate(event);
 }
 
 
@@ -141,14 +184,14 @@ function alignTwoColsFilterButtons(filter) {
 /**
  * Превключва една/две колони без повторно клониране и измерване на формата.
  */
-function updateTwoColsFilterModes() {
+function updateTwoColsFilterModes(measured) {
     var filters = document.querySelectorAll('.wide .twoColsFilter');
 
     for (var i = 0; i < filters.length; i++) {
         var filter = filters[i];
         var metrics = filter.twoColsFilterMetrics;
 
-        if (!metrics) {
+        if (!metrics || (twoColsFilterFreezeLayout && filter.classList.contains('twoColsFilterReady'))) {
             continue;
         }
 
@@ -161,10 +204,21 @@ function updateTwoColsFilterModes() {
         filter.classList.toggle('twoColsFilterActive', useTwoColumns);
         filter.classList.toggle('twoColsFilterSummaryBelow', putSummaryBelow);
 
-        if ((metrics.autoExpandMinWidth <= visibleWidth) !==
+        // Измерването вече е решило дали разгъването се побира и по височина.
+        // Не започваме ново измерване от собствения му краен layout.
+        if (!measured && metrics.measuredVisibleWidth !== visibleWidth &&
+            (metrics.autoExpandMinWidth <= visibleWidth) !==
             filter.classList.contains('twoColsFilterAutoExpanded')) {
-            scheduleTwoColsFilterWidthUpdate();
+            scheduleTwoColsFilterWidthUpdate('auto-expand');
         }
+        logTwoColsFilter('mode', {
+            filter: i, visibleWidth: visibleWidth,
+            twoColumnsMinWidth: isFinite(metrics.twoColumnsMinWidth) ? metrics.twoColumnsMinWidth : 'Infinity',
+            autoExpandMinWidth: isFinite(metrics.autoExpandMinWidth) ? metrics.autoExpandMinWidth : 'Infinity',
+            twoColumns: useTwoColumns, changed: modeChanged,
+            autoExpanded: filter.classList.contains('twoColsFilterAutoExpanded'),
+            measured: !!measured
+        });
 
         if (modeChanged) {
             refreshTwoColsFilterCombos(filter);
@@ -179,6 +233,9 @@ function updateTwoColsFilterModes() {
  * Измерва филтъра след рендиране и запазва размерите за ресайз.
  */
 function render_setTwoColsFilterWidth() {
+    logTwoColsFilter('measure:start', {
+        activeField: document.activeElement && document.activeElement.id
+    });
     // Бутонът и надписът се пренасят заедно, без да се губят обработчиците им.
     $('.twoColsFilter .allowEmptyRadioHolder, .twoColsFilter .notAllowEmptyRadioHolder')
         .find('input[type=radio]').each(function () {
@@ -249,14 +306,37 @@ function render_setTwoColsFilterWidth() {
 
     if (!twoColsFilterResizeBound) {
         twoColsFilterResizeBound = true;
-        window.addEventListener('resize', scheduleTwoColsFilterWidthUpdate);
+        twoColsFilterViewportKey = [window.innerWidth, window.devicePixelRatio,
+            window.visualViewport ? window.visualViewport.scale : 1].join(':');
+        window.addEventListener('resize', resizeTwoColsFilterViewport);
         if (window.visualViewport) {
-            window.visualViewport.addEventListener('resize', scheduleTwoColsFilterWidthUpdate);
+            window.visualViewport.addEventListener('resize', resizeTwoColsFilterViewport);
         }
     }
 
     if (!twoColsFilterEventsBound) {
         twoColsFilterEventsBound = true;
+        if (twoColsFilterDebugEnabled) {
+            $(document).on('select2:opening.twoColsFilterDebug select2:open.twoColsFilterDebug ' +
+                'select2:closing.twoColsFilterDebug select2:close.twoColsFilterDebug',
+                '.twoColsFilter select', function (event) {
+                    logTwoColsFilter(event.type, {
+                        field: this.id || this.name,
+                        stack: event.type === 'select2:closing' ? new Error().stack : undefined
+                    });
+                });
+            ['pointerdown', 'click', 'focusin', 'focusout', 'change'].forEach(function (type) {
+                document.addEventListener(type, function (event) {
+                    var target = event.target;
+                    if (!$(target).closest('.twoColsFilter, .select2-dropdown').length) return;
+                    logTwoColsFilter(type, {
+                        tag: target.tagName, field: target.id || target.name || '',
+                        classes: target.className,
+                        relatedField: event.relatedTarget && event.relatedTarget.id
+                    });
+                }, true);
+            });
+        }
         $(document).on('click.twoColsFilter', '.twoColsFilter .toggleListFilterBtn', function () {
             var filter = $(this).closest('.twoColsFilter').get(0);
             var $rows = $(filter).find('.listFilter tr.toggable');
@@ -296,6 +376,10 @@ function render_setTwoColsFilterWidth() {
     $filters.each(function () {
         var filter = this;
         var $filter = $(filter);
+        if (twoColsFilterFreezeLayout && $filter.hasClass('twoColsFilterReady')) {
+            logTwoColsFilter('measure:skipped', {reason: 'debug-freeze'});
+            return;
+        }
         $filter.removeClass('twoColsFilterActive twoColsFilterSummaryBelow twoColsFilterAutoExpanded');
         filter.twoColsFilterMetrics = null;
 
@@ -579,7 +663,14 @@ function render_setTwoColsFilterWidth() {
         $measure.remove();
     });
 
-    updateTwoColsFilterModes();
+    updateTwoColsFilterModes(true);
+    $filters.each(function () {
+        if (this.twoColsFilterMetrics) {
+            this.twoColsFilterMetrics.measuredVisibleWidth =
+                Math.floor(getTwoColsFilterVisibleWidth(this));
+        }
+    });
+    logTwoColsFilter('measure:end', {});
 
     // Известяваме чакащите обработчици, че окончателният изглед е приложен.
     var $pendingFilters = $filters.not('.twoColsFilterReady');
