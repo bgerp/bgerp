@@ -16726,3 +16726,5 @@ en,Във файла няма задачи.,The file contains no tasks.
 en,невалиден запис.,invalid entry.
 en,невалидна стойност на %s.,invalid value for %s.
 en,Интервалът трябва да е между %d и %d минути.,The interval must be between %d and %d minutes.
+en,"Фирмата е извън ЕС и няма истински национален номер - при запис ще ѝ бъде зададен системен номер","The company is outside the EU and has no real national number - a system number will be assigned on save"
+en,"Системен номер - фирмата е извън ЕС и няма истински национален номер","System number - the company is outside the EU and has no real national number"

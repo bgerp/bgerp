@@ -1024,7 +1024,74 @@ class crm_Companies extends core_Master
             if(!empty($rec->uicId)){
                 drdata_type_Uic::check($form, $rec->uicId, $rec->country);
             }
+
+            // Без истински номер фирмата извън ЕС получава системния номер след записа
+            if (self::needsSystemUicId($rec)) {
+                $form->setWarning('uicId', 'Фирмата е извън ЕС и няма истински национален номер - при запис ще ѝ бъде зададен системен номер|*!');
+                $rec->_setSystemUicId = true;
+            }
         }
+    }
+
+
+    /**
+     * Системният национален номер на фирма без истински номер - C + id за българските,
+     * а за чуждите код на държавата + id + C (C е накрая, за да не се слива с кода, напр. CNC1)
+     *
+     * @param stdClass $rec - запис на фирмата
+     *
+     * @return string
+     */
+    public static function getSystemUicId($rec)
+    {
+        $countryId = !empty($rec->country) ? $rec->country : drdata_Countries::getIdByName('Bulgaria');
+        $countryCode = (string) drdata_Countries::fetchField($countryId, 'letterCode2');
+
+        return ($countryCode == 'BG') ? "C{$rec->id}" : "{$countryCode}{$rec->id}C";
+    }
+
+
+    /**
+     * Дали националният номер на фирмата извън ЕС е системният ѝ номер
+     *
+     * @param stdClass $rec - запис на фирмата
+     *
+     * @return bool
+     */
+    public static function isSystemUicId($rec)
+    {
+        if (empty($rec->id) || empty($rec->uicId) || empty($rec->country) || drdata_Countries::isEu($rec->country)) {
+
+            return false;
+        }
+
+        return mb_strtoupper(trim($rec->uicId)) === self::getSystemUicId($rec);
+    }
+
+
+    /**
+     * Дали фирмата е извън ЕС и няма истински ДДС № и национален номер
+     *
+     * @param stdClass $rec - запис на фирмата
+     *
+     * @return bool
+     */
+    public static function needsSystemUicId($rec)
+    {
+        if (empty($rec->country) || drdata_Countries::isEu($rec->country)) {
+
+            return false;
+        }
+
+        foreach (array($rec->vatId ?? null, $rec->uicId ?? null) as $number) {
+            $number = trim($number ?? '');
+            if ($number !== '' && !drdata_Vats::isDummyNumber($number)) {
+
+                return false;
+            }
+        }
+
+        return true;
     }
     
     
@@ -1078,6 +1145,10 @@ class crm_Companies extends core_Master
     protected static function on_AfterRecToVerbal($mvc, $row, $rec, $fields = array())
     {
         $row->nameList = $mvc->getLinkToSingle($rec->id, 'name');
+
+        if (isset($row->uicId) && self::isSystemUicId($rec)) {
+            $row->uicId = ht::createHint($row->uicId, 'Системен номер - фирмата е извън ЕС и няма истински национален номер', 'notice', false, array('aiHint' => 'System number, not a real national ID'));
+        }
 
         // Валиден номер може да е на друга фирма - моделът го научава от регистъра
         if (Mode::is('renderForLlm') && !empty($rec->vatId) && isset($row->vatId)) {
@@ -1194,6 +1265,16 @@ class crm_Companies extends core_Master
      */
     protected static function on_AfterSave(crm_Companies $mvc, &$id, $rec, $saveFields = null)
     {
+        // Системният номер е с ид-то, затова се задава след записа
+        if (!empty($rec->_setSystemUicId)) {
+            unset($rec->_setSystemUicId);
+            $rec->uicId = self::getSystemUicId($rec);
+            if (drdata_Vats::isDummyNumber($rec->vatId ?? null)) {
+                $rec->vatId = '';
+            }
+            $mvc->save($rec, 'uicId,vatId');
+        }
+
         $mvc->updateGroupsCnt = true;
         
         $mvc->updatedRecs[$id] = $rec;
