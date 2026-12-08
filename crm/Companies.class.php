@@ -1026,7 +1026,7 @@ class crm_Companies extends core_Master
             }
 
             // Без истински номер фирмата извън ЕС получава системния номер след записа
-            if (self::needsSystemUicId($rec)) {
+            if (crm_Setup::get('SET_SYSTEM_UIC_ID') == 'yes' && self::needsSystemUicId($rec)) {
                 $form->setWarning('uicId', 'Фирмата е извън ЕС и няма истински национален номер - при запис ще ѝ бъде зададен системен номер|*!');
                 $rec->_setSystemUicId = true;
             }
