@@ -49,6 +49,12 @@ defIfNot('CRM_CONNECTED_COMPANIES', '');
 
 
 /**
+ * Системен национален номер на фирмите извън ЕС без истински номер
+ */
+defIfNot('CRM_SET_SYSTEM_UIC_ID', 'no');
+
+
+/**
  * Клас 'crm_Setup' -
  *
  *
@@ -108,6 +114,7 @@ class crm_Setup extends core_ProtoSetup
         'CRM_REGISTRY_USE_VIES' => array('enum(yes=Включено,ne=Изключено)', 'caption=Извличане и попълване на данни->VIES'),
         'CRM_ALPHABET_FILTER' => array('enum(none=Без,standart=Стандартен,twoRows=Двоен)', 'caption=Вид на азбучника->Избор, customizeBy=powerUser'),
         'CRM_CONNECTED_COMPANIES' => array('keylist(mvc=crm_Companies,select=name)', 'caption="Свързани" фирми'),
+        'CRM_SET_SYSTEM_UIC_ID' => array('enum(no=Не,yes=Да)', 'caption=Фирми извън ЕС без истински номер->Системен национален номер'),
         );
     
     
