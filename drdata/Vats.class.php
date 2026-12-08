@@ -540,6 +540,29 @@ class drdata_Vats extends core_Manager
     
     
     /**
+     * Дали номерът е фиктивен вместо истински - само деветки, почти само деветки (напр. 999999982),
+     * поне 4 еднакви цифри (напр. 11111) или поне 6 цифри само от 9 и 1 (напр. 991191111)
+     *
+     * @param string|null $number - ДДС № или национален номер
+     *
+     * @return bool
+     */
+    public static function isDummyNumber($number)
+    {
+        // Без интервали, тирета, # и др. знаци (напр. #999999999), после без кода на държавата
+        $number = preg_replace('/[^A-Z0-9]/', '', mb_strtoupper(trim($number ?? '')));
+        $number = preg_replace('/^[A-Z]{2}/', '', $number);
+        if (preg_match('/^9+$/', $number) || preg_match('/^(\d)\1{3,}$/', $number) || preg_match('/^[19]{6,}$/', $number)) {
+
+            return true;
+        }
+
+        // Уникалните фиктивни номера се различават от деветките с 1-2 цифри
+        return preg_match('/^\d{6,}$/', $number) && (strlen($number) - substr_count($number, '9')) <= 2;
+    }
+
+
+    /**
 	 * Връща каноническото представяне на VAT номер - големи букви, без интервали.
 	 *
 	 * @param string $vat

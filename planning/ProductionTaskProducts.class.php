@@ -168,10 +168,18 @@ class planning_ProductionTaskProducts extends core_Detail
         
         if (isset($rec->productId)) {
             $packs = cat_Products::getPacks($rec->productId, $rec->packagingId ?? null);
+            $productInfo = cat_Products::getProductInfo($rec->productId);
+            if (!empty($rec->id) && !empty($rec->packagingId) && !isset($packs[$rec->packagingId])) {
+                // След замяна редът може да е запазил производна мярка от предишния артикул.
+                $saved = $mvc->fetch($rec->id, 'productId,packagingId');
+                if ($saved && $saved->productId == $rec->productId && $saved->packagingId == $rec->packagingId
+                    && self::getMeasureQuantity($rec->packagingId, $productInfo->productRec->measureId ?? null) !== null) {
+                    $packs[$rec->packagingId] = cat_UoM::getTitleById($rec->packagingId, false);
+                }
+            }
             $form->setOptions('packagingId', $packs);
             $form->setDefault('packagingId', key($packs));
             
-            $productInfo = cat_Products::getProductInfo($rec->productId);
             if (!isset($productInfo->meta['canStore'])) {
                 $form->setField('storeId', 'input=none');
 
@@ -254,7 +262,8 @@ class planning_ProductionTaskProducts extends core_Detail
             
             $pInfo = cat_Products::getProductInfo($rec->productId);
             $packRec = $pInfo->packagings[$rec->packagingId] ?? null;
-            $rec->quantityInPack = is_object($packRec) ? $packRec->quantity : 1;
+            $rec->quantityInPack = is_object($packRec) ? $packRec->quantity
+                : (self::getMeasureQuantity($rec->packagingId ?? null, $pInfo->productRec->measureId ?? null) ?? 1);
 
             // Проверка дали артикула може да бъде избран
             $msg = $error = null;
@@ -292,6 +301,31 @@ class planning_ProductionTaskProducts extends core_Detail
     }
     
     
+    /**
+     * Връща количеството в базова мярка за съвместима мерна единица без опаковка на артикула.
+     *
+     * @return float|int|null
+     */
+    private static function getMeasureQuantity($packagingId, $measureId)
+    {
+        if (!$packagingId || !$measureId) {
+            return null;
+        }
+        if ($packagingId == $measureId) {
+            return 1;
+        }
+
+        $from = cat_UoM::fetch($packagingId);
+        $to = cat_UoM::fetch($measureId);
+        if (($from->type ?? null) != 'uom' || ($to->type ?? null) != 'uom'
+            || ($from->baseUnitRatio ?? 0) <= 0 || ($to->baseUnitRatio ?? 0) <= 0) {
+            return null;
+        }
+
+        return cat_UoM::convertValue(1, $packagingId, $measureId) ?: null;
+    }
+
+
     /**
      * Подготвя детайла
      */

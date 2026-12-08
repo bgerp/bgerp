@@ -16711,3 +16711,22 @@ en,Опит,Attempt
 en,Първи опит,First attempt
 en,Повторен опит,Retry
 en,Ключ на кеша,Cache key
+en,Импорт (JSON),Import (JSON)
+en,"Създаване на задачи от файл на ""Експорт (JSON)""",Create scheduled tasks from a JSON export
+en,Импорт на задачи по разписание,Import scheduled tasks
+en,"Изберете файл от ""Експорт (JSON)"". С ""Проверка"" можете да проверите файла без запис. При импорт всяка задача се създава като нова с вас като собственик и остава спряна, докато не я пуснете. Ако някоя задача е невалидна, не се записва нищо.","Choose a file from ""Export (JSON)"". Use ""Verification"" to check it without saving. Import creates a new task for each entry. You own these tasks and they stay stopped until you start them. If any entry is invalid, no tasks are saved."
+en,"Проверката е успешна. Следните задачи ще бъдат създадени спрени: [#1#]","Verification successful. These tasks will be created in the stopped state: [#1#]"
+en,Създаване на задачите,Create the tasks
+en,Задачите са създадени спрени - пуснете ги след преглед,The tasks were created in the stopped state - review them before starting them
+en,Създадени преди грешката,Tasks created before the error
+en,Нямате достъп до задачи по разписание.,You do not have access to scheduled tasks.
+en,Файлът не е експорт на задачи по разписание.,This file is not a scheduled task export.
+en,Неподдържана версия на файла.,Unsupported file version.
+en,Във файла няма задачи.,The file contains no tasks.
+en,невалиден запис.,invalid entry.
+en,невалидна стойност на %s.,invalid value for %s.
+en,Интервалът трябва да е между %d и %d минути.,The interval must be between %d and %d minutes.
+en,"Фирмата е извън ЕС и няма истински национален номер - при запис ще ѝ бъде зададен системен номер","The company is outside the EU and has no real national number - a system number will be assigned on save"
+en,"Системен номер - фирмата е извън ЕС и няма истински национален номер","System number - the company is outside the EU and has no real national number"
+en,"Фирми извън ЕС без истински номер","Companies outside the EU without a real number"
+en,"Системен национален номер","System national number"
