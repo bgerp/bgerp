@@ -27,6 +27,14 @@
   overflow: hidden;
   vertical-align: baseline; }
 
+.jobTable .groupList > .small-padding > tbody > tr > td:nth-child(2):not([colspan]),
+.jobTable .stepParamTable > tbody > tr > td.quiet:first-child,
+.jobTable .productGroupInfo,
+.jobTable .stepProductSingleGroup {
+  overflow-wrap: normal;
+  word-break: normal;
+  hyphens: none; }
+
 .document .jobHeaderColumns {
   display: flex;
   flex-wrap: wrap;
