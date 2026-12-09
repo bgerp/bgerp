@@ -67,6 +67,10 @@ class core_Debug
 
     public static $stopLoggingDebug = false;
 
+    /** Request-scoped values used only to clean copies made for diagnostics. */
+    private static $requestSecrets;
+    private static $diagnosticReplacements = array();
+
     public static $startMicroTime;
     
     
@@ -146,12 +150,101 @@ class core_Debug
     public static $maxEventCnt;
     
     
+    private static function isAuthorizationField($key)
+    {
+        return preg_match('/^(?:REDIRECT_)*(?:(?:HTTP_)?(?:PROXY_)?AUTHORIZATION|PHP_AUTH_(?:PW|DIGEST))$/iD', str_replace('-', '_', $key));
+    }
+
+    private static function rememberRequestSecret($value)
+    {
+        if (is_string($value) && $value !== '') {
+            self::$requestSecrets[$value] = '[redacted]';
+            // Avoid replacing unrelated text just because a password is a single letter or digit.
+            if (strlen($value) >= 8) self::$diagnosticReplacements[$value] = '[redacted]';
+        }
+    }
+
+    /** Capture the incoming credentials before a controller consumes its Authorization header. */
+    private static function collectRequestSecrets()
+    {
+        self::$requestSecrets = array();
+        foreach ($_SERVER as $key => $value) {
+            if (!is_string($value)) continue;
+            if (self::isAuthorizationField($key)) {
+                self::rememberRequestSecret($value);
+                if (preg_match('/^(?:Bearer|Basic)\s+(\S+)$/iD', $value, $match)) {
+                    self::rememberRequestSecret($match[1]);
+                }
+            }
+            // Look at individual query pairs: PHP's parsed GET keeps only the last duplicate.
+            if (!preg_match('/(?:URI|URL|QUERY_STRING|REFERER|THE_REQUEST|PATH_INFO)$/iD', $key)) continue;
+            preg_match_all('/(?:^|[?&;])([^?&;=#\s]+)=([^?&;#\s]*)/', $value, $pairs, PREG_SET_ORDER);
+            foreach ($pairs as $pair) {
+                if (!preg_match('/^ticket(?:\[|$)/i', urldecode($pair[1]))) continue;
+                self::$diagnosticReplacements[$pair[1] . '=' . $pair[2]] = $pair[1] . '=[redacted]';
+                self::rememberRequestSecret($pair[2]);
+                self::rememberRequestSecret(urldecode($pair[2]));
+            }
+            if (preg_match_all('~(/ticket/)([^/?#\s]+)~i', $value, $paths, PREG_SET_ORDER)) {
+                foreach ($paths as list($path, $prefix, $ticket)) {
+                    self::$diagnosticReplacements[$path] = $prefix . '[redacted]';
+                    self::rememberRequestSecret($ticket);
+                    self::rememberRequestSecret(urldecode($ticket));
+                }
+            }
+        }
+        foreach (array($_GET ?? array(), $_POST ?? array()) as $params) {
+            foreach ($params as $key => $value) {
+                if (strcasecmp((string) $key, 'ticket') === 0) {
+                    if (is_array($value)) {
+                        array_walk_recursive($value, array(__CLASS__, 'rememberRequestSecret'));
+                    } else {
+                        self::rememberRequestSecret($value);
+                    }
+                }
+            }
+        }
+    }
+
+    /** Sanitize request snapshots and error details before formatting, logging or reporting them. */
+    public static function redactAuthorizationHeaders($value)
+    {
+        if (self::$requestSecrets === null) self::collectRequestSecrets();
+        if (!self::$requestSecrets && !self::$diagnosticReplacements) return $value;
+        $budget = 20000;
+        return self::redactDiagnosticValue($value, 0, $budget);
+    }
+
+    private static function redactDiagnosticValue($value, $depth, &$budget)
+    {
+        if (is_string($value)) {
+            if (isset(self::$requestSecrets[$value])) return '[redacted]';
+            return strtr($value, self::$diagnosticReplacements);
+        }
+        if (!is_array($value) && !is_object($value)) return $value;
+        if ($depth >= 16) return '[depth limit]';
+        if (is_object($value) && get_class($value) !== 'stdClass') return get_class($value);
+        $clean = array();
+        foreach ((array) $value as $key => $part) {
+            if (--$budget < 0) break;
+            if (self::isAuthorizationField((string) $key) || strcasecmp((string) $key, 'ticket') === 0) {
+                $clean[$key] = '[redacted]';
+            } else {
+                // Preserve structural keys such as a stack frame's "function" even for a short incoming credential.
+                $safeKey = is_string($key) && strlen($key) >= 32 ? strtr($key, self::$diagnosticReplacements) : $key;
+                $clean[$safeKey] = self::redactDiagnosticValue($part, $depth + 1, $budget);
+            }
+        }
+        return is_object($value) ? (object) $clean : $clean;
+    }
+
     /**
      * Инициализираме таймерите
      */
     public static function init()
     {
         if (!self::$startMicroTime) {
+            if (self::$requestSecrets === null) self::collectRequestSecrets();
             list($usec, $sec) = explode(' ', microtime());
             self::$startMicroTime = (float) $usec + (float) $sec;
             self::$lastMicroTime = 0;
@@ -228,10 +321,10 @@ class core_Debug
         
         $rec = new stdClass();
         $rec->start = core_DateTime::getMicrotime() - self::$startMicroTime;
-        $rec->name = $name;
+        $rec->name = self::redactAuthorizationHeaders($name);
         
         if (self::$filePath) {
-            file_put_contents(self::$filePath, "{$rec->start}: {$name}\n", FILE_APPEND);
+            file_put_contents(self::$filePath, "{$rec->start}: {$rec->name}\n", FILE_APPEND);
         } else {
             self::$debugTime[] = $rec;
         }
@@ -275,7 +368,7 @@ class core_Debug
             $html .= "\n<div class='debug_block' style=''>" .
             "\n<div style='background-color:#FFFF33; padding:5px; color:black;'>Debug log</div><ul><li style='padding:15px 0px 15px 0px;'>";
             
-            $html .= core_Html::mixedToHtml($_COOKIE) . '</li>';
+            $html .= core_Html::mixedToHtml(self::redactAuthorizationHeaders($_COOKIE)) . '</li>';
             
             foreach (self::$debugTime as $rec) {
                 $rec->name = core_ET::escape($rec->name);
@@ -317,6 +410,7 @@ class core_Debug
             foreach ($timers as $name => $t) {
                 $t = number_format($t->workingTime ?? 0, 5);
                 if ($t > '0.00000') {
+                    $name = self::redactAuthorizationHeaders($name);
                     $html .= "\n<li> '" . htmlspecialchars($name, ENT_QUOTES, 'UTF-8') . "' => " . $t . ' sec.';
                 }
             }
@@ -826,7 +920,7 @@ class core_Debug
         $state['forward'] = ht::createLink('Към сайта', array('Index'), null, 'ef_icon=img/16/next-img.png');
 
         $state['date'] = dt::now();
-        $state['uri'] = str::limitLen($_SERVER['REQUEST_URI'], 255);
+        $state['uri'] = str::limitLen(self::redactAuthorizationHeaders($_SERVER['REQUEST_URI']), 255);
         
         if ((EF_DEBUG || log_Debug::haveRightFor('report')) && !empty($state['_debugFileName'])) {
             $bName = basename($state['_debugFileName'], '.debug');
@@ -956,6 +1050,9 @@ class core_Debug
 
  
 
+        foreach ($state as $key => $value) {
+            $state[$key] = self::redactAuthorizationHeaders($value);
+        }
         return $state;
     }
     
