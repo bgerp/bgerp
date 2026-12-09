@@ -247,6 +247,24 @@
 	margin-top:5px;
 }
 
+#uploadPreparation {
+	margin-top: 10px;
+	padding: 6px 8px 6px 32px;
+	border-left: 3px solid #337ab7;
+	border-radius: 3px;
+	background: #e4f0f8 url('../../img/ajax-loader.gif') 8px center no-repeat;
+	background-size: 16px;
+	color: #245577;
+	overflow-wrap: anywhere;
+}
+
+@media (prefers-reduced-motion: reduce) {
+	#uploadPreparation {
+		background-image: none;
+		padding-left: 8px;
+	}
+}
+
 .progressBarBlock {
 	background:url('../img/progress.gif');
 	height: 16px;

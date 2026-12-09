@@ -24,31 +24,10 @@ class fileman_webdrv_Json extends fileman_webdrv_Code
      */
     public static function getContent($fRec)
     {
-        // Вземаме съдържанието на файла
-        $content = fileman_Files::getContent($fRec->fileHnd);
-        
-        $dContent = json_decode($content);
-        
-        if (isset($dContent)) {
-            $content = json_encode($dContent, JSON_PRETTY_PRINT); 
-        }
-        
-        // Вземаме разширението на файла, като тип
-        $type = strtolower(fileman_Files::getExt($fRec->name));
-        
-        $content = mb_strcut($content, 0, 1000000);
-        
-        $content = i18n_Charset::convertToUtf8($content, array('UTF-8' => 2, 'CP1251' => 0.5), true);
-        
-        $content = core_Type::escape($content);
-        
-        // Обвиваме съдъжанието на файла в код
-        $content = "<div class='richtext'><pre class='rich-text code {$type}'><code>{$content}</code></pre></div>";
-        
-        $tpl = hljs_Adapter::enable('github');
-        $tpl->append($content);
-        
-        return $tpl;
+        $path = fileman_Files::fetchByFh($fRec->fileHnd, 'path');
+        $source = $path && is_readable($path) ? file_get_contents($path, false, null, 0, core_JsonView::MAX_BYTES + 1) : false;
+        if ($source === false) return new ET(tr('Файлът не може да бъде прочетен'));
+
+        return new ET("<div class='richtext'>" . core_JsonView::render($source) . '</div>');
     }
- 
 }

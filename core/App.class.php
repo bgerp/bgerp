@@ -1156,20 +1156,24 @@ class core_App
      */
     public static function getSelfURL()
     {
-        $s = (empty($_SERVER['HTTPS']) ? '' : ($_SERVER['HTTPS'] == 'on')) ? 's' : '';
-
-        if (!$s && ($_SERVER['HTTP_X_FORWARDED_PROTO'] ?? null) == 'https') {
-            $s = 's';
-        }
-
-        if (!$s && (EF_HTTPS == 'MANDATORY')) {
-            $s = 's';
-        }
-        $serverProtocol = $_SERVER['SERVER_PROTOCOL'] ?? 'HTTP/1.1';
-        $slashPos = strpos($serverProtocol, '/');
-        $protocol = substr(strtolower($serverProtocol), 0, $slashPos) . $s;
-        
+        $protocol = self::getUrlScheme(EF_HTTPS == 'MANDATORY');
         return $protocol . '://' . ($_SERVER['HTTP_HOST'] ?? '') . ($_SERVER['REQUEST_URI'] ?? '');
+    }
+
+
+    /** Choose the scheme for generated URLs, including existing installations behind a proxy. */
+    public static function getUrlScheme($forceHttps = false)
+    {
+        if ($forceHttps || core_Request::isHttps()) {
+            return 'https';
+        }
+
+        // Preserve historical URL generation until the installation configures its proxy list.
+        if (!defined('BGERP_TRUSTED_PROXIES') && ($_SERVER['HTTP_X_FORWARDED_PROTO'] ?? '') === 'https') {
+            return 'https';
+        }
+
+        return 'http';
     }
     
     
@@ -1186,20 +1190,7 @@ class core_App
         static $relativeWebRoot = null;
         
         if ($absolute) {
-            $s = (empty($_SERVER['HTTPS']) ? '' : ($_SERVER['HTTPS'] == 'on')) ? 's' : '';
-
-            if (!$s && ($_SERVER['HTTP_X_FORWARDED_PROTO'] ?? null) == 'https') {
-                $s = 's';
-            }
-
-            if (!$s && (EF_HTTPS == 'MANDATORY')) {
-                $s = 's';
-            }
-
-            // В CLI няма SERVER_PROTOCOL
-            $serverProtocol = $_SERVER['SERVER_PROTOCOL'] ?? 'HTTP/1.1';
-            $slashPos = strpos($serverProtocol, '/');
-            $protocol = substr(strtolower($serverProtocol), 0, $slashPos) . $s;
+            $protocol = self::getUrlScheme(EF_HTTPS == 'MANDATORY');
             
             $dirName = dirname($_SERVER['SCRIPT_NAME']);
             
@@ -1498,13 +1489,7 @@ class core_App
      */
     public static function isConnectionSecure()
     {
-        static $isSecure = null;
-        
-        if (!isset($isSecure)) {
-            $isSecure = (boolean) ((!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off') || $_SERVER['SERVER_PORT'] == 443);
-        }
-        
-        return $isSecure;
+        return core_Request::isHttps();
     }
     
 

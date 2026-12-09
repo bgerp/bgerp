@@ -917,9 +917,9 @@ class core_Users extends core_Manager
     {
         $conf = core_Packs::getConfig('core');
         
-        $connection = isset($_SERVER['HTTPS']) && $_SERVER['HTTPS'] != 'off' ? 'HTTPS' : 'HTTP';
+        $isHttps = core_App::isConnectionSecure();
         
-        if (EF_HTTPS == 'MANDATORY' && $connection == 'HTTP') {
+        if (EF_HTTPS == 'MANDATORY' && !$isHttps) {
             static::redirectToEnableHttps();
         }
         
@@ -980,12 +980,8 @@ class core_Users extends core_Manager
             $form->toolbar->addSbBtn('Вход', 'default', array('class' => 'noicon checkPassDisable'));
         }
         
-        $httpUrl = core_App::getSelfURL();
-        $httpsUrl = str_replace('http', 'https', $httpUrl);
-        
-        $connection = isset($_SERVER['HTTPS']) && $_SERVER['HTTPS'] != 'off' ? 'HTTPS' : 'HTTP';
-        
-        if (EF_HTTPS === 'OPTIONAL' && $connection === 'HTTP') {
+        if (EF_HTTPS === 'OPTIONAL' && !$isHttps) {
+            $httpsUrl = preg_replace('~^http://~i', 'https://', core_App::getSelfURL());
             $form->toolbar->addFnBtn('Вход с криптиране', "this.form.action=('{$httpsUrl}');this.form.submit();", array('style' => 'background-color: #9999FF', 'class' => 'checkPassDisable'));
         }
         
@@ -2219,12 +2215,10 @@ class core_Users extends core_Manager
     {
         Users::refreshSession();
         
-        $connection = isset($_SERVER['HTTPS']) && $_SERVER['HTTPS'] != 'off' ? 'HTTPS' : 'HTTP';
-        
         if ($requiredRoles !== 'every_one') {
             // Външната тема се използва и за страници с ограничен достъп.
             Mode::set('robotsNoIndex', true);
-            if (EF_HTTPS == 'MANDATORY' && $connection == 'HTTP' && $_GET) {
+            if (EF_HTTPS == 'MANDATORY' && $_GET && !core_App::isConnectionSecure()) {
                 static::redirectToEnableHttps();
             }
         }

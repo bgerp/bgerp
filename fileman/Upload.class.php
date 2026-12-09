@@ -287,6 +287,9 @@ class fileman_Upload extends core_Manager
         $allowMultiUpload = (int) $allowMultiUpload;
 
         $tpl = new ET('
+            <div role="status">
+                <div id="uploadPreparation" hidden>' . tr('Обработва се') . ' <b></b>...</div>
+            </div>
             <div id="uploads" class="uploads-holder"><div id="uploadsTitle" style="display: none;"><b><i>' . $uploadStr . '</i></b></div></div>
             <form id="uploadform" method="post">
                 <span class="uploaded-filenames"> </span>

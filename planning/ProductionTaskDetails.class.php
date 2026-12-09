@@ -1875,6 +1875,21 @@ class planning_ProductionTaskDetails extends doc_Detail
             }
         }
         
+        // Производство не се оттегля, ако бракът по номера му ще остане без произведено зад него
+        if($action == 'reject' && isset($rec->id) && $requiredRoles != 'no_one'){
+            $exRec = static::fetch($rec->id, 'type,state,taskId,productId,serial,quantity');
+            if($exRec && $exRec->type == 'production' && $exRec->state != 'rejected'){
+                $available = static::getAvailableScrap($exRec->serial, $exRec->taskId, $exRec->productId);
+                $quantityInPack = 1;
+                if(planning_ProductionTaskProducts::isProduct4Task($exRec->taskId, $exRec->productId)){
+                    $quantityInPack = planning_Tasks::fetchField($exRec->taskId, 'quantityInPack') ?: 1;
+                }
+                if(round($available['quantity'] - $exRec->quantity / $quantityInPack, 6) < 0){
+                    $requiredRoles = 'no_one';
+                }
+            }
+        }
+
         if($action == 'printperipherallabel' && isset($rec)){
             if(($rec->type ?? null) != 'production' || ($rec->state ?? null) == 'rejected' || !core_Packs::isInstalled('label')){
                 $requiredRoles = 'no_one';
