@@ -181,7 +181,7 @@ class dec_Declarations extends core_Master
         
         // допълнителен текст
         $this->FLD('note', 'richtext(bucket=Notes,rows=6)', 'caption=Допълнително->Бележка');
-        $this->FLD('locationId', 'key2(mvc=crm_Locations,select=title,selectSource=crm_Locations::getSelectOptions,forceAjax,allowEmpty)', 'caption=Допълнително->Локация');
+        $this->FLD('locationId', 'key2(mvc=crm_Locations,select=title,selectSource=crm_Locations::getSelectOptions,forceAjax,allowEmpty)', 'caption=Допълнително->Локация,class=w50');
 
 
         // поле събирателно за плейсхолдерите

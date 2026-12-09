@@ -1659,9 +1659,12 @@ die('sss');
      */
     public static function hasEqualDb($mvc1, $mvc2)
     {
-        $db1 = $mvc1->db;
-        $db2 = $mvc2->db;
-        
+        $db1 = $mvc1->db ?? null;
+        $db2 = $mvc2->db ?? null;
+
+        // Драйвери с init() без parent::init() (напр. bgerp_BaseImporter) нямат връзка към база
+        if (!is_object($db1) || !is_object($db2)) return false;
+
         $res = $db1->dbName == $db2->dbName && $db1->dbHost == $db2->dbHost && $db1->dbUser == $db2->dbUser;
         
         return $res;

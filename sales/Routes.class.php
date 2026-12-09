@@ -93,7 +93,7 @@ class sales_Routes extends core_Manager
      */
     public function description()
     {
-        $this->FLD('locationId', 'key2(mvc=crm_Locations,select=title,selectSource=crm_Locations::getSelectOptions,forceAjax,showContragent,allowEmpty)', 'caption=Локация,mandatory,silent,tdClass=nowrap');
+        $this->FLD('locationId', 'key2(mvc=crm_Locations,select=title,selectSource=crm_Locations::getSelectOptions,forceAjax,showContragent,allowEmpty)', 'caption=Локация,mandatory,silent,tdClass=nowrap,class=w50');
         $this->FLD('salesmanId', 'user(roles=sales|ceo,select=nick)', 'caption=Търговец,mandatory');
         $this->FLD('dateFld', 'date', 'caption=Посещения->Дата,hint=Кога е първото посещение,mandatory,smartCenter');
         $this->FLD('type', 'enum(visit=Посещение,delivery=Доставка,mixed=Посещение и доставка)', 'caption=Посещения->Вид,mandatory,notNull,default=visit');
@@ -231,7 +231,7 @@ class sales_Routes extends core_Manager
         
         // Филтриране по продавач
         if (!empty($filterRec->user)) {
-            $data->query->where(array('#salesmanId = [#1#]', $filterRec->user));
+            $data->query->where(array("#salesmanId = '[#1#]'", $filterRec->user));
         }
 
         if (isset($filterRec->type) && $filterRec->type == 'mixed') {
