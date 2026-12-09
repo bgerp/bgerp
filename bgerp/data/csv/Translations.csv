@@ -4057,6 +4057,7 @@ en,Товарителницата е анулирана,The waybill is cancelled
 en,CVC не отговори - проверете в системата им дали товарителницата е отказана,CVC did not respond - check in their system whether the waybill is cancelled
 en,Имате профил?,Have an account?
 en,Вход в профила,Sign in
+en,"Влезте в профила си, за да завършите поръчката","Sign in to your account to complete the order"
 en,По-стари,Older
 en,По-нови,Newer
 en,Архив за година,Articles published in
@@ -7865,6 +7866,7 @@ en,Изисква инструменти,Requires tools
 en,Изисква ли се предварително онлайн отключване?,Is prior online unlocking required?
 en,Изисква обновяване на идентификацията,Requires identity update
 en,Изисква препоръка,Requires recommendation
+en,Изисква регистрация,Requires registration
 en,Изисква разсъждение,Requires reasoning
 en,Изисква умения,Requires skills
 en,Изключване,Shutdown
@@ -13900,6 +13902,7 @@ en,Следи се от,Tracked from
 en,Следните артикули нямат задължителен параметър,The following items do not have a required parameter
 en,Следните артикули нямат себестойност,The following items do not have a cost
 en,Следните артикули нямат цена,The following items do not have a price
+en,"Някои артикули се продават само на регистрирани клиенти. Влезте в профила си, за да продължите с поръчката.","Some items are sold to registered customers only. Sign in to your account to continue with the order."
 en,Следните артикули са с продажни цени под минималната,The following items have selling prices below the minimum
 en,Следните данни на моята фирма във визитката се различават от тези към вальора на документа,The following details of my company in the business card differ from those at the document value date
 en,Следните документи са с банкова сметка в друга валута от тази на избраната,The following documents have a bank account in a currency other than the selected one
