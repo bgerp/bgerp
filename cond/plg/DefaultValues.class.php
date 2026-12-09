@@ -266,6 +266,7 @@ class cond_plg_DefaultValues extends core_Plugin
 
         // Информацията за текущия контрагент
         $cData = doc_Folders::getContragentData($rec->folderId);
+        $countryId = is_object($cData) ? ($cData->countryId ?? null) : null;
         
         // Намиране на последната продажба, на контрагент от същата държава
         $query = $mvc->getQuery();
@@ -278,7 +279,8 @@ class cond_plg_DefaultValues extends core_Plugin
         while ($oRec = $query->fetch()) {
             try {
                 $cData2 = doc_Folders::getContragentData($oRec->folderId);
-                if ($cData->countryId == $cData2->countryId) {
+                $countryId2 = is_object($cData2) ? ($cData2->countryId ?? null) : null;
+                if ($countryId == $countryId2) {
                     
                     // Ако контрагента е от същата държава
                     return $oRec->{$name};

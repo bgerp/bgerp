@@ -4382,3 +4382,15 @@ $noticeColor: #1976D2;
 	width: min-content;
 	min-width: 100%;
 }
+
+// Количка с артикули само за регистрирани клиенти
+.cart-login-note {
+	margin: 0 0 10px;
+	padding: 8px 10px;
+	border: 1px solid #f0d9a8;
+	border-left: 4px solid #e39b1b;
+	border-radius: 4px;
+	background: #fdf6e7;
+	line-height: 1.4;
+	text-align: left;
+}

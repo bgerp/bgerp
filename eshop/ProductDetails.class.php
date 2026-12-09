@@ -846,6 +846,10 @@ class eshop_ProductDetails extends core_Detail
             $row->saleInfo .= "<span class='{$class} option-not-in-stock requirerReferer'>" . tr('Изисква препоръка') . '</span>';
         }
 
+        if (!core_Users::getCurrent('id', false) && eshop_Carts::requiresLogin($rec->productId)) {
+            $row->saleInfo = ($row->saleInfo ?? '') . "<span class='{$class} option-not-in-stock requireLogin'>" . tr('Изисква регистрация') . '</span>';
+        }
+
         if(($rec->_listView ?? false) !== true){
             $row->catalogPrice = "<div class='eshop-product-price-holder'>" . ($row->catalogPrice ?? '') . '</div>';
             if(!empty($row->btn)){
