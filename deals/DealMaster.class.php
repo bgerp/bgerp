@@ -2165,25 +2165,20 @@ abstract class deals_DealMaster extends deals_DealBase
     /**
      * Преизчислява платежното състояние на обединените в друга сделка просрочени сделки
      */
-    public static function recalcMergedOverduePaymentStates()
+    public function callback_recalcMergedOverduePaymentStates()
     {
-        $Class = cls::get(get_called_class());
-        $query = $Class->getQuery();
+        $query = $this->getQuery();
         $query->where("#closeWith IS NOT NULL AND #paymentState = 'overdue'");
-        $error = null;
-        while ($rec = $query->fetch()) {
+        $recs = $query->fetchAll();
+        core_App::setTimeLimit(countR($recs) * 0.5, false, 60);
+
+        foreach ($recs as $rec) {
             try {
-                $rec->paymentState = $Class->getPaymentState($rec);
-                $Class->save_($rec, 'paymentState,overdueAmountPerDays,overdueAmount');
+                $rec->paymentState = $this->getPaymentState($rec);
+                $this->save_($rec, 'paymentState,overdueAmountPerDays,overdueAmount');
             } catch (core_exception_Expect $e) {
                 reportException($e);
-                $error = $e;
             }
-        }
-
-        // При неуспех миграцията не се отбелязва като изпълнена и се повтаря
-        if (isset($error)) {
-            throw $error;
         }
     }
 

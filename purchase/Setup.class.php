@@ -311,6 +311,7 @@ class purchase_Setup extends core_ProtoSetup
      */
     public function clearMergedPurchasesOverdue2650()
     {
-        purchase_Purchases::recalcMergedOverduePaymentStates();
+        $callOn = dt::addSecs(120);
+        core_CallOnTime::setOnce('purchase_Purchases', 'recalcMergedOverduePaymentStates', null, $callOn);
     }
 }

@@ -765,6 +765,7 @@ class sales_Setup extends core_ProtoSetup
      */
     public function clearMergedSalesOverdue2650()
     {
-        sales_Sales::recalcMergedOverduePaymentStates();
+        $callOn = dt::addSecs(120);
+        core_CallOnTime::setOnce('sales_Sales', 'recalcMergedOverduePaymentStates', null, $callOn);
     }
 }
