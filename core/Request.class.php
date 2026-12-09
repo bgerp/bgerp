@@ -19,6 +19,42 @@
  */
 class core_Request
 {
+    /** Check the client-facing transport, independently of the policy for generated URLs. */
+    public static function isHttps($server = null)
+    {
+        $server = $server ?? $_SERVER;
+        if (self::isTrustedProxy($server['REMOTE_ADDR'] ?? '')) {
+            return strtolower(trim($server['HTTP_X_FORWARDED_PROTO'] ?? '')) === 'https';
+        }
+
+        $https = strtolower(trim($server['HTTPS'] ?? ''));
+        if ($https !== '') {
+            return in_array($https, array('on', '1', 'true', 'https'), true);
+        }
+
+        return strtolower($server['REQUEST_SCHEME'] ?? '') === 'https';
+    }
+
+
+    /** Match the immediate peer against the site's explicitly configured IPv4/IPv6 addresses. */
+    public static function isTrustedProxy($peer)
+    {
+        if (!defined('BGERP_TRUSTED_PROXIES') || !filter_var($peer, FILTER_VALIDATE_IP)) {
+            return false;
+        }
+
+        $address = inet_pton($peer);
+        foreach (explode(',', BGERP_TRUSTED_PROXIES) as $entry) {
+            $ip = trim($entry);
+            if (filter_var($ip, FILTER_VALIDATE_IP) && inet_pton($ip) === $address) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+
     /**
      * Масив от масиви с променлива => стойност
      * Стойностите от по-последните масиви са с по-висок приоритет
