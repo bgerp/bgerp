@@ -1111,6 +1111,8 @@ class planning_Jobs extends core_Master
         $tpl = parent::renderSingle_($data);
         $tpl->push('planning/tpl/styles.css', 'CSS');
         $tpl->push('planning/js/JobHeader.js', 'JS');
+        // Измерваме стандартния шаблон, щом целият HTML на нишката е наличен.
+        $tpl->appendOnce("\nif (window.render_alignJobHeaderFields) document.querySelectorAll('.jobStandardLayout').forEach(render_alignJobHeaderFields);", 'SCRIPTS');
         jquery_Jquery::run($tpl, 'render_alignJobHeaderFields();');
         jquery_Jquery::runAfterAjax($tpl, 'alignJobHeaderFields');
         
