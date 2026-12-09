@@ -47,14 +47,26 @@ class planning_type_ProductionRate extends type_Varchar
 
 
     /**
-     * Получава дата от трите входни стойности
+     * Преобразува въведената норма и мярка към стойността за запис.
      */
     public function fromVerbal($value)
     {
-        if(empty($value)) return;
-
+        $this->error = '';
         $valueArr = $value;
-        if(!is_array($value)){
+        if (is_array($value)) {
+            if (!is_string($value['cR'] ?? null) || trim($value['cR']) === '') {
+                $this->error = 'Посочете мерна единица за производствената норма';
+
+                return false;
+            }
+            if (!is_scalar($value['cL'] ?? null)) {
+                $this->error = 'Невалидно число';
+
+                return false;
+            }
+        } else {
+            if (empty($value)) return;
+
             $valueArr = array('cL' => $value, 'cR' => static::$defaultOption);
         }
 

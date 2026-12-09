@@ -12243,6 +12243,7 @@ en,Посочете валута за въведените цени,Specify a cu
 en,"Посочете група от лица, от която да се импортират контактните данни",Specify a group of persons from which to import contact data
 en,"Посочете група от фирми, от която да се импортират контактните данни",Specify a group of companies from which to import contact data
 en,Посочете кои сделки желаете да обедините с тази сделка,Specify which deals you want to merge with this deal
+en,Посочете мерна единица за производствената норма,Specify a unit for the production rate
 en,"Посочете номера на редове, разделени със запетая",Specify row numbers separated by comma
 en,"Посочете основния URL на системата без парола, query параметри или фрагмент","Specify the base URL of the system without password, query parameters or fragment"
 en,Посочете партида! В операцията е избрано да се отчита по партида,Specify a batch! The operation is set to be tracked by batch
