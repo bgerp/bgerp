@@ -5099,7 +5099,7 @@ en,БЕЛЕЖКА,NOTE
 en,БИСЕРА,BISERA
 en,БЛОГ,BLOG
 en,БОЛНИЧЕН ЛИСТ,SICK LEAVE
-en,БПТ,Safety and Fire Protection
+en,БПТ,POS terminal
 en,Бавни,Slow
 en,База данни,Database
 en,База за разпределение,Distribution base
@@ -5482,7 +5482,7 @@ en,Важи над,Valid above
 en,Важи при сесии в базата данни (BGERP_MYSQL_SESSION),Valid for database sessions (BGERP_MYSQL_SESSION)
 en,Важи само за менютата,Valid only for menus
 en,Важна,Important
-en,Вал,Roll
+en,Вал,Cylinder
 en,Валежи,Precipitation
 en,Валидация,Validation
 en,Валидирай,Validate
@@ -6891,7 +6891,7 @@ en,Допълнителни цветове,Additional colors
 en,Допълнителните хедъри ще се изпращат към новия хост или порт. Проверете ги и потвърдете записа.,The additional headers will be sent to the new host or port. Review them and confirm the save.
 en,Досегашен CDN,Previous CDN
 en,Досегашна,Previous
-en,Дост:,Delivery:
+en,Дост:,Delivered:
 en,Доставено (,Delivered (
 en,Доставено веднага,Delivered immediately
 en,Доставил,Delivered by
@@ -7427,7 +7427,7 @@ en,Задържане,Hold
 en,Заетост на ресурси по активирани задания,Resource utilization by activated jobs
 en,Заетост на стелажите в склад,Warehouse rack occupancy
 en,Зайче,Rabbit
-en,Зак.,Closed
+en,Зак.,Delay
 en,Заключено,Locked
 en,Закопчаване,Closure
 en,Закриване на,Closing of
@@ -8628,7 +8628,7 @@ en,Кешове,Caches
 en,Кипър,Cyprus
 en,Киргизстан,Kyrgyzstan
 en,Китай,China
-en,Кл,Class
+en,Кл,Cl
 en,Клавиатура,Keyboard
 en,Клавишни комбинации,Keyboard shortcuts
 en,Клас за autocomplete,Autocomplete class
@@ -8733,7 +8733,7 @@ en,Кой пакет да се използва за генериране на P
 en,Кой пакет да се използва за показване на графики?,Which package should be used for displaying charts?
 en,Кой регион да се използва по подрабиране,Which region to use by default
 en,Който не е пред разговора,The one who is not in front of the conversation
-en,Кол,Col
+en,Кол,Qty
 en,Коледна CMS тема,Christmas CMS theme
 en,Коли,Cars
 en,Количествата на произведените артикули са нулеви,The quantities of produced items are zero
@@ -9985,7 +9985,7 @@ en,Наша сметка,Our account
 en,Наша сметка от която да се очакват плащанията,Our account from which payments are expected
 en,Наши артикули,Our items
 en,Наши файлове,Our files
-en,Нд,N/A
+en,Нд,Sun
 en,Не ангажира време,Does not take time
 en,Не беше направено,Was not done
 en,Не бяха променени групи,No groups were changed
@@ -11401,7 +11401,7 @@ en,Още пояснения,More explanations
 en,Още страници,More pages
 en,П.К,Postal code
 en,П.код,Postal code
-en,ПВ,Print version
+en,ПВ,MCN
 en,ПИК,PIC
 en,ПКО номер,Cash receipt order number
 en,ПКО сума,Cash receipt order amount
@@ -11659,8 +11659,8 @@ en,Планиращи параметри,Planning parameters
 en,Планиращите действия са променени успешно,Planning actions changed successfully
 en,Планове в изглед,Plans in view
 en,Планове на помещения,Room plans
-en,Плат,Fabric
-en,Плат:,Fabric:
+en,Плат,Paid
+en,Плат:,Paid:
 en,Платежна система,Payment system
 en,Платежни документи в състояние 'заявка',Payment documents in 'request' status
 en,Платежния метод не позволява да се плати по-голяма сума от общата,The payment method does not allow paying an amount greater than the total
@@ -12822,7 +12822,7 @@ en,Програма по подразбиране за извличане на �
 en,Прогрес в ПО,Progress in the production order
 en,Прогрес на задачата,Task progress
 en,Прогрес на производствените операции,Production operations progress
-en,Прод.,Sales
+en,Прод.,Dur.
 en,Продаваеми артикули,Sellable items
 en,Продаваемост,Sell-through
 en,Продадени артикули,Sold items
@@ -15046,7 +15046,7 @@ en,Файлът се обработва в момента. Опитайте от
 en,Файлът със същото име съществува в хранилището,A file with the same name exists in the repository
 en,Факс на лице,Person's fax
 en,Факс на фирма,Company fax
-en,Факт:,Fact:
+en,Факт:,Invoiced:
 en,Фактическо начало,Actual start
 en,Фактор,Factor
 en,Фактор на мощността от ъгъла,Power factor from angle
@@ -15406,7 +15406,7 @@ en,Чили,Chile
 en,Чип,Chip
 en,Число,Number
 en,Чистач,Cleaner
-en,Чт,Read
+en,Чт,Thu
 en,Чудовище,Monster
 en,Чужди артикули,Foreign items
 en,"Чупливата папка, трябва да има обявена стойност",The fragile folder must have a declared value
@@ -15712,7 +15712,7 @@ en,код на артикула,item code
 en,които да получават заместниците,that the substitutes should receive
 en,които да се показват като бързи бутони в папката,which are to be displayed as quick buttons in the folder
 en,който няма права,who does not have permissions
-en,кол,col
+en,кол,qty
 en,количество,quantity
 en,колона,column
 en,комисия в състав,commission consisting of
