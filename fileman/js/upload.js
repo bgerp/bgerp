@@ -279,6 +279,8 @@ $(document).ready(function() {
         if (this.disabled) return;
         this.disabled = true;
 
+        const preparation = $('#uploadPreparation');
+        const preparationTimer = setTimeout(() => preparation.prop('hidden', false), 1000);
         const metas = [];
         const shaArr = [];
         var stopUploadHash = [];
@@ -299,6 +301,7 @@ $(document).ready(function() {
                     }
                 }
 
+                preparation.children('b').text(getFileName(file.name));
                 let sha;
                 try {
                     sha = await sha256File(file);
@@ -328,9 +331,6 @@ $(document).ready(function() {
                 }
 
                 input.block = $('<div class="uploadFileBlock"></div>');
-
-                // Показваме стринга за качване на файла
-                $('#uploadsTitle').css('display', 'block');
 
                 // Премахваме всички инпут полета
                 $('.uploaded-file').each(function() {
@@ -403,6 +403,10 @@ $(document).ready(function() {
                 metas.push({ file:file, done:false, server:initOnServer});
             }
         };
+
+        clearTimeout(preparationTimer);
+        preparation.prop('hidden', true);
+        $('#uploadsTitle').toggle(metas.length > 0);
 
         let totalBytes = metas.reduce((s,m)=> s + m.file.size, 0);
         let uploadedBytes = 0;

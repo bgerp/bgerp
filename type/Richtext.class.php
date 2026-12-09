@@ -285,6 +285,20 @@ class type_Richtext extends type_Blob
             ini_set('pcre.recursion_limit', '16000');
         }
         
+        // Protect JSON before HTML, template placeholders and other rich-text markup are interpreted.
+        if (stripos($html, '[code=json]') !== false && $textMode !== 'plain') {
+            // A closing tag inside a quoted JSON value is data. The plain branch also catches invalid JSON.
+            $blocks = '~\[code=json\]((?:"(?:[^"\\\\\r\n]++|\\\\.)*+"|[^\["]++|\[(?!/code\]))*+|.*?)\[/code\]'
+                . '|\[(code|html)(?:=[a-z0-9]{1,32})?\].*?\[/\2\]~is';
+            $html = preg_replace_callback($blocks, function ($m) {
+                if (isset($m[2])) return $m[0];
+                $place = $this->getPlace();
+                $this->_htmlBoard[$place] = core_JsonView::render($m[1]);
+
+                return "[#{$place}#]";
+            }, $html) ?? $html;
+        }
+
         // Заместваме й с ѝ
         $html = preg_replace('/(\ )(й)([\ \.\,\?\!]){1}/u', '${1}ѝ${3}', $html);
         
@@ -870,6 +884,16 @@ class type_Richtext extends type_Blob
             $res = "<pre class='rich-text no-spell-check'>[#{$place}#]</pre>";
         }
 
+        $this->_htmlBoard[$place] = rtrim($code);
+        $this->invoke('AfterHighLightCode');
+
+        return self::wrapCodeBlock($res) . $end;
+    }
+
+
+    /** Attach a copy button in interactive views. */
+    public static function wrapCodeBlock($res)
+    {
         if (!Mode::isReadOnly() && !Mode::is('text', 'plain')) {
             $copy = tr('Копиране в клипборда||Copy to clipboard');
             $button = ht::createElement('button', array(
@@ -881,13 +905,8 @@ class type_Richtext extends type_Blob
             ), '', true, false);
             $res = "<div class='richtext-code-block'>{$button}{$res}</div>";
         }
-        
-        $this->_htmlBoard[$place] = rtrim($code);
-        
-        // Инвокваме кода за highlight
-        $this->invoke('AfterHighLightCode');
-        
-        return $res . $end;
+
+        return $res;
     }
     
     

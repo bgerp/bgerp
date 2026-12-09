@@ -16732,3 +16732,11 @@ en,"Фирмата е извън ЕС и няма истински национ�
 en,"Системен номер - фирмата е извън ЕС и няма истински национален номер","System number - the company is outside the EU and has no real national number"
 en,"Фирми извън ЕС без истински номер","Companies outside the EU without a real number"
 en,"Системен национален номер","System national number"
+en,Заявка от склада,Request from the warehouse
+en,Изпращане към склада,Send to the warehouse
+en,Трансфер със склад,Transfer with warehouse
+en,"Междускладов трансфер със склада","Inter-warehouse transfer with the warehouse"
+en,"Нов междускладов трансфер от избрания склад към склада на точката","New inter-warehouse transfer from the selected warehouse to the point's warehouse"
+en,"Нов междускладов трансфер от склада на точката към избрания склад","New inter-warehouse transfer from the point's warehouse to the selected warehouse"
+en,"Невалидна посока на трансфера","Invalid transfer direction"
+en,"Не може да се създаде МСТ с този склад","Cannot create an inter-warehouse transfer with this warehouse"

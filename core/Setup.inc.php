@@ -65,14 +65,7 @@ if ($step == 'testSelfUrl') {
 }
 
 // Какъв е протокол-а
-if (isset($_SERVER['HTTPS']) &&
-        ($_SERVER['HTTPS'] == 'on' || $_SERVER['HTTPS'] == 1) ||
-        isset($_SERVER['HTTP_X_FORWARDED_PROTO']) &&
-        $_SERVER['HTTP_X_FORWARDED_PROTO'] == 'https') {
-    $protocol = 'https://';
-} else {
-    $protocol = 'http://';
-}
+$protocol = core_App::getUrlScheme() . '://';
 
 if (isset($_SERVER['PHP_AUTH_USER']) && ($username = $_SERVER['PHP_AUTH_USER'])) {
     $password = isset($_SERVER['PHP_AUTH_PW']) ? $_SERVER['PHP_AUTH_PW'] : '';

@@ -8,7 +8,7 @@
  * @package   store
  *
  * @author    Ivelin Dimov <ivelin_pdimov@abv.com>
- * @copyright 2006 - 2023 Experta OOD
+ * @copyright 2006 - 2026 Experta EOOD
  * @license   GPL 3
  *
  * @since     v 0.1
@@ -490,12 +490,6 @@ class store_Transfers extends core_Master
                 if ($toStoreLocation) {
                     $row->toAdress = crm_Locations::getAddress($toStoreLocation);
                 }
-            }
-
-            // Показване на ПОС бележката, от която е създаден трансферът
-            $receiptId = pos_Receipts::fetchField("#storeTransferId = {$rec->id}", 'id');
-            if ($receiptId) {
-                $row->receiptId = pos_Receipts::getHyperlink($receiptId, true);
             }
         }
 
