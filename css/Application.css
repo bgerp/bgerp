@@ -4092,6 +4092,10 @@ span.sharing-history-title {
   .option-not-in-stock.requirerReferer {
     background-color: rgba(243, 255, 142, 0.8) !important;
     color: black !important; }
+  .option-not-in-stock.requireLogin {
+    background-color: #fdf6e7 !important;
+    border: 1px solid #e39b1b !important;
+    color: #8a5a06 !important; }
 
 .eshop-product-list-param {
   font-size: 0.85em;
