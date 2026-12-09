@@ -201,7 +201,7 @@ class store_ConsignmentProtocols extends core_Master
         $this->FLD('storeId', 'key(mvc=store_Stores,select=name,allowEmpty)', 'caption=Склад,mandatory');
         $this->FLD('deliveryTime', 'datetime(requireTime)','caption=Товарене');
         $this->FLD('deliveryOn', 'datetime(requireTime)','caption=Доставка');
-        $this->FLD('locationId', 'key2(mvc=crm_Locations,select=title,selectSource=crm_Locations::getSelectOptions,forceAjax,allowEmpty)', 'caption=Локация на Контрагента->Обект,silent');
+        $this->FLD('locationId', 'key2(mvc=crm_Locations,select=title,selectSource=crm_Locations::getSelectOptions,forceAjax,allowEmpty)', 'caption=Локация на Контрагента->Обект,silent,class=w50');
         $this->FLD('productType', 'enum(ours=Наши артикули,other=Чужди артикули)', 'caption=Артикули за предаване/получаване->Избор,mandatory');
 
         $this->FLD('lineId', 'key(mvc=trans_Lines,select=title, allowEmpty)', 'caption=Транспорт');
@@ -289,20 +289,24 @@ class store_ConsignmentProtocols extends core_Master
             $row->title = $mvc->getLink($rec->id, 0);
         }
 
+        // Данните на фирмите се транслитерират според езика на шаблона
+        $isSingle = isset($fields['-single']);
+        if ($isSingle) {
+            $mvc->pushTemplateLg($rec->template);
+        }
+
         $headerInfo = deals_Helper::getDocumentHeaderInfo($rec->containerId, $rec->contragentClassId, $rec->contragentId);
         $row = (object) ((array) $row + (array) $headerInfo);
         $row->storeId = store_Stores::getHyperlink($rec->storeId, true);
 
-        if (isset($fields['-single'])) {
+        if ($isSingle) {
             if(($rec->protocolType ?? null) == 'protocol'){
                 unset($row->protocolType);
             } elseif(isset($row->protocolType)) {
                 $row->protocolType = mb_strtoupper(tr($row->protocolType));
             }
 
-            $row->username = core_Users::getVerbal($rec->createdBy, 'names');
-            
-            $mvc->pushTemplateLg($rec->template);
+            $row->username = core_Lg::transliterate(core_Users::getVerbal($rec->createdBy, 'names'));
             $row->contragentCaption = ($rec->productType == 'ours') ? tr('Довереник') : tr('Доверител');
             $row->ourCompanyCaption = ($rec->productType == 'ours') ? tr('Доверител') : tr('Довереник');
             if(isset($rec->locationId)){
@@ -605,7 +609,9 @@ class store_ConsignmentProtocols extends core_Master
         $tplArr = array();
         $tplArr[] = array('name' => 'Протокол за отговорно пазене', 'content' => 'store/tpl/SingleLayoutConsignmentProtocol.shtml',
             'narrowContent' => 'store/tpl/SingleLayoutConsignmentProtocolNarrow.shtml', 'lang' => 'bg');
-			
+        $tplArr[] = array('name' => 'Consignment protocol', 'content' => 'store/tpl/SingleLayoutConsignmentProtocolEn.shtml',
+            'narrowContent' => 'store/tpl/SingleLayoutConsignmentProtocolEnNarrow.shtml', 'lang' => 'en');
+
         $res = doc_TplManager::addOnce($this, $tplArr);
         
         return $res;

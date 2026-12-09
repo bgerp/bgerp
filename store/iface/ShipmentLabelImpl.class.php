@@ -8,7 +8,7 @@
  * @package   store
  *
  * @author    Ivelin Dimov <ivelin_pdimov@abv.com>
- * @copyright 2006 - 2023 Experta OOD
+ * @copyright 2006 - 2026 Experta EOOD
  * @license   GPL 3
  *
  * @since     v 0.1
@@ -69,6 +69,9 @@ class store_iface_ShipmentLabelImpl extends label_ProtoSequencerImpl
             $placeholders['DESTINATION'] = (object) array('type' => 'text');
             $placeholders['SPEDITOR'] = (object) array('type' => 'text');
             $placeholders['DATE'] = (object) array('type' => 'text');
+            foreach (array('TO_COUNTRY', 'TO_PLACE', 'TO_ADDRESS', 'TO_COMPANY', 'TO_PERSON', 'TO_TEL', 'TO_EMAIL') as $placeholder) {
+                $placeholders[$placeholder] = (object) array('type' => 'text');
+            }
         }
 
         if (isset($objId)) {
@@ -270,9 +273,11 @@ class store_iface_ShipmentLabelImpl extends label_ProtoSequencerImpl
             $destination = trim("{$logisticData['toPCode']} {$logisticData['toPlace']}, {$countryName}");
             $date = dt::mysql2verbal(dt::today(), 'd/m/y');
 
+            $receiver = $this->getReceiverData($rec, $logisticData);
+
             $arr = array();
             for ($i = 1; $i <= $cnt; $i++) {
-                $res = array('NOMER' => $rec->id, 'DESTINATION' => $destination, 'DATE' => $date);
+                $res = array('NOMER' => $rec->id, 'DESTINATION' => $destination, 'DATE' => $date) + $receiver;
                 if (isset($rec->lineId)) {
                     $res['SPEDITOR'] = trans_Lines::getTitleById($rec->lineId);
                 }
@@ -284,5 +289,57 @@ class store_iface_ShipmentLabelImpl extends label_ProtoSequencerImpl
         $resArr[$key] = $arr;
         
         return $resArr[$key];
+    }
+
+
+    /**
+     * Пълният адрес на получателя - от адреса за доставка, а при лице празните полета се допълват от визитката
+     *
+     * @param stdClass $rec          - ЕН
+     * @param array    $logisticData - логистичните данни на ЕН
+     * @return array
+     */
+    private function getReceiverData($rec, $logisticData)
+    {
+        $data = array('country' => $logisticData['toCountry'] ?? null,
+                      'pCode' => $logisticData['toPCode'] ?? null,
+                      'place' => $logisticData['toPlace'] ?? null,
+                      'address' => $logisticData['toAddress'] ?? null,
+                      'company' => $logisticData['toCompany'] ?? null,
+                      'person' => $logisticData['toPerson'] ?? null,
+                      'tel' => $logisticData['toPersonPhones'] ?? null,
+                      'email' => null);
+
+        // Имейл има само локацията
+        if (!empty($logisticData['toLocationId'])) {
+            $data['email'] = crm_Locations::fetchField($logisticData['toLocationId'], 'email');
+        }
+
+        // Лицето обикновено е без локация - адресът и контактите му са във визитката
+        if (doc_Folders::fetchCoverClassName($rec->folderId) == 'crm_Persons') {
+            $data['company'] = null;
+            $cData = doc_Folders::getContragentData($rec->folderId);
+            $fromCard = array('country' => isset($cData->countryId) ? drdata_Countries::fetchField($cData->countryId, 'commonName') : null,
+                              'pCode' => $cData->pCode ?? null,
+                              'place' => $cData->place ?? null,
+                              'address' => !empty($cData->address) ? $cData->address : ($cData->pAddress ?? null),
+                              'person' => $cData->person ?? null,
+                              'tel' => !empty($cData->tel) ? $cData->tel : (!empty($cData->pMobile) ? $cData->pMobile : ($cData->pTel ?? null)),
+                              'email' => !empty($cData->email) ? $cData->email : ($cData->pEmail ?? null));
+            foreach ($fromCard as $fld => $value) {
+                if (empty($data[$fld])) {
+                    $data[$fld] = $value;
+                }
+            }
+        }
+
+        // Етикетът е на английски - текстовете се транслитерират, както в DESTINATION
+        return array('TO_COUNTRY' => (string) $data['country'],
+                     'TO_PLACE' => transliterate(trim("{$data['pCode']} {$data['place']}")),
+                     'TO_ADDRESS' => transliterate((string) $data['address']),
+                     'TO_COMPANY' => transliterate((string) $data['company']),
+                     'TO_PERSON' => transliterate((string) $data['person']),
+                     'TO_TEL' => (string) $data['tel'],
+                     'TO_EMAIL' => (string) $data['email']);
     }
 }

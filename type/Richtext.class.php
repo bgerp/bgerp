@@ -335,6 +335,38 @@ class type_Richtext extends type_Blob
         
         // Даваме възможност други да правят обработки на текста
         $this->invoke('AfterCatchRichElements', array(&$html));
+
+        $blocks = array();
+        $this->invoke('CatchRichtextBlocks', array(&$html, &$blocks));
+        $html = new ET($this->formatRichtextFragment($html, $wrapBefore, $wrapAfter));
+
+        // Разгъваме блоковете, преди да заместим изображенията и връзките в тях.
+        $html->placeArray($blocks);
+        foreach ($this->_htmlBoard as $place => $text) {
+            $this->_htmlBoard[$place] = new ET($text);
+        }
+
+        if (countR($this->_htmlBoard)) {
+            $html->placeArray($this->_htmlBoard);
+            $html->placeArray($this->_htmlBoard);
+        }
+
+        $cHtml = $html->getContent();
+        $this->invoke('AfterToHtml', array(&$cHtml));
+        $html->setContent($this->removeEmptyLineAfterBlock($cHtml));
+
+        Debug::stopTimer('RichtextToHtml');
+
+        return $html;
+    }
+
+
+    /**
+     * Форматира вече екраниран фрагмент, чиито richtext елементи са прихванати.
+     * Маркерите се заместват при сглобяването на целия текст.
+     */
+    public function formatRichtextFragment($html, $wrapBefore = '<div class="richtext">', $wrapAfter = '</div>')
+    {
         
         // Вземаме шаблона за намиране на текста, който ще се болдва
         $patternBold = static::getRichTextPatternForBold();
@@ -428,48 +460,9 @@ class type_Richtext extends type_Blob
             
             // Незатворен или разместен BB таг не трябва да засяга HTML-а след текста
             $html = ht::balanceTags($html);
+
+            return $wrapBefore . $html . $wrapAfter;
         }
-        
-        if (!Mode::is('text', 'plain')) {
-            $html = new ET("{$wrapBefore}{$html}{$wrapAfter}");
-        } else {
-            $html = new ET($html);
-        }
-        
-        // Подготовка и заместване на плейсхолдерите
-        foreach ($this->_htmlBoard as $place => $text) {
-            $this->_htmlBoard[$place] = new ET($text);
-        }
-        
-        if (countR($this->_htmlBoard)) {
-            $html->placeArray($this->_htmlBoard);
-            $html->placeArray($this->_htmlBoard);
-        }
-        
-        // Ако инстанция на core_ET
-        if ($html instanceof core_ET) {
-            
-            // Вземаме съдържанието
-            $cHtml = $html->getContent();
-        } else {
-            $cHtml = $html;
-        }
-        
-        // Хифенира текста
-        $this->invoke('AfterToHtml', array(&$cHtml));
-        
-        $cHtml = $this->removeEmptyLineAfterBlock($cHtml);
-        
-        // Ако е инстанция на core_ET
-        if ($html instanceof core_ET) {
-            
-            // Променяме съдържанието
-            $html->setContent($cHtml);
-        } else {
-            $html = $cHtml;
-        }
-        
-        Debug::stopTimer('RichtextToHtml');
         
         return $html;
     }

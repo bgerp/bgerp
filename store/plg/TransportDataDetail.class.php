@@ -92,7 +92,7 @@ class store_plg_TransportDataDetail extends core_Plugin
         if($canStore != 'yes') return;
 
         // Показване на транспортното тегло/обем/лог.ед ако няма, сизчисляват динамично
-        $masterState = $mvc->Master->fetchField($rec->{$mvc->masterKey}, 'state');
+        $masterState = $mvc->getMasterMvc($rec)->fetchField($rec->{$mvc->masterKey}, 'state');
         $row->weight = deals_Helper::getWeightRow($rec->{$mvc->productFld}, $rec->{$mvc->packagingFld}, $rec->{$mvc->quantityFld}, $masterState, $rec->{$mvc->weightField});
         $row->volume = deals_Helper::getVolumeRow($rec->{$mvc->productFld}, $rec->{$mvc->packagingFld}, $rec->{$mvc->quantityFld}, $masterState, $rec->{$mvc->volumeField});
         $row->netWeight = deals_Helper::getNetWeightRow($rec->{$mvc->productFld}, $rec->{$mvc->packagingFld}, $rec->{$mvc->quantityFld}, $masterState, $rec->{$mvc->netWeightField});
@@ -133,17 +133,36 @@ class store_plg_TransportDataDetail extends core_Plugin
     public static function on_AfterGetTransportInfo($mvc, &$res, $masterId, $force = false)
     {
         $masterRec = $mvc->Master->fetchRec($masterId);
-        $masterId = $masterRec->id;
-        $cWeight = $cVolume = $cNetWeight = $cTareWeight = 0;
         $query = $mvc->getQuery();
-        $query->where("#{$mvc->masterKey} = {$masterId}");
-        $calcLive = $force || in_array($masterRec->state, array('draft', 'pending'));
+        $query->where("#{$mvc->masterKey} = {$masterRec->id}");
+
+        $res = self::calcTransportInfo($mvc, $query, $masterRec->state, $force);
+    }
+
+
+    /**
+     * Сумира теглото и обема на редовете от заявката
+     *
+     * @param core_Mvc   $mvc         - детайл с този плъгин
+     * @param core_Query $query       - заявка за редовете
+     * @param string     $masterState - състояние на документа
+     * @param bool       $force       - дали изчислените стойности да се запишат в празните полета
+     *
+     * @return stdClass - weight, volume, transUnits, netWeight, tareWeight, storableCount (брой складируеми редове)
+     */
+    public static function calcTransportInfo($mvc, $query, $masterState, $force = false)
+    {
+        // Празните стойности се смятат на момента до активирането, след това се ползват записаните
+        $calcLive = $force || in_array($masterState, array('draft', 'pending'));
+        $cWeight = $cVolume = $cNetWeight = $cTareWeight = 0;
+        $storableCount = 0;
 
         // За всеки запис
         $units = array();
         while ($rec = $query->fetch()) {
             $canStore = cat_Products::fetchField($rec->{$mvc->productFld}, 'canStore');
             if($canStore != 'yes') continue;
+            $storableCount++;
             $saveFields = array();
             $clone = clone $rec;
 
@@ -263,7 +282,7 @@ class store_plg_TransportDataDetail extends core_Plugin
         $tareWeight = (isset($cTareWeight) && !empty($cWeight) && isset($cNetWeight)) ? $cTareWeight : null;
         $volume = (!empty($cVolume)) ? $cVolume : null;
 
-        $res = (object) array('weight' => $weight, 'volume' => $volume, 'transUnits' => $units, 'netWeight' => $netWeight, 'tareWeight' => $tareWeight);
+        return (object) array('weight' => $weight, 'volume' => $volume, 'transUnits' => $units, 'netWeight' => $netWeight, 'tareWeight' => $tareWeight, 'storableCount' => $storableCount);
     }
     
     
@@ -364,6 +383,9 @@ class store_plg_TransportDataDetail extends core_Plugin
      */
     protected static function on_BeforeRenderListTable($mvc, &$tpl, $data)
     {
+        // Ръчните общи стойности на мастъра не се отнасят за таблица със собствено сумиране
+        if (!empty($data->separateTransportTotals)) return;
+
         $masterRec = $data->masterData->rec;
 
         if (!empty($masterRec->netWeightInput) && $masterRec->netWeightInput != $masterRec->calcedNetWeight) {

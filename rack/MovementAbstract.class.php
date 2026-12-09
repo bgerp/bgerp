@@ -287,7 +287,14 @@ abstract class rack_MovementAbstract extends core_Manager
         if (isset($rec->zones)) {
             $zoneArr = type_Table::toArray($rec->zones);
             if (countR($zoneArr)) {
+                $Double = core_Type::getByName('double');
                 foreach ($zoneArr as &$obj) {
+                    // Таблицата пази количеството както е въведено ("1,5"), а валидацията го приема
+                    $quantity = $obj->quantity ?? null;
+                    if (!is_numeric($quantity)) {
+                        $quantity = $Double->fromVerbal($quantity);
+                        $obj->quantity = is_numeric($quantity) ? $quantity : null;
+                    }
                     $quantityInZones += $obj->quantity ?? 0;
                 }
             }

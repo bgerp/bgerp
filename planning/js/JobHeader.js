@@ -6,8 +6,13 @@
  * @copyright 2026 Experta EOOD
  * @license GPL 3
  */
-function render_alignJobHeaderFields() {
-    $('.jobHeaderColumns:visible').each(function () {
+function render_alignJobHeaderFields(jobTable) {
+    var scope = jobTable instanceof HTMLTableElement ? jobTable : document;
+    if (scope !== document && !scope.parentElement.style.maxWidth && scope.closest('.doc_Containers')
+        && typeof setThreadElemWidth === 'function') {
+        setThreadElemWidth();
+    }
+    $('.jobHeaderColumns:visible', scope).each(function () {
         var header = $(this);
         var columns = header.children('div');
         var isDeal = header.hasClass('jobDealColumns');
@@ -66,7 +71,7 @@ function render_alignJobHeaderFields() {
             header[0].style.setProperty('--jobHeaderDividerOffset', dividerOffset + 'px');
         }
     });
-    alignJobWasteSummary();
+    if (scope === document) alignJobWasteSummary();
 }
 
 function alignJobWasteSummary() {

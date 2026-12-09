@@ -55,7 +55,7 @@
     </div>
 </div>
 <div class='scrolling-holder'>
-    <table class='jobTable' style='width: 100%'>
+    <table class='jobTable jobStandardLayout' style='width: 100%'>
         <tr>
             <td colspan = "2" class="cell custom-header-bg">
                 <b>[#title#]</b>

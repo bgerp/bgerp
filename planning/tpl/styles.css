@@ -16,6 +16,9 @@
 .document .jobTable .quiet {
   padding-right: 5px; }
 
+.jobTable .productImage a.fancybox img[width][height] {
+  width: revert-layer; }
+
 .document .jobHeaderColumns {
   display: flex;
   flex-wrap: wrap;

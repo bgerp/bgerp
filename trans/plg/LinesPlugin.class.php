@@ -515,111 +515,17 @@ class trans_plg_LinesPlugin extends core_Plugin
         if(cls::haveInterface('store_iface_DocumentIntf', $mvc)){
 
             $transInfo = $mvc->getTotalTransportInfo($rec->id);
-            $warningWeight = $warningVolume = false;
 
-            // Вербално показване на общото бруто тегло
-            setIfNot($rec->{$mvc->totalWeightFieldName}, $transInfo->weight);
-            $rec->calcedWeight = $rec->{$mvc->totalWeightFieldName};
-            $rec->{$mvc->totalWeightFieldName} = ($rec->weightInput) ? $rec->weightInput : $rec->{$mvc->totalWeightFieldName};
-            $hintWeight = ($rec->weightInput) ? 'Транспортното тегло е въведено от потребител' : 'Транспортното тегло е сумарно от редовете';
-            $hintNetWeight = ($rec->netWeightInput) ? 'Нето теглото е въведено от потребител' : 'Нето теглото е сумарно от редовете';
-            $hintTareWeight = ($rec->tareWeightInput) ? 'Теглото на тарата е въведено от потребител' : 'Теглото на тарата е сумарно от редовете';
+            // Вербално показване на общите тегла и обем: ръчно въведеното е с предимство пред сумата от редовете
+            $measures = array('weight' => 'totalWeightFieldName', 'netWeight' => 'totalNetWeightFieldName', 'tareWeight' => 'totalTareWeightFieldName', 'volume' => 'totalVolumeFieldName');
+            foreach ($measures as $measure => $fldProp) {
+                $fld = $mvc->{$fldProp};
+                $calcedFld = 'calced' . ucfirst($measure);
+                $inputValue = $rec->{"{$measure}Input"} ?? null;
 
-            $weightIsLive = !$rec->weightInput;
-            $netWeightIsLive = !$rec->netWeightInput;
-            $volumeIsLive = !$rec->volumeInput;
-            $tareWeightIsLive = !$rec->tareWeightInput;
-
-            if($rec->calcedWeight && isset($rec->{$mvc->totalWeightFieldName})){
-                $percentChange = abs(round((1 - $rec->{$mvc->totalWeightFieldName} / $rec->calcedWeight) * 100, 3));
-                if($percentChange >= 25){
-                    $warningWeight = true;
-                }
-            }
-
-            if (!isset($rec->{$mvc->totalWeightFieldName})) {
-                $row->{$mvc->totalWeightFieldName} = "<span class='quiet nowrap'>N/A</span>";
-            } else {
-                $row->{$mvc->totalWeightFieldName} = $mvc->getFieldType($mvc->totalWeightFieldName)->toVerbal($rec->{$mvc->totalWeightFieldName});
-                if($weightIsLive && !Mode::isReadOnly()){
-                    $row->{$mvc->totalWeightFieldName} = "<span class='blueText'>{$row->{$mvc->totalWeightFieldName}}</span>";
-                }
-                if(isset($rec->calcedWeight) && $rec->weightInput){
-                    $hintWeight .= "|*. |Сумарно от редовете|*: " . $mvc->getFieldType($mvc->totalWeightFieldName)->toVerbal($rec->calcedWeight);
-                }
-
-                $row->{$mvc->totalWeightFieldName} = ht::createHint($row->{$mvc->totalWeightFieldName}, $hintWeight, 'noicon', false);
-                if($warningWeight){
-                    $liveValueVerbal = $mvc->getFieldType($mvc->totalWeightFieldName)->toVerbal($rec->calcedWeight);
-                    $row->{$mvc->totalWeightFieldName} = ht::createHint($row->{$mvc->totalWeightFieldName}, "Има разлика от над|* 25|% с изчисленото|* {$liveValueVerbal}", 'warning', false);
-                }
-            }
-
-            // Вербално показване на общото нето тегло
-            $rec->{$mvc->totalNetWeightFieldName} = $rec->{$mvc->totalNetWeightFieldName} ?? $transInfo->netWeight;
-            $rec->calcedNetWeight = $rec->{$mvc->totalNetWeightFieldName};
-            $rec->{$mvc->totalNetWeightFieldName} = ($rec->netWeightInput) ? $rec->netWeightInput : $rec->{$mvc->totalNetWeightFieldName};
-
-            if (!isset($rec->{$mvc->totalNetWeightFieldName})) {
-                $row->{$mvc->totalNetWeightFieldName} = "<span class='quiet nowrap'>N/A</span>";
-            } else {
-                $row->{$mvc->totalNetWeightFieldName} = $mvc->getFieldType($mvc->totalNetWeightFieldName)->toVerbal($rec->{$mvc->totalNetWeightFieldName});
-                if($netWeightIsLive && !Mode::isReadOnly()){
-                    $row->{$mvc->totalNetWeightFieldName} = "<span class='blueText'>{$row->{$mvc->totalNetWeightFieldName}}</span>";
-                }
-                if(isset($rec->calcedNetWeight) && $rec->netWeightInput){
-                    $hintNetWeight .= "|*. |Сумарно от редовете|*: " . $mvc->getFieldType($mvc->totalNetWeightFieldName)->toVerbal($rec->calcedNetWeight);
-                }
-
-                $row->{$mvc->totalNetWeightFieldName} = ht::createHint($row->{$mvc->totalNetWeightFieldName}, $hintNetWeight, 'noicon', false);
-            }
-
-            // Вербално показване на общото нето тегло
-            $rec->{$mvc->totalTareWeightFieldName} = $rec->{$mvc->totalTareWeightFieldName} ?? $transInfo->tareWeight;
-            $rec->calcedTareWeight = $rec->{$mvc->totalTareWeightFieldName};
-            $rec->{$mvc->totalTareWeightFieldName} = ($rec->tareWeightInput) ? $rec->tareWeightInput : $rec->{$mvc->totalTareWeightFieldName};
-
-            if (!isset($rec->{$mvc->totalTareWeightFieldName})) {
-                $row->{$mvc->totalTareWeightFieldName} = "<span class='quiet nowrap'>N/A</span>";
-            } else {
-                $row->{$mvc->totalTareWeightFieldName} = $mvc->getFieldType($mvc->totalTareWeightFieldName)->toVerbal($rec->{$mvc->totalTareWeightFieldName});
-                if($tareWeightIsLive && !Mode::isReadOnly()){
-                    $row->{$mvc->totalTareWeightFieldName} = "<span class='blueText'>{$row->{$mvc->totalTareWeightFieldName}}</span>";
-                }
-                if(isset($rec->calcedTareWeight)&& $rec->tareWeightInput){
-                    $hintTareWeight .= "|*. |Сумарно от редовете|*: " . $mvc->getFieldType($mvc->totalTareWeightFieldName)->toVerbal($rec->calcedTareWeight);
-                }
-
-                $row->{$mvc->totalTareWeightFieldName} = ht::createHint($row->{$mvc->totalTareWeightFieldName}, $hintTareWeight, 'noicon', false);
-            }
-
-            // Вербално показване на общия обем
-            $rec->{$mvc->totalVolumeFieldName} = $rec->{$mvc->totalVolumeFieldName} ?? $transInfo->volume;
-            $rec->calcedVolume = $rec->{$mvc->totalVolumeFieldName};
-
-            $rec->{$mvc->totalVolumeFieldName} = ($rec->volumeInput) ? $rec->volumeInput : $rec->{$mvc->totalVolumeFieldName};
-            if($rec->calcedVolume && isset($rec->{$mvc->totalVolumeFieldName})){
-                $percentChange = abs(round((1 - $rec->{$mvc->totalVolumeFieldName} / $rec->calcedVolume) * 100, 3));
-
-                if($percentChange >= 25){
-                    $warningVolume = true;
-                }
-            }
-
-            $hintVolume = ($rec->volumeInput) ? 'Транспортният обем е въведен от потребител' : 'Транспортният обем е сумарен от редовете';
-            if (!isset($rec->{$mvc->totalVolumeFieldName})) {
-                $row->{$mvc->totalVolumeFieldName} = "<span class='quiet nowrap'>N/A</span>";
-            } else {
-                $row->{$mvc->totalVolumeFieldName} = $mvc->getFieldType($mvc->totalVolumeFieldName)->toVerbal($rec->{$mvc->totalVolumeFieldName});
-                if($volumeIsLive && !Mode::isReadOnly()){
-                    $row->{$mvc->totalVolumeFieldName} = "<span class='blueText'>{$row->{$mvc->totalVolumeFieldName}}</span>";
-                }
-                $row->{$mvc->totalVolumeFieldName} = ht::createHint($row->{$mvc->totalVolumeFieldName}, $hintVolume, 'noicon', false);
-
-                if($warningVolume){
-                    $liveVolumeVerbal = $mvc->getFieldType($mvc->totalVolumeFieldName)->toVerbal($rec->calcedVolume);
-                    $row->{$mvc->totalVolumeFieldName} = ht::createHint($row->{$mvc->totalVolumeFieldName}, "Има разлика от над|* 25|% с изчисленото|* {$liveVolumeVerbal}", 'warning', false);
-                }
+                $rec->{$calcedFld} = $rec->{$fld} ?? $transInfo->{$measure};
+                $rec->{$fld} = ($inputValue) ? $inputValue : $rec->{$calcedFld};
+                $row->{$fld} = self::getTotalMeasureVerbal($measure, $mvc->getFieldType($fld), $rec->{$fld}, $rec->{$calcedFld}, !empty($inputValue));
             }
 
             if (isset($fields['-single'])) {
@@ -635,11 +541,7 @@ class trans_plg_LinesPlugin extends core_Plugin
                 }
 
                 if(countR($units)){
-                    $row->logisticInfo = trans_Helper::displayTransUnits($units);
-                    $row->logisticInfo = ht::createHint($row->logisticInfo, $hint, $hintType, false);
-                    if(empty($rec->transUnitsInput) && empty($rec->transUnits) && !Mode::isReadOnly()){
-                        $row->logisticInfo = "<span class='blueText'>{$row->logisticInfo}</span>";
-                    }
+                    $row->logisticInfo = self::getTransUnitsVerbal($units, $hint, $hintType, empty($rec->transUnitsInput) && empty($rec->transUnits));
                 }
             }
 
@@ -710,6 +612,69 @@ class trans_plg_LinesPlugin extends core_Plugin
         }
 
         core_Lg::pop();
+    }
+
+
+    /**
+     * Вербално показване на общо тегло/обем
+     *
+     * @param string     $measure     - weight, netWeight, tareWeight или volume
+     * @param core_Type  $Type        - тип на стойността
+     * @param float|null $value       - показваната стойност
+     * @param float|null $calcedValue - сумата от редовете
+     * @param bool       $isInput     - дали стойността е ръчно въведена
+     *
+     * @return string|core_ET
+     */
+    public static function getTotalMeasureVerbal($measure, $Type, $value, $calcedValue = null, $isInput = false)
+    {
+        if (!isset($value)) return "<span class='quiet nowrap'>N/A</span>";
+
+        $hints = array('weight' => array('Транспортното тегло е въведено от потребител', 'Транспортното тегло е сумарно от редовете'),
+                       'netWeight' => array('Нето теглото е въведено от потребител', 'Нето теглото е сумарно от редовете'),
+                       'tareWeight' => array('Теглото на тарата е въведено от потребител', 'Теглото на тарата е сумарно от редовете'),
+                       'volume' => array('Транспортният обем е въведен от потребител', 'Транспортният обем е сумарен от редовете'));
+        $hint = $hints[$measure][$isInput ? 0 : 1];
+        if ($isInput && isset($calcedValue) && $measure != 'volume') {
+            $hint .= '|*. |Сумарно от редовете|*: ' . $Type->toVerbal($calcedValue);
+        }
+
+        $verbal = $Type->toVerbal($value);
+        if (!$isInput && !Mode::isReadOnly()) {
+            $verbal = "<span class='blueText'>{$verbal}</span>";
+        }
+        $verbal = ht::createHint($verbal, $hint, 'noicon', false);
+
+        // За бруто и обем - предупреждение при голяма разлика със сумата от редовете
+        if (in_array($measure, array('weight', 'volume')) && $calcedValue) {
+            $percentChange = abs(round((1 - $value / $calcedValue) * 100, 3));
+            if ($percentChange >= 25) {
+                $verbal = ht::createHint($verbal, 'Има разлика от над|* 25|% с изчисленото|* ' . $Type->toVerbal($calcedValue), 'warning', false);
+            }
+        }
+
+        return $verbal;
+    }
+
+
+    /**
+     * Вербално показване на общите логистични единици
+     *
+     * @param array  $units    - ид на единица => к-во
+     * @param string $hint     - подсказка
+     * @param string $hintType - вид на подсказката
+     * @param bool   $isLive   - дали са сметнати на момента
+     *
+     * @return string|core_ET
+     */
+    public static function getTransUnitsVerbal($units, $hint, $hintType = 'noicon', $isLive = false)
+    {
+        $res = ht::createHint(trans_Helper::displayTransUnits($units), $hint, $hintType, false);
+        if ($isLive && !Mode::isReadOnly()) {
+            $res = "<span class='blueText'>{$res}</span>";
+        }
+
+        return $res;
     }
 
 

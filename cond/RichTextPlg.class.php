@@ -72,44 +72,23 @@ class cond_RichTextPlg extends core_Plugin
         }
     }
 
-    /**
-     * Обработваме елементите линковете, които сочат към докъментната система
-     */
-    public function on_AfterCatchRichElements($mvc, &$html)
-    {
-        $this->mvc = $mvc;
-
-        $html = preg_replace_callback("/\[passage(=([0-9]{1,32})|)\](.*?)\[\/passage\]([\r\n]{0,2})/is", array($this, '_catchPassage'), $html);
-    }
-
 
     /**
-     * Заменя елемента [passage=???] .... [/passage]
+     * Поставя форматираното съдържание на всеки пасаж в неговия изглед.
      */
-    public function _catchPassage($match)
+    public static function on_CatchRichtextBlocks($mvc, &$html, &$blocks)
     {
-        $recId = $match[2];
-        $pText = $match[3];
+        $pattern = '/\[passage=([0-9]{1,32})\](.*?)\[\/passage\][\r\n]{0,2}/is';
+        $html = preg_replace_callback($pattern, function ($match) use ($mvc, &$blocks) {
+            if (!$match[1]) {
+                return $match[0];
+            }
 
-        if (!$recId || !is_numeric($recId)) {
+            $place = $mvc->getPlace();
+            $body = $match[2] === '' ? '' : $mvc->formatRichtextFragment($match[2]);
+            $blocks[$place] = new ET(cond_Texts::replaceView($body, $match[1]));
 
-            return $match[0];
-        }
-
-        $place = $this->mvc->getPlace();
-
-        // 1. Запазваме текущото състояние на масива
-        $backupBoard = (array) $this->mvc->_htmlBoard;
-
-        // 2. Викаме toVerbal, което потенциално зачиства масива вътрешно
-        $pText = $this->mvc->toVerbal($pText);
-
-        // 3. Възстановяваме предишните записи и добавяме новите, ако има такива
-        $this->mvc->_htmlBoard = $backupBoard + (array) $this->mvc->_htmlBoard;
-
-        // 4. Добавяме конкретния нов елемент
-        $this->mvc->_htmlBoard[$place] = cond_Texts::replaceView($pText, $recId);
-
-        return "[#{$place}#]";
+            return core_ET::toPlace($place);
+        }, $html);
     }
 }
