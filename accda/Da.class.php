@@ -208,6 +208,7 @@ class accda_Da extends core_Master
 
         $form->setDefault('valior', dt::today());
         $form->setDefault('syncWithAsset', 'no');
+        $form->setField('location', 'class=w50');
 
         if (isset($rec->id) && ($data->action ?? null) != 'clone') {
             $form->setReadOnly('productId');
