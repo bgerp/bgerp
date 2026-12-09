@@ -1070,44 +1070,36 @@ div.acc-detail {
     padding: 0 !important; }
 
 @media screen {
-    td[data-cell-hint] {
-        position: relative;
-    }
+  td[data-cell-hint] {
+    position: relative; }
 
-    td[data-cell-hint]::after {
-        content: '';
-        position: absolute;
-        top: 0;
-        right: 0;
-        border-top: 6px solid #080;
-        border-left: 6px solid transparent;
-        pointer-events: none;
-    }
-}
-
-td[data-cell-hint="rows"] .additionalInfo-holder.hoverHint {
-    position: static;
-}
-
-td[data-cell-hint="rows"] .textHint {
-    border-bottom: 0;
-}
-
-td[data-cell-hint="rows"] .textHint::before {
+  td[data-cell-hint]::after {
     content: '';
     position: absolute;
-    inset: 0;
-}
+    top: 0;
+    right: 0;
+    border-top: 6px solid #008800;
+    border-left: 6px solid rgba(0, 0, 0, 0);
+    pointer-events: none; } }
+
+td[data-cell-hint="rows"] .additionalInfo-holder.hoverHint {
+  position: static; }
+
+td[data-cell-hint="rows"] .textHint {
+  border-bottom: 0; }
+
+td[data-cell-hint="rows"] .textHint::before {
+  content: '';
+  position: absolute;
+  inset: 0; }
 
 .cellHintValue {
-    position: relative;
-}
+  position: relative; }
 
 .cellHintRows {
-    display: grid;
-    grid-template-columns: max-content max-content;
-    column-gap: .6em;
-}
+  display: grid;
+  grid-template-columns: max-content max-content;
+  column-gap: 0.6em; }
 
 .additionalInfo-holder {
   display: inline-block;

@@ -3013,6 +3013,25 @@ pre.rich-text {
   margin-right: -10px;
   padding-bottom: 5px; }
 
+pre.rich-text.json-view {
+  background: #f7f9fc;
+  color: #29374a;
+  line-height: 1.45;
+  overflow-wrap: anywhere; }
+
+.json-view .json-key {
+  color: #184a82;
+  font-weight: bold; }
+
+.json-view .json-string {
+  color: #24633a; }
+
+.json-view .json-number {
+  color: #91440e; }
+
+.json-view .json-literal {
+  color: #703b88; }
+
 .richtext-code-copy {
   display: none; }
 
@@ -3913,4 +3932,14 @@ td.leftColImportant {
 .taskStatisticBlocks {
   width: min-content;
   min-width: 100%; }
+
+.cart-login-note {
+  margin: 0 0 10px;
+  padding: 8px 10px;
+  border: 1px solid #f0d9a8;
+  border-left: 4px solid #e39b1b;
+  border-radius: 4px;
+  background: #fdf6e7;
+  line-height: 1.4;
+  text-align: left; }
 

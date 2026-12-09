@@ -484,6 +484,54 @@ class eshop_Carts extends core_Master
     
     
     /**
+     * Дали артикулът може да се поръча само от влязъл потребител
+     *
+     * @param int $productId - ид на артикул
+     *
+     * @return bool
+     */
+    public static function requiresLogin($productId)
+    {
+        $paramId = cat_Params::force('requireLogin', 'Изисква регистрация', 'cond_type_YesOrNo', null, '', false, false, null, null, false, true);
+
+        return cat_Products::getParams($productId, $paramId) == 'yes';
+    }
+
+
+    /**
+     * Артикулите в количката, които анонимен посетител не може да поръча
+     *
+     * @param stdClass $rec    - запис на количката
+     * @param int|null $userId - потребител, по подразбиране текущият
+     *
+     * @return array - записи от детайла на количката
+     */
+    public static function getProductsRequiringLogin($rec, $userId = null)
+    {
+        if (!isset($userId)) {
+            $userId = core_Users::getCurrent('id', false);
+        }
+
+        $res = array();
+        if (!empty($userId) || empty($rec->productCount)) {
+
+            return $res;
+        }
+
+        $dQuery = eshop_CartDetails::getQuery();
+        $dQuery->where("#cartId = {$rec->id}");
+        $dQuery->show('eshopProductId,productId');
+        while ($dRec = $dQuery->fetch()) {
+            if (self::requiresLogin($dRec->productId)) {
+                $res[] = $dRec;
+            }
+        }
+
+        return $res;
+    }
+
+
+    /**
      * Последната активна поръчка
      *
      * @param int|NULL $domainId
@@ -793,6 +841,11 @@ class eshop_Carts extends core_Master
 
                 return new Redirect(array('eshop_Carts', 'view', 'id' => $rec->id), $error, 'error');
             }
+        }
+
+        if (countR(self::getProductsRequiringLogin($rec))) {
+
+            return new Redirect(array('eshop_Carts', 'view', 'id' => $rec->id), 'Влезте в профила си, за да завършите поръчката|*!', 'error');
         }
 
         $description = Request::get('description', 'varchar');
@@ -1925,6 +1978,17 @@ class eshop_Carts extends core_Master
             $tpl->append(tr("Приемат се поръчки за минимално|* <b style='color:#0c0987;font-size:1.1em'>{$minOrderAmount}</b>"), 'CART_TOOLBAR_RIGHT_FOOTER');
         }
 
+        // Артикули, изискващи регистрация - вместо поръчка и плащане се предлага вход
+        if (countR(self::getProductsRequiringLogin($rec))) {
+            $tpl->append("<div class='cart-login-note'>" . tr('Някои артикули се продават само на регистрирани клиенти. Влезте в профила си, за да продължите с поръчката.') . '</div>', 'CART_TOOLBAR_RIGHT');
+
+            $loginUrl = array('core_Users', 'login', 'ret_url' => toUrl(array('eshop_Carts', 'view', $rec->id), 'local'));
+            $btn = ht::createBtn(tr('Вход в профила') . ' »', $loginUrl, null, null, 'title=Вход в профила,class=order-btn eshop-btn,rel=nofollow');
+            $tpl->append($btn, 'CART_TOOLBAR_RIGHT');
+
+            return;
+        }
+
         if (empty($rec->personNames)) {
             if(countR($checkoutUrl)){
                 $btn = ht::createBtn(tr('Направете поръчка') . ' »', $checkoutUrl, null, null, 'title=Поръчване на артикулите,class=order-btn eshop-btn,rel=nofollow');
@@ -2164,6 +2228,13 @@ class eshop_Carts extends core_Master
                         $requiredRoles = 'no_one';
                     }
                 }
+            }
+        }
+
+        // Анонимен посетител не може да поръча артикули, изискващи регистрация
+        if (in_array($action, array('finalize', 'checkout')) && isset($rec) && $requiredRoles != 'no_one') {
+            if (countR(self::getProductsRequiringLogin($rec, $userId))) {
+                $requiredRoles = 'no_one';
             }
         }
 
