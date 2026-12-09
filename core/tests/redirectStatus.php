@@ -48,4 +48,13 @@ catch (RuntimeException $e) { statusCheck(Mode::$stack === $stack && core_Users:
 core_Users::exitSudo();
 Mode::pop('outer');
 statusCheck(core_Users::getCurrent() === 7 && Mode::$stack === array(), 'The intact stack can be unwound normally');
+
+// Изтекла сесия: logout() по време на проверка на права, после редирект към входа
+$redirected = false;
+Mode::push('lightFetch', true);
+try {
+    try { Mode::destroy(); redirect('/login'); }
+    finally { Mode::pop('lightFetch'); }
+} catch (core_exception_Redirect $redirect) { $redirected = true; }
+statusCheck($redirected && Mode::$stack === array() && !Mode::get('lightFetch'), 'Logout keeps open pushes poppable while the redirect unwinds');
 echo "OK: {$checks} redirect status and Mode checks.\n";

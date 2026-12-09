@@ -241,110 +241,61 @@ class Archive_7z
     }
 
 
-    /**
-     * @return string
-     */
-    private function getCmdPrefix()
+    /** Run literal arguments, including passwords and Unicode member names, without a shell. */
+    private function run($action, $options, $member = null)
     {
-        $res = '';
+        $args = array_merge(array($this->cli, $action, '-sccUTF-8', '-spd'), $options);
+        if ($this->password !== null) $args[] = '-p' . $this->password;
+        $args[] = '--';
+        $args[] = $this->filename;
+        if ($member !== null) $args[] = $member;
 
-        if(substr(PHP_OS, 0, 3) != 'WIN') {
-            $res .= 'LANG=en_US.UTF-8 LC_ALL=en_US.UTF-8 ';
+        $errors = tmpfile();
+        if (!$errors) throw new Archive_7z_Exception('Cannot open temporary 7-Zip diagnostics.');
+        try {
+            $env = null;
+            if (PHP_OS_FAMILY !== 'Windows') $env = array_merge(getenv(), array('LANG' => 'en_US.UTF-8', 'LC_ALL' => 'en_US.UTF-8'));
+            $process = proc_open($args, array(array('pipe', 'r'), array('pipe', 'w'), $errors), $pipes, null, $env, array('bypass_shell' => true, 'binary_pipes' => true));
+            if (!is_resource($process)) throw new Archive_7z_Exception('Cannot start 7-Zip.');
+            fclose($pipes[0]);
+            $output = stream_get_contents($pipes[1]);
+            fclose($pipes[1]);
+            $code = proc_close($process);
+            if ($code !== 0 || $output === false) {
+                rewind($errors);
+                $reason = trim((string) fread($errors, 512));
+                if (strlen((string) $this->password)) $reason = str_replace($this->password, '[redacted]', $reason);
+                throw new Archive_7z_Exception("7-Zip exit {$code}: {$reason}", $code);
+            }
+
+            return $output;
+        } finally {
+            fclose($errors);
         }
-
-        $res .= '"' . escapeshellcmd($this->cli) . '"'; // fix for windows
- 
-        return $res;
     }
 
 
-    /**
-     * @return string
-     */
-    private function getCmdPostfix()
-    {
-        $cmd = '';
-        if ($this->password !== null) {
-            $cmd .= ' -p' . escapeshellarg($this->password);
-        }
-
-        return $cmd;
-    }
-
-
-    /**
-     * @throws Archive_7z_Exception
-     */
     public function extract()
     {
-        $cmd = $this->getCmdPrefix() . ' x ' . escapeshellarg($this->filename) . ' ' . escapeshellcmd(
-            $this->overwriteMode
-        ) . ' -o' . escapeshellarg($this->outputDirectory) . ' ' . $this->getCmdPostfix();
-
-        exec($cmd, $out, $rv);
-
-        if ($rv !== 0) {
-            throw new Archive_7z_Exception('Error! Exit code: ' . $rv, $rv);
-        }
+        $this->run('x', array($this->overwriteMode, '-o' . $this->outputDirectory));
     }
 
 
-    /**
-     * @param string $file
-     *
-     * @throws Archive_7z_Exception
-     */
     public function extractEntry($file)
     {
-        $cmd = $this->getCmdPrefix() . ' x ' . escapeshellarg($this->filename) . ' ' . escapeshellcmd(
-            $this->overwriteMode
-        ) . ' -o' . escapeshellarg($this->outputDirectory) . ' ' . $this->getCmdPostfix() . ' ' . escapeshellarg(
-            $file
-        );
-
-        exec($cmd, $out, $rv);
-        
-        if ($rv !== 0) {
-            throw new Archive_7z_Exception('Error! Exit code: ' . $rv, $rv);
-        }
+        $this->run('x', array($this->overwriteMode, '-o' . $this->outputDirectory), $file);
     }
 
 
-    /**
-     * @param string $file
-     *
-     * @throws Archive_7z_Exception
-     * @return string
-     */
     public function getContent($file)
     {
-        $cmd = $this->getCmdPrefix() . ' x ' . escapeshellarg($this->filename) . ' -so ' . escapeshellarg($file) . ' '
-            . $this->getCmdPostfix();
-
-        $out = shell_exec($cmd);
-
-        if ($out === null) {
-            throw new Archive_7z_Exception('Error!');
-        }
-
-        return $out;
+        return $this->run('x', array('-so'), $file);
     }
 
 
-    /**
-     * @throws Archive_7z_Exception
-     * @return Archive_7z_Entry[]
-     */
     public function getEntries()
     {
-        $cmd = $this->getCmdPrefix() . ' l ' . escapeshellarg($this->filename) . ' -slt ' . $this->getCmdPostfix();
- 
-        exec($cmd, $out, $rv);
-
-        if ($rv !== 0) {
-            throw new Archive_7z_Exception('Error! Exit code: ' . $rv, $rv);
-        }
-
+        $out = preg_split('/\r?\n/', $this->run('l', array('-slt')));
         $list = array();
         foreach ($this->parseEntries($out) as $v) {
             $entry = new Archive_7z_Entry($this, $v);

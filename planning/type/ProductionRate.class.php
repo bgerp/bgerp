@@ -47,14 +47,26 @@ class planning_type_ProductionRate extends type_Varchar
 
 
     /**
-     * Получава дата от трите входни стойности
+     * Преобразува въведената норма и мярка към стойността за запис.
      */
     public function fromVerbal($value)
     {
-        if(empty($value)) return;
-
+        $this->error = '';
         $valueArr = $value;
-        if(!is_array($value)){
+        if (is_array($value)) {
+            if (!is_string($value['cR'] ?? null) || trim($value['cR']) === '') {
+                $this->error = 'Посочете мерна единица за производствената норма';
+
+                return false;
+            }
+            if (!is_scalar($value['cL'] ?? null)) {
+                $this->error = 'Невалидно число';
+
+                return false;
+            }
+        } else {
+            if (empty($value)) return;
+
             $valueArr = array('cL' => $value, 'cR' => static::$defaultOption);
         }
 
@@ -125,9 +137,10 @@ class planning_type_ProductionRate extends type_Varchar
     /**
      * Какви са позволените мерки
      *
+     * @param string|array|null $value - стойност, чиято мярка се добавя към разрешените
      * @return array $options
      */
-    private function getRateOptions($value)
+    public function getRateOptions($value)
     {
         $measureId = null;
         setIfNot($measureId, $this->params['measureId'] ?? null, cat_UoM::fetchBySysId(static::$defaultMeasureId)->id);
@@ -135,7 +148,7 @@ class planning_type_ProductionRate extends type_Varchar
 
         // Кои са разрешените опции (от константите + избраната вече в посочената стойност)
         $parsedValues = $this->parseValue($value);
-        $allowedMeasures = array('secsPer1' => 'secsPer1') + type_Set::toArray(planning_Setup::get('PRODUCTION_RATE_DEFAULT_MEASURE'));
+        $allowedMeasures = $this->getEnabledRates();
         $allowedMeasures[$parsedValues['right']] = $parsedValues['right'];
         $allowedOptions = array_intersect_key(static::$allowedRates, $allowedMeasures);
 
@@ -148,6 +161,42 @@ class planning_type_ProductionRate extends type_Varchar
         }
 
         return $options;
+    }
+
+
+    /**
+     * Мерките на нормата, разрешени в настройките на производството
+     *
+     * @return array
+     */
+    public function getEnabledRates()
+    {
+        return array('secsPer1' => 'secsPer1') + type_Set::toArray(planning_Setup::get('PRODUCTION_RATE_DEFAULT_MEASURE'));
+    }
+
+
+    /**
+     * Проверка на мярката на нормата
+     *
+     * Неразрешената в настройките мярка е предупреждение, а не грешка - старите норми с нея да могат да се запишат
+     */
+    public function isValid($value)
+    {
+        $res = parent::isValid($value);
+        if ($value === null || $value === '' || !empty($res['error'])) {
+
+            return $res;
+        }
+
+        $res = is_array($res) ? $res : array();
+        $rate = $this->parseValue($value)['right'];
+        if (!array_key_exists($rate, static::$allowedRates)) {
+            $res['error'] = 'Непозната мярка на нормата|*!';
+        } elseif (!array_key_exists($rate, $this->getEnabledRates())) {
+            $res['warning'] = 'Мярката на нормата не е разрешена в настройките на производството|*!';
+        }
+
+        return $res;
     }
 
 

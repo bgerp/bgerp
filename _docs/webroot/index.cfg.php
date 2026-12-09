@@ -3,6 +3,10 @@
 DEFINE('CORE_ERROR_REPORTING_LEVEL', E_ALL & ~E_NOTICE & ~E_DEPRECATED);
 error_reporting(CORE_ERROR_REPORTING_LEVEL);
 
+// Exact addresses of reverse proxies that overwrite X-Forwarded-Proto with the public scheme.
+// Use the peer IPs seen in REMOTE_ADDR. An empty list trusts no forwarded scheme.
+// DEFINE('BGERP_TRUSTED_PROXIES', '192.0.2.10,2001:db8::1');
+
 // Път за записване на дебъг информация от всеки хит
 // DEFINE('DEBUG_FATAL_ERRORS_PATH', '/tmp/bgerp/debug');
 

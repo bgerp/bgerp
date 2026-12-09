@@ -282,7 +282,7 @@ class planning_DirectProductionNote extends planning_ProductionDocument
             $form->setDefault('valior', dt::today());
         }
 
-        $originDoc = doc_Containers::getDocument($form->rec->originId);
+        $originDoc = doc_Containers::getDocument($form->rec->originId ?? null);
         $originRec = $originDoc->rec();
 
         $storeId = $originRec->storeId ?? null;

@@ -17,6 +17,19 @@
  */
 class type_tests_Richtext extends unit_Class
 {
+    /** A JSON block must survive rich text and ET processing as literal copyable JSON. */
+    public function test_JsonCode()
+    {
+        $json = '{"value":"[html]<b>текст</b>[/html] [#slot#] &lt; [/code]","id":12345678901234567890123,"items":[null,false,{}]}';
+        $html = (string) cls::get('type_Richtext')->toHtml("Before [code=JSON]{$json}[/code] after [code=json]0[/code]");
+        UT::expectEqual(substr_count($html, "class='rich-text json-view"), 2);
+        UT::expectEqual(strpos($html, "<span class='json-number'>12345678901234567890123</span>") !== false, true);
+        preg_match('~<pre[^>]*>(.*?)</pre>~s', $html, $match);
+        $text = html_entity_decode(strip_tags($match[1] ?? ''), ENT_QUOTES, 'UTF-8');
+        UT::expectEqual(json_decode($text, true), json_decode($json, true));
+    }
+
+
     /**
      * Преобразуване от вътрешно представяне към вербална стойност
      */

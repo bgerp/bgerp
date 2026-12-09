@@ -285,6 +285,20 @@ class type_Richtext extends type_Blob
             ini_set('pcre.recursion_limit', '16000');
         }
         
+        // Protect JSON before HTML, template placeholders and other rich-text markup are interpreted.
+        if (stripos($html, '[code=json]') !== false && $textMode !== 'plain') {
+            // A closing tag inside a quoted JSON value is data. The plain branch also catches invalid JSON.
+            $blocks = '~\[code=json\]((?:"(?:[^"\\\\\r\n]++|\\\\.)*+"|[^\["]++|\[(?!/code\]))*+|.*?)\[/code\]'
+                . '|\[(code|html)(?:=[a-z0-9]{1,32})?\].*?\[/\2\]~is';
+            $html = preg_replace_callback($blocks, function ($m) {
+                if (isset($m[2])) return $m[0];
+                $place = $this->getPlace();
+                $this->_htmlBoard[$place] = core_JsonView::render($m[1]);
+
+                return "[#{$place}#]";
+            }, $html) ?? $html;
+        }
+
         // Заместваме й с ѝ
         $html = preg_replace('/(\ )(й)([\ \.\,\?\!]){1}/u', '${1}ѝ${3}', $html);
         
@@ -335,6 +349,38 @@ class type_Richtext extends type_Blob
         
         // Даваме възможност други да правят обработки на текста
         $this->invoke('AfterCatchRichElements', array(&$html));
+
+        $blocks = array();
+        $this->invoke('CatchRichtextBlocks', array(&$html, &$blocks));
+        $html = new ET($this->formatRichtextFragment($html, $wrapBefore, $wrapAfter));
+
+        // Разгъваме блоковете, преди да заместим изображенията и връзките в тях.
+        $html->placeArray($blocks);
+        foreach ($this->_htmlBoard as $place => $text) {
+            $this->_htmlBoard[$place] = new ET($text);
+        }
+
+        if (countR($this->_htmlBoard)) {
+            $html->placeArray($this->_htmlBoard);
+            $html->placeArray($this->_htmlBoard);
+        }
+
+        $cHtml = $html->getContent();
+        $this->invoke('AfterToHtml', array(&$cHtml));
+        $html->setContent($this->removeEmptyLineAfterBlock($cHtml));
+
+        Debug::stopTimer('RichtextToHtml');
+
+        return $html;
+    }
+
+
+    /**
+     * Форматира вече екраниран фрагмент, чиито richtext елементи са прихванати.
+     * Маркерите се заместват при сглобяването на целия текст.
+     */
+    public function formatRichtextFragment($html, $wrapBefore = '<div class="richtext">', $wrapAfter = '</div>')
+    {
         
         // Вземаме шаблона за намиране на текста, който ще се болдва
         $patternBold = static::getRichTextPatternForBold();
@@ -428,48 +474,9 @@ class type_Richtext extends type_Blob
             
             // Незатворен или разместен BB таг не трябва да засяга HTML-а след текста
             $html = ht::balanceTags($html);
+
+            return $wrapBefore . $html . $wrapAfter;
         }
-        
-        if (!Mode::is('text', 'plain')) {
-            $html = new ET("{$wrapBefore}{$html}{$wrapAfter}");
-        } else {
-            $html = new ET($html);
-        }
-        
-        // Подготовка и заместване на плейсхолдерите
-        foreach ($this->_htmlBoard as $place => $text) {
-            $this->_htmlBoard[$place] = new ET($text);
-        }
-        
-        if (countR($this->_htmlBoard)) {
-            $html->placeArray($this->_htmlBoard);
-            $html->placeArray($this->_htmlBoard);
-        }
-        
-        // Ако инстанция на core_ET
-        if ($html instanceof core_ET) {
-            
-            // Вземаме съдържанието
-            $cHtml = $html->getContent();
-        } else {
-            $cHtml = $html;
-        }
-        
-        // Хифенира текста
-        $this->invoke('AfterToHtml', array(&$cHtml));
-        
-        $cHtml = $this->removeEmptyLineAfterBlock($cHtml);
-        
-        // Ако е инстанция на core_ET
-        if ($html instanceof core_ET) {
-            
-            // Променяме съдържанието
-            $html->setContent($cHtml);
-        } else {
-            $html = $cHtml;
-        }
-        
-        Debug::stopTimer('RichtextToHtml');
         
         return $html;
     }
@@ -877,6 +884,16 @@ class type_Richtext extends type_Blob
             $res = "<pre class='rich-text no-spell-check'>[#{$place}#]</pre>";
         }
 
+        $this->_htmlBoard[$place] = rtrim($code);
+        $this->invoke('AfterHighLightCode');
+
+        return self::wrapCodeBlock($res) . $end;
+    }
+
+
+    /** Attach a copy button in interactive views. */
+    public static function wrapCodeBlock($res)
+    {
         if (!Mode::isReadOnly() && !Mode::is('text', 'plain')) {
             $copy = tr('Копиране в клипборда||Copy to clipboard');
             $button = ht::createElement('button', array(
@@ -888,13 +905,8 @@ class type_Richtext extends type_Blob
             ), '', true, false);
             $res = "<div class='richtext-code-block'>{$button}{$res}</div>";
         }
-        
-        $this->_htmlBoard[$place] = rtrim($code);
-        
-        // Инвокваме кода за highlight
-        $this->invoke('AfterHighLightCode');
-        
-        return $res . $end;
+
+        return $res;
     }
     
     

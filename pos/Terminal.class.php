@@ -8,7 +8,7 @@
  * @package   pos
  *
  * @author    Ivelin Dimov <ivelin_pdimov@abv.bg> 
- * @copyright 2006 - 2020 Experta OOD
+ * @copyright 2006 - 2026 Experta EOOD
  * @license   GPL 3
  *
  * @since     v 0.1
@@ -551,12 +551,16 @@ class pos_Terminal extends peripheral_Terminal
         $stores = $this->getStoresForTransfer($rec);
         expect(array_key_exists($storeId, $stores), 'Не може да се създаде МСТ към този склад');
 
-        $tpl = new core_ET("<div class='transferStoreModal'><div class='grid'>[#BTNS#]</div></div>");
+        $tpl = new core_ET("<div class='transferStoreModal'><div class='grid'>[#NEW_BTNS#]</div><!--ET_BEGIN BTNS--><div class='grid'>[#BTNS#]</div><!--ET_END BTNS--></div>");
 
-        // Създаването на нов трансфер е винаги първата възможност
-        $newUrl = toUrl(array($this, 'CreateTransfer', 'receiptId' => $rec->id, 'storeId' => $storeId));
-        $newAttr = array('id' => 'newTransferBtn', 'class' => 'posBtns transferModalBtn newTransferBtn', 'title' => 'Създаване на нов междускладов трансфер от бележката', 'onclick' => "document.location='{$newUrl}';");
-        $tpl->append(ht::createElement('div', $newAttr, tr('Нов трансфер'), true), 'BTNS');
+        // Създаването на нов трансфер в двете посоки е винаги първата възможност
+        $newBtns = array('in' => array('caption' => 'Заявка от склада', 'title' => 'Нов междускладов трансфер от избрания склад към склада на точката'),
+                         'out' => array('caption' => 'Изпращане към склада', 'title' => 'Нов междускладов трансфер от склада на точката към избрания склад'));
+        foreach ($newBtns as $direction => $btn) {
+            $newUrl = toUrl(array($this, 'CreateTransfer', 'receiptId' => $rec->id, 'storeId' => $storeId, 'direction' => $direction));
+            $newAttr = array('id' => "newTransferBtn_{$direction}", 'class' => 'posBtns transferModalBtn newTransferBtn', 'title' => $btn['title'], 'onclick' => "document.location='{$newUrl}';");
+            $tpl->append(ht::createElement('div', $newAttr, tr($btn['caption']), true), 'NEW_BTNS');
+        }
 
         // Заявките между склада на точката и избрания - отварят се
         $transferBtns = array();
@@ -686,15 +690,7 @@ class pos_Terminal extends peripheral_Terminal
             return new Redirect(array('pos_Terminal', 'open', 'receiptId' => $rec->id), 'Няма артикули от бележката в заявката|*!', 'error');
         }
 
-        // Бележката се затваря и запазените по нея количества се освобождават
-        $rec->state = 'closed';
-        $rec->storeTransferId = $transferRec->id;
-        $Receipts->save($rec, 'state,storeTransferId');
-        $Receipts->logInAct('Наливане на количествата в МСТ', $rec->id);
-        store_StockPlanning::updateByDocument($Receipts, $rec->id);
-
-        Mode::setPermanent("currentOperation{$rec->id}", 'receipts');
-        Mode::setPermanent("currentSearchString{$rec->id}", null);
+        $this->clearReceiptAfterTransfer($rec, 'Наливане на количествата в МСТ');
 
         doc_ThreadUsers::addShared($transferRec->threadId, $transferRec->containerId, core_Users::getCurrent());
 
@@ -718,18 +714,24 @@ class pos_Terminal extends peripheral_Terminal
         $Receipts->requireRightFor('terminal');
         expect($receiptId = Request::get('receiptId', 'int'));
         expect($storeId = Request::get('storeId', 'int'));
+        $direction = Request::get('direction', 'varchar');
+        expect(in_array($direction, array('in', 'out')), 'Невалидна посока на трансфера');
         expect($rec = $Receipts->fetch($receiptId));
         $Receipts->requireRightFor('terminal', $rec);
 
         // Складът трябва да е сред разрешените за бележката
         $stores = $this->getStoresForTransfer($rec);
-        expect(array_key_exists($storeId, $stores), 'Не може да се създаде МСТ към този склад');
+        expect(array_key_exists($storeId, $stores), 'Не може да се създаде МСТ с този склад');
 
-        // Създаване на чернова на МСТ от склада на точката към избрания
+        // Заявка от избрания склад към точката или изпращане от точката към него
+        $pointStoreId = pos_Points::fetchField($rec->pointId, 'storeId');
+        $fromStore = ($direction == 'in') ? $storeId : $pointStoreId;
+        $toStore = ($direction == 'in') ? $pointStoreId : $storeId;
+
         $Transfers = cls::get('store_Transfers');
-        $transferRec = (object)array('fromStore' => pos_Points::fetchField($rec->pointId, 'storeId'),
-                                     'toStore' => $storeId,
-                                     'folderId' => store_Stores::forceCoverAndFolder($storeId));
+        $transferRec = (object)array('fromStore' => $fromStore,
+                                     'toStore' => $toStore,
+                                     'folderId' => store_Stores::forceCoverAndFolder($toStore));
         $Transfers->save($transferRec);
         $Transfers->logWrite('Създаване от ПОС бележка', $transferRec->id);
 
@@ -744,21 +746,35 @@ class pos_Terminal extends peripheral_Terminal
             store_Transfers::addRow($transferRec->id, $product->productId, $packagingId, $product->quantity, $quantityInPack, $product->batch);
         }
 
-        // Бележката се затваря и запазените по нея количества се освобождават
-        $rec->state = 'closed';
-        $rec->storeTransferId = $transferRec->id;
-        $Receipts->save($rec, 'state,storeTransferId');
-        $Receipts->logInAct('Създаване на МСТ от бележката', $rec->id);
-        store_StockPlanning::updateByDocument($Receipts, $rec->id);
-
-        Mode::setPermanent("currentOperation{$rec->id}", 'receipts');
-        Mode::setPermanent("currentSearchString{$rec->id}", null);
+        $this->clearReceiptAfterTransfer($rec, 'Създаване на МСТ от бележката');
 
         // Споделяне на потребителя към нишката на трансфера
         $transferRec = $Transfers->fetch($transferRec->id);
         doc_ThreadUsers::addShared($transferRec->threadId, $transferRec->containerId, core_Users::getCurrent());
 
         return new Redirect(array('store_Transfers', 'single', $transferRec->id), 'Успешно създаден междускладов трансфер от бележката|*!');
+    }
+
+
+    /**
+     * Изчистване на бележката след прехвърляне в МСТ, за да не остава следа в ПОС-а
+     *
+     * @param stdClass $rec - записа на бележката
+     * @param string $logMsg - съобщение за лога на бележката
+     *
+     * @return void
+     */
+    private function clearReceiptAfterTransfer($rec, $logMsg)
+    {
+        // Остава празна чернова - без дупка в номерацията и без фиктивна сума
+        $Receipts = cls::get('pos_Receipts');
+        pos_ReceiptDetails::delete("#receiptId = {$rec->id}");
+        $Receipts->flushUpdateQueue($rec->id);
+        $Receipts->logInAct($logMsg, $rec->id);
+        store_StockPlanning::updateByDocument($Receipts, $rec->id);
+
+        Mode::setPermanent("currentOperation{$rec->id}", 'add');
+        Mode::setPermanent("currentSearchString{$rec->id}", null);
     }
 
 
@@ -1728,12 +1744,12 @@ class pos_Terminal extends peripheral_Terminal
 
         foreach ($stores as $storeId => $storeName){
             $url = toUrl(array($this, 'TransferStoreModal', 'receiptId' => $rec->id, 'storeId' => $storeId), 'local');
-            $attr = array('id' => "transferStore{$storeId}", 'class' => 'posBtns navigable transferStoreBtn', 'title' => 'Междускладов трансфер към склада', 'data-url' => $url, 'data-modal-title' => strip_tags($storeName));
+            $attr = array('id' => "transferStore{$storeId}", 'class' => 'posBtns navigable transferStoreBtn', 'title' => 'Междускладов трансфер със склада', 'data-url' => $url, 'data-modal-title' => strip_tags($storeName));
             $tpl->append(ht::createElement('div', $attr, $storeName, true));
         }
 
         $tpl = ht::createElement('div', array('class' => 'grid'), $tpl, true);
-        $tpl->prepend(tr("|*<div class='transferStores hidden'><div class='divider'>|Избор на склад дестинация|*</div>"));
+        $tpl->prepend(tr("|*<div class='transferStores hidden'><div class='divider'>|Трансфер със склад|*:</div>"));
         $tpl->append("</div>");
 
         return $tpl;

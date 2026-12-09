@@ -164,6 +164,10 @@ class fconv_Script
      * Програми, които трябва да се проверят, преди да се изпълни
      */
     protected $checkProgramsArr = array();
+
+
+    /** Programs actually used by lineExec, keyed by their name before executable path substitution. */
+    protected $commands = array();
     
     
     public $tempPath;
@@ -374,6 +378,7 @@ class fconv_Script
         
         $cmdArr = explode(' ', $cmdLine);
         $program = $cmdArr[0];
+        $this->commands[$program] = true;
         $binPath = ($this->programs[$program] ?? null) ? $this->programs[$program] : $program;
         $cmdArr[0] = $binPath;
         $cmdLine = implode(' ', $cmdArr);
@@ -677,25 +682,30 @@ class fconv_Script
                 $shell .= ' <nul >nul 2>&1';
             }
         } else {
-            $shell = $windows ? escapeshellarg($shellName) : $shellName;
+            $shell = escapeshellarg($shellName);
         }
         
         log_System::add('fconv_Script', 'Стартиран скрипт: ' . $logScript);
 
+        // Resolve paths after remote dispatch, on the host which will actually run the renderer.
+        $fonts = fconv_Fonts::forPrograms(array_keys($this->commands));
         if ($windows) {
-            self::runWindowsCommand($shell);
+            self::runWindowsCommand($shell, $fonts);
         } else {
+            foreach ($fonts as $key => $value) {
+                $shell = $key . '=' . escapeshellarg($value) . ' ' . $shell;
+            }
             pclose(popen($shell, 'r'));
         }
     }
 
 
     /** Give each converter its own PATH without modifying the threaded Apache process. */
-    private static function runWindowsCommand($command)
+    private static function runWindowsCommand($command, $overrides = array())
     {
         $env = getenv();
         foreach (array_keys($env) as $key) {
-            if (strcasecmp($key, 'PATH') === 0) {
+            if (strcasecmp($key, 'PATH') === 0 || isset($overrides[strtoupper($key)])) {
                 unset($env[$key]);
             }
         }
@@ -707,7 +717,7 @@ class fconv_Script
         $env['PATH'] = implode(';', array_unique(array_filter($dirs, 'strlen')));
 
         $streams = array(0 => array('file', 'NUL', 'r'), 1 => array('file', 'NUL', 'w'));
-        $process = proc_open($command, $streams, $pipes, null, $env);
+        $process = proc_open($command, $streams, $pipes, null, array_merge($env, $overrides));
 
         return is_resource($process) ? proc_close($process) : -1;
     }

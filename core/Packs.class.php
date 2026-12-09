@@ -237,6 +237,7 @@ class core_Packs extends core_Manager
         
         $pack = Request::get('pack', 'identifier');
         
+        $packId = $this->fetchField(array("#name = '[#1#]'", $pack), 'id');
         $res = $this->deinstall($pack);
 
         core_Cache::eraseFull();
@@ -247,9 +248,7 @@ class core_Packs extends core_Manager
             $retUrl = array($this);
         }
         
-        $pack = strtolower($pack);
-        $rec = $this->fetch(array("LOWER(#name) = '[#1#]'", $pack));
-        $this->logWrite('Деинсталиране на пакета', $rec->id);
+        $this->logWrite('Деинсталиране на пакета', $packId);
         
         return new Redirect($retUrl, $res);
     }

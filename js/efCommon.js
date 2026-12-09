@@ -6,6 +6,36 @@ var hitState = window.hitState || {};
 var isRestoringFormData = false;
 var self = this;
 
+// Изчакваме текста на елементите от първоначалния HTML. След това се обработват и добавените по AJAX.
+function registerEmailLinks() {
+    if (!window.customElements || customElements.get('bgerp-email')) return;
+
+    customElements.define('bgerp-email', class extends HTMLElement {
+        connectedCallback() {
+            const encoded = this.getAttribute('data-recipient');
+            if (!encoded) return;
+
+            let recipient;
+            try {
+                recipient = atob(encoded);
+            } catch (error) {
+                return;
+            }
+
+            const link = document.createElement('a');
+            link.href = 'mailto:' + recipient;
+            link.textContent = this.textContent.replace(/ \[аt\] /g, '@');
+            this.replaceWith(link);
+        }
+    });
+}
+
+if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', registerEmailLinks, {once: true});
+} else {
+    registerEmailLinks();
+}
+
 function spr(sel, refresh, from, to) {
     if (refresh === undefined) {
         refresh = true;
@@ -4269,7 +4299,7 @@ function render_google() {
  * @category  ef
  * @package   js
  * @author    Yusein Yuseinov <yyuseinov@gmail.com>
- * @copyright 2006 - 2014 Experta OOD
+ * @copyright 2006 - 2026 Experta EOOD
  * @license   GPL 3
  * @since     v 0.1
  */
@@ -5827,7 +5857,7 @@ function changeZoomImage(el) {
  * @category  ef
  * @package   js
  * @author    Yusein Yuseinov <yyuseinov@gmail.com>
- * @copyright 2006 - 2014 Experta OOD
+ * @copyright 2006 - 2026 Experta EOOD
  * @license   GPL 3
  * @since     v 0.1
  */

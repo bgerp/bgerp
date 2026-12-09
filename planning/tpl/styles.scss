@@ -21,6 +21,11 @@
 	padding-right: 5px;
 }
 
+// Резервираме широчината от HTML и преди зареждането на миниатюрата.
+.jobTable .productImage a.fancybox img[width][height] {
+	width: revert-layer;
+}
+
 .document .jobHeaderColumns {
 	display: flex;
 	flex-wrap: wrap;

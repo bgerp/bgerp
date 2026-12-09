@@ -51,118 +51,17 @@ class planning_plg_ReplaceProducts extends core_Plugin
             $mvc->requireRightFor('replaceproduct', $rec);
             $exRec = clone $rec;
 
-            // Подготвяме формата
-            $data = new stdClass();
-            $data->action = 'replaceproduct';
-            $data->rec = $rec;
-            $mvc->prepareEditForm($data);
-            setIfNot($mvc->packagingFld, 'packagingId');
-
-            $form = &$data->form;
-            $form->setAction(array($mvc, 'replaceproduct', $id));
-            $form->_replaceProduct = true;
-
-            // Оставяме да се показват само определени полета
-            $fields = $form->selectFields("#name != 'id' AND #name != 'ret_url' AND #name != '{$mvc->masterKey}'");
-            if (is_array($fields)) {
-                $fields = array_keys($fields);
-                foreach ($fields as $name) {
-                    $form->setField($name, 'input=none');
-                    unset($form->fields[$name]->mandatory);
-                }
-            }
-
-            $replaceOptions = static::getReplaceOptions($mvc, $rec->id, $rec->{$mvc->replaceProductFieldName});
-            $form->FLD('replaceProduct', 'varchar(minimumResultsForSearch=5,forceOpen)', "caption=Заместване,mandatory,silent,removeAndRefreshForm={$mvc->replaceProductFieldName}");
-
-            $selectedGenericId = planning_GenericProductPerDocuments::getRec($mvc, $rec->id);
-            $selectedKey = "{$rec->{$mvc->replaceProductFieldName}}|{$selectedGenericId}";
-
-            if (array_key_exists($selectedKey, $replaceOptions)) {
-                $form->setDefault('replaceProduct', $selectedKey);
-            } else {
-                $startWith = "{$rec->{$mvc->replaceProductFieldName}}|";
-                $usedArr = array_filter($replaceOptions, function ($k) use ($startWith) {
-                    return strpos($k, $startWith) === 0;
-                }, ARRAY_FILTER_USE_KEY);
-                if (countR($usedArr) == 1) {
-                    $form->setDefault('replaceProduct', key($usedArr));
-                } else {
-                    $replaceOptions = array($rec->{$mvc->replaceProductFieldName} => cat_Products::getTitleById($rec->{$mvc->replaceProductFieldName})) + $replaceOptions;
-                }
-            }
-
-            $form->setOptions('replaceProduct', $replaceOptions);
-            $form->input('replaceProduct', 'silent');
-            if (isset($form->rec->replaceProduct)) {
-                list($form->rec->{$mvc->replaceProductFieldName}, $form->rec->_genericProductId) = explode('|', $form->rec->replaceProduct);
-            }
-
-            $form->input();
-            $form->setField($mvc->packagingFld, 'input=hidden');
-            $mvc->invoke('AfterInputEditForm', array($form));
+            $form = static::prepareReplaceForm($mvc, $rec);
 
             // Ако е събмитната
             if ($form->isSubmitted()) {
-                $nRec = $form->rec;
-                $newProductRec = cat_Products::fetch($nRec->{$mvc->replaceProductFieldName}, 'id,measureId');
-                $oldProductRec = cat_Products::fetch($exRec->{$mvc->replaceProductFieldName}, 'id,measureId');
-
-                if ($mvc instanceof deals_ManifactureDetail) {
-                    $quantityFld = $mvc->quantityFld;
-                } elseif ($mvc instanceof cat_BomDetails) {
-                    $formula = trim($nRec->propQuantity);
-                    if (is_numeric($formula)) {
-                        $quantityFld = 'propQuantity';
-                    }
-                }
-
-                if(!empty($quantityFld)){
-
-                    $exPackagingId = $exRec->{$mvc->packagingFld};
-                    if($exPackagingId != $newProductRec->measureId){
-
-
-                        $exPackQuantity = $exRec->{$quantityFld} / $exRec->{$mvc->quantityInPackFld};
-
-                        $similarMeasureIds = cat_UoM::getSameTypeMeasures($newProductRec->measureId);
-                        if(array_key_exists($exPackagingId, $similarMeasureIds)){
-                            $nRec->{$mvc->packagingFld} = $newProductRec->measureId;
-                            $nRec->{$quantityFld} = cat_UoM::convertValue($exPackQuantity, $exPackagingId, $newProductRec->measureId);
-                        } else {
-                            $newProductExPack = cat_products_Packagings::getPack($newProductRec->id, $exPackagingId);
-                            if($newProductExPack){
-                                $nRec->{$mvc->packagingFld} = $newProductExPack->packagingId;
-                                $nRec->{$mvc->quantityInPackFld} = $newProductExPack->quantity;
-                                $nRec->{$quantityFld} = $exPackQuantity;
-                            } else {
-                                $oldProductNewPack = cat_products_Packagings::getPack($oldProductRec->id, $newProductRec->measureId);
-                                if($oldProductNewPack){
-                                    $nRec->{$mvc->packagingFld} = $oldProductNewPack->packagingId;
-                                    $nRec->{$quantityFld} = $exRec->{$quantityFld} / $oldProductNewPack->quantity;
-                                }
-                            }
-                        }
-                    }
-                }
-
-                $exGenericProductId = isset($exRec->id) ? planning_GenericProductPerDocuments::getRec($mvc, $exRec->id) : null;
-                if ($nRec->{$mvc->replaceProductFieldName} == $exRec->{$mvc->replaceProductFieldName} && $nRec->_genericProductId == $exGenericProductId) {
-
+                $nFields = array();
+                $status = static::replace($mvc, $form->rec, $exRec, $nFields);
+                if ($status == 'unchanged') {
                     followRetUrl(null, 'Артикулът не е подменен');
                 }
 
-                // Обновяваме записа
-                $nFields = array();
-                if ($mvc->isUnique($nRec, $nFields)) {
-                    $nRec->autoAllocate = true;
-
-                    $mvc->save($nRec);
-                    $mvc->Master->logWrite('Заместване на артикул в документа с друг', $nRec->{$mvc->masterKey});
-
-                    // Ако е подменен артикул се рекалкулират документите, които са генерирали записи спрямо този запис
-                    store_StockPlanning::recalcByReff($mvc->Master, $nRec->{$mvc->masterKey});
-
+                if ($status == 'saved') {
                     followRetUrl(null, 'Артикулът е заместен успешно');
                 }
 
@@ -183,6 +82,145 @@ class planning_plg_ReplaceProducts extends core_Plugin
             // ВАЖНО: спираме изпълнението на евентуални други плъгини
             return false;
         }
+    }
+
+
+    /**
+     * Подготвя и въвежда от заявката формата за заместване на артикула в реда
+     *
+     * @param core_Detail $mvc
+     * @param stdClass $rec
+     * @return core_Form $form
+     */
+    public static function prepareReplaceForm($mvc, $rec)
+    {
+        $data = new stdClass();
+        $data->action = 'replaceproduct';
+        $data->rec = $rec;
+        $mvc->prepareEditForm($data);
+        setIfNot($mvc->packagingFld, 'packagingId');
+
+        $form = &$data->form;
+        $form->setAction(array($mvc, 'replaceproduct', $rec->id));
+        $form->_replaceProduct = true;
+
+        // Оставяме да се показват само определени полета
+        $fields = $form->selectFields("#name != 'id' AND #name != 'ret_url' AND #name != '{$mvc->masterKey}'");
+        if (is_array($fields)) {
+            $fields = array_keys($fields);
+            foreach ($fields as $name) {
+                $form->setField($name, 'input=none');
+                unset($form->fields[$name]->mandatory);
+            }
+        }
+
+        $replaceOptions = static::getReplaceOptions($mvc, $rec->id, $rec->{$mvc->replaceProductFieldName});
+        $form->FLD('replaceProduct', 'varchar(minimumResultsForSearch=5,forceOpen)', "caption=Заместване,mandatory,silent,removeAndRefreshForm={$mvc->replaceProductFieldName}");
+
+        $selectedGenericId = planning_GenericProductPerDocuments::getRec($mvc, $rec->id);
+        $selectedKey = "{$rec->{$mvc->replaceProductFieldName}}|{$selectedGenericId}";
+
+        if (array_key_exists($selectedKey, $replaceOptions)) {
+            $form->setDefault('replaceProduct', $selectedKey);
+        } else {
+            $startWith = "{$rec->{$mvc->replaceProductFieldName}}|";
+            $usedArr = array_filter($replaceOptions, function ($k) use ($startWith) {
+                return strpos($k, $startWith) === 0;
+            }, ARRAY_FILTER_USE_KEY);
+            if (countR($usedArr) == 1) {
+                $form->setDefault('replaceProduct', key($usedArr));
+            } else {
+                $replaceOptions = array($rec->{$mvc->replaceProductFieldName} => cat_Products::getTitleById($rec->{$mvc->replaceProductFieldName})) + $replaceOptions;
+            }
+        }
+
+        $form->setOptions('replaceProduct', $replaceOptions);
+        $form->input('replaceProduct', 'silent');
+        if (isset($form->rec->replaceProduct)) {
+            list($form->rec->{$mvc->replaceProductFieldName}, $form->rec->_genericProductId) = explode('|', $form->rec->replaceProduct) + array('', null);
+        }
+
+        $form->input();
+        $form->setField($mvc->packagingFld, 'input=hidden');
+        $mvc->invoke('AfterInputEditForm', array($form));
+
+        return $form;
+    }
+
+
+    /**
+     * Записва заместения артикул от събмитнатата форма
+     *
+     * @param core_Detail $mvc
+     * @param stdClass $nRec      записът от формата
+     * @param stdClass $exRec     записът преди заместването
+     * @param array    $nFields   полетата на дублирания запис
+     * @return string $status     saved, unchanged или duplicate
+     */
+    public static function replace($mvc, $nRec, $exRec, &$nFields = array())
+    {
+        $newProductRec = cat_Products::fetch($nRec->{$mvc->replaceProductFieldName}, 'id,measureId');
+        $oldProductRec = cat_Products::fetch($exRec->{$mvc->replaceProductFieldName}, 'id,measureId');
+
+        if ($mvc instanceof deals_ManifactureDetail) {
+            $quantityFld = $mvc->quantityFld;
+        } elseif ($mvc instanceof cat_BomDetails) {
+            $formula = trim($nRec->propQuantity ?? '');
+            if (is_numeric($formula)) {
+                $quantityFld = 'propQuantity';
+            }
+        }
+
+        if(!empty($quantityFld)){
+
+            $exPackagingId = $exRec->{$mvc->packagingFld};
+            if($exPackagingId != $newProductRec->measureId){
+
+
+                $exPackQuantity = $exRec->{$quantityFld} / $exRec->{$mvc->quantityInPackFld};
+
+                $similarMeasureIds = cat_UoM::getSameTypeMeasures($newProductRec->measureId);
+                if(array_key_exists($exPackagingId, $similarMeasureIds)){
+                    $nRec->{$mvc->packagingFld} = $newProductRec->measureId;
+                    $nRec->{$quantityFld} = cat_UoM::convertValue($exPackQuantity, $exPackagingId, $newProductRec->measureId);
+                } else {
+                    $newProductExPack = cat_products_Packagings::getPack($newProductRec->id, $exPackagingId);
+                    if($newProductExPack){
+                        $nRec->{$mvc->packagingFld} = $newProductExPack->packagingId;
+                        $nRec->{$mvc->quantityInPackFld} = $newProductExPack->quantity;
+                        $nRec->{$quantityFld} = $exPackQuantity;
+                    } else {
+                        $oldProductNewPack = cat_products_Packagings::getPack($oldProductRec->id, $newProductRec->measureId);
+                        if($oldProductNewPack){
+                            $nRec->{$mvc->packagingFld} = $oldProductNewPack->packagingId;
+                            $nRec->{$quantityFld} = $exRec->{$quantityFld} / $oldProductNewPack->quantity;
+                        }
+                    }
+                }
+            }
+        }
+
+        $exGenericProductId = isset($exRec->id) ? planning_GenericProductPerDocuments::getRec($mvc, $exRec->id) : null;
+        if ($nRec->{$mvc->replaceProductFieldName} == $exRec->{$mvc->replaceProductFieldName} && ($nRec->_genericProductId ?? null) == $exGenericProductId) {
+
+            return 'unchanged';
+        }
+
+        // Обновяваме записа
+        $nFields = array();
+        if (!$mvc->isUnique($nRec, $nFields)) {
+
+            return 'duplicate';
+        }
+
+        $nRec->autoAllocate = true;
+        $mvc->save($nRec);
+        $mvc->Master->logWrite('Заместване на артикул в документа с друг', $nRec->{$mvc->masterKey});
+
+        // Ако е подменен артикул се рекалкулират документите, които са генерирали записи спрямо този запис
+        store_StockPlanning::recalcByReff($mvc->Master, $nRec->{$mvc->masterKey});
+
+        return 'saved';
     }
 
 
@@ -254,7 +292,7 @@ class planning_plg_ReplaceProducts extends core_Plugin
      * @param int $productId
      * @return array $options
      */
-    private static function getReplaceOptions($mvc, $id, $productId)
+    public static function getReplaceOptions($mvc, $id, $productId)
     {
         $temp = $options = array();
 

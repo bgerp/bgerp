@@ -117,7 +117,7 @@ try {
     
         // Вземаме всички входни данни
         if ($isDefinedFatalErrPath && !$stopDebug) {
-            $data = @json_encode(array('GET' => $_GET, 'POST' => $_POST, 'SERVER' => $_SERVER));
+            $data = @json_encode(core_Debug::redactAuthorizationHeaders(array('GET' => $_GET, 'POST' => $_POST, 'SERVER' => $_SERVER)));
         
             if (!$data) {
                 $data = json_last_error();
@@ -456,6 +456,7 @@ function logHitState($debugCode = '200', $state = array())
             $state['_code'] = core_Debug::getCodeAround($state['_breakFile'], $state['_breakLine']);
         }
    
+        $state = core_Debug::redactAuthorizationHeaders($state);
         $data = @json_encode($state);
         
         // Ако възникне JSON грешка, записваме я и сериализираме данните

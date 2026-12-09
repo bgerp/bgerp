@@ -1075,31 +1075,8 @@ class doc_DocumentPlg extends core_Plugin
 
         if (countR($mvc->pendingUpdateModifiedArr ?? null)) {
             foreach ($mvc->pendingUpdateModifiedArr as $pArr) {
-                $pId = $pArr['id'];
-                $m = $pArr['mvc'];
-                $pRec = $m->fetchRec($pId);
-                if (!$pRec) {
-                    continue;
-                }
-                $pRec->modifiedBy = $pArr['modifiedBy'];
-                $pRec->modifiedOn = $pArr['modifiedOn'];
-                $m->save_($pRec, 'modifiedOn, modifiedBy', 'LOW_PRIORITY');
-
-                if ($pRec->containerId) {
-                    $cRec = new stdClass();
-                    $cRec->id = $pRec->containerId;
-                    $cRec->modifiedOn = $pRec->modifiedOn;
-                    $cRec->modifiedBy = $pRec->modifiedBy;
-
-                    $containersInst = cls::get('doc_Containers');
-                    $containersInst->save_($cRec, 'modifiedOn, modifiedBy', 'LOW_PRIORITY');
-                }
-
-                if ($pRec->threadId) {
-                    doc_Threads::updateThread($pRec->threadId);
-                }
+                self::savePendingModification($pArr);
             }
-
             $mvc->pendingUpdateModifiedArr = array();
         }
 
@@ -1117,6 +1094,45 @@ class doc_DocumentPlg extends core_Plugin
         }
 
         core_Debug::stopTimer('DOCUMENT_SAVE_FILES');
+    }
+
+
+    /**
+     * Записва чакащата дата и автор на промяната за един документ и неговия контейнер.
+     *
+     * @param core_Master $mvc
+     * @param int         $id
+     */
+    public static function on_FlushPendingModification($mvc, $id)
+    {
+        $key = $mvc->className . '|' . $id;
+        if (isset($mvc->pendingUpdateModifiedArr[$key])) {
+            self::savePendingModification($mvc->pendingUpdateModifiedArr[$key]);
+            unset($mvc->pendingUpdateModifiedArr[$key]);
+        }
+    }
+
+
+    /**
+     * Отразява една отложена промяна и насрочва обновяването на нишката.
+     */
+    private static function savePendingModification($pending)
+    {
+        $mvc = $pending['mvc'];
+        $rec = $mvc->fetchRec($pending['id']);
+        if ($rec) {
+            $rec->modifiedBy = $pending['modifiedBy'];
+            $rec->modifiedOn = $pending['modifiedOn'];
+            $mvc->save_($rec, 'modifiedOn, modifiedBy', 'LOW_PRIORITY');
+
+            if (!empty($rec->containerId)) {
+                $container = (object) array('id' => $rec->containerId, 'modifiedOn' => $rec->modifiedOn, 'modifiedBy' => $rec->modifiedBy);
+                cls::get('doc_Containers')->save_($container, 'modifiedOn, modifiedBy', 'LOW_PRIORITY');
+            }
+            if (!empty($rec->threadId)) {
+                doc_Threads::updateThread($rec->threadId);
+            }
+        }
     }
     
     

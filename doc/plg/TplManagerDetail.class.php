@@ -12,7 +12,7 @@
  * @package   doc
  *
  * @author    Ivelin Dimov <ivelin_pdimov@abv.bg>
- * @copyright 2006 - 2014 Experta OOD
+ * @copyright 2006 - 2026 Experta EOOD
  * @license   GPL 3
  *
  * @since     v 0.1
@@ -48,26 +48,46 @@ class doc_plg_TplManagerDetail extends core_Plugin
      */
     public static function on_AfterPrepareListFields(core_Mvc $mvc, &$data)
     {
-        $masterRec = $data->masterData->rec;
-        $toggleFields = doc_TplManager::fetchField($masterRec->template, 'toggleFields');
-        
-        if (countR($toggleFields) && ($toggleFields[$mvc->className] ?? null) !== null) {
+        $hidden = self::getHiddenFields($mvc, $data->masterData->rec->template ?? null, $data->listFields);
+        foreach ($hidden as $k) {
+            unset($data->listFields[$k]);
+        }
+    }
+
+
+    /**
+     * Кои от колоните на детайла са скрити от шаблона на мастъра
+     *
+     * @param core_Mvc $Detail     - детайл
+     * @param int|null $templateId - шаблон на мастъра
+     * @param array    $listFields - колоните на детайла
+     *
+     * @return array - имената на скритите колони
+     */
+    public static function getHiddenFields($Detail, $templateId, $listFields)
+    {
+        $res = array();
+        $toggleFields = isset($templateId) ? doc_TplManager::fetchField($templateId, 'toggleFields') : null;
+
+        if (countR($toggleFields) && ($toggleFields[$Detail->className] ?? null) !== null) {
 
             // Полетата които трябва да се показват
-            $fields = arr::make($toggleFields[$mvc->className]);
+            $fields = arr::make($toggleFields[$Detail->className]);
             
             // Всички полета, които могат да се скриват/показват
-            $toggleFields = arr::make($mvc->toggleFields);
-            $intersect = array_keys(array_intersect_key($data->listFields, $toggleFields));
+            $toggleFields = arr::make($Detail->toggleFields ?? null);
+            $intersect = array_keys(array_intersect_key(arr::make($listFields, true), $toggleFields));
             
             foreach ($intersect as $k) {
                 
-                // За всяко от опционалните полета: ако не е избран да се показва, се маха
+                // За всяко от опционалните полета: ако не е избран да се показва, се скрива
                 if (!in_array($k, $fields)) {
-                    unset($data->listFields[$k]);
+                    $res[] = $k;
                 }
             }
         }
+
+        return $res;
     }
     
     

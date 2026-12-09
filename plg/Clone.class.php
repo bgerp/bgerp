@@ -8,7 +8,7 @@
  * @package   plg
  *
  * @author    Yusein Yuseinov <yyuseinov@gmail.com>
- * @copyright 2006 - 2017 Experta OOD
+ * @copyright 2006 - 2026 Experta EOOD
  * @license   GPL 3
  *
  * @since     v 0.1
@@ -357,8 +357,13 @@ class plg_Clone extends core_Plugin
     
     /**
      * Метод клониращ детайлите
+     *
+     * @param mixed         $Details     - детайли за клониране
+     * @param int           $oldMasterId - ид на клонирания запис
+     * @param int           $newMasterId - ид на новия запис
+     * @param core_Mvc|null $Master      - клас на клонирания запис
      */
-    public static function cloneDetails($Details, $oldMasterId, $newMasterId)
+    public static function cloneDetails($Details, $oldMasterId, $newMasterId, $Master = null)
     {
         // Ако има изброени детайли за клониране
         $Details = arr::make($Details, true);
@@ -412,7 +417,7 @@ class plg_Clone extends core_Plugin
                                 }
                             }
 
-                            if($Detail->invoke('BeforeSaveClonedDetail', array($dRec, $oldRec))){
+                            if($Detail->invoke('BeforeSaveClonedDetail', array($dRec, $oldRec, $Master))){
                                 $fields = null;
                                 if ($Detail->isUnique($dRec, $fields)) {
                                     
@@ -440,7 +445,7 @@ class plg_Clone extends core_Plugin
     {
         $Details = $mvc->getDetailsToClone($rec);
         $mvc->invoke('BeforeSaveCloneDetails', array($nRec, &$Details));
-        self::cloneDetails($Details, $rec->id, $nRec->id);
+        self::cloneDetails($Details, $rec->id, $nRec->id, $mvc);
     }
     
     

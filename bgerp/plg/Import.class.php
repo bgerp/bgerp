@@ -178,7 +178,7 @@ class bgerp_plg_Import extends core_Plugin
                     $content = $mvc->onFail($exp);
                 } else {
                     $exp->setRedirect();
-                    setIfNot($exp->midRes->alert, $exp->message, 'Не може да се достигне крайната цел');
+                    setPartIfNot($exp->midRes, 'alert', $exp->message ?? null, 'Не може да се достигне крайната цел');
                     $content = $exp->getResult();
                 }
             }

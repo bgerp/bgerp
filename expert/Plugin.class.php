@@ -9,7 +9,7 @@
  * @package   expert
  *
  * @author    Milen Georgiev <milen@download.bg>
- * @copyright 2006 - 2012 Experta OOD
+ * @copyright 2006 - 2026 Experta EOOD
  * @license   GPL 3
  *
  * @since     v 0.1
@@ -42,7 +42,7 @@ class expert_Plugin extends core_Plugin
                 } else {
                     $exp->setRedirect();
                     $exp->setRedirectMsgType('error');
-                    setIfNot($exp->midRes->alert, $exp->message, tr('Не може да се достигне крайната цел'));
+                    setPartIfNot($exp->midRes, 'alert', $exp->message ?? null, tr('Не може да се достигне крайната цел'));
                     $content = $exp->getResult();
                 }
             }
@@ -53,7 +53,7 @@ class expert_Plugin extends core_Plugin
                 } else {
                     $exp->setRedirect();
                     $exp->setRedirectMsgType($exp->redirectMsgType ?? 'notice');
-                    setIfNot($exp->midRes->alert, $exp->message, tr('Крайната цел е достигната'));
+                    setPartIfNot($exp->midRes, 'alert', $exp->message ?? null, tr('Крайната цел е достигната'));
                     $content = $exp->getResult();
                 }
             }

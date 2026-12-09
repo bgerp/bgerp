@@ -9,7 +9,7 @@
  * @package   pos
  *
  * @author    Ivelin Dimov <ivelin_pdimov@abv.bg>
- * @copyright 2006 - 2024 Experta OOD
+ * @copyright 2006 - 2026 Experta EOOD
  * @license   GPL 3
  *
  * @since     v 0.11
@@ -699,7 +699,6 @@ class pos_Receipts extends core_Master
                                'no' => 'Без сторниране',
                                'revertId' => 'Сторниращи',
                                'isReverted' => 'Сторнирани',
-                               'storeTransferId' => 'Прехвърлени в МСТ',
                                'transferredIn' => 'Прехвърлени в продажби');
     }
 
@@ -810,8 +809,6 @@ class pos_Receipts extends core_Master
                 $data->query->where("#returnedTotal IS NOT NULL");
             } elseif ($fState == 'revertId') {
                 $data->query->where("#revertId IS NOT NULL");
-            } elseif ($fState == 'storeTransferId') {
-                $data->query->where("#storeTransferId IS NOT NULL");
             } elseif ($fState == 'transferredIn') {
                 $data->query->where("#transferredIn IS NOT NULL");
             }

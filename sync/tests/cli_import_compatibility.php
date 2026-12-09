@@ -837,24 +837,40 @@ $tests['invalid remote IDs remain rejected'] = function () {
     }
     check(sync_Map::$importErrors === 7 && $mvc->saves === 0, 'Invalid IDs reached persistence');
 };
-$tests['local sales listing preserved regardless of payload order'] = function () {
-    $company = cls::get('crm_Companies');
-    $company->records[42] = (object) array('id' => 42);
-    mapFixture($company, 1, 42);
-    $lists = new SyncImportModel('cat_Listings', array());
-    $details = new SyncImportModel('cat_ListingDetails', array());
-    cond_Parameters::$salesList = 90;
-    foreach (array(false, true) as $reverse) {
+foreach (array(false, true) as $reverse) {
+    $tests['local sales listing and all details preserved, details first=' . (int) $reverse] = function () use ($reverse) {
+        $company = cls::get('crm_Companies');
+        $company->records[42] = (object) array('id' => 42);
+        mapFixture($company, 1, 42);
+        $lists = new SyncImportModel('cat_Listings', array('name' => new type_Varchar()));
+        $lists->records[90] = (object) array('id' => 90, 'name' => 'Local sales list');
+        $details = new SyncImportModel('cat_ListingDetails', array('listId' => new type_Key('cat_Listings')));
+        $details->records[91] = (object) array('id' => 91, 'listId' => 90);
+        cond_Parameters::$salesList = 90;
         $payload = array(
-            'cat_Listings' => array(5 => payloadRec(array('_companyId' => 1))),
-            'cat_ListingDetails' => array(6 => payloadRec(array('listId' => 5))),
+            'cat_Listings' => array(
+                5 => payloadRec(array('_companyId' => 1, 'name' => 'Remote sales list')),
+                8 => payloadRec(array('name' => 'Unrelated list')),
+            ),
+            'cat_ListingDetails' => array(
+                6 => payloadRec(array('listId' => 5)),
+                7 => payloadRec(array('listId' => 5)),
+                9 => payloadRec(array('listId' => 8)),
+            ),
             'crm_Companies' => array(1 => payloadRec(array())),
         );
         if ($reverse) { $payload = array_reverse($payload, true); }
         check(sync_Settings::importData($payload, false), 'Protected listing import failed');
-        check($lists->saves === 0 && $details->saves === 0, 'Local listing protection imported a remote list/detail');
-    }
-};
+        check(!core_Manager::$errors, 'Protected listing left a missing-parent error');
+        check(!isset($payload['cat_Listings'][5]) && !isset($payload['cat_ListingDetails'][6]) && !isset($payload['cat_ListingDetails'][7]), 'Protected listing or a sibling detail remained in the payload');
+        check(!sync_Map::getLocalId($lists, 5) && !sync_Map::getLocalId($details, 6) && !sync_Map::getLocalId($details, 7), 'Protected remote list/detail was mapped');
+        check($lists->records[90]->name === 'Local sales list' && $details->records[91]->listId === 90, 'Existing local list/detail was changed');
+        check($lists->saves === 1 && $details->saves === 1, 'Unrelated listing/detail was skipped or protected data was saved');
+        $localListId = sync_Map::getLocalId($lists, 8);
+        $localDetailId = sync_Map::getLocalId($details, 9);
+        check($localListId && $localDetailId && $details->records[$localDetailId]->listId === $localListId, 'Unrelated detail lost its listing relation');
+    };
+}
 $tests['failed payload skips final cleanup and restores modes'] = function () {
     Mode::$values = array('syncing' => 'before', 'preventNotifications' => 'before', 'syncUpdateExisting' => 'before');
     $payload = array('crm_Persons' => false);
