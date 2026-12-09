@@ -8,6 +8,17 @@
  */
 function render_alignJobHeaderFields(jobTable) {
     var scope = jobTable instanceof HTMLTableElement ? jobTable : document;
+    // В запазените описания името и мострата могат да са отделни, включително с интервал помежду им.
+    if (!jobTable || scope !== document) {
+        scope.querySelectorAll('.jobTable :not(.nowrap) > .colorName + .colorBox').forEach(function (box) {
+            var pair = document.createRange();
+            pair.setStartBefore(box.previousElementSibling);
+            pair.setEndAfter(box);
+            var wrapper = document.createElement('span');
+            wrapper.className = 'nowrap';
+            pair.surroundContents(wrapper);
+        });
+    }
     if (scope !== document && !scope.parentElement.style.maxWidth && scope.closest('.doc_Containers')
         && typeof setThreadElemWidth === 'function') {
         setThreadElemWidth();

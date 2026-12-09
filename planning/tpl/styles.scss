@@ -26,6 +26,17 @@
 	width: revert-layer;
 }
 
+.jobTable .colorName {
+	top: 0;
+}
+
+.jobTable .colorName + .colorBox {
+	top: 0;
+	// Долният ръб е основата на мострата дори когато тя съдържа &nbsp;.
+	overflow: hidden;
+	vertical-align: baseline;
+}
+
 .document .jobHeaderColumns {
 	display: flex;
 	flex-wrap: wrap;

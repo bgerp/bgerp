@@ -19,6 +19,14 @@
 .jobTable .productImage a.fancybox img[width][height] {
   width: revert-layer; }
 
+.jobTable .colorName {
+  top: 0; }
+
+.jobTable .colorName + .colorBox {
+  top: 0;
+  overflow: hidden;
+  vertical-align: baseline; }
+
 .document .jobHeaderColumns {
   display: flex;
   flex-wrap: wrap;
