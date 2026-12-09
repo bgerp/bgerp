@@ -231,7 +231,7 @@ class sales_Routes extends core_Manager
         
         // Филтриране по продавач
         if (!empty($filterRec->user)) {
-            $data->query->where(array('#salesmanId = [#1#]', $filterRec->user));
+            $data->query->where(array("#salesmanId = '[#1#]'", $filterRec->user));
         }
 
         if (isset($filterRec->type) && $filterRec->type == 'mixed') {

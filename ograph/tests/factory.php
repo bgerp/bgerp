@@ -13,6 +13,7 @@ error_reporting(E_ALL);
 mb_internal_encoding('UTF-8');
 set_error_handler(function ($level, $message, $file, $line) { throw new ErrorException($message, 0, $level, $file, $line); });
 class core_Master {}
+class core_Mvc {}
 /** Разрешава само файлове от тестовото хранилище. */
 function getFullPath($path) { return dirname(__DIR__, 2) . '/' . $path; }
 /** Представя framework проверката без база данни. */
@@ -51,4 +52,61 @@ foreach (array('og:title' => 'Тест "кавички" & текст', 'og:local
 $rejected = false;
 try { ograph_Factory::get(array('Unsupported' => 'value')); } catch (RuntimeException $e) { $rejected = true; }
 check($rejected, 'Unsupported property rejected');
+
+// Оригиналът е JPG, а връщаният от thumb_Img адрес се задава за всеки случай.
+class fileman_Files
+{
+    public static function fetchByFh($fh)
+    {
+        return $fh === 'missing' ? null : (object) array('fileHnd' => $fh, 'name' => 'original.jpg');
+    }
+}
+class thumb_Img
+{
+    public static $url;
+    public static $source;
+
+    public function __construct($args)
+    {
+        self::$source = $args[0];
+    }
+
+    public function getUrl($mode)
+    {
+        expect($mode === 'forced');
+        return self::$url;
+    }
+}
+class cms_Setup
+{
+    public static function get($name) { expect($name === 'OGRAPH_IMAGE'); return 'sharedImage'; }
+}
+class cms_Domains
+{
+    public static function getPublicDomain() { return (object) array('lang' => 'bg', 'seoTitle' => 'Test'); }
+}
+function getCurrentUrl() { return 'https://example.invalid/page'; }
+function toUrl($url, $mode) { return $url; }
+require getFullPath('fileman/Mimes.class.php');
+
+$rec = (object) array('seoTitle' => 'Test', 'seoDescription' => 'Preview');
+foreach (array(
+    'thumb.webp?t=original.jpg' => 'image/webp',
+    'thumb.JPG' => 'image/jpeg',
+    '1x1.gif' => 'image/gif',
+    'preview?t=original.jpg' => null,
+    'preview.php' => null,
+) as $path => $expectedType) {
+    thumb_Img::$url = 'https://example.invalid/' . $path;
+    ograph_Factory::prepareOgraph($rec);
+    $info = $rec->ogp->imageInfo;
+    check($info['url'] === thumb_Img::$url && ($info['type'] ?? null) === $expectedType, 'Thumbnail metadata for ' . $path);
+}
+check(thumb_Img::$source === 'sharedImage', 'Uses the configured image when the page has none');
+$rec->seoThumb = 'pageImage';
+ograph_Factory::prepareOgraph($rec);
+check(thumb_Img::$source === 'pageImage', 'Prefers the page image');
+$rec->seoThumb = 'missing';
+ograph_Factory::prepareOgraph($rec);
+check(empty($rec->ogp->imageInfo), 'A missing source file has no image metadata');
 echo "PASS {$checks} checks on PHP " . PHP_VERSION . "\n";

@@ -299,14 +299,17 @@ class ograph_Factory extends core_Master
         $rec->ogp = new stdClass();
         
         $fileSrc = !empty($rec->seoThumb) ? $rec->seoThumb : cms_Setup::get('OGRAPH_IMAGE');
-        
-        if (!empty($fileSrc)) {
-            $file = fileman_Files::fetchByFh($fileSrc);
-            $type = fileman_Files::getExt($file->name);
-            
+        $file = $fileSrc ? fileman_Files::fetchByFh($fileSrc) : null;
+
+        if (!empty($file->fileHnd)) {
             $img = new thumb_Img(array($file->fileHnd, 200, 200, 'fileman', 'isAbsolute' => true, 'mode' => 'large-no-change'));
             $imageURL = $img->getUrl('forced');
-            $rec->ogp->imageInfo = array('url' => $imageURL, 'type' => "image/{$type}");
+            $rec->ogp->imageInfo = array('url' => $imageURL);
+            $path = parse_url($imageURL, PHP_URL_PATH) ?: '';
+            $mime = fileman_Mimes::getMimeByExt(pathinfo($path, PATHINFO_EXTENSION));
+            if (strpos($mime ?? '', 'image/') === 0) {
+                $rec->ogp->imageInfo['type'] = $mime;
+            }
         }
         
         $domainRec = cms_Domains::getPublicDomain();

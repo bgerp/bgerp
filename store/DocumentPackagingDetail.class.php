@@ -10,7 +10,7 @@
  * @package   store
  *
  * @author    Ivelin Dimov <ivelin_pdimov@abv.com>
- * @copyright 2006 - 2023 Experta OOD
+ * @copyright 2006 - 2026 Experta EOOD
  * @license   GPL 3
  *
  * @since     v 0.1
@@ -44,13 +44,21 @@ class store_DocumentPackagingDetail extends store_InternalDocumentDetail
     /**
      * Плъгини за зареждане
      */
-    public $loadList = 'plg_RowTools2, store_Wrapper, plg_SaveAndNew,plg_AlignDecimals2, LastPricePolicy=sales_SalesLastPricePolicy, cat_plg_ShowCodes, plg_RowNumbering';
+    public $loadList = 'plg_RowTools2, store_Wrapper, plg_SaveAndNew,plg_AlignDecimals2, LastPricePolicy=sales_SalesLastPricePolicy, cat_plg_ShowCodes, plg_RowNumbering, doc_plg_TplManagerDetail, store_plg_TransportDataDetail';
     
     
     /**
      * Полета, които ще се показват в листов изглед
      */
-    public $listFields = 'productId=Артикул, packagingId, packQuantity,type,productType,packPrice,amount';
+    public $listFields = 'type=|*&nbsp;,productId=Артикул, packagingId, packQuantity,productType,packPrice,amount,weight=Тегло,netWeight=Нето,tareWeight=Тара,volume=Обем,transUnitId=ЛЕ';
+
+
+    /**
+     * Полета, които при клониране да не са попълнени
+     *
+     * @see plg_Clone
+     */
+    public $fieldsNotToClone = 'weight,volume,netWeight,tareWeight,transUnitId,transUnitQuantity';
     
     
     /**
@@ -86,6 +94,9 @@ class store_DocumentPackagingDetail extends store_InternalDocumentDetail
         $this->FLD('documentId', 'int', 'column=none,notNull,silent,input=hidden,mandatory');
         $this->FLD('productType', 'enum(ours=Наш артикул,other=Чужд артикул)', 'silent,caption=Вид,mandatory,notNull,default=ours,removeAndRefreshForm=productId|packagingId|quantity|quantityInPack|packPrice,smartCenter');
         parent::setFields($this);
+
+        // Мярката е с кратко име, както в основната таблица на документа
+        $this->setFieldTypeParams('packagingId', array('select' => 'shortName'));
         $this->setField('amount', 'smartCenter');
         $this->FLD('type', 'enum(in=Приемане,out=Предаване)', 'column=none,notNull,silent,mandatory,caption=Действие,after=productId,input=hidden');
         $this->setDbUnique('documentClassId,documentId,productId,packagingId,type,productType');
@@ -107,8 +118,7 @@ class store_DocumentPackagingDetail extends store_InternalDocumentDetail
     public function prepareDetailQuery_($data)
     {
         // Създаваме заявката
-        $data->query = $this->getQuery();
-        $data->query->where("#{$data->masterKey} = {$data->masterId} AND #documentClassId = {$data->masterMvc->getClassId()}");
+        $data->query = self::getDocumentQuery($data->masterMvc, $data->masterId);
         
         return $data;
     }
@@ -122,14 +132,70 @@ class store_DocumentPackagingDetail extends store_InternalDocumentDetail
      */
     public static function getRecs($mvc, $id)
     {
-        $class = cls::get($mvc);
-        $query = self::getQuery();
-        $query->where("#documentId = '{$id}' AND #documentClassId = {$class->getClassId()}");
-        
-        return $query->fetchAll();
+        return self::getDocumentQuery($mvc, $id)->fetchAll();
     }
     
     
+    /**
+     * Общото тегло, обем и логистични единици на редовете към документа
+     *
+     * @param mixed $masterMvc - клас на документа
+     * @param mixed $masterId  - ид или запис на документа
+     * @param bool  $force     - дали изчислените стойности да се запишат в празните полета
+     *
+     * @return stdClass|null - weight, volume, transUnits, netWeight, tareWeight или null ако няма редове
+     */
+    public static function getDocumentTransportInfo($masterMvc, $masterId, $force = false)
+    {
+        $Master = cls::get($masterMvc);
+        $masterRec = $Master->fetchRec($masterId);
+
+        $query = self::getDocumentQuery($Master, $masterRec->id);
+        $cQuery = clone $query;
+        if (!$cQuery->count()) return null;
+
+        return store_plg_TransportDataDetail::calcTransportInfo(cls::get(get_called_class()), $query, $masterRec->state, $force);
+    }
+
+
+    /**
+     * Дали теглото и обемът се сумират с основната таблица на документа
+     *
+     * Да - ако всички редове са в посоката на основната таблица (само предаване в ЕН, само приемане в СР)
+     *
+     * @param mixed $masterMvc - клас на документа
+     * @param mixed $masterId  - ид или запис на документа
+     *
+     * @return bool
+     */
+    public static function isTransportCombined($masterMvc, $masterId)
+    {
+        $Master = cls::get($masterMvc);
+        $masterRec = $Master->fetchRec($masterId);
+        $query = self::getDocumentQuery($Master, $masterRec->id);
+        $query->where(array("#type != '[#1#]'", $Master->getStoreMovement($masterRec)));
+
+        return !$query->count();
+    }
+
+
+    /**
+     * Заявка за редовете към документа
+     *
+     * @param mixed $masterMvc - клас на документа
+     * @param int   $masterId  - ид на документа
+     *
+     * @return core_Query
+     */
+    private static function getDocumentQuery($masterMvc, $masterId)
+    {
+        $query = self::getQuery();
+        $query->where(array("#documentId = '[#1#]' AND #documentClassId = [#2#]", $masterId, cls::get($masterMvc)->getClassId()));
+
+        return $query;
+    }
+
+
     /**
      * Изпълнява се след подготовката на ролите, които могат да изпълняват това действие
      */
@@ -179,10 +245,92 @@ class store_DocumentPackagingDetail extends store_InternalDocumentDetail
             return new core_ET('');
         }
 
+        // Ако не се сумира с основната таблица, редовете имат собствено сумиране
+        $data->separateTransportTotals = !self::isTransportCombined($data->masterMvc, $data->masterData->rec);
+
         return parent::renderDetail_($data);
     }
-    
-    
+
+
+    /**
+     * Преди запис на клониран ред - само редовете на клонирания документ, не на друг клас със същото ид
+     */
+    protected static function on_BeforeSaveClonedDetail($mvc, &$rec, $oldRec, $Master = null)
+    {
+        if (isset($Master) && $oldRec->documentClassId != $Master->getClassId()) return false;
+    }
+
+
+    /**
+     * Логистичните колони са като тези на основната таблица на документа - и спрямо шаблона му
+     */
+    protected static function on_AfterPrepareListFields($mvc, &$res, $data)
+    {
+        $mainDetail = $data->masterMvc->mainDetail ?? null;
+        if (empty($mainDetail)) return;
+
+        $MainDetail = cls::get($mainDetail);
+        $mainFields = arr::make($MainDetail->listFields, true);
+        $hidden = doc_plg_TplManagerDetail::getHiddenFields($MainDetail, $data->masterData->rec->template ?? null, $mainFields);
+        foreach (array('weight', 'netWeight', 'tareWeight', 'volume', 'transUnitId') as $fld) {
+            if (!array_key_exists($fld, $mainFields) || in_array($fld, $hidden)) {
+                unset($data->listFields[$fld]);
+            }
+        }
+    }
+
+
+    /**
+     * След рендиране на таблицата - ред със собственото сумиране на теглото и обема
+     */
+    protected static function on_AfterRenderListTable($mvc, &$tpl, $data)
+    {
+        if (empty($data->separateTransportTotals)) return;
+
+        $info = self::getDocumentTransportInfo($data->masterMvc, $data->masterData->rec);
+        if (!isset($info)) return;
+
+        $cells = '';
+        $emptyCnt = 0;
+        $haveTotals = false;
+        $totals = array();
+        foreach ($data->listFields as $name => $caption) {
+            if (strpos((string) $caption, '@') === 0) continue;
+
+            if ($name == 'transUnitId') {
+                $isLive = in_array($data->masterData->rec->state, array('draft', 'pending'));
+                $total = countR($info->transUnits) ? trans_plg_LinesPlugin::getTransUnitsVerbal($info->transUnits, 'Лог. ед. са изчислени сумарно за документа', 'noicon', $isLive) : '';
+            } elseif (in_array($name, array('weight', 'netWeight', 'tareWeight', 'volume'))) {
+                $total = trans_plg_LinesPlugin::getTotalMeasureVerbal($name, $mvc->getFieldType($name), $info->{$name});
+            } else {
+                $emptyCnt++;
+                continue;
+            }
+
+            if ($emptyCnt) {
+                $label = $haveTotals ? '' : tr('Общо');
+                $cells .= "<td colspan='{$emptyCnt}' style='text-align:right'><b>{$label}</b></td>";
+                $emptyCnt = 0;
+            }
+
+            $cells .= "<td class='rightCol'><b>[#{$name}#]</b></td>";
+            $totals[$name] = $total;
+            $haveTotals = true;
+        }
+
+        // Логистичните колони може да са скрити
+        if (!$haveTotals) return;
+
+        if ($emptyCnt) {
+            $cells .= "<td colspan='{$emptyCnt}'></td>";
+        }
+
+        $rowTpl = new ET("<tr>{$cells}</tr>");
+        $rowTpl->placeArray($totals);
+        $tpl->append($rowTpl, 'ROW_AFTER');
+    }
+
+
     /**
      * Връща съответния мастер
      */
@@ -359,8 +507,15 @@ class store_DocumentPackagingDetail extends store_InternalDocumentDetail
      */
     public static function on_AfterRecToVerbal($mvc, &$row, $rec, $fields = array())
     {
+        $typeVerbal = $row->type;
         $row->type = "<div class='centered'>{$row->type}</div>";
         $row->productId = "<div class='centered'>{$row->type}</div>";
+
+        // Стрелките са като посоката на склада в транспортната линия
+        $isIn = (($rec->type ?? null) == 'in');
+        $direction = $isIn ? "<span class='green'>&#8656;</span>" : "<span class='red'>&#8658;</span>";
+        $direction = ht::createHint($direction, '|*' . $typeVerbal, 'noicon', false, array('aiHint' => $isIn ? 'Receiving' : 'Handover'));
+        $row->type = "<div class='centered'>{$direction}</div>";
     }
 
 

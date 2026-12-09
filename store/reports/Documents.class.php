@@ -9,7 +9,7 @@
  * @package   store
  *
  * @author    Ivelin Dimov <ivelin_pdimov@abv.bg>
- * @copyright 2006 - 2022 Experta OOD
+ * @copyright 2006 - 2026 Experta EOOD
  * @license   GPL 3
  *
  * @since     v 0.1
@@ -352,6 +352,24 @@ class store_reports_Documents extends frame2_driver_TableData
 
         foreach ($sums as $masterId => $sum) {
             $res[$masterId] = (!empty($sum)) ? $sum : null;
+        }
+
+        // Документите с отговорно пазене се смятат като за транспортната линия - може да се сумира с тях
+        if ($Document instanceof store_DocumentMaster) {
+            $pQuery = store_DocumentPackagingDetail::getQuery();
+            $pQuery->where("#documentClassId = {$Document->getClassId()}");
+            $pQuery->in('documentId', array_keys($documentRecs));
+            $pQuery->show('documentId');
+            $pQuery->groupBy('documentId');
+            $pQuery->selectOnReplica();
+            $weightFld = $Document->totalWeightFieldName ?? 'weight';
+            while ($pRec = $pQuery->fetch()) {
+                $dRec = $documentRecs[$pRec->documentId];
+
+                // Записаното тегло е с предимство
+                if (isset($dRec->{$weightFld})) continue;
+                $res[$dRec->id] = $Document->getTotalTransportInfo($dRec)->weight;
+            }
         }
 
         return $res;

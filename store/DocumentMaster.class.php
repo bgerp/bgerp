@@ -1232,6 +1232,78 @@ abstract class store_DocumentMaster extends core_Master
 
 
     /**
+     * Посока на движението на основната таблица спрямо склада
+     *
+     * @param stdClass $rec
+     *
+     * @return string - in или out
+     */
+    public function getStoreMovement($rec)
+    {
+        if ($this instanceof store_Receipts) {
+
+            return (($rec->isReverse ?? null) == 'yes') ? 'out' : 'in';
+        }
+
+        return (($rec->isReverse ?? null) == 'yes') ? 'in' : 'out';
+    }
+
+
+    /**
+     * Общото тегло, обем и логистични единици на документа
+     *
+     * Отговорното пазене се добавя, само ако всичките му редове са в посоката на основната таблица.
+     * След активиране са с предимство записаните тогава общи стойности
+     *
+     * @param mixed $id
+     * @param bool  $force - дали изчислените стойности да се запишат в празните полета на редовете
+     *
+     * @return stdClass - weight, volume, transUnits, netWeight, tareWeight
+     */
+    public function getTotalTransportInfo_($id, $force = false)
+    {
+        $rec = $this->fetchRec($id);
+        $res = cls::get($this->mainDetail)->getTransportInfo($rec->id, $force);
+
+        // Извиква се винаги, за да се кешират и редовете на отговорното пазене при активиране
+        $packInfo = store_DocumentPackagingDetail::getDocumentTransportInfo($this, $rec, $force);
+        $isLive = $force || in_array($rec->state, array('draft', 'pending'));
+        if (isset($packInfo) && store_DocumentPackagingDetail::isTransportCombined($this, $rec)) {
+            if (empty($res->storableCount)) {
+
+                // Без складируеми редове в основната таблица - само отговорното пазене
+                $res = $packInfo;
+            } else {
+
+                // Липсващо тегло/обем в една от таблиците прави и общото неизвестно
+                foreach (array('weight', 'volume', 'netWeight', 'tareWeight') as $fld) {
+                    $res->{$fld} = (isset($res->{$fld}) && isset($packInfo->{$fld})) ? $res->{$fld} + $packInfo->{$fld} : null;
+                }
+                foreach ($packInfo->transUnits as $unitId => $uQuantity) {
+                    $res->transUnits[$unitId] = ($res->transUnits[$unitId] ?? 0) + $uQuantity;
+                }
+            }
+        }
+
+        // Записаното при активиране (и при стари документи - преди отговорното пазене да се сумира)
+        if (!$isLive) {
+            $measures = array('weight' => 'totalWeightFieldName', 'volume' => 'totalVolumeFieldName', 'netWeight' => 'totalNetWeightFieldName', 'tareWeight' => 'totalTareWeightFieldName');
+            foreach ($measures as $measure => $fldProp) {
+                $fld = $this->{$fldProp} ?? $measure;
+                if (isset($rec->{$fld})) {
+                    $res->{$measure} = $rec->{$fld};
+                }
+            }
+            if (!empty($rec->transUnits)) {
+                $res->transUnits = $rec->transUnits;
+            }
+        }
+
+        return $res;
+    }
+
+
+    /**
      * Информацията на документа, за показване в транспортната линия
      *
      * @param mixed $id
@@ -1266,7 +1338,7 @@ abstract class store_DocumentMaster extends core_Master
         $rec = static::fetchRec($rec);
         $res = array('baseAmount' => null, 'amount' => null, 'currencyId' => null, 'notes' => $rec->lineNotes ?? null, 'deliveryOn' => $rec->deliveryOn ?? null);
         $res['stores'] = array($rec->storeId);
-        $res['storeMovement'] = ($this instanceof store_Receipts) ? (($rec->isReverse == 'yes') ? 'out' : 'in') : (($rec->isReverse == 'yes') ? 'in' : 'out');
+        $res['storeMovement'] = $this->getStoreMovement($rec);
         $res['cases'] = array();
 
         $contragentClass = cls::get($rec->contragentClassId);
