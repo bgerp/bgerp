@@ -160,12 +160,15 @@ abstract class deals_DealMaster extends deals_DealBase
         $overdueToleranceAmount = deals_Setup::get('OVERDUE_TOLERANCE_AMOUNT');
 
         $explained = "Баланс <b>{$amountBl}</b>; Днес {$today}<br />";
-        // Ако имаме фактури към сделката
-        $invoices = deals_Helper::getInvoicePayments($rec->threadId, null, false);
+        // Ако имаме фактури към сделката (обединената не ги чете - просрочието е в обединяващата)
+        $invoices = !empty($rec->closeWith) ? array() : deals_Helper::getInvoicePayments($rec->threadId, null, false);
         $countInvoices = countR($invoices);
         $explained .= "Брой фактури: <b>{$countInvoices}</b>" . "<br />";
 
-        if ($countInvoices) {
+        // Обединената сделка се плаща в обединяващата - просрочието се гледа само там
+        if (!empty($rec->closeWith)) {
+            $explained .= "Обединена в друга сделка - без просрочие<br />";
+        } elseif ($countInvoices) {
             $baseCurrencyCode = acc_Periods::getBaseCurrencyCode($rec->valior);
             $overdueAmount = $overdueAmountPerDays = 0;
             $overdueAddDays = deals_Setup::get('ADD_DAYS_TO_DUE_DATE_FOR_OVERDUE');
@@ -2155,6 +2158,32 @@ abstract class deals_DealMaster extends deals_DealBase
                 reportException($e);
                 continue;
            }
+        }
+    }
+
+
+    /**
+     * Преизчислява платежното състояние на обединените в друга сделка просрочени сделки
+     */
+    public static function recalcMergedOverduePaymentStates()
+    {
+        $Class = cls::get(get_called_class());
+        $query = $Class->getQuery();
+        $query->where("#closeWith IS NOT NULL AND #paymentState = 'overdue'");
+        $error = null;
+        while ($rec = $query->fetch()) {
+            try {
+                $rec->paymentState = $Class->getPaymentState($rec);
+                $Class->save_($rec, 'paymentState,overdueAmountPerDays,overdueAmount');
+            } catch (core_exception_Expect $e) {
+                reportException($e);
+                $error = $e;
+            }
+        }
+
+        // При неуспех миграцията не се отбелязва като изпълнена и се повтаря
+        if (isset($error)) {
+            throw $error;
         }
     }
 
