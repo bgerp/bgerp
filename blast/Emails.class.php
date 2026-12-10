@@ -267,6 +267,8 @@ class blast_Emails extends core_Master
         $this->FLD('errMsg', 'varchar', 'caption=Съобщение за грешка, input=none');
         
         $this->FNC('srcLink', 'varchar', 'caption=Списък');
+
+        $this->setDbIndex('state');
     }
     
     

@@ -199,6 +199,7 @@ class blast_Lists extends core_Master
         $this->FLD('negativeList', 'keylist(mvc=blast_Lists, select=title, where=#state !\\= \\\'rejected\\\')', 'caption=Списък->Игнориране');
         
         $this->setDbUnique('title');
+        $this->setDbIndex('keyField,createdOn');
     }
     
     
