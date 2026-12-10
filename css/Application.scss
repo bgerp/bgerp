@@ -92,7 +92,7 @@ $orange: #f90; /*оранжево като при ховър на менюто*/
 	td{
 		vertical-align: top;
 		line-height: 1.5em;
-		&:first-child {
+		&.rowtools-column {
 			white-space:nowrap;
 		}
 	}
