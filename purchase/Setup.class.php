@@ -179,6 +179,7 @@ class purchase_Setup extends core_ProtoSetup
         'purchase_SparePartsProtocolReturnedDetails',
         'migrate::fixInvoices2824',
         'migrate::forceIsPurchaseOverdue2451',
+        'migrate::clearMergedPurchasesOverdue2650',
     );
     
     
@@ -302,5 +303,15 @@ class purchase_Setup extends core_ProtoSetup
     {
         $callOn = dt::addSecs(200);
         core_CallOnTime::setOnce('core_Cron', 'forceProcess', 'IsPurchaseOverdue', $callOn);
+    }
+
+
+    /**
+     * Обединените в друга сделка покупки вече не се водят просрочени
+     */
+    public function clearMergedPurchasesOverdue2650()
+    {
+        $callOn = dt::addSecs(120);
+        core_CallOnTime::setOnce('purchase_Purchases', 'recalcMergedOverduePaymentStates', null, $callOn);
     }
 }
