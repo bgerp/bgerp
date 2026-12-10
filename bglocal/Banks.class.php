@@ -95,60 +95,15 @@ class bglocal_Banks extends core_Manager
     
     
     /**
-     * Връща името на банката по зададен IBAN
+     * Банката по кода в IBAN-а: име (name), BIC (bic) и адрес (address)
      *
-     * @param string $iban
-     *
-     * @return string|null
-     */
-    public static function getBankName($iban)
-    {
-        $rec = static::fetchByIban($iban);
-
-        return $rec->name ?? null;
-    }
-
-
-    /**
-     * Връща BIC-а на банката по зададен IBAN
-     *
-     * @param string $iban
-     *
-     * @return string|null
-     */
-    public static function getBankBic($iban)
-    {
-        $rec = static::fetchByIban($iban);
-
-        return $rec->bic ?? null;
-    }
-
-
-    /**
-     * Връща адреса на банката по зададен IBAN
-     *
-     * @param string $iban
-     *
-     * @return string|null
-     */
-    public static function getBankAddress($iban)
-    {
-        $rec = static::fetchByIban($iban);
-
-        return !empty($rec->address) ? $rec->address : null;
-    }
-
-
-    /**
-     * Банката по кода в IBAN-а
-     *
-     * @param string $iban
+     * @param string|null $iban
      *
      * @return stdClass|null
      */
-    protected static function fetchByIban($iban)
+    public static function getBankDataFromIban($iban)
     {
-        if (preg_match('/^#/', $iban ?? '')) {
+        if (empty($iban) || preg_match('/^#/', $iban)) {
 
             return null;
         }

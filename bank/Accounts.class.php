@@ -147,9 +147,10 @@ class bank_Accounts extends core_Master
             if (!$data->form->gotErrors()) {
                 
                 // по дефолт извличаме името на банката и bic-а ако можем
-                $data->form->setDefault('bank', bglocal_Banks::getBankName($rec->iban));
-                $data->form->setDefault('bic', bglocal_Banks::getBankBic($rec->iban));
-                $data->form->setDefault('bankAddress', bglocal_Banks::getBankAddress($rec->iban));
+                $bankData = bglocal_Banks::getBankDataFromIban($rec->iban);
+                $data->form->setDefault('bank', $bankData->name ?? null);
+                $data->form->setDefault('bic', $bankData->bic ?? null);
+                $data->form->setDefault('bankAddress', $bankData->address ?? null);
             }
         }
     }
@@ -221,8 +222,9 @@ class bank_Accounts extends core_Master
             $bic = null;
 
             if ($iban !== '' && $iban[0] !== '#') {
-                $bank = bglocal_Banks::getBankName($iban);
-                $bic = bglocal_Banks::getBankBic($iban);
+                $bankData = bglocal_Banks::getBankDataFromIban($iban);
+                $bank = $bankData->name ?? null;
+                $bic = $bankData->bic ?? null;
             }
 
             if (empty($form->rec->bank)) {
@@ -545,12 +547,14 @@ class bank_Accounts extends core_Master
         $canonicalIban = $IbanType->canonize($iban);
         if (static::fetchByIban($canonicalIban))  return null;
 
+        $bankData = bglocal_Banks::getBankDataFromIban($iban);
         $rec = (object) array('iban'          => $iban,
                               'contragentCls' => $contragentClsId,
                               'contragentId'  => $contragentId,
                               'currencyId'    => $currencyId,
-                              'bank'          => bglocal_Banks::getBankName($iban),
-                              'bic'           => bglocal_Banks::getBankBic($iban));
+                              'bank'          => $bankData->name ?? null,
+                              'bic'           => $bankData->bic ?? null,
+                              'bankAddress'   => $bankData->address ?? null);
 
         return bank_Accounts::save($rec);
     }

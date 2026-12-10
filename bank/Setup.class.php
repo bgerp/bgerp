@@ -182,7 +182,7 @@ class bank_Setup extends core_ProtoSetup
         $query->where("#iban NOT LIKE '#%'");
         $query->show('id,iban,bankAddress');
         while ($rec = $query->fetch()) {
-            $address = bglocal_Banks::getBankAddress($rec->iban);
+            $address = bglocal_Banks::getBankDataFromIban($rec->iban)->address ?? null;
             if (empty($address)) continue;
 
             $rec->bankAddress = $address;
