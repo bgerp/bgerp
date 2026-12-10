@@ -368,6 +368,39 @@ $tests['zero and deleted mappings are repaired'] = function () {
         check($local > 0 && sync_Map::getLocalId($mvc, $remote) === $local, 'Stale mapping was not repaired');
     }
 };
+$tests['deleted mapped master and detail are recreated once with local references'] = function () {
+    $master = new SyncImportModel('Fixture_Masters', array('name' => new type_Varchar()), 'name');
+    $detail = new SyncImportModel('Fixture_Details', array('masterId' => new type_Key('Fixture_Masters'), 'name' => new type_Varchar()), 'name');
+    mapFixture($master, 1, 998);
+    mapFixture($detail, 2, 999);
+    $payload = array(
+        'Fixture_Details' => array(2 => payloadRec(array('masterId' => 1, 'name' => 'Remote detail'))),
+        'Fixture_Masters' => array(1 => payloadRec(array('name' => 'Remote master'))),
+    );
+    check(sync_Map::getLocalId($master, 1) === null && sync_Map::getLocalId($detail, 2) === null, 'Deleted targets must not resolve to stale local IDs');
+    check(sync_Settings::importData($payload, false), 'Deleted master/detail could not be restored from a valid payload');
+    $masterId = sync_Map::getLocalId($master, 1);
+    $detailId = sync_Map::getLocalId($detail, 2);
+    check($masterId === 100 && $detailId === 100 && $detail->records[$detailId]->masterId === $masterId, 'Restored detail must reference the new local master');
+    check($master->saves === 1 && $detail->saves === 1, 'Restore must create exactly one master and detail');
+    check(sync_Settings::importData($payload, false), 'Repeated restored payload failed');
+    check($master->saves === 1 && $detail->saves === 1 && count($master->records) === 1 && count($detail->records) === 1, 'Repeated import duplicated restored records');
+};
+$tests['restoring a missing master preserves an existing detail in no-update mode'] = function () {
+    $master = new SyncImportModel('Fixture_Masters', array('name' => new type_Varchar()), 'name');
+    $detail = new SyncImportModel('Fixture_Details', array('masterId' => new type_Key('Fixture_Masters'), 'name' => new type_Varchar()), 'name');
+    mapFixture($master, 1, 998);
+    $detail->records[42] = payloadRec(array('id' => 42, 'masterId' => 998, 'name' => 'Local detail'));
+    mapFixture($detail, 2, 42);
+    $before = serialize($detail->records);
+    $payload = array(
+        'Fixture_Details' => array(2 => payloadRec(array('masterId' => 1, 'name' => 'Remote detail'))),
+        'Fixture_Masters' => array(1 => payloadRec(array('name' => 'Remote master'))),
+    );
+    check(sync_Settings::importData($payload, false), 'Missing master restoration failed');
+    check(sync_Map::getLocalId($master, 1) === 100 && sync_Map::getLocalId($detail, 2) === 42, 'Restoration changed an existing detail mapping');
+    check($detail->saves === 0 && serialize($detail->records) === $before, 'No-update must not repair or overwrite an existing orphan detail');
+};
 $tests['save and mapping failures can be retried'] = function () {
     $mvc = new SyncImportModel('Fixture_Items', array('name' => new type_Varchar()), 'name');
     $payload = array('Fixture_Items' => array(1 => payloadRec(array('name' => 'New'))));
