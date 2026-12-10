@@ -1201,6 +1201,14 @@ class doc_Threads extends core_Manager
             $tRec = $this->fetch($threadId);
         }
 
+        if (!$exp->lastDialog && in_array($exp->Cmd, array('next', 'back'), true)) {
+            $exp->setRedirect(toUrl(getRetUrl() ?: array('doc_Folders', 'list')));
+            $exp->setRedirectMsgType('warning');
+            $exp->midRes->alert = tr('Данните от предишната стъпка вече не са налични. Започнете преместването отначало.');
+
+            return 'DIALOG';
+        }
+
         Mode::set('threadMove', true);
 
         // TODO RequireRightFor

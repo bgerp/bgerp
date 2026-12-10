@@ -223,13 +223,28 @@ class tesseract_Converter extends core_Manager
             
             $ext = fileman_Files::getExt($fRec->name);
         } else {
+            if (core_Os::isWindows()) {
+                $fileHnd = str_replace('\\', '/', $fileHnd);
+            }
             expect(static::canExtract($fileHnd));
             
             $ext = fileman_Files::getExt($fileHnd);
         }
         
         // Ако е pdf файл, тогава го преобразуваме в tiff
-        if ($ext == 'pdf') {
+        if ($ext == 'pdf' && core_Os::isWindows()) {
+            $pdfPath = !empty($params['isPath']) ? $fileHnd : fileman::extract($fileHnd);
+            $params['pageDir'] = fileman_Files::getTempPath();
+            $convArr = static::getWindowsPdfPages($pdfPath, $params['pageDir']);
+            if (!$convArr) {
+                static::abortPdfConvert($pdfPath, $params);
+
+                return '';
+            }
+            if (empty($params['isPath'])) {
+                $params['delPath'] = $pdfPath;
+            }
+        } elseif ($ext == 'pdf') {
             $maxPageCnt = 9;
             $midPageCnt = (int) ($maxPageCnt / 3);
             
@@ -273,15 +288,7 @@ class tesseract_Converter extends core_Manager
             }
 
             // Рендират се само страниците за OCR - по 3 от началото, средата и края при дълги документи
-            $pageRanges = array();
-            if ($pdfPageCnt > $maxPageCnt) {
-                $midStart = (int) ($pdfPageCnt / 2) - 1;
-                $pageRanges[] = array(0, $midPageCnt - 1);
-                $pageRanges[] = array($midStart, $midStart + $midPageCnt - 1);
-                $pageRanges[] = array($pdfPageCnt - $midPageCnt, $pdfPageCnt - 1);
-            } else {
-                $pageRanges[] = array(0, $maxPageCnt - 1);
-            }
+            $pageRanges = static::getPdfPageRanges($pdfPageCnt, $maxPageCnt);
 
             $timeLimit = fconv_Script::getTimeLimitScript();
 
@@ -427,7 +434,11 @@ class tesseract_Converter extends core_Manager
             }
             
             // Скрипта, който ще конвертира
-            $Script->lineExec(get_called_class() . '::fconvLineExec', array('LANG' => 'en_US.UTF-8', 'HOME' => $Script->tempPath, 'errFilePath' => $errFilePath));
+            $lineParams = array('errFilePath' => $errFilePath);
+            if (!core_Os::isWindows()) {
+                $lineParams += array('LANG' => 'en_US.UTF-8', 'HOME' => $Script->tempPath);
+            }
+            $Script->lineExec(get_called_class() . '::fconvLineExec', $lineParams);
             
             // Функцията, която ще се извика след приключване на операцията, ако се стартира асинхронно
             if ($params['asynch']) {
@@ -448,6 +459,12 @@ class tesseract_Converter extends core_Manager
             // Стартираме скрипта
             if ($Script->run($params['asynch']) === false) {
                 fileman_Indexes::createError($params);
+                if ($params['asynch']) {
+                    static::cleanPdfPages($params);
+                    core_Locks::release($params['lockId']);
+
+                    return;
+                }
             }
             
             $text = '';
@@ -464,8 +481,6 @@ class tesseract_Converter extends core_Manager
                 }
                 
                 $resText .= $text;
-                
-                core_Locks::release($params['lockId']);
             } else {
                 // Добавяме съобщение
                 status_Messages::newStatus('|Стартирано е извличането на текст с OCR', 'success');
@@ -480,15 +495,89 @@ class tesseract_Converter extends core_Manager
             
             $params['content'] = $resText;
             
-            if (empty($params['content']) && fileman_Indexes::haveErrors($params['outFilePath'], $params)) {
-                core_Locks::release($params['lockId']);
-            } else {
+            if ($params['content'] !== '' || !fileman_Indexes::haveErrors($params['outFilePath'], $params)) {
                 fileman_Indexes::saveContent($params);
-
-                core_Locks::release($params['lockId']);
             }
+            core_Locks::release($params['lockId']);
+            static::cleanPdfPages($params);
+        }
 
-            static::deleteExtractedPdf($params['delPath'] ?? '');
+        return $params['asynch'] ? $text : $resText;
+    }
+
+
+    /** Zero-based inclusive ranges, sampling the beginning, middle and end of long PDFs. */
+    protected static function getPdfPageRanges($pages, $limit)
+    {
+        if ($pages <= $limit) {
+            return array(array(0, ($pages ?: $limit) - 1));
+        }
+
+        $count = (int) ($limit / 3);
+        $middle = (int) ($pages / 2) - 1;
+
+        return array(array(0, $count - 1), array($middle, $middle + $count - 1), array($pages - $count, $pages - 1));
+    }
+
+
+    /** Rasterize in an isolated directory using the configured Windows Poppler installation. */
+    protected static function getWindowsPdfPages($pdfPath, $dir)
+    {
+        $cairo = poppler_Setup::get('PDFTOCAIRO_PATH');
+        $binDir = dirname(str_replace('\\', '/', $cairo));
+        $pdfInfo = ($binDir === '.') ? 'pdfinfo' : $binDir . '/pdfinfo.exe';
+        $info = static::runWindowsPoppler(array($pdfInfo, $pdfPath));
+        if (!$info || !preg_match('/^Pages:\s*(\d+)/mi', $info, $match)) {
+            return array();
+        }
+        $pages = (int) $match[1];
+        if (!$pages || $pages > 200) {
+            return array();
+        }
+
+        foreach (static::getPdfPageRanges($pages, 9) as list($first, $last)) {
+            // Bound the longest side to approximately A4 at 300 dpi.
+            $args = array($cairo, '-png', '-gray', '-scale-to', '3508',
+                '-f', $first + 1, '-l', $last + 1, $pdfPath, $dir . '/page');
+            if (static::runWindowsPoppler($args) === false) {
+                return array();
+            }
+        }
+        $images = glob($dir . '/page-*.png') ?: array();
+        natsort($images);
+
+        return array_values($images);
+    }
+
+
+    /** Pass paths directly to Poppler so cmd.exe cannot expand characters in filenames. */
+    protected static function runWindowsPoppler($args)
+    {
+        $output = tmpfile();
+        if (!$output) {
+            return false;
+        }
+        $proc = @proc_open($args, array(1 => $output, 2 => $output), $pipes);
+        $code = -1;
+        if (is_resource($proc)) {
+            $deadline = microtime(true) + 60;
+            while (($status = proc_get_status($proc)) && $status['running'] && microtime(true) < $deadline) {
+                usleep(50000);
+            }
+            if ($status && !$status['running']) {
+                $code = $status['exitcode'];
+            } else {
+                proc_terminate($proc);
+            }
+            proc_close($proc);
+        }
+        rewind($output);
+        $text = stream_get_contents($output, 32768);
+        fclose($output);
+        if ($code !== 0) {
+            log_System::add(get_called_class(), basename($args[0]) . ' (exit ' . $code . '): ' . substr($text, 0, 1000), null, 'warning');
+
+            return false;
         }
 
         return $text;
@@ -504,6 +593,9 @@ class tesseract_Converter extends core_Manager
      */
     protected static function abortPdfConvert($pdfPath, $params)
     {
+        if (!empty($params['pageDir'])) {
+            core_Os::deleteDir($params['pageDir']);
+        }
         if (!empty($params['dataId'])) {
             fileman_Indexes::createError($params);
             fileman_Indexes::createErrorLog($params['dataId'], $params['type'] ?? '');
@@ -530,6 +622,16 @@ class tesseract_Converter extends core_Manager
             fileman::deleteTempPath($pdfPath);
         }
     }
+
+
+    /** Release the rendered pages and the source copy owned by fileman. */
+    protected static function cleanPdfPages($params)
+    {
+        if (!empty($params['pageDir'])) {
+            core_Os::deleteDir($params['pageDir']);
+        }
+        static::deleteExtractedPdf($params['delPath'] ?? '');
+    }
     
     
     /**
@@ -551,7 +653,7 @@ class tesseract_Converter extends core_Manager
             fileman_Indexes::saveContent($params);
         }
 
-        static::deleteExtractedPdf($params['delPath'] ?? '');
+        static::cleanPdfPages($params);
 
         core_Locks::release($params['lockId']);
         
