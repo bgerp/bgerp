@@ -465,13 +465,16 @@ class bank_OwnAccounts extends core_Master
         $acc->currencyCode = currency_Currencies::getCodeById($acc->currencyId);
         expect($acc, $ownAcc);
         
-        if (!$acc->bank || !$acc->bic) {
+        if (!$acc->bank || !$acc->bic || empty($acc->bankAddress)) {
             $bankData = bglocal_Banks::getBankDataFromIban($acc->iban);
             if (!$acc->bank) {
                 $acc->bank = $bankData->name ?? null;
             }
             if (!$acc->bic) {
                 $acc->bic = $bankData->bic ?? null;
+            }
+            if (empty($acc->bankAddress)) {
+                $acc->bankAddress = $bankData->address ?? null;
             }
         }
         
