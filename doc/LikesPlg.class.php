@@ -8,7 +8,7 @@
  * @package   doc
  *
  * @author    Yusein Yuseinov <yyuseinov@gmail.com>
- * @copyright 2006 - 2015 Experta OOD
+ * @copyright 2006 - 2026 Experta EOOD
  * @license   GPL 3
  *
  * @since     v 0.1
@@ -93,9 +93,12 @@ class doc_LikesPlg extends core_Plugin
                 $url = array($mvc, 'single', Request::get('id', 'int'), 'like' => true);
                 bgerp_Notifications::clear($url);
                 
+                // Записът може да е изтрит - тогава няма нишка
                 $rec = $mvc->fetch($id);
-                $url = array('doc_Threads', 'list', 'threadId' => $rec->threadId, 'like' => 1);
-                bgerp_Notifications::clear($url);
+                if (!empty($rec->threadId)) {
+                    $url = array('doc_Threads', 'list', 'threadId' => $rec->threadId, 'like' => 1);
+                    bgerp_Notifications::clear($url);
+                }
             }
             
             return ;

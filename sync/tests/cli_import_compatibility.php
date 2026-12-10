@@ -172,7 +172,10 @@ class SyncImportModel
         return true;
     }
 }
-class crm_Companies {}
+class crm_Companies
+{
+    public static function forceCoverAndFolder($id) { return cls::get(__CLASS__)->fetchField($id, 'folderId'); }
+}
 class cms_Domains
 {
     public static function fetch($condition)
@@ -367,6 +370,39 @@ $tests['zero and deleted mappings are repaired'] = function () {
         $local = sync_Map::importRec($mvc, $remote, $payload, controller(), false);
         check($local > 0 && sync_Map::getLocalId($mvc, $remote) === $local, 'Stale mapping was not repaired');
     }
+};
+$tests['deleted mapped master and detail are recreated once with local references'] = function () {
+    $master = new SyncImportModel('Fixture_Masters', array('name' => new type_Varchar()), 'name');
+    $detail = new SyncImportModel('Fixture_Details', array('masterId' => new type_Key('Fixture_Masters'), 'name' => new type_Varchar()), 'name');
+    mapFixture($master, 1, 998);
+    mapFixture($detail, 2, 999);
+    $payload = array(
+        'Fixture_Details' => array(2 => payloadRec(array('masterId' => 1, 'name' => 'Remote detail'))),
+        'Fixture_Masters' => array(1 => payloadRec(array('name' => 'Remote master'))),
+    );
+    check(sync_Map::getLocalId($master, 1) === null && sync_Map::getLocalId($detail, 2) === null, 'Deleted targets must not resolve to stale local IDs');
+    check(sync_Settings::importData($payload, false), 'Deleted master/detail could not be restored from a valid payload');
+    $masterId = sync_Map::getLocalId($master, 1);
+    $detailId = sync_Map::getLocalId($detail, 2);
+    check($masterId === 100 && $detailId === 100 && $detail->records[$detailId]->masterId === $masterId, 'Restored detail must reference the new local master');
+    check($master->saves === 1 && $detail->saves === 1, 'Restore must create exactly one master and detail');
+    check(sync_Settings::importData($payload, false), 'Repeated restored payload failed');
+    check($master->saves === 1 && $detail->saves === 1 && count($master->records) === 1 && count($detail->records) === 1, 'Repeated import duplicated restored records');
+};
+$tests['restoring a missing master preserves an existing detail in no-update mode'] = function () {
+    $master = new SyncImportModel('Fixture_Masters', array('name' => new type_Varchar()), 'name');
+    $detail = new SyncImportModel('Fixture_Details', array('masterId' => new type_Key('Fixture_Masters'), 'name' => new type_Varchar()), 'name');
+    mapFixture($master, 1, 998);
+    $detail->records[42] = payloadRec(array('id' => 42, 'masterId' => 998, 'name' => 'Local detail'));
+    mapFixture($detail, 2, 42);
+    $before = serialize($detail->records);
+    $payload = array(
+        'Fixture_Details' => array(2 => payloadRec(array('masterId' => 1, 'name' => 'Remote detail'))),
+        'Fixture_Masters' => array(1 => payloadRec(array('name' => 'Remote master'))),
+    );
+    check(sync_Settings::importData($payload, false), 'Missing master restoration failed');
+    check(sync_Map::getLocalId($master, 1) === 100 && sync_Map::getLocalId($detail, 2) === 42, 'Restoration changed an existing detail mapping');
+    check($detail->saves === 0 && serialize($detail->records) === $before, 'No-update must not repair or overwrite an existing orphan detail');
 };
 $tests['save and mapping failures can be retried'] = function () {
     $mvc = new SyncImportModel('Fixture_Items', array('name' => new type_Varchar()), 'name');
@@ -838,12 +874,41 @@ $tests['invalid remote IDs remain rejected'] = function () {
     check(sync_Map::$importErrors === 7 && $mvc->saves === 0, 'Invalid IDs reached persistence');
 };
 foreach (array(false, true) as $reverse) {
+    foreach (array('missing' => '89', 'malformed' => '90x', 'zero' => '0', 'negative' => '-90') as $case => $selectedId) {
+        $tests['invalid selected sales listing permits import, ' . $case . ', details first=' . (int) $reverse] = function () use ($reverse, $selectedId) {
+            $company = cls::get('crm_Companies');
+            $company->records[42] = (object) array('id' => 42, 'folderId' => 55);
+            mapFixture($company, 1, 42);
+            $lists = new SyncImportModel('cat_Listings', array('name' => new type_Varchar()));
+            $lists->records[90] = (object) array('id' => 90, 'name' => 'Unrelated local list');
+            $details = new SyncImportModel('cat_ListingDetails', array('listId' => new type_Key('cat_Listings')));
+            cond_Parameters::$salesList = $selectedId;
+            $payload = array(
+                'cat_Listings' => array(5 => payloadRec(array('_companyId' => 1, 'name' => 'Remote sales list'))),
+                'cat_ListingDetails' => array(6 => payloadRec(array('listId' => 5)), 7 => payloadRec(array('listId' => 5))),
+                'crm_Companies' => array(1 => payloadRec(array())),
+            );
+            if ($reverse) { $payload = array_reverse($payload, true); }
+            check(sync_Settings::importData($payload, false), 'Invalid selected listing blocked import');
+            check(!core_Manager::$errors, 'Invalid selected listing left an import error');
+            check(isset($payload['cat_Listings'][5], $payload['cat_ListingDetails'][6], $payload['cat_ListingDetails'][7]), 'Invalid selection removed the incoming listing branch');
+            $localListId = sync_Map::getLocalId($lists, 5);
+            check($localListId && $localListId !== 90 && $lists->saves === 1 && $details->saves === 2, 'Incoming listing or details were skipped');
+            check(($lists->records[$localListId]->folderId ?? null) === 55, 'Incoming listing lost its company folder');
+            foreach (array(6, 7) as $remoteId) {
+                $localDetailId = sync_Map::getLocalId($details, $remoteId);
+                check($localDetailId && ($details->records[$localDetailId]->listId ?? null) === $localListId, 'Imported detail lost its listing relation');
+            }
+            check(($lists->records[90]->name ?? null) === 'Unrelated local list', 'Unrelated local list was changed');
+            check(cond_Parameters::$salesList === $selectedId, 'Import hook rewrote the selected condition');
+        };
+    }
     $tests['local sales listing and all details preserved, details first=' . (int) $reverse] = function () use ($reverse) {
         $company = cls::get('crm_Companies');
         $company->records[42] = (object) array('id' => 42);
         mapFixture($company, 1, 42);
         $lists = new SyncImportModel('cat_Listings', array('name' => new type_Varchar()));
-        $lists->records[90] = (object) array('id' => 90, 'name' => 'Local sales list');
+        $lists->records[90] = (object) array('id' => 90, 'name' => 'Local sales list', 'state' => 'closed');
         $details = new SyncImportModel('cat_ListingDetails', array('listId' => new type_Key('cat_Listings')));
         $details->records[91] = (object) array('id' => 91, 'listId' => 90);
         cond_Parameters::$salesList = 90;
