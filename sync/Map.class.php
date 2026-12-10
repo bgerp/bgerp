@@ -1336,6 +1336,18 @@ class sync_Map extends core_Manager
      */
     public static function cleanupMissingLocalRecords($batchSize = 1000)
     {
+        // Изоставаща реплика не е доказателство за физическо изтриване.
+        return core_Manager::callWithoutReplica(function () use ($batchSize) {
+            return self::cleanupMissingLocalRecordsOnPrimary($batchSize);
+        });
+    }
+
+
+    /**
+     * Проверява и премахва остарелите връзки само в основната база.
+     */
+    protected static function cleanupMissingLocalRecordsOnPrimary($batchSize)
+    {
         $batchSize = max(1, min(10000, (int) $batchSize));
         $deleted = 0;
         $complete = true;

@@ -104,10 +104,11 @@ class bank_Accounts extends core_Master
         $this->FLD('contragentId', 'int', 'caption=Контрагент->Обект,mandatory,input=hidden,silent');
         
         // Макс. IBAN дължина е 34 символа (http://www.nordea.dk/Erhverv/Betalinger%2bog%2bkort/Betalinger/IBAN/40532.html)
-        $this->FLD('iban', 'iban_Type(64)', 'caption=IBAN / №,mandatory,removeAndRefreshForm=bic|bank,silent');
+        $this->FLD('iban', 'iban_Type(64)', 'caption=IBAN / №,mandatory,removeAndRefreshForm=bic|bank|bankAddress,silent');
         $this->FLD('currencyId', 'key(mvc=currency_Currencies, select=code)', 'caption=Валута,mandatory');
         $this->FLD('bic', 'varchar(12)', 'caption=BIC');
         $this->FLD('bank', 'varchar(64)', 'caption=Банка');
+        $this->FLD('bankAddress', 'varchar(255)', 'caption=Адрес');
         $this->FLD('comment', 'richtext(bucket=Notes,rows=6)', 'caption=Бележки');
         $this->FLD('state', 'enum(active=Активно,closed=Затворено,rejected=Оттеглено)', 'caption=Състояние,input=none,notNull,value=active');
 
@@ -146,8 +147,10 @@ class bank_Accounts extends core_Master
             if (!$data->form->gotErrors()) {
                 
                 // по дефолт извличаме името на банката и bic-а ако можем
-                $data->form->setDefault('bank', bglocal_Banks::getBankName($rec->iban));
-                $data->form->setDefault('bic', bglocal_Banks::getBankBic($rec->iban));
+                $bankData = bglocal_Banks::getBankDataFromIban($rec->iban);
+                $data->form->setDefault('bank', $bankData->name ?? null);
+                $data->form->setDefault('bic', $bankData->bic ?? null);
+                $data->form->setDefault('bankAddress', $bankData->address ?? null);
             }
         }
     }
@@ -219,8 +222,9 @@ class bank_Accounts extends core_Master
             $bic = null;
 
             if ($iban !== '' && $iban[0] !== '#') {
-                $bank = bglocal_Banks::getBankName($iban);
-                $bic = bglocal_Banks::getBankBic($iban);
+                $bankData = bglocal_Banks::getBankDataFromIban($iban);
+                $bank = $bankData->name ?? null;
+                $bic = $bankData->bic ?? null;
             }
 
             if (empty($form->rec->bank)) {
@@ -543,12 +547,14 @@ class bank_Accounts extends core_Master
         $canonicalIban = $IbanType->canonize($iban);
         if (static::fetchByIban($canonicalIban))  return null;
 
+        $bankData = bglocal_Banks::getBankDataFromIban($iban);
         $rec = (object) array('iban'          => $iban,
                               'contragentCls' => $contragentClsId,
                               'contragentId'  => $contragentId,
                               'currencyId'    => $currencyId,
-                              'bank'          => bglocal_Banks::getBankName($iban),
-                              'bic'           => bglocal_Banks::getBankBic($iban));
+                              'bank'          => $bankData->name ?? null,
+                              'bic'           => $bankData->bic ?? null,
+                              'bankAddress'   => $bankData->address ?? null);
 
         return bank_Accounts::save($rec);
     }

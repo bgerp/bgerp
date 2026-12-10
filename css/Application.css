@@ -51,7 +51,7 @@ dl {
   .groupList table td {
     vertical-align: top;
     line-height: 1.5em; }
-    .groupList table td:first-child {
+    .groupList table td.rowtools-column {
       white-space: nowrap; }
   .groupList table .dt {
     width: 21.5%;
