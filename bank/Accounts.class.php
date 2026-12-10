@@ -104,10 +104,11 @@ class bank_Accounts extends core_Master
         $this->FLD('contragentId', 'int', 'caption=Контрагент->Обект,mandatory,input=hidden,silent');
         
         // Макс. IBAN дължина е 34 символа (http://www.nordea.dk/Erhverv/Betalinger%2bog%2bkort/Betalinger/IBAN/40532.html)
-        $this->FLD('iban', 'iban_Type(64)', 'caption=IBAN / №,mandatory,removeAndRefreshForm=bic|bank,silent');
+        $this->FLD('iban', 'iban_Type(64)', 'caption=IBAN / №,mandatory,removeAndRefreshForm=bic|bank|bankAddress,silent');
         $this->FLD('currencyId', 'key(mvc=currency_Currencies, select=code)', 'caption=Валута,mandatory');
         $this->FLD('bic', 'varchar(12)', 'caption=BIC');
         $this->FLD('bank', 'varchar(64)', 'caption=Банка');
+        $this->FLD('bankAddress', 'varchar(255)', 'caption=Адрес');
         $this->FLD('comment', 'richtext(bucket=Notes,rows=6)', 'caption=Бележки');
         $this->FLD('state', 'enum(active=Активно,closed=Затворено,rejected=Оттеглено)', 'caption=Състояние,input=none,notNull,value=active');
 
@@ -148,6 +149,7 @@ class bank_Accounts extends core_Master
                 // по дефолт извличаме името на банката и bic-а ако можем
                 $data->form->setDefault('bank', bglocal_Banks::getBankName($rec->iban));
                 $data->form->setDefault('bic', bglocal_Banks::getBankBic($rec->iban));
+                $data->form->setDefault('bankAddress', bglocal_Banks::getBankAddress($rec->iban));
             }
         }
     }

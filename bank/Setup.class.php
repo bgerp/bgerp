@@ -79,6 +79,7 @@ class bank_Setup extends core_ProtoSetup
         'migrate::recontoDocs2620',
         'migrate::fixPaymentUntil2623',
         'migrate::setPostalTransferAccounts2645',
+        'migrate::fillBankAddresses2650',
     );
 
 
@@ -162,5 +163,30 @@ class bank_Setup extends core_ProtoSetup
         if (!countR($accounts)) return;
 
         core_Packs::setConfig('bank', array('BANK_POSTAL_TRANSFER_ACCOUNTS' => keylist::fromArray($accounts)));
+    }
+
+
+    /**
+     * Попълва адреса на банката в съществуващите сметки от справочника на банките
+     */
+    public function fillBankAddresses2650()
+    {
+        if (!core_Packs::isInstalled('bglocal')) return;
+
+        // Справочникът може да се инициализира след този пакет - адресите трябва да са заредени преди попълването
+        cls::get('bglocal_Banks')->setupMVC();
+
+        $Accounts = cls::get('bank_Accounts');
+        $query = $Accounts->getQuery();
+        $query->where("#bankAddress IS NULL OR #bankAddress = ''");
+        $query->where("#iban NOT LIKE '#%'");
+        $query->show('id,iban,bankAddress');
+        while ($rec = $query->fetch()) {
+            $address = bglocal_Banks::getBankAddress($rec->iban);
+            if (empty($address)) continue;
+
+            $rec->bankAddress = $address;
+            $Accounts->save_($rec, 'bankAddress');
+        }
     }
 }

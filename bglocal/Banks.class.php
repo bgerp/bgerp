@@ -8,7 +8,7 @@
  * @package   bglocal
  *
  * @author    Milen Georgiev <milen@download.bg>
- * @copyright 2006 - 2014 Experta OOD
+ * @copyright 2006 - 2026 Experta EOOD
  * @license   GPL 3
  *
  * @since     v 0.1
@@ -24,7 +24,7 @@ class bglocal_Banks extends core_Manager
     /**
      * Полета, които ще се показват в листов изглед
      */
-    public $listFields = 'name, bic';
+    public $listFields = 'name, bic, address';
     
     
     /**
@@ -64,6 +64,7 @@ class bglocal_Banks extends core_Manager
     {
         $this->FLD('name', 'varchar(255)', 'caption=Име, mandatory');
         $this->FLD('bic', 'varchar(8)', 'caption=BIC/SWIFT, mandatory');
+        $this->FLD('address', 'varchar(255)', 'caption=Адрес');
         
         $this->setDbUnique('bic');
     }
@@ -87,52 +88,77 @@ class bglocal_Banks extends core_Manager
     public static function on_AfterSetupMvc($mvc, &$res)
     {
         $file = 'bglocal/data/Banks.csv';
-        $fields = array(0 => 'name', 1 => 'bic');
+        $fields = array(0 => 'name', 1 => 'bic', 2 => 'address');
         $cntObj = csv_Lib::importOnceFromZero($mvc, $file, $fields);
         $res .= $cntObj->html;
     }
     
     
     /**
-     * Връща името на банката и нейния бик по зададен IBAN
+     * Връща името на банката по зададен IBAN
      *
      * @param string $iban
      *
-     * @return string $rec->bic or NULL
+     * @return string|null
      */
     public static function getBankName($iban)
     {
-        if (preg_match('/^#/', $iban)) {
-            
-            return;
-        }
-        $parts = iban_Type::getParts($iban);
-        
-        if ($parts['bank'] && $rec = static::fetch(array("#bic LIKE '%[#1#]%'", $parts['bank']))) {
-            
-            return $rec->name;
-        }
+        $rec = static::fetchByIban($iban);
+
+        return $rec->name ?? null;
     }
-    
-    
+
+
     /**
-     * Връща името на бика на банката  по зададен IBAN
+     * Връща BIC-а на банката по зададен IBAN
      *
      * @param string $iban
      *
-     * @return string $rec->bic or NULL
+     * @return string|null
      */
     public static function getBankBic($iban)
     {
-        if (preg_match('/^#/', $iban)) {
-            
-            return;
+        $rec = static::fetchByIban($iban);
+
+        return $rec->bic ?? null;
+    }
+
+
+    /**
+     * Връща адреса на банката по зададен IBAN
+     *
+     * @param string $iban
+     *
+     * @return string|null
+     */
+    public static function getBankAddress($iban)
+    {
+        $rec = static::fetchByIban($iban);
+
+        return !empty($rec->address) ? $rec->address : null;
+    }
+
+
+    /**
+     * Банката по кода в IBAN-а
+     *
+     * @param string $iban
+     *
+     * @return stdClass|null
+     */
+    protected static function fetchByIban($iban)
+    {
+        if (preg_match('/^#/', $iban ?? '')) {
+
+            return null;
         }
         $parts = iban_Type::getParts($iban);
-        
-        if ($parts['bank'] && $rec = static::fetch(array("#bic LIKE '%[#1#]%'", $parts['bank']))) {
-            
-            return $rec->bic;
+        if (empty($parts['bank'])) {
+
+            return null;
         }
+        $rec = static::fetch(array("#bic LIKE '%[#1#]%'", $parts['bank']));
+
+        return $rec ? $rec : null;
     }
 }
