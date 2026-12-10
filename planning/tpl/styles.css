@@ -35,6 +35,24 @@
   word-break: normal;
   hyphens: none; }
 
+.jobTable .jobPreviewParams > tbody > tr > td:nth-child(2):not([colspan]) {
+  white-space: normal;
+  box-sizing: border-box;
+  width: var(--jobParamCaptionWidth);
+  min-width: var(--jobParamCaptionWidth); }
+
+.jobTable .jobParamsAroundPreview {
+  display: block; }
+  .jobTable .jobParamsAroundPreview > tbody {
+    display: table; }
+  .jobTable .jobParamsAroundPreview > tbody + tbody {
+    clear: both; }
+  .jobTable .jobParamsAroundPreview > tbody > tr > td:first-child:not([colspan]) {
+    width: 0;
+    overflow-wrap: normal; }
+  .jobTable .jobParamsAroundPreview > tbody + tbody > tr > td:nth-child(2):not([colspan]) {
+    width: var(--jobParamCaptionWidth, 0px); }
+
 .document .jobHeaderColumns {
   display: flex;
   flex-wrap: wrap;
