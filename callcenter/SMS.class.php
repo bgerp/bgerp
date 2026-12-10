@@ -117,12 +117,14 @@ class callcenter_SMS extends core_Master
         $this->FLD('text', 'text', 'caption=Текст, mandatory');
         
         $this->FLD('uid', 'varchar', 'caption=Хендлър, input=none');
+        $this->FLD('campaign', 'varchar(64)', 'caption=Кампания,input=none');
         $this->FLD('status', 'enum(received=Получен, sended=Изпратен, receiveError=Грешка при получаване, sendError=Грешка при изпращане, pending=Чакащо)', 'caption=Статус, input=none, hint=Статус на съобщението');
         $this->FLD('receivedTime', 'datetime(format=smartTime)', 'caption=Получено на, input=none');
         
         $this->FLD('encoding', 'enum(auto=Автоматично, utf-8=Уникод|* (UTF-8), ascii=Латиница|* (ASCII))', 'caption=Знаци');
         
         $this->setDbUnique('service, uid');
+        $this->setDbIndex('campaign');
     }
     
     
@@ -130,7 +132,8 @@ class callcenter_SMS extends core_Master
      * Подобна на функцията send
      * Част от параметрите се задават в масива $params
      * Добавен е параметръра $params['sendLockPeriod'] за времето (сек),
-     * през което можем да изпращаме само един SMS на даден потребител
+     * през което можем да изпращаме само един SMS на даден номер.
+     * 'campaign' е незадължителен код при услуга с поддръжка на циркулярни кампании.
      *
      */
     public static function sendSmart($number, $message, $params = array())
@@ -147,7 +150,7 @@ class callcenter_SMS extends core_Master
             }
         }
         
-        return self::send($number, $message, $params['sender'] ?? null, $params['service'] ?? null, $params['encoding'] ?? null, $params['msgForSave'] ?? null);
+        return self::send($number, $message, $params['sender'] ?? null, $params['service'] ?? null, $params['encoding'] ?? null, $params['msgForSave'] ?? null, $params['campaign'] ?? null);
     }
     
     
@@ -159,11 +162,12 @@ class callcenter_SMS extends core_Master
      * @param string       $sender
      * @param int|string   $service
      * @param string       $encoding   - auto, utf-8 или ascii
+     * @param string|null  $campaign   - код за проследяване и защита от повторно подаване
      * @param string       $msgForSave - текста, който ще се записва в `text` полето вместо $message
      *
      * @return int - id на записа
      */
-    public static function send($number, $message, $sender = null, $service = null, $encoding = 'auto', $msgForSave = null)
+    public static function send($number, $message, $sender = null, $service = null, $encoding = 'auto', $msgForSave = null, $campaign = null)
     {
         // Конфигурацията на пакета
         $conf = core_Packs::getConfig('callcenter');
@@ -205,7 +209,11 @@ class callcenter_SMS extends core_Master
         expect(self::canSend($messageStr, $sender, $service), 'Не може да се изпрати', $messageStr, $sender, $service, $encoding);
         
         // Изпращаме съобщението към услугата за изпращане на SMS
-        $sendStatusArr = $serviceInst->sendSMS($mobileNum, $messageStr, $sender);
+        if ($campaign !== null) {
+            $sendStatusArr = $serviceInst->sendCampaignSMS($mobileNum, $messageStr, $sender, $campaign);
+        } else {
+            $sendStatusArr = $serviceInst->sendSMS($mobileNum, $messageStr, $sender);
+        }
         
         $rec = new stdClass();
         $rec->text = $message;
@@ -236,6 +244,9 @@ class callcenter_SMS extends core_Master
         $rec->mobileNum = $mobileNum;
         $rec->sender = $sender;
         $rec->service = $service;
+        if ($campaign !== null) {
+            $rec->campaign = $campaign;
+        }
         $rec->encoding = $encoding;
         $rec->serviceMsg = $sendStatusArr['msg'] ?? null;
         
@@ -414,7 +425,7 @@ class callcenter_SMS extends core_Master
             // Заместваме плейсхолдерите на останалата част
             foreach ((array) $message as $n => $text) {
                 $place = "[#{$n}#]";
-                $messageStr = str_replace($place, $text, $messageStr);
+                $messageStr = str_replace($place, $text ?? '', $messageStr);
             }
         } else {
             
@@ -774,6 +785,7 @@ class callcenter_SMS extends core_Master
         
         // Поле за търсене по номера
         $data->listFilter->FNC('number', 'drdata_PhoneType', 'caption=Номер,input,silent, recently');
+        $data->listFilter->setField('campaign', 'input,silent');
         
         // Ако имаме статуси
         if ($typeOptions = &$data->listFilter->getField('status')->type->options) {
@@ -793,9 +805,9 @@ class callcenter_SMS extends core_Master
         
         // Показваме само това поле. Иначе и другите полета
         // на модела ще се появят
-        $data->listFilter->showFields = 'search, number, usersSearch, status';
+        $data->listFilter->showFields = 'search, number, usersSearch, status, campaign';
         
-        $data->listFilter->input('search, usersSearch, number, status', 'silent');
+        $data->listFilter->input('search, usersSearch, number, status, campaign', 'silent');
         
         // Последно получените и изпратени и да са първи
         $data->query->orderBy('#createdOn', 'DESC');
@@ -840,6 +852,9 @@ class callcenter_SMS extends core_Master
                 
                 // Търсим по статус
                 $data->query->where("#status = '{$filter->status}'");
+            }
+            if (!empty($filter->campaign)) {
+                $data->query->where(array("#campaign = '[#1#]'", $filter->campaign));
             }
         }
     }
@@ -912,9 +927,7 @@ class callcenter_SMS extends core_Master
         
         expect($clsInst->canUsePersonalization($objId));
         
-        $groupChoiceArr = $clsInst->getPersonalizationOptionsForId($objId);
-        expect($groupChoiceArr);
-        
+        $groupChoiceArr = (array) $clsInst->getPersonalizationOptionsForId($objId);
         foreach ($groupChoiceArr as &$groupName) {
             $groupName = str::mbUcfirst($groupName);
         }
@@ -922,11 +935,14 @@ class callcenter_SMS extends core_Master
         $form = cls::get('core_Form');
         $form->title = 'Изпращане на циркулярни SMS-и';
         
-        $form->FNC('service', 'class(interface=callcenter_SentSMSIntf, select=title)', 'caption=Услуга, mandatory,silent,input=input');
+        $form->FNC('service', 'class(interface=callcenter_SentSMSIntf, select=title)', 'caption=Услуга,mandatory,silent,input=input,refreshForm');
 
-        if (empty($clsInst->getPresonalizationArr($objId, 1))) {
+        $chooseGroup = $groupChoiceArr && !array_key_exists($objId, $groupChoiceArr);
+        if ($chooseGroup) {
             $form->FNC('type', 'enum()', 'caption=Към,mandatory,silent,input=input');
             $form->setOptions('type', $groupChoiceArr);
+        } else {
+            $form->info = core_Type::escape($clsInst->getPersonalizationTitle($objId, false));
         }
         $form->FNC('message', 'text', 'caption=Съобщение,mandatory,silent,input=input');
 
@@ -934,8 +950,15 @@ class callcenter_SMS extends core_Master
         if ($service) {
             $form->setDefault('service', $service);
         }
+        $form->input('service', 'silent');
+        $selectedService = $form->rec->service ?? null;
+        if ($selectedService && method_exists(cls::get($selectedService), 'sendCampaignSMS')) {
+            $form->FNC('campaign', 'varchar(64)', 'caption=Кампания->Код,input,hint=Използвайте един и същ код за всички порции и при продължаване');
+            $form->FNC('batchSize', 'int(min=1)', 'caption=Кампания->Номера в порция,input,hint=Празно за всички оставащи номера');
+        }
         
-        $form->toolbar->addSbBtn('Изпрати', 'save', 'ef_icon = img/16/sms_icon.png, title = Избор');
+        $form->toolbar->addSbBtn('Проверка', 'preview', 'id=btnPreviewSms,ef_icon=img/16/testing.png,title=Проверка на текста и броя получатели');
+        $form->toolbar->addSbBtn('Изпрати', 'save', 'id=btnSendSms,ef_icon=img/16/sms_icon.png,title=Изпращане на SMS');
         $form->toolbar->addBtn('Отказ', getRetUrl(), 'ef_icon = img/16/close-red.png, title=Прекратяване на действията');
         
         $form->input();
@@ -946,141 +969,141 @@ class callcenter_SMS extends core_Master
             $retUrl = array($clsInst, 'single', $objId);
         }
         
+        $sourceId = $chooseGroup ? ($form->rec->type ?? null) : $objId;
         $pArr = array();
-        if ($form->isSubmitted()) {
-            if (!isset($form->rec->type)) {
-                $pArr = $clsInst->getPresonalizationArr($objId);
-            } else {
-                $pArr = $clsInst->getPresonalizationArr($form->rec->type);
-            }
-            if (empty($pArr)) {
-                $form->setError('type', 'Няма данни за изпращане');
+        if ($sourceId && $form->isSubmitted()) {
+            expect($clsInst->canUsePersonalization($sourceId));
+            $pArr = $clsInst->getPresonalizationArr($sourceId);
+        } elseif (!$chooseGroup) {
+            $pArr = $clsInst->getPresonalizationArr($objId, 1);
+        }
+        if (!$pArr && (!$chooseGroup || $form->isSubmitted())) {
+            $form->setError('message', 'Няма данни за изпращане');
+            if (!$chooseGroup) {
+                $form->toolbar->removeBtn('btnPreviewSms,btnSendSms');
             }
         }
 
-        // Проверка дали всички плейсхолдери са коректни и дали няма да има проблем с дължината
+        $sendArr = array();
+        $notMobileCnt = 0;
+        $duplicateCnt = 0;
+        $campaign = strtoupper(trim($form->rec->campaign ?? ''));
+        $batchSize = (int) ($form->rec->batchSize ?? 0);
+        $alreadyCnt = 0;
+        if ($form->isSubmitted() && (($campaign !== '' && !preg_match('/^[A-Z0-9_-]{1,64}$/D', $campaign)) || ($batchSize && $campaign === ''))) {
+            $form->setError('campaign', 'Въведете код на кампанията с латински букви, цифри, тире или долна черта');
+        }
         if ($form->isSubmitted()) {
-            $fKey = key($pArr);
-            $fArr = $pArr[$fKey];
-            
-            $msgTpl = new ET($form->rec->message);
-            $msgTpl = $msgTpl->placeArray($fArr);
-            $placeArr = $msgTpl->getPlaceholders();
-            
-            if (!empty($placeArr)) {
-                $form->setError('message', 'Плейсхолдерите липсват в източника|*: ' . implode(', ', $placeArr));
-            }
-            
-            $serviceInst = cls::get($form->rec->service);
-            
-            // Вземаме масива с параметрите
+            $message = $form->rec->message ?? '';
+            $serviceId = $form->rec->service ?? null;
+            $serviceInst = cls::get($serviceId);
             $sParams = $serviceInst->getParams();
-            
-            $msgContent = $msgTpl->getContent();
-            
-            if ($sParams['utf8'] != 'yes') {
-                $msgContent = str::utf2ascii($msgContent);
+            $paramsArr = array('service' => $serviceId);
+            if ($campaign !== '') {
+                $paramsArr['campaign'] = $campaign;
             }
-            
-            if (mb_strlen($msgContent) > $sParams['maxStrLen']) {
-                $form->setError('message', 'Дължината на съобщението е над допустимите|* ' . $sParams['maxStrLen'] . ' |символа');
-            }
-        }
-        
-        if ($form->isSubmitted()) {
-            $sendCnt = $errCnt = $notMobileCnt = 0;
-            
-            $sendArr = array();
-
-            if (!$objId) {
-                $type = $groupChoiceArr[$form->rec->type];
-            } else {
-                $type = $objId;
-            }
-
-            $paramsArr = array();
-            if ($sParams['utf8'] != 'yes') {
+            if (($sParams['utf8'] ?? null) != 'yes') {
                 $paramsArr['encoding'] = 'ascii';
             }
-            
-            $paramsArr['service'] = $form->rec->service;
-            
+            $phones = cls::get('drdata_Phones');
             $countryCode = drdata_Setup::get('COUNTRY_PHONE_CODE', true);
 
-            $isFirstErr = true;
             foreach ($pArr as $pId => $p) {
-                // Опитваме се да определим мобилния номер на получателя
-                $tel = '';
-                if (trim($p['mobile'])) {
-                    $tel .= $p['mobile'];
-                }
-                
-                if (trim($p['tel'])) {
-                    $tel .= $tel ? ', ' : '';
-                    $tel .= $p['tel'];
-                }
-                
-                if (!trim($tel)) {
-                    continue;
-                }
-                
-                $Phones = cls::get('drdata_Phones');
-                $parsedTel = $Phones->parseTel($tel, $countryCode);
-                
-                if (empty($parsedTel)) {
-                    continue;
-                }
-                
+                $tel = implode(', ', array_filter(array($p['mobile'] ?? '', $p['tel'] ?? '', $p['phone'] ?? '')));
                 $mobileNum = '';
-                foreach ($parsedTel as $t) {
-                    if (!($t->mobile ?? false)) {
-                        continue;
+                foreach ($tel !== '' ? (array) $phones->parseTel($tel, $countryCode) : array() as $t) {
+                    if (!empty($t->mobile)) {
+                        $mobileNum = drdata_PhoneType::getNumStrFromObj($t);
+                        break;
                     }
-                    
-                    $mobileNum = '00' . $t->countryCode . $t->areaCode . $t->number;
-                    
-                    break;
+                }
+                if ($mobileNum === '') {
+                    $notMobileCnt++;
+                    if ($form->cmd === 'save') {
+                        $clsInst->logNotice("Липсва мобилен номер за циркулярен SMS към '{$sourceId}:{$pId}'");
+                    }
+                    continue;
+                }
+                if (isset($sendArr[$mobileNum])) {
+                    $duplicateCnt++;
+                    continue;
                 }
 
-                // Ако не открием мобилен номер, няма да се праща съобщение
-                if (!$mobileNum) {
-                    $notMobileCnt++;
-                    $clsInst->logNotice("Към '{$type}:{$pId}' не e изпратено циркулярно съобщение, защото няма мобилен номер: ", $objId);
-                    continue;
+                // Валидираме всички персонализирани текстове преди първото изпращане.
+                $p[0] = $message;
+                $content = self::prepareMessage($p);
+                $tpl = new ET($content);
+                if ($missing = $tpl->getPlaceholders()) {
+                    $form->setError('message', 'Плейсхолдерите липсват в източника|*: ' . implode(', ', $missing));
+                    break;
                 }
-                
-                // Защитата, за да не се праща няколко пъти
-                if (!empty($sendArr[$mobileNum])) {
-                    continue;
+                if (!empty($paramsArr['encoding'])) {
+                    $content = str::utf2ascii($content);
                 }
-                
-                $sendArr[$mobileNum] = true;
-                
-                $send = null;
+                if (!empty($sParams['maxStrLen']) && mb_strlen($content) > $sParams['maxStrLen']) {
+                    $form->setError('message', 'Дължината на съобщението е над допустимите|* ' . $sParams['maxStrLen'] . ' |символа');
+                    break;
+                }
+                $sendArr[$mobileNum] = $pId;
+            }
+            if ($campaign !== '' && $sendArr) {
+                $accepted = $this->getQuery();
+                $accepted->where(array("#campaign = '[#1#]' AND #service = [#2#]", $campaign, $serviceId));
+                $accepted->where("#uid IS NOT NULL OR #status IN ('pending', 'sended', 'received')");
+                $accepted->show('mobileNum');
+                while ($row = $accepted->fetch()) {
+                    if (isset($sendArr[$row->mobileNum])) {
+                        unset($sendArr[$row->mobileNum]);
+                        $alreadyCnt++;
+                    }
+                }
+            }
+        }
+
+        $remainingCnt = count($sendArr);
+        if ($batchSize) {
+            $sendArr = array_slice($sendArr, 0, $batchSize, true);
+        }
+        if ($form->isSubmitted() && $form->cmd === 'preview') {
+            $form->info .= '<div>' . tr('Мобилни номера за изпращане') . ': <b>' . count($sendArr) . '</b>. '
+                . tr('Без мобилен номер') . ': ' . $notMobileCnt . '. ' . tr('Повторения') . ': ' . $duplicateCnt . '.</div>';
+            if ($campaign !== '') {
+                $form->info .= tr('Вече подадени за тази кампания') . ': ' . $alreadyCnt . '. ' . tr('Общо оставащи') . ': ' . $remainingCnt . '.';
+            }
+            if (!$sendArr) {
+                $form->toolbar->removeBtn('btnSendSms');
+            }
+        }
+
+        if ($form->isSubmitted() && $form->cmd === 'save') {
+            $sendCnt = $errCnt = 0;
+            $isFirstErr = true;
+            foreach ($sendArr as $mobileNum => $pId) {
                 try {
-                    
-                    // Изпращаме съобщението, като заместваме плейсхолдерите в него
-                    // По този начин в изпращанията ще се запише без да са заместени плейсхолдерите
-                    $msgArr = $p;
-                    $msgArr[0] = $form->rec->message;
+                    $msgArr = $pArr[$pId];
+                    $msgArr[0] = $message;
                     $send = callcenter_SMS::sendSmart($mobileNum, $msgArr, $paramsArr);
+                    if ($send && in_array(self::fetchField($send, 'status'), array('pending', 'sended', 'received'), true)) {
+                        $sendCnt++;
+                    } else {
+                        $errCnt++;
+                    }
                 } catch (ErrorException $e) {
-                    $clsInst->logWarning("Грешка при изпращане на циркулярно съобщение към '{$type}:{$pId}': " . $e->getMessage());
+                    $clsInst->logWarning("Грешка при изпращане на циркулярно съобщение към '{$sourceId}:{$pId}': " . $e->getMessage());
                     if ($isFirstErr) {
                         wp('Грешка при изпращане на циркулярно съобщение', $e);
                         $isFirstErr = false;
                     }
                     $errCnt++;
                 }
-                
-                if ($send) {
-                    $sendCnt++;
+                if ($campaign !== '' && $errCnt) {
+                    break;
                 }
             }
             
             // Генерираме информационни съобщения
             if ($sendCnt) {
-                $msg = "|Изпратени съобщения|*: {$sendCnt}";
+                $msg = "|Приети за изпращане|*: {$sendCnt}";
             } else {
                 $msg = '|Не е изпратено нито едно съобщение';
             }
@@ -1091,6 +1114,10 @@ class callcenter_SMS extends core_Master
             
             if ($notMobileCnt) {
                 $msg .= "|*<br>|Пропуснати контрагенти поради липса на мобилен номер|*: {$notMobileCnt}";
+            }
+            if ($campaign !== '') {
+                $pending = $remainingCnt - $sendCnt;
+                $msg .= "|*<br>|Кампания|*: {$campaign}. |Вече подадени|*: {$alreadyCnt}. |Остават за проверка или подаване|*: {$pending}.";
             }
             
             return new Redirect($retUrl, $msg);

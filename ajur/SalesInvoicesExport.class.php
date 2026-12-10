@@ -8,7 +8,7 @@
  * @package   ajur
  *
  * @author    Angel Trifonov angel.trifonoff@gmail.com
- * @copyright 2006 - 2022 Experta OOD
+ * @copyright 2006 - 2026 Experta EOOD
  * @license   GPL 3
  *
  * @since     v 0.1
@@ -408,7 +408,7 @@ class ajur_SalesInvoicesExport extends frame2_driver_TableData
             $erpCode = $pRec->code ? $pRec->code : 'Art' . $pRec->id;
             $prodCode = $pRec->bnavCode ? $pRec->bnavCode : $erpCode;
             $measure = cat_UoM::getShortName($pRec->measureId);
-            $detAmount = $dRec->amount;
+            $detAmount = $dRec->amount ?? 0;
 
             // Запис в масива
 

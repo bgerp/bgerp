@@ -9,7 +9,7 @@
  * @package   bank
  *
  * @author    Milen Georgiev <milen@download.bg> и Ivelin Dimov <ivelin_pdimov@abv.bg>
- * @copyright 2006 - 2019 Experta OOD
+ * @copyright 2006 - 2026 Experta EOOD
  * @license   GPL 3
  *
  * @since     v 0.1
@@ -465,12 +465,17 @@ class bank_OwnAccounts extends core_Master
         $acc->currencyCode = currency_Currencies::getCodeById($acc->currencyId);
         expect($acc, $ownAcc);
         
-        if (!$acc->bank) {
-            $acc->bank = bglocal_Banks::getBankName($acc->iban);
-        }
-        
-        if (!$acc->bic) {
-            $acc->bic = bglocal_Banks::getBankBic($acc->iban);
+        if (!$acc->bank || !$acc->bic || empty($acc->bankAddress)) {
+            $bankData = bglocal_Banks::getBankDataFromIban($acc->iban);
+            if (!$acc->bank) {
+                $acc->bank = $bankData->name ?? null;
+            }
+            if (!$acc->bic) {
+                $acc->bic = $bankData->bic ?? null;
+            }
+            if (empty($acc->bankAddress)) {
+                $acc->bankAddress = $bankData->address ?? null;
+            }
         }
         
         return $acc;
@@ -489,8 +494,9 @@ class bank_OwnAccounts extends core_Master
                 $accountRec = bank_Accounts::fetch(array("#iban = '[#1#]'", $rec->iban));
 
                 if (!$accountRec) {
-                    $form->setDefault('bank', bglocal_Banks::getBankName($rec->iban));
-                    $form->setDefault('bic', bglocal_Banks::getBankBic($rec->iban));
+                    $bankData = bglocal_Banks::getBankDataFromIban($rec->iban);
+                    $form->setDefault('bank', $bankData->name ?? null);
+                    $form->setDefault('bic', $bankData->bic ?? null);
                 } else {
                     $form->setDefault('bank', $accountRec->bank);
                     $form->setDefault('bic', $accountRec->bic);

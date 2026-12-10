@@ -111,8 +111,20 @@ function fitJobParamsAroundPreview(tables, preview) {
         if (!bodies[1]) return;
 
         // Двете части използват обща широчина за надписите, дори когато снимката разделя група.
-        var captions = $(params).children('tbody').children('tr').children('td:nth-child(2):not([colspan])');
-        params.style.setProperty('--jobParamCaptionWidth', getJobHeaderCaptionWidth(captions) + 'px');
+        var captions = $(params).children('tbody').children('tr').children('td:nth-child(2):not([colspan])').filter(':visible');
+        var captionWidth = getJobHeaderCaptionWidth(captions);
+        params.style.setProperty('--jobParamCaptionWidth', captionWidth + 'px');
+
+        // Махаме само мястото, което остава свободно при всички надписи след пренасянето им.
+        var textRange = document.createRange();
+        var unusedWidth = captionWidth;
+        captions.each(function () {
+            textRange.selectNodeContents(this);
+            unusedWidth = Math.min(unusedWidth, $(this).width() - textRange.getBoundingClientRect().width);
+        });
+        if (unusedWidth >= 1) {
+            params.style.setProperty('--jobParamCaptionWidth', (captionWidth - Math.floor(unusedWidth)) + 'px');
+        }
         splitJobParamsAtHeight(params, bottom);
     });
 }

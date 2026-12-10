@@ -1325,6 +1325,138 @@ class sync_Map extends core_Manager
 
         return $localId;
     }
+
+
+    /**
+     * Премахва връзките към физически липсващи локални записи под import mutex.
+     * Порциите проверяват наличността без кеша и филтрите на модела.
+     *
+     * @param int $batchSize
+     * @return int|false Брой изтрити връзки или FALSE при непълна проверка
+     */
+    public static function cleanupMissingLocalRecords($batchSize = 1000)
+    {
+        // Изоставаща реплика не е доказателство за физическо изтриване.
+        return core_Manager::callWithoutReplica(function () use ($batchSize) {
+            return self::cleanupMissingLocalRecordsOnPrimary($batchSize);
+        });
+    }
+
+
+    /**
+     * Проверява и премахва остарелите връзки само в основната база.
+     */
+    protected static function cleanupMissingLocalRecordsOnPrimary($batchSize)
+    {
+        $batchSize = max(1, min(10000, (int) $batchSize));
+        $deleted = 0;
+        $complete = true;
+        try {
+            $classes = self::getQuery();
+            $classes->where('#classId > 0 AND #localId > 0');
+            $classes->show('classId');
+            $classes->groupBy('classId');
+            while ($classRec = $classes->fetch()) {
+                $classId = (int) ($classRec->classId ?? 0);
+                try {
+                    // Липсващ пакет не означава, че записите му са изтрити.
+                    if (!cls::load($classId, true)) {
+                        continue;
+                    }
+                    $mvc = cls::get($classId);
+                    if (!($mvc instanceof core_Mvc)) {
+                        continue;
+                    }
+
+                    $lastId = 0;
+                    do {
+                        if (!sync_Settings::renewImportLock(true)) {
+                            $complete = false;
+                            break 2;
+                        }
+                        $query = self::getQuery();
+                        $query->where(array('#classId = [#1#] AND #localId > 0 AND #id > [#2#]', $classId, $lastId));
+                        $query->show('id,classId,remoteId,localId');
+                        $query->orderBy('id', 'ASC');
+                        $query->limit($batchSize);
+                        $batch = $query->fetchAll();
+                        if (!$batch) {
+                            break;
+                        }
+
+                        $localIds = array();
+                        foreach ($batch as $mapRec) {
+                            $lastId = max($lastId, (int) ($mapRec->id ?? 0));
+                            $localId = (int) ($mapRec->localId ?? 0);
+                            $localIds[$localId] = $localId;
+                        }
+                        $existing = self::getPhysicallyExistingIds($mvc, $localIds);
+
+                        foreach ($batch as $mapRec) {
+                            $localId = (int) ($mapRec->localId ?? 0);
+                            if (isset($existing[$localId]) || self::getPhysicallyExistingIds($mvc, array($localId), true)) {
+                                continue;
+                            }
+                            $remoteId = (int) ($mapRec->remoteId ?? 0);
+                            // Не изтриваме връзка, пренасочена след проверката.
+                            $count = self::delete(array(
+                                '#id = [#1#] AND #classId = [#2#] AND #remoteId = [#3#] AND #localId = [#4#]',
+                                (int) ($mapRec->id ?? 0), $classId, $remoteId, $localId,
+                            ));
+                            $deleted += $count;
+                            $className = $mvc->className ?? get_class($mvc);
+                            $cached = self::$imported[$className][$remoteId] ?? null;
+                            if ($count && is_numeric($cached) && (int) $cached === $localId) {
+                                unset(self::$imported[$className][$remoteId]);
+                            }
+                        }
+                    } while (count($batch) === $batchSize);
+                } catch (core_exception_Redirect $e) {
+                    throw $e;
+                } catch (Throwable $e) {
+                    $complete = false;
+                    self::logWarning("Непълно почистване на sync връзките за клас #{$classId}");
+                    reportException($e);
+                }
+            }
+        } catch (core_exception_Redirect $e) {
+            throw $e;
+        } catch (Throwable $e) {
+            $complete = false;
+            self::logWarning('Непълно почистване на sync връзките');
+            reportException($e);
+        } finally {
+            if ($deleted) {
+                self::logNotice("Почистени sync връзки към физически липсващи локални записи: {$deleted}");
+            }
+        }
+
+        return $complete ? $deleted : false;
+    }
+
+
+    /**
+     * Видимостта на оттеглени/исторически редове не определя физическото им наличие.
+     */
+    protected static function getPhysicallyExistingIds($mvc, $localIds, $single = false)
+    {
+        $table = $mvc->dbTableName;
+        expect(is_string($table) && preg_match('/^[a-zA-Z0-9_]+$/D', $table), 'Невалидна таблица за проверка на sync връзки');
+        $ids = array_map('intval', $localIds);
+        expect($ids && min($ids) > 0, 'Невалидни локални идентификатори за проверка на sync връзки');
+        $db = $mvc->db;
+        $result = $db->query("SELECT `id` FROM `{$table}` WHERE `id` IN (" . implode(',', $ids) . ')' . ($single ? ' LIMIT 1' : ''));
+        $existing = array();
+        try {
+            while ($rec = $db->fetchObject($result)) {
+                $existing[(int) ($rec->id ?? 0)] = true;
+            }
+        } finally {
+            $db->freeResult($result);
+        }
+
+        return $existing;
+    }
     
     
     /**

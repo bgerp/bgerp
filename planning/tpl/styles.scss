@@ -37,6 +37,11 @@
 	vertical-align: baseline;
 }
 
+// Интервалът след тирето в началото на параметъра не трябва да образува празен ред.
+.jobTable .groupList > .small-padding > tbody > tr > td:first-child:not([colspan]) {
+	white-space: nowrap;
+}
+
 // В описанието пренасяме надписите между думите и пазим двоеточието до последната дума.
 .jobTable .groupList > .small-padding > tbody > tr > td:nth-child(2):not([colspan]),
 .jobTable .stepParamTable > tbody > tr > td.quiet:first-child,

@@ -46,6 +46,12 @@ class sync_Settings extends core_Manager
 
 
     /**
+     * Последно завършено почистване на mappings към физически липсващи записи
+     */
+    const LAST_MAP_CLEANUP_KEY = 'sync_MapCleanupLastDate';
+
+
+    /**
      * Име на притежавания MySQL advisory lock и последна проверка
      */
     protected static $importLockName;
@@ -563,8 +569,13 @@ class sync_Settings extends core_Manager
      */
     protected static function runImportRepairs()
     {
+        Mode::push('syncAutoImport', true);
         core_Users::forceSystemUser();
         try {
+            if (!self::cleanupImportMappings()) {
+
+                return false;
+            }
             $result = '';
             $Settings = cls::get('sync_Settings');
             $Settings->invoke('AfterRepairSyncImport', array(&$result));
@@ -572,7 +583,41 @@ class sync_Settings extends core_Manager
             return $result ?: null;
         } finally {
             core_Users::cancelSystemUser();
+            Mode::pop('syncAutoImport');
         }
+    }
+
+
+    /**
+     * Пълният обход е веднъж дневно, освен при изрично ръчно пускане.
+     *
+     * @return bool Дали import lock все още е валиден за следващите поправки
+     */
+    protected static function cleanupImportMappings()
+    {
+        if (!self::renewImportLock(true)) {
+
+            return false;
+        }
+
+        $today = dt::mysql2verbal(null, 'Y-m-d');
+        if (!Request::get('forced') && core_Permanent::get(self::LAST_MAP_CLEANUP_KEY) === $today) {
+
+            return true;
+        }
+
+        $deleted = sync_Map::cleanupMissingLocalRecords();
+        if (!self::renewImportLock(true)) {
+
+            return false;
+        }
+        if ($deleted === false) {
+            self::logErr('Почистването на sync mappings към липсващи записи не е завършено');
+        } elseif (!core_Permanent::set(self::LAST_MAP_CLEANUP_KEY, $today, core_Permanent::FOREVER_VALUE)) {
+            self::logErr('Не може да се запише дневният marker за почистване на sync mappings');
+        }
+
+        return true;
     }
 
 
@@ -646,6 +691,11 @@ class sync_Settings extends core_Manager
                     if (self::renewImportLock(true)) {
                         self::runImportRepairs();
                     }
+
+                    return false;
+                }
+
+                if (!self::cleanupImportMappings()) {
 
                     return false;
                 }
