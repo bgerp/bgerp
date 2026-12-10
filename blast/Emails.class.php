@@ -8,7 +8,7 @@
  * @package   blast
  *
  * @author    Yusein Yuseinov <yyuseinov@gmail.com>
- * @copyright 2006 - 2017 Experta OOD
+ * @copyright 2006 - 2026 Experta EOOD
  * @license   GPL 3
  *
  * @since     v 0.11
@@ -219,7 +219,7 @@ class blast_Emails extends core_Master
     protected function description()
     {
         $this->FLD('perSrcClassId', 'class(interface=bgerp_PersonalizationSourceIntf)', 'caption=Източник на данни->Клас, silent, input=hidden');
-        $this->FLD('perSrcObjectId', 'varchar(16)', 'caption=Списък->Източник, mandatory, silent, removeAndRefreshForm=unsubscribe|lg, changable');
+        $this->FLD('perSrcObjectId', 'varchar', 'caption=Списък->Източник, mandatory, silent, removeAndRefreshForm=unsubscribe|lg, changable');
         
         $this->FLD('negativeList', 'keylist(mvc=blast_Lists, select=title, where=#state !\\= \\\'rejected\\\')', 'caption=Списък->Игнориране');
         
