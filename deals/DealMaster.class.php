@@ -160,12 +160,15 @@ abstract class deals_DealMaster extends deals_DealBase
         $overdueToleranceAmount = deals_Setup::get('OVERDUE_TOLERANCE_AMOUNT');
 
         $explained = "Баланс <b>{$amountBl}</b>; Днес {$today}<br />";
-        // Ако имаме фактури към сделката
-        $invoices = deals_Helper::getInvoicePayments($rec->threadId, null, false);
+        // Ако имаме фактури към сделката (обединената не ги чете - просрочието е в обединяващата)
+        $invoices = !empty($rec->closeWith) ? array() : deals_Helper::getInvoicePayments($rec->threadId, null, false);
         $countInvoices = countR($invoices);
         $explained .= "Брой фактури: <b>{$countInvoices}</b>" . "<br />";
 
-        if ($countInvoices) {
+        // Обединената сделка се плаща в обединяващата - просрочието се гледа само там
+        if (!empty($rec->closeWith)) {
+            $explained .= "Обединена в друга сделка - без просрочие<br />";
+        } elseif ($countInvoices) {
             $baseCurrencyCode = acc_Periods::getBaseCurrencyCode($rec->valior);
             $overdueAmount = $overdueAmountPerDays = 0;
             $overdueAddDays = deals_Setup::get('ADD_DAYS_TO_DUE_DATE_FOR_OVERDUE');
@@ -2155,6 +2158,27 @@ abstract class deals_DealMaster extends deals_DealBase
                 reportException($e);
                 continue;
            }
+        }
+    }
+
+
+    /**
+     * Преизчислява платежното състояние на обединените в друга сделка просрочени сделки
+     */
+    public function callback_recalcMergedOverduePaymentStates()
+    {
+        $query = $this->getQuery();
+        $query->where("#closeWith IS NOT NULL AND #paymentState = 'overdue'");
+        $recs = $query->fetchAll();
+        core_App::setTimeLimit(countR($recs) * 0.5, false, 60);
+
+        foreach ($recs as $rec) {
+            try {
+                $rec->paymentState = $this->getPaymentState($rec);
+                $this->save_($rec, 'paymentState,overdueAmountPerDays,overdueAmount');
+            } catch (core_exception_Expect $e) {
+                reportException($e);
+            }
         }
     }
 

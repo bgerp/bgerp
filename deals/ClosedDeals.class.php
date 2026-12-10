@@ -479,6 +479,7 @@ abstract class deals_ClosedDeals extends core_Master
                 $firstRec->state = 'active';
                 $firstRec->closeWith = null;
                 $DocClass->save($firstRec, 'modifiedOn,modifiedBy,state,closeWith');
+                static::updateDealPaymentState($DocClass, $firstRec->id);
                 core_Permanent::remove("bCost|{$firstRec->threadId}|", true);
             }
         }
@@ -759,8 +760,30 @@ abstract class deals_ClosedDeals extends core_Master
             if($rec->state == 'active'){
                 $updateRec = (object)array('id' => $rec->docId, 'closeWith' => $rec->closeWith);
                 $Doc->save_($updateRec);
+                static::updateDealPaymentState($Doc, $rec->docId);
             }
         }
+    }
+
+
+    /**
+     * Преизчислява платежното състояние на сделката след смяна на обединяването ѝ
+     *
+     * @param core_Mvc $Doc - клас на сделката
+     * @param int      $id  - ид на сделката
+     *
+     * @return void
+     */
+    private static function updateDealPaymentState($Doc, $id)
+    {
+        if (!($Doc instanceof deals_DealMaster)) {
+
+            return;
+        }
+
+        $dealRec = $Doc->fetch($id, '*', false);
+        $dealRec->paymentState = $Doc->getPaymentState($dealRec);
+        $Doc->save_($dealRec, 'paymentState,overdueAmountPerDays,overdueAmount');
     }
 
 

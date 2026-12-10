@@ -19,6 +19,40 @@
 .jobTable .productImage a.fancybox img[width][height] {
   width: revert-layer; }
 
+.jobTable .colorName {
+  top: 0; }
+
+.jobTable .colorName + .colorBox {
+  top: 0;
+  overflow: hidden;
+  vertical-align: baseline; }
+
+.jobTable .groupList > .small-padding > tbody > tr > td:nth-child(2):not([colspan]),
+.jobTable .stepParamTable > tbody > tr > td.quiet:first-child,
+.jobTable .productGroupInfo,
+.jobTable .stepProductSingleGroup {
+  overflow-wrap: normal;
+  word-break: normal;
+  hyphens: none; }
+
+.jobTable .jobPreviewParams > tbody > tr > td:nth-child(2):not([colspan]) {
+  white-space: normal;
+  box-sizing: border-box;
+  width: var(--jobParamCaptionWidth);
+  min-width: var(--jobParamCaptionWidth); }
+
+.jobTable .jobParamsAroundPreview {
+  display: block; }
+  .jobTable .jobParamsAroundPreview > tbody {
+    display: table; }
+  .jobTable .jobParamsAroundPreview > tbody + tbody {
+    clear: both; }
+  .jobTable .jobParamsAroundPreview > tbody > tr > td:first-child:not([colspan]) {
+    width: 0;
+    overflow-wrap: normal; }
+  .jobTable .jobParamsAroundPreview > tbody + tbody > tr > td:nth-child(2):not([colspan]) {
+    width: var(--jobParamCaptionWidth, 0px); }
+
 .document .jobHeaderColumns {
   display: flex;
   flex-wrap: wrap;

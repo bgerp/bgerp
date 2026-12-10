@@ -493,6 +493,7 @@ class sales_Setup extends core_ProtoSetup
         'migrate::forceIsSaleOverdue2451',
         'migrate::forceCalcDeliveryData2524',
         'migrate::clearForeignVatUicNo2643',
+        'migrate::clearMergedSalesOverdue2650',
 
     );
     
@@ -756,5 +757,15 @@ class sales_Setup extends core_ProtoSetup
                 $Mvc->saveArray($save, 'id,uicNo');
             }
         }
+    }
+
+
+    /**
+     * Обединените в друга сделка продажби вече не се водят просрочени
+     */
+    public function clearMergedSalesOverdue2650()
+    {
+        $callOn = dt::addSecs(120);
+        core_CallOnTime::setOnce('sales_Sales', 'recalcMergedOverduePaymentStates', null, $callOn);
     }
 }

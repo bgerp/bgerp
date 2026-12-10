@@ -8,10 +8,34 @@
  */
 function render_alignJobHeaderFields(jobTable) {
     var scope = jobTable instanceof HTMLTableElement ? jobTable : document;
+    // В запазените описания името и мострата могат да са отделни, включително с интервал помежду им.
+    if (!jobTable || scope !== document) {
+        scope.querySelectorAll('.jobTable :not(.nowrap) > .colorName + .colorBox').forEach(function (box) {
+            var pair = document.createRange();
+            pair.setStartBefore(box.previousElementSibling);
+            pair.setEndAfter(box);
+            var wrapper = document.createElement('span');
+            wrapper.className = 'nowrap';
+            pair.surroundContents(wrapper);
+        });
+    }
     if (scope !== document && !scope.parentElement.style.maxWidth && scope.closest('.doc_Containers')
         && typeof setThreadElemWidth === 'function') {
         setThreadElemWidth();
     }
+    scope.querySelectorAll('.jobProductDescription').forEach(function (description) {
+        if (!window.ResizeObserver || description.jobPreviewObserver) return;
+        var image = description.querySelector('img.productPreview, .productImage img');
+        var preview = image && (image.closest('.productPreviewHolder, .productImage') || image.parentElement);
+        var tables = preview && preview.parentElement.querySelectorAll('.groupList table.small-padding');
+        if (!tables || !tables.length) return;
+
+        function fit() { fitJobParamsAroundPreview(tables, preview); }
+        fit();
+        description.jobPreviewObserver = new ResizeObserver(fit);
+        description.jobPreviewObserver.observe(preview);
+        description.jobPreviewObserver.observe(description);
+    });
     $('.jobHeaderColumns:visible', scope).each(function () {
         var header = $(this);
         var columns = header.children('div');
@@ -72,6 +96,66 @@ function render_alignJobHeaderFields(jobTable) {
         }
     });
     if (scope === document) alignJobWasteSummary();
+}
+
+function fitJobParamsAroundPreview(tables, preview) {
+    var bottom = preview.getBoundingClientRect().bottom;
+    tables.forEach(function (params) {
+        var bodies = params.tBodies;
+        if (!bodies.length || !bodies[0].rows.length || (bodies[1] && !bodies[1].classList.contains('jobParamsBelowPreview')) ||
+            params.tHead || params.tFoot || params.querySelector(':scope > tbody > tr > [rowspan]')) return;
+
+        params.classList.add('jobPreviewParams');
+        params.style.removeProperty('--jobParamCaptionWidth');
+        splitJobParamsAtHeight(params, bottom);
+        if (!bodies[1]) return;
+
+        // Двете части използват обща широчина за надписите, дори когато снимката разделя група.
+        var captions = $(params).children('tbody').children('tr').children('td:nth-child(2):not([colspan])');
+        params.style.setProperty('--jobParamCaptionWidth', getJobHeaderCaptionWidth(captions) + 'px');
+        splitJobParamsAtHeight(params, bottom);
+    });
+}
+
+function splitJobParamsAtHeight(params, bottom) {
+    var body = params.tBodies[0];
+    var below = params.tBodies[1];
+    if (!below && params.parentElement.getBoundingClientRect().top >= bottom) return;
+    var last = body.rows[body.rows.length - 1].getBoundingClientRect();
+    if (last.top < bottom && (!below || last.bottom >= bottom)) return;
+
+    var rows = Array.from(params.rows);
+    function divide(at) {
+        var previous = body.rows.length;
+        if (at === previous) return;
+        if (!below) {
+            below = params.createTBody();
+            below.className = 'jobParamsBelowPreview';
+        }
+        if (at < previous) below.prepend(...rows.slice(at, previous));
+        else body.append(...rows.slice(previous, at));
+    }
+
+    // Дълга стойност в последните редове може да избута под снимката дори първия ред.
+    // Търсим най-дългата горна част, чийто последен ред още започва до снимката.
+    params.classList.add('jobParamsAroundPreview');
+    var low = 0, high = rows.length;
+    if (params.getBoundingClientRect().top < bottom) {
+        while (low < high) {
+            var middle = Math.ceil((low + high) / 2);
+            divide(middle);
+            if (rows[middle - 1].getBoundingClientRect().top < bottom) low = middle;
+            else high = middle - 1;
+        }
+    }
+    // Заглавието на групата върви с първия ѝ параметър.
+    if (low && low < rows.length && rows[low - 1].querySelector(':scope > .productGroupInfo')) low--;
+    divide(low || rows.length);
+    if (!low || low === rows.length) {
+        if (below) below.remove();
+        params.classList.remove('jobParamsAroundPreview');
+        params.style.removeProperty('--jobParamCaptionWidth');
+    }
 }
 
 function alignJobWasteSummary() {
