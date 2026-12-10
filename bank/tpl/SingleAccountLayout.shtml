@@ -20,6 +20,12 @@
             <td>[#bank#]</td>
         </tr>
         <!--ET_END bank-->
+        <!--ET_BEGIN bankAddress-->
+        <tr class='vtop'>
+            <td>|Адрес|*:</td>
+            <td>[#bankAddress#]</td>
+        </tr>
+        <!--ET_END bankAddress-->
         <!--ET_BEGIN bic-->
         <tr class='vtop'>
             <td>BIC:</td>

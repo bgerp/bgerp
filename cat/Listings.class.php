@@ -369,18 +369,42 @@ class cat_Listings extends core_Master
      */
     public static function getReffByProductId($listId, $productId, $packagingId = null)
     {
-        $all = self::getAll($listId);
+        $listKey = is_object($listId) ? ($listId->id ?? null) : $listId;
+        $validListId = filter_var($listKey, FILTER_VALIDATE_INT, array('options' => array('min_range' => 1)));
+        $listRec = $validListId ? self::fetchRec(is_object($listId) ? $listId : $validListId) : false;
+        if (!$listRec) {
+            // Липсващият справочен код не трябва да блокира прегледа на документа.
+            static $missingLists = array();
+            $missingListId = $validListId ?: 0;
+            if (!isset($missingLists[$missingListId])) {
+                $missingLists[$missingListId] = true;
+                $message = $validListId ? "Липсва листинг #{$validListId}" : 'Невалиден идентификатор на листинг';
+                self::logWarning($message . ' при извличане на референтен код');
+                if (!Mode::isReadOnly() && !Mode::is('text', 'plain') && !Mode::is('exporting')) {
+                    $warningText = $validListId
+                        ? 'Липсва листинг №[#id#]. Референтните кодове не могат да се покажат. Проверете търговските условия на контрагента.'
+                        : 'Невалиден листинг. Референтните кодове не могат да се покажат. Проверете търговските условия на контрагента.';
+                    $warning = new ET(tr($warningText));
+                    $warning->replace($missingListId, 'id');
+                    core_Statuses::newStatus('|*' . $warning->getContent(), 'warning');
+                }
+            }
+
+            return null;
+        }
+
+        $all = self::getAll($listRec);
         $res = array_filter($all, function ($e) use ($productId, $packagingId) {
             if (isset($packagingId)) {
-                if ($e->productId == $productId && $e->packagingId == $packagingId) return true;
+                if (($e->productId ?? null) == $productId && ($e->packagingId ?? null) == $packagingId) return true;
             } else {
-                if ($e->productId == $productId) return true;
+                if (($e->productId ?? null) == $productId) return true;
             }
             return false;
         });
 
         $firstFound = reset($res);
-        $reff = (is_object($firstFound)) ? (($firstFound->reff != $firstFound->code) ? $firstFound->reff : null) : null;
+        $reff = (is_object($firstFound)) ? ((($firstFound->reff ?? null) != ($firstFound->code ?? null)) ? ($firstFound->reff ?? null) : null) : null;
         return $reff;
     }
 

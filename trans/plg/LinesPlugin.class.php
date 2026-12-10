@@ -702,12 +702,22 @@ class trans_plg_LinesPlugin extends core_Plugin
      */
     public static function on_AfterReject(core_Mvc $mvc, &$res, $id)
     {
-        // При оттегляне, ако е към т.линия кара се да се обнови
+        // При оттегляне, ако е към т.линия кара се да се обнови - тя брои и черновите
         $rec = $mvc->fetchRec($id);
-        if($rec->brState == 'active'){
-            if(isset($rec->lineId)){
-                $mvc->updateLines[$rec->lineId] = $rec->lineId;
-            }
+        if(isset($rec->lineId)){
+            $mvc->updateLines[$rec->lineId] = $rec->lineId;
+        }
+    }
+
+
+    /**
+     * При възстановяване на документ
+     */
+    public static function on_AfterRestore(core_Mvc $mvc, &$res, $id)
+    {
+        $rec = $mvc->fetchRec($id);
+        if(isset($rec->lineId)){
+            $mvc->updateLines[$rec->lineId] = $rec->lineId;
         }
     }
 
@@ -790,24 +800,38 @@ class trans_plg_LinesPlugin extends core_Plugin
      */
     public static function on_Shutdown($mvc)
     {
-        // Обновяване на линиите
-        if (is_array($mvc->syncLineDetails ?? null)) {
-            foreach ($mvc->syncLineDetails as $lineId => $containerId) {
-                trans_LineDetails::sync($lineId, $containerId);
-            }
+        self::flushLineUpdates($mvc);
+    }
+
+
+    /**
+     * Обновява отложените линии и дати на документа - всяка веднъж
+     *
+     * @param core_Mvc $mvc
+     *
+     * @return void
+     */
+    public static function flushLineUpdates($mvc)
+    {
+        // Вадят се преди обработката: повторно извикване (напр. от Аида преди края на процеса) не ги повтаря
+        $syncLineDetails = is_array($mvc->syncLineDetails ?? null) ? $mvc->syncLineDetails : array();
+        $updateLines = is_array($mvc->updateLines ?? null) ? $mvc->updateLines : array();
+        $recalcAutoDates = is_array($mvc->recalcAutoDates ?? null) ? $mvc->recalcAutoDates : array();
+        unset($mvc->syncLineDetails, $mvc->updateLines, $mvc->recalcAutoDates);
+
+        foreach ($syncLineDetails as $lineId => $containerId) {
+            trans_LineDetails::sync($lineId, $containerId);
         }
 
-        if (is_array($mvc->updateLines ?? null)) {
+        if (countR($updateLines)) {
             $Lines = cls::get('trans_Lines');
-            foreach ($mvc->updateLines as $lineId) {
+            foreach ($updateLines as $lineId) {
                 $Lines->updateMaster($lineId);
             }
         }
 
-        if (is_array($mvc->recalcAutoDates ?? null)) {
-            foreach ($mvc->recalcAutoDates as $rec) {
-                $mvc->recalcShipmentDateFields($rec, true);
-            }
+        foreach ($recalcAutoDates as $rec) {
+            $mvc->recalcShipmentDateFields($rec, true);
         }
     }
 
@@ -987,6 +1011,11 @@ class trans_plg_LinesPlugin extends core_Plugin
             // Ако има лайв изчислена записва се в река
             if(isset($obj['autoCalcFieldName']) && !empty($obj['placeholder'])){
                 $rec->{$obj['autoCalcFieldName']} = $obj['placeholder'];
+                $updateFields[$obj['autoCalcFieldName']] = $obj['autoCalcFieldName'];
+            } elseif(isset($obj['autoCalcFieldName']) && !empty($rec->{$obj['autoCalcFieldName']}) && in_array($rec->state ?? null, array('draft', 'pending'))){
+
+                // Изчистена ръчна дата може да остави документа без изчислена - старата не важи
+                $rec->{$obj['autoCalcFieldName']} = null;
                 $updateFields[$obj['autoCalcFieldName']] = $obj['autoCalcFieldName'];
             }
         }

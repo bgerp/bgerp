@@ -1331,7 +1331,10 @@ class cat_Boms extends core_Master
             $nRec->originId = $toProductRec->containerId;
             $nRec->state = 'draft';
             $nRec->clonedFromId = $activeBom->id;
-            foreach (array('id', 'modifiedOn', 'modifiedBy', 'createdOn', 'createdBy', 'containerId', 'prototypeId') as $fld) {
+            // Като при бутона за клониране: без данните за активирането и полетата, които рецептата не клонира
+            $skipFields = array('id', 'modifiedOn', 'modifiedBy', 'createdOn', 'createdBy', 'containerId', 'prototypeId', 'activatedOn', 'activatedBy');
+            $skipFields = array_merge($skipFields, arr::make(cls::get('cat_Boms')->fieldsNotToClone));
+            foreach ($skipFields as $fld) {
                 unset($nRec->{$fld});
             }
 
