@@ -176,7 +176,7 @@ class sync_Companies extends sync_Helper
             foreach ((array) ($resArr['cat_Listings'] ?? array()) as $cDetKey => $cDetArr) {
                 if (($cDetKey == ($rec->listId ?? null)) && !empty($cDetArr->_companyId)) {
                     $cId = sync_Map::importRec('crm_Companies', $cDetArr->_companyId, $resArr, $controller, $update);
-                    if (cond_Parameters::getParameter('crm_Companies', $cId, 'salesList')) {
+                    if (self::hasExistingSalesList($cId)) {
                         self::removeListingFromPayload($resArr, $cDetKey);
                         $skip = true;
                     }
@@ -187,12 +187,27 @@ class sync_Companies extends sync_Helper
         if ($class == 'cat_Listings') {
             if (!empty($rec->_companyId)) {
                 $cId = sync_Map::importRec('crm_Companies', $rec->_companyId, $resArr, $controller, $update);
-                if (cond_Parameters::getParameter('crm_Companies', $cId, 'salesList')) {
+                if (self::hasExistingSalesList($cId)) {
                     self::removeListingFromPayload($resArr, $id);
                     $skip = true;
                 }
             }
         }
+    }
+
+
+    /**
+     * Липсващият избран листинг не трябва да блокира входящия листинг.
+     */
+    protected static function hasExistingSalesList($companyId)
+    {
+        $listId = cond_Parameters::getParameter('crm_Companies', $companyId, 'salesList');
+        if ((!is_int($listId) && !is_string($listId)) || (int) $listId <= 0 || (string) (int) $listId !== (string) $listId) {
+
+            return false;
+        }
+
+        return (bool) cls::get('cat_Listings')->fetch((int) $listId, 'id', false);
     }
 
 

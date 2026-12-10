@@ -172,7 +172,10 @@ class SyncImportModel
         return true;
     }
 }
-class crm_Companies {}
+class crm_Companies
+{
+    public static function forceCoverAndFolder($id) { return cls::get(__CLASS__)->fetchField($id, 'folderId'); }
+}
 class cms_Domains
 {
     public static function fetch($condition)
@@ -871,12 +874,41 @@ $tests['invalid remote IDs remain rejected'] = function () {
     check(sync_Map::$importErrors === 7 && $mvc->saves === 0, 'Invalid IDs reached persistence');
 };
 foreach (array(false, true) as $reverse) {
+    foreach (array('missing' => '89', 'malformed' => '90x', 'zero' => '0', 'negative' => '-90') as $case => $selectedId) {
+        $tests['invalid selected sales listing permits import, ' . $case . ', details first=' . (int) $reverse] = function () use ($reverse, $selectedId) {
+            $company = cls::get('crm_Companies');
+            $company->records[42] = (object) array('id' => 42, 'folderId' => 55);
+            mapFixture($company, 1, 42);
+            $lists = new SyncImportModel('cat_Listings', array('name' => new type_Varchar()));
+            $lists->records[90] = (object) array('id' => 90, 'name' => 'Unrelated local list');
+            $details = new SyncImportModel('cat_ListingDetails', array('listId' => new type_Key('cat_Listings')));
+            cond_Parameters::$salesList = $selectedId;
+            $payload = array(
+                'cat_Listings' => array(5 => payloadRec(array('_companyId' => 1, 'name' => 'Remote sales list'))),
+                'cat_ListingDetails' => array(6 => payloadRec(array('listId' => 5)), 7 => payloadRec(array('listId' => 5))),
+                'crm_Companies' => array(1 => payloadRec(array())),
+            );
+            if ($reverse) { $payload = array_reverse($payload, true); }
+            check(sync_Settings::importData($payload, false), 'Invalid selected listing blocked import');
+            check(!core_Manager::$errors, 'Invalid selected listing left an import error');
+            check(isset($payload['cat_Listings'][5], $payload['cat_ListingDetails'][6], $payload['cat_ListingDetails'][7]), 'Invalid selection removed the incoming listing branch');
+            $localListId = sync_Map::getLocalId($lists, 5);
+            check($localListId && $localListId !== 90 && $lists->saves === 1 && $details->saves === 2, 'Incoming listing or details were skipped');
+            check(($lists->records[$localListId]->folderId ?? null) === 55, 'Incoming listing lost its company folder');
+            foreach (array(6, 7) as $remoteId) {
+                $localDetailId = sync_Map::getLocalId($details, $remoteId);
+                check($localDetailId && ($details->records[$localDetailId]->listId ?? null) === $localListId, 'Imported detail lost its listing relation');
+            }
+            check(($lists->records[90]->name ?? null) === 'Unrelated local list', 'Unrelated local list was changed');
+            check(cond_Parameters::$salesList === $selectedId, 'Import hook rewrote the selected condition');
+        };
+    }
     $tests['local sales listing and all details preserved, details first=' . (int) $reverse] = function () use ($reverse) {
         $company = cls::get('crm_Companies');
         $company->records[42] = (object) array('id' => 42);
         mapFixture($company, 1, 42);
         $lists = new SyncImportModel('cat_Listings', array('name' => new type_Varchar()));
-        $lists->records[90] = (object) array('id' => 90, 'name' => 'Local sales list');
+        $lists->records[90] = (object) array('id' => 90, 'name' => 'Local sales list', 'state' => 'closed');
         $details = new SyncImportModel('cat_ListingDetails', array('listId' => new type_Key('cat_Listings')));
         $details->records[91] = (object) array('id' => 91, 'listId' => 90);
         cond_Parameters::$salesList = 90;
