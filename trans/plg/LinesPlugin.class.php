@@ -1012,6 +1012,11 @@ class trans_plg_LinesPlugin extends core_Plugin
             if(isset($obj['autoCalcFieldName']) && !empty($obj['placeholder'])){
                 $rec->{$obj['autoCalcFieldName']} = $obj['placeholder'];
                 $updateFields[$obj['autoCalcFieldName']] = $obj['autoCalcFieldName'];
+            } elseif(isset($obj['autoCalcFieldName']) && !empty($rec->{$obj['autoCalcFieldName']}) && in_array($rec->state ?? null, array('draft', 'pending'))){
+
+                // Изчистена ръчна дата може да остави документа без изчислена - старата не важи
+                $rec->{$obj['autoCalcFieldName']} = null;
+                $updateFields[$obj['autoCalcFieldName']] = $obj['autoCalcFieldName'];
             }
         }
 

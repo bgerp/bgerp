@@ -9,7 +9,7 @@
  * @package   trans
  *
  * @author    Ivelin Dimov <ivelin_pdimov@abv.bg>
- * @copyright 2006 - 2018 Experta OOD
+ * @copyright 2006 - 2026 Experta EOOD
  * @license   GPL 3
  *
  * @since     v 0.1
@@ -292,7 +292,14 @@ abstract class trans_Helper
         $firstDoc = doc_Threads::getFirstDocument($threadId);
 
         if($firstDoc->isInstanceOf('deals_DealMaster') && ($dealRec = $firstDoc->fetch('deliveryTermTime,deliveryTime,valior'))){
-            $deliveryCalced = !empty($dealRec->deliveryTermTime) ? (dt::addSecs($dealRec->deliveryTermTime, $valior, false) . " " . trans_Setup::get('END_WORK_TIME') . ":00") : $dealRec->deliveryTime;
+            $deliveryCalced = $dealRec->deliveryTime;
+            if (!empty($dealRec->deliveryTermTime)) {
+                // Срок в цели дни дава дата - до края на работния ден; срок в часове дава и час
+                $deliveryCalced = dt::addSecs($dealRec->deliveryTermTime, $valior, false);
+                if (strlen($deliveryCalced) == 10) {
+                    $deliveryCalced .= ' ' . trans_Setup::get('END_WORK_TIME') . ':00';
+                }
+            }
             if(!empty($deliveryCalced)){
                 $deliveryDate = $deliveryCalced;
             }
