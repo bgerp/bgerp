@@ -250,7 +250,11 @@ class cat_ListingDetails
 class cond_Parameters
 {
     public static $salesList = null;
-    public static function getParameter($class, $id, $name) { return self::$salesList; }
+    public static function getParameter($class, $id, $name)
+    {
+        expect(cls::get($class)->fetch($id), 'Sales-list lookup requires an existing company');
+        return self::$salesList;
+    }
 }
 function countR($value) { return is_array($value) ? count($value) : 0; }
 function expect($condition, $message = 'Expectation failed')
@@ -333,6 +337,32 @@ $tests['natural key no-update keeps local record'] = function () {
     check(sync_Map::importRec($mvc, 1, $payload, controller(), false) === 42, 'Natural key was not matched');
     check($mvc->saves === 0 && $mvc->records[42]->name === 'Local', 'Natural key no-update mutated the record');
     check(sync_Map::getLocalId($mvc, 1) === 42, 'Natural key was not mapped');
+};
+$tests['new price preserves omitted records and class-specific links despite ID collisions'] = function () {
+    $products = new SyncImportModel('cat_Products', array('name' => new type_Varchar()));
+    $lists = new SyncImportModel('price_Lists', array('title' => new type_Varchar()));
+    $rules = new SyncImportModel('price_ListRules', array('productId' => new type_Key2('cat_Products'), 'listId' => new type_Key('price_Lists'), 'price' => new type_Varchar()));
+    $products->records[20] = (object) array('id' => 20, 'name' => 'Local product');
+    $products->records[5] = (object) array('id' => 5, 'name' => 'Unrelated product');
+    $lists->records[10] = (object) array('id' => 10, 'title' => 'Local price list');
+    $lists->records[5] = (object) array('id' => 5, 'title' => 'Unrelated price list');
+    $rules->records[70] = (object) array('id' => 70, 'productId' => 20, 'listId' => 10, 'price' => '42');
+    mapFixture($products, 5, 20);
+    mapFixture($lists, 5, 10);
+    mapFixture($rules, 8, 70);
+    $before = serialize(array($products->records, $lists->records, $rules->records[70]));
+    $payload = array(
+        'price_ListRules' => array(5 => payloadRec(array('productId' => 5, 'listId' => 5, 'price' => '84'))),
+        'cat_Products' => array(5 => payloadRec(array('name' => 'Remote product'))),
+        'price_Lists' => array(5 => payloadRec(array('title' => 'Remote price list'))),
+    );
+    check(sync_Settings::importData($payload, false), 'New price import failed');
+    $ruleId = sync_Map::getLocalId($rules, 5);
+    check(($rules->records[$ruleId]->productId ?? null) === 20 && ($rules->records[$ruleId]->listId ?? null) === 10, 'Price references used raw or wrong-class IDs');
+    check(($rules->records[$ruleId]->price ?? null) === '84' && $rules->saves === 1, 'New price was skipped or duplicated');
+    check(serialize(array($products->records, $lists->records, $rules->records[70])) === $before, 'No-update changed existing or omitted records');
+    check(sync_Map::getLocalId($rules, 8) === 70, 'Omission removed a live mapping');
+    check(sync_Settings::importData($payload, false) && $rules->saves === 1, 'Repeat price import was not a no-op');
 };
 $tests['update merges existing keylists using local IDs'] = function () {
     $groups = new SyncImportModel('Fixture_Groups', array('name' => new type_Varchar()));
@@ -874,6 +904,22 @@ $tests['invalid remote IDs remain rejected'] = function () {
     check(sync_Map::$importErrors === 7 && $mvc->saves === 0, 'Invalid IDs reached persistence');
 };
 foreach (array(false, true) as $reverse) {
+    $tests['missing listing company remains a partial failure, details first=' . (int) $reverse] = function () use ($reverse) {
+        $lists = new SyncImportModel('cat_Listings', array('name' => new type_Varchar()));
+        $details = new SyncImportModel('cat_ListingDetails', array('listId' => new type_Key('cat_Listings')));
+        $independent = new SyncImportModel('Fixture_Items', array('name' => new type_Varchar()));
+        $payload = array(
+            'cat_Listings' => array(5 => payloadRec(array('_companyId' => 1, 'name' => 'Remote sales list'))),
+            'cat_ListingDetails' => array(6 => payloadRec(array('listId' => 5)), 7 => payloadRec(array('listId' => 5))),
+        );
+        if ($reverse) { $payload = array_reverse($payload, true); }
+        $payload['Fixture_Items'] = array(8 => payloadRec(array('name' => 'Independent record')));
+        check(!sync_Settings::importData($payload, false), 'Missing company reported a successful import');
+        check($lists->saves === 0 && $details->saves === 0, 'Missing company produced an orphan listing or detail');
+        check($independent->saves === 1, 'Missing company stopped a later independent record');
+        check(!sync_Map::getLocalId($lists, 5) && !sync_Map::getLocalId($details, 6), 'Failed branch received a mapping');
+        check(cat_ListingDetails::$cleanups === 0, 'Partial import ran final cleanup');
+    };
     foreach (array('missing' => '89', 'malformed' => '90x', 'zero' => '0', 'negative' => '-90') as $case => $selectedId) {
         $tests['invalid selected sales listing permits import, ' . $case . ', details first=' . (int) $reverse] = function () use ($reverse, $selectedId) {
             $company = cls::get('crm_Companies');

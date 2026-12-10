@@ -201,6 +201,11 @@ class sync_Companies extends sync_Helper
      */
     protected static function hasExistingSalesList($companyId)
     {
+        if ($companyId <= 0) {
+
+            return false;
+        }
+
         $listId = cond_Parameters::getParameter('crm_Companies', $companyId, 'salesList');
         if ((!is_int($listId) && !is_string($listId)) || (int) $listId <= 0 || (string) (int) $listId !== (string) $listId) {
 
