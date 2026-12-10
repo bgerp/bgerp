@@ -135,6 +135,7 @@ class blast_ListDetails extends doc_Detail
         $this->FLD('key', 'varchar(64)', 'caption=Ключ,input=none,column=none');
         
         $this->setDbUnique('listId,key');
+        $this->setDbIndex('listId,state', 'list_id');
     }
     
     
