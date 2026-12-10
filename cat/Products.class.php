@@ -1767,32 +1767,39 @@ class cat_Products extends embed_Manager
 
 
     /**
+     * Създава рецептите и споделените папки на новите артикули - всеки артикул веднъж
+     */
+    public function processCreatedProducts()
+    {
+        // Вади се преди обработката: повторно извикване (напр. от Аида преди края на процеса) не дублира рецептата
+        while ($rec = array_shift($this->createdProducts)) {
+            if (($rec->canManifacture ?? null) == 'yes') {
+                try {
+                    if ($bomId = self::createDefaultBom($rec)) {
+                        core_Statuses::newStatus('Успешно е създадена нова базова рецепта|* #' . cat_Boms::getHandle($bomId));
+                    }
+                } catch (core_exception_Expect $e) {
+                    $dump = $e->getDump();
+                    core_Statuses::newStatus($dump[0], 'error');
+                    static::logErr($dump[0], $rec->id);
+                    reportException($e);
+                }
+            }
+
+            // Ако е създаден артикул, базиран на прототип клонират се споделените му папки, само ако той е частен
+            if (isset($rec->proto) && ($rec->isPublic ?? null) == 'no') {
+                cat_products_SharedInFolders::cloneFolders($rec->proto, $rec->id);
+            }
+        }
+    }
+
+
+    /**
      * Рутинни действия, които трябва да се изпълнят в момента преди терминиране на скрипта
      */
     public static function on_Shutdown($mvc)
     {
-        // За всеки от създадените артикули, създаваме му дефолтната рецепта ако можем
-        if (countR($mvc->createdProducts)) {
-            foreach ($mvc->createdProducts as $rec) {
-                if (($rec->canManifacture ?? null) == 'yes') {
-                    try {
-                        if ($bomId = self::createDefaultBom($rec)) {
-                            core_Statuses::newStatus('Успешно е създадена нова базова рецепта|* #' . cat_Boms::getHandle($bomId));
-                        }
-                    } catch (core_exception_Expect $e) {
-                        $dump = $e->getDump();
-                        core_Statuses::newStatus($dump[0], 'error');
-                        static::logErr($dump[0], $rec->id);
-                        reportException($e);
-                    }
-                }
-                
-                // Ако е създаден артикул, базиран на прототип клонират се споделените му папки, само ако той е частен
-                if (isset($rec->proto) && $rec->isPublic == 'no') {
-                    cat_products_SharedInFolders::cloneFolders($rec->proto, $rec->id);
-                }
-            }
-        }
+        $mvc->processCreatedProducts();
 
         // Ако има импортирани артикули - да се изпълни веднага крон процеса за засегнатите групи
         if(isset($mvc->_haveImportedRecs)){
