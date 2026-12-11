@@ -1201,14 +1201,19 @@ class doc_Threads extends core_Manager
             $tRec = $this->fetch($threadId);
         }
 
-        if (!$exp->lastDialog && in_array($exp->Cmd, array('next', 'back'), true)) {
+        $userId = (int) core_Users::getCurrent();
+        $wrongUser = $exp->lastDialog && $exp->getValue('moveUserId') !== $userId;
+        if ($wrongUser || (!$exp->lastDialog && in_array($exp->Cmd, array('next', 'back'), true))) {
             $exp->setRedirect(toUrl(getRetUrl() ?: array('doc_Folders', 'list')));
             $exp->setRedirectMsgType('warning');
-            $exp->midRes->alert = tr('Данните от предишната стъпка вече не са налични. Започнете преместването отначало.');
+            $exp->midRes->alert = tr('Данните от предишната стъпка вече не са налични. Започнете преместването отначало.'
+                . '||The previous step is no longer available. Start the move again.');
 
             return 'DIALOG';
         }
 
+        // Стойностите на експерта участват в хеша на кеша.
+        $exp->setDefaults(array('moveUserId' => $userId));
         Mode::set('threadMove', true);
 
         // TODO RequireRightFor
