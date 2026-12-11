@@ -8,7 +8,7 @@
  * @package   export
  *
  * @author    Mustafa Mustafov <mmustafov084@gmail.com>
- * @copyright 2006 - 2026 Experta OOD
+ * @copyright 2006 - 2026 Experta EOOD
  * @license   GPL 3
  *
  * @since     v 0.1
@@ -76,10 +76,9 @@ class export_Llm extends core_Mvc
         expect($rec);
         $threadId = $rec->threadId ?? null;
         expect($threadId);
-        $firstDocInThread = doc_Threads::getFirstDocument($threadId);
 
         $whole = ($form->rec->exportWholeThread ?? null) === 'yes';
-        if (($rec->id ?? null) == ($firstDocInThread->that ?? null) && $whole) {
+        if ($whole) {
             $threadRec = doc_Threads::fetch($threadId);
             expect($threadRec);
             $threadName = doc_Threads::getThreadTitle($threadRec->id);
@@ -89,7 +88,8 @@ class export_Llm extends core_Mvc
         
             $params = array('addAttachedTextFilesAsRichText' => true);
             $threadText .= doc_Threads::getAsText($threadRec->id, $params, true);
-            $fileName = $Cls->getHandle($threadId) . '_LLM_Export.txt';
+            $firstDocInThread = doc_Threads::getFirstDocument($threadId);
+            $fileName = ($firstDocInThread ? $firstDocInThread->getHandle() : $Cls->getHandle($objId)) . '_LLM_Export.txt';
             $fileHnd = fileman::absorbStr($threadText, 'exportFiles', $fileName);
         } else{
             $Impl = cls::getInterface('export_LlmExportIntf', $Cls);
@@ -155,13 +155,10 @@ class export_Llm extends core_Mvc
             return;
         }
 
-        // Ако е първи документ в нишка, с повече от 1 документ да се появи възможност за избор на цялата нишка
+        // При нишка с повече от 1 документ да се появи възможност за избор на цялата нишка
         if (($threadRec->allDocCnt ?? null) != 1) {
-            $firstDocInThread = doc_Threads::getFirstDocument($threadId);
-            if (($rec->id ?? null) == ($firstDocInThread->that ?? null)) {
-                $form->FLD('exportWholeThread', 'enum(no=Не,yes=Да)', 'caption=Да се експортира ли цялата нишка?->Избор,autohide,silent');
-                $form->setDefault('exportWholeThread', 'no');
-            }
+            $form->FLD('exportWholeThread', 'enum(no=Не,yes=Да)', 'caption=Да се експортира ли цялата нишка?->Избор,autohide,silent');
+            $form->setDefault('exportWholeThread', 'no');
         }
     }
 }
