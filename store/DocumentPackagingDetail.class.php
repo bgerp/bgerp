@@ -451,7 +451,7 @@ class store_DocumentPackagingDetail extends store_InternalDocumentDetail
             }
 
             if($acc323Id == '3232'){
-                $amount = round($dRec->amount * $rec->currencyRate, 2);
+                $amount = round(($dRec->amount ?? 0) * $rec->currencyRate, 2);
                 $entry['amount'] = $amount;
             }
 
