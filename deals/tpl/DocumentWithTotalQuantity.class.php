@@ -9,7 +9,7 @@
  * @package   deals
  *
  * @author    Ivelin Dimov <ivelin_pdimov@abv.bg>
- * @copyright 2006 - 2024 Experta OOD
+ * @copyright 2006 - 2026 Experta EOOD
  * @license   GPL 3
  *
  * @since     v 0.1
@@ -49,8 +49,9 @@ abstract class deals_tpl_DocumentWithTotalQuantity extends doc_TplScript
         foreach ($data->recs as $rec){
             if(($data->masterData->rec->type ?? null) == 'dc_note' && ($rec->changedQuantity ?? null) !== true) continue;
 
+            // Във фактурите количеството е в опаковки, в сделките - в основната мярка
             $ratio = $pArr[$rec->productId];
-            $totalQuantity += $ratio * (($detail instanceof deals_InvoiceDetail) ? ($rec->quantity / $rec->quantityInPack) : $rec->quantity);
+            $totalQuantity += $ratio * (($detail instanceof deals_InvoiceDetail) ? ($rec->quantity * $rec->quantityInPack) : $rec->quantity);
         }
 
         if($totalQuantity){
