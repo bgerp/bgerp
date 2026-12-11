@@ -25,6 +25,11 @@ defIfNot('CORE_OVERWRITE_HTAACCESS', false);
  */
 defIfNot('EF_DATE_FORMAT', 'd.m.Y');
 
+/**
+ * Формат за широк екран при английски интерфейс
+ */
+defIfNot('EF_DATE_FORMAT_EN', '');
+
 
 /**
  * Дали да се използва времевата зона на потребителя
@@ -36,6 +41,11 @@ defIfNot('EF_DATE_USE_TIMEOFFSET', 'yes');
  * Формат по подразбиране за датата при тесни екрани
  */
 defIfNot('EF_DATE_NARROW_FORMAT', 'd.m.y');
+
+/**
+ * Формат за тесен екран при английски интерфейс
+ */
+defIfNot('EF_DATE_NARROW_FORMAT_EN', '');
 
 
 /**
@@ -309,6 +319,14 @@ class core_Setup extends core_ProtoSetup
      * Последна стабилна версия на цялата система
      */
     const CURRENT_VERSION = CORE_CODE_VERSION;
+
+    private const DATE_OPTIONS_LONG_YEAR = 'd.m.Y=|*22.11.1999, d-m-Y=|*22-11-1999, d/m/Y=|*22/11/1999, m.d.Y=|*11.22.1999, m-d-Y=|*11-22-1999, m/d/Y=|*11/22/1999';
+    private const DATE_OPTIONS_SHORT_YEAR = 'd.m.y=|*22.11.99, d-m-y=|*22-11-99, d/m/y=|*22/11/99, m.d.y=|*11.22.99, m-d-y=|*11-22-99, m/d/y=|*11/22/99';
+    private const SHORT_MONTH_EXAMPLE = '22-ное 1999||22-Nov 1999';
+    private const TEXT_DATE_OPTIONS = 'j-M Y=' . self::SHORT_MONTH_EXAMPLE . ', j F Y=22 ноември 1999||22 November 1999';
+    private const OLD_SHORT_MONTH_OPTION = ', j M Y=' . self::SHORT_MONTH_EXAMPLE;
+    const DATE_FORMAT_OPTIONS = self::DATE_OPTIONS_LONG_YEAR . ', ' . self::DATE_OPTIONS_SHORT_YEAR . ', ' . self::TEXT_DATE_OPTIONS;
+    private const NARROW_DATE_FORMAT_OPTIONS = self::DATE_OPTIONS_SHORT_YEAR . ', ' . self::DATE_OPTIONS_LONG_YEAR . ', ' . self::TEXT_DATE_OPTIONS;
     
     
     /**
@@ -349,9 +367,15 @@ class core_Setup extends core_ProtoSetup
         
         'CORE_CODE_VERSION' => array('varchar(32)', 'caption=Версия на системата->Код,readOnly'),
         
-        'EF_DATE_FORMAT' => array('enum(d.m.Y=|*22.11.1999, d-m-Y=|*22-11-1999, d/m/Y=|*22/11/1999, m.d.Y=|*11.22.1999, m-d-Y=|*11-22-1999, m/d/Y=|*11/22/1999, d.m.y=|*22.11.99, d-m-y=|*22-11-99, d/m/y=|*22/11/99, m.d.y=|*11.22.99, m-d-y=|*11-22-99, m/d/y=|*11/22/99)', 'caption=Формат по подразбиране за датата->Десктоп, customizeBy=user'),
+        'EF_DATE_FORMAT' => array('enum(' . self::DATE_FORMAT_OPTIONS . self::OLD_SHORT_MONTH_OPTION . ')', 'caption=Формат по подразбиране за датата->Десктоп, customizeBy=user'),
         
-        'EF_DATE_NARROW_FORMAT' => array('enum(d.m.y=|*22.11.99, d-m-y=|*22-11-99, d/m/y=|*22/11/99, m.d.y=|*11.22.99, m-d-y=|*11-22-99, m/d/y=|*11/22/99, d.m.Y=|*22.11.1999, d-m-Y=|*22-11-1999, d/m/Y=|*22/11/1999, m.d.Y=|*11.22.1999, m-d-Y=|*11-22-1999, m/d/Y=|*11/22/1999)', 'caption=Формат по подразбиране за датата->Мобилен, customizeBy=user'),
+        'EF_DATE_NARROW_FORMAT' => array('enum(' . self::NARROW_DATE_FORMAT_OPTIONS . self::OLD_SHORT_MONTH_OPTION . ')', 'caption=Формат по подразбиране за датата->Мобилен, customizeBy=user'),
+
+        'EF_DATE_FORMAT_EN' => array('enum(,' . self::DATE_FORMAT_OPTIONS . self::OLD_SHORT_MONTH_OPTION . ')', 'caption=Формат по подразбиране за датата->Десктоп|* EN, customizeBy=user',
+            array('captionInfo' => 'При празно поле датите на английски използват формата от "Десктоп".||When this field is empty, dates in English use the "Desktop" format.')),
+
+        'EF_DATE_NARROW_FORMAT_EN' => array('enum(,' . self::NARROW_DATE_FORMAT_OPTIONS . self::OLD_SHORT_MONTH_OPTION . ')', 'caption=Формат по подразбиране за датата->Мобилен|* EN, customizeBy=user',
+            array('captionInfo' => 'При празно поле датите на английски използват формата от "Мобилен".||When this field is empty, dates in English use the "Mobile" format.')),
         
         'EF_DATE_USE_TIMEOFFSET' => array('enum(yes=Да, no=Не)', 'caption=Дали да се използва времевата зона на потребителя->Избор, customizeBy=user'),
         
@@ -492,6 +516,22 @@ class core_Setup extends core_ProtoSetup
     public $menuItems = array(
         array(1.62, 'Система', 'Админ', 'core_Packs', 'default', 'admin'),
     );
+
+
+    /**
+     * Старият кратък формат се разпознава и в наследените стойности, но се предлага само веднъж.
+     */
+    public function manageConfigDescriptionForm(&$configForm)
+    {
+        foreach (array('EF_DATE_FORMAT', 'EF_DATE_NARROW_FORMAT', 'EF_DATE_FORMAT_EN', 'EF_DATE_NARROW_FORMAT_EN') as $name) {
+            if ($field = $configForm->getField($name, false)) {
+                unset($field->type->options['j M Y']);
+                if (($configForm->rec->{$name} ?? null) === 'j M Y') {
+                    $configForm->rec->{$name} = 'j-M Y';
+                }
+            }
+        }
+    }
     
     
     /**

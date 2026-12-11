@@ -2665,19 +2665,17 @@ class email_Outgoings extends core_Master
         foreach ((array) $placeArr as $placeHolder) {
             $placeHolderU = strtoupper($placeHolder);
 
-            $yearMask = 'd-M';
-
-            $cYear = date('Y');
-            $eYear = date('Y', dt::mysql2timestamp($date));
-            $yearMask .= ($cYear != $eYear) ? '-Y' : '';
-
             switch ($placeHolderU) {
                 case 'DATETIME':
-                    $valArr[$placeHolder] = dt::mysql2verbal($date, $yearMask . ' H:i', null, false);
-                break;
-                
                 case 'DATE':
-                    $valArr[$placeHolder] = dt::mysql2verbal($date, $yearMask, null, false);
+                    $mask = date('Y') == date('Y', dt::mysql2timestamp($date)) ? 'd-M' : 'd-M-Y';
+                    $valArr[$placeHolder] = dt::mysql2verbal($date, $mask . ($placeHolderU == 'DATETIME' ? ' H:i' : ''), null, false);
+                break;
+
+                case 'DATE_SYSTEM':
+                case 'DATETIME_SYSTEM':
+                    $mask = dt::getDefaultDateFormat() . ($placeHolderU == 'DATETIME_SYSTEM' ? ' H:i' : '');
+                    $valArr[$placeHolder] = dt::mysql2verbal($date ?? '', $mask, null, false);
                 break;
                 
                 case 'MSG':
