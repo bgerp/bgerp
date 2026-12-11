@@ -22,8 +22,9 @@
 .jobTable .colorName {
   top: 0; }
 
+.jobTable .groupList .nowrap > .colorBox:first-child,
 .jobTable .colorName + .colorBox {
-  top: 0;
+  top: 1px;
   overflow: hidden;
   vertical-align: baseline; }
 

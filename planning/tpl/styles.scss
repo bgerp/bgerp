@@ -30,8 +30,9 @@
 	top: 0;
 }
 
+.jobTable .groupList .nowrap > .colorBox:first-child,
 .jobTable .colorName + .colorBox {
-	top: 0;
+	top: 1px;
 	// Долният ръб е основата на мострата дори когато тя съдържа &nbsp;.
 	overflow: hidden;
 	vertical-align: baseline;
