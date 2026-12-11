@@ -371,7 +371,7 @@ class store_DocumentPackagingDetail extends store_InternalDocumentDetail
         $form->setDefault('productType', 'ours');
 
         $params = array('customerClass' => $Cover->getClassId(), 'customerId' => $Cover->that, 'groups' => $groupId, 'hasnotProperties' => 'generic');
-        $params['hasProperties'] = $mvc->getExpectedProductMetaProperties($rec->productType, (($rec->type == 'in') ? 'receive' : 'send'));
+        $params['hasProperties'] = $mvc->getExpectedProductMetaProperties($rec->productType, ((($rec->type ?? null) == 'in') ? 'receive' : 'send'));
         if($rec->productType == 'other'){
             $params['isPublic'] = 'no';
         }
@@ -532,5 +532,21 @@ class store_DocumentPackagingDetail extends store_InternalDocumentDetail
             $toolbar->addBtn('Отг.пазене: ПРЕДАВАНЕ', array('store_DocumentPackagingDetail', 'add', 'documentClassId' => $mvc->getClassId(), 'documentId' => $documentId, 'type' => 'out', 'ret_url' => true), null, 'title=Отговорно пазене: предаване КЪМ Контрагент,ef_icon=img/16/lorry_add.png,row=2');
             $toolbar->addBtn('Отг.пазене: ПРИЕМАНЕ', array('store_DocumentPackagingDetail', 'add', 'documentClassId' => $mvc->getClassId(), 'documentId' => $documentId, 'type' => 'in', 'ret_url' => true), null, 'title=Отговорно пазене: приемане ОТ Контрагент,ef_icon=img/16/lorry_add.png,row=2');
         }
+    }
+
+
+    /**
+     * Вариантите за добавяне на ред, както бутоните в документа
+     *
+     * @param int $masterId
+     *
+     * @return array
+     */
+    public function getCreateVariants_($masterId)
+    {
+        return array(
+            'out' => array('title' => 'Отг.пазене: ПРЕДАВАНЕ', 'params' => array('type' => 'out')),
+            'in' => array('title' => 'Отг.пазене: ПРИЕМАНЕ', 'params' => array('type' => 'in')),
+        );
     }
 }
