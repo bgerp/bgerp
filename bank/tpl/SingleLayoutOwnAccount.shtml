@@ -35,6 +35,13 @@
                             </tr>
                             <!--ET_END bic-->
                             
+                            <!--ET_BEGIN bankAddress-->
+                            <tr>
+                                <td class='dt'>|Адрес|*:</td>
+                                <td>[#bankAddress#]</td>
+                            </tr>
+                            <!--ET_END bankAddress-->
+                            
                             <tr>
                                 <td class='dt'>|Тип|*:</td>
                                 <td><b>[#type#]</b></td>
