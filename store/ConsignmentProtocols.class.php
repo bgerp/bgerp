@@ -999,9 +999,9 @@ class store_ConsignmentProtocols extends core_Master
                 });
 
 
-                // Колко са салдата по сметката за ОП
+                // Колко са салдата по сметката за ОП (по оригинала - при рекламация контрагентът и видът са други)
                 $DetailMvc = cls::get('store_ConsignmentProtocolDetailsSend');
-                $blByNow = $mvc->getBlQuantitiesByNow($rec, dt::now());
+                $blByNow = $mvc->getBlQuantitiesByNow($Origin->fetch(), dt::now());
                 array_walk($blByNow, function($a) use (&$expectedQuantities) {
                     if($a->blQuantity <= 0) {$expectedQuantities[$a->productId] = abs($a->blQuantity);}
                 });
