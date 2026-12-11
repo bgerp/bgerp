@@ -653,7 +653,7 @@ class sales_transaction_Sale extends acc_DocumentTransactionSource
 
                     // Ако е инсталиран пакета за партидности
                     core_Debug::startTimer('CALC_BATCH_DATA');
-                    if(core_Packs::isInstalled('batch') && $Class->allowInstantProductionBatches){
+                    if(core_Packs::isInstalled('batch') && !empty($Class->allowInstantProductionBatches)){
                         $canStore = cat_Products::fetchField($resRec->productId, 'canStore');
                         if($canStore == 'yes'){
                             if($Def = batch_Defs::getBatchDef($resRec->productId)){
