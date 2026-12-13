@@ -41,27 +41,22 @@ class fileman_webdrv_Csv extends fileman_webdrv_Code
         // Вземаме табовете от родителя
         $tabsArr = parent::getTabs($fRec);
         
-        // Вземаме съдържанието
-        $view = static::getView($fRec);
+        if (fileman_preview_Spreadsheet::isPrintFrame()) {
+            $view = static::getView($fRec);
+            $tabsArr['view'] = (object) array(
+                'title' => 'Изглед',
+                'html' => "<div class='webdrvTabBody'><div class='webdrvFieldset'>{$view}</div></div>",
+                'order' => 6,
+                'tpl' => $view,
+            );
+        } else {
+            $tabsArr['view'] = fileman_preview_Spreadsheet::gridTab($fRec);
+        }
 
-        // Подготвяме стрелките
-        $resArray = self::getArrows($fRec);
-        $prevLink = $resArray['prevLink'] ?? null;
-        $nextLink = $resArray['nextLink'] ?? null;
-        
-        // Таб за съдържанието
-        $tabsArr['view'] = (object)
-        array(
-            'title' => 'Изглед',
-            'html' => "<div class='webdrvTabBody' style='white-space:pre-wrap;'><div class='webdrvFieldset'>{$prevLink}{$nextLink}{$view}</div></div>",
-            'order' => 6,
-            'tpl' => $view,
-        );
-        
         return $tabsArr;
     }
-    
-    
+
+
     /**
      * Връща изгледа на файла
      *
