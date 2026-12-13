@@ -1,0 +1,18 @@
+<style>
+    #ppfPreview {margin:0 auto; padding:12px; max-width:1050px}
+    #ppfPreview select {max-width:100%; margin:0 8px 8px 0}
+    #ppfPreview canvas {display:block; width:auto; height:auto; max-width:100%; margin:auto; border:1px solid #ccc}
+    #ppfPreview [hidden] {display:none}
+</style>
+<main id="ppfPreview" data-source="[#source#]" data-palette="[#palette#]"
+      data-front="|Лице||Front|*" data-back="|Гръб||Back|*" data-sheet="|Лист||Sheet|*"
+      data-plate="|Цветоотделка||Separation|*" data-composite="|Общ изглед||Composite|*">
+    <p role="status">|Зареждане на монтажния лист||Loading press sheet|*…</p>
+    <p role="status" hidden class="ppf-error">|Файлът няма вградено изображение в поддържан CIP3 формат.||The file has no embedded image in a supported CIP3 format.|*</p>
+    <div hidden class="ppf-controls">
+        <select aria-label="|Монтажен лист||Press sheet|*"></select>
+        <select aria-label="|Цветоотделка||Separation|*"></select>
+    </div>
+    <p hidden class="ppf-unknown">|Цветоотделки без зададен цвят, видими поотделно||Separations with no specified colour, available individually|* — <span></span></p>
+    <canvas hidden aria-label="|Монтажен лист||Press sheet|*"></canvas>
+</main>
