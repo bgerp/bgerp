@@ -1214,6 +1214,9 @@ class doc_Threads extends core_Manager
 
         // Стойностите на експерта участват в хеша на кеша.
         $exp->setDefaults(array('moveUserId' => $userId));
+        if ($retUrl = getRetUrl()) {
+            $exp->setDefaults(array('moveRetUrl' => toUrl($retUrl, 'local')));
+        }
         Mode::set('threadMove', true);
 
         // TODO RequireRightFor
@@ -1222,21 +1225,15 @@ class doc_Threads extends core_Manager
         
         $exp->functions['canmovetofolder'] = 'doc_Threads::canmovetofolder';
         $exp->functions['doc_threads_fetchfield'] = 'doc_Threads::fetchField';
-        $exp->functions['getcompanyfolder'] = 'crm_Companies::getCompanyFolder';
-        $exp->functions['getpersonfolder'] = 'crm_Persons::getPersonFolder';
-        $exp->functions['getcontragentdata'] = 'doc_Threads::getContragentData';
         $exp->functions['getquestionformoverest'] = 'doc_Threads::getQuestionForMoveRest';
-        $exp->functions['checksimilarcompany'] = 'doc_Threads::checkSimilarCompany';
-        $exp->functions['checksimilarperson'] = 'doc_Threads::checkSimilarPerson';
         $exp->functions['haveaccess'] = 'doc_Folders::haveRightToFolder';
         $exp->functions['checkmovetime'] = 'doc_Threads::checkExpectationMoveTime';
         $exp->functions['getfolderopt'] = 'doc_Threads::getFolderOpt';
-        $exp->functions['getcurrentuser'] = 'core_Users::getCurrent';
         $exp->functions['getbestfolder'] = 'doc_Threads::getbestfolder';
         
         $exp->DEF('dest=Преместване към', 'enum(exFolder=Съществуваща папка, 
                                                 newCompany=Нова папка на фирма,
-                                                newPerson=Нова папка на лице)', 'maxRadio=4,columns=1', '');
+                                                newPerson=Нова папка на лице)', 'maxRadio=4,columns=1,fromRequest', '');
         
         $exp->ASSUME('#dest', "'exFolder'");
         
@@ -1252,66 +1249,10 @@ class doc_Threads extends core_Manager
         
         $exp->DEF('#folderId=Папка', 'key2(mvc=doc_Folders, moveThread=' . $threadId . ', where=#state !\\= \\\'rejected\\\' AND #state !\\= \\\'closed\\\')', 'class=w100,mandatory');
         
-        $exp->DEF('#folderIdSelect=Папка', 'key2(mvc=doc_Folders, allowEmpty, moveThread=' . $threadId . ', where=#state !\\= \\\'rejected\\\' AND #state !\\= \\\'closed\\\' AND #id !\\= ' . $tRec->folderId  . ', allowEmpty)', 'class=w100');
+        $exp->DEF('#folderIdSelect=Папка', 'key2(mvc=doc_Folders, allowEmpty, moveThread=' . $threadId . ', where=#state !\\= \\\'rejected\\\' AND #state !\\= \\\'closed\\\' AND #id !\\= ' . $tRec->folderId  . ', allowEmpty)', 'class=w100,fromRequest');
         $exp->ASSUME('#folderIdSelect', 'getBestFolder(#threadId)', 'getBestFolder(#threadId)');
         
         $exp->rule('#folderId', '#folderIdSelect', '#folderIdSelect && #dest == "exFolder"');
-        
-        // Информация за фирма и представител
-        $exp->DEF('#company', 'varchar(255)', 'caption=Фирма,width=100%,mandatory,remember=info');
-        $exp->DEF('#salutation', 'enum(,mr=Г-н,mrs=Г-жа,miss=Г-ца)', 'caption=Обръщение,notNull');
-        $exp->DEF('#name', 'varchar(255)', 'caption=Имена,width=100%,mandatory,remember=info');
-        
-        // Адресни данни
-        $exp->DEF('#country', 'key(mvc=drdata_Countries,select=commonName,selectBg=commonNameBg,allowEmpty)', 'caption=Държава,remember,notNull,mandatory');
-        $exp->DEF('#pCode', 'varchar(16)', 'caption=П. код,recently');
-        $exp->DEF('#place', 'varchar(64)', 'caption=Град,width=100%');
-        $exp->DEF('#address', 'varchar(255)', 'caption=Адрес,width=100%');
-        
-        // Комуникации
-        $exp->DEF('#email', 'emails', 'caption=Имейл,width=100%,notNull');
-        $exp->DEF('#tel', 'drdata_PhoneType', 'caption=Телефони,width=100%,notNull');
-        $exp->DEF('#fax', 'drdata_PhoneType', 'caption=Факс,width=100%,notNull');
-        $exp->DEF('#website', 'urls', 'caption=Web сайт,width=100%,notNull');
-        
-        // Стойности по подразбиране при нова папка на фирма или лице
-        $exp->ASSUME('#email', "getContragentData(#threadId, 'email')", "#dest == 'newCompany' || #dest == 'newPerson'");
-        $exp->ASSUME('#country', "getContragentData(#threadId, 'countryId')", "#dest == 'newCompany' || #dest == 'newPerson'");
-        $exp->ASSUME('#company', "getContragentData(#threadId, 'company')", "#dest == 'newCompany' || #dest == 'newPerson'");
-        $exp->ASSUME('#name', "getContragentData(#threadId, 'attn')", "#dest == 'newPerson'");
-        $exp->ASSUME('#tel', "getContragentData(#threadId, 'tel|pMobile')", "#dest == 'newCompany' || #dest == 'newPerson'");
-        $exp->ASSUME('#fax', "getContragentData(#threadId, 'fax')", "#dest == 'newCompany' || #dest == 'newPerson'");
-        $exp->ASSUME('#pCode', "getContragentData(#threadId, 'pCode')", "#dest == 'newCompany' || #dest == 'newPerson'");
-        $exp->ASSUME('#place', "getContragentData(#threadId, 'place')", "#dest == 'newCompany' || #dest == 'newPerson'");
-        $exp->ASSUME('#address', "getContragentData(#threadId, 'address')", "#dest == 'newCompany' || #dest == 'newPerson'");
-        $exp->ASSUME('#website', "getContragentData(#threadId, 'web')", "#dest == 'newCompany' || #dest == 'newPerson'");
-        
-        $exp->SUGGESTIONS('#company', "getContragentData(#threadId, 'companyArr')", "#dest == 'newCompany' || #dest == 'newPerson'");
-        
-        // Данъчен номер на фирмата
-        $exp->DEF('#vatId', 'drdata_VatType', 'caption=Данъчен №,remember=info,width=100%');
-        
-        // Отговорник
-        $exp->DEF('#inCharge', 'user(role=powerUser, rolesForAll=executive, showClosedUsers=no)', 'caption=Права->Отговорник,formOrder=10000,smartCenter');
-        $exp->DEF('#access', 'enum(team=Екипен,private=Личен,public=Общ,secret=Секретен)', 'caption=Права->Достъп,formOrder=10001,notNull');
-        $exp->DEF('#shared', 'userList(showClosedUsers=no)', 'caption=Права->Споделяне,formOrder=10002');
-        $exp->rule('#shared', "''", '#inCharge > 0');
-        
-        $exp->ASSUME('#inCharge', 'getCurrentUser()', "#dest == 'newCompany' || #dest == 'newPerson'");
-        $exp->ASSUME('#access', "'team'", "#dest == 'newCompany' || #dest == 'newPerson'");
-        
-        // Проверка за съвпадащи лица или фирми
-        $exp->rule('#similarText', 'checksimilarcompany(#dest, #company, #vatId, #country, #email)');
-        $exp->rule('#similarText', 'checksimilarperson(#dest, #name, #country, #email)');
-        $exp->WARNING('=#similarText', '#similarText !== ""');
-        
-        $exp->question('#company, #country, #pCode, #place, #address, #email, #tel, #fax, #website, #vatId, #inCharge, #access, #shared', tr('Моля, въведете контактните данни на фирмата') . ':', "#dest == 'newCompany'", 'title=' . tr('Преместване в папка на нова фирма'));
-        
-        $exp->question('#salutation, #name, #country, #pCode, #place, #address, #email, #tel, #website, #inCharge, #access, #shared', tr('Моля, въведете контактните данни на лицето') . ':', "#dest == 'newPerson'", 'title=' . tr('Преместване в папка на ново лице'));
-        
-        $exp->rule('#folderId', 'getPersonFolder(#salutation, #name, #country, #pCode, #place, #address, #email, #tel, #website, #inCharge, #access, #shared)', true);
-        
-        $exp->rule('#folderId', 'getCompanyFolder(#company, #country, #pCode, #place, #address, #email, #tel, #fax, #website, #vatId, #inCharge, #access, #shared)', true);
         
         //$exp->ASSUME('#folderId', "doc_Threads_fetchField(#threadId, 'folderId')", TRUE);
         
@@ -1331,7 +1272,19 @@ class doc_Threads extends core_Manager
         $exp->ERROR(tr('Нишката не може да бъде преместена в избраната папка'), 'canMoveToFolder(#threadId, #folderId) === FALSE');
         
         $result = $exp->solve('#folderId,#moveRest,#checkMoveTime,#haveAccess');
-        
+
+        // Новата фирма/лице се въвежда в стандартната форма, след записа преместването продължава
+        $dest = $exp->getValue('dest');
+        if ($result == 'FAIL' && in_array($dest, array('newCompany', 'newPerson'), true)) {
+            $Cover = ($dest == 'newCompany') ? 'crm_Companies' : 'crm_Persons';
+            $coverParam = ($dest == 'newCompany') ? 'companyId' : 'personId';
+            $threadId = $exp->getValue('threadId');
+            $nextUrl = array($this, 'moveToNewFolder', 'threadId' => $threadId, 'Selected' => $exp->getValue('Selected'), $coverParam => $Cover::getUrlPlaceholder('id'), 'ret_url' => $exp->getValue('moveRetUrl'));
+            $exp->setRedirect(toUrl(array($Cover, 'add', 'fromThreadId' => $threadId, 'ret_url' => $nextUrl)));
+
+            return 'DIALOG';
+        }
+
         if ($result == 'SUCCESS') {
             $threadId = $exp->getValue('threadId');
             $this->requireRightFor('single', $threadId);
@@ -1560,50 +1513,70 @@ class doc_Threads extends core_Manager
     
     
     /**
-     * Връща стринг с подобните фирми
-     *
-     * @param string $dest
-     * @param string $name
-     * @param string $vatId
-     * @param string $country
-     * @param string $email
-     *
-     * @return string
+     * Продължава преместването в папката на току-що създадена фирма или лице
      */
-    public static function checkSimilarCompany($dest, $name, $vatId, $country, $email)
+    public function act_MoveToNewFolder()
     {
-        $resStr = crm_Companies::getSimilarWarningStr((object) array('name' => $name, 'vatId' => $vatId, 'country' => $country, 'email' => $email));
-        
-        if ($resStr) {
-            $resStr = tr($resStr);
+        expect($threadId = Request::get('threadId', 'int'));
+        $this->requireRightFor('single', $threadId);
+        $retUrl = getRetUrl();
+
+        $coverId = null;
+        foreach (array('companyId' => 'crm_Companies', 'personId' => 'crm_Persons') as $param => $Cover) {
+            if ($coverId = Request::get($param, 'int')) {
+                break;
+            }
         }
-        
-        return $resStr;
+
+        // При отказ от формата визитка не е създадена
+        if (empty($coverId)) {
+
+            return new Redirect($retUrl ?: array('doc_Containers', 'list', 'threadId' => $threadId));
+        }
+
+        $Cover = cls::get($Cover);
+        $Cover->requireRightFor('single', $coverId);
+        $folderId = $Cover->forceCoverAndFolder($coverId);
+
+        return new Redirect(array($this, 'move', 'threadId' => $threadId, 'Selected' => Request::get('Selected', 'varchar'), 'dest' => 'exFolder', 'folderIdSelect' => $folderId, 'ret_url' => $retUrl));
     }
-    
-    
+
+
     /**
-     * Връща стринг с подобните лица
+     * Попълва формата за нова фирма или лице с данните на контрагента от нишката
      *
-     * @param string $dest
-     * @param string $name
-     * @param string $country
-     * @param string $email
-     *
-     * @return string
+     * @param core_Form $form
+     * @param bool      $isPerson
      */
-    public static function checkSimilarPerson($dest, $name, $country, $email)
+    public static function setContragentFormDefaults($form, $isPerson = false)
     {
-        $resStr = crm_Persons::getSimilarWarningStr((object) array('name' => $name, 'country' => $country, 'email' => $email));
-        
-        if ($resStr) {
-            $resStr = tr($resStr);
+        $threadId = Request::get('fromThreadId', 'int');
+        if (empty($threadId) || !empty($form->rec->id) || !self::haveRightFor('single', $threadId)) {
+
+            return;
         }
-        
-        return $resStr;
+
+        $cData = self::getContragentData($threadId);
+        if (!is_object($cData)) {
+
+            return;
+        }
+
+        $map = array('country' => 'countryId', 'pCode' => 'pCode', 'place' => 'place', 'address' => 'address', 'email' => 'email', 'website' => 'web', 'tel' => 'tel');
+        if ($isPerson) {
+            $map += array('name' => 'person', 'mobile' => 'pMobile');
+        } else {
+            $map += array('name' => 'company', 'fax' => 'fax', 'vatId' => 'vatNo', 'uicId' => 'uicId');
+        }
+
+        foreach ($map as $field => $part) {
+            if (!empty($cData->{$part}) && !empty($form->fields[$field])) {
+                $form->setDefault($field, $cData->{$part});
+            }
+        }
     }
-    
-    
+
+
     /**
      * Можели нишката да бъде преместена в папката
      *

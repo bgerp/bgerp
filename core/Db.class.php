@@ -170,6 +170,10 @@ class core_Db
     public static $links = array();
 
 
+    /** Само за повторно свързване в текущия процес, извън обектите на мениджърите. */
+    private static $linkPasswords = array();
+
+
     /**
      * Сесийните настройки на процеса (име => SET заявка): получава ги и всяка връзка, отворена след тях
      */
@@ -245,23 +249,23 @@ class core_Db
             !($link = self::$links[$this->dbHost][$this->dbUser][$this->dbName])) {
             // PHP 8.2 се получава exception при грешка, вместо кодът да продължи до if (!$link).
             mysqli_report(MYSQLI_REPORT_OFF);
+            $password = $this->dbPass ?? self::$linkPasswords[$this->dbHost][$this->dbUser][$this->dbName] ?? null;
             if (strpos($this->dbHost, ':')) {
                 list($host, $port) = explode(':', $this->dbHost);
-                $link = new mysqli($host, $this->dbUser, $this->dbPass, '', $port);
+                $link = new mysqli($host, $this->dbUser, $password, '', $port);
             } else {
-                $link = new mysqli($this->dbHost, $this->dbUser, $this->dbPass);
+                $link = new mysqli($this->dbHost, $this->dbUser, $password);
             }
-            
-            self::$links[$this->dbHost][$this->dbUser][$this->dbName] = $link;
             
             if ($err = mysqli_connect_errno()) {
                 // Грешка при свързване с MySQL сървър
                 error(500, $this->dbHost, $err);
             }
             
-            // След успешно осъществяване на връзката изтриваме паролата
-            // с цел да не се появи случайно при някой забравен bp()
-            unset($this->dbPass);
+            // Същият ключ като за връзката. Паролата не трябва да се вижда при bp($this).
+            self::$links[$this->dbHost][$this->dbUser][$this->dbName] = $link;
+            self::$linkPasswords[$this->dbHost][$this->dbUser][$this->dbName] = $password;
+            unset($this->dbPass, $password);
             
             
             if ($forceDb) {
