@@ -1109,6 +1109,8 @@ class planning_Jobs extends core_Master
     public function renderSingle_($data)
     {
         $tpl = parent::renderSingle_($data);
+        $tpl->push('cat/tpl/css/productDescription.css', 'CSS');
+        $tpl->push('cat/tpl/js/productDescription.js', 'JS');
         $tpl->push('planning/tpl/styles.css', 'CSS');
         $tpl->push('planning/js/JobHeader.js', 'JS');
         // Измерваме стандартния шаблон, щом целият HTML на нишката е наличен.

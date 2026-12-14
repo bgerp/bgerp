@@ -107,16 +107,21 @@ def is_text_document(path):
     import pymupdf as fitz
 
     with fitz.open(path) as doc:
-        if not doc.is_pdf or doc.needs_pass or not len(doc) or doc.get_ocgs():
+        if not doc.is_pdf or doc.needs_pass or not len(doc):
+            return False
+        if len(doc) > MAX_PAGES:
+            return None  # The raster viewer cannot open this many pages.
+        if doc.get_ocgs():
             return False
         metadata = doc.metadata or {}
         creator = ' '.join(metadata.get(key) or '' for key in ('creator', 'producer')).lower()
         if any(name in creator for name in ('ocrmypdf', 'tesseract', 'finereader', 'paper capture')):
             return False
         # Text-only slides may lack artwork and even the exporting application's metadata.
-        if len(doc) > 1 and (any(name in creator for name in ('powerpoint', 'impress', 'keynote', 'google slides'))
-                             or all(any(abs(page.rect.width / page.rect.height - ratio) < 0.01
-                                        for ratio in (4/3, 16/9, 16/10)) for page in doc)):
+        if any(name in creator for name in ('powerpoint', 'impress', 'keynote', 'google slides')):
+            return False
+        if len(doc) > 1 and all(any(abs(page.rect.width / page.rect.height - ratio) < 0.01
+                                    for ratio in (4/3, 16/9, 16/10)) for page in doc):
             return False
         total_chars = 0
         has_art = False
@@ -1177,5 +1182,6 @@ if __name__ == '__main__':
     if len(sys.argv) == 3 and sys.argv[1] == '--pdf-kind':
         limit_address_space()
         # PHP treats any other exit status (including parse errors) as inconclusive.
-        sys.exit(0 if is_text_document(sys.argv[2]) else 10)
+        kind = is_text_document(sys.argv[2])
+        sys.exit(11 if kind is None else 0 if kind else 10)
     sys.exit(main())

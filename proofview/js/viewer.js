@@ -49,6 +49,7 @@
         }
     }
 
+    let widthMode = urls.mode === 'text';
     fit.querySelector('span').textContent = t('Цял лист', 'Fit page');
     for (const [control, label] of [[fileSummary,t('Име и път на файла','File name and location') + ' · ' + fileSummary.textContent],
         [pages,t('Страница','Page')], [views,t('Изглед','View')],
@@ -635,8 +636,9 @@
 
     // Let OpenSeadragon pan enlarged pages and handle all two-finger gestures.
     function canSwipe() {
-        if (!data || data.pages.length < 2 || lifetime.signal.aborted) return false;
+        if (!data || lifetime.signal.aborted) return false;
         if (presenting) return true;
+        if (data.pages.length < 2) return false;
         const vp = viewer.viewport;
         return item() && Math.max(vp.getZoom(true), vp.getZoom()) <= vp.getHomeZoom() * 1.001;
     }
@@ -682,6 +684,15 @@
         stepSlide(-1);
     });
     stage.addEventListener('wheel', event => {
+        if (reading() && item() && !event.ctrlKey && event.deltaY) {
+            event.preventDefault();
+            event.stopPropagation();
+            const vp = viewer.viewport;
+            const unit = event.deltaMode === 1 ? 16 : event.deltaMode === 2 ? stage.clientHeight : 1;
+            vp.panBy(vp.deltaPointsFromPixels(new OpenSeadragon.Point(0, event.deltaY * unit)), true);
+            vp.applyConstraints(true);
+            return;
+        }
         if (!presenting) return;
         event.preventDefault();
         const delta = Math.abs(event.deltaX) > Math.abs(event.deltaY) ? event.deltaX : event.deltaY;
@@ -691,7 +702,7 @@
         if (direction !== wheelDirection || event.timeStamp - lastWheel > 180) stepSlide(direction);
         lastWheel = event.timeStamp;
         wheelDirection = direction;
-    }, {passive: false});
+    }, {passive: false, capture: true});
 
     function options(select, values) {
         select.replaceChildren(...values.map(([value, label]) => new Option(label, value)));
@@ -705,12 +716,24 @@
     function percentNow() {
         return 100 * item().viewportToImageZoom(viewer.viewport.getZoom(true)) * page.width / page.cssWidth;
     }
-    function updateViewport() {
+    function reading() {
+        return !presenting && widthMode && fitMode;
+    }
+    function updateViewport(fromTop = true) {
         if (!item()) return;
         const vp = viewer.viewport;
-        vp.maxZoomLevel = presenting ? vp.getHomeZoom() : zoomOf(400);
+        const paper = viewer.world.getHomeBounds().rotate(vp.getRotation()).getBoundingBox();
+        vp.maxZoomLevel = presenting ? vp.getHomeZoom() : Math.max(zoomOf(400), reading() ? 1 / paper.width : vp.getHomeZoom());
         vp.minZoomLevel = Math.min(vp.getHomeZoom(), zoomOf(25));
-        if (fitMode) vp.goHome(true);
+        vp.visibilityRatio = reading() ? 1 : 0.2;
+        if (reading()) {
+            vp.zoomTo(1 / paper.width, null, true);
+            // Align the top edge of a tall page and keep horizontal movement locked.
+            if (fromTop) {
+                const offset = Math.min(0, paper.width / vp.getAspectRatio() - paper.height) / 2;
+                vp.panTo(paper.getCenter().plus(new OpenSeadragon.Point(0, offset).rotate(-vp.getRotation())), true);
+            }
+        } else if (fitMode) vp.goHome(true);
         vp.applyConstraints(true);
         el('percent').textContent = Math.round(percentNow()) + '%';
     }
@@ -727,6 +750,7 @@
     function manual() {
         closePath();
         fitMode = false;
+        viewer.viewport.visibilityRatio = 0.2;
     }
     function zoomBy(factor) {
         if (!item()) return;
@@ -948,14 +972,17 @@
             }};
     }
 
-    // Match OpenSeadragon's minPixelRatio at home zoom, including high-density displays.
+    // Match the next page's initial zoom, including high-density displays.
     function fittedPage(source) {
         const {width, height, maxLevel, minLevel, tileSize} = source;
-        const scale = Math.min(stage.clientWidth / width, stage.clientHeight / height) * OpenSeadragon.pixelDensityRatio;
+        // At fit width only the top of a tall page will be visible on entry.
+        const visibleHeight = widthMode && !presenting
+            ? Math.min(height, width * Math.max(1, stage.clientHeight) / Math.max(1, stage.clientWidth)) : height;
+        const scale = Math.min(stage.clientWidth / width, stage.clientHeight / visibleHeight) * OpenSeadragon.pixelDensityRatio;
         let level = maxLevel;
         while (level > minLevel && scale * 2 ** (maxLevel - level) < viewer.minPixelRatio) level--;
         const divisor = 2 ** (maxLevel - level);
-        const w = Math.ceil(width / divisor), h = Math.ceil(height / divisor);
+        const w = Math.ceil(width / divisor), h = Math.ceil(visibleHeight / divisor);
         const tiles = [];
         for (let y = 0; y * tileSize < h; y++) {
             for (let x = 0; x * tileSize < w; x++) {
@@ -1059,7 +1086,7 @@
                 if (signal.aborted || (settings.background !== undefined && settings.outline !== undefined)) return;
                 const colors = inspectColors(sample);
                 if (settings.background === undefined) settings.background = colors.lightEdge ? 'checker' : 'white';
-                if (settings.outline === undefined) settings.outline = !!(urls.detail && selectedView.detail && colors.whiteSheet);
+                if (settings.outline === undefined) settings.outline = !!(urls.mode !== 'text' && urls.detail && selectedView.detail && colors.whiteSheet);
                 if (settings === style) { applyStyle(); scheduleDetail(); }
             }).catch(() => {});
         }
@@ -1108,9 +1135,9 @@
 
     function start(manifest) {
         data = manifest;
+        present.hidden = data.pages.length < 2 && urls.mode !== 'slides';
         if (data.pages.length > 1) {
             el('page-nav').hidden = false;
-            present.hidden = false;
             if (data.pages.some(p => p.sheet)) {
                 el('page-position').hidden = true;
                 options(pages, data.pages.map((p, i) => [i, p.sheet ?
@@ -1214,7 +1241,11 @@
         for (const event of ['canvas-scroll','canvas-pinch','canvas-double-click']) viewer.addHandler(event, manual);
         viewer.addHandler('animation', () => { if (item()) el('percent').textContent = Math.round(percentNow()) + '%'; });
         // OpenSeadragon adjusts zoom again after dispatching its resize events.
-        viewer.addHandler('after-resize', () => requestAnimationFrame(updateViewport));
+        let keepTop = true;
+        viewer.addHandler('resize', () => {
+            keepTop = !lastBounds || viewer.viewport.getRotation() !== 0 || lastBounds.y <= 0.001;
+        });
+        viewer.addHandler('after-resize', () => requestAnimationFrame(() => updateViewport(keepTop)));
         viewer.addHandler('tile-load-failed', event => {
             if (event.tiledImage !== detailItem || msg.hasChildNodes()) return;
             msg.textContent = tileFailureText(event.message);
@@ -1235,7 +1266,7 @@
             el('stage').focus();
         };
         document.addEventListener('keydown', event => {
-            if (data.pages.length < 2 || !style || event.altKey || event.ctrlKey || event.metaKey) return;
+            if (present.hidden || !style || event.altKey || event.ctrlKey || event.metaKey) return;
             if (presenting) {
                 if (event.key === 'Tab' || (event.target.closest?.('button') && ['Enter', ' '].includes(event.key))) return;
                 event.preventDefault();
@@ -1249,7 +1280,7 @@
                 startPresentation(event.shiftKey ? pageIndex : 0);
                 return;
             }
-            if (event.shiftKey) return;
+            if (event.shiftKey || data.pages.length < 2) return;
             if (event.key !== 'PageUp' && event.key !== 'PageDown') return;
             event.preventDefault();
             event.stopPropagation();
@@ -1261,7 +1292,10 @@
             applyStyle();
             postponeImages();
         };
-        fit.onclick = home;
+        fit.onclick = () => {
+            widthMode = false;
+            home();
+        };
         left.onclick = () => rotate(-90);
         right.onclick = () => rotate(90);
         el('minus').onclick = () => zoomBy(1/1.4);

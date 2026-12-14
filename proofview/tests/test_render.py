@@ -123,12 +123,13 @@ class RenderTest(unittest.TestCase):
                 pdf.save(path)
                 self.assertEqual(render.is_text_document(path), standard)
 
-    def test_text_slides_use_viewer_but_ordinary_documents_keep_fileman(self):
+    def test_text_document_and_slide_layouts(self):
         import pymupdf as fitz
         for width, height, count, creator, standard in [
                 (960, 540, 2, '', False), (720, 540, 2, '', False), (720, 450, 2, '', False),
                 (595, 842, 2, 'Microsoft PowerPoint', False), (842, 595, 2, '', True),
-                (960, 540, 1, '', True)]:
+                (960, 540, 1, 'Microsoft PowerPoint', False), (595, 842, 1, 'Microsoft Word', True),
+                (595, 842, render.MAX_PAGES + 1, 'Writer', None), (960, 540, 1, '', True)]:
             with self.subTest(width=width, height=height, creator=creator, count=count), fitz.open() as pdf:
                 pdf.set_metadata({'creator': creator})
                 for i in range(count):
