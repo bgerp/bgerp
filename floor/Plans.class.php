@@ -225,8 +225,14 @@ class floor_Plans extends core_Master {
         $tpl = new ET("{$tabs}<div class='holder' data-id=\"{$planId}\" id=\"floor\">[#PLAN_SUMMARY#]<div  class=\"floor\" style=\"width:{$width}px;height:{$height}px; background-color:{$background};{$styleStr}\">[#OBJECTS#]</div></div>");
         
         jqueryui_Ui::enable($tpl);
-        $refreshTime = Mode::is('screenMode', 'narrow') ? 60000 : 3000;
-        jquery_Jquery::run($tpl, $design ? 'editFloorplan();' : 'calculatePosition();setTimeout(refreshFloor, ' . $refreshTime . ');');
+        if ($design) {
+            jquery_Jquery::run($tpl, 'editFloorplan();');
+        } elseif (!Request::get('ajax_mode')) {
+            $refreshTime = Mode::is('screenMode', 'narrow') ? 60000 : 3000;
+            // При изход от друг таб входът трябва да върне към изгледа, а не към RefreshFloor.
+            $parentUrl = json_encode(toUrl(getCurrentUrl(), 'local'), JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT);
+            jquery_Jquery::run($tpl, "calculatePosition();setTimeout(refreshFloor, {$refreshTime}, {$parentUrl});");
+        }
         $tpl->push('floor/css/floorplan.css', 'CSS');
         $tpl->push('floor/js/floorplan.js', 'JS');
 
@@ -394,7 +400,7 @@ class floor_Plans extends core_Master {
     {
         $id = Request::get('floorId', 'int');
         
-        if($rec = self::fetch($id)) {
+        if ($id > 0 && ($rec = self::fetch($id))) {
             $this->requireRightFor('view', $rec);
             $res = array();
             $tpl = $this->act_View($id);
