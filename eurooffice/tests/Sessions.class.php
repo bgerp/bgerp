@@ -9,7 +9,7 @@
  * @package   tests
  *
  * @author    Milen Georgiev <milen@experta.bg>
- * @copyright 2006 - 2026 Experta OOD
+ * @copyright 2006 - 2026 Experta EOOD
  * @license   GPL 3
  *
  * @since     v 0.1
@@ -131,6 +131,26 @@ class eurooffice_tests_Sessions extends unit_Class
         self::check($view['editorConfig']['mode'] == 'view' && !isset($view['editorConfig']['callbackUrl']), 'old version is read only');
         self::check($view['document']['key'] != $edit['document']['key'], 'version has its own key');
         self::check(!eurooffice_Sessions::canEdit(fileman_Files::fetchByFh($fh . '-1')), 'old version cannot be edited');
+    }
+
+
+    /**
+     * Преводът трябва да остави HTML на редактора и диалога за запис непокътнат
+     */
+    public static function test_editorTemplate($mvc)
+    {
+        foreach (array('bg', 'en') as $lg) {
+            core_Lg::push($lg);
+            try {
+                $tpl = getTplFromFile('eurooffice/tpl/Editor.shtml');
+                $tpl->replace(eurooffice_Sessions::FRAME_ID, 'FRAME_ID');
+                $html = $tpl->getContent();
+                self::check(strpos($html, '<div id="' . eurooffice_Sessions::FRAME_ID . '"></div>') !== false, "editor frame ({$lg})");
+                self::check(strpos($html, '<div id="eurooffice-saveas"') !== false && strpos($html, '<button type="button" class="ok">') !== false, "save dialog ({$lg})");
+            } finally {
+                core_Lg::pop();
+            }
+        }
     }
 
 
