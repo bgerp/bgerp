@@ -712,6 +712,11 @@ abstract class deals_DealBase extends core_Master
     {
         $table = cls::get('core_TableView', array('mvc' => $data->reportTableMvc));
         $tpl->append($table->get($data->DealReport, $data->reportFields), 'DEAL_REPORT');
+        // При обединяване доставките остават по новата сделка, а тук са 0
+        if (Mode::is('renderForLlm') && !empty($data->rec->closeWith)) {
+            $note = 'Completed with #' . $this->getHandle($data->rec->closeWith) . ': its open quantities and later deliveries are recorded there';
+            $tpl->append(doc_plg_LlmExportable::systemNote($note), 'DEAL_REPORT');
+        }
         $tpl->append($data->reportPager->getHtml(), 'DEAL_REPORT');
         
         if ($this->haveRightFor('export', $data->rec) && countR($data->DealReport)) {
@@ -828,7 +833,7 @@ abstract class deals_DealBase extends core_Master
     /**
      * Подготвя обединено представяне на всички записи от журнала където участва сделката
      */
-    public function prepareDealReport(&$data)
+    public function prepareDealReport_(&$data)
     {
         $rec = $data->rec;
         if ($rec->state == 'draft') return;
@@ -880,7 +885,8 @@ abstract class deals_DealBase extends core_Master
         }
         
         // правим странициране
-        $pager = cls::get('core_Pager', array('pageVar' => 'P_' .  $this->className,'itemsPerPage' => $this->reportItemsPerPage));
+        // Страньорът може да е подаден предварително (напр. при четене от AI)
+        $pager = $data->reportPager ?? cls::get('core_Pager', array('pageVar' => 'P_' .  $this->className,'itemsPerPage' => $this->reportItemsPerPage));
         
         $cnt = countR($report);
         $pager->itemsCount = $cnt;
