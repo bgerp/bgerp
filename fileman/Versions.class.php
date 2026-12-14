@@ -640,6 +640,11 @@ class fileman_Versions extends core_Manager
      */
     public function cron_DeleteUnused()
     {
+        if (fileman_Setup::get('DELETE_UNUSED_VERSIONS') !== 'yes') {
+
+            return 'Почистването е изключено. Запазват се всички версии на файловете.';
+        }
+
         $cronRec = core_Cron::getRecForSystemId('DeleteUnusedFileVersions');
         $deadline = time() + max(30, (int) (($cronRec->timeLimit ?? 0) * 0.8));
         $lastIdKey = 'fileman_Versions::lastDeleteId';
@@ -688,6 +693,11 @@ class fileman_Versions extends core_Manager
      */
     public static function deleteUnused($fh)
     {
+        if (fileman_Setup::get('DELETE_UNUSED_VERSIONS') !== 'yes') {
+
+            return 0;
+        }
+
         $lockKey = self::getLockKey($fh);
         if (!core_Locks::obtain($lockKey)) {
             

@@ -428,7 +428,31 @@ class fileman_tests_Versions extends unit_Class
     
     
     /**
-     * Почистването оставя последната версия и тези, които документите виждат
+     * Без изрично разрешено почистване се пазят и нецитираните версии
+     */
+    public static function test_keepVersions($mvc)
+    {
+        $fh = self::newFile();
+        $original = fileman_Files::fetchByFh($fh, 'dataId');
+        fileman_Versions::saveData($fh, self::dataId(), 'first');
+        fileman_Versions::saveData($fh, self::dataId(), 'second');
+        $conf = fileman_Setup::getConfig();
+        $saved = $conf->_data;
+        try {
+            foreach (array('no', 'unknown') as $value) {
+                $conf->_data['FILEMAN_DELETE_UNUSED_VERSIONS'] = $value;
+                self::check(fileman_Versions::deleteUnused($fh) === 0, 'cleanup requires explicit opt-in');
+                self::check(array_keys(self::versions($fh)) === array(1, 2, 3), 'all versions retained');
+                self::check(fileman_Files::fetchByFh($fh . '-1', 'dataId') == $original, 'old handle still resolves');
+            }
+        } finally {
+            $conf->_data = $saved;
+        }
+    }
+
+
+    /**
+     * При изрично включено почистване остават текущата версия и тези, които документите виждат
      *
      * @param fileman_Versions $mvc
      */
@@ -451,14 +475,23 @@ class fileman_tests_Versions extends unit_Class
         self::setNote($seen1, array('state' => 'active', 'activatedOn' => dt::addSecs(-5000)));
         self::newNote($fh);
         
-        self::check(fileman_Versions::deleteUnused($fh) == 1 && array_keys(self::versions($fh)) == array(1, 2, 4), 'only version 3 deleted');
-        self::check(fileman_Versions::fetchByTime($fh, dt::addSecs(-2500))->version == 2, 'the document still sees its version');
-        
-        // Оттеглена чернова не пази версия
-        self::setNote($seen1, array('state' => 'rejected', 'brState' => 'draft', 'activatedOn' => null));
-        self::check(fileman_Versions::deleteUnused($fh) == 1 && array_keys(self::versions($fh)) == array(2, 4), 'version 1 deleted');
-        self::check(fileman_Versions::fetchByTime($fh, dt::addSecs(-5000))->version == 2, 'fallback to the first kept version');
-        self::check(fileman_Versions::deleteUnused($fh) == 0, 'nothing more to delete');
+        // Само в паметта на текущата заявка, без промяна на настройките за cron.
+        $conf = fileman_Setup::getConfig();
+        $saved = $conf->_data;
+        try {
+            $conf->_data['FILEMAN_DELETE_UNUSED_VERSIONS'] = 'yes';
+            self::check(fileman_Versions::deleteUnused($fh) == 1 && array_keys(self::versions($fh)) == array(1, 2, 4), 'only version 3 deleted');
+            self::check((fileman_Versions::fetchByTime($fh, dt::addSecs(-2500))->version ?? null) == 2, 'the document still sees its version');
+
+            // Оттеглена чернова не пази версия. Оттеглен след активиране документ я пази.
+            self::setNote($seen1, array('state' => 'rejected', 'brState' => 'draft', 'activatedOn' => null));
+            self::setNote($seen2, array('state' => 'rejected', 'brState' => 'active'));
+            self::check(fileman_Versions::deleteUnused($fh) == 1 && array_keys(self::versions($fh)) == array(2, 4), 'version 1 deleted');
+            self::check((fileman_Versions::fetchByTime($fh, dt::addSecs(-5000))->version ?? null) == 2, 'fallback to the first kept version');
+            self::check(fileman_Versions::deleteUnused($fh) == 0, 'nothing more to delete');
+        } finally {
+            $conf->_data = $saved;
+        }
     }
     
     
