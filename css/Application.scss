@@ -806,7 +806,7 @@ div.productImage {
 	}
 }
 
-.products-table,  .jobTable, .general-product-description, .sales_SalesDetails, .store_ShipmentOrderDetails {
+.products-table,  .jobTable, .general-product-description, .sales_SalesDetails, .purchase_PurchasesDetails, .store_ShipmentOrderDetails {
 	.productPreview {
 		max-width: 320px;
 		max-height: 320px;
@@ -952,7 +952,7 @@ div.productImage {
 	border-radius:5px;
 }
 
-.products-table,  .jobTable, .sales_SalesDetails .productImage{
+.products-table,  .jobTable, .sales_SalesDetails .productImage, .purchase_PurchasesDetails .productImage{
 	a.fancybox img{
 		max-width: 320px;
 	    max-height: 320px;
