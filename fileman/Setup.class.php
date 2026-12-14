@@ -251,7 +251,7 @@ class fileman_Setup extends core_ProtoSetup
 
         'FILEMAN_DELETE_UNUSED_AFTER' => array('time(suggestions=1 година|2 години|5 години,unit=year)', 'canView=debug, caption=Изтриване на неизползваните файлове->Време'),
 
-        'FILEMAN_DELETE_UNUSED_VERSIONS' => array('enum(no=Не,yes=Да)', 'caption=Версии на файловете->Изтриване на неизползваните версии,hint=При включване се запазват текущата версия и версиите към момента на активиране на документите. Другите стари версии се изтриват безвъзвратно.'),
+        'FILEMAN_DELETE_UNUSED_VERSIONS' => array('enum(no=Не,yes=Да)', 'caption=Версии на файловете->Изтриване на неизползваните версии,hint=При включване се запазват текущата версия и версиите с вътрешни бележки или използвани от активирани документи. Другите стари версии се изтриват безвъзвратно.'),
 
         'FILEMAN_CHUNK_SIZE' => array('fileman_FileSize', 'caption=Максимален размер на част от файл при качване->Размер'),
 
@@ -274,6 +274,7 @@ class fileman_Setup extends core_ProtoSetup
         
         // Установяваме версиите;
         'fileman_Versions',
+        'fileman_VersionNotes',
         
         // Установяваме данните;
         'fileman_Data',

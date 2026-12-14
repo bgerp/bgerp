@@ -266,7 +266,7 @@ class fileman_Versions extends core_Manager
     /**
      * Дали версията е заключена, т.е. промяната ѝ трябва да е нова версия
      *
-     * Заключва я документ извън чернова, който я вижда.
+     * Заключва я документ извън чернова или вътрешна бележка към самата версия.
      *
      * @param stdClass $rec
      *
@@ -274,7 +274,7 @@ class fileman_Versions extends core_Manager
      */
     public function isLocked_($rec)
     {
-        return doc_Files::isVersionLocked($rec->fileHnd, $rec->from);
+        return doc_Files::isVersionLocked($rec->fileHnd, $rec->from) || fileman_VersionNotes::notedIds(array($rec));
     }
     
     
@@ -505,7 +505,7 @@ class fileman_Versions extends core_Manager
     
     
     /**
-     * Добавя раздел „Версии“ в изгледа на файл с повече от една версия
+     * Добавя раздел "Версии" за файл с номерирани версии
      *
      * @param stdClass $data - данните на изгледа на fileman_Files
      */
@@ -517,7 +517,7 @@ class fileman_Versions extends core_Manager
         }
         
         $versions = self::getList($data->rec->_fileHnd ?? $data->rec->fileHnd);
-        if (countR($versions) < 2) {
+        if (!$versions) {
             
             return;
         }
@@ -551,6 +551,8 @@ class fileman_Versions extends core_Manager
         }
         
         $canRestore = fileman_Files::haveRightFor('editfile', $fRec);
+        $notes = Mode::isReadOnly() || Mode::is('text', 'plain') ? null : fileman_VersionNotes::getForFile($fRec);
+        $canNote = isset($notes) && fileman_VersionNotes::canAccess($fRec, true);
         $me = cls::get(get_called_class());
         $rows = array();
         foreach (array_reverse($versions) as $vRec) {
@@ -566,6 +568,9 @@ class fileman_Versions extends core_Manager
             $row->editors = $me->getVerbal($vRec, 'editors');
             $row->size = fileman_Data::getFileSize($vRec->dataId);
             $row->docs = self::renderDocLinks($docs[$vRec->version] ?? array());
+            if (isset($notes)) {
+                $row->notes = fileman_VersionNotes::renderNotes($vRec, $notes[$vRec->version] ?? array(), $canNote);
+            }
             
             $row->tools = ht::createLink('', array('fileman_Download', 'Download', 'fh' => $hnd, 'forceDownload' => true), null, 'ef_icon=img/16/down16.png,title=Сваляне');
             if (!$isLast && $canRestore && $vRec->dataId != $last->dataId) {
@@ -577,7 +582,9 @@ class fileman_Versions extends core_Manager
         
         $table = cls::get('core_TableView', array('mvc' => $me));
         
-        return $table->get($rows, 'version=Версия,from=От,editors=Автори,size=Размер,docs=Документи,tools=Действия');
+        $fields = 'version=Версия,from=От,editors=Автори,size=Размер,docs=Документи';
+
+        return $table->get($rows, $fields . (isset($notes) ? ',notes=Бележки||Notes' : '') . ',tools=Действия');
     }
     
     
@@ -636,7 +643,7 @@ class fileman_Versions extends core_Manager
     
     
     /**
-     * Изтрива версиите, които не вижда нито един документ; последната остава
+     * Почиства само разрешените за изтриване версии
      */
     public function cron_DeleteUnused()
     {
@@ -683,9 +690,8 @@ class fileman_Versions extends core_Manager
     
     
     /**
-     * Изтрива версиите на файла, които не вижда нито един документ извън чернова
-     *
-     * Остават последната версия и всяка, която документ вижда към своя момент (doc_Files::getFilesTime()).
+     * При изрично разрешено почистване остават текущата версия, тези с бележки
+     * и версиите, които документите виждат към своя момент (doc_Files::getFilesTime()).
      *
      * @param string $fh
      *
@@ -714,6 +720,7 @@ class fileman_Versions extends core_Manager
             }
             
             $keep = array(end($versions)->version => true);
+            $noted = fileman_VersionNotes::notedIds($versions);
             foreach ($times as $time) {
                 $keep[self::getSeen($versions, $time)->version] = true;
             }
@@ -722,7 +729,7 @@ class fileman_Versions extends core_Manager
             $cnt = 0;
             $Data = cls::get('fileman_Data');
             foreach ($versions as $vRec) {
-                if (isset($keep[$vRec->version]) || empty($vRec->to)) {
+                if (isset($keep[$vRec->version]) || isset($noted[$vRec->id]) || empty($vRec->to)) {
                     continue;
                 }
                 

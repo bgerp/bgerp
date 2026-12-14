@@ -452,6 +452,51 @@ class fileman_tests_Versions extends unit_Class
 
 
     /**
+     * Бележка към точните данни, дори при запис в същата сесия
+     */
+    public static function test_versionNotes($mvc)
+    {
+        $fh = self::newFile();
+        $target = $fh . '-2';
+        $id = fileman_Versions::saveData($fh, self::dataId(), 'one');
+        $old = fileman_VersionNotes::revision(fileman_Versions::fetch($id));
+        $dataId = self::dataId();
+        self::check(fileman_Versions::saveData($fh, $dataId, 'one') == $id, 'same number before note');
+        $file = fileman_Files::fetchByFh($fh);
+        $v = fileman_Versions::fetch($id);
+        $rev = fileman_VersionNotes::revision($v);
+        self::check(!fileman_VersionNotes::appendNote($target, $old, 'stale'), 'stale form refused');
+        self::check(!fileman_VersionNotes::appendNote($fh . '-1', $rev, 'other'), 'revision belongs to another version');
+        self::check(!fileman_VersionNotes::appendNote($target, $rev, '  '), 'empty note refused');
+        self::check(!fileman_VersionNotes::appendNote($target, $rev, str_repeat('а', fileman_VersionNotes::MAX_LENGTH + 1)), 'length checked');
+        self::check(fileman_VersionNotes::getForFile($file) === array(), 'no partial writes');
+        $text = "Review <b>1</b>\n[#TEST#]";
+        self::check(fileman_VersionNotes::appendNote($target, $rev, $text), 'first note');
+        self::check(fileman_VersionNotes::appendNote($target, $rev, 'Second'), 'second note');
+        $notes = fileman_VersionNotes::getForFile($file);
+        $first = $notes[2][0] ?? array();
+        self::check(array_keys($notes) === array(2) && array_column($notes[2], 'text') === array($text, 'Second'), 'only the target version, both notes');
+        self::check(($first['author'] ?? null) === core_Users::getNick(core_Users::getCurrent()) && !empty($first['createdOn']) && ($first['source'] ?? '') === 'user', 'author and date');
+        $html = fileman_VersionNotes::renderNotes($v, $notes[2] ?? array(), false);
+        self::check(strpos($html, '&lt;b&gt;') !== false && strpos($html, '[#TEST#]') === false, 'plain text in the versions table');
+        $rejected = clone $file;
+        $rejected->state = 'rejected';
+        self::check(fileman_VersionNotes::getForFile($rejected) === null && !fileman_VersionNotes::canAccess($rejected, true), 'rejected file inaccessible');
+        self::check(self::countVersions($fh) == 2 && fileman_Files::fetchByFh($fh, 'dataId') == $dataId, 'notes do not change the file');
+        self::check(fileman_Versions::saveData($fh, self::dataId(), 'one') != $id && fileman_Files::fetchByFh($target, 'dataId') == $dataId, 'same session preserves noted contents');
+        $conf = fileman_Setup::getConfig();
+        $saved = $conf->_data;
+        try {
+            $conf->_data['FILEMAN_DELETE_UNUSED_VERSIONS'] = 'yes';
+            self::check(fileman_Versions::deleteUnused($fh) == 1 && array_keys(self::versions($fh)) === array(2, 3), 'cleanup keeps noted version and latest');
+            self::check(fileman_VersionNotes::getForFile($file, 2) === $notes && !fileman_VersionNotes::getForFile($file, 3), 'notes stay on version 2');
+        } finally {
+            $conf->_data = $saved;
+        }
+    }
+
+
+    /**
      * При изрично включено почистване остават текущата версия и тези, които документите виждат
      *
      * @param fileman_Versions $mvc
