@@ -7,12 +7,25 @@
  * @category  vendors
  * @package   eurooffice
  * @author    Milen Georgiev <milen@experta.bg>
- * @copyright 2006 - 2026 Experta OOD
+ * @copyright 2006 - 2026 Experta EOOD
  * @license   GPL 3
  * @since     v 0.1
  */
 class eurooffice_Plugin extends core_Plugin
 {
+    /**
+     * След конфликт редакторът записва само в копието
+     */
+    public static function on_AfterIsBeingEdited($mvc, &$res, $fh)
+    {
+        if (!$res) {
+            $res = (bool) eurooffice_Sessions::fetchField(array(
+                "#state = 'active' AND ((#fileHnd = '[#1#]' AND #conflictFh IS NULL) OR #conflictFh = '[#1#]')", $fh
+            ), 'id', false);
+        }
+    }
+
+
     /**
      * Бутон в изгледа на файла
      */
@@ -26,7 +39,11 @@ class eurooffice_Plugin extends core_Plugin
         }
 
         list($title, $hint) = self::getCaption($rec);
-        $toolbar->addBtn($title, array('eurooffice_Sessions', 'edit', 'fh' => $rec->fileHnd), "id=btn-eurooffice,ef_icon=img/16/page_white_edit.png,title={$hint}", array('target' => '_blank', 'order' => 7));
+        $fh = $rec->fileHnd ?? '';
+        $toolbar->addBtn($title, array('eurooffice_Sessions', 'edit', 'fh' => $fh), "id=btn-eurooffice,ef_icon=img/16/page_white_edit.png,title={$hint}", array('target' => '_blank', 'order' => 7));
+        if (eurooffice_Sessions::canEditCopy($rec)) {
+            $toolbar->addBtn('Редактиране на копие||Edit a copy', array('eurooffice_Sessions', 'editCopy', 'fh' => $fh), 'ef_icon=img/16/copy16.png', array('target' => '_blank', 'order' => 8));
+        }
     }
 
 
@@ -41,7 +58,11 @@ class eurooffice_Plugin extends core_Plugin
         }
 
         list($title, $hint) = self::getCaption($fRec);
-        $tpl->append(ht::createLink(tr($title), array('eurooffice_Sessions', 'edit', 'fh' => $fRec->fileHnd), null, array('ef_icon' => 'img/16/page_white_edit.png', 'target' => '_blank', 'title' => $hint, 'class' => 'button')));
+        $fh = $fRec->fileHnd ?? '';
+        $tpl->append(ht::createLink(tr($title), array('eurooffice_Sessions', 'edit', 'fh' => $fh), null, array('ef_icon' => 'img/16/page_white_edit.png', 'target' => '_blank', 'title' => $hint, 'class' => 'button')));
+        if (eurooffice_Sessions::canEditCopy($fRec)) {
+            $tpl->append(ht::createLink(tr('Редактиране на копие||Edit a copy'), array('eurooffice_Sessions', 'editCopy', 'fh' => $fh), null, array('ef_icon' => 'img/16/copy16.png', 'target' => '_blank', 'class' => 'button')));
+        }
     }
 
 

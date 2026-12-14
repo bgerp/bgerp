@@ -217,10 +217,11 @@ class fileman_Files extends core_Master
      * @param string      $bucket - Името на кофата
      * @param string|NULL $name   - Името на файла
      * @param string      $type   - Типа
+     * @param bool        $forceNew - отделен файл дори при същото име и съдържание
      *
      * @return string $fh - Манипулатора на файла
      */
-    public static function absorb($path, $bucket, $name = null, $type = 'file')
+    public static function absorb($path, $bucket, $name = null, $type = 'file', $forceNew = false)
     {
         if ($type == 'file') {
             // Очакваме да има валиден файл
@@ -248,7 +249,7 @@ class fileman_Files extends core_Master
         $me->invoke('prepareFileName', array(&$name, $dataId));
         
         // Проверяваме дали същия файл вече съществува
-        if ($data->new || !($fh = static::checkFileNameExist($dataId, $bucketId, $name))) {
+        if ($forceNew || !empty($data->new) || !($fh = static::checkFileNameExist($dataId, $bucketId, $name))) {
             
             // Създаваме запис за файла
             $fh = static::createFile($name, $bucketId, $dataId);
@@ -273,12 +274,40 @@ class fileman_Files extends core_Master
      * @param string $data   - Данните от които ще се създаде файла
      * @param string $bucket - Името на кофата
      * @param string $name   - Името на файла
+     * @param bool $forceNew - отделен файл дори при същото име и съдържание
      *
      * @return string $fh - Манипулатора на файла
      */
-    public static function absorbStr($data, $bucket, $name)
+    public static function absorbStr($data, $bucket, $name, $forceNew = false)
     {
-        return self::absorb($data, $bucket, $name, 'string');
+        return self::absorb($data, $bucket, $name, 'string', $forceNew);
+    }
+
+
+    /**
+     * Отворен редактор с възможни незаписани промени. Проверява се от плъгините на редакторите.
+     */
+    public static function isBeingEdited_($fh)
+    {
+        return false;
+    }
+
+
+    /**
+     * Запис на чернова върху прочетените данни. Връща точния dataId за следващия запис.
+     */
+    public static function saveDraftVersion($fh, $content, $baseDataId, &$conflict)
+    {
+        expect($baseDataId && !fileman_Versions::parseHnd($fh));
+        // Спестяваме запис на данни при отворен редактор. Под ключа проверяваме отново.
+        if (self::isBeingEdited($fh)) {
+            $conflict = 'editing';
+
+            return null;
+        }
+        $dataId = fileman_Data::absorb($content, 'string')->id ?? null;
+
+        return fileman_Versions::saveData($fh, $dataId, null, null, $baseDataId, $conflict) ? $dataId : null;
     }
     
     
@@ -1619,7 +1648,9 @@ class fileman_Files extends core_Master
                         $replaceId = $attr['id'];
                         unset($attr['name'], $attr['id']);
                         
-                        $dataUrl = toUrl(array('fileman_Files', 'getContextMenu', 'fh' => $fh, 'replaceId' => $replaceId), 'local');
+                        // Разрешаваме версията при отваряне на менюто, дори страницата да е останала отворена.
+                        $cid = is_array($url) && strtolower($url[1] ?? '') === 'viewfile' ? ($url[2] ?? null) : Mode::get('saveObjectsToCid');
+                        $dataUrl = toUrl(array('fileman_Files', 'getContextMenu', 'fh' => $fh, 'replaceId' => $replaceId, 'fileCid' => $cid), 'local');
                         $attr['data-id'] = $replaceId;
                         $attr['data-url'] = $dataUrl;
                     }
@@ -2052,7 +2083,8 @@ class fileman_Files extends core_Master
     {
         $this->requireRightFor('single');
         expect($id = Request::get('id', 'int'));
-        expect($fRec = static::fetch($id));
+        $fRec = $this->versionHndInUrl ? static::fetchByFh($this->versionHndInUrl) : static::fetch($id);
+        expect($fRec && ($fRec->id ?? null) == $id);
         $this->requireRightFor('single', $fRec);
         
         $ext = fileman_Files::getExt($fRec->name);
@@ -2079,6 +2111,11 @@ class fileman_Files extends core_Master
     {
         $this->requireRightFor('single');
         expect($fh = Request::get('fh', 'varchar'));
+        if ($cid = Request::get('fileCid', 'int')) {
+            $doc = doc_Containers::getDocument($cid);
+            expect($doc && $doc->haveRightFor('single'));
+            $fh = fileman_Versions::getHnd($fh, doc_Files::getFilesTime($doc->fetch()));
+        }
         expect($fRec = static::fetchByFh($fh));
         expect($replaceId = Request::get('replaceId', 'varchar'));
         $this->requireRightFor('single', $fRec);
@@ -2138,7 +2175,7 @@ class fileman_Files extends core_Master
         $download = ht::createLink(tr('Сваляне') . ' ' . $fileLen, $downloadUrl, null, array('ef_icon' => 'img/16/down16.png', 'title' => 'Сваляне на файла', 'class' => 'button'));
         $tpl->append($download);
         
-        if (core_Users::haveRole('user')) {
+        if (empty($fRec->_version) && core_Users::haveRole('user')) {
             $copy = ht::createLink(tr('Копиране'), 'javascript:void(0);', null, array('ef_icon' => 'img/16/copy16.png', 'title' => 'Копиране на файла', 'class' => 'button', 'onclick' => "copyFileToLast('{$fh}')"));
             $tpl->append($copy);
         }

@@ -9,7 +9,7 @@
  * @package   fileman
  *
  * @author    Milen Georgiev <milen@download.bg>
- * @copyright 2006 - 2012 Experta OOD
+ * @copyright 2006 - 2026 Experta EOOD
  * @license   GPL 3
  *
  * @since     v 0.1
@@ -22,11 +22,15 @@ class fileman_RichTextPlg extends core_Plugin
     public static $pattern = "/\[file=(?'fileHnd'[a-z0-9]{4,32})\](?'fileName'.*?)\[\/file\]/is";
 
 
+    // Цитатът може да сочи конкретна версия. Индексът на прикачените файлове работи с основните манипулатори.
+    const RENDER_PATTERN = "/\[file=(?'fileHnd'[a-z0-9]{4,32}(?:-[1-9][0-9]*)?)\](?'fileName'.*?)\[\/file\]/is";
+
+
     /**
      * Регулярен израз за текстовия линк към файл (виж fileman_Files::getLink в 'plain' режим):
      * "Файл: име.ext ( https://.../fileman_Download/Download/?fh=XXXXXX&forceDownload=1 )"
      */
-    const FILE_LINK_PATTERN = "/(?:Файл|File): (?'name'(?:(?!(?:Файл|File): ).)+?) \\( (?'url'https?:\\/\\/\\S*?(?:[?&]fh=|fileman_Files\\/single\\/)(?'fh'[a-z0-9]{4,32})\\S*?) \\)/iu";
+    const FILE_LINK_PATTERN = "/(?:Файл|File): (?'name'(?:(?!(?:Файл|File): ).)+?) \\( (?'url'https?:\\/\\/\\S*?(?:[?&]fh=|fileman_Files\\/single\\/)(?'fh'[a-z0-9]{4,32}(?:-[1-9][0-9]*)?)\\S*?) \\)/iu";
     
     
     /**
@@ -85,7 +89,7 @@ class fileman_RichTextPlg extends core_Plugin
     {
         // Обработваме [file=?????] ... [/file] елементите, които  съдържат връзки към файлове
         $this->mvc = $mvc;
-        $html = preg_replace_callback(static::$pattern, array($this, '_catchFile'), $html);
+        $html = preg_replace_callback(self::RENDER_PATTERN, array($this, '_catchFile'), $html);
     }
     
     
@@ -130,7 +134,7 @@ class fileman_RichTextPlg extends core_Plugin
             return;
         }
 
-        $value = preg_replace_callback(static::$pattern, function ($match) {
+        $value = preg_replace_callback(self::RENDER_PATTERN, function ($match) {
             $fRec = fileman::fetchByFh($match['fileHnd']);
             if (!$fRec) {
 
@@ -165,6 +169,15 @@ class fileman_RichTextPlg extends core_Plugin
      */
     public static function getLlmTag($fh, $name, $fileLen = null, $fRec = null)
     {
+        $time = Mode::get('fileVersionTime');
+        if ($time) {
+            $seen = fileman_Versions::getHnd($fh, $time);
+            if ($seen !== $fh) {
+                $fh = $seen;
+                $fRec = fileman_Files::fetchByFh($fh);
+                $fileLen = $fRec->fileLen ?? null;
+            }
+        }
         $res = "[file={$fh}]{$name}[/file]";
 
         if (isset($fileLen)) {

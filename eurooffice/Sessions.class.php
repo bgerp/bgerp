@@ -10,7 +10,7 @@
  * @category  vendors
  * @package   eurooffice
  * @author    Milen Georgiev <milen@experta.bg>
- * @copyright 2006 - 2026 Experta OOD
+ * @copyright 2006 - 2026 Experta EOOD
  * @license   GPL 3
  * @since     v 0.1
  */
@@ -62,7 +62,7 @@ class eurooffice_Sessions extends core_Manager
     /**
      * Полета в списъка
      */
-    public $listFields = 'id,fileHnd,state,editors,lastSaveOn,createdOn,createdBy';
+    public $listFields = 'id,fileHnd,conflictFh,state,editors,lastSaveOn,createdOn,createdBy';
 
 
     /**
@@ -73,6 +73,7 @@ class eurooffice_Sessions extends core_Manager
         cls::get('fileman_Files');
 
         $this->FLD('fileHnd', 'varchar(' . strlen(fileman_Setup::get('HANDLER_PTR')) . ')', 'caption=Файл');
+        $this->FLD('conflictFh', 'fileman_FileType(allowEmpty)', 'caption=Копие при конфликт');
         $this->FLD('docKey', 'varchar(64)', 'caption=Ключ');
 
         // Данните в редактора: при отварянето, после - от последния запис
@@ -84,6 +85,7 @@ class eurooffice_Sessions extends core_Manager
 
         $this->setDbUnique('docKey');
         $this->setDbIndex('fileHnd,state');
+        $this->setDbIndex('conflictFh,state');
     }
 
 
@@ -126,6 +128,51 @@ class eurooffice_Sessions extends core_Manager
     public static function canSaveAs($fRec)
     {
         return self::canEdit($fRec) && !empty($fRec->bucketId) && fileman_Buckets::canAddFileToBucket($fRec->bucketId);
+    }
+
+
+    /**
+     * Само потребител с право да добавя в същата кофа може да започне от стара версия
+     */
+    public static function canEditCopy($file)
+    {
+        $bucketId = (int) ($file->bucketId ?? 0);
+
+        return !empty($file->_version) && $bucketId
+            && fileman_Files::haveRightFor('editfile', $file)
+            && fileman_Buckets::canAddFileToBucket($bucketId);
+    }
+
+
+    /**
+     * Създава отделен файл от точно тази версия след потвърждение
+     */
+    public function act_EditCopy()
+    {
+        expect($fh = Request::get('fh', 'varchar'));
+        $file = fileman_Files::fetchByFh($fh);
+        expect($file && self::canOpen($file));
+        fileman_Files::requireRightFor('single', $file);
+        expect(self::canEditCopy($file));
+
+        $version = (int) ($file->_version ?? 0);
+        $name = $file->name ?? '';
+        $form = cls::get('core_Form');
+        $form->FLD('fh', 'varchar(48)', 'input=hidden');
+        $form->setDefault('fh', $fh);
+        $form->title = 'Редактиране на копие||Edit a copy|* - ' . core_Type::escape($name) . ' |версия||version|* ' . $version;
+        $form->info = tr('Промените ще се записват в отделен файл.||Changes will be saved in a separate file.');
+        $form->input();
+        if ($form->isSubmitted() && ($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
+            expect($copy = fileman_Files::copy($fh, null, "v{$version}-{$name}"));
+            fileman_Files::logWrite('Създаване на копие за редакция', $file->id ?? null);
+
+            return new Redirect(array(get_called_class(), 'edit', 'fh' => $copy));
+        }
+        $form->toolbar->addSbBtn('Създаване на копие||Create a copy', 'save', 'ef_icon=img/16/copy16.png');
+        $form->toolbar->addBtn('Отказ', array('fileman_Files', 'single', $fh), 'ef_icon=img/16/close-red.png');
+
+        return $this->renderWrapping($form->renderHtml());
     }
 
 
@@ -281,21 +328,28 @@ class eurooffice_Sessions extends core_Manager
      */
     public static function forceSession($fRec)
     {
-        $lockKey = 'eurooffice_' . $fRec->fileHnd;
-        $locked = core_Locks::obtain($lockKey);
+        $fh = $fRec->fileHnd ?? '';
+        $lockKey = 'eurooffice_' . $fh;
+        $versionLock = fileman_Versions::getLockKey($fh);
+        expect(core_Locks::obtain($lockKey), 'Файлът се записва в момента. Опитайте отново.');
+        $locked = false;
 
         try {
+            $locked = core_Locks::obtain($versionLock);
+            expect($locked, 'Файлът се записва в момента. Опитайте отново.');
+            $dataId = fileman_Files::fetchField(array("#fileHnd = '[#1#]'", $fh), 'dataId', false);
+            expect($dataId && $dataId == ($fRec->dataId ?? null), 'Файлът е променен. Отворете го отново.');
             $query = self::getQuery();
-            $query->where(array("#fileHnd = '[#1#]' AND #state = 'active' AND #dataId = '[#2#]'", $fRec->fileHnd, $fRec->dataId));
+            $query->where(array("#fileHnd = '[#1#]' AND #state = 'active' AND #conflictFh IS NULL AND #dataId = '[#2#]'", $fh, $dataId));
             $query->orderBy('id', 'DESC');
             $query->limit(1);
             $rec = $query->fetch();
 
             if (!$rec) {
                 $rec = (object) array(
-                    'fileHnd' => $fRec->fileHnd,
-                    'docKey' => 'e-' . $fRec->fileHnd . '-' . bin2hex(random_bytes(8)),
-                    'dataId' => $fRec->dataId,
+                    'fileHnd' => $fh,
+                    'docKey' => 'e-' . $fh . '-' . bin2hex(random_bytes(8)),
+                    'dataId' => $dataId,
                     'state' => 'active',
                     'editors' => '',
                 );
@@ -303,8 +357,9 @@ class eurooffice_Sessions extends core_Manager
             }
         } finally {
             if ($locked) {
-                core_Locks::release($lockKey);
+                core_Locks::release($versionLock);
             }
+            core_Locks::release($lockKey);
         }
 
         return $rec;
@@ -330,14 +385,21 @@ class eurooffice_Sessions extends core_Manager
             core_App::outputJson(array('error' => 1));
         }
 
+        // Ctrl+S и затварянето могат да пристигнат заедно. Вторият запис ползва резултата на първия.
+        $lockKey = 'eurooffice_' . ($rec->fileHnd ?? '');
+        if (!core_Locks::obtain($lockKey, 150)) {
+            core_App::outputJson(array('error' => 1));
+        }
         core_Users::forceSystemUser();
         try {
-            $ok = self::processCallback($rec, $data);
+            $rec = self::fetch((int) ($rec->id ?? 0), '*', false);
+            $ok = $rec && (($rec->state ?? null) === 'closed' || self::processCallback($rec, $data));
         } catch (core_exception_Expect $e) {
             reportException($e);
             $ok = false;
         } finally {
             core_Users::cancelSystemUser();
+            core_Locks::release($lockKey);
         }
 
         core_App::outputJson(array('error' => $ok ? 0 : 1));
@@ -397,7 +459,11 @@ class eurooffice_Sessions extends core_Manager
         }
         $rec->editors = keylist::merge($rec->editors ?? '', $users);
 
-        if (in_array($status, array(2, 6)) && !empty($data['url'])) {
+        if (in_array($status, array(2, 6))) {
+            if (empty($data['url'])) {
+
+                return false;
+            }
             $content = self::download($data['url']);
             if ($content === false || !self::saveContent($rec, $content, $users)) {
 
@@ -412,7 +478,7 @@ class eurooffice_Sessions extends core_Manager
         if (in_array($status, array(2, 3, 4))) {
             $rec->state = 'closed';
         }
-        self::save($rec, 'editors,state,dataId,versionId,lastSaveOn');
+        self::save($rec, 'editors,state,dataId,versionId,lastSaveOn,conflictFh');
 
         return true;
     }
@@ -429,9 +495,35 @@ class eurooffice_Sessions extends core_Manager
      */
     public static function saveContent($rec, $content, $users)
     {
-        $dataId = fileman_Data::absorb($content, 'string')->id;
-        $versionId = fileman_Versions::saveData($rec->fileHnd, $dataId, $rec->docKey, $users ?: null);
-        if (!$versionId) {
+        $fh = $rec->conflictFh ?? $rec->fileHnd ?? '';
+        $base = $rec->dataId ?? null;
+        $key = $rec->docKey ?? '';
+        expect($fh && $base && $key);
+        $dataId = fileman_Data::absorb($content, 'string')->id ?? null;
+        $conflict = null;
+        $versionId = fileman_Versions::saveData($fh, $dataId, $key, $users ?: null, $base, $conflict);
+        if ($conflict === 'changed') {
+            // Сесията продължава върху копието. Никога не местим оригинала назад.
+            $file = fileman_Files::fetchByFh($fh);
+            $bucket = fileman_Buckets::fetchField((int) ($file->bucketId ?? 0), 'name');
+            $name = $file->name ?? '';
+            expect($bucket && $name);
+            $copy = fileman_Files::absorbStr($content, $bucket, 'conflict-' . $name, true);
+            if (!$copy) {
+
+                return false;
+            }
+            $rec->conflictFh = $copy;
+            $url = array('fileman_Files', 'single', $copy);
+            $editors = keylist::toArray(keylist::merge($rec->editors ?? '', $users));
+            if (!$editors && !empty($rec->createdBy)) {
+                $editors[] = (int) ($rec->createdBy ?? 0);
+            }
+            foreach ($editors as $userId) {
+                bgerp_Notifications::add('|Файлът е променен от друг редактор. Запазихме промените ви в отделно копие на|* "' . $name . '"', $url, $userId, 'warning');
+            }
+            self::logWarning('Промените са запазени в отделно копие ' . $copy, $rec->id ?? null);
+        } elseif (!$versionId) {
 
             return false;
         }

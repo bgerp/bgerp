@@ -2705,6 +2705,12 @@ class doc_DocumentPlg extends core_Plugin
         
         Mode::push('inlineDocument', true);
 
+        $forLlm = Mode::is('renderForLlm');
+        if ($forLlm) {
+            $fileDoc = $options->rec ?? $mvc->fetchRec($id);
+            Mode::push('fileVersionTime', doc_Files::getFilesTime($fileDoc));
+        }
+
         $sudoUser = null;
         if (!Mode::is('text', 'html')) {
 
@@ -2753,6 +2759,9 @@ class doc_DocumentPlg extends core_Plugin
         // Възстановяване на текущия потребител
         core_Users::exitSudo($sudoUser);
         
+        if ($forLlm) {
+            Mode::pop('fileVersionTime');
+        }
         Mode::pop('inlineDocument');
         
         // Връщаме старата стойност на 'text'

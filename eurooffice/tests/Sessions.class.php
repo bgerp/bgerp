@@ -109,6 +109,43 @@ class eurooffice_tests_Sessions extends unit_Class
         fileman_Versions::saveData($fh, fileman_Data::absorb('outside ' . str::getRand(), 'string')->id, 'outside');
         $s3 = eurooffice_Sessions::forceSession(fileman_Files::fetchByFh($fh));
         self::check($s3->docKey != $s2->docKey, 'stale session not reused');
+        eurooffice_Sessions::processCallback($s2, array('status' => 4));
+        eurooffice_Sessions::processCallback($s3, array('status' => 4));
+    }
+
+
+    /**
+     * Външна промяна при отворен редактор - последващите записи отиват в отделно копие
+     */
+    public static function test_conflict($mvc)
+    {
+        $fh = fileman::absorbStr('start ' . str::getRand(), self::$bucket, 'eurooffice-conflict.docx');
+        $file = fileman_Files::fetchByFh($fh);
+        $session = eurooffice_Sessions::forceSession($file);
+        $users = array(core_Users::getCurrent());
+        $copy = null;
+        Mode::push('preventNotifications', true);
+        try {
+            self::check(!eurooffice_Sessions::processCallback($session, array('status' => 2)) && ($session->state ?? null) === 'active', 'a missing download cannot confirm a save');
+            $outside = 'outside ' . str::getRand();
+            $dataId = fileman_Data::absorb($outside, 'string')->id ?? null;
+            $reason = null;
+            $res = fileman_Versions::saveData($fh, $dataId, null, $users, $file->dataId ?? null, $reason);
+            self::check(!$res && $reason === 'editing', 'draft cannot overwrite an open editor');
+            fileman_Versions::saveData($fh, $dataId, 'external');
+            self::check(eurooffice_Sessions::saveContent($session, 'local', $users), 'recovered');
+            $copy = $session->conflictFh ?? null;
+            self::check($copy && $copy !== $fh && fileman_Files::extractStr($copy) === 'local', 'separate recovery file');
+            eurooffice_Sessions::processCallback($session, array('status' => 1));
+            self::check(!fileman_Files::isBeingEdited($fh) && fileman_Files::isBeingEdited($copy), 'only the copy is still being edited');
+            self::check(eurooffice_Sessions::saveContent($session, 'local final', $users), 'second save');
+            self::check(($session->conflictFh ?? null) === $copy && fileman_Files::extractStr($copy) === 'local final', 'same recovery file');
+            self::check(fileman_Files::extractStr($fh) === $outside, 'external change kept');
+        } finally {
+            Mode::pop('preventNotifications');
+            eurooffice_Sessions::processCallback($session, array('status' => 4));
+        }
+        self::check(!fileman_Files::isBeingEdited($copy), 'copy released on close');
     }
 
 
@@ -131,6 +168,8 @@ class eurooffice_tests_Sessions extends unit_Class
         self::check($view['editorConfig']['mode'] == 'view' && !isset($view['editorConfig']['callbackUrl']), 'old version is read only');
         self::check($view['document']['key'] != $edit['document']['key'], 'version has its own key');
         self::check(!eurooffice_Sessions::canEdit(fileman_Files::fetchByFh($fh . '-1')), 'old version cannot be edited');
+        $session = eurooffice_Sessions::fetch(array("#docKey = '[#1#]'", $edit['document']['key']));
+        eurooffice_Sessions::processCallback($session, array('status' => 4));
     }
 
 

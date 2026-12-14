@@ -9,7 +9,7 @@
  * @package   tests
  *
  * @author    Milen Georgiev <milen@experta.bg>
- * @copyright 2006 - 2026 Experta OOD
+ * @copyright 2006 - 2026 Experta EOOD
  * @license   GPL 3
  *
  * @since     v 0.1
@@ -76,6 +76,23 @@ class fileman_tests_Versions extends unit_Class
     }
     
     
+    /**
+     * Два записа от една основа не могат да се презапишат, дори номерът на версията да е същият
+     */
+    public static function test_concurrentSave($mvc)
+    {
+        $fh = self::newFile();
+        $base = self::dataId();
+        $id = fileman_Versions::saveData($fh, $base);
+        $next = self::dataId();
+        $reason = null;
+        self::check(fileman_Versions::saveData($fh, $next, null, null, $base, $reason) == $id && !$reason, 'same version, new data');
+        $result = fileman_Versions::saveData($fh, self::dataId(), null, null, $base, $reason);
+        self::check(!$result && $reason === 'changed', 'stale save refused');
+        self::check(fileman_Files::fetchByFh($fh, 'dataId') == $next && self::countVersions($fh) == 2, 'winner unchanged');
+    }
+
+
     /**
      * Данни, сменени извън версиите, стават отделна версия
      *
@@ -292,6 +309,39 @@ class fileman_tests_Versions extends unit_Class
     }
     
     
+    /**
+     * Менюто за сваляне и цитатът за LLM следват една и съща версия на документа
+     */
+    public static function test_documentHandles($mvc)
+    {
+        list($fh, $before) = self::fileWithOldVersion();
+        $notes = cls::get('doc_Notes');
+        $files = cls::get('fileman_Files');
+        foreach (array('draft', 'active', 'rejected-active', 'rejected-draft') as $case) {
+            $note = self::newNote($fh);
+            $historical = $case === 'active' || $case === 'rejected-active';
+            list($state, $brState) = explode('-', $case) + array(1 => null);
+            self::setNote($note, array('state' => $state, 'brState' => $brState, 'activatedOn' => $historical ? $before : null));
+            $expected = $historical ? $fh . '-1' : $fh;
+            Request::push(array('fileCid' => $note->containerId ?? null, 'fh' => $fh, 'replaceId' => 'fileTest', 'ajax_mode' => 1));
+            try {
+                $menu = $files->act_getContextMenu();
+                self::check(strpos($menu[0]->arg['html'] ?? '', "fh={$expected}&") !== false, "{$case} download");
+            } finally {
+                Request::pop();
+            }
+
+            Mode::push('renderForLlm', true);
+            try {
+                $body = $notes->getInlineDocumentBody($note->id ?? null, 'plain', (object) array('rec' => $note));
+                self::check(strpos($body->getContent(), "[file={$expected}]") !== false, "{$case} LLM tag");
+            } finally {
+                Mode::pop('renderForLlm');
+            }
+        }
+    }
+
+
     /**
      * Прикачените файлове на писмо - към момента му
      *

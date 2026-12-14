@@ -11,7 +11,7 @@
  * @package   fileman
  *
  * @author    Milen Georgiev <milen@download.bg>
- * @copyright 2006 - 2026 Experta OOD
+ * @copyright 2006 - 2026 Experta EOOD
  * @license   GPL 3
  *
  * @since     v 0.1
@@ -104,6 +104,15 @@ class fileman_Versions extends core_Manager
     
     
     /**
+     * Отварянето на редактор и записът на чернова се синхронизират по същия файл
+     */
+    public static function getLockKey($fh)
+    {
+        return 'fileman_Versions_' . $fh;
+    }
+
+
+    /**
      * Записва нови данни на файла: като нова версия или като промяна на текущата
      *
      * Нова версия има при друга сесия на редактора, при над 4 часа от последната редакция
@@ -113,14 +122,17 @@ class fileman_Versions extends core_Manager
      * @param int            $dataId     - новите данни
      * @param string|null    $sessionKey - сесия на редактора; без нея важат само 4-те часа
      * @param int|array|null $userIds    - авторите; по подразбиране текущият потребител
+     * @param int|null       $expectedDataId - данните, от които е започнала редакцията
+     * @param string|null    $conflict - changed при ново съдържание, editing при отворен редактор
      *
-     * @return int|null - id на версията или null, ако файлът е зает от друг процес
+     * @return int|null - id на версията или null при конфликт или зает файл
      */
-    public static function saveData($fh, $dataId, $sessionKey = null, $userIds = null)
+    public static function saveData($fh, $dataId, $sessionKey = null, $userIds = null, $expectedDataId = null, &$conflict = null)
     {
         expect($dataId, 'Липсват данни.');
         
-        $lockKey = 'fileman_Versions_' . $fh;
+        $conflict = null;
+        $lockKey = self::getLockKey($fh);
         if (!core_Locks::obtain($lockKey)) {
             
             return null;
@@ -130,6 +142,19 @@ class fileman_Versions extends core_Manager
             // Без кеша: друг процес може да е сменил файла преди заключването
             $fRec = fileman_Files::fetch(array("#fileHnd = '[#1#]'", $fh), '*', false);
             expect($fRec, 'Няма такъв запис');
+
+            if ($expectedDataId !== null) {
+                if ($sessionKey === null && fileman_Files::isBeingEdited($fh)) {
+                    $conflict = 'editing';
+
+                    return null;
+                }
+                if (($fRec->dataId ?? null) != $expectedDataId) {
+                    $conflict = 'changed';
+
+                    return null;
+                }
+            }
             
             $cur = self::forceCurrent($fRec);
             if ($cur->dataId == $dataId) {
@@ -663,7 +688,7 @@ class fileman_Versions extends core_Manager
      */
     public static function deleteUnused($fh)
     {
-        $lockKey = 'fileman_Versions_' . $fh;
+        $lockKey = self::getLockKey($fh);
         if (!core_Locks::obtain($lockKey)) {
             
             return 0;
