@@ -1731,6 +1731,11 @@ class doc_DocumentPlg extends core_Plugin
             $fileNavArr[$fh]['current'] = $cUrlStr;
             core_Cache::set('doc_Files', 'fileNavArr|' . core_Users::getCurrent(), $fileNavArr, 100);
 
+            // Документът вижда файла към своя момент
+            if (!empty($dRec)) {
+                $fh = fileman_Versions::getHnd($fh, doc_Files::getFilesTime($dRec));
+            }
+            
             $rUrl = array('fileman_Files', 'single', $fh);
 
             if ($currentTab = Request::get('currentTab')) {

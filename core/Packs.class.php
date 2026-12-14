@@ -147,6 +147,11 @@ class core_Packs extends core_Manager
             error('@Missing pack name.');
         }
         
+        if ($tpl = $this->prepareMissingDependencies($pack)) {
+            
+            return $tpl;
+        }
+        
         $haveRoleDebug = haveRole('debug');
         
         $res = $this->setupPack($pack, 0, true, true, $haveRoleDebug);
@@ -171,6 +176,85 @@ class core_Packs extends core_Manager
         }
         
         return new Redirect($retUrl, $res);
+    }
+    
+    
+    /**
+     * Липсващите външни зависимости преди инсталиране или активиране на пакет
+     *
+     * Показва указанията, командите и нужните настройки от сетъпа на пакета
+     * (core_ProtoSetup::getMissingDependencies()). „Продължи“ записва настройките и проверява пак:
+     * ако нищо не липсва, инсталирането продължава, иначе страницата показва какво остава.
+     *
+     * @param string $pack
+     *
+     * @return core_ET|null - страницата или null, ако няма какво да липсва
+     */
+    protected function prepareMissingDependencies($pack)
+    {
+        $cls = $pack . '_Setup';
+        if (self::isInstalled($pack) || !cls::load($cls, true)) {
+            
+            return null;
+        }
+        
+        $setup = cls::get($cls);
+        $missing = $setup->getMissingDependencies();
+        if (!countR($missing)) {
+            
+            return null;
+        }
+        
+        $form = cls::get('core_Form');
+        $form->title = 'Инсталиране на пакета|* <b>' . core_Type::escape($pack) . '</b>';
+        $form->setHidden('pack', $pack);
+        
+        // Настройките, от които зависят проверките, се попълват тук
+        $description = $setup->getConfigDescription();
+        $fields = array();
+        foreach ($missing as $item) {
+            foreach (arr::make($item['fields'] ?? null, true) as $field) {
+                if (isset($description[$field]) && !isset($fields[$field])) {
+                    $params = arr::combine($description[$field][1] ?? null, $description[$field][2] ?? null);
+                    $params['input'] = 'input';
+                    $form->FNC($field, $description[$field][0], $params);
+                    $form->setDefault($field, self::getConfigValue($pack, $field));
+                    $fields[$field] = $field;
+                }
+            }
+        }
+        
+        $form->input();
+        if ($form->isSubmitted()) {
+            $data = array();
+            foreach ($fields as $field) {
+                $data[$field] = $form->rec->{$field};
+            }
+            self::setConfig($pack, $data);
+            
+            $missing = $setup->getMissingDependencies();
+            if (!countR($missing)) {
+                
+                return null;
+            }
+        }
+        
+        $info = "<div class='missing-dependencies'><p>" . tr('Пакетът има нужда от следното извън bgERP. Направете го и натиснете „Продължи“.') . '</p><ol>';
+        foreach ($missing as $item) {
+            $info .= '<li><b>' . tr($item['title'] ?? '') . '</b>';
+            $info .= empty($item['info']) ? '' : "<div style='margin:5px 0'>{$item['info']}</div>";
+            if (!empty($item['commands'])) {
+                $info .= "<pre style='white-space:pre-wrap;padding:8px;background:#f4f4f4;border:1px solid #ddd'>" . core_Type::escape($item['commands']) . '</pre>';
+            }
+            $info .= '</li>';
+        }
+        $form->info = $info . '</ol></div>';
+        
+        $retUrl = getRetUrl();
+        $form->toolbar->addSbBtn('Продължи', 'default', 'ef_icon = img/16/arrow_refresh.png, title=Нова проверка и инсталиране, ако нищо не липсва');
+        $form->toolbar->addBtn('Отказ', $retUrl ? $retUrl : array($this), 'ef_icon = img/16/close-red.png, title=Прекратяване на действията');
+        
+        return $this->renderWrapping($form->renderHtml());
     }
     
     
@@ -1327,6 +1411,9 @@ class core_Packs extends core_Manager
         }
         
         $rec->configData = serialize($exData);
+        
+        // Следващото четене в същия хит вижда новите стойности
+        unset(core_ProtoSetup::$conf[$name]);
         
         return self::save($rec);
     }

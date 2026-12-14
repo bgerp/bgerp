@@ -323,6 +323,154 @@ class doc_Files extends core_Manager
     
     
     /**
+     * Моментът, към който документът вижда версиите на файловете си
+     *
+     * Минал през активиране - към активирането; създаден направо извън чернова - към създаването;
+     * чернова и заявка нямат момент и виждат последните версии.
+     *
+     * @param stdClass $docRec - записът на документа
+     *
+     * @return string|null
+     */
+    public static function getFilesTime($docRec)
+    {
+        if (!empty($docRec->activatedOn)) {
+            
+            return $docRec->activatedOn;
+        }
+        
+        $state = $docRec->state ?? null;
+        if ($state == 'rejected' && !empty($docRec->brState)) {
+            $state = $docRec->brState;
+        }
+        
+        if (!$state || $state == 'draft' || $state == 'pending') {
+            
+            return null;
+        }
+        
+        return $docRec->createdOn ?? null;
+    }
+    
+    
+    /**
+     * Дали документ с файла вижда версията, започнала в $from, т.е. тя е заключена
+     *
+     * Документът я вижда, ако моментът му (getFilesTime()) е след $from. Проверява се в базата:
+     * по една заявка на вид документ.
+     *
+     * @param string $fh   - манипулатор на файла
+     * @param string $from - начало на версията
+     *
+     * @return bool
+     */
+    public static function isVersionLocked($fh, $from)
+    {
+        foreach (self::getDocsByClass($fh) as $classId => $ids) {
+            if (!cls::load($classId, true)) {
+                continue;
+            }
+            
+            // Без полетата на документите не може да се прецени - заключваме
+            $Doc = cls::get($classId);
+            if (!self::haveFilesTime($Doc)) {
+                
+                return true;
+            }
+            
+            foreach (array_chunk(array_keys($ids), 500) as $chunk) {
+                $dQuery = $Doc->getQuery();
+                $dQuery->in('id', $chunk);
+                $dQuery->where(array("#activatedOn > '[#1#]' OR (#activatedOn IS NULL AND #createdOn > '[#1#]'
+                    AND #state NOT IN ('draft', 'pending')
+                    AND (#state != 'rejected' OR #brState IS NULL OR #brState NOT IN ('draft', 'pending')))", $from));
+                $dQuery->show('id');
+                $dQuery->limit(1);
+                if ($dQuery->fetch()) {
+                    
+                    return true;
+                }
+            }
+        }
+        
+        return false;
+    }
+    
+    
+    /**
+     * Моментите, към които документите с файла го виждат (getFilesTime()); без черновите
+     *
+     * @param string $fh - манипулатор на файла
+     *
+     * @return array|false - [containerId => момент]; false, ако за някой документ не може да се прецени
+     */
+    public static function getDocsTimes($fh)
+    {
+        $res = array();
+        foreach (self::getDocsByClass($fh) as $classId => $ids) {
+            if (!cls::load($classId, true)) {
+                continue;
+            }
+            
+            $Doc = cls::get($classId);
+            if (!self::haveFilesTime($Doc)) {
+                
+                return false;
+            }
+            
+            foreach (array_chunk(array_keys($ids), 500) as $chunk) {
+                $dQuery = $Doc->getQuery();
+                $dQuery->in('id', $chunk);
+                $dQuery->show('id,activatedOn,createdOn,state,brState');
+                while ($dRec = $dQuery->fetch()) {
+                    $time = self::getFilesTime($dRec);
+                    if ($time) {
+                        $res[$ids[$dRec->id]] = $time;
+                    }
+                }
+            }
+        }
+        
+        return $res;
+    }
+    
+    
+    /**
+     * Документите с файла по класове
+     *
+     * @param string $fh
+     *
+     * @return array - [docClass => [docId => containerId]]
+     */
+    private static function getDocsByClass($fh)
+    {
+        $query = self::getQuery();
+        $query->EXT('docClass', 'doc_Containers', 'externalName=docClass,externalKey=containerId');
+        $query->EXT('docId', 'doc_Containers', 'externalName=docId,externalKey=containerId');
+        $query->where(array("#fileHnd = '[#1#]'", $fh));
+        $query->show('containerId,docClass,docId');
+        
+        $docs = array();
+        while ($rec = $query->fetch()) {
+            if ($rec->docClass && $rec->docId) {
+                $docs[$rec->docClass][$rec->docId] = $rec->containerId;
+            }
+        }
+        
+        return $docs;
+    }
+    
+    
+    /**
+     * Дали документите от класа имат полетата за getFilesTime()
+     */
+    private static function haveFilesTime($Doc)
+    {
+        return $Doc->getField('activatedOn', false) && $Doc->getField('brState', false);
+    }
+    
+    
+    /**
      * Записваме/Обновяваме всики файлове в модела
      *
      * @param core_Mvc $invoker - Класа, за който се отнася

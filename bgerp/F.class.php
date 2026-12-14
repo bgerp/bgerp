@@ -183,7 +183,8 @@ class bgerp_F extends core_Manager
         expect($resFileHnd, 'Няма такъв файл');
         
         // В зависимост от това дали има права за разгреждане - линк към сингъла или за сваляне
-        $url = fileman_Files::generateUrl_($resFileHnd, true);
+        // Документът вижда файла към своя момент
+        $url = fileman_Files::generateUrl_(fileman_Versions::getHnd($resFileHnd, doc_Files::getFilesTime($docRec)), true);
         
         // Записваме в лога за файлове, информация за свалянето
         doclog_Documents::downloaded($mid, $resFileHnd);

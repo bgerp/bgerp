@@ -853,6 +853,12 @@ class blast_Emails extends core_Master
                     // Манипулаторите да са и в стойноситите им
                     $attFhArr = array_keys($attFhArr);
                     $attFhArr = array_combine($attFhArr, $attFhArr);
+                    
+                    // Версиите към момента на циркулярното писмо
+                    $filesTime = doc_Files::getFilesTime($rec);
+                    foreach ($attFhArr as $fh => $hnd) {
+                        $attFhArr[$fh] = fileman_Versions::getHnd($fh, $filesTime);
+                    }
                 }
             }
             

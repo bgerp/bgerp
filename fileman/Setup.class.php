@@ -286,6 +286,7 @@ class fileman_Setup extends core_ProtoSetup
         'fileman_import_Base64',
 
         'migrate::fixLastUse2338',
+        'migrate::numberVersions2651',
     );
     
     
@@ -364,6 +365,17 @@ class fileman_Setup extends core_ProtoSetup
         $rec->isRandOffset = true;
         $html .= core_Cron::addOnce($rec);
 
+        $rec = new stdClass();
+        $rec->systemId = 'DeleteUnusedFileVersions';
+        $rec->description = 'Изтриване на версиите на файлове, които не се ползват';
+        $rec->controller = 'fileman_Versions';
+        $rec->action = 'DeleteUnused';
+        $rec->period = 24 * 60;
+        $rec->timeLimit = 100;
+        $rec->offset = mt_rand(0, 300);
+        $rec->isRandOffset = true;
+        $html .= core_Cron::addOnce($rec);
+        
         return $html;
     }
     
@@ -562,6 +574,26 @@ class fileman_Setup extends core_ProtoSetup
         $query->show('id');
         while ($rec = $query->fetch()) {
             fileman_Data::updateLastUse($rec->id);
+        }
+    }
+    
+    
+    /**
+     * Миграция: номера 1, 2, 3 на старите версии и запис за текущата
+     */
+    public static function numberVersions2651()
+    {
+        $query = fileman_Versions::getQuery();
+        $query->where('#version IS NULL');
+        $query->groupBy('fileHnd');
+        $query->show('fileHnd');
+        $fhs = array();
+        while ($rec = $query->fetch()) {
+            $fhs[] = $rec->fileHnd;
+        }
+        
+        foreach ($fhs as $fh) {
+            fileman_Versions::convertLegacy($fh);
         }
     }
 }
