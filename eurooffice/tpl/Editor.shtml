@@ -8,7 +8,8 @@
     #eurooffice-saveas button { margin-left: 8px; padding: 5px 12px; }
     #eurooffice-saveas .msg { font-size: 13px; margin-top: 6px; }
 </style>
-<div id="eurooffice-holder" data-config="[#CONFIG#]" data-frame="[#FRAME_ID#]" data-save-as="[#SAVE_AS_URL#]" data-error="|Редакторът не се зареди. Проверете адреса на сървъра на Euro-Office в настройките на пакета|*.">
+<div id="eurooffice-holder" data-config="[#CONFIG#]" data-frame="[#FRAME_ID#]" data-save-as="[#SAVE_AS_URL#]" data-error="|Редакторът не се зареди. Проверете адреса на сървъра на Euro-Office в настройките на пакета|*."
+     data-check="[#CHECK_URL#]" data-timeout="[#TIMEOUT#]" data-ended="|Сесията приключи или правата за файла се промениха. Отворете файла отново от bgERP.||Your session ended or file permissions changed. Reopen the file from bgERP.|*">
     <div id="[#FRAME_ID#]"></div>
 </div>
 <div id="eurooffice-saveas" data-saving="|Записване|*..." data-saved="|Записано като|*" data-open="|Отваряне|*">

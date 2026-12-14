@@ -62,7 +62,7 @@ class eurooffice_Sessions extends core_Manager
     /**
      * Полета в списъка
      */
-    public $listFields = 'id,fileHnd,conflictFh,state,editors,lastSaveOn,createdOn,createdBy';
+    public $listFields = 'id,fileHnd,conflictFh,state,editors,authors,lastSeenOn,lastSaveOn,createdOn,createdBy';
 
 
     /**
@@ -79,13 +79,17 @@ class eurooffice_Sessions extends core_Manager
         // Данните в редактора: при отварянето, после - от последния запис
         $this->FLD('dataId', 'key(mvc=fileman_Data,select=id)', 'caption=Данни');
         $this->FLD('versionId', 'key(mvc=fileman_Versions,select=version)', 'caption=Версия');
-        $this->FLD('editors', 'keylist(mvc=core_Users,select=nick)', 'caption=Автори');
+        $this->FLD('editors', 'keylist(mvc=core_Users,select=nick)', 'caption=Участници');
+        $this->FLD('authors', 'keylist(mvc=core_Users,select=nick)', 'caption=Автори');
+        $this->FLD('members', 'blob(serialize,compress)', 'input=none,column=none,single=none');
+        $this->FLD('lastSeenOn', 'datetime(format=smartTime)', 'caption=Последна връзка');
         $this->FLD('state', 'enum(active=Отворена,closed=Затворена)', 'caption=Състояние');
         $this->FLD('lastSaveOn', 'datetime(format=smartTime)', 'caption=Последен запис');
 
         $this->setDbUnique('docKey');
         $this->setDbIndex('fileHnd,state');
         $this->setDbIndex('conflictFh,state');
+        $this->setDbIndex('state,lastSeenOn');
     }
 
 
@@ -101,7 +105,9 @@ class eurooffice_Sessions extends core_Manager
         $exts = arr::make(strtolower((string) eurooffice_Setup::get('EXTENSIONS')), true);
         $ext = fileman_Files::getExt($fRec->name ?? '');
 
-        return eurooffice_Setup::get('URL') && isset($exts[$ext]) && self::getDocType($ext);
+        return eurooffice_Setup::get('URL') && isset($exts[$ext]) && self::getDocType($ext)
+            && ($fRec->state ?? null) !== 'rejected' && fileman_Files::haveRightFor('single', $fRec)
+            && fileman_Files::haveRightFor('download', $fRec);
     }
 
 
@@ -220,6 +226,8 @@ class eurooffice_Sessions extends core_Manager
         $tpl = getTplFromFile('eurooffice/tpl/Editor.shtml');
         $tpl->replace(self::FRAME_ID, 'FRAME_ID');
         $tpl->replace(ht::escapeAttr(json_encode($config, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES)), 'CONFIG');
+        $tpl->replace(ht::escapeAttr(toUrl(array(get_called_class(), 'check', 'fh' => $fh, 'ajax_mode' => 1))), 'CHECK_URL');
+        $tpl->replace(eurooffice_Access::TIMEOUT, 'TIMEOUT');
         if (self::canSaveAs($fRec)) {
             $tpl->replace(ht::escapeAttr(toUrl(array(get_called_class(), 'saveAs', 'fh' => $fRec->fileHnd))), 'SAVE_AS_URL');
         }
@@ -248,9 +256,12 @@ class eurooffice_Sessions extends core_Manager
         $lg = core_Lg::getCurrent();
 
         // Само за четене ключът следва данните: редакторът ползва готовото преобразуване
-        $key = $canEdit ? self::forceSession($fRec)->docKey : ('v-' . $fRec->fileHnd . '-' . $fRec->dataId);
+        $key = $canEdit ? (self::forceSession($fRec)->docKey ?? '') : ('v-' . ($fRec->fileHnd ?? '') . '-' . ($fRec->dataId ?? ''));
+        $member = eurooffice_Access::current(true);
+        $actor = eurooffice_Access::actor($key, $member);
 
         $config = array(
+            'exp' => $member['until'],
             'document' => array(
                 'fileType' => $ext,
                 'key' => $key,
@@ -263,7 +274,7 @@ class eurooffice_Sessions extends core_Manager
                 'mode' => $canEdit ? 'edit' : 'view',
                 'lang' => $lg,
                 'region' => ($lg == 'bg') ? 'bg-BG' : 'en-US',
-                'user' => array('id' => (string) core_Users::getCurrent(), 'name' => (string) core_Users::getCurrent('names')),
+                'user' => array('id' => $actor, 'name' => (string) core_Users::getCurrent('names')),
                 'customization' => self::getCustomization(),
             ),
             'width' => '100%',
@@ -329,6 +340,8 @@ class eurooffice_Sessions extends core_Manager
     public static function forceSession($fRec)
     {
         $fh = $fRec->fileHnd ?? '';
+        $member = eurooffice_Access::current(true);
+        expect($member && self::canOpen($fRec) && self::canEdit($fRec));
         $lockKey = 'eurooffice_' . $fh;
         $versionLock = fileman_Versions::getLockKey($fh);
         expect(core_Locks::obtain($lockKey), 'Файлът се записва в момента. Опитайте отново.');
@@ -345,6 +358,13 @@ class eurooffice_Sessions extends core_Manager
             $query->limit(1);
             $rec = $query->fetch();
 
+            if ($rec && !self::hasLiveMember($rec)) {
+                // Не включваме нов вход в стара, вече изоставена редакция.
+                $rec->state = 'closed';
+                $rec->members = array();
+                self::save($rec, 'state,members');
+                $rec = null;
+            }
             if (!$rec) {
                 $rec = (object) array(
                     'fileHnd' => $fh,
@@ -353,8 +373,12 @@ class eurooffice_Sessions extends core_Manager
                     'state' => 'active',
                     'editors' => '',
                 );
-                self::save($rec);
             }
+            $actor = eurooffice_Access::actor($rec->docKey ?? '', $member);
+            $rec->members[$actor] = $member + ($rec->members[$actor] ?? array());
+            $rec->lastSeenOn = dt::now();
+            $rec->editors = keylist::addKey($rec->editors ?? '', $member['userId']);
+            self::save($rec);
         } finally {
             if ($locked) {
                 core_Locks::release($versionLock);
@@ -367,6 +391,128 @@ class eurooffice_Sessions extends core_Manager
 
 
     /**
+     * Изтекла сесия не спира други записи, дори преди следващото изпълнение на cron
+     */
+    public static function hasLiveMember($rec)
+    {
+        foreach (($rec->members ?? array()) as $member) {
+            if (eurooffice_Access::valid($member, $rec)) {
+
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+
+    /**
+     * Проверява връзката с конкретния вход, включително след повторно влизане със същия профил
+     */
+    public function act_Check()
+    {
+        $fh = Request::get('fh', 'varchar');
+        $key = Request::get('key', 'varchar');
+        $actor = Request::get('actor', 'varchar');
+        $member = eurooffice_Access::current();
+        $ok = false;
+        if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST' && $fh && $key && $member
+            && $actor === eurooffice_Access::actor($key, $member)) {
+            core_Users::refreshSession();
+            $file = fileman_Files::fetchByFh($fh);
+            if ($file && self::canOpen($file)) {
+                if (strpos($key, 'v-') === 0) {
+                    $ok = $key === 'v-' . ($file->fileHnd ?? '') . '-' . ($file->dataId ?? '');
+                } else {
+                    $ok = self::renew($file->fileHnd ?? '', $key, $actor, $member);
+                }
+            }
+        }
+        core_App::outputJson(array('ok' => $ok));
+    }
+
+
+    private static function renew($fh, $key, $actor, $member)
+    {
+        $lock = 'eurooffice_' . $fh;
+        if (!core_Locks::obtain($lock, 10, 1)) {
+
+            return null;
+        }
+        try {
+            $rec = self::fetch(array("#fileHnd = '[#1#]' AND #docKey = '[#2#]' AND #state = 'active'", $fh, $key), '*', false);
+            $old = $rec->members[$actor] ?? null;
+            if (!$old || !eurooffice_Access::valid($old, $rec)) {
+
+                return false;
+            }
+            $rec->members[$actor] = $member + $old;
+            $rec->lastSeenOn = dt::now();
+            self::save($rec, 'members,lastSeenOn');
+
+            return true;
+        } finally {
+            core_Locks::release($lock);
+        }
+    }
+
+
+    /**
+     * Освобождава изоставените файлове, дори сървърът да не е съобщил за затваряне
+     */
+    public function cron_ExpireSessions()
+    {
+        $query = self::getQuery();
+        $query->where("#state = 'active'");
+        $query->orderBy('lastSeenOn', 'ASC');
+        $query->show('id,fileHnd');
+        while ($row = $query->fetch()) {
+            $lock = 'eurooffice_' . ($row->fileHnd ?? '');
+            if (!core_Locks::obtain($lock, 10, 0)) {
+                continue;
+            }
+            $drop = array();
+            try {
+                $rec = self::fetch((int) ($row->id ?? 0), '*', false);
+                if (($rec->state ?? null) !== 'active') {
+                    continue;
+                }
+                $live = false;
+                foreach (($rec->members ?? array()) as $actor => $member) {
+                    if (empty($member['login'])) {
+                        continue;
+                    }
+                    if (eurooffice_Access::valid($member, $rec)) {
+                        $live = true;
+                        continue;
+                    }
+                    $drop[] = $actor;
+                    // При следващия запис в историята ще присъстват и старите промени на този участник.
+                    if (isset($member['saved'])) {
+                        $rec->members[$actor] = array('saved' => $member['saved']);
+                    } else {
+                        unset($rec->members[$actor]);
+                    }
+                }
+                if (!$live) {
+                    $rec->state = 'closed';
+                    $rec->members = array();
+                }
+                if ($drop || !$live) {
+                    self::save($rec, 'members,state');
+                }
+            } finally {
+                core_Locks::release($lock);
+            }
+            // Командата може да предизвика callback за същия файл.
+            if ($drop && !eurooffice_Setup::disconnect($rec->docKey ?? '', $drop)) {
+                self::logWarning('Euro-Office не потвърди прекъсването на редакцията', $rec->id ?? null);
+            }
+        }
+    }
+
+
+    /**
      * Обратно извикване от сървъра на Euro-Office
      *
      * Идва без потребителска сесия; доверието е подписът (JWT) със споделената тайна.
@@ -375,12 +521,12 @@ class eurooffice_Sessions extends core_Manager
     {
         $key = (string) Request::get('key');
         $data = self::readCallback(file_get_contents('php://input'), self::getAuthHeader(), eurooffice_Setup::get('SECRET'));
-        $rec = ($data && ($data['key'] ?? null) === $key) ? self::fetch(array("#docKey = '[#1#]'", $key)) : null;
+        $rec = ($key !== '' && $data && ($data['key'] ?? null) === $key) ? self::fetch(array("#docKey = '[#1#]'", $key)) : null;
         if (!$rec) {
 
             // Без ключ е пробата на сетъпа дали сървърът стига до bgERP
             if ($key !== '') {
-                self::logWarning('Отказано обратно извикване от Euro-Office: ' . $key);
+                self::logWarning('Отказано обратно извикване от Euro-Office');
             }
             core_App::outputJson(array('error' => 1));
         }
@@ -393,7 +539,7 @@ class eurooffice_Sessions extends core_Manager
         core_Users::forceSystemUser();
         try {
             $rec = self::fetch((int) ($rec->id ?? 0), '*', false);
-            $ok = $rec && (($rec->state ?? null) === 'closed' || self::processCallback($rec, $data));
+            $ok = $rec && ($rec->docKey ?? null) === $key && self::processCallback($rec, $data);
         } catch (core_exception_Expect $e) {
             reportException($e);
             $ok = false;
@@ -449,38 +595,95 @@ class eurooffice_Sessions extends core_Manager
      */
     public static function processCallback($rec, $data)
     {
-        $status = (int) ($data['status'] ?? 0);
+        $status = $data['status'] ?? null;
+        if (!in_array($status, array(1, 2, 3, 4, 6, 7), true)) {
 
-        $users = array();
-        foreach ((array) ($data['users'] ?? array()) as $userId) {
-            if ((int) $userId > 0) {
-                $users[(int) $userId] = (int) $userId;
-            }
+            return false;
         }
-        $rec->editors = keylist::merge($rec->editors ?? '', $users);
+        if (($rec->state ?? null) !== 'active') {
+
+            return $status === 4;
+        }
 
         if (in_array($status, array(2, 6))) {
-            if (empty($data['url'])) {
+            if (empty($data['url']) || !is_string($data['url']) || !self::getAuthors($rec, $data)) {
+                self::logWarning('Няма потвърден достъп за запис от Euro-Office', $rec->id ?? null);
 
                 return false;
             }
             $content = self::download($data['url']);
-            if ($content === false || !self::saveContent($rec, $content, $users)) {
+            // Изтеглянето може да отнеме време, през което потребителят е излязъл.
+            $users = self::getAuthors($rec, $data, $history);
+            if ($content === false || !$users || !self::saveContent($rec, $content, $users)) {
 
                 return false;
+            }
+            $rec->authors = keylist::merge($rec->authors ?? '', $users);
+            foreach ($history as $actor => $digest) {
+                $rec->members[$actor]['saved'] = $digest;
             }
         }
 
         if (in_array($status, array(3, 7))) {
-            self::logErr("Грешка при записа в Euro-Office (статус {$status})", $rec->id);
+            self::logErr("Грешка при записа в Euro-Office (статус {$status})", $rec->id ?? null);
         }
 
         if (in_array($status, array(2, 3, 4))) {
             $rec->state = 'closed';
+            $rec->members = array();
         }
-        self::save($rec, 'editors,state,dataId,versionId,lastSaveOn,conflictFh');
+        self::save($rec, 'members,authors,state,dataId,versionId,lastSaveOn,conflictFh');
 
         return true;
+    }
+
+
+    /**
+     * В подписаните данни users съдържа последния редактор. Историята посочва и останалите автори.
+     * Браузърът съобщава и чужди промени, затова не може да определя авторството.
+     */
+    public static function getAuthors($rec, $data, &$history = null)
+    {
+        $history = array();
+        $actors = $data['users'] ?? null;
+        if (!$actors || !is_array($actors) || ($rec->state ?? null) !== 'active') {
+
+            return array();
+        }
+        // Сравняваме по вход, за да не пропуснем нова промяна на вече записан автор.
+        foreach ((array) ($data['history']['changes'] ?? array()) as $change) {
+            $actor = $change['user']['id'] ?? null;
+            if (!is_string($actor) || !isset($rec->members[$actor])) {
+
+                return array();
+            }
+            $history[$actor] = hash('sha256', ($history[$actor] ?? '') . json_encode($change));
+        }
+        foreach ($history as $actor => $digest) {
+            if (($rec->members[$actor]['saved'] ?? null) !== $digest) {
+                $actors[] = $actor;
+            }
+        }
+        $users = $checked = array();
+        foreach ($actors as $actor) {
+            if (!is_string($actor) || !isset($rec->members[$actor])) {
+
+                return array();
+            }
+            if (isset($checked[$actor])) {
+                continue;
+            }
+            $member = $rec->members[$actor];
+            if (!eurooffice_Access::valid($member, $rec)) {
+
+                return array();
+            }
+            $checked[$actor] = true;
+            $userId = (int) ($member['userId'] ?? 0);
+            $users[$userId] = $userId;
+        }
+
+        return $users;
     }
 
 
@@ -542,10 +745,17 @@ class eurooffice_Sessions extends core_Manager
     public function act_SaveAs()
     {
         requireRole('user');
+        expect(($_SERVER['REQUEST_METHOD'] ?? '') === 'POST');
         $fRec = fileman_Files::fetchByFh(Request::get('fh'));
         expect($fRec, 'Няма такъв файл');
         fileman_Files::requireRightFor('single', $fRec);
-        expect(self::canSaveAs($fRec));
+        expect(self::canOpen($fRec) && self::canSaveAs($fRec));
+        $key = Request::get('key', 'varchar');
+        $member = eurooffice_Access::current();
+        expect($key && $member);
+        $actor = eurooffice_Access::actor($key, $member);
+        $fh = $fRec->fileHnd ?? '';
+        expect(self::renew($fh, $key, $actor, $member));
 
         $name = trim((string) Request::get('name'));
         $ext = strtolower(preg_replace('/[^a-z0-9]/i', '', (string) Request::get('ext')));
@@ -562,11 +772,15 @@ class eurooffice_Sessions extends core_Manager
             core_App::outputJson(array('error' => tr('Копието не беше изтеглено')));
         }
 
-        $bucket = fileman_Buckets::fetchField($fRec->bucketId, 'name');
-        $newRec = fileman_Files::fetchByFh(fileman::absorbStr($content, $bucket, $name . '.' . $ext));
-        fileman_Files::logWrite('Копие от Euro-Office', $newRec->id);
+        expect(self::renew($fh, $key, $actor, $member) && self::canSaveAs($fRec));
+        $bucketId = (int) ($fRec->bucketId ?? 0);
+        $bucket = fileman_Buckets::fetch($bucketId, 'name,rolesForAdding', false);
+        expect($bucket && ($bucket->rolesForAdding ?? null) === fileman_Buckets::fetchField($bucketId, 'rolesForAdding'));
+        expect($newFh = fileman_Files::absorbStr($content, $bucket->name ?? '', $name . '.' . $ext, true));
+        $newRec = fileman_Files::fetchByFh($newFh);
+        fileman_Files::logWrite('Копие от Euro-Office', $newRec->id ?? null);
 
-        core_App::outputJson(array('name' => $newRec->name, 'url' => toUrl(array('fileman_Files', 'single', $newRec->fileHnd))));
+        core_App::outputJson(array('name' => $newRec->name ?? '', 'url' => toUrl(array('fileman_Files', 'single', $newFh))));
     }
 
 
@@ -579,7 +793,8 @@ class eurooffice_Sessions extends core_Manager
      */
     protected static function download($url)
     {
-        if (!preg_match('#^https?://#i', (string) $url)) {
+        $base = rtrim((string) eurooffice_Setup::get('URL'), '/');
+        if (!$base || !is_string($url) || strpos($url, $base . '/') !== 0 || !preg_match('#^https?://#i', $url)) {
 
             return false;
         }

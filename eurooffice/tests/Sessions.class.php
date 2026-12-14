@@ -47,6 +47,10 @@ class eurooffice_tests_Sessions extends unit_Class
         $none = rtrim(strtr(base64_encode(json_encode(array('alg' => 'none'))), '+/', '-_'), '=');
         self::check(eurooffice_Jwt::decode("{$none}.{$body}.", 'secret-1') === null, 'alg none refused');
         self::check(eurooffice_Jwt::decode('abc', 'secret-1') === null, 'garbage refused');
+        foreach (array(array('exp' => time() - 1), array('nbf' => time() + 60), array('exp' => null)) as $invalid) {
+            $token = eurooffice_Jwt::encode($invalid + $data, 'secret-1');
+            self::check(eurooffice_Jwt::decode($token, 'secret-1') === null, 'invalid time refused');
+        }
     }
 
 
@@ -80,8 +84,9 @@ class eurooffice_tests_Sessions extends unit_Class
         $s = eurooffice_Sessions::forceSession($fRec);
         self::check($s->docKey == eurooffice_Sessions::forceSession($fRec)->docKey, 'same session for the same data');
 
-        // Влизане на потребител: само авторите
+        // Самото отваряне не е авторство
         self::check(eurooffice_Sessions::processCallback($s, array('status' => 1, 'users' => array('1'))), 'status 1 accepted');
+        self::check(empty($s->authors), 'no author on connect');
         self::check(fileman_Versions::count(array("#fileHnd = '[#1#]'", $fh)) == 0, 'no version on connect');
 
         // Два записа в сесията: една нова версия
@@ -111,6 +116,73 @@ class eurooffice_tests_Sessions extends unit_Class
         self::check($s3->docKey != $s2->docKey, 'stale session not reused');
         eurooffice_Sessions::processCallback($s2, array('status' => 4));
         eurooffice_Sessions::processCallback($s3, array('status' => 4));
+    }
+
+
+    /**
+     * Авторството се установява от подписаните промени, поотделно за всеки вход
+     */
+    public static function test_authors($mvc)
+    {
+        $fh = fileman::absorbStr('authors ' . str::getRand(), self::$bucket, 'eurooffice-authors.docx');
+        $session = eurooffice_Sessions::forceSession(fileman_Files::fetchByFh($fh));
+        try {
+            $key = $session->docKey ?? '';
+            $member = eurooffice_Access::current();
+            $actor = eurooffice_Access::actor($key, $member);
+            $uid = (int) core_Users::getCurrent();
+            $other = eurooffice_Access::actor($key, array('userId' => $uid, 'login' => 'another-login'));
+            self::check($actor !== $other && isset($session->members[$actor]), 'separate logins');
+            $session->members[$other] = $member;
+            $session->members[$other]['until'] = time() - 1;
+            $data = array('users' => array($actor));
+            $expected = array($uid => $uid);
+            self::check(eurooffice_Sessions::getAuthors($session, $data) === $expected, 'only confirmed writer');
+            self::check(!eurooffice_Sessions::getAuthors($session, array('users' => array('unknown'))), 'unknown writer refused');
+            self::check(!eurooffice_Sessions::getAuthors($session, array('users' => array($other))), 'expired writer refused');
+
+            $change = array('user' => array('id' => $other));
+            $data['history']['changes'] = array($change);
+            self::check(!eurooffice_Sessions::getAuthors($session, $data, $history), 'new change by expired login refused');
+            $session->members[$other] = array('saved' => $history[$other] ?? '');
+            self::check(eurooffice_Sessions::getAuthors($session, $data) === $expected, 'previously saved history allowed');
+            $data['history']['changes'][] = $change;
+            self::check(!eurooffice_Sessions::getAuthors($session, $data), 'subsequent change by expired login refused');
+        } finally {
+            eurooffice_Sessions::processCallback($session, array('status' => 4));
+        }
+    }
+
+
+    /**
+     * Изоставеният редактор не блокира нова редакция или запис на чернова
+     */
+    public static function test_expiry($mvc)
+    {
+        $fh = fileman::absorbStr('expiry ' . str::getRand(), self::$bucket, 'eurooffice-expiry.docx');
+        $file = fileman_Files::fetchByFh($fh);
+        $session = eurooffice_Sessions::forceSession($file);
+        try {
+            $rejected = clone $file;
+            $rejected->state = 'rejected';
+            self::check(!eurooffice_Sessions::canOpen($rejected), 'withdrawn file refused');
+            self::check(!empty($session->lastSeenOn) && fileman_Files::isBeingEdited($fh), 'active lease');
+            $oldKey = $session->docKey ?? '';
+            $oldId = (int) ($session->id ?? 0);
+            $actor = eurooffice_Access::actor($oldKey, eurooffice_Access::current());
+            $session->members[$actor]['until'] = time() - 1;
+            eurooffice_Sessions::save($session, 'members');
+            self::check(!fileman_Files::isBeingEdited($fh), 'released without waiting for cron');
+            $late = array('status' => 6, 'users' => array($actor), 'url' => 'https://example.invalid/late');
+            self::check(!eurooffice_Sessions::processCallback($session, $late), 'late save refused');
+            $session = eurooffice_Sessions::forceSession($file);
+            $old = eurooffice_Sessions::fetch($oldId, '*', false);
+            self::check(($session->docKey ?? '') !== $oldKey && ($old->state ?? '') === 'closed' && empty($old->members), 'fresh session');
+            self::check(!eurooffice_Sessions::processCallback($old, $late), 'closed session cannot save');
+            self::check(fileman_Versions::count(array("#fileHnd = '[#1#]'", $fh)) == 0, 'no late version');
+        } finally {
+            eurooffice_Sessions::processCallback($session, array('status' => 4));
+        }
     }
 
 
@@ -161,6 +233,7 @@ class eurooffice_tests_Sessions extends unit_Class
         $token = $edit['token'];
         unset($edit['token']);
         self::check(eurooffice_Jwt::decode($token, eurooffice_Setup::get('SECRET')) == $edit, 'config is signed');
+        self::check(($edit['exp'] ?? 0) > time() && $edit['exp'] <= time() + eurooffice_Access::TIMEOUT, 'short-lived configuration');
         self::check($edit['editorConfig']['mode'] == 'edit' && !empty($edit['editorConfig']['callbackUrl']), 'edit config');
         self::check($edit['documentType'] == 'word', 'document type');
 
@@ -183,7 +256,10 @@ class eurooffice_tests_Sessions extends unit_Class
             try {
                 $tpl = getTplFromFile('eurooffice/tpl/Editor.shtml');
                 $tpl->replace(eurooffice_Sessions::FRAME_ID, 'FRAME_ID');
+                $tpl->replace('/check', 'CHECK_URL');
+                $tpl->replace(eurooffice_Access::TIMEOUT, 'TIMEOUT');
                 $html = $tpl->getContent();
+                self::check(strpos($html, 'data-check="/check" data-timeout="' . eurooffice_Access::TIMEOUT . '"') !== false, "session check ({$lg})");
                 self::check(strpos($html, '<div id="' . eurooffice_Sessions::FRAME_ID . '"></div>') !== false, "editor frame ({$lg})");
                 self::check(strpos($html, '<div id="eurooffice-saveas"') !== false && strpos($html, '<button type="button" class="ok">') !== false, "save dialog ({$lg})");
             } finally {

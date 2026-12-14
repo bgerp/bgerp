@@ -7,7 +7,7 @@
  * @category  vendors
  * @package   eurooffice
  * @author    Milen Georgiev <milen@experta.bg>
- * @copyright 2006 - 2026 Experta OOD
+ * @copyright 2006 - 2026 Experta EOOD
  * @license   GPL 3
  * @since     v 0.1
  */
@@ -40,7 +40,11 @@ class eurooffice_Jwt
      */
     public static function decode($token, $secret)
     {
-        $parts = explode('.', (string) $token);
+        if (!is_string($token)) {
+
+            return null;
+        }
+        $parts = explode('.', $token);
         if ((string) $secret === '' || countR($parts) != 3) {
 
             return null;
@@ -61,7 +65,15 @@ class eurooffice_Jwt
 
         $payload = json_decode((string) self::unbase64($body), true);
 
-        return is_array($payload) ? $payload : null;
+        $now = time();
+        if (!is_array($payload)
+            || (array_key_exists('exp', $payload) && (!is_int($payload['exp']) || $payload['exp'] <= $now))
+            || (array_key_exists('nbf', $payload) && (!is_int($payload['nbf']) || $payload['nbf'] > $now))) {
+
+            return null;
+        }
+
+        return $payload;
     }
 
 

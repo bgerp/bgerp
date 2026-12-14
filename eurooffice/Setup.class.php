@@ -31,7 +31,7 @@ defIfNot('EUROOFFICE_EXTENSIONS', 'docx,xlsx,pptx,odt,ods,odp');
  * @category  vendors
  * @package   eurooffice
  * @author    Milen Georgiev <milen@experta.bg>
- * @copyright 2006 - 2026 Experta OOD
+ * @copyright 2006 - 2026 Experta EOOD
  * @license   GPL 3
  * @since     v 0.1
  */
@@ -48,6 +48,12 @@ class eurooffice_Setup extends core_ProtoSetup
     /** Мениджъри за инсталиране. */
     public $managers = array(
         'eurooffice_Sessions',
+    );
+
+
+    public $cronSettings = array(
+        array('systemId' => 'EuroofficeExpireSessions', 'description' => 'Проверка на отворените сесии на Euro-Office',
+            'controller' => 'eurooffice_Sessions', 'action' => 'ExpireSessions', 'period' => 1, 'timeLimit' => 40),
     );
 
 
@@ -73,6 +79,7 @@ class eurooffice_Setup extends core_ProtoSetup
     {
         $html = parent::install();
         $html .= core_Plugins::installPlugin('Редактиране с Euro-Office', 'eurooffice_Plugin', 'fileman_Files', 'private');
+        $html .= core_Plugins::installPlugin('Изход от Euro-Office', 'eurooffice_Access', 'core_Users', 'private');
         self::forceSecret();
 
         return $html;
@@ -261,6 +268,23 @@ class eurooffice_Setup extends core_ProtoSetup
 
 
     /**
+     * Прекратява редактирането само за изброените участници
+     */
+    public static function disconnect($key, $actors)
+    {
+        $url = rtrim((string) self::get('URL'), '/');
+        if (!$url || !$key || !$actors || !self::get('SECRET')) {
+
+            return false;
+        }
+        $body = array('c' => 'drop', 'key' => $key, 'users' => array_values($actors));
+        $answer = json_decode((string) self::request($url . '/command', $body, 5), true);
+
+        return ($answer['error'] ?? null) === 0;
+    }
+
+
+    /**
      * Заявка към сървъра; с данни - подписан POST
      *
      * @param string     $url
@@ -268,12 +292,12 @@ class eurooffice_Setup extends core_ProtoSetup
      *
      * @return string|null - отговорът или null при грешка
      */
-    protected static function request($url, $body = null)
+    protected static function request($url, $body = null, $timeout = 30)
     {
         $ch = curl_init($url);
         curl_setopt($ch, CURLOPT_RETURNTRANSFER, true);
         curl_setopt($ch, CURLOPT_CONNECTTIMEOUT, 5);
-        curl_setopt($ch, CURLOPT_TIMEOUT, 30);
+        curl_setopt($ch, CURLOPT_TIMEOUT, $timeout);
         if ($body !== null) {
             $body['token'] = eurooffice_Jwt::encode($body, self::forceSecret());
             curl_setopt($ch, CURLOPT_POST, true);

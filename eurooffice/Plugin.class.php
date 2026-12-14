@@ -19,9 +19,17 @@ class eurooffice_Plugin extends core_Plugin
     public static function on_AfterIsBeingEdited($mvc, &$res, $fh)
     {
         if (!$res) {
-            $res = (bool) eurooffice_Sessions::fetchField(array(
+            $query = eurooffice_Sessions::getQuery();
+            $query->where(array(
                 "#state = 'active' AND ((#fileHnd = '[#1#]' AND #conflictFh IS NULL) OR #conflictFh = '[#1#]')", $fh
-            ), 'id', false);
+            ));
+            $query->show('fileHnd,conflictFh,members');
+            while ($session = $query->fetch()) {
+                if (eurooffice_Sessions::hasLiveMember($session)) {
+                    $res = true;
+                    break;
+                }
+            }
         }
     }
 
