@@ -38,7 +38,7 @@ class proofview_Jobs extends core_Manager
         return self::supportsSource($file->dataId, fileman_Files::getExt($file->name));
     }
 
-    /** Explicit sharing always uses the raster viewer. Only the internal preview tab is selected by content. */
+    /** Keep Fileman's preview for inputs the raster viewer cannot handle. */
     public static function useForPreviewTab($file)
     {
         if (!self::supports($file) || !self::workerAvailable()) {
@@ -58,24 +58,30 @@ class proofview_Jobs extends core_Manager
             // Until the first conversion completes, a small Office metafile usually needs only fileman's preview.
             return !$paths && !in_array($ext, array('emz', 'wmz', 'emf', 'wmf'), true);
         }
-        if ($ext !== 'pdf') {
-            return true;
-        }
-        $cacheType = 'proofviewPdfKind2';
-        $kind = core_Cache::get($cacheType, $file->dataId);
+        return $ext !== 'pdf' || self::previewMode($ext, $file->dataId) !== 'fileman';
+    }
+
+    /** Use the source format even if a public link has a different display name. */
+    public static function previewMode($ext, $dataId)
+    {
+        if (in_array($ext, self::PRESENTATIONS, true)) return 'slides';
+        if ($ext !== 'pdf') return 'proof';
+
+        $cacheType = 'proofviewPdfKind3';
+        $kind = core_Cache::get($cacheType, $dataId);
         if ($kind === false) {
-            $path = fileman_Data::fetchField($file->dataId, 'path');
+            $path = fileman_Data::fetchField($dataId, 'path');
             try {
                 $code = $path && is_file($path) ? self::executeWorker(array('--pdf-kind', $path), 5) : -1;
             } catch (Throwable $e) {
                 $code = -1;
             }
-            // Only a positive identification of a text document selects fileman's own preview.
-            $kind = $code === 0 ? 'text' : 'proof';
-            core_Cache::set($cacheType, $file->dataId, $kind, in_array($code, array(0, 10), true) ? 43200 : 10);
+            $modes = array(0 => 'text', 10 => 'proof', 11 => 'fileman');
+            $kind = $modes[$code] ?? 'proof';
+            core_Cache::set($cacheType, $dataId, $kind, isset($modes[$code]) ? 43200 : 10);
         }
 
-        return $kind !== 'text';
+        return $kind;
     }
 
     private static function isSmallSvg($path, $ext)

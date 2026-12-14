@@ -37,7 +37,7 @@ async function openBrowser(t, args = [], lang = 'en') {
         const url = new URL(route.request().url());
         const name = url.pathname.slice(1);
         if (name === 'proof') {
-            const slots = {LANG: lang, NAME: fixture.filename || 'Proof', CSS: 'css/viewer.css', JS: 'js/viewer.js',
+            const slots = {LANG: lang, MODE: fixture.mode || 'proof', NAME: fixture.filename || 'Proof', CSS: 'css/viewer.css', JS: 'js/viewer.js',
                 PREPARE: url.searchParams.has('internal') ? 'prepare' : '',
                 OSD: 'js/openseadragon-6.1.1.min.js', MANIFEST: 'manifest', PREVIEW: 'preview',
                 TILE: 'tile', TILES: 'tiles', DETAIL: 'detail', BACKGROUND_KEY: url.searchParams.get('file')};
@@ -173,6 +173,62 @@ test('presentation fits the composite and routes mouse and keyboard input to sli
     await page.reload();
     await ready(page);
     assert(!await present.isVisible());
+});
+
+test('one slide can be presented without page navigation or a public filename extension', async t => {
+    const fixture = await openBrowser(t);
+    const {page} = fixture;
+    fixture.mode = 'slides';
+    await page.route('**/manifest', route => route.fulfill({json: {status: 'ready', tileSize: 512,
+        pages: [{id: 0, width: 1024, height: 576, cssWidth: 1024, maxLevel: 10, views: [{id: 0}]}]}}));
+    await page.goto('http://proof.test/proof');
+    await ready(page);
+    assert(!await page.locator('#page-nav').isVisible());
+    await page.locator('#present').click();
+    await page.keyboard.press('Enter');
+    assert(await page.locator('#curtain').isVisible());
+    await page.keyboard.press('Escape');
+    await page.locator('#present').waitFor();
+    await page.keyboard.press('Shift+F5');
+    await page.locator('#stop-presentation').waitFor();
+    await page.keyboard.press('Escape');
+    await page.locator('#present').waitFor();
+});
+
+test('a document opens at the top, scrolls vertically and keeps the selected fit across pages', async t => {
+    const fixture = await openBrowser(t);
+    const {page} = fixture;
+    fixture.mode = 'text';
+    await page.route('**/manifest', route => route.fulfill({json: {status: 'ready', tileSize: 512,
+        pages: [0, 1].map(id => ({id, width: 1024, height: 1536, cssWidth: 768, maxLevel: 11, views: [{id: 0}]}))}}));
+    const atTop = () => page.waitForFunction(() => {
+        const vp = OpenSeadragon.getViewer(document.getElementById('canvas')).viewport;
+        const bounds = vp.getBounds(true);
+        return Math.abs(bounds.y) < 0.001 && Math.abs(bounds.width - 1) < 0.001;
+    });
+    await page.goto('http://proof.test/proof');
+    await ready(page);
+    await atTop();
+    await page.locator('#canvas').hover();
+    await page.mouse.wheel(0, 160);
+    await page.waitForFunction(() => {
+        const vp = OpenSeadragon.getViewer(document.getElementById('canvas')).viewport;
+        return vp.getBounds(true).y > 0.05 && Math.abs(vp.getZoom(true) - 1) < 0.001;
+    });
+    await page.locator('#next-page').click();
+    await ready(page);
+    await atTop();
+    await page.locator('#present').click();
+    await page.keyboard.press('Escape');
+    await page.locator('#present').waitFor();
+    await atTop();
+    await page.locator('#fit').click();
+    await page.locator('#prev-page').click();
+    await ready(page);
+    assert(await page.evaluate(() => {
+        const vp = OpenSeadragon.getViewer(document.getElementById('canvas')).viewport;
+        return Math.abs(vp.getZoom(true) - vp.getHomeZoom()) < 0.001;
+    }));
 });
 
 test('one-finger swipes turn fitted pages and slides without stealing zoom or taps', async t => {

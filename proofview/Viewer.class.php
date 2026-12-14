@@ -171,6 +171,7 @@ class proofview_Viewer extends core_Manager
         $internal = !isset($scope['share']);
         $tpl->replace($internal ? ht::escapeAttr(toUrl(array($this, 'prepare') + $scope)) : '', 'PREPARE');
         $tpl->replace(hash_hmac('sha256', 'proofview-background|' . $file->id . '|' . $file->dataId, EF_SALT), 'BACKGROUND_KEY');
+        $tpl->replace(proofview_Jobs::previewMode($job->ext, $job->dataId), 'MODE');
         $tpl->replace(core_Type::escape($name), 'NAME');
         $tpl->replace(core_Lg::getCurrent() == 'bg' ? 'bg' : 'en', 'LANG');
         $tpl->replace(ht::escapeAttr(sbf('fileman/icons/16/' . $job->ext . '.png', '')), 'ICON');
