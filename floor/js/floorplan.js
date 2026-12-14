@@ -197,6 +197,10 @@ function refreshFloor() {
 	var floorId = $("#floor").attr('data-id');
 	$.post("/floor_Plans/RefreshFloor",  {'floorId': floorId}, function(result) {
 		$("#floor").replaceWith(result.html);
+		// След подмяната на плана браузърът губи :target на избраната стая.
+		if (window.location.hash) {
+			$(document.getElementById(window.location.hash.slice(1))).filter('.floor-object').addClass('floor-highlight');
+		}
 	});
 	setTimeout(refreshFloor, 3000);
 }
