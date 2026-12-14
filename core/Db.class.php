@@ -329,6 +329,8 @@ class core_Db
                     }
                     try {
                         $link->query($sql);
+                    } catch (core_exception_Redirect $e) {
+                        throw $e;
                     } catch (Throwable $e) {
                         // Прекъсната връзка ще получи настройката при новото свързване
                     }
