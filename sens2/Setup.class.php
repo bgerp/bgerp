@@ -23,7 +23,7 @@ defIfNot('SENS2_TIME_TO_KEEP_LOGS', '864000');
  * @package   sens
  *
  * @author    Milen Georgiev <milen@download.bg>
- * @copyright 2006 - 2014 Experta OOD
+ * @copyright 2006 - 2026 Experta EOOD
  * @license   GPL 3
  *
  * @since     v 0.1
@@ -80,6 +80,7 @@ class sens2_Setup extends core_ProtoSetup
     public $managers = array(
         'sens2_Indicators',
         'sens2_DataLogs',
+        'sens2_DriverDescriptions',
         'sens2_Controllers',
         'sens2_Scripts',
         'sens2_script_Actions',
