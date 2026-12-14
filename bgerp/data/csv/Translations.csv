@@ -16743,3 +16743,5 @@ en,"Нов междускладов трансфер от избрания ск�
 en,"Нов междускладов трансфер от склада на точката към избрания склад","New inter-warehouse transfer from the point's warehouse to the selected warehouse"
 en,"Невалидна посока на трансфера","Invalid transfer direction"
 en,"Не може да се създаде МСТ с този склад","Cannot create an inter-warehouse transfer with this warehouse"
+en,"От плащането не е отнесена сума към фактурата","No amount of the payment is allocated to the invoice"
+en,"От плащането не е отнесена сума към проформата","No amount of the payment is allocated to the proforma invoice"
