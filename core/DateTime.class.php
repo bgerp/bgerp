@@ -46,6 +46,22 @@ class core_DateTime
      * Колко секунди има средно в един месец
      */
     const SECONDS_IN_MONTH = 2629746;
+
+
+    /**
+     * Формат за датите според екрана и текущия език.
+     */
+    public static function getDefaultDateFormat($narrow = null)
+    {
+        $narrow = $narrow ?? Mode::is('screenMode', 'narrow');
+        $key = $narrow ? 'EF_DATE_NARROW_FORMAT' : 'EF_DATE_FORMAT';
+        $conf = core_Packs::getConfig('core');
+        $enFormat = core_Lg::getCurrent() === 'en' ? ($conf->{$key . '_EN'} ?? '') : '';
+
+        $format = $enFormat ?: ($conf->{$key} ?? constant($key));
+
+        return $format === 'j M Y' ? 'j-M Y' : $format;
+    }
     
     
     /**
@@ -398,21 +414,20 @@ class core_DateTime
         
         $weekDaysLongEn = array('Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday');
         $weekDaysShortEn = array('Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun');
-        $montsLongEn = array('January', 'February', 'March', 'April', 'May', 'June',
-            'July', 'August', 'September', 'October', 'November', 'December');
-        $montsShortEn = array('Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec');
         
         $weekDaysLongBg = array('Понеделник', 'Вторник', 'Сряда', 'Четвъртък', 'Петък', 'Събота', 'Неделя');
         $weekDaysShortBg = array('Пон', 'Вто', 'Сря', 'Чет', 'Пет', 'Съб', 'Нед');
-        $montsLongBg = array('Януари', 'Февруари', 'Март', 'Април', 'Май', 'Юни',
-            'Юли', 'Август', 'Септември', 'Октомври', 'Ноември', 'Декември');
-        $montsShortBg = array('Яну', 'Фев', 'Мар', 'Апр', 'Май', 'Юни', 'Юли', 'Авг', 'Сеп', 'Окт', 'Ное', 'Дек');
         
         if ($lg == 'bg') {
             $verbDate = str_ireplace($weekDaysLongEn, $weekDaysLongBg, $verbDate);
             $verbDate = str_ireplace($weekDaysShortEn, $weekDaysShortBg, $verbDate);
-            $verbDate = str_ireplace($montsLongEn, $montsLongBg, $verbDate);
-            $verbDate = str_ireplace($montsShortEn, $montsShortBg, $verbDate);
+            $verbDate = str_ireplace(self::$monthsEn, self::$months, $verbDate);
+            $verbDate = str_ireplace(self::$monthsShortEn, self::$monthsShort, $verbDate);
+
+            if (preg_match('/^j[ -]([FM]) Y\b/', $mask, $match)) {
+                $month = self::getMonth(date('n', $time), $match[1], $lg);
+                $verbDate = str_replace($month, mb_strtolower($month), $verbDate);
+            }
         }
         
         if ($addColor && $callRecursive) {

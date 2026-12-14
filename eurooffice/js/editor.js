@@ -1,0 +1,129 @@
+/**
+ * Зарежда Euro-Office в страницата; „Запазване като“ създава нов файл в bgERP
+ */
+function euroofficeInit() {
+    var holder = document.getElementById('eurooffice-holder');
+    if (typeof DocsAPI === 'undefined') {
+        holder.innerHTML = '<div id="eurooffice-error"></div>';
+        holder.firstChild.textContent = holder.getAttribute('data-error');
+        return;
+    }
+
+    var cfg = JSON.parse(holder.getAttribute('data-config'));
+    var saveAsUrl = holder.getAttribute('data-save-as');
+    cfg.events = {};
+    if (saveAsUrl) {
+        cfg.events.onRequestSaveAs = euroofficeSaveAs(saveAsUrl, cfg.document.key);
+    }
+    euroofficeWatch(holder, cfg);
+    window.docEditor = new DocsAPI.DocEditor(holder.getAttribute('data-frame'), cfg);
+}
+
+
+/**
+ * Отделна проверка на входа в bgERP за редакция и преглед. Кратко прекъсване не затваря документа.
+ */
+function euroofficeWatch(holder, cfg) {
+    var last = Date.now(), busy = false, ended = false;
+    var timeout = Number(holder.dataset.timeout) * 1000;
+    var timer = setInterval(check, 25000);
+
+    function end() {
+        ended = true;
+        clearInterval(timer);
+        document.getElementById('eurooffice-saveas').style.display = 'none';
+        if (window.docEditor) window.docEditor.destroyEditor();
+        holder.innerHTML = '<div id="eurooffice-error"></div>';
+        holder.firstChild.textContent = holder.dataset.ended;
+        holder.removeAttribute('data-config');
+    }
+
+    function check() {
+        if (ended) return;
+        if (Date.now() - last >= timeout) return end();
+        if (busy) return;
+        busy = true;
+        var body = new URLSearchParams();
+        body.set('key', cfg.document.key);
+        body.set('actor', cfg.editorConfig.user.id);
+        var controller = new AbortController();
+        var deadline = setTimeout(function () { controller.abort(); }, 12000);
+        fetch(holder.dataset.check, {method: 'POST', credentials: 'same-origin', body: body, signal: controller.signal})
+            .then(function (response) {
+                if (response.redirected || response.status === 401 || response.status === 403) return {ok: false};
+                if (!response.ok) return {};
+                return response.json();
+            })
+            .then(function (result) {
+                if (result.ok === false) return end();
+                if (result.ok === true) last = Date.now();
+            })
+            .catch(function () { /* Повторен опит при следващата проверка. */ })
+            .finally(function () {
+                clearTimeout(deadline);
+                busy = false;
+            });
+    }
+
+    document.addEventListener('visibilitychange', function () { if (!document.hidden) check(); });
+    window.addEventListener('pageshow', function (event) { if (event.persisted) check(); });
+}
+
+
+/**
+ * Обработвачът на „Запазване на копието като“: пита за име и изпраща адреса на копието към bgERP
+ */
+function euroofficeSaveAs(saveAsUrl, key) {
+    var dlg = document.getElementById('eurooffice-saveas');
+    var input = dlg.querySelector('input');
+    var ext = dlg.querySelector('.ext');
+    var msg = dlg.querySelector('.msg');
+    var ok = dlg.querySelector('.ok');
+    var req = null;
+
+    dlg.querySelector('.cancel').onclick = function () {
+        dlg.style.display = 'none';
+    };
+
+    ok.onclick = function () {
+        ok.disabled = true;
+        var body = new URLSearchParams();
+        body.append('key', key);
+        body.append('url', req.url);
+        body.append('name', input.value);
+        body.append('ext', req.fileType);
+        msg.textContent = dlg.getAttribute('data-saving');
+
+        fetch(saveAsUrl, {method: 'POST', credentials: 'same-origin', body: body})
+            .then(function (response) {
+                return response.json();
+            })
+            .then(function (res) {
+                if (!res.url) {
+                    ok.disabled = false;
+                    msg.textContent = res.error || 'Error';
+                    return;
+                }
+                var link = document.createElement('a');
+                link.href = res.url;
+                link.target = '_blank';
+                link.textContent = dlg.getAttribute('data-open');
+                msg.textContent = dlg.getAttribute('data-saved') + ' ' + res.name + ' · ';
+                msg.appendChild(link);
+            })
+            .catch(function (e) {
+                ok.disabled = false;
+                msg.textContent = String(e);
+            });
+    };
+
+    return function (event) {
+        req = event.data;
+        input.value = (req.title || '').replace(/\.[^.]+$/, '');
+        ext.textContent = '.' + req.fileType + ' ';
+        msg.textContent = '';
+        ok.disabled = false;
+        dlg.style.display = 'flex';
+        input.select();
+    };
+}

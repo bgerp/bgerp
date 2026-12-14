@@ -118,21 +118,34 @@ abstract class deals_PaymentDocument extends core_Master
     protected static function on_AfterRecToVerbal($mvc, &$row, $rec, $fields = array())
     {
         if(isset($fields['-list'])){
-            // За LLM - видът пред номера, за да се различава проформата от фактурата и известията
-            if (Mode::is('renderForLlm')) {
-                $invoicesArr = array();
-                foreach (deals_InvoicesToDocuments::getInvoiceArr($rec->containerId) as $iRec) {
-                    $Document = doc_Containers::getDocument($iRec->containerId);
-                    $dRec = $Document->fetch();
-                    $type = $dRec->type ?? 'invoice';
-                    if ($type == 'dc_note') {
-                        $type = (($dRec->dealValue ?? 0) <= 0) ? 'credit_note' : 'debit_note';
-                    }
-                    $kind = $Document->isInstanceOf('sales_Proformas') ? 'Proforma' : (($type == 'credit_note') ? 'Credit note' : (($type == 'debit_note') ? 'Debit note' : 'Invoice'));
-                    $invoicesArr[] = $kind . ' ' . $Document->getInstance()->getVerbal($dRec, 'number');
+            // Видът пред номера, за да се различава проформата от фактурата и известията
+            $isLlm = Mode::is('renderForLlm');
+            $iRecs = deals_InvoicesToDocuments::getInvoiceArr($rec->containerId);
+            $iVerbals = $isLlm ? array() : deals_InvoicesToDocuments::getInvoiceArr($rec->containerId, array(), true);
+            $invoicesArr = array();
+            foreach ($iRecs as $iId => $iRec) {
+                $Document = doc_Containers::getDocument($iRec->containerId);
+                $dRec = $Document->fetch();
+                $type = $dRec->type ?? 'invoice';
+                if ($type == 'dc_note') {
+                    $type = (($dRec->dealValue ?? 0) <= 0) ? 'credit_note' : 'debit_note';
                 }
-            } else {
-                $invoicesArr = deals_InvoicesToDocuments::getInvoiceArr($rec->containerId, array(), true);
+                $kind = $Document->isInstanceOf('sales_Proformas') ? 'proforma' : $type;
+                // Насочване с 0 (плащане, създадено от вече платена фактура) - иначе изглежда отнесено
+                $notAllocated = empty($iRec->amount);
+                if ($isLlm) {
+                    $llmKinds = array('proforma' => 'Proforma', 'credit_note' => 'Credit note', 'debit_note' => 'Debit note');
+                    $invoicesArr[] = ($llmKinds[$kind] ?? 'Invoice') . ' ' . $Document->getInstance()->getVerbal($dRec, 'number')
+                        . ($notAllocated ? ' ' . doc_plg_LlmExportable::systemNote('0 allocated') : '');
+                    continue;
+                }
+                $kinds = array('proforma' => 'Проформа', 'credit_note' => 'КИ', 'debit_note' => 'ДИ');
+                $verbal = (isset($kinds[$kind]) ? tr($kinds[$kind]) . ' ' : '') . ($iVerbals[$iId] ?? '');
+                if ($notAllocated) {
+                    $hint = ($kind == 'proforma') ? 'От плащането не е отнесена сума към проформата' : 'От плащането не е отнесена сума към фактурата';
+                    $verbal = ht::createHint($verbal, $hint, 'warning', false)->getContent();
+                }
+                $invoicesArr[] = $verbal;
             }
             if(countR($invoicesArr)){
                 $row->invoices = implode(',', $invoicesArr);

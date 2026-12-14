@@ -1583,7 +1583,7 @@ class core_Html
                         $attr['title'] = $scopeArr[$name];
                     }
                     
-                    if ($name === 'dbPass') {
+                    if (core_Debug::isDbPasswordField($name)) {
                         $html .= "\n    <li>" . self::createElement('span', $attr, "{$name} : ******")  . '</li>';
                     } else {
                         if (is_scalar($value) || $value === null || (is_array($value) && countR($value) == 0)) {

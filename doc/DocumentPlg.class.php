@@ -1731,6 +1731,11 @@ class doc_DocumentPlg extends core_Plugin
             $fileNavArr[$fh]['current'] = $cUrlStr;
             core_Cache::set('doc_Files', 'fileNavArr|' . core_Users::getCurrent(), $fileNavArr, 100);
 
+            // Документът вижда файла към своя момент
+            if (!empty($dRec)) {
+                $fh = fileman_Versions::getHnd($fh, doc_Files::getFilesTime($dRec));
+            }
+            
             $rUrl = array('fileman_Files', 'single', $fh);
 
             if ($currentTab = Request::get('currentTab')) {
@@ -2700,6 +2705,12 @@ class doc_DocumentPlg extends core_Plugin
         
         Mode::push('inlineDocument', true);
 
+        $forLlm = Mode::is('renderForLlm');
+        if ($forLlm) {
+            $fileDoc = $options->rec ?? $mvc->fetchRec($id);
+            Mode::push('fileVersionTime', doc_Files::getFilesTime($fileDoc));
+        }
+
         $sudoUser = null;
         if (!Mode::is('text', 'html')) {
 
@@ -2748,6 +2759,9 @@ class doc_DocumentPlg extends core_Plugin
         // Възстановяване на текущия потребител
         core_Users::exitSudo($sudoUser);
         
+        if ($forLlm) {
+            Mode::pop('fileVersionTime');
+        }
         Mode::pop('inlineDocument');
         
         // Връщаме старата стойност на 'text'

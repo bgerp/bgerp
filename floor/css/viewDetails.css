@@ -1,0 +1,81 @@
+.singleView .floor_ViewDetails .listTable td:has(.floor-signals) {
+    max-width: min(41em, 65vw);
+}
+
+.floor_ViewDetails .floor-signals {
+    font-size: .9em;
+    white-space: normal;
+}
+
+.floor-signals summary {
+    display: list-item;
+    list-style-position: inside;
+    cursor: pointer;
+    color: #475569;
+    line-height: 1.7;
+}
+
+.floor-signals summary span {
+    display: inline-block;
+    margin-right: 1em;
+}
+
+.floor-signals summary img {
+    vertical-align: text-bottom;
+}
+
+.floor-count {
+    display: block;
+    text-align: center;
+    white-space: nowrap;
+}
+
+.floor_ViewDetails .floor-error { color: #a61f29; }
+.floor_ViewDetails .floor-warning { color: #884600; }
+.floor_ViewDetails .floor-info { color: #234f90; }
+.floor_ViewDetails .floor-notice, .floor-no-data { color: #505b68; }
+.floor_ViewDetails .floor-ok { color: #116537; }
+.floor-signals .floor-info img { filter: brightness(.55); }
+
+.floor_ViewDetails tr:has(.floor-signals[open]) > td {
+    background: #f3f6fb;
+    vertical-align: top;
+}
+
+.floor-signal {
+    display: grid;
+    grid-template-columns: minmax(6em, 22%) 1fr;
+    padding: .35em 0;
+    border-top: 1px solid #d5dce6;
+    overflow-wrap: anywhere;
+}
+
+.floor_ViewDetails .floor-signal a.floor-room {
+    display: inline-block;
+    color: inherit !important;
+    font-weight: bold;
+    text-decoration: underline;
+    text-underline-offset: 2px;
+    padding: 0 .4em;
+}
+
+.floor-overview-total {
+    font-size: .85em;
+    color: #475569;
+    margin: .4em 0 .8em;
+}
+
+@media (max-width: 650px) {
+    .floor_ViewDetails:has(.floor-plan) { max-width: calc(100vw - 34px); }
+    .floor_ViewDetails .listTable:has(.floor-plan),
+    .floor_ViewDetails .listTable:has(.floor-plan) > :is(thead, tbody) { display: block; }
+    .floor_ViewDetails .listTable:has(.floor-plan) tr {
+        display: grid;
+        grid-template-columns: 2em minmax(0, 1fr) 5em;
+    }
+    .floor_ViewDetails .listTable:has(.floor-plan) th:last-child { display: none; }
+    .floor_ViewDetails .listTable:has(.floor-plan) td:last-child { grid-column: 1 / -1; }
+    .singleView .floor_ViewDetails .listTable td:has(.floor-signals) { max-width: none; }
+    .floor_ViewDetails .floor-signals summary span { max-width: 100%; overflow-wrap: anywhere; margin-right: .4em; }
+    .floor_ViewDetails .floor-signal a.floor-room { padding: .5em .4em; }
+}

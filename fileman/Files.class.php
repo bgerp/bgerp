@@ -98,6 +98,12 @@ class fileman_Files extends core_Master
      */
     public $backupDiffFields = 'modifiedOn,extractedOn';
     
+    
+    /**
+     * Манипулатор на стара версия от адреса - изгледът показва нея
+     */
+    protected $versionHndInUrl;
+    
 
     /**
      * Описание на модела (таблицата)
@@ -165,12 +171,25 @@ class fileman_Files extends core_Master
      * Връща записа за посочения файл или негово поле, ако е указано.
      * Ако посоченото поле съществува в записа за данните за файла,
      * връщаната стойност е от записа за данните на посочения файл
+     *
+     * @param string      $fh    - манипулатор на файла или на негова стара версия
+     * @param string|null $field - поле
+     * @param string|null $time  - момент: данните на версията към него; без него - текущите
      */
-    public static function fetchByFh($fh, $field = null)
+    public static function fetchByFh($fh, $field = null, $time = null)
     {
         $Files = cls::get('fileman_Files');
         
-        $rec = $Files->fetch(array("#fileHnd = '[#1#]'", $fh));
+        if (isset($time)) {
+            $fh = fileman_Versions::getHnd($fh, $time);
+        }
+        
+        $verArr = fileman_Versions::parseHnd($fh);
+        if ($verArr) {
+            $rec = fileman_Versions::getFileRec($verArr[0], $verArr[1]);
+        } else {
+            $rec = $Files->fetch(array("#fileHnd = '[#1#]'", $fh));
+        }
 
         if ($field === null || !$rec) {
 
@@ -198,10 +217,11 @@ class fileman_Files extends core_Master
      * @param string      $bucket - Името на кофата
      * @param string|NULL $name   - Името на файла
      * @param string      $type   - Типа
+     * @param bool        $forceNew - отделен файл дори при същото име и съдържание
      *
      * @return string $fh - Манипулатора на файла
      */
-    public static function absorb($path, $bucket, $name = null, $type = 'file')
+    public static function absorb($path, $bucket, $name = null, $type = 'file', $forceNew = false)
     {
         if ($type == 'file') {
             // Очакваме да има валиден файл
@@ -229,7 +249,7 @@ class fileman_Files extends core_Master
         $me->invoke('prepareFileName', array(&$name, $dataId));
         
         // Проверяваме дали същия файл вече съществува
-        if ($data->new || !($fh = static::checkFileNameExist($dataId, $bucketId, $name))) {
+        if ($forceNew || !empty($data->new) || !($fh = static::checkFileNameExist($dataId, $bucketId, $name))) {
             
             // Създаваме запис за файла
             $fh = static::createFile($name, $bucketId, $dataId);
@@ -254,12 +274,40 @@ class fileman_Files extends core_Master
      * @param string $data   - Данните от които ще се създаде файла
      * @param string $bucket - Името на кофата
      * @param string $name   - Името на файла
+     * @param bool $forceNew - отделен файл дори при същото име и съдържание
      *
      * @return string $fh - Манипулатора на файла
      */
-    public static function absorbStr($data, $bucket, $name)
+    public static function absorbStr($data, $bucket, $name, $forceNew = false)
     {
-        return self::absorb($data, $bucket, $name, 'string');
+        return self::absorb($data, $bucket, $name, 'string', $forceNew);
+    }
+
+
+    /**
+     * Отворен редактор с възможни незаписани промени. Проверява се от плъгините на редакторите.
+     */
+    public static function isBeingEdited_($fh)
+    {
+        return false;
+    }
+
+
+    /**
+     * Запис на чернова върху прочетените данни. Връща точния dataId за следващия запис.
+     */
+    public static function saveDraftVersion($fh, $content, $baseDataId, &$conflict)
+    {
+        expect($baseDataId && !fileman_Versions::parseHnd($fh));
+        // Спестяваме запис на данни при отворен редактор. Под ключа проверяваме отново.
+        if (self::isBeingEdited($fh)) {
+            $conflict = 'editing';
+
+            return null;
+        }
+        $dataId = fileman_Data::absorb($content, 'string')->id ?? null;
+
+        return fileman_Versions::saveData($fh, $dataId, null, null, $baseDataId, $conflict) ? $dataId : null;
     }
     
     
@@ -270,7 +318,7 @@ class fileman_Files extends core_Master
      * @param string $path - Пътя до новата версия на файла
      * @param string $type - Типа
      *
-     * @return fileman_Versions $versionId - id от запис
+     * @return int|null $versionId - id на версията; виж fileman_Versions::saveData()
      */
     public static function addVersion($fh, $path, $type = 'file')
     {
@@ -287,8 +335,8 @@ class fileman_Files extends core_Master
         $data = fileman_Data::absorb($path, $type);
         $newDataId = $data->id;
         
-        // Създаваме версия на файла
-        $versionId = fileman_Versions::createNew($fh, $newDataId);
+        // Нова версия или промяна на текущата
+        $versionId = fileman_Versions::saveData($fh, $newDataId);
         
         return $versionId;
     }
@@ -300,7 +348,7 @@ class fileman_Files extends core_Master
      * @param string $fh   - Манипулатор на файла, за който ще се създаде нова версия
      * @param string $data - Данните от които ще се създаде весия на файла
      *
-     * @return fileman_Versions $versionId - id от запис
+     * @return int|null $versionId - id на версията
      */
     public static function addVersionStr($fh, $data)
     {
@@ -314,11 +362,14 @@ class fileman_Files extends core_Master
      * @param string      $fh       - Манипулатор на файла, за който ще се създаде нова версия
      * @param string|NULL $path     - Пътя, където да се абсорбира файла
      * @param string|NULL $fileName - Името на файла
+     * @param string|NULL $time     - Момент: версията на файла към него; без него - текущата
      *
      * @return string $copyPath - Пътя до файла
      */
-    public static function extract($fh, $path = null, $fileName = null)
+    public static function extract($fh, $path = null, $fileName = null, $time = null)
     {
+        $fh = fileman_Versions::getHnd($fh, $time);
+        
         // Вземаме записите за файла
         expect($rec = fileman_Files::fetchByFh($fh), 'Няма такъв запис');
         
@@ -377,12 +428,15 @@ class fileman_Files extends core_Master
     /**
      * Екстрактване на файл в string. Връща стринга.
      *
-     * @param string $fh - Манипулатор на файла, за който ще се създаде нова версия
+     * @param string      $fh   - Манипулатор на файла, за който ще се създаде нова версия
+     * @param string|NULL $time - Момент: версията на файла към него; без него - текущата
      *
      * @return string $content - Данните на файла
      */
-    public static function extractStr($fh)
+    public static function extractStr($fh, $time = null)
     {
+        $fh = fileman_Versions::getHnd($fh, $time);
+        
         // Ако има манипулатор
         if ($fh) {
             
@@ -1232,13 +1286,16 @@ class fileman_Files extends core_Master
     
     /**
      * Връща данните на един файл като стринг
+     *
+     * @param string      $hnd  - Манипулатор на файла
+     * @param string|NULL $time - Момент: версията на файла към него; без него - текущата
      */
-    public static function getContent($hnd)
+    public static function getContent($hnd, $time = null)
     {
         log_System::add(get_called_class(), "fileman_Files::getContent('{$hnd}')");
         
         //expect($path = fileman_Download::getDownloadUrl($hnd));
-        expect($path = fileman_Files::fetchByFh($hnd, 'path'));
+        expect($path = fileman_Files::fetchByFh($hnd, 'path', $time));
         
         return is_readable($path) ? file_get_contents($path) : false;
     }
@@ -1580,7 +1637,10 @@ class fileman_Files extends core_Master
                 
 //                $attr['rel'] = 'nofollow';
                 
+                $versionLabel = '';
                 if (!Mode::is('printing') && !Mode::is('text', 'xhtml') && !Mode::is('pdf')) {
+                    $versionLabel = fileman_Versions::getDocLabel($fRec);
+                    
                     if (static::haveRightFor('single', $fRec)) {
                         $attr['class'] .= ' ajaxContext';
                         $attr['name'] = 'context-holder';
@@ -1588,7 +1648,9 @@ class fileman_Files extends core_Master
                         $replaceId = $attr['id'];
                         unset($attr['name'], $attr['id']);
                         
-                        $dataUrl = toUrl(array('fileman_Files', 'getContextMenu', 'fh' => $fh, 'replaceId' => $replaceId), 'local');
+                        // Разрешаваме версията при отваряне на менюто, дори страницата да е останала отворена.
+                        $cid = is_array($url) && strtolower($url[1] ?? '') === 'viewfile' ? ($url[2] ?? null) : Mode::get('saveObjectsToCid');
+                        $dataUrl = toUrl(array('fileman_Files', 'getContextMenu', 'fh' => $fh, 'replaceId' => $replaceId, 'fileCid' => $cid), 'local');
                         $attr['data-id'] = $replaceId;
                         $attr['data-url'] = $dataUrl;
                     }
@@ -1596,7 +1658,7 @@ class fileman_Files extends core_Master
 
                 $link = ht::createLink($nameFix, $url, null, $attr);
                 $link->prepend("<span class='fileHolder'>");
-                $link->append('</span>');
+                $link->append($versionLabel . '</span>');
             }
         } else {
             
@@ -1820,10 +1882,15 @@ class fileman_Files extends core_Master
      */
     public function unprotectId($id)
     {
+        $isVersionHnd = (bool) fileman_Versions::parseHnd($id);
+        if ($isVersionHnd) {
+            $this->versionHndInUrl = $id;
+        }
+        
         // Това е хак, за някои случаи когато има манипулатори, които са защитени допълнителни (в стари системи)
         // Ако манипулатора на файла е по дълъг манипулатора по подразбиране
         $idLen = mb_strlen($id);
-        if ($idLen > fileman_Setup::get('HANDLER_LEN') && (($idLen - EF_ID_CHECKSUM_LEN) == fileman_Setup::get('HANDLER_LEN'))) {
+        if (!$isVersionHnd && $idLen > fileman_Setup::get('HANDLER_LEN') && (($idLen - EF_ID_CHECKSUM_LEN) == fileman_Setup::get('HANDLER_LEN'))) {
             
             // Променлива, в която държим старото състояние
             $old = $this->protectId;
@@ -2016,7 +2083,8 @@ class fileman_Files extends core_Master
     {
         $this->requireRightFor('single');
         expect($id = Request::get('id', 'int'));
-        expect($fRec = static::fetch($id));
+        $fRec = $this->versionHndInUrl ? static::fetchByFh($this->versionHndInUrl) : static::fetch($id);
+        expect($fRec && ($fRec->id ?? null) == $id);
         $this->requireRightFor('single', $fRec);
         
         $ext = fileman_Files::getExt($fRec->name);
@@ -2043,6 +2111,11 @@ class fileman_Files extends core_Master
     {
         $this->requireRightFor('single');
         expect($fh = Request::get('fh', 'varchar'));
+        if ($cid = Request::get('fileCid', 'int')) {
+            $doc = doc_Containers::getDocument($cid);
+            expect($doc && $doc->haveRightFor('single'));
+            $fh = fileman_Versions::getHnd($fh, doc_Files::getFilesTime($doc->fetch()));
+        }
         expect($fRec = static::fetchByFh($fh));
         expect($replaceId = Request::get('replaceId', 'varchar'));
         $this->requireRightFor('single', $fRec);
@@ -2102,10 +2175,13 @@ class fileman_Files extends core_Master
         $download = ht::createLink(tr('Сваляне') . ' ' . $fileLen, $downloadUrl, null, array('ef_icon' => 'img/16/down16.png', 'title' => 'Сваляне на файла', 'class' => 'button'));
         $tpl->append($download);
         
-        if (core_Users::haveRole('user')) {
+        if (empty($fRec->_version) && core_Users::haveRole('user')) {
             $copy = ht::createLink(tr('Копиране'), 'javascript:void(0);', null, array('ef_icon' => 'img/16/copy16.png', 'title' => 'Копиране на файла', 'class' => 'button', 'onclick' => "copyFileToLast('{$fh}')"));
             $tpl->append($copy);
         }
+        
+        // Плъгините добавят свои действия (напр. редактиране в браузъра)
+        $this->invoke('AfterPrepareContextMenu', array($tpl, $fRec));
         
         // Ако сме в AJAX режим
         if (Request::get('ajax_mode')) {
@@ -2178,8 +2254,14 @@ class fileman_Files extends core_Master
     /**
      * Преди да запишем, генерираме случаен манипулатор
      */
-    public static function on_BeforeSave(&$mvc, &$id, &$rec)
+    public static function on_BeforeSave(&$mvc, &$id, &$rec, &$fields = null)
     {
+        // Записът със стара версия не може да замени файла
+        if (!empty($rec->_version)) {
+            $fieldsArr = arr::make($fields, true);
+            expect($fieldsArr && !array_intersect_key($fieldsArr, array('fileHnd' => true, 'dataId' => true, 'fileLen' => true, 'modifiedOn' => true)), 'Стара версия не се записва като файл');
+        }
+        
         // Ако липсва, създаваме нов уникален номер-държател
         if (!($rec->fileHnd ?? null)) {
             $i = 0;
@@ -2295,8 +2377,13 @@ class fileman_Files extends core_Master
         }
         $row->fileName .= $mvc->getVerbal($rec, 'name') . '</span>';
 
+        // Стара версия - номерът ѝ и линк към текущата
+        if (!empty($rec->_version)) {
+            $row->fileName .= ' (' . tr('версия') . " {$rec->_version}, " . ht::createLink(tr('текуща'), array($mvc, 'single', $rec->_fileHnd)) . ')';
+        }
+        
         // Показваме и източника на файла
-        $navInfo = $fileNavArr[$rec->fileHnd] ?? array();
+        $navInfo = $fileNavArr[$rec->_fileHnd ?? $rec->fileHnd] ?? array();
         if ($navInfo['src'] ?? null) {
             if ($navInfo['srcDirName'] ?? null) {
                 $row->fileName .= ' « ' . type_Varchar::escape($navInfo['srcDirName']);
@@ -2326,6 +2413,20 @@ class fileman_Files extends core_Master
     }
     
     
+    /**
+     * Манипулатор на стара версия в адреса - изгледът показва нейните данни
+     */
+    public function on_BeforePrepareSingle($mvc, &$tpl, $data)
+    {
+        if (!empty($data->rec->id) && $mvc->versionHndInUrl) {
+            $vRec = static::fetchByFh($mvc->versionHndInUrl);
+            if ($vRec && $vRec->id == $data->rec->id) {
+                $data->rec = $vRec;
+            }
+        }
+    }
+    
+    
     public function on_AfterPrepareSingle($mvc, &$tpl, $data)
     {
         // Манипулатора на файла
@@ -2333,6 +2434,7 @@ class fileman_Files extends core_Master
         
         // Подготвяме данните
         fileman_Indexes::prepare($data, $fh);
+        fileman_Versions::prepareFileTab($data);
         
         // Задаваме екшъна
         if (empty($data->action)) {

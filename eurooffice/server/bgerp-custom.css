@@ -1,0 +1,23 @@
+/* bgERP: скрити бутони в текстовия редактор на Euro-Office.
+   Слага се в web-apps/apps/documenteditor/main/ и се връзва с <link> в края на <head> на index.html там. */
+/* Начало */
+#slot-btn-changecase,
+#slot-btn-superscript,
+#slot-btn-subscript,
+#slot-btn-incfont,
+#slot-btn-decfont,
+#slot-btn-hidenchars,
+#slot-btn-paracolor,
+#slot-btn-copystyle,
+#slot-btn-select-all,
+#slot-btn-mailrecepients,
+#slot-field-styles,
+/* Вмъкни */
+#slot-btn-inssmartart,
+#slot-btn-insequation,
+#slot-btn-instextart,
+#slot-btn-dropcap,
+#slot-btn-controls,
+#slot-btn-text-from-file {
+    display: none !important;
+}

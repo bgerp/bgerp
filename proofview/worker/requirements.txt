@@ -1,0 +1,8 @@
+PyMuPDF>=1.26.1,<2
+fonttools>=4.40,<5
+pikepdf>=9,<12
+Pillow>=11,<13
+lxml>=5,<7
+psdtags>=2024.5.24
+imagecodecs>=2024.6.1
+pillow-heif>=0.18

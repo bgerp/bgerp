@@ -53,8 +53,9 @@ class fileman_webdrv_Generic extends core_Manager
     public static function getArrows($fRec){
         $fileNavArr = core_Cache::get('doc_Files', 'fileNavArr|' . core_Users::getCurrent());
 
-        $prevUrl = $fileNavArr[$fRec->fileHnd]['prev'] ?? null;
-        $nextUrl = $fileNavArr[$fRec->fileHnd]['next'] ?? null;
+        $navHnd = $fRec->_fileHnd ?? $fRec->fileHnd;
+        $prevUrl = $fileNavArr[$navHnd]['prev'] ?? null;
+        $nextUrl = $fileNavArr[$navHnd]['next'] ?? null;
 
         $resArr = array('prevLink' => '', 'nextLink' => '');
 

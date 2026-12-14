@@ -293,6 +293,11 @@ abstract class trans_Helper
 
         if($firstDoc->isInstanceOf('deals_DealMaster') && ($dealRec = $firstDoc->fetch('deliveryTermTime,deliveryTime,valior'))){
             $deliveryCalced = $dealRec->deliveryTime;
+
+            // "Срок до" без час (00:00) включва и самия ден - до края на работния ден
+            if (!empty($deliveryCalced) && substr($deliveryCalced, 11) === '00:00:00') {
+                $deliveryCalced = substr($deliveryCalced, 0, 10) . ' ' . trans_Setup::get('END_WORK_TIME') . ':00';
+            }
             if (!empty($dealRec->deliveryTermTime)) {
                 // Срок в цели дни дава дата - до края на работния ден; срок в часове дава и час
                 $deliveryCalced = dt::addSecs($dealRec->deliveryTermTime, $valior, false);

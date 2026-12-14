@@ -1196,6 +1196,11 @@ class cat_Boms extends core_Master
             $typeVerbal = isset($section['type']) ? tr($section['type']) : ($row->type ?? null);
             $row->type = static::renderTypeBadge($typeVerbal, $section['mvc'], $rec);
 
+            // Състоянието се вижда само по цвета на реда, който не стига до LLM
+            if (Mode::is('renderForLlm')) {
+                $row->title = $row->title . ' ' . doc_plg_LlmExportable::systemNote('state ' . ($rec->state ?? ''));
+            }
+
             $data->recs[$key] = $rec;
             $data->rows[$key] = $row;
         }

@@ -199,8 +199,8 @@ class fileman_tests_Files extends unit_Class
         // Очакваме да има id
         ut::expectEqual(isset($id2), true);
         
-        // Очакваме да не са равни id' тата на файлове
-        ut::expectEqual($id1 != $id2, true);
+        // Файлът е с последното съдържание; смяната до 4 часа обновява същата версия
+        ut::expectEqual(fileman::extractStr($fh) === file_get_contents($path2), true);
     }
     
     
@@ -239,8 +239,8 @@ class fileman_tests_Files extends unit_Class
         // Очакваме да има id
         ut::expectEqual(isset($id2), true);
         
-        // Очакваме да не са равни id' тата на файлове
-        ut::expectEqual($id1 != $id2, true);
+        // Файлът е с последното съдържание; смяната до 4 часа обновява същата версия
+        ut::expectEqual(fileman::extractStr($fh) === $content2, true);
     }
     
     

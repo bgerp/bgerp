@@ -664,7 +664,36 @@ abstract class deals_DealMaster extends deals_DealBase
      */
     protected function getListFilterTypeOptions_($data)
     {
-        $options = arr::make('all=Всички,active=Активни,closed=Приключени,draft=Чернови,clAndAct=Активни и приключени,notInvoicedActive=Активни и нефактурирани,pending=Заявки,paid=Платени,overdue=Просрочени (Всички),overdueAndAct=Просрочени (активни ),overdueAndClosed=Просрочени (приключени),unpaid=Неплатени,expectedPayment=С чакащо плащане,paidnotdelivered=Платени и недоставени,delivered=Доставени,undelivered=Недоставени,invoiced=Фактурирани,invoiceDownpaymentToDeduct=С аванс за приспадане,notInvoiced=Нефактурирани,unionDeals=Обединяващи сделки,notUnionDeals=Без обединяващи сделки,closedWith=Приключени с други сделки,notClosedWith=Без обединени сделки,noInvoice=Без фактуриране,noActiveInvoice=Активни "Без фактуриране",stopped=Спрени,fastPayment=Платено веднага,fastDelivery=Доставено веднага,fastBoth=Платено и доставено веднага');
+        $options = arr::make('all=Всички,
+                           active=Активни,
+                          pending=Заявки,
+                            draft=Чернови,
+                           closed=Приключени,
+                         clAndAct=Активни+Приключени,
+         draftAndPendingAndActive=Активни+Заявки+Чернови,
+                         invoiced=Фактурирани,
+                      notInvoiced=Нефактурирани,
+                notInvoicedActive=Активни и нефактурирани,
+                        noInvoice=Без фактуриране,
+                  noActiveInvoice=Активни "Без фактуриране",
+                             paid=Платени,
+                           unpaid=Неплатени,
+                  expectedPayment=С чакащо плащане,
+                          overdue=Просрочени (всички),
+                    overdueAndAct=Просрочени и активни,
+                 overdueAndClosed=Просрочени и приключени,
+                        delivered=Доставени,
+                      undelivered=Недоставени,
+                 paidnotdelivered=Платени и недоставени,
+       invoiceDownpaymentToDeduct=С аванс за приспадане,
+                       unionDeals=Обединяващи сделки,
+                    notUnionDeals=Без обединяващи сделки,
+                       closedWith=Обединени (приключени с други) сделки,
+                    notClosedWith=Без обединени сделки,
+                          stopped=Спрени,
+                      fastPayment=Платено веднага,
+                     fastDelivery=Доставено веднага,
+                         fastBoth=Платено и доставено веднага');
     
         return $options;
     }
@@ -691,6 +720,10 @@ abstract class deals_DealMaster extends deals_DealBase
             case 'pending':
                 $query->where("#state = 'pending'");
                 break;
+            case 'draftAndPendingAndActive':
+                $query->where("#state IN ('draft', 'pending', 'active')");
+                // Комбинацията изключва оттеглените, които се добавят след switch.
+                return;
             case 'draft':
                 $query->where("#state = 'draft'");
                 break;
@@ -818,6 +851,7 @@ abstract class deals_DealMaster extends deals_DealBase
         $data->listFilter->mvc->toggableFieldsInVerticalListFilter .= ',paymentMethodId';
 
         $data->listFilter->input();
+        $showCreatedFields = in_array($data->listFilter->rec->type ?? null, array('draft', 'pending', 'draftAndPendingAndActive', 'all'));
         if ($filter = $data->listFilter->rec) {
             $data->query->XPR('paidRound', 'double', 'ROUND(COALESCE(#amountPaid, 0), 2)');
             $data->query->XPR('dealRound', 'double', 'ROUND(COALESCE(#amountDeal, 0), 2)');
@@ -843,7 +877,7 @@ abstract class deals_DealMaster extends deals_DealBase
             if (!empty($filter->type)) {
                 $mvc->filterListFilterByOption($filter->type, $data->query);
                 
-                if(!in_array($filter->type, array('draft', 'pending', 'all'))){
+                if (!$showCreatedFields) {
                     // След подредба по createdOn второто поле не променя реда, а изключва индекса ѝ
                     $firstOrder = reset($data->query->orderBy);
                     if (!is_object($firstOrder) || ltrim($firstOrder->field ?? '', '#') != 'createdOn') {
@@ -854,7 +888,7 @@ abstract class deals_DealMaster extends deals_DealBase
             }
         }
         
-        if(!in_array($data->listFilter->rec->type ?? null, array('draft', 'pending', 'all'))){
+        if (!$showCreatedFields) {
             unset($data->listFields['createdBy']);
             unset($data->listFields['createdOn']);
         }
