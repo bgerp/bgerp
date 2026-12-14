@@ -1,0 +1,81 @@
+/**
+ * Подреждане на параметрите и снимката на артикула в задания и договори.
+ *
+ * @package cat
+ * @author Stefan Arsov <stefan.arsof@gmail.com> with Codex
+ * @copyright 2026 Experta EOOD
+ * @license GPL 3
+ */
+
+/* Разгънат протокол за производство задава float: none и на останалите документи в нишката. */
+.wide .dealProductDescription .productPreviewHolder:not(.linkWithIcon) {
+    float: right !important;
+}
+
+/* Запазваме мястото на миниатюрата още преди зареждането ѝ. */
+:is(.jobTable, .dealProductDescription) .productImage a.fancybox img[width][height] {
+    width: revert-layer;
+}
+
+:is(.jobTable, .dealProductDescription) .colorName {
+    top: 0;
+}
+
+:is(.jobTable, .dealProductDescription) .groupList .nowrap > .colorBox:first-child,
+:is(.jobTable, .dealProductDescription) .colorName + .colorBox {
+    top: 1px;
+    /* Долният ръб е основата на мострата дори когато тя съдържа &nbsp;. */
+    overflow: hidden;
+    vertical-align: baseline;
+}
+
+/* Мострите за мастила в описанието имат вградени vertical-align и margin-bottom. */
+:is(.jobTable, .dealProductDescription) .groupList :is(span, div):empty:not([class])[style*="background-color"][style*="vertical-align"] {
+    margin-bottom: 0 !important;
+    vertical-align: -1px !important;
+}
+
+/* Интервалът след тирето не трябва да образува празен ред. */
+:is(.jobTable, .dealProductDescription) .groupList > .small-padding > tbody > tr > td:first-child:not([colspan]) {
+    white-space: nowrap;
+}
+
+/* Пренасяме надписите между думите и пазим двоеточието до последната дума. */
+:is(.jobTable, .dealProductDescription) .groupList > .small-padding > tbody > tr > td:nth-child(2):not([colspan]),
+:is(.jobTable, .dealProductDescription) .stepParamTable > tbody > tr > td.quiet:first-child,
+:is(.jobTable, .dealProductDescription) .productGroupInfo,
+:is(.jobTable, .dealProductDescription) .stepProductSingleGroup {
+    overflow-wrap: normal;
+    word-break: normal;
+    hyphens: none;
+}
+
+:is(.jobTable, .dealProductDescription) .jobPreviewParams > tbody > tr > td:nth-child(2):not([colspan]) {
+    white-space: normal;
+    box-sizing: border-box;
+    width: var(--jobParamCaptionWidth);
+    min-width: var(--jobParamCaptionWidth);
+}
+
+/* Около снимката и под нея има различно място за стойностите, но надписите са с обща широчина. */
+:is(.jobTable, .dealProductDescription) .jobParamsAroundPreview {
+    display: block;
+}
+
+:is(.jobTable, .dealProductDescription) .jobParamsAroundPreview > tbody {
+    display: table;
+}
+
+:is(.jobTable, .dealProductDescription) .jobParamsAroundPreview > tbody + tbody {
+    clear: both;
+}
+
+:is(.jobTable, .dealProductDescription) .jobParamsAroundPreview > tbody > tr > td:first-child:not([colspan]) {
+    width: 0;
+    overflow-wrap: normal;
+}
+
+/* Дълъг надпис под снимката може да се пренесе, без да я измества от горните редове. */
+:is(.jobTable, .dealProductDescription) .jobParamsAroundPreview > tbody + tbody > tr > td:nth-child(2):not([colspan]) {
+    width: var(--jobParamCaptionWidth, 0px);
+}

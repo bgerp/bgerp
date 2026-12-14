@@ -49,6 +49,8 @@ output { min-width: 4ch; text-align: center; font-variant-numeric: tabular-nums;
 main { flex: 1; position: relative; min-height: 0; outline: none; }
 #canvas { position: absolute; inset: 0; touch-action: none; }
 #preview, #first-frame { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; pointer-events: none; }
+body[data-mode=text]:not(.presenting) #stage { overflow: hidden; }
+body[data-mode=text]:not(.presenting) #preview { height: auto; bottom: auto; }
 #preview:not([hidden]) + #message { top: auto; bottom: .5rem; transform: translateX(-50%); }
 /* The detail wrapper disappears on pan. Keep the canvas as the touch target throughout the gesture. */
 #canvas .openseadragon-overlay-wrapper, .proof-detail { pointer-events: none; }

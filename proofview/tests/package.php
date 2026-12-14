@@ -65,7 +65,13 @@ class core_Users { public static function isContractor() { return false; } }
 class core_Cache
 {
     public static $ready = 0;
-    public static function get($type, $key) { check($type === 'proofviewRuntime', 'Unexpected cache'); return self::$ready; }
+    public static $pdfMode = 'proof';
+    public static function get($type, $key)
+    {
+        if ($type === 'proofviewPdfKind3') return self::$pdfMode;
+        check($type === 'proofviewRuntime', 'Unexpected cache');
+        return self::$ready;
+    }
 }
 class cls
 {
@@ -120,6 +126,14 @@ $product = (object) array('id' => 12, 'name' => 'Box', 'allowed' => true);
 check(isset(proofview_Links::issueProduct($product, 60)['error']), 'A model requires a provider');
 
 core_Cache::$ready = 1;
+foreach (array('ppt', 'pptx') as $ext) {
+    check(proofview_Jobs::previewMode($ext, $file->dataId) === 'slides', 'Missing presentation mode');
+}
+foreach (array('text', 'fileman', 'proof') as $mode) {
+    core_Cache::$pdfMode = $mode;
+    check(proofview_Jobs::useForPreviewTab($file) === ($mode !== 'fileman'), 'Incorrect PDF preview route');
+    check(proofview_Jobs::previewMode('pdf', $file->dataId) === $mode, 'Incorrect PDF mode');
+}
 $file->allowed = false;
 check(isset(proofview_Links::issue($file, 60)['error']), 'File permission ignored');
 $file->allowed = true;

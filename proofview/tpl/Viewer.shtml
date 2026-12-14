@@ -2,7 +2,7 @@
 <html lang="[#LANG#]"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="referrer" content="no-referrer"><title>[#NAME#]</title>
 <link rel="stylesheet" href="[#CSS#]"><script defer src="[#OSD#]"></script><script defer src="[#JS#]"></script></head>
-<body data-manifest="[#MANIFEST#]" data-manifest-data="[#MANIFEST_DATA#]" data-tile="[#TILE#]" data-tiles="[#TILES#]" data-prepare="[#PREPARE#]" data-preview="[#PREVIEW#]" data-detail="[#DETAIL#]" data-background-key="[#BACKGROUND_KEY#]">
+<body data-mode="[#MODE#]" data-manifest="[#MANIFEST#]" data-manifest-data="[#MANIFEST_DATA#]" data-tile="[#TILE#]" data-tiles="[#TILES#]" data-prepare="[#PREPARE#]" data-preview="[#PREVIEW#]" data-detail="[#DETAIL#]" data-background-key="[#BACKGROUND_KEY#]">
 <header><details id="filename">
 <summary><img src="[#ICON#]" width="16" height="16" alt=""><span>[#NAME#]</span><svg aria-hidden="true" width="12" height="12" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.5"><path d="m2 4 4 4 4-4"/></svg></summary>
 <div id="file-path"><ol><li><strong><img src="[#ICON#]" width="16" height="16" alt="">[#NAME#]</strong></li></ol></div>

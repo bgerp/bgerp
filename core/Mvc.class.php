@@ -1369,7 +1369,7 @@ class core_Mvc extends core_FieldSet
                     }
                     
                     if ($indexes[$name] ?? null) {
-                        $exFields = $indexes[$name][$indRec->type];
+                        $exFields = $indexes[$name][$indRec->type] ?? null;
                         $exFieldsList = '';
                         if (is_array($exFields)) {
                             foreach ($exFields as $exField => $true) {

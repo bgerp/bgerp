@@ -709,6 +709,7 @@ div.productImage {
   .jobTable .productPreview,
   .general-product-description .productPreview,
   .sales_SalesDetails .productPreview,
+  .purchase_PurchasesDetails .productPreview,
   .store_ShipmentOrderDetails .productPreview {
     max-width: 320px;
     max-height: 320px; }
@@ -716,12 +717,14 @@ div.productImage {
   .jobTable .groupList .small-padding .productGroupInfo,
   .general-product-description .groupList .small-padding .productGroupInfo,
   .sales_SalesDetails .groupList .small-padding .productGroupInfo,
+  .purchase_PurchasesDetails .groupList .small-padding .productGroupInfo,
   .store_ShipmentOrderDetails .groupList .small-padding .productGroupInfo {
     padding-top: 5px !important; }
   .products-table .colorBox,
   .jobTable .colorBox,
   .general-product-description .colorBox,
   .sales_SalesDetails .colorBox,
+  .purchase_PurchasesDetails .colorBox,
   .store_ShipmentOrderDetails .colorBox {
     width: 12px;
     height: 12px;
@@ -841,7 +844,8 @@ div.productImage {
 
   .products-table a.fancybox img,
   .jobTable a.fancybox img,
-  .sales_SalesDetails .productImage a.fancybox img {
+  .sales_SalesDetails .productImage a.fancybox img,
+  .purchase_PurchasesDetails .productImage a.fancybox img {
     max-width: 320px;
     max-height: 320px;
     width: auto;
