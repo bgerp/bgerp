@@ -47,7 +47,7 @@ class sens2_DriverDescriptions extends core_Manager
     public function description()
     {
         $this->FLD('driver', 'varchar(128,ci)', 'caption=Драйвер,mandatory');
-        $this->FNC('availability', 'enum(=Всички статуси||All statuses,installed=Инсталиран||Installed,available=Наличен за инсталиране||Available to install,missing=Липсва код||Missing source)', 'caption=Статус,input=none');
+        $this->FNC('availability', 'enum(all=Всички статуси||All statuses,installed=Инсталиран||Installed,available=Наличен за инсталиране||Available to install,missing=Липсва код||Missing source)', 'caption=Статус,input=none');
         $this->FLD('description', 'text(rows=5)', 'caption=Описание,hint=Общо за всички контролери с този драйвер. Видимо за Аида при справки за показанията. Не въвеждайте данни за достъп.');
         $this->FLD('notes', 'text(rows=3)', 'caption=Особености,hint=Как се тълкуват показанията. Видимо за Аида при справки за показанията.');
         $this->setDbUnique('driver');
@@ -136,8 +136,9 @@ class sens2_DriverDescriptions extends core_Manager
         $filter->toolbar->addSbBtn('Филтрирай', 'default', 'ef_icon=img/16/funnel.png');
         $query = $data->query ?? null;
         $query->orderBy('driver');
-        if (!empty($filter->rec->availability)) {
-            self::filterByAvailability($query, $filter->rec->availability);
+        $availability = $filter->rec->availability ?? null;
+        if ($availability && $availability !== 'all') {
+            self::filterByAvailability($query, $availability);
         }
     }
 
