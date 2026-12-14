@@ -333,7 +333,7 @@ class csv_Lib
         
         setIfNot($csvDelimiter, $params['delimiter'] ?? null, $delimiter);
         setIfNot($decPoint, html_entity_decode(csv_Setup::get('DEC_POINT'), ENT_COMPAT | ENT_HTML401, 'UTF-8'), html_entity_decode(core_Setup::get('EF_NUMBER_DEC_POINT', true), ENT_COMPAT | ENT_HTML401, 'UTF-8'));
-        setIfNot($dateFormat, csv_Setup::get('DATE_MASK'), core_Setup::get('EF_DATE_FORMAT', true));
+        $dateFormat = csv_Setup::get('DATE_MASK') ?: dt::getDefaultDateFormat(false);
         setIfNot($datetimeFormat, csv_Setup::get('DATE_TIME_MASK'), 'd.m.y H:i');
         setIfNot($thousandsSep, '');
         setIfNot($enclosure, $params['enclosure'] ?? null, '"');
@@ -418,9 +418,9 @@ class csv_Lib
                     }
                 } elseif ($type instanceof type_Date) {
                     if ($fldValue) {
-                        if (isset($params['dateFormat'])) {
+                        if (!empty($params['dateFormat'])) {
                             $dateFormatF = $params['dateFormat'];
-                        } elseif (isset($type->params['format'])) {
+                        } elseif (!empty($type->params['format'])) {
                             $dateFormatF = $type->params['format'];
                         } else {
                             $dateFormatF = $dateFormat;

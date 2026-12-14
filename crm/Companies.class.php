@@ -587,6 +587,7 @@ class crm_Companies extends core_Master
     protected static function on_AfterPrepareEditForm($mvc, &$res, $data)
     {
         $form = $data->form;
+        doc_Threads::setContragentFormDefaults($form);
 
         if (empty($form->rec->name)) {
 

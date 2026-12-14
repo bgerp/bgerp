@@ -55,7 +55,8 @@ class bgerp_F extends core_Manager
     {
         cls::get('fileman_Files');
         
-        $this->FLD('fileHnd', 'varchar(' . strlen(fileman_Setup::get('HANDLER_PTR')) . ')', 'notNull, caption=Манипулатор, input=none');
+        // Линкът към стара версия пази и номера след манипулатора.
+        $this->FLD('fileHnd', 'varchar(48)', 'notNull, caption=Манипулатор, input=none');
         $this->FLD('key', 'varchar(64)', 'notNull, caption=Ключ, input=none,column=none');
         $this->FLD('validity', 'time(suggestions=1 ден|1 седмица|1 месец|1 година)', 'notNull, caption=Валидност, mandatory');
         // Imported viewing links may have a lifetime longer than a signed 32-bit interval.
@@ -183,7 +184,8 @@ class bgerp_F extends core_Manager
         expect($resFileHnd, 'Няма такъв файл');
         
         // В зависимост от това дали има права за разгреждане - линк към сингъла или за сваляне
-        $url = fileman_Files::generateUrl_($resFileHnd, true);
+        // Документът вижда файла към своя момент
+        $url = fileman_Files::generateUrl_(fileman_Versions::getHnd($resFileHnd, doc_Files::getFilesTime($docRec)), true);
         
         // Записваме в лога за файлове, информация за свалянето
         doclog_Documents::downloaded($mid, $resFileHnd);

@@ -40,8 +40,6 @@ class type_Date extends core_Type
      */
     public function toVerbal($value, $useFormat = true)
     {
-        $conf = core_Packs::getConfig('core');
-        
         if (empty($value)) {
             
             return;
@@ -52,10 +50,8 @@ class type_Date extends core_Type
             $format = $textDateFormat . ($this instanceof type_Datetime ? ' H:i:s' : '');
         } elseif (($this->params['format'] ?? null) && !Mode::is('printing') && (Mode::is('text', 'html') || !Mode::is('text')) && $useFormat) {
             $format = $this->params['format'];
-        } elseif (Mode::is('screenMode', 'narrow')) {
-            $format = $conf->EF_DATE_NARROW_FORMAT . $this->timePart;
         } else {
-            $format = $conf->EF_DATE_FORMAT . $this->timePart;
+            $format = dt::getDefaultDateFormat() . $this->timePart;
         }
         
         $date = dt::mysql2verbal($value, $format);

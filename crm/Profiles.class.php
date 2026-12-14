@@ -1098,7 +1098,13 @@ class crm_Profiles extends core_Master
             // Вземаме първия (валиден!) от списъка с лични имейли на лицето
             $emails = type_Emails::toArray($personRec->email);
             if (!empty($emails) && !in_array($userRec->email, $emails)) {
-                $userRec->email = reset($emails);
+                // Имейлът на потребителя е уникален - пропускат се заетите от други потребители
+                foreach ($emails as $email) {
+                    if (!core_Users::fetch(array("#email = '[#1#]' AND #id != [#2#]", $email, $userRec->id), 'id')) {
+                        $userRec->email = $email;
+                        break;
+                    }
+                }
             }
         }
         

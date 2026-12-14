@@ -133,6 +133,7 @@ class drdata_Setup extends core_ProtoSetup
         'drdata_bg_Places',
         'drdata_CanonizedStrings',
         'drdata_VatRegister',
+        'drdata_HScode',
         'migrate::fixPhoneCachePartialNumbers2637',
         'migrate::forceSyncVatRegister2647',
     );

@@ -288,6 +288,7 @@ class bank_OwnAccounts extends core_Master
             $ownAccounts = bank_OwnAccounts::getOwnAccountInfo($rec->id);
 
             $row->bank = bank_Accounts::getVerbal($ownAccounts, 'bank');
+            $row->bankAddress = bank_Accounts::getVerbal($ownAccounts, 'bankAddress');
             $row->bic = bank_Accounts::getVerbal($ownAccounts, 'bic');
             $row->conditionSaleBg = bank_Accounts::getVerbal($ownAccounts, 'conditionSaleBg');
             $row->conditionSaleEn = bank_Accounts::getVerbal($ownAccounts, 'conditionSaleEn');
@@ -374,10 +375,11 @@ class bank_OwnAccounts extends core_Master
     protected static function on_AfterPrepareEditForm($mvc, &$res, $data)
     {
         $form = &$data->form;
-        $form->FNC('iban', 'iban_Type(64)', 'caption=IBAN / №,mandatory,before=type,refreshForm,removeAndRefreshForm=bic|bank,input');
+        $form->FNC('iban', 'iban_Type(64)', 'caption=IBAN / №,mandatory,before=type,refreshForm,removeAndRefreshForm=bic|bank|bankAddress,input');
         $form->FNC('currencyId', 'key(mvc=currency_Currencies, select=code,allowEmpty)', 'caption=Валута,mandatory,after=iban,input');
         $form->FNC('bic', 'varchar(12)', 'caption=BIC,after=currencyId,input');
         $form->FNC('bank', 'varchar(64)', 'caption=Банка,after=bic,input');
+        $form->FNC('bankAddress', 'varchar(255)', 'caption=Адрес,after=bank,input');
         $form->FNC('conditionSaleBg', 'richtext(rows=2)', 'caption=Допълнителни условия към Продажба->BG,autohide,input,after=comment');
         $form->FNC('conditionSaleEn', 'richtext(rows=2)', 'caption=Допълнителни условия към Продажба->EN,autohide,input,after=conditionSaleBg');
         $form->FNC('fromOurCompany', 'int', 'input=hidden');
@@ -392,6 +394,7 @@ class bank_OwnAccounts extends core_Master
                 $form->setDefault('iban', $ibanRec->iban);
                 $form->setDefault('bank', $ibanRec->bank);
                 $form->setDefault('bic', $ibanRec->bic);
+                $form->setDefault('bankAddress', $ibanRec->bankAddress ?? null);
                 $form->setDefault('currencyId', $ibanRec->currencyId);
                 $form->setDefault('conditionSaleBg', $ibanRec->conditionSaleBg);
                 $form->setDefault('conditionSaleEn', $ibanRec->conditionSaleEn);
@@ -497,9 +500,11 @@ class bank_OwnAccounts extends core_Master
                     $bankData = bglocal_Banks::getBankDataFromIban($rec->iban);
                     $form->setDefault('bank', $bankData->name ?? null);
                     $form->setDefault('bic', $bankData->bic ?? null);
+                    $form->setDefault('bankAddress', $bankData->address ?? null);
                 } else {
                     $form->setDefault('bank', $accountRec->bank);
                     $form->setDefault('bic', $accountRec->bic);
+                    $form->setDefault('bankAddress', $accountRec->bankAddress ?? null);
                     $form->setDefault('currencyId', $accountRec->currencyId);
                     $form->setDefault('conditionSaleBg', $accountRec->conditionSaleBg);
                     $form->setDefault('conditionSaleEn', $accountRec->conditionSaleEn);
@@ -563,7 +568,7 @@ class bank_OwnAccounts extends core_Master
     protected static function on_BeforeSave(core_Mvc $mvc, &$id, $rec, &$fields = null, $mode = null)
     {
         if (($rec->_isSubmitted ?? null) === true) {
-            $rec->bankAccountId = self::syncWithAccount($rec->bankAccountId ?? null, $rec->iban ?? null, $rec->currencyId ?? null, $rec->bank ?? null, $rec->bic ?? null, $rec->conditionSaleBg ?? null, $rec->conditionSaleEn ?? null);
+            $rec->bankAccountId = self::syncWithAccount($rec->bankAccountId ?? null, $rec->iban ?? null, $rec->currencyId ?? null, $rec->bank ?? null, $rec->bic ?? null, $rec->bankAddress ?? null, $rec->conditionSaleBg ?? null, $rec->conditionSaleEn ?? null);
         }
     }
 
@@ -576,21 +581,23 @@ class bank_OwnAccounts extends core_Master
      * @param $currencyId
      * @param $bank
      * @param $bic
+     * @param $bankAddress
      * @param $commonConditionSaleBg
      * @param $commonConditionSaleEn
      * @return int
      */
-    private static function syncWithAccount($id, $iban, $currencyId, $bank, $bic, $commonConditionSaleBg, $commonConditionSaleEn)
+    private static function syncWithAccount($id, $iban, $currencyId, $bank, $bic, $bankAddress, $commonConditionSaleBg, $commonConditionSaleEn)
     {
         $save = false;
         $bank = ($bank) ? $bank : null;
         $bic = ($bic) ? $bic : null;
+        $bankAddress = ($bankAddress) ? $bankAddress : null;
         $ourCompany = crm_Companies::fetchOurCompany();
-        $newRec = (object) array('id' => $id, 'iban' => $iban, 'currencyId' => $currencyId, 'bank' => $bank, 'bic' => $bic, 'contragentId' => $ourCompany->id, 'contragentCls' => $ourCompany->classId, 'conditionSaleBg' => $commonConditionSaleBg, 'conditionSaleEn' => $commonConditionSaleEn);
+        $newRec = (object) array('id' => $id, 'iban' => $iban, 'currencyId' => $currencyId, 'bank' => $bank, 'bic' => $bic, 'bankAddress' => $bankAddress, 'contragentId' => $ourCompany->id, 'contragentCls' => $ourCompany->classId, 'conditionSaleBg' => $commonConditionSaleBg, 'conditionSaleEn' => $commonConditionSaleEn);
         if (isset($id)) {
             $exRec = bank_Accounts::fetch($id);
-            if (!is_null($newRec->iban) || !is_null($newRec->currencyId) || !is_null($newRec->bank) || !is_null($newRec->bic)) {
-                foreach (array('iban', 'currencyId', 'bank', 'bic', 'conditionSaleBg', 'conditionSaleEn') as $fld) {
+            if (!is_null($newRec->iban) || !is_null($newRec->currencyId) || !is_null($newRec->bank) || !is_null($newRec->bic) || !is_null($newRec->bankAddress)) {
+                foreach (array('iban', 'currencyId', 'bank', 'bic', 'bankAddress', 'conditionSaleBg', 'conditionSaleEn') as $fld) {
                     if ($exRec->{$fld} != $newRec->{$fld}) {
                         $save = true;
                     }

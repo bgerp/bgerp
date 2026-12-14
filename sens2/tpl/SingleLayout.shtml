@@ -7,7 +7,7 @@
          <tr>
             <td>№</td>
             <td>[#id#][#id_inline#]</td>
-            <td rowspan=9>[#picture#]</td>
+            <td rowspan=11>[#picture#]</td>
          </tr>
          <!--ET_END id-->
          <!--ET_BEGIN name--> 
@@ -22,6 +22,18 @@
             <td>[#driver#][#driver_inline#]</td>
          </tr>
          <!--ET_END driver--> 
+         <!--ET_BEGIN driverInfo-->
+         <tr>
+            <td>|За драйвера||About the driver|*</td>
+            <td>[#driverInfo#]</td>
+         </tr>
+         <!--ET_END driverInfo-->
+         <!--ET_BEGIN description-->
+         <tr>
+            <td>|Предназначение|*</td>
+            <td>[#description#]</td>
+         </tr>
+         <!--ET_END description-->
          <!--ET_BEGIN state--> 
          <tr>
             <td>State</td>

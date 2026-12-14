@@ -16,7 +16,7 @@
  * @package   calendarpicker
  *
  * @author
- * @copyright 2006 - 2012 Experta OOD
+ * @copyright 2006 - 2026 Experta EOOD
  * @license   GPL 3
  *
  * @since     v 0.1
@@ -238,13 +238,13 @@ class calendarpicker_Import
      */
     public function render($tpl, $attr)
     {
-        if (Mode::get('screenMode') == 'narrow') {
-            $df = core_Setup::get('EF_DATE_NARROW_FORMAT', true);
-        } else {
-            $df = core_Setup::get('EF_DATE_FORMAT', true);
-        }
+        $df = dt::getDefaultDateFormat();
         
-        $df = preg_replace('/([a-z])/i', '%${1}', $df);
+        // Полето за редактиране и разборът на числови дати очакват деня преди месеца.
+        if (($df[0] ?? '') === 'm' || in_array($df, array('j-M Y', 'j F Y'), true)) {
+            $df = 'd.m.Y';
+        }
+        $df = preg_replace('/([a-z])/i', '%${1}', $df ?? '');
         
         $calOptions = array('ifFormat' => $df, 'daFormat' => $df);
         

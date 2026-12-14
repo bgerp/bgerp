@@ -458,6 +458,66 @@ class price_ListRules extends core_Detail
 
 
     /**
+     * Как политиката образува цената на артикула: стъпките по веригата от политики, както в getPrice()
+     *
+     * @param int           $listId    - ид на ЦП
+     * @param int           $productId - ид на артикул
+     * @param datetime|null $datetime  - към кой момент, по подразбиране точно сега (като ПОС терминала)
+     *
+     * @return array $res - 'price' (крайната цена по getPrice), 'datetime' (моментът) и 'steps' (по една за всяка ЦП по веригата)
+     */
+    public static function explainPrice($listId, $productId, $datetime = null)
+    {
+        // Точният момент не минава през price_Cache, който се обновява чак в края на хита
+        $datetime = price_ListToCustomers::canonizeTime($datetime ?? dt::now());
+        $res = array('price' => self::getPrice($listId, $productId, null, $datetime), 'datetime' => $datetime, 'steps' => array());
+
+        $seen = array();
+        while (!empty($listId) && empty($seen[$listId])) {
+            $seen[$listId] = true;
+            $step = array('listId' => $listId, 'price' => self::getPrice($listId, $productId, null, $datetime));
+
+            // Активната вариация замества политиката изцяло, включително наследяването ѝ
+            $ruleListId = $listId;
+            $variationId = price_ListVariations::getActiveVariationId($listId, $datetime);
+            if (!empty($variationId)) {
+                $step['variationId'] = $ruleListId = $variationId;
+            }
+            $listRec = price_Lists::fetch($ruleListId);
+            $rule = self::getBestRule($ruleListId, $productId, $datetime);
+
+            $listId = null;
+            if ($rule) {
+                $step['ruleId'] = $rule->id;
+                $step['validFrom'] = $rule->validFrom ?? null;
+                $step['validUntil'] = $rule->validUntil ?? null;
+                $step['discount'] = $rule->discount ?? null;
+                if ($rule->type == 'value') {
+                    $step['source'] = 'productRule';
+                    $step['rulePrice'] = $rule->price ?? null;
+                    $step['currency'] = $rule->currency ?? null;
+                    $step['vat'] = $rule->vat ?? null;
+                } else {
+                    $step['source'] = ($rule->type == 'discount') ? 'productMargin' : 'groupMargin';
+                    $step['groupId'] = $rule->groupId ?? null;
+                    $step['calculation'] = $rule->calculation ?? null;
+                    $listId = $listRec->parent ?? null;
+                }
+            } elseif (isset($listRec->defaultSurcharge) && !empty($listRec->parent)) {
+                $step['source'] = 'defaultSurcharge';
+                $step['discount'] = $listRec->defaultSurcharge;
+                $listId = $listRec->parent;
+            } else {
+                $step['source'] = 'none';
+            }
+            $res['steps'][] = $step;
+        }
+
+        return $res;
+    }
+
+
+    /**
      * Правилото, определящо цената на артикула в посочената ЦП към посочения момент.
      * Ако правилата са заредени групово с preloadRules(), се чете от кеша без заявка.
      *

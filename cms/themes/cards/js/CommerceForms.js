@@ -176,5 +176,10 @@ function initCommerceNavigation(menuLabel, categoriesLabel, categoryLabel) {
         menus.forEach(function (menu) { menu.open = !compact; });
     }
     updateLayout();
-    media.addEventListener('change', updateLayout);
+    // Safari под 14 има само остарялото addListener
+    if (media.addEventListener) {
+        media.addEventListener('change', updateLayout);
+    } else if (media.addListener) {
+        media.addListener(updateLayout);
+    }
 }

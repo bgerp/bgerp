@@ -140,8 +140,8 @@ class fileman_Download extends core_Manager
             // Името на файла
             $name = $fRec->name;
             
-            // id' то на файла
-            $fileId = $fRec->id;
+            // id' то на файла; старата версия има свой линк
+            $fileId = $fRec->id . (!empty($fRec->_version) ? 'v' . $fRec->_version : '');
             
             // Пътя до файла
             $originalPath = fileman_Files::fetchByFh($fRec->fileHnd, 'path');

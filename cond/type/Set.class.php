@@ -9,7 +9,7 @@
  * @package   cond
  *
  * @author    Ivelin Dimov <ivelin_pdimov@abv.bg>
- * @copyright 2006 - 2016 Experta OOD
+ * @copyright 2006 - 2026 Experta EOOD
  * @license   GPL 3
  *
  * @since     v 0.1
@@ -17,6 +17,12 @@
  */
 class cond_type_Set extends cond_type_abstract_Proto
 {
+    /**
+     * Знак вместо запетаята в ключа на опция (U+201A - изглежда като запетая)
+     */
+    const KEY_COMMA = "\u{201A}";
+
+
     /**
      * Как се индексира стойността за филтриране (@see cat_products_ParamIndex)
      */
@@ -61,10 +67,28 @@ class cond_type_Set extends cond_type_abstract_Proto
             }
         }
 
-        $options = arr::fromArray($options);
-        $Type = core_Type::getByName("set({$options})");
+        // Без низа set(...) - запетайките в имената на опциите не бива да ги делят
+        $Type = cls::get('type_Set', array('suggestions' => $options));
         
         return $Type;
+    }
+
+
+    /**
+     * Опциите на параметъра; запетаята в ключа се заменя, защото дели избраните стойности
+     *
+     * @param string $text
+     *
+     * @return array
+     */
+    public static function text2options($text)
+    {
+        $res = array();
+        foreach (parent::text2options($text) as $k => $v) {
+            $res[str_replace(',', self::KEY_COMMA, $k)] = $v;
+        }
+
+        return $res;
     }
 
 

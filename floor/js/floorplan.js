@@ -193,12 +193,39 @@ function editFloorplan()
 	});
 }
 
-function refreshFloor() {
+function refreshFloor(parentUrl) {
 	var floorId = $("#floor").attr('data-id');
-	$.post("/floor_Plans/RefreshFloor",  {'floorId': floorId}, function(result) {
+	if (!floorId) return;
+
+	var data = {floorId: floorId, ajax_mode: 1, parentUrl: parentUrl};
+	// В локалното URL на bgERP маркираната стая е параметър с ключ "#".
+	if (/^#\d+$/.test(window.location.hash)) {
+		data.parentUrl += '/#/' + window.location.hash.slice(1);
+	}
+
+	function nextRefresh() {
+		setTimeout(refreshFloor, 3000, parentUrl);
+	}
+
+	$.post("/floor_Plans/RefreshFloor", data, function(result) {
+		if (result && result[0] && result[0].func === 'redirect') {
+			return render_redirect(result[0].arg);
+		}
+		if (!result || !result.html) return;
+
 		$("#floor").replaceWith(result.html);
+		// След подмяната на плана браузърът губи :target на избраната стая.
+		if (window.location.hash) {
+			$(document.getElementById(window.location.hash.slice(1))).filter('.floor-object').addClass('floor-highlight');
+		}
+		nextRefresh();
+	}, 'json').fail(function(xhr) {
+		if (xhr.status === 401 || xhr.status === 403) {
+			window.location.reload();
+		} else if (!xhr.status || xhr.status >= 500) {
+			nextRefresh();
+		}
 	});
-	setTimeout(refreshFloor, 3000);
 }
 
 function calculatePosition(){

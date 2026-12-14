@@ -2,7 +2,7 @@
 
 
 /**
- * Драйвер за работа с .ots файлове.
+ * File driver for .xlsx workbooks.
  *
  * @category  vendors
  * @package   fileman
@@ -13,7 +13,7 @@
  *
  * @since     v 0.1
  */
-class fileman_webdrv_Xlsx extends fileman_webdrv_Office
+class fileman_webdrv_Xlsx extends fileman_preview_Spreadsheet
 {
     /**
      * Връща всички табове, които ги има за съответния файл
@@ -39,8 +39,8 @@ class fileman_webdrv_Xlsx extends fileman_webdrv_Office
 
         // Подготвяме стрелките
         $resArray = self::getArrows($fRec);
-        $prevLink = $resArray['prevLink'];
-        $nextLink = $resArray['nextLink'];
+        $prevLink = $resArray['prevLink'] ?? '';
+        $nextLink = $resArray['nextLink'] ?? '';
 
         // Таб за съдържанието
         $tabsArr['content'] = (object)

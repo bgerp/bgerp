@@ -544,6 +544,74 @@ class email_Setup extends core_ProtoSetup
     public $menuItems = array(
         array(1.23, 'Документи', 'Имейли', 'email_Inboxes', 'default', 'powerUser'),
     );
+
+
+    /**
+     * Показва плейсхолдерите до шаблоните в общите и в личните настройки.
+     */
+    public function manageConfigDescriptionForm(&$configForm)
+    {
+        $messagePlaces = array(
+            'DATE' => 'Кратка дата на оригиналния имейл. Годината се показва, ако е различна от текущата.||Short date of the original email. The year is shown if different from the current year.',
+            'DATETIME' => 'Същата дата с час и минути||Same date with hours and minutes',
+            'DATE_SYSTEM' => 'Дата на оригиналния имейл във формата от core за езика на писмото и размера на екрана||Original email date in the core format for the email language and screen size',
+            'DATETIME_SYSTEM' => 'Дата на оригиналния имейл в същия системен формат, с час и минути||Original email date in the same core format, with hours and minutes',
+            'MSG' => 'Номер на оригиналния документ със знак #||Original document handle including #',
+        );
+        $placesByField = array(
+            'EMAIL_INCOMINGS_DEFAULT_EMAIL_BODY' => $messagePlaces,
+            'EMAIL_FORWARDING_DEFAULT_EMAIL_BODY_FORWARDING' => $messagePlaces,
+            'EMAIL_OUTGOING_HEADER_TEXT' => array(
+                'hello' => 'Поздрав според получателя||Greeting chosen for the recipient',
+                'salutation' => 'Обръщение към получателя (г-н, г-жа и др.)||Recipient title (Mr, Ms, etc.)',
+                'name' => 'Име на получателя||Recipient name',
+                'person' => 'Име на лицето за контакт||Contact person name',
+                'company' => 'Фирма на получателя||Recipient company',
+                'email' => 'Имейл',
+                'tel' => 'Телефон',
+                'fax' => 'Факс',
+                'address' => 'Адрес',
+                'pCode' => 'Пощенски код',
+                'place' => 'Населено място',
+                'country' => 'Държава',
+                'vatNo' => 'ДДС номер',
+                'uicId' => 'Национален идентификационен номер||National identification number',
+                'pEmail' => 'Личен имейл',
+                'pTel' => 'Личен телефон||Personal phone',
+                'pMobile' => 'Личен мобилен телефон||Personal mobile phone',
+                'pFax' => 'Личен факс||Personal fax',
+                'pAddress' => 'Личен адрес||Personal address',
+            ),
+            'EMAIL_OUTGOING_FOOTER_TEXT' => array(
+                'name' => 'Име на подателя||Sender name',
+                'company' => 'Фирма на подателя||Sender company',
+                'position' => 'Длъжност',
+                'tel' => 'Телефон',
+                'mobile' => 'Мобилен',
+                'fax' => 'Факс',
+                'email' => 'Имейл',
+                'website' => 'Уеб сайт',
+                'street' => 'Адрес',
+                'pCode' => 'Пощенски код',
+                'city' => 'Населено място',
+                'pCodeAndCity' => 'Пощенски код и населено място||Postal code and city',
+                'country' => 'Държава при международна кореспонденция||Country for international correspondence',
+            ),
+        );
+
+        foreach ($placesByField as $baseName => $places) {
+            $lines = array('<b>' . tr('Плейсхолдери||Placeholders') . '</b>');
+            foreach ($places as $name => $description) {
+                $lines[] = '<code>' . core_ET::toPlace($name) . '</code> - ' . core_Type::escape(tr($description));
+            }
+            $help = '|*' . implode('<br>', $lines);
+            foreach (array($baseName, $baseName . '_EN') as $fieldName) {
+                if ($field = $configForm->getField($fieldName, false)) {
+                    $field->captionInfo = $help;
+                }
+            }
+        }
+    }
     
     
     /**

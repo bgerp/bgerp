@@ -263,4 +263,30 @@ $threads->callOnReplica(function () use ($threads) {
     });
     check($threads->db->dbRole === 'replica', 'The outer callback resumes on replica');
 });
+
+// Прекъсната връзка не спира настройването на репликата, но пренасочването трябва да стигне до извикващия.
+$broken = new class {
+    public $failure;
+
+    /**
+     * Симулира прекъсване при прилагане на сесийна настройка.
+     */
+    public function query($sql)
+    {
+        throw $this->failure;
+    }
+};
+core_Db::$links['primary.invalid']['writer']['other'] = $broken;
+$before = count($primaryLink->sql);
+$broken->failure = new Error('Connection closed');
+check($threads->db->setSessionVariable('lock_wait_timeout', 7), 'A closed connection does not reject the setting');
+check(end($replicaLink->sql) === 'SET SESSION lock_wait_timeout = 7', 'The next replica receives the setting');
+$broken->failure = new core_exception_Redirect('/synthetic-target', 'Session redirect');
+try {
+    $threads->db->setSessionVariable('lock_wait_timeout', 8);
+    check(false, 'A session redirect must propagate');
+} catch (core_exception_Redirect $caught) {
+    check($caught === $broken->failure, 'The original session redirect propagates unchanged');
+}
+check(count($primaryLink->sql) === $before + 2, 'Each setting is applied to the primary only once');
 echo "OK: {$checks} replica write checks\n";

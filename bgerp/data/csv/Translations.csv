@@ -16743,3 +16743,21 @@ en,"Нов междускладов трансфер от избрания ск�
 en,"Нов междускладов трансфер от склада на точката към избрания склад","New inter-warehouse transfer from the point's warehouse to the selected warehouse"
 en,"Невалидна посока на трансфера","Invalid transfer direction"
 en,"Не може да се създаде МСТ с този склад","Cannot create an inter-warehouse transfer with this warehouse"
+en,"От плащането не е отнесена сума към фактурата","No amount of the payment is allocated to the invoice"
+en,"От плащането не е отнесена сума към проформата","No amount of the payment is allocated to the proforma invoice"
+en,Автори,Authors
+en,текуща,current
+en,Възстановяване като нова версия,Restore as a new version
+en,Възстановяване на версия,Restore version
+en,Възстановена е версия,Restored version
+en,Няма такава версия,This version does not exist
+en,Бележки към версии на файлове,File version notes
+en,Вътрешна бележка,Internal note
+en,Липсва право за добавяне на бележка,You do not have permission to add a note
+en,Липсва точна версия или валиден източник,Specify an exact version and a valid source
+en,Въведете бележка от 1 до 2000 знака,Enter a note between 1 and 2000 characters long
+en,Файлът се записва в момента. Опитайте отново.,The file is being saved. Please try again.
+en,Липсва файл или право за добавяне на бележка,The file is missing or you do not have permission to add a note
+en,Версията е променена или липсва. Отворете списъка с версии отново.,The version has changed or is no longer available. Reopen the version list.
+en,Неуспешен запис на бележката,Could not save the note
+en,Бележката е добавена към версия,Note added to version

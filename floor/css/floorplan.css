@@ -1,3 +1,9 @@
+.floor-object:target, .floor-object.floor-highlight {
+  outline: 3px solid #ffdc27;
+  box-shadow: 0 0 0 5px #202636;
+  z-index: 1;
+}
+
 .floor-object {
   position: absolute;
   display: table; 

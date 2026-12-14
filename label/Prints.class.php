@@ -7,7 +7,7 @@
  * @package   label
  *
  * @author    Yusein Yuseinov <yyuseinov@gmail.com>
- * @copyright 2006 - 2018 Experta OOD
+ * @copyright 2006 - 2026 Experta EOOD
  * @license   GPL 3
  *
  * @since     v 0.1
@@ -771,8 +771,11 @@ class label_Prints extends core_Master
             try {
                 $pData = $mvc->getLabelDataFromRec($data->rec);
                 $data->rec->rows = $pData->rows;
-                
-                $mvc->save($data->rec, 'rows');
+
+                // Рендираното за Аида (бележки, без картинки) не бива да остане за печат
+                if (!Mode::is('renderForLlm')) {
+                    $mvc->save($data->rec, 'rows');
+                }
             } catch (core_exception_Expect $e) {
                 reportException($e);
             }
@@ -1329,6 +1332,21 @@ class label_Prints extends core_Master
             
             $rowId += $copyId;
         }
+    }
+    
+    
+    /**
+     * Прегледът на етикета от единичния изглед, без запис на временните данни
+     *
+     * @param stdClass $rec
+     *
+     * @return core_ET
+     */
+    public function renderPreview($rec)
+    {
+        $data = $this->getLabelDataFromRec($rec, true);
+
+        return $this->renderLabel($data);
     }
     
     

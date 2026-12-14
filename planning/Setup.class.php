@@ -492,6 +492,7 @@ class planning_Setup extends core_ProtoSetup
         'migrate::normalizeHrCodes2639',
         'migrate::backfillTaskOrder2647',
         'migrate::backfillFixedFinalOrder2648',
+        'migrate::syncAssetLinkedFolders2651',
     );
 
 
@@ -634,6 +635,30 @@ class planning_Setup extends core_ProtoSetup
     public function forceBackfillUsedInTask2628()
     {
         core_CallOnTime::setCall('planning_AssetResources', 'BackfillUsedInTask', null, dt::addSecs(120));
+    }
+
+
+    /**
+     * Папките от връзките (таб "Ресурси") се добавят в полетата на оборудването; нищо не се маха,
+     * а папките само в полетата (без връзка) се записват в лога за ръчна проверка
+     */
+    public function syncAssetLinkedFolders2651()
+    {
+        $query = planning_AssetResources::getQuery();
+        $query->show('id,assetFolders,systemFolderId,unsortedFolders');
+        while ($rec = $query->fetch()) {
+            $linked = planning_AssetResources::getLinkedFolders($rec->id);
+            $onlyInFields = array();
+            foreach ($linked as $field => $data) {
+                foreach ($data['folders'] as $folderId) {
+                    planning_AssetResources::updateFolderField($rec->id, $folderId, true);
+                }
+                $onlyInFields = array_merge($onlyInFields, array_diff(array_keys(keylist::toArray($rec->{$field} ?? null)), array_keys($data['folders'])));
+            }
+            if (countR($onlyInFields)) {
+                planning_AssetResources::logNotice('Папки без връзка в таб "Ресурси": ' . implode(', ', $onlyInFields), $rec->id);
+            }
+        }
     }
 
 
