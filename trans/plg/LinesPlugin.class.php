@@ -789,7 +789,8 @@ class trans_plg_LinesPlugin extends core_Plugin
         if (isset($rec->lineId)) {
             if(($rec->_changeLine ?? null) || ($rec->_fromForm ?? null)) {
                 $mvc->updateLines[$rec->lineId] = $rec->lineId;
-                $mvc->syncLineDetails[$rec->lineId] = $rec->containerId;
+                // По документ: няколко документа към една линия в един процес се синхронизират всички
+                $mvc->syncLineDetails[$rec->containerId] = $rec->lineId;
             }
         }
     }
@@ -819,7 +820,7 @@ class trans_plg_LinesPlugin extends core_Plugin
         $recalcAutoDates = is_array($mvc->recalcAutoDates ?? null) ? $mvc->recalcAutoDates : array();
         unset($mvc->syncLineDetails, $mvc->updateLines, $mvc->recalcAutoDates);
 
-        foreach ($syncLineDetails as $lineId => $containerId) {
+        foreach ($syncLineDetails as $containerId => $lineId) {
             trans_LineDetails::sync($lineId, $containerId);
         }
 

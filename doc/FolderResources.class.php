@@ -8,7 +8,7 @@
  * @package   doc
  *
  * @author    Ivelin Dimov <ivelin_pdimov@abv.bg>
- * @copyright 2006 - 2017 Experta OOD
+ * @copyright 2006 - 2026 Experta EOOD
  * @license   GPL 3
  *
  * @since     v 0.1
@@ -175,13 +175,13 @@ class doc_FolderResources extends core_Manager
             $tpl->replace("style='margin-top:10px'", 'STYLE');
             $hint = $hint2 = '';
         } else {
-            $masterTitle = (string) ($data->masterMvc->singleTitle ?? '');
-            $hint = ',title=Добавяне на оборудване към ' . mb_strtolower($masterTitle);
-            $hint2 = ',title=Създаване на ново оборудване към ' . mb_strtolower($masterTitle);
+            $masterTitle = mb_strtolower(tr($data->masterMvc->singleTitle ?? ''));
+            $hint = ",title=Добавяне на оборудване към|* {$masterTitle}";
+            $hint2 = ",title=Създаване на ново оборудване към|* {$masterTitle}";
         }
 
         $title = ($DetailName == 'planning_Hr') ? 'Оператори' : 'Оборудване';
-        $tpl->append($title, 'title');
+        $tpl->append(tr($title), 'title');
         
         if (isset($data->newUrl)) {
             $tpl->append(ht::createLink('', $data->newUrl, false, "ef_icon=img/16/add.png{$hint2}"), 'title');

@@ -11,7 +11,7 @@
  * @package   expert
  *
  * @author    Milen Georgiev <milen@experta.bg>
- * @copyright 2006 - 2015 Experta OOD
+ * @copyright 2006 - 2026 Experta EOOD
  * @license   GPL 3
  *
  * @since     v 0.1
@@ -93,8 +93,9 @@ class expert_Dataset extends core_BaseClass
         $file = $stack[0]['file'] ?? null;
         $lineNum = $stack[0]['line'] ?? null;
         
+        // Правило от eval()-нат код няма файл, от който да се прочете редът
         if ($file && !isset($files[$file])) {
-            $files[$file] = explode("\n", file_get_contents($file));
+            $files[$file] = is_file($file) ? explode("\n", file_get_contents($file)) : array();
         }
         
         $line = ($file && $lineNum && isset($files[$file][$lineNum - 1])) ?

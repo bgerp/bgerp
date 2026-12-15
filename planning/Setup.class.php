@@ -295,6 +295,18 @@ defIfNot('PLANNING_BOM_TRANSFER_RECIPE_NOTES', 'no');
 defIfNot('PLANNING_SHOW_IND_TIME_ROLES', '');
 
 
+/**
+ * Известие за липса на първа продукция по задание->Толеранс
+ */
+defIfNot('PLANNING_JOB_FIRST_OUTPUT_TOLERANCE', 3 * 24 * 60 * 60);
+
+
+/**
+ * Известие за липса на първа продукция по задание->Роли/екипи
+ */
+defIfNot('PLANNING_JOB_FIRST_OUTPUT_NOTIFY_ROLES', '');
+
+
 
 /**
  * Производствено планиране - инсталиране / деинсталиране
@@ -393,6 +405,8 @@ class planning_Setup extends core_ProtoSetup
         'PLANNING_BOM_TRANSFER_NOTES' => array('enum(job=в Заданието,production=в Протокола за производство,yes=в Заданието и Протокола,no=Не се пренасят)', 'caption=Пренасяне от Рецептата в Заданието и Протокола за производство->Описанията на артикулите'),
         'PLANNING_BOM_TRANSFER_RECIPE_NOTES' => array('enum(job=в Заданието,production=в Протокола за производство,yes=в Заданието и Протокола,no=Не се пренася)', 'caption=Пренасяне от Рецептата в Заданието и Протокола за производство->Забележката от рецептата'),
         'PLANNING_SHOW_IND_TIME_ROLES' => array('keylist(mvc=core_Roles,select=role)', 'caption=Виждане на начислените минути за заработка (празно - всички)->Роли'),
+        'PLANNING_JOB_FIRST_OUTPUT_TOLERANCE' => array('time(suggestions=1 ден|2 дни|3 дни|5 дни|7 дни)', 'caption=Известие за липса на първа продукция по задание->Толеранс'),
+        'PLANNING_JOB_FIRST_OUTPUT_NOTIFY_ROLES' => array('keylist(mvc=core_Roles,select=role,groupBy=type)', 'caption=Известие за липса на първа продукция по задание->Роли/екипи'),
     );
 
 
@@ -431,6 +445,16 @@ class planning_Setup extends core_ProtoSetup
             'action' => 'RecalcTaskTimes',
             'period' => 5,
             'timeLimit' => 600,
+        ),
+
+        array(
+            'systemId' => 'Check Jobs First Output',
+            'description' => 'Известие за задания без първа продукция',
+            'controller' => 'planning_Jobs',
+            'action' => 'CheckFirstOutput',
+            'period' => 1440,
+            'offset' => 420,
+            'timeLimit' => 120,
         ),
 
         array(
@@ -639,24 +663,28 @@ class planning_Setup extends core_ProtoSetup
 
 
     /**
-     * Папките от връзките (таб "Ресурси") се добавят в полетата на оборудването; нищо не се маха,
-     * а папките само в полетата (без връзка) се записват в лога за ръчна проверка
+     * Добавя папките от таб "Ресурси" в полетата на оборудването, без да премахва данни.
+     * Записва в лога липсващите папки и папките без връзка за ръчна проверка.
      */
     public function syncAssetLinkedFolders2651()
     {
         $query = planning_AssetResources::getQuery();
         $query->show('id,assetFolders,systemFolderId,unsortedFolders');
         while ($rec = $query->fetch()) {
-            $linked = planning_AssetResources::getLinkedFolders($rec->id);
+            $assetId = (int) ($rec->id ?? 0);
+            $linked = planning_AssetResources::getLinkedFolders($assetId, $missingFolderIds);
+            if ($missingFolderIds) {
+                planning_AssetResources::logNotice('Връзки към липсващи папки: ' . implode(', ', $missingFolderIds), $assetId);
+            }
             $onlyInFields = array();
             foreach ($linked as $field => $data) {
                 foreach ($data['folders'] as $folderId) {
-                    planning_AssetResources::updateFolderField($rec->id, $folderId, true);
+                    planning_AssetResources::updateFolderField($assetId, $folderId, true);
                 }
-                $onlyInFields = array_merge($onlyInFields, array_diff(array_keys(keylist::toArray($rec->{$field} ?? null)), array_keys($data['folders'])));
+                $onlyInFields = array_merge($onlyInFields, array_diff(array_keys(keylist::toArray($rec->{$field} ?? null)), array_keys($data['folders']), $missingFolderIds));
             }
             if (countR($onlyInFields)) {
-                planning_AssetResources::logNotice('Папки без връзка в таб "Ресурси": ' . implode(', ', $onlyInFields), $rec->id);
+                planning_AssetResources::logNotice('Папки без връзка в таб "Ресурси": ' . implode(', ', $onlyInFields), $assetId);
             }
         }
     }

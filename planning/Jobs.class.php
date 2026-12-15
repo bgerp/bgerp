@@ -84,7 +84,7 @@ class planning_Jobs extends core_Master
     /**
      * Полетата, които могат да се променят с change_Plugin
      */
-    public $changableFields = 'oldJobId,storeId,dueDate,packQuantity,notes,tolerance,productionScrap,inputStores,sharedUsers,allowSecondMeasure';
+    public $changableFields = 'oldJobId,storeId,dueDate,startDate,firstOutputDate,packQuantity,notes,tolerance,productionScrap,inputStores,sharedUsers,allowSecondMeasure';
     
     
     /**
@@ -214,7 +214,7 @@ class planning_Jobs extends core_Master
     /**
      * Поле за дата по което ще филтрираме
      */
-    public $filterDateField = 'createdOn,dueDate,expectedDueDate,deliveryDate,modifiedOn,lastChangeStateOn,activatedOn';
+    public $filterDateField = 'createdOn,dueDate,expectedDueDate,startDate,firstOutputDate,deliveryDate,modifiedOn,lastChangeStateOn,activatedOn';
     
     
     /**
@@ -287,7 +287,7 @@ class planning_Jobs extends core_Master
      *
      * @see plg_Clone
      */
-    public $fieldsNotToClone = 'dueDate,quantityProduced,quantityDisassembled,history,oldJobId,secondMeasureQuantity,productViewCacheDate,salesBomIdOnActivation,instantBomIdOnActivation,productionBomIdOnActivation,disassemblyBomIdOnActivation,bomComponentsOnActivation';
+    public $fieldsNotToClone = 'dueDate,startDate,firstOutputDate,firstOutputNotifiedOn,quantityProduced,quantityDisassembled,history,oldJobId,secondMeasureQuantity,productViewCacheDate,salesBomIdOnActivation,instantBomIdOnActivation,productionBomIdOnActivation,disassemblyBomIdOnActivation,bomComponentsOnActivation';
 
 
     /**
@@ -344,6 +344,9 @@ class planning_Jobs extends core_Master
         $this->FLD('oldJobId', 'key2(mvc=planning_Jobs,selectSourceArr=planning_Jobs::getJobOptions,allowEmpty,forceAjax,maxSuggestions=100)', 'silent,after=productId,caption=Предходно задание,removeAndRefreshForm=notes|department|packagingId|quantityInPack|storeId,input=none,class=w100');
         $this->FLD('dueDate', 'date(smartTime)', 'caption=Падеж,mandatory,remember');
         $this->FLD('expectedDueDate', 'date(smartTime)', 'caption=Очакван падеж,input=none');
+        $this->FLD('startDate', 'date(smartTime)', 'caption=Начало на производство,after=dueDate');
+        $this->FLD('firstOutputDate', 'date(smartTime)', 'caption=Първа продукция,after=startDate');
+        $this->FLD('firstOutputNotifiedOn', 'datetime', 'caption=Известие за липса на първа продукция,input=none');
 
         $this->FLD('packagingId', 'key(mvc=cat_UoM, select=shortName, select2MinItems=0)', 'caption=Мярка', 'smartCenter,mandatory,input=hidden,before=packQuantity,silent,removeAndRefreshForm');
         $this->FNC('packQuantity', 'double(Min=0,smartRound)', 'caption=Количество,input,mandatory,after=jobQuantity');
@@ -415,6 +418,7 @@ class planning_Jobs extends core_Master
         if (($rec->type ?? null) == 'disassembly') {
             $form->setField('storeId', 'caption=Влагане от');
             $form->setField('inputStores', 'caption=Произвеждане в');
+            $form->setField('firstOutputDate', 'input=none');
         }
 
         $defaultProductId = $defaultProductPack = $defaultQuantity = null;
@@ -1038,6 +1042,14 @@ class planning_Jobs extends core_Master
                         arr::placeInAssocArray($data->listFields, array('expectedDueDate' => 'Очак. падеж'), null, 'dueDate');
                         $data->query->orderBy('expectedDueDate', 'ASC');
                         break;
+                    case 'startDate':
+                        arr::placeInAssocArray($data->listFields, array('startDate' => 'Начало'), null, 'dueDate');
+                        $data->query->orderBy('startDate', 'ASC');
+                        break;
+                    case 'firstOutputDate':
+                        arr::placeInAssocArray($data->listFields, array('firstOutputDate' => 'Първа продукция'), null, 'dueDate');
+                        $data->query->orderBy('firstOutputDate', 'ASC');
+                        break;
                 }
             }
 
@@ -1220,6 +1232,15 @@ class planning_Jobs extends core_Master
                 $form->setWarning('dueDate', 'Падежът е в миналото');
             }
 
+            if (!empty($rec->firstOutputDate) && $rec->firstOutputDate > $rec->dueDate) {
+                $form->setWarning('firstOutputDate', 'Първата продукция е след падежа');
+            }
+
+            $startLimit = !empty($rec->firstOutputDate) ? $rec->firstOutputDate : $rec->dueDate;
+            if (!empty($rec->startDate) && $rec->startDate > $startLimit) {
+                $form->setWarning('startDate', 'Началото на производството е след първата продукция/падежа');
+            }
+
             //  Проверка има ли други активни задания
             $id = isset($rec->clonedFromId) ? null : $rec->id;
             if(!haveRole('debug')){
@@ -1305,6 +1326,14 @@ class planning_Jobs extends core_Master
             }
         } else {
             $rec->_dueDateChanged = true;
+        }
+
+        // При нова дата за първа продукция контролът започва наново
+        if (isset($rec->id) && property_exists($rec, 'firstOutputDate')) {
+            $exFirstOutputDate = $mvc->fetchField($rec->id, 'firstOutputDate', false);
+            if ($exFirstOutputDate != $rec->firstOutputDate) {
+                $rec->firstOutputNotifiedOn = null;
+            }
         }
     }
     
@@ -2033,6 +2062,10 @@ class planning_Jobs extends core_Master
 
         $me->save_($rec, $saveFields);
         $me->touchRec($rec);
+
+        if ($rec->quantityProduced > 0) {
+            self::clearFirstOutputNotification($rec);
+        }
     }
 
 
@@ -2605,6 +2638,66 @@ class planning_Jobs extends core_Master
         $purchaseId = Request::get('purchaseId', 'int');
 
         return isset($saleId) || isset($purchaseId);
+    }
+
+
+    /**
+     * Известява, ако няма произведено количество след датата за първа продукция
+     */
+    public function cron_CheckFirstOutput()
+    {
+        $roles = planning_Setup::get('JOB_FIRST_OUTPUT_NOTIFY_ROLES');
+        if (empty($roles)) {
+
+            return;
+        }
+
+        $users = core_Users::getUsersByRoles($roles);
+        if (!countR($users)) {
+
+            return;
+        }
+
+        $tolerance = (int) planning_Setup::get('JOB_FIRST_OUTPUT_TOLERANCE');
+        $threshold = dt::addSecs(-1 * $tolerance, dt::today(), false);
+
+        $query = self::getQuery();
+        $query->in('state', array('active', 'wakeup'));
+        $query->where("#type != 'disassembly' AND #quantityProduced = 0 AND #firstOutputNotifiedOn IS NULL");
+        $query->where(array("#firstOutputDate < '[#1#]'", $threshold));
+        $query->show('id,firstOutputDate,firstOutputNotifiedOn');
+
+        while ($rec = $query->fetch()) {
+            $firstOutputDate = dt::mysql2verbal($rec->firstOutputDate, 'd.m.Y');
+            $msg = "|*#{$this->getHandle($rec->id)} |няма произведено количество към датата за първа продукция|* {$firstOutputDate}";
+            foreach (array_keys($users) as $userId) {
+                if (!static::haveRightFor('single', $rec->id, $userId)) {
+                    continue;
+                }
+
+                bgerp_Notifications::add($msg, array($this, 'single', 'id' => $rec->id), $userId);
+            }
+
+            $rec->firstOutputNotifiedOn = dt::now();
+            $this->save_($rec, 'firstOutputNotifiedOn');
+        }
+    }
+
+
+    /**
+     * Изчиства известието за липса на първа продукция
+     *
+     * @param stdClass $rec
+     * @return void
+     */
+    private static function clearFirstOutputNotification($rec)
+    {
+        if (empty($rec->firstOutputNotifiedOn)) {
+
+            return;
+        }
+
+        bgerp_Notifications::clear(array('planning_Jobs', 'single', 'id' => $rec->id), '*');
     }
 
 

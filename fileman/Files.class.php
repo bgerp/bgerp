@@ -1641,7 +1641,8 @@ class fileman_Files extends core_Master
                 if (!Mode::is('printing') && !Mode::is('text', 'xhtml') && !Mode::is('pdf')) {
                     $versionLabel = fileman_Versions::getDocLabel($fRec);
                     
-                    if (static::haveRightFor('single', $fRec)) {
+                    $viewFile = is_array($url) && strtolower($url[1] ?? '') === 'viewfile';
+                    if ($viewFile || static::haveRightFor('single', $fRec)) {
                         $attr['class'] .= ' ajaxContext';
                         $attr['name'] = 'context-holder';
                         ht::setUniqId($attr);
@@ -1649,7 +1650,7 @@ class fileman_Files extends core_Master
                         unset($attr['name'], $attr['id']);
                         
                         // Разрешаваме версията при отваряне на менюто, дори страницата да е останала отворена.
-                        $cid = is_array($url) && strtolower($url[1] ?? '') === 'viewfile' ? ($url[2] ?? null) : Mode::get('saveObjectsToCid');
+                        $cid = $viewFile ? ($url[2] ?? null) : Mode::get('saveObjectsToCid');
                         $dataUrl = toUrl(array('fileman_Files', 'getContextMenu', 'fh' => $fh, 'replaceId' => $replaceId, 'fileCid' => $cid), 'local');
                         $attr['data-id'] = $replaceId;
                         $attr['data-url'] = $dataUrl;
@@ -1755,8 +1756,9 @@ class fileman_Files extends core_Master
         
         $fRec = $this->fetchByFh($fh);
         expect($fRec);
-        
-        expect(fileman_Buckets::canAddFileToBucket($fRec->bucketId));
+        expect(empty($fRec->_version) && fileman_Versions::canReadVersion($fRec));
+
+        expect(fileman_Buckets::canAddFileToBucket($fRec->bucketId ?? null));
         
         $verId = $this->updateFile($fh, $data, $dataType);
         
@@ -2114,6 +2116,9 @@ class fileman_Files extends core_Master
         if ($cid = Request::get('fileCid', 'int')) {
             $doc = doc_Containers::getDocument($cid);
             expect($doc && $doc->haveRightFor('single'));
+            if (!core_Users::isPowerUser()) {
+                expect404(isset($doc->getLinkedFiles()[$fh]));
+            }
             $fh = fileman_Versions::getHnd($fh, doc_Files::getFilesTime($doc->fetch()));
         }
         expect($fRec = static::fetchByFh($fh));
@@ -2212,8 +2217,9 @@ class fileman_Files extends core_Master
         $rec = $this->fetch($id);
         
         expect($rec);
-        
-        $lRec = fileman_Log::updateLogInfo($rec->fileHnd, 'preview');
+        $this->requireRightFor('single', $rec);
+
+        $lRec = fileman_Log::updateLogInfo($rec->fileHnd ?? null, 'preview');
         
         if ($lRec) {
             
@@ -2293,6 +2299,21 @@ class fileman_Files extends core_Master
      */
     public static function on_BeforeGetRequiredRoles($mvc, &$roles, $action, $rec = null, $userId = null)
     {
+        if (is_object($rec) && in_array($action, array('single', 'download', 'printfiles', 'editfile'))) {
+            // core_Master проверява основния запис преди подготовката на изгледа на старата версия.
+            if ($action == 'single' && empty($rec->_version) && !empty($mvc->versionHndInUrl) && strtolower(Request::get('Act') ?? '') == 'single') {
+                $selected = static::fetchByFh($mvc->versionHndInUrl);
+                if ($selected && ($selected->id ?? null) == ($rec->id ?? null)) {
+                    $rec = $selected;
+                }
+            }
+            if (!fileman_Versions::canReadVersion($rec, $userId)) {
+                $roles = 'no_one';
+
+                return false;
+            }
+        }
+
         if ($action == 'download' && is_object($rec)) {
             $roles = $mvc->Buckets->fetchField($rec->bucketId, 'rolesForDownload');
         } elseif ($action == 'add' && is_object($rec)) {
@@ -2311,8 +2332,8 @@ class fileman_Files extends core_Master
      */
     public static function on_AfterGetRequiredRoles($mvc, &$roles, $action, $rec = null, $userId = null)
     {
-        if ($action == 'editfile' && !haveRole('powerUser')) {
-            if ($rec && $rec->createdBy != $userId) {
+        if ($action == 'editfile' && !haveRole('powerUser', $userId)) {
+            if ($rec && ($rec->createdBy ?? null) != $userId) {
                 $roles = 'no_one';
             }
         }
@@ -2377,9 +2398,13 @@ class fileman_Files extends core_Master
         }
         $row->fileName .= $mvc->getVerbal($rec, 'name') . '</span>';
 
-        // Стара версия - номерът ѝ и линк към текущата
+        // Само вътрешните потребители могат да преминат към текущата версия.
         if (!empty($rec->_version)) {
-            $row->fileName .= ' (' . tr('версия') . " {$rec->_version}, " . ht::createLink(tr('текуща'), array($mvc, 'single', $rec->_fileHnd)) . ')';
+            $row->fileName .= ' (' . tr('версия') . ' ' . $rec->_version;
+            if (core_Users::isPowerUser()) {
+                $row->fileName .= ', ' . ht::createLink(tr('текуща'), array($mvc, 'single', $rec->_fileHnd ?? null));
+            }
+            $row->fileName .= ')';
         }
         
         // Показваме и източника на файла
@@ -2418,11 +2443,11 @@ class fileman_Files extends core_Master
      */
     public function on_BeforePrepareSingle($mvc, &$tpl, $data)
     {
-        if (!empty($data->rec->id) && $mvc->versionHndInUrl) {
+        if (!empty($data->rec->id) && !empty($mvc->versionHndInUrl)) {
             $vRec = static::fetchByFh($mvc->versionHndInUrl);
-            if ($vRec && $vRec->id == $data->rec->id) {
-                $data->rec = $vRec;
-            }
+            $mvc->versionHndInUrl = null;
+            expect($vRec && ($vRec->id ?? null) == $data->rec->id);
+            $data->rec = $vRec;
         }
     }
     
@@ -2538,8 +2563,8 @@ class fileman_Files extends core_Master
             $data->toolbar->addBtn('Регенериране', array($mvc, 'Regenerate', 'fileHnd' => $data->rec->fileHnd, 'ret_url' => true), 'id=btn-regenerate', 'ef_icon = img/16/recycle.png, title=Повторна обработка на файла, order=19.99, row=2');
         }
 
-        if ($mvc->haveRightFor('printfiles', $data->rec->id)) {
-            $data->toolbar->addBtn('Печат', array($mvc, 'PrintFrame', 'fileHnd' => $data->rec->fileHnd, 'currentTab' => Request::get('currentTab'), 'ret_url' => true), 'id=btnPrint, target=_blank', "ef_icon = img/16/printer.png, title=Печат на изгледа");
+        if ($mvc->haveRightFor('printfiles', $data->rec ?? null)) {
+            $data->toolbar->addBtn('Печат', array($mvc, 'PrintFrame', 'fileHnd' => $data->rec->fileHnd ?? null, 'currentTab' => Request::get('currentTab'), 'ret_url' => true), 'id=btnPrint, target=_blank', "ef_icon = img/16/printer.png, title=Печат на изгледа");
         }
 
         $nameAndExt = $mvc->getNameAndExt($data->rec->name);

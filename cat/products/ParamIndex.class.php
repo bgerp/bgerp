@@ -222,6 +222,7 @@ class cat_products_ParamIndex extends cat_products_ProtoParamIndex
         self::stopTimer('fetch', $start);
         $rows = array();
         $error = null;
+        $paramRec = null;
 
         // Маркирането по време на обработката я връща към „Чакащ“ (@see finishProcessing)
         $stateRec = cat_products_ParamIndexState::startProcessing($productId, $stateRec);
@@ -242,19 +243,32 @@ class cat_products_ParamIndex extends cat_products_ProtoParamIndex
             $filterable = self::getFilterableParams();
             if (countR($filterable)) {
                 try {
-                    $rows = self::getIndexRows($productRec->id, $filterable);
+                    $rows = self::getIndexRows($productRec->id ?? $productId, $filterable, $paramRec);
                 } catch (core_exception_Redirect $e) {
                     throw $e;
                 } catch (Throwable $e) {
-                    $error = $e->getMessage();
+                    $error = $e;
                     reportException($e);
                 }
             }
         }
 
         if (isset($error)) {
-            cat_products_ParamIndexState::finishProcessing($productId, 'error', array('indexedOn' => dt::now(), 'lastError' => mb_substr($error, 0, 255)));
-            cat_Products::logErr('Грешка при индексиране на параметрите', $productId);
+            $context = 'извличане на параметрите';
+            if (isset($paramRec)) {
+                $context = 'параметър №' . (int) ($paramRec->id ?? 0);
+                foreach (array($paramRec->sysId ?? null, $paramRec->class ?? null) as $name) {
+                    if (is_string($name) && preg_match('/^\w+$/D', $name)) {
+                        $context .= ", {$name}";
+                    }
+                }
+            }
+
+            // След успешно индексиране lastError се изчиства. В лога оставяме само идентификаторите и типа на грешката.
+            $errorType = get_class($error);
+            $message = $context . ' - ' . (ltrim($error->getMessage(), '@') ?: $errorType);
+            cat_products_ParamIndexState::finishProcessing($productId, 'error', array('indexedOn' => dt::now(), 'lastError' => mb_substr($message, 0, 255)));
+            cat_Products::logErr("Грешка при индексиране на параметрите ({$context}, {$errorType})", $productId);
 
             return 'error';
         }
@@ -292,12 +306,13 @@ class cat_products_ParamIndex extends cat_products_ProtoParamIndex
     /**
      * Подготвя редовете за индекса на артикула
      *
-     * @param int   $productId  - ид на артикул
-     * @param array $filterable - филтрируемите параметри
+     * @param int           $productId  - ид на артикул
+     * @param array         $filterable - филтрируемите параметри
+     * @param stdClass|null $pRec       - текущият параметър за диагностика при изключение
      *
      * @return array
      */
-    protected static function getIndexRows($productId, $filterable)
+    protected static function getIndexRows($productId, $filterable, &$pRec = null)
     {
         // Чете се последно изчисленото, без преизчисляване и запис на артикула
         self::$isReindexing = true;
