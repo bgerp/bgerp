@@ -309,13 +309,15 @@ class planning_AssetResourceFolders extends core_Manager
     {
         $old = $rec->_oldLink ?? null;
 
-        // Запис само на отговорниците идва без папката
-        if (empty($rec->classId) || empty($rec->objectId) || empty($rec->folderId)) {
-            $rec = $mvc->fetch($id, 'classId,objectId,folderId', false);
+        // При частичен запис подаденият обект може да съдържа и незаписани промени по връзката.
+        if ($fields || empty($rec->classId) || empty($rec->objectId) || empty($rec->folderId)) {
+            $rec = $mvc->fetch((int) $id, 'classId,objectId,folderId', false);
         }
         if (!$rec) return;
 
-        if (is_object($old) && ($old->folderId != $rec->folderId || $old->objectId != $rec->objectId)) {
+        if (is_object($old) && (($old->folderId ?? null) != ($rec->folderId ?? null)
+            || ($old->objectId ?? null) != ($rec->objectId ?? null)
+            || ($old->classId ?? null) != ($rec->classId ?? null))) {
             self::syncAsset($old, false);
         }
         self::syncAsset($rec, true);
@@ -343,7 +345,7 @@ class planning_AssetResourceFolders extends core_Manager
     {
         if (empty($rec->objectId) || empty($rec->folderId) || ($rec->classId ?? null) != planning_AssetResources::getClassId()) return;
 
-        planning_AssetResources::updateFolderField($rec->objectId, $rec->folderId, $add);
+        planning_AssetResources::updateFolderField($rec->objectId ?? null, $rec->folderId ?? null, $add, true);
     }
 
 
