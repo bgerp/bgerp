@@ -551,6 +551,24 @@ abstract class deals_Helper
     
     
     /**
+     * Общ изглед на подробните описания в договори и оферти.
+     */
+    public static function addProductDescriptionLayout($tpl)
+    {
+        // При кратки описания не зареждаме допълнителни стилове и скриптове.
+        if (!preg_match('/\b(groupList|productImage|productPreviewHolder|stepParamTable|colorName)\b/', $tpl->content ?? '')) {
+            return;
+        }
+
+        $tpl->push('cat/tpl/css/productDescription.css', 'CSS', true);
+        $tpl->push('cat/tpl/js/productDescription.js', 'JS', true);
+        $tpl->appendOnce("\nif (window.render_fitDealProductDescriptions) render_fitDealProductDescriptions();", 'SCRIPTS');
+        jquery_Jquery::run($tpl, 'render_fitDealProductDescriptions();');
+        jquery_Jquery::runAfterAjax($tpl, 'fitDealProductDescriptions');
+    }
+
+
+    /**
      * Добавя забележки към описанието на артикул
      */
     public static function addNotesToProductRow(&$productRow, $notes)
