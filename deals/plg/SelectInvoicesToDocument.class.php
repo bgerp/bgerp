@@ -273,7 +273,15 @@ class deals_plg_SelectInvoicesToDocument extends core_Plugin
         if (empty($rec->containerId)) return;
 
         $invRecs = deals_InvoicesToDocuments::getInvoiceArr($rec->containerId);
-        if (!countR($invRecs)) return;
+        if (!countR($invRecs)) {
+
+            // Иначе липсата на раздела трябва да се досеща
+            if ($mvc instanceof deals_PaymentDocument && ($rec->state ?? null) == 'active' && countR($mvc->getReasonContainerOptions($rec))) {
+                $text .= "\n\n" . doc_plg_LlmExportable::systemNote('Not distributed to invoices');
+            }
+
+            return;
+        }
 
         $paymentData = $mvc->getPaymentData($rec);
         $currencyCode = currency_Currencies::getCodeById($paymentData->currencyId);

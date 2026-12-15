@@ -20,6 +20,7 @@ function expect($ok) { if (!$ok) throw new RuntimeException('Expectation failed'
 function tr($text) { return $text; }
 function setIfNot(&$value, $fallback) { if (!isset($value)) $value = $fallback; }
 class core_Plugin {}
+class core_Packs { public static function isInstalled($pack) { return false; } }
 class core_Exception_Expect extends Exception {}
 class arr { public static function make($text) { return explode(',', $text); } }
 class core_Type { public static function escape($text) { return htmlspecialchars($text, ENT_QUOTES, 'UTF-8'); } }
@@ -85,9 +86,11 @@ foreach (array('gdocs/Plugin', 'pixlr/Plugin', 'sharecad/View', 'sharecad/plugin
 }
 $mvc = new ViewerMvc();
 $res = null;
-$rec = (object) array('id' => 1, 'name' => 'A & B.pdf', 'fileHnd' => 'testPdf');
+$rec = (object) array('id' => 1, 'name' => 'A & B.pdf', 'fileHnd' => 'testPdf-1');
 $data = (object) array('rec' => $rec, 'toolbar' => new ViewerToolbar());
 (new gdocs_Plugin())->on_AfterPrepareSingleToolbar($mvc, $res, $data);
+check(fileman_Download::$calls === array('testPdf-1'), 'The external viewer receives only the selected version');
+$rec->fileHnd = 'testPdf';
 parse_str(parse_url($data->toolbar->buttons[0]['url'], PHP_URL_QUERY), $query);
 check(($query['url'] ?? null) === fileman_Download::$url, 'Google must receive the complete original URL');
 check(count($query) === 1, 'File query parameters must not become Google parameters');
@@ -117,10 +120,12 @@ check(!$toolbar->buttons, 'Do not offer Pixlr when no download URL is available'
 fileman_Download::$url = $downloadUrl;
 
 foreach (array('gdocs_Plugin', 'pixlr_Plugin', 'photopea_Plugin') as $plugin) {
+    fileman_Download::$calls = array();
     $data->toolbar = new ViewerToolbar();
     $mvc->allowed = false;
     (new $plugin())->on_AfterPrepareSingleToolbar($mvc, $res, $data);
     check(!$data->toolbar->buttons, 'No button without file access: ' . $plugin);
+    check(!fileman_Download::$calls, 'No download link without file access: ' . $plugin);
     $missing = new stdClass();
     (new $plugin())->on_AfterPrepareSingleToolbar($mvc, $res, $missing);
 }

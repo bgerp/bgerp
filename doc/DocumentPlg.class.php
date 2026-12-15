@@ -1669,23 +1669,29 @@ class doc_DocumentPlg extends core_Plugin
         // Екшън за разглеждане на файлове - добавя файловете в група и редикретва към сингъла му
         if ($action == 'viewfile') {
             $id = Request::get('id', 'int');
-            
-            $fh = Request::get('fh');
+
+            expect($fh = Request::get('fh', 'varchar'));
             
             $doc = doc_Containers::getDocument($id);
             
             $prev = $next = $cUrlStr = $findNext = $iPrev = null;
             $allFileArr = $fileNavArr = array();
             
-            if ($doc && $doc->haveRightFor('single') && !Mode::isReadOnly()) {
+            $canView = $doc && $doc->haveRightFor('single') && !Mode::isReadOnly();
+            $external = !core_Users::isPowerUser();
+            expect404(!$external || $canView);
+            if ($canView) {
                 $dRec = $doc->fetch();
                 
                 $linkedFilesArr = $doc->getLinkedFiles();
+                if ($external) {
+                    expect404(isset($linkedFilesArr[$fh]) && ($dRec->state ?? '') != 'rejected');
+                }
                 
                 if (!empty($linkedFilesArr)) {
                     $ourImgArr = core_Permanent::get('ourImgEmailArr');
                     
-                    $fileNavArr = core_Cache::get('doc_Files', 'fileNavArr|' . core_Users::getCurrent());;
+                    $fileNavArr = core_Cache::get('doc_Files', 'fileNavArr|' . core_Users::getCurrent()) ?: array();
 
                     foreach ($linkedFilesArr as $linkedFh => $name) {
                         $fRec = fileman::fetchByFh($linkedFh);
@@ -2986,13 +2992,14 @@ class doc_DocumentPlg extends core_Plugin
                 if (!doc_Threads::haveRightFor('single', $oRec->threadId, $userId) && ((($rec->createdBy ?? null) != $userId) || core_Users::haveRole('partner', $rec->createdBy ?? null))) {
                     
                     // Ако е инсталиран пакета 'colab'
-                    if (core_Packs::isInstalled('colab') && $oRec->threadId) {
+                    if (core_Packs::isInstalled('colab') && !empty($oRec->threadId)) {
 
                         // И нишката е споделена към контрактора (т.е първия документ в нея е видим и папката на нишката
                         // е споделена с партньора)
-                        $isVisibleToContractors = colab_Threads::haveRightFor('single', doc_Threads::fetch($oRec->threadId));
+                        $thread = doc_Threads::fetch((int) $oRec->threadId);
+                        $isVisibleToContractors = $thread && colab_Threads::haveRightFor('single', $thread, $userId);
 
-                        if ($isVisibleToContractors && doc_Containers::fetch($rec->containerId ?? null)->visibleForPartners == 'yes') {
+                        if ($isVisibleToContractors && !empty($oRec->containerId) && doc_Containers::fetchField((int) $oRec->containerId, 'visibleForPartners') == 'yes') {
                             
                             // Тогава позволяваме на контрактора да има достъп до сингъла на този документ
                             $requiredRoles = 'partner';

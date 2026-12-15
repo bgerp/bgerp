@@ -267,6 +267,7 @@ class deals_InvoicesToDocuments extends core_Manager
         unset($a);
 
         $remainingAmount = $paymentData->amount - array_sum(array_filter($iData['amount']));
+        $toFill = array();
         foreach ($iData['containerId'] as $k => $v){
             $iDoc = doc_Containers::getDocument($iData['containerId'][$k]);
             $iRec = $iDoc->fetch();
@@ -274,7 +275,8 @@ class deals_InvoicesToDocuments extends core_Manager
             if(empty($iData['amount'][$k])){
                 $expectedAmountToPayData = static::getExpectedAmountToPay($iRec->containerId, $rec->containerId, $ctx->subtractPayedByNow);
                 $totalValue = $iRec->dealValue - $iRec->discountAmount + $iRec->vatAmount;
-                if($iRec->type == 'dc_note' && $totalValue < 0){
+                $isCreditNote = ($iRec->type == 'dc_note' && $totalValue < 0);
+                if($isCreditNote){
                     $expectedAmountToPayData->amount = -1 * $expectedAmountToPayData->amount;
                 }
                 $vAmount = currency_CurrencyRates::convertAmount($expectedAmountToPayData->amount, null, $expectedAmountToPayData->currencyCode, $paymentCurrencyCode);
@@ -282,15 +284,21 @@ class deals_InvoicesToDocuments extends core_Manager
                 if($ctx->isReverse){
                     $vAmount = abs($vAmount);
                 }
-                if($iDoc->getInstance()->fetch("#type = 'dc_note' AND #originId = {$iData['containerId'][$k]} AND #dealValue < 0 AND #state = 'active'")){
-                    $defAmount = $vAmount;
-                } else {
-                    $defAmount = min($remainingAmount, $vAmount);
-                }
 
-                $iData['amount'][$k] = $defAmount;
-                $remainingAmount -= $defAmount;
+                // КИ поема само очакваното по нея, а с него се увеличава сумата за фактурите
+                if($isCreditNote && !$ctx->isReverse){
+                    $iData['amount'][$k] = $vAmount;
+                    $remainingAmount -= $vAmount;
+                } else {
+                    $toFill[$k] = $vAmount;
+                }
             }
+        }
+
+        foreach ($toFill as $k => $vAmount){
+            $defAmount = min($remainingAmount, $vAmount);
+            $iData['amount'][$k] = $defAmount;
+            $remainingAmount -= $defAmount;
         }
 
         return array($iData, $fullRecs);
@@ -608,9 +616,11 @@ class deals_InvoicesToDocuments extends core_Manager
         $Document = doc_Containers::getDocument($invoiceContainerId);
         $iRec = doc_Containers::getDocument($invoiceContainerId)->fetch();
 
+        $isCreditNote = false;
         if($Document->isInstanceOf('deals_InvoiceMaster')){
             $dRate = !empty($iRec->displayRate) ? $iRec->displayRate : $iRec->rate;
             $vAmount = abs(($iRec->dealValue + $iRec->vatAmount - $iRec->discountAmount) / $dRate);
+            $isCreditNote = (($iRec->type ?? null) == 'dc_note' && ($iRec->dealValue + $iRec->vatAmount - $iRec->discountAmount) < 0);
         } else {
             $vAmount = abs($iRec->amountDelivered / $iRec->currencyRate);
         }
@@ -641,6 +651,11 @@ class deals_InvoicesToDocuments extends core_Manager
                     $amountPaid  = $rec->amount / $rate;
                 } else {
                     $amountPaid = $rec->amount;
+                }
+
+                // По КИ и прихващането (минус), и връщането (плюс) я изразходват
+                if($isCreditNote){
+                    $amountPaid = abs($amountPaid);
                 }
 
                 $paidByNow += $amountPaid;

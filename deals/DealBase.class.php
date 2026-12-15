@@ -746,6 +746,26 @@ abstract class deals_DealBase extends core_Master
 
 
     /**
+     * Обединяването за LLM - в сингъла е само текст без хендъли
+     */
+    public static function on_AfterAfterGetLlmExport($mvc, &$text, $rec, $params)
+    {
+        if (empty($text)) return;
+
+        $merged = array();
+        foreach (keylist::toArray($rec->closedDocuments ?? '') as $closedId) {
+            $merged[] = '#' . $mvc->getHandle($closedId);
+        }
+        if (countR($merged)) {
+            $text .= "\n\n" . doc_plg_LlmExportable::systemNote('Merges ' . implode(', ', $merged) . ': their payments and closing documents are counted in this deal');
+        }
+        if (!empty($rec->closeWith)) {
+            $text .= "\n\n" . doc_plg_LlmExportable::systemNote('Merged into #' . $mvc->getHandle($rec->closeWith) . ': its payments and balance count there');
+        }
+    }
+
+
+    /**
      * След подготовка на табовете на документа
      * @see doc_plg_Tabs
      *

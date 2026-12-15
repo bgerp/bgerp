@@ -486,6 +486,8 @@ class deals_QuotationDetails extends doc_Detail
                     $row->rowspanId = $group[0]->rowspanId;
                     $row->TR_CLASS = $group[0]->TR_CLASS;
                 } else {
+                    // Едно описание за всички количества, независимо от височината на ценовите редове.
+                    $row->productId = new ET("<div class='dealProductDescription'>[#1#]</div>", $row->productId ?? '');
                     $prot = md5($groupKey . $data->masterData->rec->id);
                     $row->rowspanId = $row->rowspanpId = "product-row{$prot}";
                     $zebra = $row->TR_CLASS = ($zebra == 'zebra0') ? 'zebra1' :'zebra0';
@@ -933,8 +935,12 @@ class deals_QuotationDetails extends doc_Detail
 
         // Променливи за определяне да се скриват ли някои колони
         $hasQuantityColOpt = false;
+        $hasQuantityVariants = false;
         if (!empty($data->rows)) {
             foreach ($data->rows as $index => $arr) {
+                if (countR($arr) > 1) {
+                    $hasQuantityVariants = true;
+                }
                 list(, $optional) = explode('|', $index);
                 foreach ($arr as $row) {
                     core_RowToolbar::createIfNotExists($row->_rowTools);
@@ -1033,6 +1039,7 @@ class deals_QuotationDetails extends doc_Detail
             }
 
             $dTpl->removeBlocks();
+            deals_Helper::addProductDescriptionLayout($dTpl);
             $tpl->append($dTpl, 'MANDATORY');
         }
 
@@ -1054,6 +1061,7 @@ class deals_QuotationDetails extends doc_Detail
 
             $oTpl->removePlaces();
             $oTpl->removeBlocks();
+            deals_Helper::addProductDescriptionLayout($oTpl);
             $tpl->append($oTpl, 'OPTIONAL');
         }
 
@@ -1061,10 +1069,12 @@ class deals_QuotationDetails extends doc_Detail
             $tpl->append(".quote-col-opt{$masterRec->id} {display:none;} .product-id-opt-product {width:65%;}", 'STYLES');
         }
 
-        // Закачане на JS
-        $tpl->push('sales/js/ResizeQuoteTable.js', 'JS');
-        jquery_Jquery::run($tpl, 'resizeQuoteTable();');
-        jquery_Jquery::runAfterAjax($tpl, 'resizeQuoteTable');
+        // Изравняване на редовете е нужно само при няколко количества за едно описание.
+        if ($hasQuantityVariants) {
+            $tpl->push('sales/js/ResizeQuoteTable.js', 'JS');
+            jquery_Jquery::run($tpl, 'resizeQuoteTable();');
+            jquery_Jquery::runAfterAjax($tpl, 'resizeQuoteTable');
+        }
 
         return $tpl;
     }
