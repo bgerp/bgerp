@@ -124,6 +124,7 @@ class planning_AssetResourceFolders extends core_Manager
 
         // Подготвяме вербалните стойности за редовете
         $this->prepareListRows($data);
+        $data->listFields = 'folderId=Папка,users=Отговорници';
 
         if(($data->masterMvc ?? null) instanceof planning_AssetResources){
             foreach ($data->rows as $id => $row){
@@ -177,7 +178,6 @@ class planning_AssetResourceFolders extends core_Manager
         
         // Попълваме таблицата с редовете
         setIfNot($data->listTableMvc, clone $this);
-        $data->listFields = 'folderId=Папка,users=Отговорници';
         $tpl->append($this->renderListTable($data), 'ListTable');
         
         // Попълваме таблицата с редовете
