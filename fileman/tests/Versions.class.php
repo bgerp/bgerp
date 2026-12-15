@@ -409,6 +409,59 @@ class fileman_tests_Versions extends unit_Class
     
     
     /**
+     * Публичната връзка към документ не дава директен достъп по манипулатор или до историята.
+     */
+    public static function test_versionAccess($mvc)
+    {
+        list($fh, $before) = self::fileWithOldVersion();
+        $note = self::newNote($fh);
+        self::setNote($note, array('state' => 'active', 'activatedOn' => $before));
+        $current = fileman_Files::fetchByFh($fh);
+        $old = fileman_Files::fetchByFh($fh, null, $before);
+        self::check(!empty($old->_version) && $old->_version == 1, 'document selects the first version');
+        foreach (array($old, $current) as $file) {
+            self::check(fileman_Versions::canReadVersion($file), 'internal user keeps history');
+            self::check(!fileman_Versions::canReadVersion($file, core_Users::ANONYMOUS_USER), 'no direct anonymous access');
+        }
+        $plain = fileman_Files::fetchByFh(self::newFile());
+        self::check(fileman_Versions::canReadVersion($plain, core_Users::ANONYMOUS_USER), 'ordinary file keeps its download rules');
+
+        Mode::push('currentUserRec', null);
+        Mode::push('saveObjectsToCid', $note->containerId ?? null);
+        try {
+            $data = (object) array('rec' => $old, 'tabs' => array('info' => new stdClass()));
+            fileman_Versions::prepareFileTab($data);
+            self::check(!isset($data->tabs['versions']), 'no public history tab');
+            $label = trim(strip_tags(fileman_Versions::getDocLabel($current)));
+            self::check($label == tr('в.||v.') . '1', 'no reference to another version');
+        } finally {
+            Mode::pop('saveObjectsToCid');
+            Mode::pop('currentUserRec');
+        }
+    }
+
+
+    /**
+     * Печатният изглед използва MID на документа и след приключване на действието за печат.
+     */
+    public static function test_printLink($mvc)
+    {
+        list($fh) = self::fileWithOldVersion();
+        Request::push(array('Ctr' => 'doc_Notes', 'Act' => 'single', 'Printing' => 'yes'));
+        Mode::push('printing', true);
+        Mode::push('action', null);
+        try {
+            $url = fileman_Files::generateUrl($fh, false);
+            self::check(strpos($url, doc_DocumentPlg::getMidPlace()) !== false && strpos($url, $fh) === false, 'printed file uses the document link');
+        } finally {
+            Mode::pop('action');
+            Mode::pop('printing');
+            Request::pop();
+        }
+    }
+
+
+    /**
      * Възстановяването е нова версия със старите данни
      *
      * @param fileman_Versions $mvc

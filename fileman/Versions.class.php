@@ -450,6 +450,59 @@ class fileman_Versions extends core_Manager
     
     
     /**
+     * Директен достъп по манипулатор. За партньор е нужен достъпен документ с точно тази версия.
+     * Публичните връзки се проверяват отделно по документа или ключа, без да дават такова право.
+     */
+    public static function canReadVersion($file, $userId = null)
+    {
+        $fh = $file->_fileHnd ?? $file->fileHnd ?? '';
+        if (!$fh) {
+
+            return false;
+        }
+        $userId = (int) ($userId ?? core_Users::getCurrent());
+        if ($userId == core_Users::SYSTEM_USER || ($userId > 0 && core_Users::isPowerUser($userId))) {
+
+            return true;
+        }
+
+        $versions = self::getList($fh);
+        if (!$versions) {
+
+            return empty($file->_version);
+        }
+        if ($userId <= 0 || ($file->state ?? '') == 'rejected' || !haveRole('partner', $userId)) {
+
+            return false;
+        }
+
+        $version = $file->_version ?? end($versions)->version ?? null;
+        $dataId = $versions[$version]->dataId ?? null;
+        if (!$dataId || $dataId != ($file->dataId ?? null)) {
+
+            return false;
+        }
+        foreach (doc_Files::getDocsTimes($fh) ?: array() as $cid => $time) {
+            if ((self::getSeen($versions, $time)->version ?? null) != $version) {
+                continue;
+            }
+            try {
+                $doc = doc_Containers::getDocument((int) $cid);
+                $rec = $doc->fetch();
+                if (!empty($rec->state) && !in_array($rec->state, array('draft', 'pending', 'rejected')) && $doc->haveRightFor('single', $userId)) {
+
+                    return true;
+                }
+            } catch (core_exception_Expect $e) {
+                continue;
+            }
+        }
+
+        return false;
+    }
+
+
+    /**
      * Етикетът до файла в показвания документ: версията, която той вижда, и по-новата, ако има
      *
      * @param stdClass $fRec - записът на файла
@@ -473,9 +526,10 @@ class fileman_Versions extends core_Manager
         
         $last = end($versions);
         $seen = self::getSeen($versions, self::getContainerTime($cId));
-        $label = tr('в.||v.') . $seen->version;
-        if ($seen->version != $last->version) {
-            $label .= ' (' . ht::createLink(tr('има||latest') . ' ' . tr('в.||v.') . $last->version, array('fileman_Files', 'single', $fRec->fileHnd)) . ')';
+        $label = tr('в.||v.') . ($seen->version ?? '');
+        $latest = $last->version ?? null;
+        if (($seen->version ?? null) != $latest && core_Users::isPowerUser()) {
+            $label .= ' (' . ht::createLink(tr('има||latest') . ' ' . tr('в.||v.') . $latest, array('fileman_Files', 'single', $fRec->fileHnd ?? null)) . ')';
         }
         
         return " <span class='quiet'>{$label}</span>";
@@ -511,7 +565,7 @@ class fileman_Versions extends core_Manager
      */
     public static function prepareFileTab($data)
     {
-        if (empty($data->tabs) || empty($data->rec)) {
+        if (empty($data->tabs) || empty($data->rec) || !core_Users::isPowerUser()) {
             
             return;
         }
@@ -619,6 +673,7 @@ class fileman_Versions extends core_Manager
      */
     public function act_Restore()
     {
+        requireRole('powerUser');
         $fh = Request::get('fh');
         $version = Request::get('version', 'int');
         expect($fh && $version && !self::parseHnd($fh));

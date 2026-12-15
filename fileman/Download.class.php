@@ -310,6 +310,7 @@ class fileman_Download extends core_Manager
         
         // Очакваме да има такъв запис
         expect($fRec, 'Няма такъв запис.');
+        expect404(fileman_Versions::canReadVersion($fRec));
         
         // Изричното сваляне влиза в последните файлове на потребителя, вградените картинки в писмата - не
         if (Request::get('forceDownload')) {
@@ -317,10 +318,6 @@ class fileman_Download extends core_Manager
         } else {
             fileman::updateLastUse($fRec);
         }
-        
-        // TODO не е необходимо да има права за сваляне ?
-        // Очакваме да има права за сваляне
-//        $this->Files->requireRightFor('download', $fRec);
         
         // Генерираме линк за сваляне
         $link = $this->getDownloadUrl($fh, 1);
@@ -431,6 +428,7 @@ class fileman_Download extends core_Manager
 
         // Очакваме да има такъв запис
         expect($fRec, 'Няма такъв запис.');
+        expect404(fileman_Versions::canReadVersion($fRec));
 
         fileman::updateLastUse($fRec);
 
@@ -445,6 +443,10 @@ class fileman_Download extends core_Manager
             'Cache-Control' => 'public, max-age=3600',
             'Pragma' => 'public',
         );
+        if (fileman_Versions::getList($fRec->_fileHnd ?? $fh)) {
+            $headers['Cache-Control'] = 'private, no-store';
+            $headers['Pragma'] = 'no-cache';
+        }
         $this->invoke('BeforeServeFile', array($fRec, &$headers));
         foreach ($headers as $name => $value) {
             header($name . ': ' . $value);

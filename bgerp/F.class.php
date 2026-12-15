@@ -80,28 +80,23 @@ class bgerp_F extends core_Manager
      */
     public function act_S()
     {
-        // MID' а на документа
-        $mid = Request::get('id');
-        
-        // Името на файла
-        $name = Request::get('n');
-        
+        $mid = Request::get('id', 'varchar');
+        $name = Request::get('n', 'varchar');
+        expect404($mid && is_string($name) && $name !== '');
         $bucketId = Request::get('b');
-        
-        // Името в долен регистър
         $name = mb_strtolower($name);
         
         // Очакваме да има изпратен документ с mid' а
-        expect(($actRec = doclog_Documents::getActionRecForMid($mid, false)) && ($actRec->containerId), 'Няма информация.');
+        $actRec = doclog_Documents::getActionRecForMid($mid, false);
+        $cid = (int) ($actRec->containerId ?? 0);
+        expect404($cid > 0);
         
         // Записваме, ако не е записоно, че файла е отворено от ip
-        doclog_Documents::opened($actRec->containerId, $mid);
-        
-        // Вземаме документа
-        $doc = doc_Containers::getDocument($actRec->containerId);
+        doclog_Documents::opened($cid, $mid);
+        $doc = doc_Containers::getDocument($cid);
         
         // Ако екшъна не е за изпращане вземаме него
-        if ($actRec->action != doclog_Documents::ACTION_SEND) {
+        if (($actRec->action ?? null) != doclog_Documents::ACTION_SEND) {
             $actRecSend = doclog_Documents::getActionRecForMid($mid, doclog_Documents::ACTION_SEND);
             
             if ($actRecSend) {
@@ -116,47 +111,41 @@ class bgerp_F extends core_Manager
         
         expect($docRec);
         
-        // Ако докъмента е отхвърлен, да не се показва на нерегистрирани потребители
-        if ($docRec->state == 'rejected') {
+        $state = $docRec->state ?? '';
+        if ($state == 'rejected' || ($state == 'draft' && empty($doc->canEmailDraft))) {
             requireRole('powerUser');
         }
         
-        Mode::push('saveObjectsToCid', $actRec->containerId);
-        
-        // Форсираме потребителя, който е изпратил документа
+        // Извличаме връзките като изпращача, но връщаме файла с правата на получателя.
+        Mode::push('saveObjectsToCid', $cid);
         $sudo = false;
-        if ($actRec) {
-            if (!$actRec->createdBy > 0) {
-                $userId = $actRec->createdBy;
-            } else {
-                $options = bgerp_L::getDocOptions($actRec->containerId, $actRec->mid);
-                $userId = $options['__userId'];
+        try {
+            $userId = (int) ($actRec->createdBy ?? 0);
+            if ($userId) {
+                $options = bgerp_L::getDocOptions($cid, $mid);
+                $userId = (int) ($options['__userId'] ?? 0);
             }
-            
             if ($userId > 0) {
                 $sudo = core_Users::sudo($userId);
             }
+            $linkedFiles = $doc->getLinkedFiles();
+        } finally {
+            if ($sudo) {
+                core_Users::exitSudo();
+            }
+            Mode::pop('saveObjectsToCid');
         }
-        
-        // Вземаме линкнатите файлове в документите
-        $linkedFiles = $doc->getLinkedFiles();
-        
-        if ($sudo) {
-            core_Users::exitSudo();
-        }
-        
-        Mode::pop('saveObjectsToCid');
         
         $resFileHnd = '';
         
         foreach ((array) $linkedFiles as $fh => $fName) {
-            $fName = mb_strtolower($fName);
+            $fName = mb_strtolower($fName ?? '');
             
             if ($name == $fName) {
                 $fRec = fileman_Files::fetchByFh($fh);
                 
                 // TODO - remove !isset($bucketId)
-                if (!isset($bucketId) || $fRec->bucketId == $bucketId) {
+                if ($fRec && (!isset($bucketId) || ($fRec->bucketId ?? null) == $bucketId)) {
                     $resFileHnd = $fh;
                     
                     break;
@@ -170,9 +159,9 @@ class bgerp_F extends core_Manager
             foreach ((array) $linkedFiles as $fh => $fName) {
                 $fRec = fileman_Files::fetchByFh($fh);
                 
-                if (mb_strtolower($fRec->name) == $name) {
+                if ($fRec && mb_strtolower($fRec->name ?? '') == $name) {
                     // TODO - remove !isset($bucketId)
-                    if (!isset($bucketId) || $fRec->bucketId == $bucketId) {
+                    if (!isset($bucketId) || ($fRec->bucketId ?? null) == $bucketId) {
                         $resFileHnd = $fh;
                         
                         break;
@@ -181,11 +170,14 @@ class bgerp_F extends core_Manager
             }
         }
         
-        expect($resFileHnd, 'Няма такъв файл');
+        expect404($resFileHnd);
         
-        // В зависимост от това дали има права за разгреждане - линк към сингъла или за сваляне
-        // Документът вижда файла към своя момент
-        $url = fileman_Files::generateUrl_(fileman_Versions::getHnd($resFileHnd, doc_Files::getFilesTime($docRec)), true);
+        $time = doc_Files::getFilesTime($docRec);
+        if (core_Users::isPowerUser()) {
+            $url = fileman_Files::generateUrl_(fileman_Versions::getHnd($resFileHnd, $time), true);
+        } else {
+            $url = self::getSharedDownloadUrl($resFileHnd, $time ?? $actRec->createdOn ?? null);
+        }
         
         // Записваме в лога за файлове, информация за свалянето
         doclog_Documents::downloaded($mid, $resFileHnd);
@@ -527,6 +519,23 @@ class bgerp_F extends core_Manager
     
     
     /**
+     * След проверка на MID или на срочен ключ даваме само копие на избраната версия.
+     */
+    private static function getSharedDownloadUrl($fh, $time)
+    {
+        expect404($fh && $time);
+        $fh = fileman_Versions::getHnd($fh, $time);
+        $file = fileman_Files::fetchByFh($fh);
+        expect404($file && ($file->state ?? '') != 'rejected' && !fileman_Files::isDanger($file, 0.00001));
+        expect404($url = fileman_Download::getDownloadUrl($fh));
+        fileman_Log::updateLogInfo($file, 'preview');
+        fileman::logRead('Сваляне', $file->id ?? null);
+
+        return $url;
+    }
+
+
+    /**
      * Екшън за сваляне на файла - с валидност
      */
     public function act_G()
@@ -542,10 +551,16 @@ class bgerp_F extends core_Manager
             return new Redirect(array('Index'), '|Изтекла или липсваща връзка', 'error');
         }
         
-        $fName = fileman_Files::fetchByFh($rec->fileHnd, 'name');
+        $fh = $rec->fileHnd ?? '';
+        if (!core_Users::isPowerUser()) {
+
+            return new Redirect(self::getSharedDownloadUrl($fh, $rec->createdOn ?? null));
+        }
+
+        $fName = fileman_Files::fetchByFh($fh, 'name');
         header("Content-Disposition: attachment; filename={$fName}");
         
-        return Request::forward(array('fileman_Download', 'download', 'fh' => $rec->fileHnd, 'forceDownload' => true));
+        return Request::forward(array('fileman_Download', 'download', 'fh' => $fh, 'forceDownload' => true));
     }
     
     
@@ -580,7 +595,7 @@ class bgerp_F extends core_Manager
 
     public static function renderFileHistory($file)
     {
-        if (!$file || !haveRole('user') || !fileman_Files::haveRightFor('single', $file)) {
+        if (!$file || !core_Users::isPowerUser() || !fileman_Files::haveRightFor('single', $file)) {
             return '';
         }
         $query = self::getQuery();

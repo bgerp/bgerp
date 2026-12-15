@@ -27,6 +27,7 @@ define('EF_APP_NAME', 'synthetic');
 $checks = 0;
 function verifyDownload($condition, $message) { global $checks; if (!$condition) throw new RuntimeException($message); $checks++; }
 function expect($condition, $message = '') { if (!$condition) throw new RuntimeException($message); }
+function expect404($condition) { expect($condition, 'Unavailable'); }
 function countR($value) { return is_array($value) ? count($value) : 0; }
 function defIfNot($name, $value) { if (!defined($name)) define($name, $value); }
 function getFullPath($path) { global $framework; return $framework . '/' . $path; }
@@ -108,6 +109,34 @@ class fileman_Files
 
         return $field ? ($rec->{$field} ?? null) : ($rec ? clone $rec : false);
     }
+}
+require $framework . '/fileman/Versions.class.php';
+class DownloadVersions extends fileman_Versions
+{
+    public static function setVersions($versions) { self::$listCache['synthetic-handler'] = $versions; }
+}
+class core_Users
+{
+    const SYSTEM_USER = -1;
+    public static function getCurrent() { return 2; }
+    public static function isPowerUser($userId) { return $userId === 1; }
+}
+function haveRole($role, $userId) { return $role === 'partner' && $userId === 2; }
+class doc_Files
+{
+    public static function getDocsTimes($fh) { return array(10 => '2025-01-02', 20 => '2025-01-04'); }
+}
+class doc_Containers
+{
+    public static $documents = array();
+    public static function getDocument($cid) { return self::$documents[$cid]; }
+}
+class DownloadDocument
+{
+    public $state = 'active', $reader;
+    public function __construct($reader) { $this->reader = $reader; }
+    public function fetch() { return $this; }
+    public function haveRightFor($action, $userId) { return $action === 'single' && $userId === $this->reader; }
 }
 class ServeBodyReached extends RuntimeException {}
 class fileman
@@ -197,14 +226,55 @@ try {
     verifyDownload(fileman_Download::getDownloadUrl('synthetic-handler') === false, 'A hook may explicitly decline publication');
     DownloadPolicy::$override = false;
     Request::$values = array('fh' => 'synthetic-handler');
+    $versions = array(
+        1 => (object) array('version' => 1, 'dataId' => 101, 'from' => '2025-01-01'),
+        2 => (object) array('version' => 2, 'dataId' => 102, 'from' => '2025-01-03'),
+    );
+    DownloadVersions::setVersions($versions);
+    doc_Containers::$documents = array(10 => new DownloadDocument(2), 20 => new DownloadDocument(1));
+    $file = fileman_Files::$records['synthetic-handler'];
+    $file->dataId = 102;
+    $old = clone $file;
+    $old->_version = 1;
+    $old->dataId = 101;
+    verifyDownload(fileman_Versions::canReadVersion($old) && !fileman_Versions::canReadVersion($file),
+        'The first document grants just its own version');
+    verifyDownload(!fileman_Versions::canReadVersion($old, 0) && fileman_Versions::canReadVersion($file, 1),
+        'Anonymous and internal readers have different access');
+    $before = count(DownloadPolicy::$calls);
+    failedDownloadOperation(function () { cls::$instance->act_Download(); }, 'Download requires the selected version');
+    failedDownloadOperation(function () { cls::$instance->act_Serve(); }, 'Inline serving requires the selected version');
+    verifyDownload(!fileman::$lastUse && !fileman::$extracted && count(DownloadPolicy::$calls) == $before,
+        'An unavailable version is neither logged, published nor extracted');
+    doc_Containers::$documents[20]->reader = 2;
+    verifyDownload(fileman_Versions::canReadVersion($old) && fileman_Versions::canReadVersion($file),
+        'A second share independently grants the second version');
+    $second = clone $file;
+    $second->_version = 2;
+    $versions[3] = (object) array('version' => 3, 'dataId' => 103, 'from' => '2025-01-05');
+    DownloadVersions::setVersions($versions);
+    $file->dataId = 103;
+    verifyDownload(fileman_Versions::canReadVersion($old) && fileman_Versions::canReadVersion($second)
+        && !fileman_Versions::canReadVersion($file), 'A third, unshared version stays private');
+    foreach (array('rejected', 'draft', 'pending') as $state) {
+        doc_Containers::$documents[10]->state = $state;
+        verifyDownload(!fileman_Versions::canReadVersion($old) && fileman_Versions::canReadVersion($second),
+            'Only an eligible document grants its version: ' . $state);
+    }
+    DownloadVersions::setVersions(array());
     serveDownloadFixture();
     $expectedHeaders = array('Content-Type' => 'text/plain', 'Content-Length' => filesize($original),
         'Content-Disposition' => 'inline; filename="report.txt"', 'Cache-Control' => 'public, max-age=3600', 'Pragma' => 'public');
     verifyDownload(DownloadPolicy::$headers === $expectedHeaders, 'Unmodified serve headers retain every native value');
-    DownloadPolicy::$private = true;
-    serveDownloadFixture();
     $expectedHeaders['Cache-Control'] = 'private, no-store';
     $expectedHeaders['Pragma'] = 'no-cache';
+    DownloadVersions::setVersions(array_slice($versions, 0, 2, true));
+    $file->dataId = 102;
+    serveDownloadFixture();
+    verifyDownload(DownloadPolicy::$headers === $expectedHeaders, 'A versioned inline response is private');
+    DownloadVersions::setVersions(array());
+    DownloadPolicy::$private = true;
+    serveDownloadFixture();
     verifyDownload(DownloadPolicy::$headers === $expectedHeaders, 'A policy changes only the requested serve headers');
     DownloadPolicy::$deny = true;
     $before = count(fileman::$extracted);
