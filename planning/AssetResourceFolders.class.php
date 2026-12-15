@@ -264,16 +264,11 @@ class planning_AssetResourceFolders extends core_Manager
      */
     protected static function on_AfterInputEditForm($mvc, &$form)
     {
-        $rec = $form->rec;
-        if ($form->isSubmitted()) {
-            if($rec->classId == planning_AssetResources::getClassId()){
-                $Cover = doc_Folders::getCover($rec->folderId);
-                if($Cover->isInstanceOf('planning_Centers')){
-                    if(!planning_AssetResources::canAssetBeAddedToFolder($rec->objectId, $rec->folderId)) {
-                        $form->setError('folderId', 'Материалните ресурс не може да е в повече от един център на дейност|*!');
-                    }
-                }
-            }
+        $rec = $form->rec ?? null;
+        if (!$form->isSubmitted() || ($rec->classId ?? null) != planning_AssetResources::getClassId()) return;
+
+        if (!planning_AssetResources::canAssetBeAddedToFolder($rec->objectId ?? null, $rec->folderId ?? null, $rec->id ?? null)) {
+            $form->setError('folderId', 'Материалните ресурс не може да е в повече от един център на дейност|*!');
         }
     }
 

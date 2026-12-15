@@ -1406,24 +1406,38 @@ class planning_AssetResources extends core_Master
 
 
     /**
-     * Може ли материалното оборудването да се добави в посочената папка
+     * Може ли оборудването да се добави или премести в посочената папка
      *
-     * @param int $assetId
-     * @param int $folderId
+     * @param int      $assetId
+     * @param int      $folderId
+     * @param int|null $linkId Редактираната връзка при преместване
+     *
      * @return bool
      */
-    public static function canAssetBeAddedToFolder($assetId, $folderId)
+    public static function canAssetBeAddedToFolder($assetId, $folderId, $linkId = null)
     {
+        $assetId = (int) $assetId;
+        $folderId = (int) $folderId;
+        $linkId = (int) $linkId;
+        if ($assetId <= 0 || $folderId <= 0) return false;
+
         // Ограничението е само за папки на центрове на дейност, в система/проект може да се добавя свободно
         $Cover = doc_Folders::getCover($folderId);
         if (!$Cover->isInstanceOf('planning_Centers')) return true;
 
-        $resourceType = planning_AssetGroups::fetchField(planning_AssetResources::fetchField($assetId, 'groupId'), 'type');
+        $groupId = (int) planning_AssetResources::fetchField($assetId, 'groupId');
+        if ($groupId <= 0) return false;
+
+        $resourceType = planning_AssetGroups::fetchField($groupId, 'type');
         if ($resourceType == 'material') {
-            $assetClassId = planning_AssetResources::getClassId();
             $query = planning_AssetResourceFolders::getQuery();
             $query->EXT('coverClass', 'doc_Folders', 'externalKey=folderId');
-            $query->where("#classId = {$assetClassId} AND #objectId = {$assetId} AND #folderId != '{$folderId}' AND #coverClass = " . planning_Centers::getClassId());
+            $query->where(array("#classId = '[#1#]' AND #objectId = '[#2#]'", planning_AssetResources::getClassId(), $assetId));
+            $query->where(array("#folderId != '[#1#]' AND #coverClass = '[#2#]'", $folderId, planning_Centers::getClassId()));
+            // Старата папка на редактирания ред се заменя при записа.
+            if ($linkId > 0) {
+                $query->where(array("#id != '[#1#]'", $linkId));
+            }
 
             if ($query->count() > 0) return false;
         }
