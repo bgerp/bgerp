@@ -307,6 +307,17 @@ try {
         'Send an attachment without caching or redirecting');
     verifyDownload($rows === serialize(core_Manager::$records) && file_get_contents($publicPath) === 'Synthetic report content',
         'A direct download neither creates nor refreshes public copies');
+    foreach (array('png' => 'image/png', 'jpeg' => 'image/jpeg', 'webp' => 'image/webp', 'mp4' => 'video/mp4',
+        'mp3' => 'audio/mpeg', 'wav' => 'audio/wav', 'aac' => 'audio/aac', 'html' => 'application/octet-stream',
+        'svg' => 'application/octet-stream', 'docx' => 'application/octet-stream') as $ext => $type) {
+        $media = clone $old;
+        $media->name = 'sample.' . $ext;
+        $download = fileman_Download::openDownload($media);
+        fclose($download['stream']);
+        $headers = $download['headers'];
+        verifyDownload(($headers['Content-Type'] ?? '') === $type && strpos($headers['Content-Disposition'] ?? '', 'attachment;') === 0
+            && ($headers['Cache-Control'] ?? '') === 'private, no-store', 'Download type and disposition: ' . $ext);
+    }
     DownloadPolicy::$override = true;
     DownloadPolicy::$result = false;
     failedDownloadOperation(function () use ($old) { fileman_Download::openDownload($old); }, 'Honor the download policy');

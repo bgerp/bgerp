@@ -304,8 +304,14 @@ class fileman_Download extends core_Manager
         $archive = self::needsArchive($name);
         $downloadName = $archive ? $name . '.zip' : $name;
         $fallback = preg_replace('/[^a-zA-Z0-9._ -]/', '_', $downloadName);
+        // Запазваме типовете за изображения, звук и видео от fileman/tpl/htaccessDL.txt.
+        $mediaTypes = array(
+            'jpg' => 'image/jpeg', 'jpeg' => 'image/jpeg', 'png' => 'image/png', 'gif' => 'image/gif', 'webp' => 'image/webp',
+            'ogv' => 'video/ogg', 'mp4' => 'video/mp4', 'webm' => 'video/webm', 'flv' => 'video/x-flv',
+            'wav' => 'audio/wav', 'mp3' => 'audio/mpeg', 'oga' => 'audio/ogg', 'ogg' => 'audio/ogg', 'aac' => 'audio/aac',
+        );
         $headers = array(
-            'Content-Type' => 'application/octet-stream',
+            'Content-Type' => $mediaTypes[fileman::getExt($downloadName)] ?? 'application/octet-stream',
             'Content-Disposition' => 'attachment; filename="' . $fallback . '"; filename*=UTF-8\'\'' . rawurlencode($downloadName),
             'Cache-Control' => 'private, no-store',
             'Pragma' => 'no-cache',
