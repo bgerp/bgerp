@@ -16763,3 +16763,10 @@ en,Неуспешен запис на бележката,Could not save the note
 en,Бележката е добавена към версия,Note added to version
 en,Промяна на оборудванията към,Edit equipment assigned to
 en,Промяна на служителите към,Edit personnel assigned to
+en,Начало на производство,Production start
+en,Първа продукция,First output
+en,"Първата продукция е след падежа","First output is after the due date"
+en,"Началото на производството е след първата продукция/падежа","Production start is after the first output/due date"
+en,"няма произведено количество към датата за първа продукция","has no produced quantity by the first output date"
+en,"Известие за липса на първа продукция по задание","Notification for a job without first output"
+en,Роли/екипи,Roles/teams
