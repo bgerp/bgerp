@@ -208,14 +208,6 @@ class planning_AssetResources extends core_Master
             $form->info = "<div class='formCustomInfo'>" . tr('Обвързано с')  . ' ' . implode(',', $protocolLinks) . "</div>";
         }
         
-        $defOptArr = static::getLinkedFolders($rec->id ?? null, $missingFolderIds);
-        if ($missingFolderIds) {
-            // Липсващите папки не участват в избора. Запазваме ги само там, където вече са били.
-            foreach (array_keys($defOptArr) as $field) {
-                $rec->_missingByField[$field] = array_intersect_key(keylist::toArray($rec->{$field} ?? null), $missingFolderIds);
-            }
-        }
-
         // Добавяне на достъпните за избор планиращи параметри
         $paramSuggestions = cat_Params::getTaskParamOptions($form->rec->planningParams ?? null);
         $form->setSuggestions("planningParams", $paramSuggestions);
@@ -273,8 +265,19 @@ class planning_AssetResources extends core_Master
             $field = $Cover->isInstanceOf('support_Systems') ? 'systemFolderId' : ($Cover->isInstanceOf('doc_UnsortedFolders') ? 'unsortedFolders' : 'assetFolders');
             $form->setDefault($field, keylist::addKey('', $defaultFolderId));
         } else {
+            $defOptArr = static::getLinkedFolders($rec->id ?? null, $missingFolderIds);
             foreach (static::$folderUserFields as $field => $userField) {
-                $rec->{$field} = keylist::fromArray($defOptArr[$field]['folders']);
+                $stored = keylist::toArray($rec->{$field} ?? null);
+                $linked = $defOptArr[$field]['folders'];
+                if ($missingFolderIds) {
+                    $rec->_missingByField[$field] = array_intersect_key($stored, $missingFolderIds);
+                }
+
+                // Миграцията оставя папките без връзка за ръчна проверка. Те не са част от избора.
+                if (array_diff_key($stored, $linked, $missingFolderIds)) {
+                    $form->_unlinkedByField[$field] = array('stored' => $stored, 'linked' => $linked, 'users' => $rec->{$userField} ?? null);
+                }
+                $rec->{$field} = keylist::fromArray($linked);
                 $rec->{$userField} = $defOptArr[$field]['users'];
             }
         }
@@ -327,6 +330,17 @@ class planning_AssetResources extends core_Master
 
             if (empty($rec->assetFolders) && !empty($rec->simultaneity)) {
                 $form->setWarning('assetFolders,simultaneity', "Избрана е едновременност, но не е избран център на дейност - ресурсът няма да може да бъде избиран в производствени операции|*!");
+            }
+
+            foreach ($form->_unlinkedByField ?? array() as $field => $old) {
+                $selected = keylist::toArray($rec->{$field} ?? null);
+                if ($selected != $old['linked']) {
+                    // При редакция през Аида непосочените полета се възстановяват от записа.
+                    // Различаваме ги от изрично избраните стари папки по подадените номера.
+                    $requested = keylist::toArray(Request::get($field, false));
+                    if ($selected != $old['stored'] || array_diff_key($requested, $old['linked'])) continue;
+                }
+                $rec->_preservedFolderFields[$field] = $old;
             }
         }
     }
@@ -843,6 +857,10 @@ class planning_AssetResources extends core_Master
     {
         // При частичен запис дори без изричен списък участват само подадените полета.
         $saved = $mvc->prepareSaveFields($fields, $rec);
+        // Запазените стари стойности не са заявка за споделяне в нови папки.
+        foreach ($rec->_preservedFolderFields ?? array() as $field => $old) {
+            unset($saved[$field]);
+        }
         $folderFields = array_merge(array_keys(static::$folderUserFields), static::$folderUserFields);
         if (!$id || !$saved || !array_intersect(array_keys($saved), $folderFields)) return;
 
@@ -914,6 +932,14 @@ class planning_AssetResources extends core_Master
      */
     public static function on_BeforeSave($mvc, &$id, $rec, $fields = null, $mode = null)
     {
+        foreach ($rec->_preservedFolderFields ?? array() as $field => $old) {
+            $rec->{$field} = keylist::fromArray($old['linked'] + $old['stored']);
+            if (!$old['linked']) {
+                $userField = static::$folderUserFields[$field];
+                $rec->{$userField} = $old['users'];
+            }
+        }
+
         foreach ($rec->_missingByField ?? array() as $field => $ids) {
             if ($ids) {
                 $rec->{$field} = keylist::merge($rec->{$field} ?? null, $ids);
