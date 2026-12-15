@@ -1691,7 +1691,7 @@ class doc_DocumentPlg extends core_Plugin
                 if (!empty($linkedFilesArr)) {
                     $ourImgArr = core_Permanent::get('ourImgEmailArr');
                     
-                    $fileNavArr = core_Cache::get('doc_Files', 'fileNavArr|' . core_Users::getCurrent());;
+                    $fileNavArr = core_Cache::get('doc_Files', 'fileNavArr|' . core_Users::getCurrent()) ?: array();
 
                     foreach ($linkedFilesArr as $linkedFh => $name) {
                         $fRec = fileman::fetchByFh($linkedFh);

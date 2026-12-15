@@ -157,9 +157,11 @@ class fileman_Versions extends core_Manager
             }
             
             $cur = self::forceCurrent($fRec);
-            if ($cur->dataId == $dataId) {
+            if (($cur->dataId ?? null) == $dataId) {
+                // forceCurrent() може да е записал първата версия и при същите данни.
+                unset(self::$listCache[$fh]);
                 
-                return $cur->id;
+                return $cur->id ?? null;
             }
             
             $userIds = isset($userIds) ? (is_array($userIds) ? $userIds : array($userIds)) : array(core_Users::getCurrent());

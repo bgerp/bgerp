@@ -423,8 +423,11 @@ class fileman_tests_Versions extends unit_Class
             self::check(fileman_Versions::canReadVersion($file), 'internal user keeps history');
             self::check(!fileman_Versions::canReadVersion($file, core_Users::ANONYMOUS_USER), 'no direct anonymous access');
         }
-        $plain = fileman_Files::fetchByFh(self::newFile());
+        $plainFh = self::newFile();
+        $plain = fileman_Files::fetchByFh($plainFh);
         self::check(fileman_Versions::canReadVersion($plain, core_Users::ANONYMOUS_USER), 'ordinary file keeps its download rules');
+        fileman_Versions::saveData($plainFh, $plain->dataId ?? null);
+        self::check(!fileman_Versions::canReadVersion($plain, core_Users::ANONYMOUS_USER), 'first version takes effect immediately even with unchanged data');
 
         Mode::push('currentUserRec', null);
         Mode::push('saveObjectsToCid', $note->containerId ?? null);
