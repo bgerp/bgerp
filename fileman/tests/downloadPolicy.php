@@ -6,7 +6,7 @@
  * @category  bgerp
  * @package   fileman
  * @author    Yusein Yuseinov <y.yuseinov@gmail.com>
- * @copyright 2026 Experta EOOD
+ * @copyright 2006 - 2026 Experta EOOD
  * @license   GPL 3
  * @since     v 0.1
  */
@@ -102,6 +102,7 @@ class core_Os
 class fileman_Files
 {
     public static $records = array(), $fetchCalls = 0;
+    public static function isDanger($rec, $limit) { return ($rec->dangerRate ?? 0) > $limit; }
     public static function fetchByFh($fh, $field = null)
     {
         self::$fetchCalls++;
@@ -109,6 +110,12 @@ class fileman_Files
 
         return $field ? ($rec->{$field} ?? null) : ($rec ? clone $rec : false);
     }
+}
+class fileman_Data
+{
+    public static $records = array();
+    public static function fetch($id) { return self::$records[$id] ?? false; }
+    public static function getGoodFilePath($data, $createDir) { return $data->path ?? ''; }
 }
 require $framework . '/fileman/Versions.class.php';
 class DownloadVersions extends fileman_Versions
@@ -119,7 +126,7 @@ class core_Users
 {
     const SYSTEM_USER = -1;
     public static function getCurrent() { return 2; }
-    public static function isPowerUser($userId) { return $userId === 1; }
+    public static function isPowerUser($userId = null) { return ($userId ?? self::getCurrent()) === 1; }
 }
 function haveRole($role, $userId) { return $role === 'partner' && $userId === 2; }
 class doc_Files
@@ -145,6 +152,7 @@ class fileman
     public static function getExt($name) { return pathinfo($name, PATHINFO_EXTENSION); }
     public static function getType($name) { return 'text/plain'; }
     public static function updateLastUse($rec) { self::$lastUse[] = $rec->id; }
+    public static function logRead($action, $id) { expect($id === 11, 'Selected file logged'); }
     public static function extract($fh) { self::$extracted[] = $fh; throw new ServeBodyReached(); }
 }
 class Request { public static $values = array(); public static function get($name) { return self::$values[$name] ?? null; } }
@@ -281,6 +289,36 @@ try {
     failedDownloadOperation(function () { cls::$instance->act_Serve(); }, 'A serve policy may refuse before reading file content');
     verifyDownload(count(fileman::$extracted) === $before, 'Denied serve does not extract the source file');
     DownloadPolicy::$deny = false;
+
+    // Външното сваляне използва разрешения dataId, дори манипулаторът вече да сочи други данни.
+    $snapshot = $fixtureRoot . '/old.txt';
+    file_put_contents($snapshot, 'Shared revision');
+    fileman_Data::$records[101] = (object) array('path' => $snapshot, 'fileLen' => filesize($snapshot));
+    $old->fileHnd = 'synthetic-handler-1';
+    $old->_fileHnd = 'synthetic-handler';
+    $rows = serialize(core_Manager::$records);
+    $download = fileman_Download::openDownload($old);
+    verifyDownload(stream_get_contents($download['stream']) === 'Shared revision', 'Stream the granted bytes');
+    fclose($download['stream']);
+    $headers = $download['headers'];
+    verifyDownload(($headers['Content-Length'] ?? null) === filesize($snapshot)
+        && strpos($headers['Content-Disposition'] ?? '', 'attachment; filename="report.txt"') === 0
+        && ($headers['Cache-Control'] ?? '') === 'private, no-store' && !isset($headers['Location']),
+        'Send an attachment without caching or redirecting');
+    verifyDownload($rows === serialize(core_Manager::$records) && file_get_contents($publicPath) === 'Synthetic report content',
+        'A direct download neither creates nor refreshes public copies');
+    DownloadPolicy::$override = true;
+    DownloadPolicy::$result = false;
+    failedDownloadOperation(function () use ($old) { fileman_Download::openDownload($old); }, 'Honor the download policy');
+    DownloadPolicy::$override = false;
+    DownloadPolicy::$deny = true;
+    failedDownloadOperation(function () use ($old) { fileman_Download::openDownload($old); }, 'Honor the serving policy');
+    DownloadPolicy::$deny = false;
+    foreach (array('state' => 'rejected', 'dangerRate' => 1, 'dataId' => 999) as $field => $value) {
+        $blocked = clone $old;
+        $blocked->{$field} = $value;
+        failedDownloadOperation(function () use ($blocked) { fileman_Download::openDownload($blocked); }, 'Refuse unavailable content: ' . $field);
+    }
 
     $duplicate = (object) array('id' => 2, 'fileId' => 11, 'prefix' => 'B00002', 'fileName' => 'copy.txt');
     core_Manager::$records[2] = $duplicate;

@@ -246,42 +246,123 @@ class fileman_Download extends core_Manager
      */
     protected static function copyFile($originalPath, $prefix, &$fileName, $aExt = 'zip')
     {
-        // Генерираме пътя до файла (hard link) който ще се сваля
+        // Път до публичното копие
         $downloadPath = EF_DOWNLOAD_DIR . '/' . $prefix . '/' . $fileName;
 
+        if (self::needsArchive($fileName)) {
+            self::archiveFile($originalPath, $fileName, $downloadPath . '.' . $aExt);
+            $fileName .= '.' . $aExt;
+        } elseif (!@copy($originalPath, $downloadPath)) {
+            error('@Не може да бъде копиран файла', $originalPath, $downloadPath);
+        }
+    }
+
+
+    /**
+     * Правилото за архивиране е еднакво за публичните копия и за директните сваляния.
+     */
+    private static function needsArchive($fileName)
+    {
         include_once(getFullPath('fileman/data/white-list-extensions.inc.php'));
 
-        $ext = fileman::getExt($fileName);
+        return !in_array(fileman::getExt($fileName), WHITE_LIST_EXTENSIONS, true);
+    }
 
-        if (!$ext || !in_array($ext, WHITE_LIST_EXTENSIONS)) {
 
-            $tempPath = fileman::getTempPath();
-            $tFile = $tempPath . '/' . $fileName;
+    /**
+     * В архива файлът трябва да е с потребителското си име.
+     */
+    private static function archiveFile($originalPath, $fileName, $target)
+    {
+        $dir = fileman::getTempPath();
+        try {
+            $source = $dir . '/' . $fileName;
+            expect(@copy($originalPath, $source), 'Неуспешно копиране за архивиране');
+            archive_Adapter::compressFile($source, $target);
+        } finally {
+            core_Os::deleteDir($dir);
+        }
+    }
 
+
+    /**
+     * След проверка на достъпа отваряме точно разрешените данни, без публично копие.
+     */
+    public static function openDownload($file)
+    {
+        $fh = $file->fileHnd ?? '';
+        $name = $file->name ?? '';
+        $dataId = (int) ($file->dataId ?? 0);
+        expect404($fh && $dataId > 0 && ($file->state ?? '') != 'rejected' && !fileman_Files::isDanger($file, 0.00001));
+        expect404($name !== '' && $name !== '.' && $name !== '..' && !preg_match('~[[:cntrl:]/\\\\]~', $name));
+
+        $mvc = cls::get(get_called_class());
+        $url = null;
+        // Плъгин може да забрани стандартното сваляне или да изисква собствен защитен адрес.
+        expect404($mvc->invoke('BeforeGetDownloadUrl', array(&$url, $fh, 1, 'handler', true)) !== false);
+
+        $archive = self::needsArchive($name);
+        $downloadName = $archive ? $name . '.zip' : $name;
+        $fallback = preg_replace('/[^a-zA-Z0-9._ -]/', '_', $downloadName);
+        $headers = array(
+            'Content-Type' => 'application/octet-stream',
+            'Content-Disposition' => 'attachment; filename="' . $fallback . '"; filename*=UTF-8\'\'' . rawurlencode($downloadName),
+            'Cache-Control' => 'private, no-store',
+            'Pragma' => 'no-cache',
+            'X-Content-Type-Options' => 'nosniff',
+            'Referrer-Policy' => 'no-referrer',
+        );
+        expect404($mvc->invoke('BeforeServeFile', array($file, &$headers)) !== false);
+
+        // Манипулаторът може вече да сочи друга версия.
+        $data = fileman_Data::fetch($dataId);
+        expect404($data);
+        $path = fileman_Data::getGoodFilePath($data, false);
+        expect404(is_file($path) && is_readable($path) && filesize($path) === (int) ($data->fileLen ?? -1));
+        if ($archive) {
+            $dir = fileman::getTempPath();
             try {
-                @copy($originalPath, $tFile);
-
-                $fileName .= '.' . $aExt;
-                $downloadPath = $downloadPath . '.' . $aExt;
-
-                archive_Adapter::compressFile($tFile, $downloadPath);
-            } catch (core_exception_Redirect $e) {
-                throw $e;
-            } catch (Exception $e) {
-                reportException($e);
-                expect(false);
-            } catch (Throwable $t) {
-                reportException($t);
-                expect(false);
+                $zip = $dir . '/download.zip';
+                self::archiveFile($path, $name, $zip);
+                $stream = @fopen($zip, 'rb');
             } finally {
-                fileman::deleteTempPath($tFile);
-                @unlink($tFile);
+                core_Os::deleteDir($dir);
             }
         } else {
-            if (!@copy($originalPath, $downloadPath)) {
-                error('@Не може да бъде копиран файла', $originalPath, $downloadPath);
-            }
+            $stream = @fopen($path, 'rb');
         }
+        expect404($stream);
+        $stat = fstat($stream);
+        expect404(isset($stat['size']));
+        $headers['Content-Length'] = $stat['size'];
+        fileman::logRead('Сваляне', $file->id ?? null);
+
+        return array('stream' => $stream, 'headers' => $headers);
+    }
+
+
+    /**
+     * Изпращаме файла без буфериране на цялото съдържание и без HTML след него.
+     */
+    public static function sendDownload($download)
+    {
+        if (!defined('BGERP_MYSQL_SESSION') || BGERP_MYSQL_SESSION !== true) {
+            core_Session::pause();
+        }
+        while (ob_get_level() > 0) {
+            ob_end_clean();
+        }
+        foreach ($download['headers'] as $name => $value) {
+            header($name . ': ' . $value);
+        }
+        if (($_SERVER['REQUEST_METHOD'] ?? 'GET') !== 'HEAD') {
+            fpassthru($download['stream']);
+        }
+        fclose($download['stream']);
+
+        ob_start(function () { return ''; });
+        core_Cls::shutdown();
+        core_App::exitScript();
     }
 
     
@@ -311,6 +392,7 @@ class fileman_Download extends core_Manager
         // Очакваме да има такъв запис
         expect($fRec, 'Няма такъв запис.');
         expect404(fileman_Versions::canReadVersion($fRec));
+        $download = core_Users::isPowerUser() ? null : self::openDownload($fRec);
         
         // Изричното сваляне влиза в последните файлове на потребителя, вградените картинки в писмата - не
         if (Request::get('forceDownload')) {
@@ -319,6 +401,10 @@ class fileman_Download extends core_Manager
             fileman::updateLastUse($fRec);
         }
         
+        if ($download) {
+            return self::sendDownload($download);
+        }
+
         // Генерираме линк за сваляне
         $link = $this->getDownloadUrl($fh, 1);
         

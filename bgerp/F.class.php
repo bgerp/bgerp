@@ -173,16 +173,17 @@ class bgerp_F extends core_Manager
         expect404($resFileHnd);
         
         $time = doc_Files::getFilesTime($docRec);
-        if (core_Users::isPowerUser()) {
-            $url = fileman_Files::generateUrl_(fileman_Versions::getHnd($resFileHnd, $time), true);
-        } else {
-            $url = self::getSharedDownloadUrl($resFileHnd, $time ?? $actRec->createdOn ?? null);
-        }
+        $download = core_Users::isPowerUser() ? null : self::openSharedDownload($resFileHnd, $time ?? $actRec->createdOn ?? null);
         
         // Записваме в лога за файлове, информация за свалянето
         doclog_Documents::downloaded($mid, $resFileHnd);
         
-        // Редиректваме към линка
+        if ($download) {
+            return fileman_Download::sendDownload($download);
+        }
+
+        $url = fileman_Files::generateUrl_(fileman_Versions::getHnd($resFileHnd, $time), true);
+
         return new Redirect($url);
     }
     
@@ -519,19 +520,16 @@ class bgerp_F extends core_Manager
     
     
     /**
-     * След проверка на MID или на срочен ключ даваме само копие на избраната версия.
+     * След проверка на MID или срочен ключ отваряме данните на избраната версия.
      */
-    private static function getSharedDownloadUrl($fh, $time)
+    private static function openSharedDownload($fh, $time)
     {
         expect404($fh && $time);
-        $fh = fileman_Versions::getHnd($fh, $time);
-        $file = fileman_Files::fetchByFh($fh);
-        expect404($file && ($file->state ?? '') != 'rejected' && !fileman_Files::isDanger($file, 0.00001));
-        expect404($url = fileman_Download::getDownloadUrl($fh));
+        $file = fileman_Files::fetchByFh($fh, null, $time);
+        $download = fileman_Download::openDownload($file);
         fileman_Log::updateLogInfo($file, 'preview');
-        fileman::logRead('Сваляне', $file->id ?? null);
 
-        return $url;
+        return $download;
     }
 
 
@@ -554,7 +552,7 @@ class bgerp_F extends core_Manager
         $fh = $rec->fileHnd ?? '';
         if (!core_Users::isPowerUser()) {
 
-            return new Redirect(self::getSharedDownloadUrl($fh, $rec->createdOn ?? null));
+            return fileman_Download::sendDownload(self::openSharedDownload($fh, $rec->createdOn ?? null));
         }
 
         $fName = fileman_Files::fetchByFh($fh, 'name');
