@@ -639,24 +639,28 @@ class planning_Setup extends core_ProtoSetup
 
 
     /**
-     * Папките от връзките (таб "Ресурси") се добавят в полетата на оборудването; нищо не се маха,
-     * а папките само в полетата (без връзка) се записват в лога за ръчна проверка
+     * Добавя папките от таб "Ресурси" в полетата на оборудването, без да премахва данни.
+     * Записва в лога липсващите папки и папките без връзка за ръчна проверка.
      */
     public function syncAssetLinkedFolders2651()
     {
         $query = planning_AssetResources::getQuery();
         $query->show('id,assetFolders,systemFolderId,unsortedFolders');
         while ($rec = $query->fetch()) {
-            $linked = planning_AssetResources::getLinkedFolders($rec->id);
+            $assetId = (int) ($rec->id ?? 0);
+            $linked = planning_AssetResources::getLinkedFolders($assetId, $missingFolderIds);
+            if ($missingFolderIds) {
+                planning_AssetResources::logNotice('Връзки към липсващи папки: ' . implode(', ', $missingFolderIds), $assetId);
+            }
             $onlyInFields = array();
             foreach ($linked as $field => $data) {
                 foreach ($data['folders'] as $folderId) {
-                    planning_AssetResources::updateFolderField($rec->id, $folderId, true);
+                    planning_AssetResources::updateFolderField($assetId, $folderId, true);
                 }
-                $onlyInFields = array_merge($onlyInFields, array_diff(array_keys(keylist::toArray($rec->{$field} ?? null)), array_keys($data['folders'])));
+                $onlyInFields = array_merge($onlyInFields, array_diff(array_keys(keylist::toArray($rec->{$field} ?? null)), array_keys($data['folders']), $missingFolderIds));
             }
             if (countR($onlyInFields)) {
-                planning_AssetResources::logNotice('Папки без връзка в таб "Ресурси": ' . implode(', ', $onlyInFields), $rec->id);
+                planning_AssetResources::logNotice('Папки без връзка в таб "Ресурси": ' . implode(', ', $onlyInFields), $assetId);
             }
         }
     }
