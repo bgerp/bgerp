@@ -340,10 +340,36 @@ class fileman_Download extends core_Manager
         expect404($stream);
         $stat = fstat($stream);
         expect404(isset($stat['size']));
-        $headers['Content-Length'] = $stat['size'];
+        $size = $stat['size'];
+        $headers['Content-Length'] = $size;
+        $status = 200;
+        $offset = 0;
+        // Генерираният при всяка заявка ZIP може да има различни байтове.
+        $headers['Accept-Ranges'] = $archive ? 'none' : 'bytes';
+        if (!$archive) {
+            // ETag следва данните, дори когато редакцията вече е в историята.
+            $etag = '"' . hash('sha256', $dataId . ':' . ($data->md5 ?? '') . ':' . $size) . '"';
+            $headers['ETag'] = $etag;
+            $range = trim($_SERVER['HTTP_RANGE'] ?? '');
+            if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'GET' && strncasecmp($range, 'bytes=', 6) === 0
+                && strpos($range, ',') === false && trim($_SERVER['HTTP_IF_RANGE'] ?? $etag) === $etag) {
+                $bounds = mejs_Stream::getByteRange($range, $size);
+                if ($bounds === false) {
+                    $status = 416;
+                    $headers['Content-Range'] = 'bytes */' . $size;
+                    $headers['Content-Length'] = 0;
+                    unset($headers['Content-Disposition']);
+                } else {
+                    list($offset, $end) = $bounds;
+                    $status = 206;
+                    $headers['Content-Range'] = "bytes {$offset}-{$end}/{$size}";
+                    $headers['Content-Length'] = $end - $offset + 1;
+                }
+            }
+        }
         fileman::logRead('Сваляне', $file->id ?? null);
 
-        return array('stream' => $stream, 'headers' => $headers);
+        return array('stream' => $stream, 'headers' => $headers, 'status' => $status, 'offset' => $offset);
     }
 
 
@@ -358,11 +384,22 @@ class fileman_Download extends core_Manager
         while (ob_get_level() > 0) {
             ob_end_clean();
         }
+        if (function_exists('apache_setenv')) {
+            apache_setenv('no-gzip', '1');
+        }
+        http_response_code($download['status']);
         foreach ($download['headers'] as $name => $value) {
             header($name . ': ' . $value);
         }
-        if (($_SERVER['REQUEST_METHOD'] ?? 'GET') !== 'HEAD') {
-            fpassthru($download['stream']);
+        // При пренебрегнат Range Apache може сам да раздели малкия отговор.
+        if ($download['status'] === 200 && !empty($_SERVER['HTTP_RANGE'])) {
+            flush();
+        }
+        $length = $download['headers']['Content-Length'];
+        if (($_SERVER['REQUEST_METHOD'] ?? 'GET') !== 'HEAD' && $length > 0) {
+            $output = fopen('php://output', 'wb');
+            stream_copy_to_stream($download['stream'], $output, $length, $download['offset']);
+            fclose($output);
         }
         fclose($download['stream']);
 

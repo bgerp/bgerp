@@ -7,7 +7,7 @@
  * @category  bgerp
  * @package   mejs
  * @author    Mustafa Mustafov <mmustafov084@gmail.com>
- * @copyright 2006 - 2026 Experta OOD
+ * @copyright 2006 - 2026 Experta EOOD
  * @license   GPL 3
  * @since     v 0.1
  */
@@ -98,7 +98,7 @@ class mejs_Stream extends core_Mvc
 
 
     /** Един byte-range, включително отворен край или суфикс. */
-    private static function getByteRange($range, $size)
+    public static function getByteRange($range, $size)
     {
         if ($range === '') return array(0, $size - 1);
         if (!$size || !preg_match('/^bytes=(\d*)-(\d*)$/iD', trim($range), $m)) return false;

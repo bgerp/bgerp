@@ -33,6 +33,8 @@ function defIfNot($name, $value) { if (!defined($name)) define($name, $value); }
 function getFullPath($path) { global $framework; return $framework . '/' . $path; }
 function sbf($path, $unused = '', $absolute = false) { return ($absolute ? 'https://example.invalid' : '') . '/sbf/' . $path; }
 require $framework . '/core/BaseClass.class.php';
+class core_Mvc extends core_BaseClass {}
+require $framework . '/mejs/Stream.class.php';
 class core_Manager extends core_BaseClass
 {
     public static $records = array(), $fetchCalls = 0;
@@ -307,6 +309,32 @@ try {
         'Send an attachment without caching or redirecting');
     verifyDownload($rows === serialize(core_Manager::$records) && file_get_contents($publicPath) === 'Synthetic report content',
         'A direct download neither creates nor refreshes public copies');
+    $tag = $headers['ETag'] ?? '';
+    verifyDownload(($headers['Accept-Ranges'] ?? '') === 'bytes' && $tag !== '' && $tag[0] === '"', 'Offer a validator for resuming the selected version');
+    $size = filesize($snapshot);
+    $server = $_SERVER;
+    foreach (array(
+        array('GET', 'bytes=7-', $tag, 206, 7, 8, 'bytes 7-14/15'),
+        array('GET', 'bytes=1-3', null, 206, 1, 3, 'bytes 1-3/15'),
+        array('GET', 'bytes=-4', null, 206, 11, 4, 'bytes 11-14/15'),
+        array('GET', 'bytes=12-99', null, 206, 12, 3, 'bytes 12-14/15'),
+        array('GET', 'bytes=15-', null, 416, 0, 0, 'bytes */15'),
+        array('GET', 'bytes=7-', '"other"', 200, 0, $size, null),
+        array('GET', 'bytes=7-', 'W/' . $tag, 200, 0, $size, null),
+        array('GET', 'bytes=0-1,4-7', null, 200, 0, $size, null),
+        array('HEAD', 'bytes=1-', null, 200, 0, $size, null),
+    ) as list($method, $range, $validator, $status, $offset, $length, $contentRange)) {
+        $_SERVER['REQUEST_METHOD'] = $method;
+        $_SERVER['HTTP_RANGE'] = $range;
+        $_SERVER['HTTP_IF_RANGE'] = $validator;
+        $download = fileman_Download::openDownload($old);
+        fclose($download['stream']);
+        $headers = $download['headers'];
+        verifyDownload($download['status'] === $status && $download['offset'] === $offset && $headers['Content-Length'] === $length
+            && ($headers['Content-Range'] ?? null) === $contentRange && $headers['ETag'] === $tag
+            && $headers['Cache-Control'] === 'private, no-store', $method . ' ' . $range);
+    }
+    $_SERVER = $server;
     foreach (array('png' => 'image/png', 'jpeg' => 'image/jpeg', 'webp' => 'image/webp', 'mp4' => 'video/mp4',
         'mp3' => 'audio/mpeg', 'wav' => 'audio/wav', 'aac' => 'audio/aac', 'html' => 'application/octet-stream',
         'svg' => 'application/octet-stream', 'docx' => 'application/octet-stream') as $ext => $type) {
