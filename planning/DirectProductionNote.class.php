@@ -1306,7 +1306,7 @@ class planning_DirectProductionNote extends planning_ProductionDocument
      *
      * @return mixed $price
      */
-    private static function getDefaultDebitPrice($rec)
+    public static function getDefaultDebitPrice($rec)
     {
         if(!static::isForJobProductId($rec)) return 0;
 
