@@ -1,6 +1,14 @@
 <?php
 
 
+/**
+ * Проверки на файлови данни във VirusTotal.
+ *
+ * @category  bgerp
+ * @package   vtotal
+ * @copyright 2006 - 2026 Experta EOOD
+ * @license   GPL 3
+ */
 class vtotal_Checks extends core_Master
 {
     /**
@@ -81,6 +89,18 @@ class vtotal_Checks extends core_Master
     }
     
     
+    /** Проверената версия може вече да не е текуща за никой файл. */
+    protected static function on_AfterSave($mvc, &$id, $rec, $fields = null)
+    {
+        if (!$id || (int) ($rec->rateByVT ?? 0) <= 0 || ($fields && !isset(arr::make($fields, true)['rateByVT']))) {
+
+            return;
+        }
+        $check = self::fetch((int) $id, 'filemanDataId,rateByVT', false);
+        fileman_FileSafety::markData($check->filemanDataId ?? null, fileman_FileSafety::vtRate($check->rateByVT ?? ''));
+    }
+
+
     public function act_manualCheck()
     {
         $this->requireRightFor('admin, debug');
@@ -125,7 +145,7 @@ class vtotal_Checks extends core_Master
      */
     public function getDangerRate($VTResult)
     {
-        return $VTResult->positives / $VTResult->total;
+        return fileman_FileSafety::vtRate(($VTResult->positives ?? 0) . '|' . ($VTResult->total ?? 0));
     }
     
     
@@ -240,8 +260,8 @@ class vtotal_Checks extends core_Master
             'firstCheck' => null, 'lastCheck' => null, 'md5' => $md5, 'timesScanned' => 0);
         $result = $this->save($checkFile, null, 'IGNORE');
         if (!$result) {
-            $cRec = $this->fetch("#filemanDataId = {$fRec->dataId}");
-            $fRec->dangerRate = $this->getDangerRateByRateStr($cRec->rateByVT);
+            $cRec = $this->fetch(array('#filemanDataId = [#1#]', (int) ($fRec->dataId ?? 0)));
+            $fRec->dangerRate = fileman_FileSafety::vtRate($cRec->rateByVT ?? '');
             fileman_Files::save($fRec, 'dangerRate');
         } else {
             $counter++;
@@ -388,10 +408,10 @@ class vtotal_Checks extends core_Master
                 // Изтриваме временната директория за съхранение на архива.
                 $archivInst->deleteTempPath();
             } elseif (empty($dangerExtensionsArr[mb_strtolower($extension)])) {
-                $cRec = $this->fetch("#filemanDataId = {$rec->dataId}");
+                $cRec = $this->fetch(array('#filemanDataId = [#1#]', (int) ($rec->dataId ?? 0)));
                 
                 if ($cRec) {
-                    $rec->dangerRate = $this->getDangerRateByRateStr($cRec->rateByVT);
+                    $rec->dangerRate = fileman_FileSafety::vtRate($cRec->rateByVT ?? '');
                     fileman_Files::save($rec, 'dangerRate');
                 } else {
                     $rec->dangerRate = 0;
@@ -476,6 +496,7 @@ class vtotal_Checks extends core_Master
                     $dQuery = fileman_Data::getQuery();
                     $dRec = $dQuery->fetch($rec->filemanDataId);
                     $dangerRate = $this->AvastSingleFileScan($dRec->path);
+                    fileman_FileSafety::markData($rec->filemanDataId ?? null, $dangerRate);
                     
                     $fsQuery = fileman_Files::getQuery();
                     $fsQuery->where("#dataId = {$rec->filemanDataId}");
@@ -589,36 +610,5 @@ class vtotal_Checks extends core_Master
         }
         
         $data->query->orderBy('lastCheck', 'DESC');
-    }
-    
-    
-    /**
-     *
-     *
-     * @param string $rateStr
-     *
-     * @return float
-     */
-    protected function getDangerRateByRateStr($rateStr)
-    {
-        $rate = 0;
-        
-        if (!trim($rateStr)) {
-            
-            return $rate;
-        }
-        
-        $obj = new stdClass();
-        
-        list($obj->positives, $obj->total) = explode('|', $rateStr);
-        
-        if (!$obj->positives || !$obj->total) {
-            
-            return $rate;
-        }
-        
-        $rate = vtotal_Checks::getDangerRate($obj);
-        
-        return $rate;
     }
 }

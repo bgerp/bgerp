@@ -131,8 +131,7 @@ class fileman_Download extends core_Manager
             // Намираме записа на файла
             $fRec = fileman_Files::fetchByFh($src);
             
-            // Ако няма запис връщаме
-            if (!$fRec) {
+            if (!$fRec || fileman_FileSafety::isBlocked($fRec)) {
                 
                 return false;
             }
@@ -229,6 +228,13 @@ class fileman_Download extends core_Manager
         // Записваме информацията за свалянето, за да можем по-късно по Cron да
         // премахнем линка за сваляне
         static::save($rec);
+
+        // Сигналът може да е дошъл по време на копирането, преди адресът да е бил записан.
+        if (isset($fRec) && fileman_FileSafety::isBlocked($fRec)) {
+            static::revokePublicFile($fileId);
+
+            return false;
+        }
         
         // Връщаме линка за сваляне
         return static::getSbfDownloadUrl($rec, $isAbsolute);
@@ -293,7 +299,7 @@ class fileman_Download extends core_Manager
         $fh = $file->fileHnd ?? '';
         $name = $file->name ?? '';
         $dataId = (int) ($file->dataId ?? 0);
-        expect404($fh && $dataId > 0 && ($file->state ?? '') != 'rejected' && !fileman_Files::isDanger($file, 0.00001));
+        expect404($fh && $dataId > 0 && ($file->state ?? '') != 'rejected' && !fileman_FileSafety::isBlocked($file));
         expect404($name !== '' && $name !== '.' && $name !== '..' && !preg_match('~[[:cntrl:]/\\\\]~', $name));
 
         $mvc = cls::get(get_called_class());
@@ -435,7 +441,14 @@ class fileman_Download extends core_Manager
         // Очакваме да има такъв запис
         expect($fRec, 'Няма такъв запис.');
         expect404(fileman_Versions::canReadVersion($fRec));
-        $download = core_Users::isPowerUser() ? null : self::openDownload($fRec);
+        $download = null;
+        $link = null;
+        if (core_Users::isPowerUser()) {
+            $link = $this->getDownloadUrl($fh, 1);
+            expect404($link);
+        } else {
+            $download = self::openDownload($fRec);
+        }
         
         // Изричното сваляне влиза в последните файлове на потребителя, вградените картинки в писмата - не
         if (Request::get('forceDownload')) {
@@ -448,9 +461,6 @@ class fileman_Download extends core_Manager
             return self::sendDownload($download);
         }
 
-        // Генерираме линк за сваляне
-        $link = $this->getDownloadUrl($fh, 1);
-        
         // Ако искам да форсираме свалянето
 //        if (Request::get('forceDownload')) {
 //
@@ -557,7 +567,7 @@ class fileman_Download extends core_Manager
 
         // Очакваме да има такъв запис
         expect($fRec, 'Няма такъв запис.');
-        expect404(fileman_Versions::canReadVersion($fRec));
+        expect404(fileman_Versions::canReadVersion($fRec) && !fileman_FileSafety::isBlocked($fRec));
 
         fileman::updateLastUse($fRec);
 
@@ -732,15 +742,20 @@ class fileman_Download extends core_Manager
      * Отменя публичните копия на файл, без да премахва оригинала или други файлове.
      *
      * @param int|string $fileId Идентификатор от fileman_Files или MD5 за източник по път
+     * @param bool $withVersions Отменя и адресите на номерираните версии на същия файл
      * @return int Брой премахнати записи за публични адреси
      */
-    public static function revokePublicFile($fileId)
+    public static function revokePublicFile($fileId, $withVersions = false)
     {
         expect(is_int($fileId) || is_string($fileId), 'Невалиден идентификатор на файл');
         $fileId = (string) $fileId;
-        expect(preg_match('/^(?:[1-9][0-9]*|[a-f0-9]{32})$/D', $fileId), 'Невалиден идентификатор на файл');
+        expect(preg_match('/^(?:[1-9][0-9]*(?:v[1-9][0-9]*)?|[a-f0-9]{32})$/D', $fileId), 'Невалиден идентификатор на файл');
         $query = static::getQuery();
         $query->where(array("#fileId = '[#1#]'", $fileId));
+        if ($withVersions) {
+            expect(preg_match('/^[1-9][0-9]*$/D', $fileId));
+            $query->orWhere(array("#fileId LIKE '[#1#]'", $fileId . 'v%'));
+        }
         $query->show('id,prefix,fileName');
         $count = 0;
         while ($rec = $query->fetch()) {

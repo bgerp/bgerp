@@ -296,6 +296,7 @@ class fileman_Setup extends core_ProtoSetup
 
         'migrate::fixLastUse2338',
         'migrate::numberVersions2651',
+        'migrate::markFileHistory2651',
     );
     
     
@@ -603,6 +604,35 @@ class fileman_Setup extends core_ProtoSetup
         
         foreach ($fhs as $fh) {
             fileman_Versions::convertLegacy($fh);
+        }
+    }
+
+
+    /** Пренасяме наличните положителни оценки и върху файловете с по-нови версии. */
+    public static function markFileHistory2651()
+    {
+        if (core_Packs::isInstalled('vtotal')) {
+            $checks = vtotal_Checks::getQuery();
+            $checks->where("#rateByVT REGEXP '^[1-9]'");
+            $checks->show('filemanDataId,rateByVT');
+            while ($check = $checks->fetch()) {
+                fileman_FileSafety::markData($check->filemanDataId ?? null, fileman_FileSafety::vtRate($check->rateByVT ?? ''));
+            }
+        }
+
+        $files = fileman_Files::getQuery();
+        $files->where('#dangerRate > 0');
+        $files->show('dataId');
+        $checked = array();
+        while ($file = $files->fetch()) {
+            $dataId = (int) ($file->dataId ?? 0);
+            if ($dataId && !isset($checked[$dataId])) {
+                $checked[$dataId] = fileman_FileSafety::getDataRisk($dataId);
+                fileman_FileSafety::markData($dataId, $checked[$dataId]);
+            }
+            if (empty($checked[$dataId])) {
+                fileman_Download::revokePublicFile((int) ($file->id ?? 0), true);
+            }
         }
     }
 }
