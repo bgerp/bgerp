@@ -34,13 +34,13 @@ class doc_ApprovalRequests extends core_Manager
     /**
      * Плъгини за зареждане
      */
-    public $loadList = 'plg_Created, doc_Wrapper, plg_Sorting';
+    public $loadList = 'plg_Created, plg_SystemWrapper, plg_Sorting';
 
 
     /**
      * Кой може да го разглежда?
      */
-    public $canList = 'powerUser';
+    public $canList = 'admin';
 
 
     /**
@@ -125,6 +125,77 @@ class doc_ApprovalRequests extends core_Manager
 
 
     /**
+     * Заявките към одобряващия - първо чакащите, после най-новите
+     *
+     * @param int $userId
+     *
+     * @return core_Query
+     */
+    public static function getApproverQuery($userId)
+    {
+        $query = self::getQuery();
+        $query->likeKeylist('approvers', '|' . (int) $userId . '|');
+        $query->XPR('isNotWaiting', 'int', "IF(#state = 'waiting', 0, 1)");
+        $query->orderBy('isNotWaiting', 'ASC');
+        $query->orderBy('createdOn', 'DESC');
+
+        return $query;
+    }
+
+
+    /**
+     * Подготвя заявките към одобряващия за таба в профила му
+     *
+     * @param int $userId
+     * @param int $perPage
+     *
+     * @return stdClass $data
+     */
+    public static function prepareForApprover($userId, $perPage = 10)
+    {
+        $me = cls::get(get_called_class());
+        $me->listItemsPerPage = $perPage;
+
+        $data = new stdClass();
+        $data->query = self::getApproverQuery($userId);
+        $data->listFields = arr::make($me->listFields, true);
+        // В профила мястото е малко - без дългите текстове
+        unset($data->listFields['approvers'], $data->listFields['note'], $data->listFields['reason']);
+        foreach ($data->listFields as $name => $caption) {
+            if ($caption == $name && isset($me->fields[$name])) {
+                $data->listFields[$name] = $me->fields[$name]->caption;
+            }
+        }
+
+        $me->prepareListPager_($data);
+        $me->prepareListRecs_($data);
+        $me->prepareListRows_($data);
+
+        return $data;
+    }
+
+
+    /**
+     * Рендира заявките към одобряващия
+     *
+     * @param stdClass $data - от prepareForApprover()
+     *
+     * @return core_ET $tpl
+     */
+    public static function renderForApprover($data)
+    {
+        $me = cls::get(get_called_class());
+        $table = cls::get('core_TableView', array('mvc' => $me));
+        $tpl = $table->get($data->rows, $data->listFields);
+        if (!empty($data->pager)) {
+            $tpl->append($data->pager->getHtml());
+        }
+
+        return $tpl;
+    }
+
+
+    /**
      * Състоянието на одобрението, ако документът чака одобрение или е отказан
      *
      * @param stdClass $rec - запис на документа
@@ -155,7 +226,7 @@ class doc_ApprovalRequests extends core_Manager
 
 
     /**
-     * Добавя към състоянието на документа хинт за чакащото или отказаното одобрение
+     * Добавя към състоянието бележка за AI за чакащото или отказаното одобрение
      *
      * @param core_Mvc $mvc
      * @param stdClass $rec - запис на документа
@@ -166,7 +237,9 @@ class doc_ApprovalRequests extends core_Manager
         $state = $rec->state ?? null;
         // Отказът връща документа в чернова с предишно състояние "Заявка"
         $isRejected = ($state == 'draft' && ($rec->brState ?? null) == 'pending');
-        if (!isset($row->state) || ($state != 'pending' && !$isRejected) || empty($rec->containerId)) {
+
+        // На екрана това се вижда от статусите на документа, които не влизат в експорта за AI
+        if (!Mode::is('renderForLlm') || !isset($row->state) || ($state != 'pending' && !$isRejected) || empty($rec->containerId)) {
 
             return;
         }
@@ -178,23 +251,14 @@ class doc_ApprovalRequests extends core_Manager
         }
 
         if ($state == 'pending' && $reqRec->state == 'waiting') {
-            $approvers = self::getApproversNames($reqRec->approvers);
-            $links = array();
-            foreach (keylist::toArray($reqRec->approvers) as $userId) {
-                $links[] = crm_Profiles::createLink($userId);
-            }
-            $hint = tr('Чака одобрение от') . ': ' . implode(', ', $links);
-            $aiHint = "Awaiting approval by: {$approvers}";
+            $aiHint = 'Awaiting approval by: ' . self::getApproversNames($reqRec->approvers);
             if ($note = cls::getInterface('doc_ApprovalIntf', $mvc)->getApprovalNote($rec)) {
-                $hint .= '. ' . tr('При одобрение') . ': ' . core_Type::escape($note);
                 $aiHint .= "; on approval: {$note}";
             }
-            $row->state = ht::createHint(tr('Заявка - Чака одобрение'), new core_ET($hint), 'notice', true, array('isHtml' => true, 'aiHint' => $aiHint));
+            $row->state = ht::createHint($row->state, $aiHint, 'notice', true, array('aiHint' => $aiHint));
         } elseif ($isRejected && $reqRec->state == 'rejected') {
-            $nick = core_Users::getNick($reqRec->decidedBy);
-            $reason = $reqRec->reason ?? '';
-            $hint = tr('Одобрението е отказано от') . ' ' . crm_Profiles::createLink($reqRec->decidedBy) . ': ' . core_Type::escape($reason);
-            $row->state = ht::createHint($row->state, new core_ET($hint), 'warning', true, array('isHtml' => true, 'aiHint' => "Approval rejected by {$nick}: {$reason}"));
+            $aiHint = 'Approval rejected by ' . core_Users::getNick($reqRec->decidedBy) . ': ' . ($reqRec->reason ?? '');
+            $row->state = ht::createHint($row->state, $aiHint, 'warning', true, array('aiHint' => $aiHint));
         }
     }
 
@@ -360,6 +424,12 @@ class doc_ApprovalRequests extends core_Manager
             bgerp_Notifications::add($message, self::getNotificationUrl($reqRec), $userId, $ruleRec->notificationPriority ?? 'normal');
         }
 
+        $statusText = 'Очаква одобрение от: ' . self::getApproversNames($ruleRec->approvers);
+        if (!empty($note)) {
+            $statusText .= "\nПри одобрение: {$note}";
+        }
+        self::addDocStatus($reqRec, 'message', $statusText);
+
         $mvc->logWrite('Изпращане за одобрение', $rec->id);
         core_Statuses::newStatus('|Документът е изпратен за одобрение на|*: ' . self::getApproversNames($ruleRec->approvers), 'warning');
     }
@@ -409,6 +479,48 @@ class doc_ApprovalRequests extends core_Manager
         self::save($reqRec, 'state,decidedOn,decidedBy,reason');
 
         bgerp_Notifications::clear(self::getNotificationUrl($reqRec), '*');
+
+        $nick = type_Nick::normalize(core_Users::getCurrent('nick'));
+        if ($state == 'approved') {
+            self::addDocStatus($reqRec, 'message', "Одобрено от {$nick}");
+        } elseif ($state == 'rejected') {
+            self::addDocStatus($reqRec, 'warning', "Отказано одобрение от {$nick}: {$reason}");
+        } else {
+            self::addDocStatus($reqRec);
+        }
+    }
+
+
+    /**
+     * Затваря статусите на документа от предишните стъпки на одобрението и добавя новия
+     *
+     * Статусите са от пакета docstatus - без него нищо не се прави
+     *
+     * @param stdClass    $reqRec   - заявката
+     * @param string|null $severity - message, warning или error; null само затваря старите
+     * @param string|null $text     - текст на статуса (на български, както се пази)
+     */
+    private static function addDocStatus($reqRec, $severity = null, $text = null)
+    {
+        if (!core_Packs::isInstalled('docstatus')) {
+
+            return;
+        }
+
+        try {
+            $query = docstatus_Notes::getQuery();
+            $query->where(array("#containerId = [#1#] AND #sourceClass = [#2#] AND #state = 'active'", $reqRec->containerId, self::getClassId()));
+            while ($sRec = $query->fetch()) {
+                docstatus_Notes::close($sRec->id);
+            }
+
+            if (isset($severity)) {
+                $text = str::limitLen(trim($text), docstatus_Notes::MAX_TEXT_LEN);
+                docstatus_Notes::add($reqRec->containerId, $severity, $text, array('sourceClass' => get_called_class(), 'sourceId' => $reqRec->id));
+            }
+        } catch (core_exception_Expect $e) {
+            reportException($e);
+        }
     }
 
 
@@ -474,7 +586,7 @@ class doc_ApprovalRequests extends core_Manager
 
 
     /**
-     * Одобряване: документът се активира от името на одобряващия
+     * Одобрение: форма, в която одобряващият одобрява или отказва (с причина)
      */
     public function act_Approve()
     {
@@ -483,6 +595,51 @@ class doc_ApprovalRequests extends core_Manager
         $this->requireRightFor('approve', $rec);
 
         $Doc = cls::get($rec->docClassId);
+        $retUrl = array($Doc, 'single', $rec->docId);
+
+        $form = cls::get('core_Form');
+        $form->setAction(array($this, 'approve', $id));
+        $form->title = '|Одобрение на|* ' . $Doc->getFormTitleLink($rec->docId);
+
+        // Без него опресняването на формата защитава id-то в адреса втори път
+        $form->FLD('id', 'int', 'input=hidden,silent');
+        $form->setDefault('id', $id);
+        $form->FLD('decision', 'enum(approve=Одобряване,reject=Отказ)', 'caption=Решение,maxRadio=2,refreshForm,silent');
+        $form->FLD('reason', 'text(rows=2)', 'caption=Причина,mandatory');
+        if ($note = cls::getInterface('doc_ApprovalIntf', $Doc)->getApprovalNote($rec->docId)) {
+            $form->info = "<div class='richtext-info-no-image'>" . tr('При одобрение') . ': ' . core_Type::escape($note) . '</div>';
+        }
+
+        // Причината се иска само при отказ
+        $form->input('decision', 'silent');
+        if (($form->rec->decision ?? 'approve') != 'reject') {
+            $form->setField('reason', 'input=none');
+        }
+        $form->input();
+
+        if ($form->isSubmitted()) {
+            if ($form->rec->decision == 'reject') {
+
+                return $this->reject($rec, $Doc, $form->rec->reason);
+            }
+
+            return $this->approve($rec, $Doc);
+        }
+
+        $form->toolbar->addSbBtn('Запис', 'save', 'ef_icon = img/16/disk.png, title = Запис на решението');
+        $form->toolbar->addBtn('Назад', $retUrl, 'ef_icon = img/16/close-red.png, title = Прекратяване на действията');
+        $formHtml = $form->renderHtml();
+
+        return $this->renderWrapping($formHtml);
+    }
+
+
+    /**
+     * Одобряване: документът се активира от името на одобряващия
+     */
+    private function approve($rec, $Doc)
+    {
+        $id = $rec->id;
         $retUrl = array($Doc, 'single', $rec->docId);
         if (!core_Locks::obtain("docApproval_{$id}", 60, 0, 0)) {
 
@@ -560,59 +717,41 @@ class doc_ApprovalRequests extends core_Manager
     /**
      * Отказ: документът се връща в чернова с причина
      */
-    public function act_Reject()
+    private function reject($rec, $Doc, $reason)
     {
-        expect($id = Request::get('id', 'int'));
-        expect($rec = self::fetch($id));
-        $this->requireRightFor('reject', $rec);
-
-        $Doc = cls::get($rec->docClassId);
+        $id = $rec->id;
         $retUrl = array($Doc, 'single', $rec->docId);
+        if (!core_Locks::obtain("docApproval_{$id}", 60, 0, 0)) {
 
-        $form = cls::get('core_Form');
-        $form->title = '|Отказ на|* ' . $Doc->getFormTitleLink($rec->docId);
-        $form->FLD('reason', 'text(rows=2)', 'caption=Причина,mandatory');
-        $form->input();
-
-        if ($form->isSubmitted()) {
-            if (!core_Locks::obtain("docApproval_{$id}", 60, 0, 0)) {
-
-                return new Redirect($retUrl, '|Заявката се обработва в момента|*!', 'warning');
-            }
-
-            try {
-                // Друг одобряващ може да е решил междувременно
-                $rec = self::fetch($id, '*', false);
-                $this->requireRightFor('reject', $rec);
-
-                $docRec = $Doc->fetch($rec->docId, '*', false);
-                if ($docRec->state == 'pending') {
-                    $docRec->state = 'draft';
-                    $docRec->brState = 'pending';
-                    $Doc->save($docRec, 'state,brState,modifiedOn,modifiedBy');
-
-                    // Контирането е отказано - изборът при него се нулира (напр. бързите действия на сделката)
-                    if (cls::haveInterface('acc_TransactionSourceIntf', $Doc)) {
-                        $Doc->invoke('beforeContoRedirectError', array($docRec));
-                    }
-                }
-
-                self::decide($rec, 'rejected', $form->rec->reason);
-            } finally {
-                core_Locks::release("docApproval_{$id}");
-            }
-
-            self::notifyCreator($rec, '|отказа|*');
-            $Doc->logWrite('Отказ на одобрение', $rec->docId);
-
-            return new Redirect($retUrl);
+            return new Redirect($retUrl, '|Заявката се обработва в момента|*!', 'warning');
         }
 
-        $form->toolbar->addSbBtn('Отказ', 'save', 'ef_icon = img/16/cancel16.png, title = Отказ на одобрението');
-        $form->toolbar->addBtn('Назад', $retUrl, 'ef_icon = img/16/close-red.png, title = Прекратяване на действията');
-        $formHtml = $form->renderHtml();
+        try {
+            // Друг одобряващ може да е решил междувременно
+            $rec = self::fetch($id, '*', false);
+            $this->requireRightFor('approve', $rec);
 
-        return $this->renderWrapping($formHtml);
+            $docRec = $Doc->fetch($rec->docId, '*', false);
+            if ($docRec->state == 'pending') {
+                $docRec->state = 'draft';
+                $docRec->brState = 'pending';
+                $Doc->save($docRec, 'state,brState,modifiedOn,modifiedBy');
+
+                // Контирането е отказано - изборът при него се нулира (напр. бързите действия на сделката)
+                if (cls::haveInterface('acc_TransactionSourceIntf', $Doc)) {
+                    $Doc->invoke('beforeContoRedirectError', array($docRec));
+                }
+            }
+
+            self::decide($rec, 'rejected', $reason);
+        } finally {
+            core_Locks::release("docApproval_{$id}");
+        }
+
+        self::notifyCreator($rec, '|отказа|*');
+        $Doc->logWrite('Отказ на одобрение', $rec->docId);
+
+        return new Redirect($retUrl);
     }
 
 
@@ -621,7 +760,7 @@ class doc_ApprovalRequests extends core_Manager
      */
     public static function on_AfterGetRequiredRoles($mvc, &$requiredRoles, $action, $rec = null, $userId = null)
     {
-        if (in_array($action, array('approve', 'reject'))) {
+        if ($action == 'approve') {
             $userId = $userId ?? core_Users::getCurrent();
             if (!is_object($rec) || ($rec->state ?? null) != 'waiting' || !keylist::isIn($userId, $rec->approvers ?? '')) {
                 $requiredRoles = 'no_one';
