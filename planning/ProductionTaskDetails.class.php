@@ -1201,9 +1201,10 @@ class planning_ProductionTaskDetails extends doc_Detail
         $row->productId = cat_Products::getVerbal($rec->productId, 'name');
         $singleUrl = cat_Products::getSingleUrlArray($rec->productId);
         $row->productId = (countR($singleUrl) && !Mode::is('printing')) ? ht::createLinkRef($row->productId, $singleUrl) : $row->productId;
-        if (Mode::is('renderForLlm')) {
-            // Линкът се губи в LLM експорта, а хендлърът може да се цитира
-            $row->productId .= ' #' . cat_Products::getHandle($rec->productId);
+        if (Mode::is('renderForLlm') && !empty($rec->productId)) {
+            // Линкът се губи в текста за Аида, а хендълът може да се цитира
+            $row->_llmProductHandle = '#' . cat_Products::getHandle($rec->productId);
+            $row->productId .= ' ' . $row->_llmProductHandle;
         }
         $foundRec = planning_ProductionTaskProducts::getInfo($rec->taskId, $rec->productId, $rec->type, $rec->fixedAsset ?? null);
         $foundProductId = $foundRec->productId ?? $rec->productId;
@@ -1530,6 +1531,9 @@ class planning_ProductionTaskDetails extends doc_Detail
             if (isset($data->masterMvc)) {
                 if(($rec->type != 'production' && $rec->type != 'scrap') || !planning_ProductionTaskProducts::isProduct4Task($masterRec->id, $rec->productId)){
                     $row->info = "{$row->productId}";
+                } elseif (!empty($row->_llmProductHandle)) {
+                    // При производство и брак на основния артикул името му не се повтаря в детайла.
+                    $row->type .= ' ' . $row->_llmProductHandle;
                 }
             }
 
