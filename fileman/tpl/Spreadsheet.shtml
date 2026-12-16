@@ -12,6 +12,7 @@
         <div dir="auto"></div>
     </div>
     <small id="sheetIndexed" hidden>|Извлечени данни. Възможно е празните редове да липсват.||Extracted data. Empty rows may be omitted.|*</small>
+    <small id="sheetCalculated" hidden>|Някои стойности са изчислени само за прегледа.||Some values were calculated for this preview.|*</small>
     <nav id="sheetNav" aria-label="|Листове||Sheets|*" hidden>
         <select aria-label="|Избор на лист||Select sheet|*"></select>
         <div></div>

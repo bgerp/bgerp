@@ -19,7 +19,7 @@ function showSpreadsheet() {
         return s;
     }
 
-    // Only the stored value is used, including for formula cells.
+    // The server returns values only. Null marks an unavailable result.
     function formatted(value) {
         if (value === null) return root.dataset.uncached;
         if (typeof value === 'boolean') return value ? 'TRUE' : 'FALSE';
@@ -274,7 +274,7 @@ function showSpreadsheet() {
         current = index;
         hidePopup();
         statuses.forEach(el => el.hidden = el.id !== 'sheetLoading');
-        grid.hidden = byId('sheetIndexed').hidden = true;
+        grid.hidden = byId('sheetIndexed').hidden = byId('sheetCalculated').hidden = true;
         if (data) navigation(data.names);
         try {
             const result = await read(index, request.signal);
@@ -284,6 +284,7 @@ function showSpreadsheet() {
             data = result;
             navigation(data.names);
             byId('sheetIndexed').hidden = !data.indexed;
+            byId('sheetCalculated').hidden = !data.calculated;
             if (!Object.keys(data.rows).length) { byId('sheetEmpty').hidden = false; return; }
             grid.hidden = false;
             byId('sheetLoading').hidden = true;

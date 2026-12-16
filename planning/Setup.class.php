@@ -453,7 +453,7 @@ class planning_Setup extends core_ProtoSetup
             'controller' => 'planning_Jobs',
             'action' => 'CheckFirstOutput',
             'period' => 1440,
-            'offset' => 420,
+            'offset' => 720,
             'timeLimit' => 120,
         ),
 

@@ -14,11 +14,14 @@ def interrupt(signum, frame):
     raise SystemExit(128 + signum)
 
 
-def convert(library, office, source, destination):
+def convert(library, office, source, destination, guard=None):
     """Use upstream server/client, bounded execution and an owned process group."""
     output = Path(destination)
     existed = output.exists()
     environment = dict(os.environ, PYTHONPATH=library, PYTHONDONTWRITEBYTECODE="1")
+    if guard:
+        environment["BGERP_UNO_OFFICE"] = office
+        office = guard
     with tempfile.TemporaryDirectory(prefix="unoserver-", dir=Path(destination).parent) as work:
         utf8_csv = False
         if Path(source).suffix.lower() == ".csv":

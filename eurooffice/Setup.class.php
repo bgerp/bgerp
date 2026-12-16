@@ -163,13 +163,13 @@ class eurooffice_Setup extends core_ProtoSetup
         }
 
         // Сървърът тегли проба от адреса за обратно извикване, както тегли файловете
-        $probeUrl = eurooffice_Sessions::toServerUrl(toUrl(array('eurooffice_Sessions', 'callback'), 'absolute'));
+        $probeUrl = self::getRequestPath('callback');
         $probe = array('async' => false, 'filetype' => 'txt', 'outputtype' => 'txt', 'key' => 'check-' . bin2hex(random_bytes(8)), 'title' => 'check.txt', 'url' => $probeUrl);
         $answer = json_decode((string) self::request($url . '/converter', $probe), true);
         if (empty($answer['endConvert'])) {
             $res['reach'] = array(
                 'title' => 'Сървърът на Euro-Office не стига до bgERP',
-                'info' => tr('Сървърът не можа да изтегли проба от') . ' <b>' . core_Type::escape($probeUrl) . '</b>. ' . tr('Оттам той тегли файловете и праща записите. Ако от машината на сървъра bgERP се вижда на друг адрес (вътрешна мрежа, друг порт), въведете го в „Адрес на bgERP за сървъра“.'),
+                'info' => tr('Сървърът не можа да изтегли проба от') . ' <b>' . core_Type::escape($probeUrl) . '</b>. ' . tr('Проверете „Адрес на bgERP за сървъра“ и разрешените адреси в externalRequest на Euro-Office. При смяна на адреса обновете и двата пътя в списъка.'),
                 'commands' => '# ' . tr('Проверка от машината на сървъра - трябва да върне 200') . "\nsudo docker exec euro-office curl -s -o /dev/null -w \"%{http_code}\\n\" '{$probeUrl}'",
                 'fields' => 'EUROOFFICE_BGERP_URL',
             );
@@ -207,6 +207,7 @@ class eurooffice_Setup extends core_ProtoSetup
     protected static function getServerItem($title, $info)
     {
         $text = tr('Euro-Office Docs е отделен сървър, в който се отварят файловете. Инсталирайте го на машина с Linux и Docker: около 4 GB RAM, 2 процесора и 10 GB свободен диск. Тя трябва да стига до bgERP, а bgERP - до нея. Тайната в командата е генерирана от bgERP и е записана в настройките на пакета.');
+        $text .= ' ' . tr('Преди стартиране задайте адреса на bgERP, достъпен от контейнера. Командата разрешава само изтеглянето на файлове и обратните заявки към този адрес.');
         $commands = '# 1. ' . tr('Docker, ако липсва (Ubuntu)') . "\nsudo apt update && sudo apt install -y docker.io\n\n" .
             '# 2. ' . tr('Сървърът (изтегля около 5 GB)') . "\n" . self::getDockerRun() . "\n\n" .
             '# 3. ' . tr('Проверка - до минута след пускането трябва да върне true') . "\ncurl http://localhost:8088/healthcheck";
@@ -220,20 +221,32 @@ class eurooffice_Setup extends core_ProtoSetup
     }
 
 
-    /**
-     * Командата за пускане на сървъра с тайната от настройките
-     *
-     * @return string
-     */
+    /** toUrl добавя наклонена черта преди параметрите ticket и key на реалните заявки. */
+    protected static function getRequestPath($action)
+    {
+        return rtrim(eurooffice_Sessions::toServerUrl(toUrl(array('eurooffice_Sessions', $action), 'absolute')), '/') . '/';
+    }
+
+
+    /** Командата за пускане на сървъра с тайната от настройките. */
     protected static function getDockerRun()
     {
         // Командата е за Linux: кавички като в sh, не според ОС на bgERP
         $secret = self::forceSecret();
         $secret = preg_match('/^[\\w.-]+$/', $secret) ? $secret : "'" . str_replace("'", "'\\''", $secret) . "'";
 
+        $paths = array(self::getRequestPath('source'), self::getRequestPath('callback'));
+        // Подписът удостоверява заявката, но сам по себе си не разрешава нов адрес.
+        $config = json_encode(array('externalRequest' => array(
+            'directIfIn' => array('allowList' => $paths, 'jwtToken' => false),
+            'action' => array('allow' => false, 'blockPrivateIP' => true),
+        )), JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR);
+        $host = parse_url($paths[0], PHP_URL_HOST) === 'host.docker.internal' ? '--add-host host.docker.internal:host-gateway ' : '';
+
         return "sudo docker run -d --name euro-office --restart unless-stopped -p 8088:80 \\\n" .
             '  -e JWT_ENABLED=true -e JWT_SECRET=' . $secret . " \\\n" .
-            "  -e ALLOW_PRIVATE_IP_ADDRESS=true \\\n" .
+            "  " . $host . "-e ALLOW_PRIVATE_IP_ADDRESS=true \\\n" .
+            "  -e NODE_CONFIG='" . str_replace("'", "'\\''", $config) . "' \\\n" .
             '  ' . self::DOCKER_IMAGE;
     }
 

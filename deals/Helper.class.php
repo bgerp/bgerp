@@ -1563,7 +1563,7 @@ abstract class deals_Helper
         foreach ($res as $key => &$val) {
             if (is_array($productConditions[$key]) && countR($productConditions[$key]) != countR($allProducts)) {
                 $valSuffix = new core_ET(tr('За|* [#Articles#]'));
-                $valSuffix->replace(implode(',', $productConditions[$key]), 'Articles');
+                $valSuffix->replace(implode(', ', $productConditions[$key]), 'Articles');
                 $valSuffix = ' <i>(' . $valSuffix->getContent() . ')</i>';
                 
                 $bold = false;

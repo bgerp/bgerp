@@ -364,7 +364,9 @@ class trans_plg_LinesPlugin extends core_Plugin
         // Нотифициране на всички други потребители, редактирали транспорта преди
         self::notifyTransportEditors($mvc, $rec);
 
-        if (empty($rec->{$mvc->lineFieldName})) {
+        if (empty($rec->{$mvc->lineFieldName}) && !empty($rec->containerId)) {
+            // Отложено добавяне от същата заявка би върнало документа в линията.
+            unset($mvc->syncLineDetails[$rec->containerId]);
             trans_LineDetails::delete("#containerId = {$rec->containerId}");
         }
 
