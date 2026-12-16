@@ -1651,17 +1651,20 @@ class planning_Jobs extends core_Master
      */
     public static function getRecTitle($rec, $escaped = true)
     {
-        $rec = static::fetchRec($rec);
+        $rec = $rec ? static::fetchRec($rec, 'productId') : null;
+        $id = $rec->id ?? null;
 
-        // Непълен запис (напр. от заявка с show()) - доизвличане на артикула
-        if (is_object($rec) && !isset($rec->productId) && !empty($rec->id)) {
-            $rec->productId = static::fetchField($rec->id, 'productId');
+        // И в кеша може да има непълен запис от заявка с show().
+        if ($id && !isset($rec->productId)) {
+            $rec->productId = static::fetch((int) $id, 'productId')->productId ?? null;
         }
 
-        $pTitle = cat_Products::getTitleById($rec->productId ?? null, $escaped);
-        $title = "Job" . ($rec->id ?? '') . " - {$pTitle}";
+        $productId = $rec->productId ?? null;
+        if (!$productId) {
+            return $id ? "Job{$id}" : '';
+        }
 
-        return $title;
+        return "Job{$id} - " . cat_Products::getTitleById($productId, $escaped);
     }
     
     

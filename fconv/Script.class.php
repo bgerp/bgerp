@@ -397,12 +397,12 @@ class fconv_Script
         // Ограничаваме конкретната програма. Обратната заявка до bgERP остава извън нея.
         $uno = !empty($params['unoServer']);
         if (($uno || in_array($program, array('gs', 'pdftotext', 'pdftocairo', 'convert', 'inkscape'), true))
-            && fconv_Setup::get('RESTRICT_NETWORK') === 'yes') {
-            $guard = getFullPath('fconv/offline.py');
-            expect(PHP_OS_FAMILY === 'Linux' && $guard && is_executable($guard), 'Недостъпна мрежова защита за конвертора');
-            // При Unoserver клиентът ползва loopback, а само LibreOffice отваря документа.
+            && ($guard = fconv_Setup::getNetworkGuard($uno))) {
             $guard = escapeshellarg($guard);
             $cmdLine = $uno ? $cmdLine . ' ' . $guard : $guard . ' ' . $cmdLine;
+            if ($uno && ($client = fconv_Setup::getOfficeClientGuard())) {
+                $cmdLine .= ' ' . escapeshellarg($client) . fconv_Setup::getOfficePortOption();
+            }
         }
 
         if ($addTimeLimit && $cmdLine) {

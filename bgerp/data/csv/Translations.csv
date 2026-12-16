@@ -12611,6 +12611,7 @@ en,Прехвърляне на артикулите в съществуваща,
 en,Прехвърляне на вземане,Transfer of receivable
 en,Прехвърляне на задължение,Transfer of payable
 en,Прехвърляне на к-то в операцията,Transferring the quantity to the operation
+en,При Doubleword цената за запис включва изричния кеш (маркери cache_control). Оставете празно за модел без изричен кеш: маркерът спира и неявния кеш и тогава нищо не се кешира,"Setting a cache write price enables explicit caching in Doubleword using cache_control markers. Leave this field blank if the model does not support explicit caching. The markers would also disable implicit caching, leaving nothing cached."
 en,При ГРУПИРАНО показване не може да има подредба по КОД.,"With GROUPED display, there cannot be sorting by CODE."
 en,При ГРУПИРАНО показване не може да има подредба по КОЛИЧЕСТВО.,"With GROUPED display, there cannot be sorting by QUANTITY."
 en,"При аванс с нулева ставка, трябва да е посочено основание за неначисляване на ДДС","For an advance with a zero rate, a reason for not charging VAT must be specified"

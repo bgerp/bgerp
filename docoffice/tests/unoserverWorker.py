@@ -27,6 +27,10 @@ class Lifecycle(unittest.TestCase):
                 source.write_text("test", encoding="utf-8")
                 output = Path(directory, "output.pdf")
                 guard = str(Path(directory, "missing guard"))
+                with mock.patch.object(worker.subprocess, "Popen") as start:
+                    with self.assertRaises(RuntimeError):
+                        worker.convert(directory, "soffice", str(source), str(output), "/bin/true", guard)
+                    start.assert_not_called()
                 with mock.patch.object(worker.subprocess, "Popen", side_effect=FileNotFoundError) as launch:
                     with self.assertRaises(FileNotFoundError):
                         worker.convert(directory, "soffice", str(source), str(output), guard)

@@ -100,6 +100,7 @@ class fileman_Versions extends core_Manager
         
         $this->setDbUnique('fileHnd,version');
         $this->setDbIndex('fileHnd, dataId');
+        $this->setDbIndex('dataId');
     }
     
     
@@ -621,6 +622,7 @@ class fileman_Versions extends core_Manager
             $docs[self::getSeen($versions, $time)->version][] = $cId;
         }
         
+        $canDownload = !fileman_Files::isDanger($fRec, 0);
         $canRestore = fileman_Files::haveRightFor('editfile', $fRec);
         $notes = Mode::isReadOnly() || Mode::is('text', 'plain') ? null : fileman_VersionNotes::getForFile($fRec);
         $canNote = isset($notes) && fileman_VersionNotes::canAccess($fRec, true);
@@ -643,7 +645,7 @@ class fileman_Versions extends core_Manager
                 $row->notes = fileman_VersionNotes::renderNotes($vRec, $notes[$vRec->version] ?? array(), $canNote);
             }
             
-            $row->tools = ht::createLink('', array('fileman_Download', 'Download', 'fh' => $hnd, 'forceDownload' => true), null, 'ef_icon=img/16/down16.png,title=Сваляне');
+            $row->tools = $canDownload ? ht::createLink('', array('fileman_Download', 'Download', 'fh' => $hnd, 'forceDownload' => true), null, 'ef_icon=img/16/down16.png,title=Сваляне') : '';
             if (!$isLast && $canRestore && $vRec->dataId != $last->dataId) {
                 $row->tools .= ' ' . ht::createLink('', array(get_called_class(), 'restore', 'fh' => $fh, 'version' => $vRec->version, 'ret_url' => true), "Възстановяване на версия|* {$vRec->version}?", 'ef_icon=img/16/arrow_undo.png,title=Възстановяване като нова версия');
             }

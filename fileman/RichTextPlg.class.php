@@ -199,7 +199,7 @@ class fileman_RichTextPlg extends core_Plugin
             }
         }
         if (is_object($fRec) && (fileman_Files::isDanger($fRec, 0)
-            || (!empty($fRec->dataId) && fileman_FileSafety::isMarked($fRec->dataId)))) {
+            || (!empty($fRec->dataId) && fileman_FileSafety::isBlocked($fRec)))) {
 
             return self::blockedFileNote('malware_risk');
         }

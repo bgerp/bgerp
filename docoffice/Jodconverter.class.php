@@ -38,16 +38,15 @@ class docoffice_Jodconverter extends core_Manager
         $params += array('asynch' => true, 'outType' => null);
         $modern = docoffice_Setup::get('OFFICE_JODCONVERTER_VERSION', true) === '5.1.1';
         
-        // Стартираме или рестартираме офис пакета
-        if (!$modern) {
+        $Script = cls::get('fconv_Script');
+        $worker = docoffice_Setup::getRestrictedOfficeCommand($Script);
+        $sharedOffice = !$modern && !$worker;
+        if ($sharedOffice) {
             docoffice_Office::prepareOffice();
         }
         
         // Вземаме целия път до jodconverter
         $jodPath = docoffice_Setup::getJodconverterPath();
-        
-        // Инстанция на класа
-        $Script = cls::get('fconv_Script');
         
         // Пътя до изходния файл
         $outFilePath = $Script->tempDir . fileman_Files::getFileNameWithoutExt($fileHnd) . '.' . $toExt;
@@ -59,31 +58,28 @@ class docoffice_Jodconverter extends core_Manager
         // Задаваме пътя, като параметър
         $Script->setParam('JODPATH', $jodPath, true);
         
-        // Портра на който е стартиран офис пакета
-        $port = $modern ? docoffice_Office::findEmptyPort() : docoffice_Office::getOfficePort();
-        
-        // Задаваме пътя, като параметър
-        $Script->setParam('PORT', $port, true);
-        
-        // TODO Хубаво е да се използва -p (порта), но не работи коректно във версия 3.0 beta 4
-        // @see http://code.google.com/p/jodconverter/issues/detail?id=108&colspec=ID%20Type%20Status%20Priority%20Version%20Target%20Owner%20Summary
-//        $lineExecStr = "java -jar [#JODPATH#] -p [#PORT#] [#INPUTF#] [#OUTPUTF#]";
-        // Добавяме към изпълнимия скрипт
-        $lineExecStr = 'java -jar [#JODPATH#] [#INPUTF#] [#OUTPUTF#]';
+        // Защитеният процес избира собствен порт при стартиране на задачата.
         if ($modern) {
-            // Новият CLI управлява собствен временен Office процес и не прекратява чужд процес на зает порт.
-            $lineExecStr = 'java -cp [#JODPATH#] org.jodconverter.cli.Convert --port [#PORT#] --existing-process-action fail [#INPUTF#] [#OUTPUTF#]';
+            $lineExecStr = 'java -cp [#JODPATH#] org.jodconverter.cli.Convert';
+            if (!$worker) {
+                $Script->setParam('PORT', docoffice_Office::findEmptyPort());
+                $lineExecStr .= ' --port [#PORT#]';
+            }
+            $lineExecStr .= ' --existing-process-action fail';
         } else {
+            $lineExecStr = 'java -jar [#JODPATH#]';
             $sourceName = strstr($fileHnd, '/') ? $fileHnd : fileman_Files::fetchByFh($fileHnd, 'name');
             $extension = strtolower(pathinfo((string) $sourceName, PATHINFO_EXTENSION));
             // The bundled legacy CLI rejects extensions missing from its built-in registry.
             if (in_array($extension, array('dotx', 'potx', 'pages', 'numbers'), true)) {
                 $Script->setParam('REGISTRY', getFullPath('docoffice/jodconverter/3.0b4/conf/document-formats.js'), true);
-                $lineExecStr = 'java -jar [#JODPATH#] -r [#REGISTRY#] [#INPUTF#] [#OUTPUTF#]';
+                $lineExecStr .= ' -r [#REGISTRY#]';
             }
         }
-        
-        // @todo
+        if ($worker) {
+            $lineExecStr = $worker . ' jod ' . $lineExecStr;
+        }
+        $lineExecStr .= ' [#INPUTF#] [#OUTPUTF#]';
         
         $errFilePath = fileman_webdrv_Generic::getErrLogFilePath($outFilePath);
         
@@ -100,14 +96,13 @@ class docoffice_Jodconverter extends core_Manager
         $Script->outFilePath = $outFilePath;
         $Script->fh = $fileHnd;
         
-        // Заключваме Jodconverter
-        static::lockJodconverter(100, 60);
-        
-        // Заключваме офис пакета
-        docoffice_Office::lockOffice(100, 60);
+        // Защитеният процес има до 180 секунди за конвертиране и време за спиране.
+        $duration = $worker ? 210 : 100;
+        static::lockJodconverter($duration, 60);
+        docoffice_Office::lockOffice($duration, 60);
         
         // Увеличаваме броя на направените конвертирания с единица
-        if (!$modern) {
+        if ($sharedOffice) {
             docoffice_Office::increaseConvertCount();
         }
         
@@ -116,6 +111,8 @@ class docoffice_Jodconverter extends core_Manager
         
         // Стартираме скрипта асинхронно
         if ($Script->run($params['asynch']) === false) {
+            static::unlockJodconverter();
+            docoffice_Office::unlockOffice();
             if ($params['outType']) {
                 $params['type'] = $params['outType'];
             }
