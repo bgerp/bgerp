@@ -78,6 +78,7 @@ html, body { height: 100%; margin: 0; padding: 0; overflow: hidden; }
 #sheetPopup button { position: absolute; right: 0; top: 0; width: 34px; height: 34px; font-size: 20px; }
 #sheetPopup div { margin-top: 8px; overflow: auto; max-height: 36vh; white-space: pre-wrap; overflow-wrap: anywhere; user-select: text; }
 #sheetIndexed { padding: 4px 8px; color: #805109; background: #fffae9; }
+#sheetCalculated { padding: 4px 8px; color: #445972; background: var(--head); }
 #sheetNav { display: flex; flex: none; background: var(--head); border-top: 1px solid #c0cdd6; }
 #sheetNav select { width: auto; max-width: 43%; padding: 5px 10px; font-weight: 600; }
 #sheetNav div { display: flex; overflow: auto; scrollbar-width: thin; }

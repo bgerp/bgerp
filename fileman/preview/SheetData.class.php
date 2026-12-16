@@ -1,7 +1,7 @@
 <?php
 
 
-/** Read saved cell values only. Keep worksheet coordinates sparse, including gaps. */
+/** Keep worksheet coordinates sparse, including gaps. Prefer saved cell values. */
 class fileman_preview_SheetData
 {
     const MAX_CELLS = 300000;
@@ -32,7 +32,7 @@ class fileman_preview_SheetData
         $previous = libxml_use_internal_errors(true);
         try {
             return in_array($ext, array('ods', 'ots'), true)
-                ? $reader->ods($zip, $index) : $reader->xlsx($zip, $index);
+                ? $reader->ods($zip, $index) : $reader->xlsx($zip, $index, $ext === 'xlsx');
         } finally {
             $zip->close();
             libxml_clear_errors();
@@ -97,10 +97,12 @@ class fileman_preview_SheetData
         if (!$stat && $optional) {
             return;
         }
-        if (($stat['size'] ?? 0) > self::MAX_XML) {
+        $size = $stat['size'] ?? 0;
+        if ($size > self::MAX_XML) {
             throw new LengthException();
         }
-        $xml = $stat ? $zip->getFromName($part, self::MAX_XML + 1) : false;
+        // ZipArchive may allocate the full requested length even for a small sheet.
+        $xml = $stat ? $zip->getFromName($part, $size + 1) : false;
         $reader = new XMLReader();
         if (!$xml || strlen($xml) > self::MAX_XML || !$reader->XML($xml, null, LIBXML_NONET | LIBXML_COMPACT)) {
             throw new RuntimeException('Missing spreadsheet data');
@@ -137,7 +139,7 @@ class fileman_preview_SheetData
     }
 
 
-    private function xlsx($zip, $index)
+    private function xlsx($zip, $index, $calculate)
     {
         $names = $paths = $relations = $strings = $formats = $styles = array();
         $date1904 = false;
@@ -182,26 +184,8 @@ class fileman_preview_SheetData
             }
         }
 
-        $r = $c = -1;
-        foreach (self::elements($zip, $paths[$index], array('row', 'c')) as $el) {
-            if ($el->localName === 'row') {
-                $r = (int) ($el->getAttribute('r') ?? $r + 2) - 1;
-                $c = -1;
-                continue;
-            }
-            $c++;
-            if (preg_match('/^([A-Z]{1,3})(\d{1,7})$/D', $el->getAttribute('r') ?? '', $match)) {
-                $c = 0;
-                foreach (str_split($match[1]) as $letter) {
-                    $c = $c * 26 + ord($letter) - 64;
-                }
-                $c--;
-                $r = (int) $match[2] - 1;
-            }
-            if ($el->isEmptyElement) {
-                continue;
-            }
-            $cell = $el->expand();
+        $missing = array();
+        foreach (self::xlsxCells($zip, $paths[$index]) as list($r, $c, $cell)) {
             $type = $cell->getAttribute('t');
             $value = $cell->getElementsByTagName('v')->item(0)->textContent ?? '';
             $style = null;
@@ -210,6 +194,9 @@ class fileman_preview_SheetData
             } elseif ($value === '' && $cell->getElementsByTagName('f')->length) {
                 // Null denotes a formula without a cached result, distinct from zero.
                 $value = null;
+                if ($calculate && $this->cells < fileman_preview_XlsxFormula::MAX_CELLS) {
+                    $missing[$r][$c] = $styles[(int) $cell->getAttribute('s')] ?? null;
+                }
             } elseif ($type === 's') {
                 $value = $value === '' ? '' : ($strings[(int) $value] ?? '');
             } elseif ($type === 'b') {
@@ -220,7 +207,69 @@ class fileman_preview_SheetData
             $this->put($r, $c, $value, 1, $style);
         }
 
-        return array('names' => $names, 'rows' => $this->rows, 'date1904' => $date1904);
+        $extra = array();
+        if ($missing && $this->cells <= fileman_preview_XlsxFormula::MAX_CELLS) {
+            // Only read dependencies for missing results. Bound the total XML across sheets.
+            $remaining = self::MAX_TEXT;
+            $calc = new fileman_preview_XlsxFormula($names, static function ($sheet) use ($zip, $paths, &$remaining) {
+                $stat = $zip->statName($paths[$sheet]);
+                $remaining -= $stat['size'] ?? 0;
+                if ($remaining < 0) {
+                    throw new LengthException();
+                }
+
+                return self::xlsxCells($zip, $paths[$sheet]);
+            });
+            foreach ($missing as $r => $cols) {
+                foreach ($cols as $c => $style) {
+                    $value = $calc->result($index, $r, $c);
+                    if ($value === null) {
+                        continue;
+                    }
+                    $this->bytes += strlen($value) + strlen((string) $style);
+                    if ($this->bytes > self::MAX_TEXT) {
+                        break 2;
+                    }
+                    $this->rows[$r][$c] = $style ? array($value, $style) : $value;
+                    $extra['calculated'] = true;
+                }
+            }
+        }
+
+        return array('names' => $names, 'rows' => $this->rows, 'date1904' => $date1904) + $extra;
+    }
+
+
+    /** Zero-based column for the grid and A1 references in formulas. */
+    public static function columnIndex($letters)
+    {
+        $col = 0;
+        foreach (str_split(strtoupper($letters)) as $letter) {
+            $col = $col * 26 + ord($letter) - 64;
+        }
+
+        return $col - 1;
+    }
+
+
+    private static function xlsxCells($zip, $path)
+    {
+        $r = $c = -1;
+        foreach (self::elements($zip, $path, array('row', 'c')) as $el) {
+            if ($el->localName === 'row') {
+                $r = (int) ($el->getAttribute('r') ?? $r + 2) - 1;
+                $c = -1;
+                continue;
+            }
+            $c++;
+            if (preg_match('/^([A-Z]{1,3})(\d{1,7})$/D', $el->getAttribute('r') ?? '', $match)) {
+                $c = self::columnIndex($match[1]);
+                $r = (int) $match[2] - 1;
+            }
+            if (!$el->isEmptyElement) {
+                yield array($r, $c, $el->expand());
+            }
+        }
     }
 
 
