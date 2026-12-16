@@ -991,7 +991,12 @@ class doc_Containers extends core_Manager
                 $priority = ($docRec && !empty($docRec->priority)) ? $docRec->priority : 'normal';
                 
                 // Нотифицираме споделените
-                self::addNotifications($sharedArr, $docMvc, $rec, 'сподели', false, $priority);
+                // Одобряващите се известяват само за одобрението
+                $sharedToNotifyArr = $sharedArr;
+                if ($skipNotify = Mode::get('docApprovalSkipShareNotify')) {
+                    $sharedToNotifyArr = array_diff_key($sharedArr, keylist::toArray($skipNotify));
+                }
+                self::addNotifications($sharedToNotifyArr, $docMvc, $rec, 'сподели', false, $priority);
                 
                 // Всички абонирани потребилите
                 $subscribedArr = doc_ThreadUsers::getSubscribed($rec->threadId);

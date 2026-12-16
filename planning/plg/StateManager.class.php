@@ -344,6 +344,15 @@ class planning_plg_StateManager extends core_Plugin
                 $activateErrMsg = null;
                 $rec->brState = $rec->state;
                 $rec->state = ($mvc->activateNow($rec, $activateErrMsg)) ? 'active' : 'waiting';
+
+                // Ако трябва одобрение, документът става заявка и не се активира
+                $checkActivation = function () use ($mvc, $rec) {
+                    return doc_ApprovalRequests::canActivate($mvc, $rec);
+                };
+                if ($rec->state == 'active' && !doc_ApprovalRequests::checkOnActivation($mvc, $rec, true, $checkActivation)) {
+
+                    return;
+                }
                 $logAction = ($rec->state == 'active') ? 'Активиране' : 'Преминаване в чакащо';
                 break;
         }
@@ -360,8 +369,15 @@ class planning_plg_StateManager extends core_Plugin
         if ($action == 'activate' && empty($activateErrMsg)) {
             $rec->activatedBy = $cu;
             $rec->activatedOn = $now;
-            $mvc->invoke('BeforeActivation', array(&$rec));
+            $canActivate = $mvc->invoke('BeforeActivation', array(&$rec));
             $saveFields = null;
+
+            // При одобряване неуспешната проверка спира активирането (без правило за одобрение поведението е старото)
+            $isApproval = !empty($rec->_approvalRuleApplied) || (isset($rec->containerId) && Mode::get('docApprovalGranted') == $rec->containerId);
+            if ($canActivate === false && $isApproval) {
+
+                return;
+            }
         }
 
         // Обновяваме състоянието и старото състояние
@@ -564,9 +580,18 @@ class planning_plg_StateManager extends core_Plugin
                 $rec->state = ($mvc->activateNow($rec, $msg)) ? 'active' : 'waiting';
                 $rec->lastChangeStateOn = dt::now();
                 $rec->lastChangeStateBy = core_Users::getCurrent();
-                if($rec->state == 'active'){
-                    $mvc->invoke('BeforeActivation', array($rec));
-                    $form->rec->_isActivated = true;
+                $checkActivation = function () use ($mvc, $rec) {
+                    return doc_ApprovalRequests::canActivate($mvc, $rec);
+                };
+                if($rec->state == 'active' && !doc_ApprovalRequests::checkOnActivation($mvc, $rec, false, $checkActivation)){
+                    // Записва се като заявка, чакаща одобрение
+                } elseif($rec->state == 'active'){
+                    $canActivate = $mvc->invoke('BeforeActivation', array($rec));
+                    if ($canActivate === false && !empty($rec->_approvalRuleApplied)) {
+                        $rec->state = $mvc->fetchField($rec->id, 'state', false);
+                    } else {
+                        $form->rec->_isActivated = true;
+                    }
                 } else {
                     core_Statuses::newStatus($msg, 'warning');
                 }

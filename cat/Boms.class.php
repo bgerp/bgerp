@@ -585,7 +585,7 @@ class cat_Boms extends core_Master
 
             if($origin->isInstanceOf('planning_Tasks')){
                 $res = 'no_one';
-            } elseif(in_array($origin->fetchField('state'), array('draft', 'rejected'))) {
+            } elseif(in_array($origin->fetchField('state'), array('draft', 'rejected')) || ($origin->isInstanceOf('planning_Jobs') && $origin->fetchField('state') == 'pending')) {
                 $res = 'no_one';
             } elseif(!doc_Threads::haveRightFor('single', $threadId)){
                 $res = 'no_one';

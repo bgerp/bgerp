@@ -333,6 +333,10 @@ class doc_DocumentPlg extends core_Plugin
             $data->row = new stdClass();
         }
         
+        // Шаблонът на документа може да е подменил състоянието след вербализирането
+        if (cls::haveInterface('doc_ApprovalIntf', $mvc) && !is_object($data->row->state ?? null)) {
+            doc_ApprovalRequests::addStateHint($mvc, $data->rec, $data->row);
+        }
         $data->row->HEADER_STATE = $data->row->state ?? null;
         $data->row->iconStyle = 'background-image:url("' . sbf($mvc->getIcon($data->rec->id), '', Mode::is('text', 'xhtml') || Mode::is('printing')) . '");';
         $data->row->LetterHead = $mvc->getLetterHead($data->rec, $data->row);
@@ -397,6 +401,18 @@ class doc_DocumentPlg extends core_Plugin
     public function on_AfterPrepareSingleToolbar($mvc, &$res, $data)
     {
         $retUrl = array($mvc, 'single', $data->rec->id);
+
+        // Бутони за одобряващите на документа
+        if (($data->rec->state ?? null) == 'pending' && cls::haveInterface('doc_ApprovalIntf', $mvc) && ($approvalRec = doc_ApprovalRequests::getWaiting($data->rec->containerId ?? null))) {
+            if (doc_ApprovalRequests::haveRightFor('approve', $approvalRec)) {
+                $warning = 'Наистина ли желаете да одобрите документа|*?';
+                if ($note = cls::getInterface('doc_ApprovalIntf', $mvc)->getApprovalNote($data->rec)) {
+                    $warning .= ' |При одобрение|*: ' . $note;
+                }
+                $data->toolbar->addBtn('Одобряване', array('doc_ApprovalRequests', 'approve', $approvalRec->id, 'ret_url' => true), array('id' => 'btnApprove', 'warning' => $warning, 'order' => 9), 'ef_icon = img/16/tick-circle-frame.png,title=Одобряване и активиране на документа');
+                $data->toolbar->addBtn('Отказ', array('doc_ApprovalRequests', 'reject', $approvalRec->id, 'ret_url' => true), 'id=btnRejectApproval,order=9', 'ef_icon = img/16/cancel16.png,title=Отказ на одобрението');
+            }
+        }
 
         if (isset($data->rec->id) && $mvc->haveRightFor('reject', $data->rec) && ($data->rec->state != 'rejected')) {
             $rejArr = array($mvc, 'reject', $data->rec->id);
@@ -683,6 +699,11 @@ class doc_DocumentPlg extends core_Plugin
         if (isset($state)) {
             $row->STATE_CLASS .= " state-{$state}";
         }
+
+        // Чакащото и отказаното одобрение се отбелязват при състоянието
+        if (cls::haveInterface('doc_ApprovalIntf', $invoker)) {
+            doc_ApprovalRequests::addStateHint($invoker, $rec, $row);
+        }
         
         $row->modifiedDate = dt::mysql2verbal($rec->modifiedOn ?? null, 'd.m.Y');
         $row->createdDate = dt::mysql2verbal($rec->createdOn ?? null, 'd.m.Y');
@@ -900,7 +921,14 @@ class doc_DocumentPlg extends core_Plugin
                 $updateAll = false;
             }
 
-            doc_Containers::update($containerId, $updateAll, $rec->_notModified ?? null);
+            // Одобряващите получават известие за одобрението, а не и за споделянето
+            $approvers = !empty($rec->_approvalToSend) ? ($rec->_approvalToSend['ruleRec']->approvers ?? null) : null;
+            Mode::push('docApprovalSkipShareNotify', $approvers);
+            try {
+                doc_Containers::update($containerId, $updateAll, $rec->_notModified ?? null);
+            } finally {
+                Mode::pop('docApprovalSkipShareNotify');
+            }
         }
         
         // Само при активиране и оттегляне, се обновяват използванията на документи в документа
@@ -922,6 +950,14 @@ class doc_DocumentPlg extends core_Plugin
             }
         }
         
+        // Изпращане за одобрение или анулиране на чакащото
+        if (!empty($rec->_approvalToSend)) {
+            doc_ApprovalRequests::sendForApproval($mvc, $rec);
+        } elseif (!empty($rec->_cancelApproval)) {
+            unset($rec->_cancelApproval);
+            doc_ApprovalRequests::cancelWaiting($containerId);
+        }
+
         if (($rec->pendingSaved ?? null) === true) {
             $rec->pendingSaved = false;
             $mvc->pendingQueue[$rec->id] = $rec;
@@ -1857,6 +1893,12 @@ class doc_DocumentPlg extends core_Plugin
         
         $rec->brState = $rec->state;
         $rec->state = 'rejected';
+
+        // Оттеглянето анулира чакащото одобрение; при възстановяване става чернова
+        if ($rec->brState == 'pending' && cls::haveInterface('doc_ApprovalIntf', $mvc) && doc_ApprovalRequests::getWaiting($rec->containerId)) {
+            doc_ApprovalRequests::cancelWaiting($rec->containerId);
+            $rec->brState = 'draft';
+        }
         
         $res = static::updateDocumentState($mvc, $rec);
         doc_Threads::setModification($rec->threadId);
@@ -2539,7 +2581,9 @@ class doc_DocumentPlg extends core_Plugin
             }
         }
         
-        if ($mvc->haveRightFor('pending', $form->rec) || (isset($rec->state) && $rec->state == 'pending')) {
+        // Заявка, чакаща одобрение, не може да се запише пак като заявка без право за това
+        $isApprovalPending = isset($rec->id) && (($rec->state ?? null) == 'pending') && cls::haveInterface('doc_ApprovalIntf', $mvc) && doc_ApprovalRequests::getWaiting($mvc->fetchField($rec->id, 'containerId'));
+        if ($mvc->haveRightFor('pending', $form->rec) || (isset($rec->state) && $rec->state == 'pending' && !$isApprovalPending)) {
             $form->toolbar->addSbBtn('Заявка', 'save_pending', 'id=btnPending,order=9.99989', 'ef_icon = img/16/tick-circle-frame.png');
         }
     }
@@ -2621,6 +2665,16 @@ class doc_DocumentPlg extends core_Plugin
                 unset($rec->threadId);
             }
             
+            // Редакцията анулира чакащото одобрение (след записа)
+            $hadApproval = false;
+            if (isset($rec->id) && empty($form->_cloneForm) && empty($form->rec->__isBeingChanged) && cls::haveInterface('doc_ApprovalIntf', $mvc)) {
+                $exRec = $mvc->fetch($rec->id, 'state,containerId', false);
+                if ($exRec->state == 'pending' && doc_ApprovalRequests::getWaiting($exRec->containerId)) {
+                    $rec->_cancelApproval = true;
+                    $hadApproval = true;
+                }
+            }
+
             // Ако документа е бил на заявка преди, обръща се в чернова
             if (isset($rec->id) && ($rec->state ?? null) == 'pending' && ($form->cmd == 'save') && empty($form->rec->__isBeingChanged)) {
                 $rec->state = 'draft';
@@ -2632,7 +2686,7 @@ class doc_DocumentPlg extends core_Plugin
                 $sP->updateOnShutdown = true;
             }
 
-            if (in_array($form->cmd, array('save_pending', 'save_pending_new')) && ($mvc->haveRightFor('pending', $rec) || ($rec->state ?? null) == 'pending')) {
+            if (in_array($form->cmd, array('save_pending', 'save_pending_new')) && ($mvc->haveRightFor('pending', $rec) || (($rec->state ?? null) == 'pending' && !$hadApproval))) {
                 // Преизчисляване на запазените количествата, ако новото състояние е "Заявка"
                 if (($rec->state ?? null) != 'pending') {
                     $sP = cls::get('store_Products');
@@ -3693,6 +3747,22 @@ class doc_DocumentPlg extends core_Plugin
     }
     
     
+    /**
+     * Вербалното състояние на заявка, чакаща одобрение
+     */
+    public static function on_AfterGetVerbal($mvc, &$num, $rec, $part)
+    {
+        if ($part != 'state' || !cls::haveInterface('doc_ApprovalIntf', $mvc)) {
+            return;
+        }
+
+        $rec = $mvc->fetchRec($rec);
+        if (is_object($rec) && ($rec->state ?? null) == 'pending' && doc_ApprovalRequests::getWaiting($rec->containerId ?? null)) {
+            $num = tr('Заявка - Чака одобрение');
+        }
+    }
+
+
     /**
      * Връща вербалната стойност на размерите подадени в масива
      *
@@ -5272,6 +5342,11 @@ class doc_DocumentPlg extends core_Plugin
 
         // Обновяваме първия документ в продуктите
         cat_products_Packagings::updateFirstDocument($mvc, $rec);
+
+        // Активирането от одобряващ приключва чакащото одобрение
+        if (cls::haveInterface('doc_ApprovalIntf', $mvc)) {
+            doc_ApprovalRequests::approveOnActivation($rec->containerId ?? null);
+        }
 
         // Проверка дали има разлика в опаковките
         $notMatchArr = cat_products_Packagings::checkQuantity($mvc, $rec);
