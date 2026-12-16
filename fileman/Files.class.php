@@ -191,6 +191,11 @@ class fileman_Files extends core_Master
             $rec = $Files->fetch(array("#fileHnd = '[#1#]'", $fh));
         }
 
+        // Инструментите получават и кеширан текст, пътища или файлове без изглед single.
+        if ($rec && Mode::is('aiToolInvocation')) {
+            fileman_FileSafety::requireAllowed($rec);
+        }
+
         if ($field === null || !$rec) {
 
             return $rec;
@@ -247,6 +252,10 @@ class fileman_Files extends core_Master
         
         // Инвокваме функцията
         $me->invoke('prepareFileName', array(&$name, $dataId));
+
+        if (Mode::is('aiToolInvocation') || Mode::is('officeFileSave')) {
+            fileman_FileSafety::requireAllowed((object) array('name' => $name, 'dataId' => $dataId), true);
+        }
         
         // Проверяваме дали същия файл вече съществува
         if ($forceNew || !empty($data->new) || !($fh = static::checkFileNameExist($dataId, $bucketId, $name))) {
@@ -1528,6 +1537,12 @@ class fileman_Files extends core_Master
      */
     public static function getLink($fh, $title = null, $url = null)
     {
+        if (Mode::is('renderForLlm')) {
+            $title = trim((string) $title);
+
+            return fileman_RichTextPlg::getLlmReference($fh, $title ? core_Type::escape($title) : null, false);
+        }
+
         $conf = core_Packs::getConfig('fileman');
         
         //Намираме записа на файла
@@ -1565,12 +1580,6 @@ class fileman_Files extends core_Master
             $name = static::getVerbal($fRec, 'name');
         }
 
-        // При рендиране за LLM файлът не е линк, а bbCode таг с хендлъра, името и размера му
-        if (Mode::is('renderForLlm')) {
-
-            return fileman_RichTextPlg::getLlmTag($fh, $name, $fRec->fileLen ?? null, $fRec);
-        }
-        
         //Разширението на файла
         $ext = static::getExt($fRec->name);
         
@@ -2332,6 +2341,13 @@ class fileman_Files extends core_Master
      */
     public static function on_AfterGetRequiredRoles($mvc, &$roles, $action, $rec = null, $userId = null)
     {
+        if ($rec && Mode::is('aiToolInvocation') && in_array($action, array('single', 'download', 'editfile'), true)
+            && !fileman_FileSafety::canProcess($rec)) {
+            $roles = 'no_one';
+
+            return;
+        }
+
         if ($action == 'editfile' && !haveRole('powerUser', $userId)) {
             if ($rec && ($rec->createdBy ?? null) != $userId) {
                 $roles = 'no_one';

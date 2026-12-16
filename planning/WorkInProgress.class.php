@@ -338,7 +338,8 @@ class planning_WorkInProgress extends core_Manager
                 $measureName = cat_UoM::getShortName(cat_Products::fetchField($productId, 'measureId'));
 
                 $hint = "Недостатъчна наличност в незавършеното производство|*: {$inStockVerbal} |{$measureName}|*!<br>|Контирането на документа ще доведе до отрицателна наличност|*!";
-                $row->{$hintFld} = ht::createHint($row->{$hintFld}, $hint, 'warning', false, array('isHtml' => true), "class=doc-negative-quantity");
+                $aiHint = 'Work in progress has ' . round($inStockQuantity, 4) . ' ' . $measureName . '; posting makes it negative';
+                $row->{$hintFld} = ht::createHint($row->{$hintFld}, $hint, 'warning', false, array('isHtml' => true, 'aiHint' => $aiHint), "class=doc-negative-quantity");
             }
         }
     }

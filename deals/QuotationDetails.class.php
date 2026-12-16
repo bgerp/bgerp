@@ -464,17 +464,17 @@ class deals_QuotationDetails extends doc_Detail
             // резултатите са разделени по продукти и дали са опционални или не
             $pId = $pId . "|{$optional}|" . md5((string) $rec->notes);
 
-            $newRows[$pId][] = $row;
+            $newRows[$pId][$i] = $row;
         }
 
         // Подреждане на груприаните записи по к-ва
         $zebra = 'zebra1';
         foreach ($newRows as $groupKey => &$group) {
 
-            // Сортиране по к-во
-            usort($group, function ($a, $b) {
+            // Сортиране по к-вото от записа: вербалното зависи от разделителите и се сравнява като текст
+            uksort($group, function ($a, $b) use ($data) {
 
-                return (str_replace('&nbsp;', '', $a->quantity) > str_replace('&nbsp;', '', $b->quantity)) ? 1 : -1;
+                return $data->recs[$a]->quantity <=> $data->recs[$b]->quantity;
             });
 
             $group = array_values($group);

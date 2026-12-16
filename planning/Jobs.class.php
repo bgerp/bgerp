@@ -1652,8 +1652,14 @@ class planning_Jobs extends core_Master
     public static function getRecTitle($rec, $escaped = true)
     {
         $rec = static::fetchRec($rec);
-        $pTitle = cat_Products::getTitleById($rec->productId, $escaped);
-        $title = "Job{$rec->id} - {$pTitle}";
+
+        // Непълен запис (напр. от заявка с show()) - доизвличане на артикула
+        if (is_object($rec) && !isset($rec->productId) && !empty($rec->id)) {
+            $rec->productId = static::fetchField($rec->id, 'productId');
+        }
+
+        $pTitle = cat_Products::getTitleById($rec->productId ?? null, $escaped);
+        $title = "Job" . ($rec->id ?? '') . " - {$pTitle}";
 
         return $title;
     }
@@ -2664,7 +2670,8 @@ class planning_Jobs extends core_Master
         $query = self::getQuery();
         $query->in('state', array('active', 'wakeup'));
         $query->where("#type != 'disassembly' AND #quantityProduced = 0 AND #firstOutputNotifiedOn IS NULL");
-        $query->where(array("#firstOutputDate < '[#1#]'", $threshold));
+        // В последния ден от толеранса, за да остане време производството да се ускори
+        $query->where(array("#firstOutputDate <= '[#1#]'", $threshold));
         $query->show('id,firstOutputDate,firstOutputNotifiedOn');
 
         while ($rec = $query->fetch()) {

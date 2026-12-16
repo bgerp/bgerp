@@ -19,6 +19,24 @@ spec.loader.exec_module(worker)
 class Lifecycle(unittest.TestCase):
     """Real child processes with simulated success, client failure and timeout."""
 
+    def test_network_guard(self):
+        """Both launch paths must stop if the configured guard cannot start."""
+        for extension in ("csv", "xlsx"):
+            with self.subTest(extension=extension), tempfile.TemporaryDirectory() as directory:
+                source = Path(directory, "input." + extension)
+                source.write_text("test", encoding="utf-8")
+                output = Path(directory, "output.pdf")
+                guard = str(Path(directory, "missing guard"))
+                with mock.patch.object(worker.subprocess, "Popen", side_effect=FileNotFoundError) as launch:
+                    with self.assertRaises(FileNotFoundError):
+                        worker.convert(directory, "soffice", str(source), str(output), guard)
+                launch.assert_called_once()
+                command = launch.call_args.args[0]
+                program = command[0] if extension == "csv" else command[command.index("--executable") + 1]
+                self.assertEqual(program, guard)
+                self.assertEqual(launch.call_args.kwargs["env"]["BGERP_UNO_OFFICE"], "soffice")
+                self.assertFalse(output.exists())
+
     def test_html_input_filter(self):
         """Load HTML as Writer only for DOCX; keep other imports autodetected."""
         for source, extension, expected in (
