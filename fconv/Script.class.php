@@ -401,7 +401,7 @@ class fconv_Script
             $guard = escapeshellarg($guard);
             $cmdLine = $uno ? $cmdLine . ' ' . $guard : $guard . ' ' . $cmdLine;
             if ($uno && ($client = fconv_Setup::getOfficeClientGuard())) {
-                $cmdLine .= ' ' . escapeshellarg($client);
+                $cmdLine .= ' ' . escapeshellarg($client) . fconv_Setup::getOfficePortOption();
             }
         }
 

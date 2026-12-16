@@ -14,13 +14,15 @@ def interrupt(signum, frame):
     raise SystemExit(128 + signum)
 
 
-def convert(library, office, source, destination, guard=None, client_guard=None):
+def convert(library, office, source, destination, guard=None, client_guard=None, port_option=None):
     """Use upstream server/client, bounded execution and an owned process group."""
     output = Path(destination)
     existed = output.exists()
     environment = dict(os.environ, PYTHONPATH=library, PYTHONDONTWRITEBYTECODE="1")
     if client_guard is not None and (not guard or not os.access(client_guard, os.X_OK)):
         raise RuntimeError("Missing Office network guard")
+    if port_option is not None and (port_option != "--private-ports" or not client_guard):
+        raise RuntimeError("Invalid Office port configuration")
     if guard:
         environment["BGERP_UNO_OFFICE"] = office
         office = guard
@@ -42,6 +44,7 @@ def convert(library, office, source, destination, guard=None, client_guard=None)
                    "--uno-port", uno_port, "--executable", office,
                    "--user-installation", work, "--temp-dir", work,
                    "--conversion-timeout", "120", "--quiet"]
+        start, execute = subprocess.Popen, subprocess.run
         if utf8_csv:
             # Unoserver 3.7 has no import FilterOptions; older Office needs explicit UTF-8.
             command = [office, "--headless", "--norestore",
@@ -50,9 +53,14 @@ def convert(library, office, source, destination, guard=None, client_guard=None)
                        "--convert-to", output.suffix[1:], "--outdir", work,
                        str(Path(source).resolve())]
         elif client_guard:
+            if port_option:
+                sys.dont_write_bytecode = True
+                sys.path.insert(0, str(Path(client_guard).resolve().parent))
+                from officePorts import job_commands
+                start, execute, _ = job_commands()
             # The RPC server talks only to UNO and starts both local listeners.
             command = [client_guard, uno_port, rpc_port + "," + uno_port] + command
-        server = subprocess.Popen(command, env=environment, start_new_session=True)
+        server = start(command, env=environment, start_new_session=True)
         try:
             if utf8_csv:
                 code = server.wait(timeout=180)
@@ -65,7 +73,7 @@ def convert(library, office, source, destination, guard=None, client_guard=None)
                     # WebDocument has no DOCX export filter; load HTML as a Writer document.
                     input_filter = ["--input-filter", "HTML (StarWriter)"]
                 client = [client_guard, rpc_port, ""] if client_guard else []
-                subprocess.run(
+                execute(
                     client + [sys.executable, "-c", "from unoserver.client import converter_main; converter_main()",
                      "--port", rpc_port, "--host-location", "local", "--quiet"] + input_filter + [
                      str(Path(source).resolve()), str(output.resolve())],

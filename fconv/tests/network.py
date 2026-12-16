@@ -3,10 +3,12 @@
 import errno
 import os
 from pathlib import Path
+import select
 import socket
 import subprocess
 import sys
 import unittest
+from unittest import mock
 
 
 GUARD = Path(__file__).resolve().parents[1] / "offline.py"
@@ -28,7 +30,7 @@ class Network(unittest.TestCase):
         env = dict(os.environ, BGERP_UNO_OFFICE=sys.executable)
         subprocess.run([GUARD, __file__, "listener"], env=env, check=True, timeout=10)
 
-    @unittest.skipUnless(os.environ.get("BGERP_TEST_CLIENTS") == "1", "Optional Office client filter")
+    @unittest.skipUnless(os.environ.get("BGERP_TEST_CLIENTS") in ("1", "private"), "Optional Office client filter")
     def test_clients(self):
         """Check the real client filter across exec and an additional subprocess."""
         subprocess.run([CLIENT, "--check"], check=True, timeout=10)
@@ -51,6 +53,43 @@ class Network(unittest.TestCase):
                            env=env, check=True, timeout=10)
             failure = subprocess.run([CLIENT, port, "", sys.executable, "-c", "exit(7)"], timeout=10)
             self.assertEqual(failure.returncode, 7)
+
+    @unittest.skipUnless(os.environ.get("BGERP_TEST_CLIENTS") == "private", "Optional TCP-AO protection")
+    def test_private_ports(self):
+        """Only the current job can use its listener, even if another job knows the port."""
+        sys.path.insert(0, str(CLIENT.parent))
+        import officePorts
+        with mock.patch.object(officePorts, "authenticate", side_effect=OSError(errno.ENOPROTOOPT, "TCP-AO")):
+            with self.assertRaises(OSError):
+                officePorts.job_commands()
+        missing = subprocess.run([CLIENT, "--key-fd", "0", "1", "", "/bin/true"],
+                                 input=b"", stderr=subprocess.PIPE, timeout=5)
+        self.assertNotEqual(missing.returncode, 0)
+        subprocess.run([CLIENT, "--check-ports"], check=True, timeout=10)
+        start, execute, _ = officePorts.job_commands()
+        with socket.socket() as test:
+            test.bind((LOCAL, 0))
+            port = str(test.getsockname()[1])
+        server = start([CLIENT, port, port, sys.executable, "-I", __file__, "private-server", port],
+                       stdout=subprocess.PIPE)
+        try:
+            self.assertTrue(select.select([server.stdout], [], [], 5)[0])
+            self.assertEqual(server.stdout.readline(), b"ready\n")
+            client = [CLIENT, port, "", sys.executable, "-I", __file__, "private-client", port]
+            execute(client, timeout=5, check=True)
+            for host in (LOCAL, "127.0.0.2"):
+                with socket.socket() as sock:
+                    sock.bind((host, 0))
+                    sock.settimeout(0.2)
+                    self.assertNotEqual(sock.connect_ex((LOCAL, int(port))), 0)
+            _, other, _ = officePorts.job_commands()
+            other(client + ["wrong-key"], timeout=5, check=True)
+            execute(client, timeout=5, check=True)
+            self.assertEqual(server.wait(timeout=5), 0)
+        finally:
+            server.terminate()
+            server.wait(timeout=5)
+            server.stdout.close()
 
 
 def check_client(port, other):
@@ -102,5 +141,26 @@ if __name__ == "__main__":
         check_office((LOCAL, int(sys.argv[2]) if len(sys.argv) > 2 else 0))
     elif sys.argv[1:2] == ["client"]:
         check_client(int(sys.argv[2]), int(sys.argv[3]))
+    elif sys.argv[1:2] == ["private-server"]:
+        with socket.socket() as server:
+            server.bind((LOCAL, int(sys.argv[2])))
+            server.listen(4)
+            server.settimeout(8)
+            print("ready", flush=True)
+            for _ in range(2):
+                with server.accept()[0] as connection:
+                    connection.settimeout(2)
+                    unittest.TestCase().assertEqual(connection.recv(4), b"test")
+                    connection.sendall(b"ok")
+    elif sys.argv[1:2] == ["private-client"]:
+        with socket.socket() as sock:
+            sock.settimeout(3)
+            address = (LOCAL, int(sys.argv[2]))
+            if sys.argv[3:] == ["wrong-key"]:
+                unittest.TestCase().assertNotEqual(sock.connect_ex(address), 0)
+            else:
+                sock.connect(address)
+                sock.sendall(b"test")
+                unittest.TestCase().assertEqual(sock.recv(2), b"ok")
     else:
         unittest.main()

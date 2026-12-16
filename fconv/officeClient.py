@@ -90,7 +90,7 @@ def local_port(pid, address, size):
     return None
 
 
-def serve_one(listener, peer, ports):
+def serve_one(listener, peer, ports, key):
     """Never continue the original syscall. Supply a new socket to a fixed local endpoint."""
     data = bytearray(80)
     fcntl.ioctl(listener, RECV, data)
@@ -102,6 +102,9 @@ def serve_one(listener, peer, ports):
     if 3 <= target < os.sysconf("SC_OPEN_MAX") and allowed:
         try:
             with socket.socket() as sock:
+                if key is not None:
+                    from officePorts import authenticate
+                    authenticate(sock, key)
                 if call == BIND:
                     sock.bind((LOOPBACK, port))
                 else:
@@ -113,12 +116,15 @@ def serve_one(listener, peer, ports):
                 request = struct.pack("=QIIII", ident, 1, sock.fileno(), target, os.O_CLOEXEC)
                 fcntl.ioctl(listener, ADDFD, request)
                 error = 0
+        except socket.timeout:
+            # TCP-AO drops unsigned resets during startup. The UNO client retries ECONNREFUSED.
+            error = -errno.ECONNREFUSED if key is not None else -errno.EPERM
         except OSError as exc:
             error = -(exc.errno or errno.EPERM)
     fcntl.ioctl(listener, SEND, struct.pack("=QqiI", ident, 0, error, 0))
 
 
-def run(peer, ports, command):
+def run(peer, ports, command, key=None):
     if platform.machine() not in ("x86_64", "aarch64") or c.sizeof(c.c_void_p) != 8:
         raise RuntimeError("Unsupported Office client isolation ABI")
     parent, child = socket.socketpair()
@@ -145,7 +151,7 @@ def run(peer, ports, command):
             events = poll.poll(100)
             if events and events[0][1] & select.POLLIN:
                 try:
-                    serve_one(listener, peer, ports)
+                    serve_one(listener, peer, ports, key)
                 except OSError as exc:
                     if exc.errno not in (errno.ENOENT, errno.EINTR):
                         raise
@@ -153,17 +159,18 @@ def run(peer, ports, command):
         os.close(listener)
 
 
-def check_support():
+def check_support(private):
     """Test the actual kernel and container policy under the calling user's identity."""
     with socket.socket() as test:
         test.bind((LOOPBACK, 0))
         port = test.getsockname()[1]
-    return run(port, {port}, [sys.executable, "-I", __file__, "--probe", str(port)])
+    key = os.urandom(32) if private else None
+    return run(port, {port}, [sys.executable, "-I", __file__, "--probe", str(port)], key)
 
 
 if __name__ == "__main__":
-    if sys.argv[1:] == ["--check"]:
-        sys.exit(check_support())
+    if sys.argv[1:] in (["--check"], ["--check-ports"]):
+        sys.exit(check_support(sys.argv[1] == "--check-ports"))
     if sys.argv[1] == "--probe":
         address = (LOOPBACK, int(sys.argv[2]))
         with socket.socket() as test:
@@ -173,4 +180,11 @@ if __name__ == "__main__":
                 pass
         with socket.socket() as test:
             sys.exit(0 if test.connect_ex(("127.0.0.2", address[1])) == errno.EPERM else 1)
-    sys.exit(run(int(sys.argv[1]), {int(p) for p in sys.argv[2].split(",") if p}, sys.argv[3:]))
+    key = None
+    if sys.argv[1] == "--key-fd":
+        with os.fdopen(int(sys.argv[2]), "rb") as stream:
+            key = stream.read(32)
+        if len(key) != 32:
+            raise RuntimeError("Missing Office port key")
+        del sys.argv[1:3]
+    sys.exit(run(int(sys.argv[1]), {int(p) for p in sys.argv[2].split(",") if p}, sys.argv[3:], key))

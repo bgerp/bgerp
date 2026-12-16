@@ -289,7 +289,7 @@ class docoffice_Setup extends core_ProtoSetup
         $command = '/usr/bin/python3 -I [#WORKER#]';
         if ($client = fconv_Setup::getOfficeClientGuard()) {
             $script->setParam('CLIENT_GUARD', $client);
-            $command .= ' --client-guard [#CLIENT_GUARD#]';
+            $command .= ' --client-guard [#CLIENT_GUARD#]' . fconv_Setup::getOfficePortOption();
         }
 
         return $command . ' [#GUARD#] [#OFFICE#]';

@@ -87,7 +87,7 @@ class fconv_Setup extends core_ProtoSetup
         'FCONV_TIME_LIMIT' => array('varchar', 'caption=Убиване на увиснали скриптове->Скрипт'),
         'FCONV_USE_TIME_LIMIT' => array('enum(no=Не, yes=Да)', 'caption=Дали да се използва скрипт за убиване на увиснали програми->Избор'),
         'FCONV_RESTRICT_NETWORK' => array('enum(no=Не,yes=Да)', 'caption=Забрана на изходящите връзки под Linux->LibreOffice (Unoserver/JODConverter/Unoconv) и конвертори за PDF и изображения'),
-        'FCONV_RESTRICT_OFFICE_CLIENTS' => array('enum(no=Не,yes=Да)', 'caption=Забрана на изходящите връзки под Linux->Ограничаване на Java и Python до локалните Office портове на задачата'),
+        'FCONV_RESTRICT_OFFICE_CLIENTS' => array('enum(no=Не,yes=Да,private=Да с ключ за всяка задача)', 'caption=Забрана на изходящите връзки под Linux->Ограничаване на Java и Python до локалните Office портове на задачата'),
         'FCONV_SALT' => array('varchar', 'caption=Ключ за отдалечено конвертиране->Ключ'),
     );
     
@@ -95,7 +95,7 @@ class fconv_Setup extends core_ProtoSetup
     /** При включена защита не допускаме тихо преминаване към обикновена команда. */
     public static function getNetworkGuard($office = false)
     {
-        if (self::get('RESTRICT_NETWORK') !== 'yes' && !($office && self::get('RESTRICT_OFFICE_CLIENTS') === 'yes')) {
+        if (self::get('RESTRICT_NETWORK') !== 'yes' && !($office && self::restrictOfficeClients())) {
 
             return;
         }
@@ -106,10 +106,17 @@ class fconv_Setup extends core_ProtoSetup
     }
 
 
+    /** И двата клиентски режима включват ограниченията за LibreOffice. */
+    private static function restrictOfficeClients()
+    {
+        return in_array(self::get('RESTRICT_OFFICE_CLIENTS'), array('yes', 'private'), true);
+    }
+
+
     /** Клиентската защита изисква по-ново ядро и се включва отделно. */
     public static function getOfficeClientGuard()
     {
-        if (self::get('RESTRICT_OFFICE_CLIENTS') !== 'yes') {
+        if (!self::restrictOfficeClients()) {
 
             return;
         }
@@ -120,10 +127,17 @@ class fconv_Setup extends core_ProtoSetup
     }
 
 
+    /** Допълнителният параметър избира TCP-AO. Самият ключ се създава от работния процес. */
+    public static function getOfficePortOption()
+    {
+        return self::get('RESTRICT_OFFICE_CLIENTS') === 'private' ? ' --private-ports' : '';
+    }
+
+
     /** Проверява и зареждането на филтъра от системния потребител. */
     public function checkConfig()
     {
-        $clients = self::get('RESTRICT_OFFICE_CLIENTS') === 'yes';
+        $clients = self::restrictOfficeClients();
         if (self::get('RESTRICT_NETWORK') !== 'yes' && !$clients) {
 
             return;
@@ -143,10 +157,15 @@ class fconv_Setup extends core_ProtoSetup
         }
         $client = getFullPath('fconv/officeClient.py');
         if ($client && is_executable($client)) {
-            exec(escapeshellarg($client) . ' --check 2>&1', $output, $status);
+            $check = self::getOfficePortOption() ? ' --check-ports' : ' --check';
+            exec(escapeshellarg($client) . $check . ' 2>&1', $output, $status);
             if ($status === 0) {
 
                 return;
+            }
+            if (self::getOfficePortOption()) {
+
+                return 'Режимът с ключ за всяка задача изисква и TCP-AO с HMAC-SHA256. Проверете fconv/officeClient.py --check-ports като уеб потребителя.';
             }
         }
 

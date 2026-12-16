@@ -44,7 +44,7 @@ def stop(process):
     process.wait()
 
 
-def run(guard, office, backend, *args, timeout=180, client_guard=None):
+def run(guard, office, backend, *args, timeout=180, client_guard=None, private=False):
     """Always guard Office and optionally restrict the client to its own UNO port."""
     *client, source, destination = args
     output = Path(destination)
@@ -53,6 +53,14 @@ def run(guard, office, backend, *args, timeout=180, client_guard=None):
         raise RuntimeError("Missing Office executable or network guard")
     if client_guard is not None and not os.access(client_guard, os.X_OK):
         raise RuntimeError("Missing Office client network guard")
+    start, execute, connect = subprocess.Popen, subprocess.run, socket.create_connection
+    if private:
+        if not client_guard:
+            raise RuntimeError("Private Office ports require the client guard")
+        sys.dont_write_bytecode = True
+        sys.path.insert(0, str(Path(client_guard).resolve().parent))
+        from officePorts import job_commands
+        start, execute, connect = job_commands()
     with tempfile.TemporaryDirectory(prefix="office-", dir=output.parent) as work:
         env = dict(os.environ, BGERP_UNO_OFFICE=office, HOME=work)
         with socket.socket() as sock:
@@ -82,12 +90,15 @@ def run(guard, office, backend, *args, timeout=180, client_guard=None):
             client.extend(["--no-launch", "--server", "127.0.0.1", "--port", port, "-o", destination, source])
             if client_guard:
                 client = [client_guard, port, ""] + client
+                if private:
+                    # Here the listener starts separately from the Unoconv client.
+                    command = [client_guard, port, port] + command
         else:
             raise ValueError("Unknown Office converter")
 
         deadline = time.monotonic() + timeout
         complete = False
-        process = subprocess.Popen(command, env=env, start_new_session=True)
+        process = start(command, env=env, start_new_session=True)
         try:
             while process.poll() is None:
                 if time.monotonic() >= deadline:
@@ -100,12 +111,12 @@ def run(guard, office, backend, *args, timeout=180, client_guard=None):
                 # LibreOffice normally connects to its own port to wake accept() on
                 # shutdown. The guard blocks that too, so the parent wakes it.
                 try:
-                    with socket.create_connection(address, timeout=0.2):
+                    with connect(address, timeout=0.2):
                         pass
                 except OSError:
                     continue
                 if backend == "unoconv":
-                    subprocess.run(client, check=True, env=env, timeout=max(1, deadline - time.monotonic()))
+                    execute(client, check=True, env=env, timeout=max(1, deadline - time.monotonic()))
                     break
             if backend == "unoconv" and process.poll() is not None:
                 raise RuntimeError("Guarded Office stopped unexpectedly")
@@ -124,6 +135,8 @@ def run(guard, office, backend, *args, timeout=180, client_guard=None):
 if __name__ == "__main__":
     signal.signal(signal.SIGTERM, interrupt)
     if sys.argv[1] == "--client-guard":
-        run(*sys.argv[3:], client_guard=sys.argv[2])
+        private = sys.argv[3] == "--private-ports"
+        args = sys.argv[4:] if private else sys.argv[3:]
+        run(*args, client_guard=sys.argv[2], private=private)
     else:
         run(*sys.argv[1:])

@@ -33,7 +33,10 @@ class core_ProtoSetup
     {
         global $argv, $converter;
         if ($name === 'RESTRICT_NETWORK') return getenv('BGERP_TEST_OFFLINE') === '1' ? 'yes' : 'no';
-        if ($name === 'RESTRICT_OFFICE_CLIENTS') return getenv('BGERP_TEST_CLIENTS') === '1' ? 'yes' : 'no';
+        if ($name === 'RESTRICT_OFFICE_CLIENTS') {
+            if (getenv('BGERP_TEST_CLIENTS') === 'private') return 'private';
+            return getenv('BGERP_TEST_CLIENTS') === '1' ? 'yes' : 'no';
+        }
         if ($name === 'OFFICE_CONVERTER_PYTHON') return getenv('BGERP_TEST_PYTHON') ?: '';
         if ($name === 'OFFICE_CONVERTER_UNOCONV') return getenv('BGERP_TEST_UNOCONV') ?: 'unoconv';
         if ($name === 'OFFICE_CONVERTER_CLASS') return $converter;
@@ -140,7 +143,9 @@ class fconv_Script
     {
         if (!empty($options['unoServer']) && ($guard = fconv_Setup::getNetworkGuard(true))) {
             $line .= ' ' . escapeshellarg($guard);
-            if ($client = fconv_Setup::getOfficeClientGuard()) $line .= ' ' . escapeshellarg($client);
+            if ($client = fconv_Setup::getOfficeClientGuard()) {
+                $line .= ' ' . escapeshellarg($client) . fconv_Setup::getOfficePortOption();
+            }
         }
         $this->line = $line;
         $this->options = $options;
@@ -156,7 +161,8 @@ class fconv_Script
         if (self::$fail) return false;
         $cmd = $this->line;
         foreach ($this->values as $name => $value) $cmd = str_replace('[#' . $name . '#]', $value, $cmd);
-        if (getenv('BGERP_TEST_CLIENTS') === '1') expect(strpos($cmd, 'officeClient.py') !== false, 'Missing client filter');
+        if (TEST_OFFICE_CLIENTS) expect(strpos($cmd, 'officeClient.py') !== false, 'Missing client filter');
+        expect((strpos($cmd, '--private-ports') !== false) === (getenv('BGERP_TEST_CLIENTS') === 'private'), 'Wrong Office port mode');
         $proof = $this->tempDir . 'guard.ok';
         putenv('BGERP_TEST_GUARD_PROOF=' . $proof);
         $cmd = 'LANG=' . escapeshellarg($this->options['LANG']) . ' ' . $cmd . ' > ' . escapeshellarg($this->outFilePath . '.log') . ' 2> ' . escapeshellarg($this->options['errFilePath']);
@@ -169,15 +175,16 @@ class fconv_Script
 }
 expect(isset($argv[1], $argv[2]) && is_dir($argv[2]), 'Usage: php docoffice/tests/convert.php VERSION|unoserver|unoconv OUTPUT_DIR [BASELINE_ADAPTER]');
 $converter = $argv[1] === 'unoserver' ? 'docoffice_Unoserver' : 'docoffice_Jodconverter';
+define('TEST_OFFICE_CLIENTS', in_array(getenv('BGERP_TEST_CLIENTS'), array('1', 'private'), true));
 if ($argv[1] === 'unoconv') {
-    expect(getenv('BGERP_TEST_OFFLINE') === '1' || getenv('BGERP_TEST_CLIENTS') === '1', 'Use BGERP_TEST_OFFLINE=1 to avoid shared Unoconv listeners');
+    expect(getenv('BGERP_TEST_OFFLINE') === '1' || TEST_OFFICE_CLIENTS, 'Use BGERP_TEST_OFFLINE=1 to avoid shared Unoconv listeners');
     $converter = 'docoffice_Unoconv';
 }
 define('EF_ROOT_PATH', dirname(__DIR__, 3));
 define('EF_TEMP_PATH', $argv[2]);
 define('EF_SALT', 'docoffice-test');
 define('EF_VENDOR_PATH', getenv('BGERP_TEST_VENDOR_PATH') ?: $argv[2] . '/dependencies');
-if (getenv('BGERP_TEST_OFFLINE') === '1' || getenv('BGERP_TEST_CLIENTS') === '1') {
+if (getenv('BGERP_TEST_OFFLINE') === '1' || TEST_OFFICE_CLIENTS) {
     // Проверяваме TCP и UDP в действителния дъщерен процес преди всеки старт на Office.
     define('TEST_GUARDED_OFFICE', tempnam($argv[2], 'test-office-'));
     $probe = escapeshellarg(getFullPath('fconv/tests/network.py'));
