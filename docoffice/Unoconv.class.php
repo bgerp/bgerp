@@ -8,7 +8,7 @@
  * @package   docoffice
  *
  * @author    Yusein Yuseinov <yyuseinov@gmail.com>
- * @copyright 2006 - 2012 Experta OOD
+ * @copyright 2006 - 2026 Experta EOOD
  * @license   GPL 3
  *
  * @since     v 0.1
@@ -33,51 +33,42 @@ class docoffice_Unoconv extends core_Manager
      */
     public static function convertDoc($fileHnd, $toExt, $params = array())
     {
-        // Разширението да е в дония регистър
         $toExt = strtolower($toExt);
-        
-        // Стартираме или рестартираме офис пакета
-        docoffice_Office::prepareOffice();
-        
-        // Константите, които ще използваме
-        $conf = core_Packs::getConfig('docoffice');
-        $pythonPath = $conf->OFFICE_CONVERTER_PYTHON;
-        $unoconv = $conf->OFFICE_CONVERTER_UNOCONV;
-        
-        // Инстанция на класа
+        $params += array('asynch' => true, 'outType' => null, 'callBack' => '');
         $Script = cls::get('fconv_Script');
+        $worker = docoffice_Setup::getRestrictedOfficeCommand($Script);
+        if (!$worker) {
+            docoffice_Office::prepareOffice();
+        }
+        $pythonPath = docoffice_Setup::get('OFFICE_CONVERTER_PYTHON', true);
+        $unoconv = docoffice_Setup::get('OFFICE_CONVERTER_UNOCONV', true);
         
         // Пътя до файла, в който ще се записва получения текст
         $outFilePath = $Script->tempDir . fileman_Files::getFileNameWithoutExt($fileHnd) . ".{$toExt}";
-        
-        // Вземаме порта на който слуша офис пакета
-        $port = docoffice_Office::getOfficePort();
         
         // Задаваме файловете и параметрите
         $Script->setFile('INPUTF', $fileHnd);
         $Script->setParam('TOEXT', $toExt, true);
         $Script->setParam('UNOCONV', $unoconv, true);
-        $Script->setParam('PORT', $port, true);
-        
-        // Ако има зададен порт
-        if ($port) {
-            
-            // Добавяме към изпълнимия скрипт
-            $lineExecStr = '[#UNOCONV#] -f [#TOEXT#] -p [#PORT#] [#INPUTF#]';
+        $lineExecStr = '[#UNOCONV#] -f [#TOEXT#]';
+        if ($worker) {
+            $Script->setFile('OUTPUTF', $outFilePath);
+            $lineExecStr .= ' [#INPUTF#] [#OUTPUTF#]';
         } else {
-            
-            // Добавяме към изпълнимия скрипт
-            $lineExecStr = '[#UNOCONV#] -f [#TOEXT#] [#INPUTF#]';
+            $port = docoffice_Office::getOfficePort();
+            if ($port) {
+                $Script->setParam('PORT', $port);
+                $lineExecStr .= ' -p [#PORT#]';
+            }
+            $lineExecStr .= ' [#INPUTF#]';
         }
         
-        // Ако е дефиниранеп пътя до PYTHON
         if ($pythonPath) {
-            
-            // Задаваме параметъра за питон
             $Script->setParam('PYTHON', $pythonPath, true);
-            
-            // Добавяме в началото на изпълнимия скрипт placeHolder за питон
             $lineExecStr = "[#PYTHON#] {$lineExecStr}";
+        }
+        if ($worker) {
+            $lineExecStr = $worker . ' unoconv ' . $lineExecStr;
         }
         
         $errFilePath = fileman_webdrv_Generic::getErrLogFilePath($outFilePath);
@@ -95,19 +86,21 @@ class docoffice_Unoconv extends core_Manager
         $Script->outFilePath = $outFilePath;
         $Script->fh = $fileHnd;
         
-        // Заключваме unoconv
-        static::lockUnoconv(100, 60);
-        
-        // Заключваме офис пакета
-        docoffice_Office::lockOffice(100, 60);
+        $duration = $worker ? 210 : 100;
+        static::lockUnoconv($duration, 60);
+        docoffice_Office::lockOffice($duration, 60);
         
         // Увеличаваме броя на направените конвертирания с единица
-        docoffice_Office::increaseConvertCount();
+        if (!$worker) {
+            docoffice_Office::increaseConvertCount();
+        }
         
         $Script->setCheckProgramsArr($unoconv);
         
         // Стартираме скрипта синхронно
         if ($Script->run($params['asynch']) === false) {
+            static::unlockUnoconv();
+            docoffice_Office::unlockOffice();
             if ($params['outType']) {
                 $params['type'] = $params['outType'];
             }
@@ -139,7 +132,7 @@ class docoffice_Unoconv extends core_Manager
         $params = unserialize($script->params);
         
         // Ако има callBack функция
-        if ($params['callBack']) {
+        if (!empty($params['callBack'])) {
             
             // Разделяме класа от метода
             $funcArr = explode('::', $params['callBack']);

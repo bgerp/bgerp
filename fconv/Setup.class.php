@@ -82,12 +82,26 @@ class fconv_Setup extends core_ProtoSetup
     public $configDescription = array(
         'FCONV_TIME_LIMIT' => array('varchar', 'caption=Убиване на увиснали скриптове->Скрипт'),
         'FCONV_USE_TIME_LIMIT' => array('enum(no=Не, yes=Да)', 'caption=Дали да се използва скрипт за убиване на увиснали програми->Избор'),
-        'FCONV_RESTRICT_NETWORK' => array('enum(no=Не,yes=Да)', 'caption=Забрана на изходящите връзки под Linux->Unoserver (LibreOffice) и конвертори за PDF и изображения'),
+        'FCONV_RESTRICT_NETWORK' => array('enum(no=Не,yes=Да)', 'caption=Забрана на изходящите връзки под Linux->LibreOffice (Unoserver/JODConverter/Unoconv) и конвертори за PDF и изображения'),
         'FCONV_SALT' => array('varchar', 'caption=Ключ за отдалечено конвертиране->Ключ'),
     );
     
     
     /** При включена защита не допускаме тихо преминаване към обикновена команда. */
+    public static function getNetworkGuard()
+    {
+        if (self::get('RESTRICT_NETWORK') !== 'yes') {
+
+            return;
+        }
+        $guard = getFullPath('fconv/offline.py');
+        expect(PHP_OS_FAMILY === 'Linux' && $guard && is_executable($guard), 'Недостъпна мрежова защита за конвертора');
+
+        return $guard;
+    }
+
+
+    /** Проверява и зареждането на филтъра от системния потребител. */
     public function checkConfig()
     {
         if (self::get('RESTRICT_NETWORK') !== 'yes') {
