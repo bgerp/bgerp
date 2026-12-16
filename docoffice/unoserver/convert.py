@@ -23,12 +23,18 @@ def convert(library, office, source, destination, guard=None, client_guard=None,
         raise RuntimeError("Missing Office network guard")
     if port_option is not None and (port_option != "--private-ports" or not client_guard):
         raise RuntimeError("Invalid Office port configuration")
+    if port_option:
+        sys.dont_write_bytecode = True
+        sys.path.insert(0, str(Path(client_guard).resolve().parent))
+        from officePorts import job_commands, protect_memory
     if guard:
         environment["BGERP_UNO_OFFICE"] = office
         office = guard
     with tempfile.TemporaryDirectory(prefix="unoserver-", dir=Path(destination).parent) as work:
         utf8_csv = False
         if Path(source).suffix.lower() == ".csv":
+            if port_option:
+                protect_memory()
             try:
                 Path(source).read_text(encoding="utf-8-sig")
                 utf8_csv = True
@@ -46,6 +52,9 @@ def convert(library, office, source, destination, guard=None, client_guard=None,
                    "--conversion-timeout", "120", "--quiet"]
         start, execute = subprocess.Popen, subprocess.run
         if utf8_csv:
+            if port_option:
+                # Direct CSV import has no client supervisor to apply the process rules.
+                environment["BGERP_PRIVATE_OFFICE"] = "1"
             # Unoserver 3.7 has no import FilterOptions; older Office needs explicit UTF-8.
             command = [office, "--headless", "--norestore",
                        "-env:UserInstallation=" + Path(work, "profile").as_uri(),
@@ -54,9 +63,6 @@ def convert(library, office, source, destination, guard=None, client_guard=None,
                        str(Path(source).resolve())]
         elif client_guard:
             if port_option:
-                sys.dont_write_bytecode = True
-                sys.path.insert(0, str(Path(client_guard).resolve().parent))
-                from officePorts import job_commands
                 start, execute, _ = job_commands()
             # The RPC server talks only to UNO and starts both local listeners.
             command = [client_guard, uno_port, rpc_port + "," + uno_port] + command

@@ -1,8 +1,10 @@
 """Local converter network checks. Copyright 2026 Experta EOOD. GPL-3.0-or-later."""
 
+import ctypes
 import errno
 import os
 from pathlib import Path
+import resource
 import select
 import socket
 import subprocess
@@ -57,8 +59,16 @@ class Network(unittest.TestCase):
     @unittest.skipUnless(os.environ.get("BGERP_TEST_CLIENTS") == "private", "Optional TCP-AO protection")
     def test_private_ports(self):
         """Only the current job can use its listener, even if another job knows the port."""
+        # Keep the controller's irreversible core limit local to the test job.
+        subprocess.run([sys.executable, "-IB", __file__, "private-job"], check=True, timeout=30)
+
+    def private_job(self):
         sys.path.insert(0, str(CLIENT.parent))
         import officePorts
+        with mock.patch.object(officePorts, "protect_memory", side_effect=RuntimeError), mock.patch.object(os, "urandom") as key:
+            with self.assertRaises(RuntimeError):
+                officePorts.job_commands()
+            key.assert_not_called()
         with mock.patch.object(officePorts, "authenticate", side_effect=OSError(errno.ENOPROTOOPT, "TCP-AO")):
             with self.assertRaises(OSError):
                 officePorts.job_commands()
@@ -67,6 +77,10 @@ class Network(unittest.TestCase):
         self.assertNotEqual(missing.returncode, 0)
         subprocess.run([CLIENT, "--check-ports"], check=True, timeout=10)
         start, execute, _ = officePorts.job_commands()
+        self.assertEqual(ctypes.CDLL(None).prctl(3, 0, 0, 0, 0), 0)  # PR_GET_DUMPABLE
+        self.assertEqual(resource.getrlimit(resource.RLIMIT_CORE), (0, 0))
+        env = dict(os.environ, BGERP_UNO_OFFICE=sys.executable, BGERP_PRIVATE_OFFICE="1")
+        subprocess.run([GUARD, "-I", __file__, "private-csv"], env=env, check=True, timeout=5)
         with socket.socket() as test:
             test.bind((LOCAL, 0))
             port = str(test.getsockname()[1])
@@ -90,6 +104,21 @@ class Network(unittest.TestCase):
             server.terminate()
             server.wait(timeout=5)
             server.stdout.close()
+
+
+def check_private_process():
+    """The program still has the restrictions after exec, including direct CSV import."""
+    test = unittest.TestCase()
+    test.assertEqual(resource.getrlimit(resource.RLIMIT_CORE), (0, 0))
+    libc = ctypes.CDLL(None, use_errno=True)
+    test.assertEqual(libc.prctl(0x59616d61, 0, 0, 0, 0), -1)  # PR_SET_PTRACER
+    test.assertEqual(ctypes.get_errno(), errno.EPERM)
+    test.assertEqual(libc.process_vm_readv(os.getpid(), None, 0, None, 0, 0), -1)
+    test.assertEqual(ctypes.get_errno(), errno.EPERM)
+    with socket.socket() as sock:
+        test.assertEqual(sock.getsockopt(socket.SOL_SOCKET, socket.SO_TYPE), socket.SOCK_STREAM)
+        with test.assertRaises(PermissionError):
+            sock.getsockopt(socket.IPPROTO_TCP, 41)  # TCP_AO_GET_KEYS
 
 
 def check_client(port, other):
@@ -141,7 +170,12 @@ if __name__ == "__main__":
         check_office((LOCAL, int(sys.argv[2]) if len(sys.argv) > 2 else 0))
     elif sys.argv[1:2] == ["client"]:
         check_client(int(sys.argv[2]), int(sys.argv[3]))
+    elif sys.argv[1:] == ["private-job"]:
+        Network().private_job()
+    elif sys.argv[1:] == ["private-csv"]:
+        check_private_process()
     elif sys.argv[1:2] == ["private-server"]:
+        check_private_process()
         with socket.socket() as server:
             server.bind((LOCAL, int(sys.argv[2])))
             server.listen(4)
@@ -153,6 +187,7 @@ if __name__ == "__main__":
                     unittest.TestCase().assertEqual(connection.recv(4), b"test")
                     connection.sendall(b"ok")
     elif sys.argv[1:2] == ["private-client"]:
+        check_private_process()
         with socket.socket() as sock:
             sock.settimeout(3)
             address = (LOCAL, int(sys.argv[2]))

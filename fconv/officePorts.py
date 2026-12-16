@@ -1,10 +1,24 @@
 """One TCP-AO key per local Office job. Copyright 2026 Experta EOOD. GPL-3.0-or-later."""
 
+import ctypes as c
 from functools import partial
 import os
+import resource
 import socket
 import struct
 import subprocess
+
+
+def protect_memory():
+    """Run in the controller and supervisors before they generate or receive a key."""
+    resource.setrlimit(resource.RLIMIT_CORE, (0, 0))
+    # A piped crash handler can ignore RLIMIT_CORE. Limit the mappings it receives.
+    if os.access("/proc/self/coredump_filter", os.W_OK):
+        with open("/proc/self/coredump_filter", "w") as mask:
+            mask.write("0")
+    libc = c.CDLL(None)
+    if libc.prctl(4, 0, 0, 0, 0) != 0 or libc.prctl(3, 0, 0, 0, 0) != 0:  # PR_SET/GET_DUMPABLE
+        raise RuntimeError("Cannot protect Office controller memory")
 
 
 def authenticate(sock, key):
@@ -18,18 +32,20 @@ def authenticate(sock, key):
 
 
 def job_commands():
-    """Pass the same secret to each supervisor by anonymous pipe, outside argv and env."""
+    """Pass the secret to each supervisor over an unnamed socket, outside argv and env."""
+    protect_memory()
     key = os.urandom(32)
     with socket.socket() as test:
         authenticate(test, key)  # Fail before launching Office on unsupported kernels.
 
     def launch(function, command, **options):
-        reader, writer = os.pipe()
-        with os.fdopen(reader, "rb"):
-            with os.fdopen(writer, "wb") as stream:
-                stream.write(key)
-            return function([command[0], "--key-fd", str(reader)] + command[1:],
-                            pass_fds=(reader,), **options)
+        reader, writer = socket.socketpair()
+        with reader:
+            with writer:
+                writer.sendall(key)
+            fd = reader.fileno()
+            return function([command[0], "--key-fd", str(fd)] + command[1:],
+                            pass_fds=(fd,), **options)
 
     def connect(address, timeout):
         sock = socket.socket()

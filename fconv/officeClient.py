@@ -16,7 +16,7 @@ import sys
 
 sys.dont_write_bytecode = True
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from offline import Arg, DENY, NOTIFY, load_filter, send_rules
+from offline import Arg, DENY, NOTIFY, load_filter, private_rules, send_rules
 
 
 LIBC = c.CDLL(None, use_errno=True)
@@ -39,7 +39,7 @@ def check(status):
     return status
 
 
-def confine(channel, parent, allow_listen):
+def confine(channel, parent, allow_listen, private):
     """Landlock forbids direct TCP even if notification handling fails."""
     check(LIBC.prctl(1, signal.SIGKILL, 0, 0, 0))  # PR_SET_PDEATHSIG
     if os.getppid() != parent:
@@ -67,6 +67,8 @@ def confine(channel, parent, allow_listen):
         rules.append((b"listen", None, DENY))
     for size in (16, 28):
         rules.append((b"bind", Arg(2, 4, size, 0), NOTIFY))
+    if private:
+        rules.extend(private_rules())
     listener = load_filter(rules)
     channel.sendmsg([b"x"], [(socket.SOL_SOCKET, socket.SCM_RIGHTS, array.array("i", [listener]))])
     channel.close()
@@ -132,7 +134,7 @@ def run(peer, ports, command, key=None):
     pid = os.fork()
     if pid == 0:
         parent.close()
-        confine(child, supervisor, bool(ports))
+        confine(child, supervisor, bool(ports), key is not None)
         os.execvp(command[0], command)
     child.close()
     with parent:
@@ -169,6 +171,10 @@ def check_support(private):
 
 
 if __name__ == "__main__":
+    # exec resets dumpability. Protect the supervisor again before reading its key.
+    if sys.argv[1:2] in (["--check-ports"], ["--key-fd"]):
+        from officePorts import protect_memory
+        protect_memory()
     if sys.argv[1:] in (["--check"], ["--check-ports"]):
         sys.exit(check_support(sys.argv[1] == "--check-ports"))
     if sys.argv[1] == "--probe":

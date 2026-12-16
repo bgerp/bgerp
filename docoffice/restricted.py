@@ -80,6 +80,8 @@ def run(guard, office, backend, *args, timeout=180, client_guard=None, private=F
             client.insert(1, "-Djava.io.tmpdir=" + work)
             command = client + ["--port", port, source, destination]
             if client_guard:
+                if private:
+                    command.insert(1, "-XX:+DisableAttachMechanism")
                 # Java starts the Office listener in its own process tree.
                 command = [client_guard, port, port] + command
         elif backend == "unoconv":

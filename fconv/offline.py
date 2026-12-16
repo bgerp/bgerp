@@ -30,7 +30,8 @@ def load_filter(rules):
     try:
         for name, arg, action in rules:
             nr = lib.seccomp_syscall_resolve_name(name)
-            if nr < 0 or lib.seccomp_rule_add_array(ctx, action, nr, int(arg is not None), arg):
+            count = len(arg) if isinstance(arg, c.Array) else int(arg is not None)
+            if nr < 0 or lib.seccomp_rule_add_array(ctx, action, nr, count, arg):
                 raise RuntimeError("Cannot apply converter rule for " + name.decode())
         if lib.seccomp_load(ctx):
             raise RuntimeError("Cannot load the converter network filter")
@@ -48,8 +49,20 @@ def send_rules():
     return rules
 
 
-def restrict(uno):
+def private_rules():
+    """Converters do not inspect other tasks, grant debugging exceptions or export keys."""
+    rules = [(name, None, DENY) for name in (b"ptrace", b"process_vm_readv", b"process_vm_writev", b"pidfd_getfd")]
+    rules.append((b"prctl", Arg(0, 7, 0xffffffff, 0x59616d61), DENY))  # PR_SET_PTRACER
+    # Only getsockopt(IPPROTO_TCP, TCP_AO_GET_KEYS). Both arguments are 32-bit integers.
+    opts = (Arg * 2)(Arg(1, 7, 0xffffffff, 6), Arg(2, 7, 0xffffffff, 41))
+    rules.append((b"getsockopt", opts, DENY))
+    return rules
+
+
+def restrict(uno, private=False):
     rules = send_rules() + [(b"connect", None, DENY)]
+    if private:
+        rules.extend(private_rules())
     if not uno:
         rules.append((b"socket", None, DENY))
     load_filter(rules)
@@ -59,5 +72,5 @@ if __name__ == "__main__":
     office = os.environ.pop("BGERP_UNO_OFFICE", "")
     command = ([office] if office else []) + sys.argv[1:]
     os.closerange(3, os.sysconf("SC_OPEN_MAX"))
-    restrict(bool(office))
+    restrict(bool(office), os.environ.pop("BGERP_PRIVATE_OFFICE", "") == "1")
     os.execvp(command[0], command)
