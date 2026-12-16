@@ -325,6 +325,16 @@ class eurooffice_tests_Sessions extends unit_Class
             $secret = eurooffice_Setup::get('SECRET');
             self::check(array_keys($missing) == array('server') && strlen($secret) == 32, 'no address: server item, secret generated');
             self::check(strpos($missing['server']['commands'], 'JWT_SECRET=' . $secret) !== false, 'command has the secret');
+            self::check(preg_match("/NODE_CONFIG='([^']+)'/", $missing['server']['commands'], $match), 'outbound request configuration');
+            $rules = json_decode($match[1], true)['externalRequest'] ?? array();
+            $paths = array();
+            foreach (array('source' => 'ticket', 'callback' => 'key') as $action => $param) {
+                $url = eurooffice_Sessions::toServerUrl(toUrl(array('eurooffice_Sessions', $action, $param => 'demo'), 'absolute'));
+                $paths[] = explode('?', $url, 2)[0];
+            }
+            self::check(($rules['directIfIn']['allowList'] ?? null) === $paths, 'only source and callback');
+            self::check(($rules['directIfIn']['jwtToken'] ?? null) === false && ($rules['action']['allow'] ?? null) === false,
+                'deny other requests with or without a signature');
             self::check($missing['server']['fields'] == 'EUROOFFICE_URL,EUROOFFICE_BGERP_URL', 'address fields');
             self::check(strpos((string) $Setup->checkConfig(), 'адресът') !== false, 'list check without requests');
 

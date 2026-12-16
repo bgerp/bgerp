@@ -410,18 +410,42 @@
 надхвърлен лимит клетката запазва съобщението за липсващ резултат. Прегледът работи
 без Euro-Office и Аида.
 
+## Изходящи заявки на Euro-Office Docs
+
+Командата за нов контейнер в настройките на пакета подава `NODE_CONFIG` на Euro-Office.
+Първо задайте адреса на bgERP, както се вижда от контейнера. За `host.docker.internal`
+командата добавя `--add-host host.docker.internal:host-gateway`. При смяна на адреса или
+поддиректорията обновете и двата пътя. Ограничението е за заявките през `externalRequest`.
+Другите процеси в контейнера и браузърът запазват собствената си мрежова свързаност.
+
+При съществуващ контейнер с версия 9.3.8 добавете следната секция към `local.json` в
+`/etc/euro-office/documentserver/`. Запазете останалите настройки и заменете примерния
+адрес с действителния. Използвайте един източник за тези настройки. При пресъздаване
+на контейнера подайте конфигурацията отново, ако тя е била само в записваемия му слой.
+
+```json
+{
+  "externalRequest": {
+    "directIfIn": {
+      "allowList": [
+        "https://erp.example.org/eurooffice_Sessions/source/",
+        "https://erp.example.org/eurooffice_Sessions/callback/"
+      ],
+      "jwtToken": false
+    },
+    "action": {"allow": false, "blockPrivateIP": true}
+  }
+}
+```
+
+След приключване на редакциите презаредете `converter` и `docservice`. Проверете
+`/healthcheck`, връзката от настройките на пакета и запис на нова версия през браузъра.
+С отделен безвреден тестов адрес извън списъка потвърдете отказ през подписана заявка
+към `/converter`. Директна проверка с `curl` от контейнера не използва този филтър.
+
 ## Бележки от локалната проба
 
-- Образ: `ghcr.io/euro-office/documentserver:latest` (около 5 GB), версия 9.3.8.
-  ```
-  docker run -d --name euro-office -p 8088:80 -e JWT_ENABLED=true -e JWT_SECRET=<тайна> \
-    -e ALLOW_PRIVATE_IP_ADDRESS=true ghcr.io/euro-office/documentserver:latest
-  ```
-  `ALLOW_PRIVATE_IP_ADDRESS=true` е нужно, когато bgERP е на частен адрес; иначе сървърът отказва
-  да тегли файла. Готовност: `GET /healthcheck` → `true`.
-- От контейнера хостът се вижда като `host.docker.internal`; `bgerp.localhost` вътре не води до
-  хоста. Местният Apache дава bgERP само за името `bgerp.localhost`, затова в пробата то е насочено
-  към хоста в `/etc/hosts` на контейнера (изчезва при рестарт; трайно — `--add-host`).
+- Образ `ghcr.io/euro-office/documentserver:latest` (около 5 GB), версия 9.3.8.
 - Страниците на редактора се кешират в браузъра за година (`immutable`). При смяна на CSS адресът
   се сменя чрез id на контейнера на редактора (влиза като `frameEditorId` в адреса).
 - Записът при Ctrl+S идва като статус `6` с `url` към `/cache/files/...` на сървъра на Euro-Office.

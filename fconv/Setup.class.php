@@ -19,6 +19,10 @@ defIfNot('FCONV_TIME_LIMIT', 'timelimit -t 3600');
 defIfNot('FCONV_USE_TIME_LIMIT', 'no');
 
 
+/** Локалните конвертори за Office, PDF и изображения работят без изходящи връзки. */
+defIfNot('FCONV_RESTRICT_NETWORK', 'no');
+
+
 /**
  * "Подправка" за кодиране на fconv
  */
@@ -32,7 +36,7 @@ defIfNot('FCONV_SALT', md5(EF_SALT . '_FCONV'));
  * @package   fconv
  *
  * @author    Yusein Yuseinov <yyuseinov@gmail.com>
- * @copyright 2006 - 2012 Experta OOD
+ * @copyright 2006 - 2026 Experta EOOD
  * @license   GPL 3
  *
  * @since     v 0.1
@@ -78,10 +82,31 @@ class fconv_Setup extends core_ProtoSetup
     public $configDescription = array(
         'FCONV_TIME_LIMIT' => array('varchar', 'caption=Убиване на увиснали скриптове->Скрипт'),
         'FCONV_USE_TIME_LIMIT' => array('enum(no=Не, yes=Да)', 'caption=Дали да се използва скрипт за убиване на увиснали програми->Избор'),
+        'FCONV_RESTRICT_NETWORK' => array('enum(no=Не,yes=Да)', 'caption=Забрана на изходящите връзки под Linux->Unoserver (LibreOffice) и конвертори за PDF и изображения'),
         'FCONV_SALT' => array('varchar', 'caption=Ключ за отдалечено конвертиране->Ключ'),
     );
     
     
+    /** При включена защита не допускаме тихо преминаване към обикновена команда. */
+    public function checkConfig()
+    {
+        if (self::get('RESTRICT_NETWORK') !== 'yes') {
+
+            return;
+        }
+        $guard = getFullPath('fconv/offline.py');
+        if (PHP_OS_FAMILY === 'Linux' && $guard && is_executable($guard) && function_exists('exec')) {
+            exec(escapeshellarg($guard) . ' /bin/true 2>&1', $output, $status);
+            if ($status === 0) {
+
+                return;
+            }
+        }
+
+        return 'Ограничаването на мрежата изисква Linux, /usr/bin/python3, libseccomp.so.2 и право за изпълнение на fconv/offline.py.';
+    }
+
+
     /**
      * Настройки за Cron
      */
