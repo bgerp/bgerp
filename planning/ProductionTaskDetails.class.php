@@ -1839,7 +1839,7 @@ class planning_ProductionTaskDetails extends doc_Detail
             }
 
             $originState = doc_Containers::getDocument($masterRec->originId)->fetchField('state');
-            if(in_array($masterRec->state, array('rejected', 'draft', 'waiting', 'stopped')) || in_array($originState, array('rejected', 'draft', 'stopped'))){
+            if(in_array($masterRec->state, array('rejected', 'draft', 'waiting', 'stopped')) || in_array($originState, array('rejected', 'draft', 'pending', 'stopped'))){
                 $requiredRoles = 'no_one';
             } elseif($masterRec->state == 'closed'){
                 if(!planning_Tasks::isProductionAfterClosureAllowed($rec->taskId, $userId)){

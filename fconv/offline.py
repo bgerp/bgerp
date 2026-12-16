@@ -59,8 +59,14 @@ def private_rules():
     return rules
 
 
-def restrict(uno, private=False):
+def restrict(uno, private=False, job_socket=False):
     rules = send_rules() + [(b"connect", None, DENY)]
+    if job_socket:
+        # LibreOffice uses OSL_SOCKET_PATH only if access(..., W_OK) fails on /tmp and /var/tmp.
+        if os.uname().machine == "aarch64":
+            rules.append((b"faccessat", Arg(2, 4, os.W_OK, 0), DENY))
+        else:
+            rules.append((b"access", Arg(1, 4, os.W_OK, 0), DENY))
     if private:
         rules.extend(private_rules())
     if not uno:
@@ -72,5 +78,29 @@ if __name__ == "__main__":
     office = os.environ.pop("BGERP_UNO_OFFICE", "")
     command = ([office] if office else []) + sys.argv[1:]
     os.closerange(3, os.sysconf("SC_OPEN_MAX"))
-    restrict(bool(office), os.environ.pop("BGERP_PRIVATE_OFFICE", "") == "1")
+    if "BGERP_JOB_FILES" in os.environ or command[0] == "--job-files":
+        from pathlib import Path
+        sys.dont_write_bytecode = True
+        sys.path.insert(0, str(Path(__file__).resolve().parent))
+        from jobFiles import apply_job, convert
+        if command[0] == "--job-files":
+            sys.exit(convert(__file__, *command[1:]))
+        apply_job()
+    folder = office and os.environ.pop("BGERP_JOB_SOCKET", "")
+    if folder:
+        import shutil
+        import subprocess
+        os.chdir(folder)
+        os.environ["OSL_SOCKET_PATH"] = "."
+        # oosplash requires a shared temporary directory. Start the headless binary directly.
+        path = os.path.realpath(shutil.which(office) or office)
+        binary = os.path.join(os.path.dirname(path), "soffice.bin")
+        if os.path.basename(path) == "soffice" and os.path.isfile(binary):
+            command[0] = binary
+    restrict(bool(office), os.environ.pop("BGERP_PRIVATE_OFFICE", "") == "1", bool(folder))
+    if folder:
+        # A newly initialized profile requests a single restart from the launcher.
+        status = subprocess.call(command)
+        if status != 81:
+            sys.exit(status)
     os.execvp(command[0], command)

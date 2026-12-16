@@ -354,6 +354,8 @@ class doc_Setup extends core_ProtoSetup
         'doc_LinkedLast',
         'doc_TplManagerHandlerCache',
         'doc_UnsortedFolderSteps',
+        'doc_ApprovalRules',
+        'doc_ApprovalRequests',
         'migrate::showFiles2152',
     );
 

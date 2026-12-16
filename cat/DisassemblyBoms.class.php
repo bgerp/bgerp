@@ -303,7 +303,7 @@ class cat_DisassemblyBoms extends core_Master
 
                 if($origin->isInstanceOf('planning_Jobs')){
                     $jobRec = $origin->fetch('threadId,state');
-                    if(in_array($jobRec->state, array('draft', 'rejected', 'closed'))) {
+                    if(in_array($jobRec->state, array('draft', 'pending', 'rejected', 'closed'))) {
                         $res = 'no_one';
                     } elseif(!doc_Threads::haveRightFor('single', $jobRec->threadId)){
                         $res = 'no_one';

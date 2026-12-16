@@ -33,6 +33,7 @@ class core_ProtoSetup
     {
         global $argv, $converter;
         if ($name === 'RESTRICT_NETWORK') return getenv('BGERP_TEST_OFFLINE') === '1' ? 'yes' : 'no';
+        if ($name === 'RESTRICT_FILES') return TEST_JOB_FILES ? 'yes' : 'no';
         if ($name === 'RESTRICT_OFFICE_CLIENTS') {
             if (getenv('BGERP_TEST_CLIENTS') === 'private') return 'private';
             return getenv('BGERP_TEST_CLIENTS') === '1' ? 'yes' : 'no';
@@ -144,7 +145,7 @@ class fconv_Script
         if (!empty($options['unoServer']) && ($guard = fconv_Setup::getNetworkGuard(true))) {
             $line .= ' ' . escapeshellarg($guard);
             if ($client = fconv_Setup::getOfficeClientGuard()) {
-                $line .= ' ' . escapeshellarg($client) . fconv_Setup::getOfficePortOption();
+                $line .= ' ' . escapeshellarg($client) . fconv_Setup::getOfficeOptions();
             }
         }
         $this->line = $line;
@@ -162,20 +163,22 @@ class fconv_Script
         $cmd = $this->line;
         foreach ($this->values as $name => $value) $cmd = str_replace('[#' . $name . '#]', $value, $cmd);
         if (TEST_OFFICE_CLIENTS) expect(strpos($cmd, 'officeClient.py') !== false, 'Missing client filter');
+        expect((strpos($cmd, '--job-files') !== false) === TEST_JOB_FILES, 'Wrong file isolation mode');
         expect((strpos($cmd, '--private-ports') !== false) === (getenv('BGERP_TEST_CLIENTS') === 'private'), 'Wrong Office port mode');
         $proof = $this->tempDir . 'guard.ok';
         putenv('BGERP_TEST_GUARD_PROOF=' . $proof);
         $cmd = 'LANG=' . escapeshellarg($this->options['LANG']) . ' ' . $cmd . ' > ' . escapeshellarg($this->outFilePath . '.log') . ' 2> ' . escapeshellarg($this->options['errFilePath']);
         exec($cmd, $output, $code);
         expect($code === 0, 'Conversion failed: ' . file_get_contents($this->options['errFilePath']));
-        if (defined('TEST_GUARDED_OFFICE')) expect(is_file($proof), 'Office started outside the network filter');
+        if (defined('TEST_GUARDED_OFFICE') && !TEST_JOB_FILES) expect(is_file($proof), 'Office started outside the network filter');
         call_user_func($this->callback, $this);
         return true;
     }
 }
 expect(isset($argv[1], $argv[2]) && is_dir($argv[2]), 'Usage: php docoffice/tests/convert.php VERSION|unoserver|unoconv OUTPUT_DIR [BASELINE_ADAPTER]');
 $converter = $argv[1] === 'unoserver' ? 'docoffice_Unoserver' : 'docoffice_Jodconverter';
-define('TEST_OFFICE_CLIENTS', in_array(getenv('BGERP_TEST_CLIENTS'), array('1', 'private'), true));
+define('TEST_JOB_FILES', getenv('BGERP_TEST_FILES') === '1');
+define('TEST_OFFICE_CLIENTS', TEST_JOB_FILES || in_array(getenv('BGERP_TEST_CLIENTS'), array('1', 'private'), true));
 if ($argv[1] === 'unoconv') {
     expect(getenv('BGERP_TEST_OFFLINE') === '1' || TEST_OFFICE_CLIENTS, 'Use BGERP_TEST_OFFLINE=1 to avoid shared Unoconv listeners');
     $converter = 'docoffice_Unoconv';
@@ -187,11 +190,37 @@ define('EF_VENDOR_PATH', getenv('BGERP_TEST_VENDOR_PATH') ?: $argv[2] . '/depend
 if (getenv('BGERP_TEST_OFFLINE') === '1' || TEST_OFFICE_CLIENTS) {
     // Проверяваме TCP и UDP в действителния дъщерен процес преди всеки старт на Office.
     define('TEST_GUARDED_OFFICE', tempnam($argv[2], 'test-office-'));
-    $probe = escapeshellarg(getFullPath('fconv/tests/network.py'));
-    file_put_contents(TEST_GUARDED_OFFICE, "#!/bin/sh\nset -e\n"
-        . 'if [ "$1" = "--version" ]; then exec soffice --version; fi' . "\n"
-        . '/usr/bin/python3 -I ' . $probe . " office\n"
-        . 'touch "$BGERP_TEST_GUARD_PROOF"' . "\n" . 'exec soffice "$@"' . "\n");
+    if (TEST_JOB_FILES) {
+        // Пробата е част от изпълнимия файл. Съседните файлове не са разрешени дори за четене.
+        expect(touch(TEST_GUARDED_OFFICE . '.other'));
+        file_put_contents(TEST_GUARDED_OFFICE, <<<'PYTHON'
+#!/usr/bin/python3 -I
+import os, shutil, socket, sys
+from pathlib import Path
+if sys.argv[1:] == ["--version"]:
+    os.execlp("soffice", "soffice", "--version")
+try:
+    open(__file__ + ".other", "rb")
+    sys.exit("Missing filesystem protection")
+except PermissionError:
+    pass
+with socket.socket() as test:
+    try:
+        test.connect(("127.0.0.1", 1))
+        sys.exit("Missing network protection")
+    except PermissionError:
+        pass
+binary = str(Path(shutil.which("soffice")).resolve().with_name("soffice.bin"))
+os.execv(binary, [binary] + sys.argv[1:])
+PYTHON
+        );
+    } else {
+        $probe = escapeshellarg(getFullPath('fconv/tests/network.py'));
+        file_put_contents(TEST_GUARDED_OFFICE, "#!/bin/sh\nset -e\n"
+            . 'if [ "$1" = "--version" ]; then exec soffice --version; fi' . "\n"
+            . '/usr/bin/python3 -I ' . $probe . " office\n"
+            . 'touch "$BGERP_TEST_GUARD_PROOF"' . "\n" . 'exec soffice "$@"' . "\n");
+    }
     expect(chmod(TEST_GUARDED_OFFICE, 0700));
     define('OFFICE_PACKET_PATH', TEST_GUARDED_OFFICE);
 } else {
@@ -229,6 +258,10 @@ foreach ($files as $file) {
 }
 // XLS е реален изходен формат на export_OfficeXls, не само междинен вход за PDF.
 $csv = $argv[2] . '/export.csv';
+if (PHP_OS_FAMILY === 'Linux') {
+    // Както във fconv_Script::copy(), хранилището и видимият CSV имат различни имена.
+    expect(symlink('data_123', $csv));
+}
 file_put_contents($csv, "\"Място\",\"Сума\"\n\"София\",12.5\n\"България\",25\n\"Общо\",37.5\n");
 $xls = $converter::convertDoc($csv, 'xls', array('asynch' => false, 'callBack' => ''));
 expect(is_file($xls) && bin2hex(file_get_contents($xls, false, null, 0, 8)) === 'd0cf11e0a1b11ae1', 'Missing BIFF XLS export');

@@ -9,13 +9,19 @@
  * @package   acc
  *
  * @author    Milen Georgiev <milen@download.bg>
- * @copyright 2006 - 2026 Experta OOD
+ * @copyright 2006 - 2026 Experta EOOD
  * @license   GPL 3
  *
  * @since     v 0.1
  */
 class acc_Journal extends core_Master
 {
+    /**
+     * Резултат от saveTransaction, когато документът е изпратен за одобрение вместо да се контира
+     */
+    const SENT_FOR_APPROVAL = 'sentForApproval';
+
+
     /**
      * Заглавие
      */
@@ -374,6 +380,8 @@ class acc_Journal extends core_Master
      * @param mixed      $docClassId     - класа на документа
      * @param int|object $docId          - ид на документа
      * @param boolean       $notifyDocument - да нотифицира ли документа, че транзакцията е приключена
+     *
+     * @return mixed - резултат от записа или self::SENT_FOR_APPROVAL
      */
     public static function saveTransaction($docClassId, $docId, $notifyDocument = true)
     {
@@ -392,6 +400,13 @@ class acc_Journal extends core_Master
             error($ex->getMessage(), $tr, $ex->getMessage());
         }
         
+        // След всички проверки, ако трябва одобрение, вместо да се контира документът става заявка
+        $isPosting = !Mode::is('recontoTransaction') && !Mode::is('closedDealCall') && !Mode::is('isBeingClosedWithDeal');
+        if ($isPosting && in_array($docRec->state, array('draft', 'pending')) && !doc_ApprovalRequests::checkOnActivation($mvc, $docRec)) {
+
+            return self::SENT_FOR_APPROVAL;
+        }
+
         $transaction->rec->docType = $mvc->getClassId();
         $transaction->rec->docId = $docRec->id;
         

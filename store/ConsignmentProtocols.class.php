@@ -1094,7 +1094,7 @@ class store_ConsignmentProtocols extends core_Master
 
         // Извличане на нишките на заданията към продажбата и на нишките на ПО-та към тях
         $jQuery = planning_Jobs::getQuery();
-        $jQuery->where("#saleId = {$firstDocument->that} AND #state NOT IN ('draft', 'rejected')");
+        $jQuery->where("#saleId = {$firstDocument->that} AND #state NOT IN ('draft', 'pending', 'rejected')");
         $jQuery->show('threadId,containerId');
         $jobAll = $jQuery->fetchAll();
         if(!countR($jobAll)) return;

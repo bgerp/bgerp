@@ -2,6 +2,7 @@
 
 import os
 from pathlib import Path
+import shutil
 import signal
 import socket
 import subprocess
@@ -44,7 +45,7 @@ def stop(process):
     process.wait()
 
 
-def run(guard, office, backend, *args, timeout=180, client_guard=None, private=False):
+def run(guard, office, backend, *args, timeout=180, client_guard=None, private=False, environment=None):
     """Always guard Office and optionally restrict the client to its own UNO port."""
     *client, source, destination = args
     output = Path(destination)
@@ -62,7 +63,7 @@ def run(guard, office, backend, *args, timeout=180, client_guard=None, private=F
         from officePorts import job_commands
         start, execute, connect = job_commands()
     with tempfile.TemporaryDirectory(prefix="office-", dir=output.parent) as work:
-        env = dict(os.environ, BGERP_UNO_OFFICE=office, HOME=work)
+        env = dict(environment or os.environ, BGERP_UNO_OFFICE=office, HOME=work)
         with socket.socket() as sock:
             sock.bind(("127.0.0.1", 0))
             address = sock.getsockname()
@@ -77,6 +78,9 @@ def run(guard, office, backend, *args, timeout=180, client_guard=None, private=F
                 client.insert(1, "-Doffice.home=" + work)
             else:
                 client.extend(["--office-home", work, "--host-name", "127.0.0.1"])
+                if environment is not None:
+                    # The Unix manager enumerates other jobs via /proc. This job owns its process group.
+                    client.extend(["--process-manager", "org.jodconverter.local.process.PureJavaProcessManager"])
             client.insert(1, "-Djava.io.tmpdir=" + work)
             command = client + ["--port", port, source, destination]
             if client_guard:
@@ -85,6 +89,12 @@ def run(guard, office, backend, *args, timeout=180, client_guard=None, private=F
                 # Java starts the Office listener in its own process tree.
                 command = [client_guard, port, port] + command
         elif backend == "unoconv":
+            if environment is not None:
+                # Avoid Unoconv's glob over /usr and /opt.
+                env["UNO_PATH"] = "/usr/lib/libreoffice/program"
+            if Path(source).suffix.lower() == ".csv" and Path(source).is_symlink():
+                # UNO follows fileman's link to an extensionless blob and opens it in Writer.
+                source = shutil.copyfile(source, os.path.join(work, "input.csv"))
             command = [guard, "--headless", "--norestore", "--nologo", "--nofirststartwizard",
                        "-env:UserInstallation=" + Path(work, "profile").as_uri(),
                        "--accept=socket,host=127.0.0.1,port=" + port + ";urp;StarOffice.ComponentContext"]
@@ -100,7 +110,7 @@ def run(guard, office, backend, *args, timeout=180, client_guard=None, private=F
 
         deadline = time.monotonic() + timeout
         complete = False
-        process = start(command, env=env, start_new_session=True)
+        process = start(command, env=env, start_new_session=True, stdin=subprocess.DEVNULL)
         try:
             while process.poll() is None:
                 if time.monotonic() >= deadline:
@@ -118,7 +128,7 @@ def run(guard, office, backend, *args, timeout=180, client_guard=None, private=F
                 except OSError:
                     continue
                 if backend == "unoconv":
-                    execute(client, check=True, env=env, timeout=max(1, deadline - time.monotonic()))
+                    execute(client, check=True, env=env, stdin=subprocess.DEVNULL, timeout=max(1, deadline - time.monotonic()))
                     break
             if backend == "unoconv" and process.poll() is not None:
                 raise RuntimeError("Guarded Office stopped unexpectedly")
@@ -139,6 +149,15 @@ if __name__ == "__main__":
     if sys.argv[1] == "--client-guard":
         private = sys.argv[3] == "--private-ports"
         args = sys.argv[4:] if private else sys.argv[3:]
-        run(*args, client_guard=sys.argv[2], private=private)
+        if args[0] == "--job-files":
+            _, guard, office, backend, *client, source, destination = args
+            sys.dont_write_bytecode = True
+            sys.path.insert(0, str(Path(guard).resolve().parent))
+            from jobFiles import office_files, stage
+            with stage(source, destination, *office_files(guard, office, backend, client)) as (output, env):
+                run(guard, office, backend, *client, source, output, client_guard=sys.argv[2],
+                    private=private, environment=env)
+        else:
+            run(*args, client_guard=sys.argv[2], private=private)
     else:
         run(*sys.argv[1:])

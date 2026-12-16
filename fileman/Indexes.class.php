@@ -134,10 +134,16 @@ class fileman_Indexes extends core_Manager
         }
         $reason = fileman_FileSafety::reason($data->fRec, true);
         if ($reason) {
-            $message = $reason === 'malware_risk' ? 'Засечен е риск от вирус. Автоматичната обработка е спряна.'
-                : 'Файлът не премина проверката за безопасност. Автоматичната обработка е спряна.';
-            $data->tabs['safety'] = (object) array('title' => 'Безопасност', 'order' => 1,
-                'html' => '<div class="warning">' . tr($message) . '</div>');
+            $title = 'Файлът не премина проверката за безопасност';
+            if ($reason === 'malware_risk') {
+                $title = 'Засечен е риск от вирус';
+            } elseif ($reason === 'missing_data') {
+                $title = 'Липсват данни за файла';
+            }
+            $notice = new ET('<div class="fileman-safety" role="alert"><strong>[#1#]</strong>[#2#]</div>',
+                tr($title), tr('Автоматичната обработка и прегледът са спрени.'));
+            $notice->push('fileman/css/safety.css', 'CSS');
+            $data->tabs['safety'] = (object) array('title' => 'Безопасност', 'order' => 1, 'html' => $notice);
 
             return;
         }
@@ -171,6 +177,10 @@ class fileman_Indexes extends core_Manager
         if (!countR($tabsArr)) {
             
             return false;
+        }
+        if (isset($tabsArr['safety']) && countR($tabsArr) === 1) {
+
+            return $tabsArr['safety']->html;
         }
         
         if (empty($data->fhName)) {

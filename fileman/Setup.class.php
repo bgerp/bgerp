@@ -20,6 +20,10 @@ defIfNot('FILEMAN_HANDLER_LEN', strlen(FILEMAN_HANDLER_PTR));
 defIfNot('LINK_NARROW_MIN_FILELEN_SHOW', 102400);
 
 
+/** Допълнителна проверка при преглед и индексиране на офис файлове. */
+defIfNot('FILEMAN_CHECK_OFFICE_PREVIEW', 'no');
+
+
 /**
  * Широчината на preview' то
  */
@@ -219,6 +223,8 @@ class fileman_Setup extends core_ProtoSetup
      */
     public $configDescription = array(
         
+        'FILEMAN_CHECK_OFFICE_PREVIEW' => array('enum(no=Не,yes=Да)', 'caption=Безопасност на офис файловете при преглед и индексиране->Проверка'),
+
         'FILEMAN_PREVIEW_WIDTH' => array('int', 'caption=Размер на изгледа в широк режим->Широчина,unit=pix'),
         
         'FILEMAN_PREVIEW_HEIGHT' => array('int', 'caption=Размер на изгледа в широк режим->Височина,unit=pix'),

@@ -20,6 +20,17 @@ require dirname(__DIR__) . '/FileSafety.class.php';
 require dirname(__DIR__) . '/OfficeSafety.class.php';
 require dirname(__DIR__) . '/exception/UnsafeFile.class.php';
 
+class fileman_Setup
+{
+    public static $check = 'no';
+    public static function get($name)
+    {
+        if ($name !== 'CHECK_OFFICE_PREVIEW') throw new RuntimeException('Unexpected fileman setting');
+
+        return self::$check;
+    }
+}
+
 class core_Packs
 {
     public static $installed = false;
@@ -148,6 +159,27 @@ try {
         false, 'Field instruction split across runs', 'docx');
     $odf = array('content.xml' => '<document-content/>', 'META-INF/manifest.xml' => '<manifest/>');
     packageSafety($odf, true, 'Simple ODF', 'ods');
+    $keys = 'Configurations2/accelerator/current.xml';
+    packageSafety(array($keys => '') + $odf, true, 'Empty ODF keyboard configuration', 'ods');
+    $sheet = (object) array('name' => 'example.ods', 'dataId' => 10);
+    foreach (array('no', 'yes') as $mode) {
+        fileman_Setup::$check = $mode;
+        checkSafety(fileman_FileSafety::canProcess($sheet, true) && fileman_FileSafety::canProcess($sheet), 'ODF preview and tools ' . $mode);
+        vtotal_Checks::$rates[10] = '1|80';
+        checkSafety(fileman_FileSafety::reason($sheet, true) === 'malware_risk', 'ODF risk overrides preview setting ' . $mode);
+        unset(vtotal_Checks::$rates[10]);
+    }
+    packageSafety(array($keys => '<broken>') + $odf, false, 'Malformed ODF keyboard configuration', 'ods');
+    packageSafety(array($keys => '<script/>') + $odf, false, 'Nonempty ODF keyboard configuration is checked', 'ods');
+    $sheet->dataId = 11;
+    checkSafety(fileman_FileSafety::reason($sheet, true) === 'unsafe_office', 'Enabled preview check');
+    fileman_Setup::$check = 'no';
+    checkSafety(fileman_FileSafety::canProcess($sheet, true) && !fileman_FileSafety::canProcess($sheet), 'Only preview skips the structural check');
+    checkSafety(fileman_FileSafety::reason((object) array(), true) === 'missing_data', 'Missing data even with preview check off');
+    packageSafety(array('content.xml' => '', $keys => '') + $odf, false, 'Empty ODF document', 'ods');
+    packageSafety(array('META-INF/manifest.xml' => '') + $odf, false, 'Empty ODF manifest', 'ods');
+    packageSafety(array('other.xml' => '') + $odf, false, 'Other empty XML part', 'ods');
+    packageSafety(array($keys => '') + $base, false, 'ODF exception does not apply to OOXML');
     packageSafety(array('content.xml' => '<document-content><cell formula="WEBSERVICE()"/></document-content>') + $odf, false, 'ODF formula', 'ods');
     packageSafety(array('META-INF/manifest.xml' => '<manifest><encryption-data/></manifest>') + $odf, false, 'Encrypted ODF', 'odt');
     file_put_contents(fileman_Data::$path, '<document><table/></document>');

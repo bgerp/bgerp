@@ -27,6 +27,10 @@ defIfNot('FCONV_RESTRICT_NETWORK', 'no');
 defIfNot('FCONV_RESTRICT_OFFICE_CLIENTS', 'no');
 
 
+/** Локалните конвертори получават файлов достъп само за конкретната задача. */
+defIfNot('FCONV_RESTRICT_FILES', 'no');
+
+
 /**
  * "Подправка" за кодиране на fconv
  */
@@ -86,8 +90,9 @@ class fconv_Setup extends core_ProtoSetup
     public $configDescription = array(
         'FCONV_TIME_LIMIT' => array('varchar', 'caption=Убиване на увиснали скриптове->Скрипт'),
         'FCONV_USE_TIME_LIMIT' => array('enum(no=Не, yes=Да)', 'caption=Дали да се използва скрипт за убиване на увиснали програми->Избор'),
-        'FCONV_RESTRICT_NETWORK' => array('enum(no=Не,yes=Да)', 'caption=Забрана на изходящите връзки под Linux->LibreOffice (Unoserver/JODConverter/Unoconv) и конвертори за PDF и изображения'),
-        'FCONV_RESTRICT_OFFICE_CLIENTS' => array('enum(no=Не,yes=Да,private=Да с ключ за всяка задача)', 'caption=Забрана на изходящите връзки под Linux->Ограничаване на Java и Python до локалните Office портове на задачата'),
+        'FCONV_RESTRICT_NETWORK' => array('enum(no=Не,yes=Да)', 'caption=Забрана на изходящите връзки под Linux за LibreOffice и конверторите за PDF и изображения->Мрежова защита'),
+        'FCONV_RESTRICT_OFFICE_CLIENTS' => array('enum(no=Не,yes=Да,private=Да с ключ за всяка задача)', 'caption=Ограничаване на Java и Python до локалните Office портове на задачата под Linux->Office клиенти'),
+        'FCONV_RESTRICT_FILES' => array('enum(no=Не,yes=Да)', 'caption=Файлова изолация на конверторите под Linux (включва и мрежовите ограничения)->Файлова защита'),
         'FCONV_SALT' => array('varchar', 'caption=Ключ за отдалечено конвертиране->Ключ'),
     );
     
@@ -95,7 +100,7 @@ class fconv_Setup extends core_ProtoSetup
     /** При включена защита не допускаме тихо преминаване към обикновена команда. */
     public static function getNetworkGuard($office = false)
     {
-        if (self::get('RESTRICT_NETWORK') !== 'yes' && !($office && self::restrictOfficeClients())) {
+        if (self::get('RESTRICT_NETWORK') !== 'yes' && self::get('RESTRICT_FILES') !== 'yes' && !($office && self::restrictOfficeClients())) {
 
             return;
         }
@@ -109,11 +114,11 @@ class fconv_Setup extends core_ProtoSetup
     /** И двата клиентски режима включват ограниченията за LibreOffice. */
     private static function restrictOfficeClients()
     {
-        return in_array(self::get('RESTRICT_OFFICE_CLIENTS'), array('yes', 'private'), true);
+        return self::get('RESTRICT_FILES') === 'yes' || in_array(self::get('RESTRICT_OFFICE_CLIENTS'), array('yes', 'private'), true);
     }
 
 
-    /** Клиентската защита изисква по-ново ядро и се включва отделно. */
+    /** При файлова изолация ограничаваме и процеса на клиента, който отваря документа. */
     public static function getOfficeClientGuard()
     {
         if (!self::restrictOfficeClients()) {
@@ -134,6 +139,13 @@ class fconv_Setup extends core_ProtoSetup
     }
 
 
+    /** И двата Office адаптера подават опциите в един и същ ред. */
+    public static function getOfficeOptions()
+    {
+        return self::getOfficePortOption() . (self::get('RESTRICT_FILES') === 'yes' ? ' --job-files' : '');
+    }
+
+
     /** Проверява и зареждането на филтъра от системния потребител. */
     public function checkConfig()
     {
@@ -150,6 +162,17 @@ class fconv_Setup extends core_ProtoSetup
         if ($status !== 0) {
 
             return 'Ограничаването на мрежата изисква Linux, /usr/bin/python3, libseccomp.so.2 и право за изпълнение на fconv/offline.py.';
+        }
+        if (self::get('RESTRICT_FILES') === 'yes') {
+            $files = getFullPath('fconv/jobFiles.py');
+            $status = -1;
+            if ($files && is_readable($files)) {
+                exec('/usr/bin/python3 -I ' . escapeshellarg($files) . ' --check 2>&1', $output, $status);
+            }
+            if ($status !== 0) {
+
+                return 'Файловата изолация изисква Linux с Landlock. Проверете /usr/bin/python3 -I fconv/jobFiles.py --check като уеб потребителя.';
+            }
         }
         if (!$clients) {
 

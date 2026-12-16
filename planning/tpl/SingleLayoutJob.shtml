@@ -59,6 +59,9 @@
         <tr>
             <td colspan = "2" class="cell custom-header-bg">
                 <b>[#title#]</b>
+                <!--ET_BEGIN approvalState-->
+                <span class='stamp' style='top: 0; margin-left: 10px; transform: none;'>[#approvalState#]</span>
+                <!--ET_END approvalState-->
                 <!--ET_BEGIN timeActivated-->
                 <span class='small'>( |Активирано|* [#timeActivated#] )</span>
                 <!--ET_END timeActivated-->
