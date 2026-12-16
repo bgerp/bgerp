@@ -1684,7 +1684,6 @@ class planning_Jobs extends core_Master
      */
     public function getApprovalValue_($rec)
     {
-        return 5;
         $rec = $this->fetchRec($rec);
 
         // При активиране от формата количеството още не е преизчислено
@@ -2123,11 +2122,18 @@ class planning_Jobs extends core_Master
         $noteQuery = self::getJobProductionNotesQuery($rec);
         $allRecs = $noteQuery->fetchAll();
 
+        $exQuantityProduced = $rec->quantityProduced ?? 0;
         $totalQuantity = arr::sumValuesArray($allRecs, 'quantity');
         $rec->quantityProduced = empty($totalQuantity) ? 0 : $totalQuantity;
 
         // Ако артикулът поддържа втора мярка
         $saveFields = 'quantityProduced';
+
+        // Оттеглена е цялата продукция - контролът за първа продукция започва наново
+        if ($exQuantityProduced > 0 && empty($rec->quantityProduced) && !empty($rec->firstOutputNotifiedOn)) {
+            $rec->firstOutputNotifiedOn = null;
+            $saveFields .= ',firstOutputNotifiedOn';
+        }
 
         if($rec->secondMeasureId) {
             $secondMeasureDerivities = cat_UoM::getSameTypeMeasures($rec->secondMeasureId);
@@ -2745,8 +2751,9 @@ class planning_Jobs extends core_Master
             return;
         }
 
-        $tolerance = (int) planning_Setup::get('JOB_FIRST_OUTPUT_TOLERANCE');
-        $threshold = dt::addSecs(-1 * $tolerance, dt::today(), false);
+        // Толерансът е в цели дни, за да е известието винаги по обяд на последния ден
+        $toleranceDays = (int) round((int) planning_Setup::get('JOB_FIRST_OUTPUT_TOLERANCE') / (24 * 60 * 60));
+        $threshold = dt::addDays(-1 * $toleranceDays, dt::today(), false);
 
         $query = self::getQuery();
         $query->in('state', array('active', 'wakeup'));
