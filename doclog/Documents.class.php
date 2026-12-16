@@ -16,7 +16,7 @@ defIfNot('DOCLOG_DOCUMENTS_DAYS', 5);
  * @package   doc
  *
  * @author    Stefan Stefanov <stefan.bg@gmail.com> и Yusein Yuseinov <yyuseinov@gmail.com>
- * @copyright 2006 - 2015 Experta OOD
+ * @copyright 2006 - 2026 Experta EOOD
  * @license   GPL 3
  *
  * @since     v 0.1
@@ -1900,109 +1900,106 @@ class doclog_Documents extends core_Manager
      */
     public static function opened($cid, $mid)
     {
-        expect($parent = static::fetchByMid($mid));
-        
-        if ($parent->containerId != $cid) {
-            // Заявен е документ, който не е собственик на зададения MID. В този случай заявения
-            // документ трябва да е свързан с (цитиран от) документа собственик на MID.
-            $requestedDoc = doc_Containers::getDocument($cid);
-            $midDoc = doc_Containers::getDocument($parent->containerId);
-            
-            $mRec = $midDoc->fetch();
-            expect($mRec && ($mRec->state != 'rejected'), $mRec);
-            
-            // Вземаме от парент записа id то на изпращача
-            $fParent = $parent;
-            $sendedAction = null;
-            
-            // Ако е изпратен
-            if ($fParent->action == static::ACTION_SEND) {
-                $sendedAction = $fParent;
-            }
-            while ($fParent->parentId) {
-                $fParent = static::fetch($fParent->parentId);
-                
-                // Ако е изпратен
-                if (!$sendedAction && $fParent->action == static::ACTION_SEND) {
-                    $sendedAction = $fParent;
-                }
-            }
-            $fParentData = $fParent->data ?? new stdClass();
-            $dataSendedBy = $fParentData->sendedBy ?? null;
-            if ($dataSendedBy > 0) {
-                $sendedBy = $dataSendedBy;
-            }
-            
-            if (!isset($sendedBy)) {
-                $fParentCRec = doc_Containers::fetch($fParent->containerId);
-                $sendedBy = $fParentCRec->activatedBy;
-                if (!isset($sendedBy)) {
-                    $sendedBy = $fParentCRec->createdBy;
-                }
-            }
-            
-            // Ако е изпратен или е системата - за бласт
-            if ($sendedAction && (!$sendedBy || $sendedBy <= 0)) {
-                
-                // Използваме активатора на документа
-                $sendContainerRec = doc_Containers::fetch($sendedAction->containerId);
-                if ($sendContainerRec->activatedBy && $sendContainerRec->activatedBy > 0) {
-                    $sendedBy = $sendContainerRec->activatedBy;
-                }
-            }
-            
-            $isSystemCanSingle = false;
-            
-            if ((!$sendedBy || $sendedBy == -1) && $dataSendedBy == -1) {
-                if ($fParentData->isSystemCanSingle ?? false) {
-                    $sendedBy = -1;
-                    
-                    $isSystemCanSingle = true;
-                    Mode::set('isSystemCanSingle', true);
-                }
-            }
-            
-            Mode::push('saveObjectsToCid', $fParent->containerId);
-            
-            $linkedDocs = $midDoc->getLinkedDocuments($sendedBy, $fParentData);
-            
-            Mode::pop('saveObjectsToCid');
-            
-            if ($isSystemCanSingle) {
-                Mode::set('isSystemCanSingle', false);
-                $isSystemCanSingle = false;
-            }
-            
-            // свързан ли е?
-            expect(isset($linkedDocs[$requestedDoc->getHandle()]));
-            
-            // До тук се стига само ако заявения е свързан.
-            
-            $action = static::fetch(array("#containerId = [#1#] AND #parentId = {$parent->id}", $cid));
-            
-            if (!$action || $action->action != self::ACTION_OPEN) {
-                // Ако нямаме отбелязано виждане на заявения документ - създаваме нов запис
+        $cid = (int) $cid;
+        $parent = static::fetchByMid($mid);
+        $parentCid = (int) ($parent->containerId ?? 0);
+        expect404($cid > 0 && $parentCid > 0);
+
+        if ($parentCid != $cid || (($parent->action ?? null) == self::ACTION_OPEN && !core_Users::isPowerUser())) {
+            self::requireCitations($parent, $cid);
+        }
+
+        if ($parentCid != $cid) {
+            $parentId = (int) ($parent->id ?? 0);
+            expect404($parentId > 0);
+            $action = static::fetch(array("#containerId = [#1#] AND #parentId = [#2#] AND #action = '[#3#]'", $cid, $parentId, self::ACTION_OPEN));
+            if (!$action) {
                 $action = (object) array(
                     'action' => self::ACTION_OPEN,
                     'containerId' => $cid,
-                    'parentId' => $parent->id,
+                    'parentId' => $parentId,
                     'data' => new stdClass(),
                 );
             }
         } else {
             $action = $parent;
-            $parent = null;
-            
-            if ($action->parentId) {
-                // Ако текущото виждане има родител - подсигуряваме, че и родителя е маркиран
-                // като видян
-                $parent = static::fetch($action->parentId);
+            $parent = !empty($action->parentId) ? static::fetch((int) $action->parentId) : null;
+        }
+
+        return static::markAsOpened($action, $parent);
+    }
+
+
+    /**
+     * Проверява всяка връзка между документи с правата на първоначалния изпращач.
+     */
+    private static function requireCitations($source, $targetCid)
+    {
+        $links = $seen = array();
+        $sendCid = 0;
+        $external = !core_Users::isPowerUser();
+        while (true) {
+            $sourceCid = (int) ($source->containerId ?? 0);
+            $action = $source->action ?? null;
+            expect404($sourceCid > 0 && $action);
+            if ($targetCid && $sourceCid != $targetCid) {
+                $links[] = array($sourceCid, $targetCid);
+            }
+            if (!$sendCid && $action == self::ACTION_SEND) {
+                $sendCid = $sourceCid;
+            }
+
+            // Само отварянето на цитат наследява достъпа от предходния документ.
+            $targetCid = ($external && $targetCid && $action == self::ACTION_OPEN) ? $sourceCid : null;
+            $id = (int) ($source->parentId ?? 0);
+            if (!$id) {
+                expect404(!$targetCid);
+                break;
+            }
+            expect404($id > 0 && !isset($seen[$id]));
+            $seen[$id] = true;
+            $source = static::fetch($id);
+        }
+
+        $data = $source->data ?? new stdClass();
+        $sender = (int) ($data->sendedBy ?? 0);
+        $userId = $sender;
+        if ($userId <= 0) {
+            $rec = doc_Containers::fetch($sourceCid);
+            $userId = $rec->activatedBy ?? $rec->createdBy ?? null;
+        }
+        if ($sendCid && $userId <= 0) {
+            $activatedBy = doc_Containers::fetchField($sendCid, 'activatedBy');
+            if ($activatedBy > 0) {
+                $userId = $activatedBy;
             }
         }
-        
-        expect($action);
-        
-        return static::markAsOpened($action, $parent);
+
+        $system = (!$userId || $userId == -1) && $sender == -1 && !empty($data->isSystemCanSingle);
+        if ($system) {
+            $userId = -1;
+            Mode::push('isSystemCanSingle', true);
+        }
+        try {
+            foreach (array_reverse($links) as list($from, $to)) {
+                $doc = doc_Containers::getDocument($from);
+                $rec = $doc->fetch();
+                $state = $rec->state ?? '';
+                expect404($state && $state != 'rejected' && (!$external || $state != 'draft' || !empty($doc->canEmailDraft)));
+                Mode::push('saveObjectsToCid', $from);
+                try {
+                    $linked = $doc->getLinkedDocuments($userId, $data);
+                    $target = doc_Containers::getDocument($to);
+                    expect404(isset($linked[$target->getHandle()]));
+                } finally {
+                    Mode::pop('saveObjectsToCid');
+                }
+            }
+        } finally {
+            if ($system) {
+                Mode::pop('isSystemCanSingle');
+            }
+        }
     }
     
     

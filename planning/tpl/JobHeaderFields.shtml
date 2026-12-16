@@ -24,6 +24,18 @@
                 <td>[#expectedDueDate#]</td>
             </tr>
             <!--ET_END expectedDueDate-->
+            <!--ET_BEGIN startDate-->
+            <tr>
+                <td class="quiet">|Начало на производство|*:</td>
+                <td>[#startDate#]</td>
+            </tr>
+            <!--ET_END startDate-->
+            <!--ET_BEGIN firstOutputDate-->
+            <tr>
+                <td class="quiet">|Първа продукция|*:</td>
+                <td>[#firstOutputDate#]</td>
+            </tr>
+            <!--ET_END firstOutputDate-->
         </table>
     </div>
     <div>

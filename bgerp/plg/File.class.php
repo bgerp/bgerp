@@ -8,7 +8,7 @@
  * @package   bgerp
  *
  * @author    Yusein Yuseinov <yyuseinov@gmail.com>
- * @copyright 2006 - 2014 Experta OOD
+ * @copyright 2006 - 2026 Experta EOOD
  * @license   GPL 3
  *
  * @since     v 0.1
@@ -32,7 +32,10 @@ class bgerp_plg_File extends core_Plugin
                     try {
                         $doc = doc_Containers::getDocument($cId);
                         
-                        if ($doc && $fRec && fileman::haveRightFor('single', $fRec) && $doc->haveRightFor('single')) {
+                        // Партньорът може да вижда старата версия в документа, но не и текущата.
+                        $visible = $doc && core_Users::isContractor()
+                            ? fileman_Files::fetchByFh($fh, null, doc_Files::getFilesTime($doc->fetch())) : $fRec;
+                        if ($doc && $visible && fileman::haveRightFor('single', $visible) && $doc->haveRightFor('single')) {
                             $res = array($doc, 'viewFile', $cId, 'fh' => $fh);
                             
                             return false;
@@ -51,18 +54,15 @@ class bgerp_plg_File extends core_Plugin
             return ;
         }
         
-        // Действието
-        $action = doclog_Documents::getAction();
-        
-        // Ако не изпращаме имейла, да не сработва
-        //        if ((!$action) || in_array($action->action, array(doclog_Documents::ACTION_DISPLAY, doclog_Documents::ACTION_RECEIVE, doclog_Documents::ACTION_RETURN))) return ;
-        if (!$action) {
-            
-            return ;
+        // При печат действието вече е записано, а документът подменя MID и за връзките, и за QR кода.
+        $printing = Mode::is('printing') && Request::get('Printing') && ($ctr = Request::get('Ctr'))
+            && cls::haveInterface('doc_DocumentIntf', $ctr);
+        if (!$fRec || (!$printing && !doclog_Documents::getAction())) {
+
+            return;
         }
-        
-        //Генерираме връзката
-        $res = toUrl(array('F', 'S', doc_DocumentPlg::getMidPlace(), 'b' => $fRec->bucketId, 'n' => $fRec->name), $isAbsolute, true, array('b', 'n'));
+
+        $res = toUrl(array('F', 'S', doc_DocumentPlg::getMidPlace(), 'b' => $fRec->bucketId ?? null, 'n' => $fRec->name ?? ''), $printing || $isAbsolute, true, array('b', 'n'));
         
         return false;
     }

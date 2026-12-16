@@ -421,6 +421,16 @@ class fileman_Log extends core_Manager
      */
     public static function on_AfterPrepareListRows($mvc, $res, &$data)
     {
+        // "Последни" използва основния манипулатор, който вече може да сочи несподелени данни.
+        if (!core_Users::isPowerUser()) {
+            foreach ((array) ($data->recs ?? array()) as $key => $rec) {
+                $file = !empty($rec->fileId) ? fileman_Files::fetch((int) $rec->fileId) : null;
+                if (!$file || ($file->dataId ?? null) != ($rec->dataId ?? null) || !fileman_Versions::canReadVersion($file)) {
+                    unset($data->recs[$key], $data->rows[$key]);
+                }
+            }
+        }
+
         // Ако е отворен в диалоговия прозорец
         if (Mode::get('dialogOpened')) {
             

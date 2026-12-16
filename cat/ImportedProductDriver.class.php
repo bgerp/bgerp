@@ -99,8 +99,8 @@ class cat_ImportedProductDriver extends cat_ProductDriver
      */
     public static function on_AfterRecToVerbal(cat_ProductDriver $Driver, embed_Manager $Embedder, $row, $rec, $fields = array())
     {
-        $row->html = (core_Lg::getCurrent() == 'bg') ? $row->html : $row->htmlEn;
-        if(isset($rec->moq)){
+        $row->html = (core_Lg::getCurrent() == 'bg') ? ($row->html ?? null) : ($row->htmlEn ?? null);
+        if (isset($rec->moq, $row->moq, $rec->measureId)) {
             $shortUom = cat_UoM::getShortName($rec->measureId);
             $row->moq .= " " . tr($shortUom); 
         }

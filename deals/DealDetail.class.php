@@ -553,16 +553,9 @@ abstract class deals_DealDetail extends doc_Detail
      */
     public static function on_AfterRenderListTable($mvc, &$tpl, $data)
     {
-        // При кратки описания не зареждаме допълнителни стилове и скриптове.
-        if (empty($data->rows) || !preg_match('/\b(groupList|productImage|productPreviewHolder|stepParamTable|colorName)\b/', $tpl->content)) {
-            return;
+        if (!empty($data->rows)) {
+            deals_Helper::addProductDescriptionLayout($tpl);
         }
-
-        $tpl->push('cat/tpl/css/productDescription.css', 'CSS');
-        $tpl->push('cat/tpl/js/productDescription.js', 'JS');
-        $tpl->appendOnce("\nif (window.render_fitDealProductDescriptions) render_fitDealProductDescriptions();", 'SCRIPTS');
-        jquery_Jquery::run($tpl, 'render_fitDealProductDescriptions();');
-        jquery_Jquery::runAfterAjax($tpl, 'fitDealProductDescriptions');
     }
 
 

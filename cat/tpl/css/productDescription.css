@@ -1,11 +1,22 @@
 /**
- * Подреждане на параметрите и снимката на артикула в задания и договори.
+ * Подреждане на параметрите и снимката на артикула в задания, договори и оферти.
  *
  * @package cat
  * @author Stefan Arsov <stefan.arsof@gmail.com> with Codex
  * @copyright 2026 Experta EOOD
  * @license GPL 3
  */
+
+/* В офертите височината на описанието включва и плаващата снимка. */
+.products-table div.dealProductDescription {
+    display: flow-root;
+}
+
+/* В тесен изглед снимката отляво би изместила само горната част на параметрите. */
+.narrow .products-table .dealProductDescription div.productImage {
+    float: right;
+    padding-inline: 8px 0;
+}
 
 /* Разгънат протокол за производство задава float: none и на останалите документи в нишката. */
 .wide .dealProductDescription .productPreviewHolder:not(.linkWithIcon) {
@@ -17,10 +28,14 @@
     width: revert-layer;
 }
 
+/* При вграждане на стиловете за PDF селекторите с :is() не се разчитат. */
+.products-table .dealProductDescription .colorName,
 :is(.jobTable, .dealProductDescription) .colorName {
     top: 0;
 }
 
+.products-table .dealProductDescription .groupList .nowrap > .colorBox:nth-child(1),
+.products-table .dealProductDescription .colorName + .colorBox,
 :is(.jobTable, .dealProductDescription) .groupList .nowrap > .colorBox:first-child,
 :is(.jobTable, .dealProductDescription) .colorName + .colorBox {
     top: 1px;
@@ -36,11 +51,22 @@
 }
 
 /* Интервалът след тирето не трябва да образува празен ред. */
+.products-table .dealProductDescription .groupList > .small-padding > tr > td:nth-child(1),
 :is(.jobTable, .dealProductDescription) .groupList > .small-padding > tbody > tr > td:first-child:not([colspan]) {
     white-space: nowrap;
 }
 
+/* В изходния HTML за PDF няма добавения от браузъра tbody. */
+.products-table .dealProductDescription .groupList > .small-padding > tr > td.productGroupInfo {
+    white-space: normal;
+}
+
+.products-table .dealProductDescription .groupList > .small-padding > tr > td:nth-child(2) {
+    width: 1%;
+}
+
 /* Пренасяме надписите между думите и пазим двоеточието до последната дума. */
+.products-table .dealProductDescription .groupList > .quiet,
 :is(.jobTable, .dealProductDescription) .groupList > .small-padding > tbody > tr > td:nth-child(2):not([colspan]),
 :is(.jobTable, .dealProductDescription) .stepParamTable > tbody > tr > td.quiet:first-child,
 :is(.jobTable, .dealProductDescription) .productGroupInfo,

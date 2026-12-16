@@ -115,7 +115,7 @@ class floor_ViewDetails extends core_Detail {
             return;
         }
 
-        $overview = self::getOverview($planIds);
+        list($overview, $summaries) = self::getOverview($planIds);
         if (!$overview) {
             return;
         }
@@ -150,6 +150,7 @@ class floor_ViewDetails extends core_Detail {
         $data->overviewTotal = count($all);
         $data->overviewOnline = count(array_filter(array_column($all, 'online')));
         $data->overviewMissing = $missing;
+        $data->overviewSummaries = $summaries;
     }
 
 
@@ -165,7 +166,7 @@ class floor_ViewDetails extends core_Detail {
         $query->show('planId,name,sysName,decorator,planDecorator');
         $query->orderBy('name');
 
-        $names = $plans = $overview = array();
+        $names = $plans = $overview = $summaries = array();
         while ($rec = $query->fetch()) {
             $decorator = (int) (!empty($rec->decorator) ? $rec->decorator : ($rec->planDecorator ?? 0));
             $objectId = (int) ($rec->id ?? 0);
@@ -184,6 +185,10 @@ class floor_ViewDetails extends core_Detail {
                 continue;
             }
             $statuses = $decorator->getViewOverview($objects);
+            // Общите показания на декоратора са за целия изглед, независимо от броя планове.
+            if ($statuses && method_exists($decorator, 'getViewSummary')) {
+                $summaries[] = $decorator->getViewSummary();
+            }
             foreach ($objects as $objectId => $name) {
                 $planId = $plans[$objectId];
                 $overview[$planId] ??= array();
@@ -196,7 +201,7 @@ class floor_ViewDetails extends core_Detail {
             }
         }
 
-        return $overview;
+        return array($overview, $summaries);
     }
 
 
@@ -252,6 +257,9 @@ class floor_ViewDetails extends core_Detail {
         $tpl->replace(tr('Планове без показания||Plans without readings'), 'noData');
         $tpl->replace($data->overviewMissing ?? 0, 'missing');
         $tpl->push('floor/css/viewDetails.css', 'CSS');
+        foreach ($data->overviewSummaries ?? array() as $summary) {
+            $tpl->append($summary);
+        }
     }
 
 
