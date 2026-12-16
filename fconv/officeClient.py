@@ -73,6 +73,9 @@ def confine(channel, parent, allow_listen, private):
     channel.sendmsg([b"x"], [(socket.SOL_SOCKET, socket.SCM_RIGHTS, array.array("i", [listener]))])
     channel.close()
     os.closerange(3, os.sysconf("SC_OPEN_MAX"))
+    if "BGERP_JOB_FILES" in os.environ:
+        from jobFiles import apply_job
+        apply_job()
     load_filter(send_rules())
 
 

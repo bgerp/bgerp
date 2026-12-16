@@ -14,11 +14,11 @@ def interrupt(signum, frame):
     raise SystemExit(128 + signum)
 
 
-def convert(library, office, source, destination, guard=None, client_guard=None, port_option=None):
+def convert(library, office, source, destination, guard=None, client_guard=None, port_option=None, environment=None):
     """Use upstream server/client, bounded execution and an owned process group."""
     output = Path(destination)
     existed = output.exists()
-    environment = dict(os.environ, PYTHONPATH=library, PYTHONDONTWRITEBYTECODE="1")
+    environment = dict(environment or os.environ, PYTHONPATH=library, PYTHONDONTWRITEBYTECODE="1")
     if client_guard is not None and (not guard or not os.access(client_guard, os.X_OK)):
         raise RuntimeError("Missing Office network guard")
     if port_option is not None and (port_option != "--private-ports" or not client_guard):
@@ -56,17 +56,18 @@ def convert(library, office, source, destination, guard=None, client_guard=None,
                 # Direct CSV import has no client supervisor to apply the process rules.
                 environment["BGERP_PRIVATE_OFFICE"] = "1"
             # Unoserver 3.7 has no import FilterOptions; older Office needs explicit UTF-8.
+            # Keep fconv's CSV symlink name. LibreOffice uses this basename for its output.
             command = [office, "--headless", "--norestore",
                        "-env:UserInstallation=" + Path(work, "profile").as_uri(),
                        "--infilter=Text - txt - csv (StarCalc):44,34,76,1",
                        "--convert-to", output.suffix[1:], "--outdir", work,
-                       str(Path(source).resolve())]
+                       str(Path(source).absolute())]
         elif client_guard:
             if port_option:
                 start, execute, _ = job_commands()
             # The RPC server talks only to UNO and starts both local listeners.
             command = [client_guard, uno_port, rpc_port + "," + uno_port] + command
-        server = start(command, env=environment, start_new_session=True)
+        server = start(command, env=environment, start_new_session=True, stdin=subprocess.DEVNULL)
         try:
             if utf8_csv:
                 code = server.wait(timeout=180)
@@ -83,7 +84,7 @@ def convert(library, office, source, destination, guard=None, client_guard=None,
                     client + [sys.executable, "-c", "from unoserver.client import converter_main; converter_main()",
                      "--port", rpc_port, "--host-location", "local", "--quiet"] + input_filter + [
                      str(Path(source).resolve()), str(output.resolve())],
-                    env=environment, check=True, timeout=180,
+                    env=environment, check=True, timeout=180, stdin=subprocess.DEVNULL,
                 )
             if not output.is_file() or output.stat().st_size == 0:
                 raise RuntimeError("Unoserver did not produce a document")
@@ -108,4 +109,12 @@ def convert(library, office, source, destination, guard=None, client_guard=None,
 
 if __name__ == "__main__":
     signal.signal(signal.SIGTERM, interrupt)
-    convert(*sys.argv[1:])
+    if sys.argv[-1] == "--job-files":
+        library, office, source, destination, guard, client, *options = sys.argv[1:-1]
+        sys.dont_write_bytecode = True
+        sys.path.insert(0, str(Path(guard).resolve().parent))
+        from jobFiles import office_files, stage
+        with stage(source, destination, *office_files(guard, office, "unoserver", [library])) as (output, env):
+            convert(library, office, source, output, guard, client, *options, environment=env)
+    else:
+        convert(*sys.argv[1:])
