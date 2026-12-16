@@ -143,6 +143,15 @@ class fileman_Versions extends core_Manager
             $fRec = fileman_Files::fetch(array("#fileHnd = '[#1#]'", $fh), '*', false);
             expect($fRec, 'Няма такъв запис');
 
+            // Повторна проверка под ключа, преди да се създаде версия или копие при конфликт.
+            if (Mode::is('aiToolInvocation') || Mode::is('officeFileSave')) {
+                fileman_FileSafety::requireAllowed($fRec);
+                if ($expectedDataId && $expectedDataId != ($fRec->dataId ?? null)) {
+                    fileman_FileSafety::requireAllowed((object) array('name' => $fRec->name, 'dataId' => $expectedDataId));
+                }
+                fileman_FileSafety::requireAllowed((object) array('name' => $fRec->name, 'dataId' => $dataId), true);
+            }
+
             if ($expectedDataId !== null) {
                 if ($sessionKey === null && fileman_Files::isBeingEdited($fh)) {
                     $conflict = 'editing';
@@ -198,7 +207,13 @@ class fileman_Versions extends core_Manager
             }
             
             $fRec->dataId = $dataId;
-            fileman_Files::save($fRec, 'dataId,fileLen,modifiedOn,modifiedBy');
+            // Оценка за предишните байтове не освобождава новите от проверка.
+            $fields = 'dataId,fileLen,modifiedOn,modifiedBy';
+            if (isset($fRec->dangerRate) && $fRec->dangerRate <= 0) {
+                $fRec->dangerRate = null;
+                $fields .= ',dangerRate';
+            }
+            fileman_Files::save($fRec, $fields);
             fileman_Download::deleteFileFromSbf($fRec->id);
             unset(self::$listCache[$fh]);
             

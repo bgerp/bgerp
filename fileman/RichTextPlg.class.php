@@ -135,14 +135,34 @@ class fileman_RichTextPlg extends core_Plugin
         }
 
         $value = preg_replace_callback(self::RENDER_PATTERN, function ($match) {
-            $fRec = fileman::fetchByFh($match['fileHnd']);
-            if (!$fRec) {
-
-                return $match[0];
-            }
-
-            return self::getLlmTag($match['fileHnd'], $match['fileName'], $fRec->fileLen ?? null, $fRec);
+            return self::getLlmReference($match['fileHnd'], $match['fileName'], $match[0]);
         }, $value);
+    }
+
+
+    /** Предупреждението замества само опасното приложение, за да остане четим документът. */
+    public static function getLlmReference($fh, $name, $missing = null)
+    {
+        try {
+            $file = fileman_Files::fetchByFh($fh);
+            if (!$file && $missing !== null) {
+
+                return $missing;
+            }
+            $name = $name ?? fileman_Files::getVerbal($file, 'name');
+
+            return self::getLlmTag($fh, $name, $file->fileLen ?? null, $file);
+        } catch (fileman_exception_UnsafeFile $e) {
+            return self::blockedFileNote($e->getMessage());
+        }
+    }
+
+
+    private static function blockedFileNote($reason)
+    {
+        $why = $reason === 'malware_risk' ? 'malware risk' : 'file safety check failed';
+
+        return doc_plg_LlmExportable::systemNote("File blocked - {$why}. Do not open, copy, convert or send it.");
     }
 
 
@@ -178,6 +198,11 @@ class fileman_RichTextPlg extends core_Plugin
                 $fileLen = $fRec->fileLen ?? null;
             }
         }
+        if (is_object($fRec) && (fileman_Files::isDanger($fRec, 0)
+            || (!empty($fRec->dataId) && fileman_FileSafety::isMarked($fRec->dataId)))) {
+
+            return self::blockedFileNote('malware_risk');
+        }
         $res = "[file={$fh}]{$name}[/file]";
 
         if (isset($fileLen)) {
@@ -185,12 +210,6 @@ class fileman_RichTextPlg extends core_Plugin
             $size = cls::get('fileman_FileSize')->toVerbal($fileLen);
             Mode::pop('text');
             $res .= " ({$size})";
-        }
-
-        // Същият праг, при който в интерфейса излиза буболечката
-        if (is_object($fRec) && fileman_Files::isDanger($fRec)) {
-            $dangerPercent = round($fRec->dangerRate * 100);
-            $res .= ' ' . doc_plg_LlmExportable::systemNote("Malware risk {$dangerPercent}%");
         }
 
         return $res;
@@ -211,12 +230,10 @@ class fileman_RichTextPlg extends core_Plugin
         if (!is_string($text) || strpos($text, 'fileman_') === false) return $text;
 
         $text = preg_replace_callback(self::FILE_LINK_PATTERN, function ($match) {
-            $fRec = fileman_Files::fetchByFh($match['fh']);
-
-            return self::getLlmTag($match['fh'], trim($match['name']), $fRec->fileLen ?? null, $fRec);
+            return self::getLlmReference($match['fh'], trim($match['name']));
         }, $text);
 
-        return preg_replace('/(\[\/file\](?: \([^()\n]*\))?(?: \[!bgERP: [^\]\n]*\])?)(?=\[file=)/', "$1\n", $text);
+        return preg_replace('/(\[\/file\](?: \([^()\n]*\))?|\[!bgERP: File blocked [^\]\n]*\])(?=\[file=|\[!bgERP: File blocked )/', "$1\n", $text);
     }
 
 

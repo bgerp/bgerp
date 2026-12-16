@@ -77,7 +77,7 @@ class eurooffice_tests_Sessions extends unit_Class
      */
     public static function test_session($mvc)
     {
-        $fh = fileman::absorbStr('eurooffice ' . str::getRand(), self::$bucket, 'eurooffice-test.docx');
+        $fh = fileman::absorbStr(self::docx(), self::$bucket, 'eurooffice-test.docx');
         $fRec = fileman_Files::fetchByFh($fh);
 
         // Отварящите по едно и също време са в една сесия
@@ -90,9 +90,11 @@ class eurooffice_tests_Sessions extends unit_Class
         self::check(fileman_Versions::count(array("#fileHnd = '[#1#]'", $fh)) == 0, 'no version on connect');
 
         // Два записа в сесията: една нова версия
-        eurooffice_Sessions::saveContent($s, 'edit 1 ' . str::getRand(), array(1));
+        self::check(!eurooffice_Sessions::saveContent($s, 'invalid', array(1)), 'invalid editor output refused');
+        self::check(fileman_Versions::count(array("#fileHnd = '[#1#]'", $fh)) == 0, 'refusal did not create a version');
+        eurooffice_Sessions::saveContent($s, self::docx(), array(1));
         $v = $s->versionId;
-        eurooffice_Sessions::saveContent($s, 'edit 2 ' . str::getRand(), array(1));
+        eurooffice_Sessions::saveContent($s, self::docx(), array(1));
         self::check($v && $s->versionId == $v, 'saves in one session update one version');
         self::check(fileman_Versions::fetch($v)->version == 2, 'the original is version 1');
         self::check(fileman_Files::fetchByFh($fh, 'dataId') == $s->dataId, 'file has the last save');
@@ -107,11 +109,11 @@ class eurooffice_tests_Sessions extends unit_Class
         self::check(eurooffice_Sessions::fetch($s->id)->state == 'closed', 'status 4 closes the session');
         $s2 = eurooffice_Sessions::forceSession($fRec);
         self::check($s2->docKey != $s->docKey, 'new session after close');
-        eurooffice_Sessions::saveContent($s2, 'edit 3 ' . str::getRand(), array(1));
+        eurooffice_Sessions::saveContent($s2, self::docx(), array(1));
         self::check(fileman_Versions::fetch($s2->versionId)->version == 3, 'new session makes a new version');
 
         // Друго съдържание на файла: сесията със старите данни не се ползва
-        fileman_Versions::saveData($fh, fileman_Data::absorb('outside ' . str::getRand(), 'string')->id, 'outside');
+        fileman_Versions::saveData($fh, fileman_Data::absorb(self::docx(), 'string')->id, 'outside');
         $s3 = eurooffice_Sessions::forceSession(fileman_Files::fetchByFh($fh));
         self::check($s3->docKey != $s2->docKey, 'stale session not reused');
         eurooffice_Sessions::processCallback($s2, array('status' => 4));
@@ -124,7 +126,7 @@ class eurooffice_tests_Sessions extends unit_Class
      */
     public static function test_authors($mvc)
     {
-        $fh = fileman::absorbStr('authors ' . str::getRand(), self::$bucket, 'eurooffice-authors.docx');
+        $fh = fileman::absorbStr(self::docx(), self::$bucket, 'eurooffice-authors.docx');
         $session = eurooffice_Sessions::forceSession(fileman_Files::fetchByFh($fh));
         try {
             $key = $session->docKey ?? '';
@@ -159,7 +161,7 @@ class eurooffice_tests_Sessions extends unit_Class
      */
     public static function test_expiry($mvc)
     {
-        $fh = fileman::absorbStr('expiry ' . str::getRand(), self::$bucket, 'eurooffice-expiry.docx');
+        $fh = fileman::absorbStr(self::docx(), self::$bucket, 'eurooffice-expiry.docx');
         $file = fileman_Files::fetchByFh($fh);
         $session = eurooffice_Sessions::forceSession($file);
         try {
@@ -191,7 +193,7 @@ class eurooffice_tests_Sessions extends unit_Class
      */
     public static function test_conflict($mvc)
     {
-        $fh = fileman::absorbStr('start ' . str::getRand(), self::$bucket, 'eurooffice-conflict.docx');
+        $fh = fileman::absorbStr(self::docx(), self::$bucket, 'eurooffice-conflict.docx');
         $file = fileman_Files::fetchByFh($fh);
         $session = eurooffice_Sessions::forceSession($file);
         $users = array(core_Users::getCurrent());
@@ -199,19 +201,21 @@ class eurooffice_tests_Sessions extends unit_Class
         Mode::push('preventNotifications', true);
         try {
             self::check(!eurooffice_Sessions::processCallback($session, array('status' => 2)) && ($session->state ?? null) === 'active', 'a missing download cannot confirm a save');
-            $outside = 'outside ' . str::getRand();
+            $outside = self::docx();
             $dataId = fileman_Data::absorb($outside, 'string')->id ?? null;
             $reason = null;
             $res = fileman_Versions::saveData($fh, $dataId, null, $users, $file->dataId ?? null, $reason);
             self::check(!$res && $reason === 'editing', 'draft cannot overwrite an open editor');
             fileman_Versions::saveData($fh, $dataId, 'external');
-            self::check(eurooffice_Sessions::saveContent($session, 'local', $users), 'recovered');
+            $local = self::docx();
+            self::check(eurooffice_Sessions::saveContent($session, $local, $users), 'recovered');
             $copy = $session->conflictFh ?? null;
-            self::check($copy && $copy !== $fh && fileman_Files::extractStr($copy) === 'local', 'separate recovery file');
+            self::check($copy && $copy !== $fh && fileman_Files::extractStr($copy) === $local, 'separate recovery file');
             eurooffice_Sessions::processCallback($session, array('status' => 1));
             self::check(!fileman_Files::isBeingEdited($fh) && fileman_Files::isBeingEdited($copy), 'only the copy is still being edited');
-            self::check(eurooffice_Sessions::saveContent($session, 'local final', $users), 'second save');
-            self::check(($session->conflictFh ?? null) === $copy && fileman_Files::extractStr($copy) === 'local final', 'same recovery file');
+            $final = self::docx();
+            self::check(eurooffice_Sessions::saveContent($session, $final, $users), 'second save');
+            self::check(($session->conflictFh ?? null) === $copy && fileman_Files::extractStr($copy) === $final, 'same recovery file');
             self::check(fileman_Files::extractStr($fh) === $outside, 'external change kept');
         } finally {
             Mode::pop('preventNotifications');
@@ -221,13 +225,40 @@ class eurooffice_tests_Sessions extends unit_Class
     }
 
 
+    /** Преоценка на връзката при закъснял сигнал и при смяна на съдържанието. */
+    public static function test_source($mvc)
+    {
+        $bytes = self::docx();
+        $fh = fileman::absorbStr($bytes, self::$bucket, 'eurooffice-source.docx');
+        $file = fileman_Files::fetchByFh($fh);
+        $member = eurooffice_Access::current(true);
+        $ticket = eurooffice_Access::sourceTicket($file, $member);
+        $download = eurooffice_Access::openSource($ticket);
+        self::check($download && stream_get_contents($download['stream']) === $bytes, 'source bytes');
+        if ($download) {
+            fclose($download['stream']);
+        }
+        $expired = array('until' => time() - 1) + $member;
+        self::check(!eurooffice_Access::openSource(eurooffice_Access::sourceTicket($file, $expired)), 'expired login');
+        self::check(!eurooffice_Access::openSource(str_repeat('0', 48)), 'unknown source');
+
+        fileman_Versions::saveData($fh, fileman_Data::absorb(self::docx(), 'string')->id, 'source-test');
+        self::check(!eurooffice_Access::openSource($ticket), 'changed source');
+        $file = fileman_Files::fetchByFh($fh);
+        $ticket = eurooffice_Access::sourceTicket($file, $member);
+        $file->dangerRate = 0.000001;
+        fileman_Files::save($file, 'dangerRate');
+        self::check(!eurooffice_Access::openSource($ticket), 'positive risk after issuing the ticket');
+    }
+
+
     /**
      * Подписани настройки; старата версия е само за четене, без обратно извикване
      */
     public static function test_editorConfig($mvc)
     {
-        $fh = fileman::absorbStr('eurooffice ' . str::getRand(), self::$bucket, 'eurooffice-test.docx');
-        fileman_Versions::saveData($fh, fileman_Data::absorb('eurooffice ' . str::getRand(), 'string')->id, 'config-test');
+        $fh = fileman::absorbStr(self::docx(), self::$bucket, 'eurooffice-test.docx');
+        fileman_Versions::saveData($fh, fileman_Data::absorb(self::docx(), 'string')->id, 'config-test');
 
         $edit = eurooffice_Sessions::getEditorConfig(fileman_Files::fetchByFh($fh), true);
         $token = $edit['token'];
@@ -236,6 +267,8 @@ class eurooffice_tests_Sessions extends unit_Class
         self::check(($edit['exp'] ?? 0) > time() && $edit['exp'] <= time() + eurooffice_Access::TIMEOUT, 'short-lived configuration');
         self::check($edit['editorConfig']['mode'] == 'edit' && !empty($edit['editorConfig']['callbackUrl']), 'edit config');
         self::check($edit['documentType'] == 'word', 'document type');
+        $custom = $edit['editorConfig']['customization'] ?? array();
+        self::check(($custom['macros'] ?? true) === false && ($custom['macrosMode'] ?? '') === 'disable', 'signed macro settings');
 
         $view = eurooffice_Sessions::getEditorConfig(fileman_Files::fetchByFh($fh . '-1'), false);
         self::check($view['editorConfig']['mode'] == 'view' && !isset($view['editorConfig']['callbackUrl']), 'old version is read only');
@@ -326,6 +359,29 @@ class eurooffice_tests_Sessions extends unit_Class
         self::check(eurooffice_Sessions::getDocType('ods') == 'cell', 'ods');
         self::check(eurooffice_Sessions::getDocType('pptx') == 'slide', 'pptx');
         self::check(eurooffice_Sessions::getDocType('pdf') === null, 'pdf');
+    }
+
+
+    /** Минимален документ с уникално съдържание за всеки запис. */
+    private static function docx()
+    {
+        $path = tempnam(sys_get_temp_dir(), 'docx');
+        try {
+            $zip = new ZipArchive();
+            expect($zip->open($path, ZipArchive::OVERWRITE) === true);
+            $zip->addFromString('[Content_Types].xml', '<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">'
+                . '<Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/>'
+                . '<Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/></Types>');
+            $zip->addFromString('_rels/.rels', '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">'
+                . '<Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="word/document.xml"/></Relationships>');
+            $zip->addFromString('word/document.xml', '<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main">'
+                . '<w:body><w:p><w:r><w:t>' . str::getRand() . '</w:t></w:r></w:p></w:body></w:document>');
+            $zip->close();
+
+            return file_get_contents($path);
+        } finally {
+            unlink($path);
+        }
     }
 
 
