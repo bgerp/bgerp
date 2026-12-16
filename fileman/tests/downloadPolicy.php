@@ -37,7 +37,7 @@ class core_Mvc extends core_BaseClass {}
 require $framework . '/mejs/Stream.class.php';
 class core_Manager extends core_BaseClass
 {
-    public static $records = array(), $fetchCalls = 0;
+    public static $records = array(), $fetchCalls = 0, $markOnSave = false;
     public $Files, $db;
     public function __construct($plugins = array())
     {
@@ -57,6 +57,7 @@ class core_Manager extends core_BaseClass
     {
         if (empty($rec->id)) $rec->id = count(self::$records) + 1;
         self::$records[$rec->id] = clone $rec;
+        if (self::$markOnSave) fileman_Files::$blockedId = 11;
 
         return $rec->id;
     }
@@ -83,6 +84,13 @@ class DownloadQuery
             return (string) $rec->fileId === $condition[1];
         }));
     }
+    public function orWhere($condition)
+    {
+        expect($condition[0] === "#fileId LIKE '[#1#]'" && preg_match('/^[1-9][0-9]*v%$/D', $condition[1]), 'Version prefix');
+        foreach (core_Manager::$records as $rec) {
+            if (strpos((string) $rec->fileId, substr($condition[1], 0, -1)) === 0) $this->rows[] = clone $rec;
+        }
+    }
     public function show($fields) { expect(in_array($fields, array('id,prefix,fileName', 'fileId,prefix,fileName'), true), 'Read only revocation metadata'); }
     public function fetch() { return $this->rows[$this->position++] ?? false; }
 }
@@ -103,8 +111,13 @@ class core_Os
 }
 class fileman_Files
 {
-    public static $records = array(), $fetchCalls = 0;
-    public static function isDanger($rec, $limit) { return ($rec->dangerRate ?? 0) > $limit; }
+    public static $records = array(), $fetchCalls = 0, $blockedId = 0;
+    public static function fetch($condition, $fields, $cache)
+    {
+        expect(!$cache, 'Read the current risk');
+
+        return self::$blockedId && self::$blockedId == ($condition[1] ?? null) ? (object) array('dangerRate' => 0.000001) : false;
+    }
     public static function fetchByFh($fh, $field = null)
     {
         self::$fetchCalls++;
@@ -113,6 +126,8 @@ class fileman_Files
         return $field ? ($rec->{$field} ?? null) : ($rec ? clone $rec : false);
     }
 }
+class core_Packs { public static function isInstalled($name) { return false; } }
+require $framework . '/fileman/FileSafety.class.php';
 class fileman_Data
 {
     public static $records = array();
@@ -199,7 +214,7 @@ try {
     $original = $fixtureRoot . '/source.txt';
     file_put_contents($original, 'Synthetic report content');
     fileman_Files::$records['synthetic-handler'] = (object) array('id' => 11, 'fileHnd' => 'synthetic-handler',
-        'name' => 'report.txt', 'path' => $original, 'fileLen' => filesize($original));
+        'name' => 'report.txt', 'path' => $original, 'fileLen' => filesize($original), 'dataId' => 101);
     cls::$instance = new fileman_Download();
     verifyDownload(fileman_Download::getDownloadUrl('https://example.invalid/plain', 1, 'url') === 'https://example.invalid/plain',
         'A URL source remains unchanged without a plugin');
@@ -218,6 +233,15 @@ try {
     verifyDownload(fileman_Download::revokePublicFile($pathCopy->fileId) === 1 && is_file($original)
         && !file_exists(EF_DOWNLOAD_DIR . '/' . $pathCopy->prefix . '/source.txt'),
         'Revocation also removes a native path publication without touching its source');
+    $duringCopy = clone fileman_Files::$records['synthetic-handler'];
+    $duringCopy->_version = 1;
+    $duringCopy->fileHnd = 'synthetic-handler-1';
+    fileman_Files::$records[$duringCopy->fileHnd] = $duringCopy;
+    core_Manager::$markOnSave = true;
+    verifyDownload(!fileman_Download::getDownloadUrl($duringCopy->fileHnd) && count(core_Manager::$records) === 1
+        && count(glob(EF_DOWNLOAD_DIR . '/*/report.txt')) === 1, 'A verdict during publication also revokes the new version URL');
+    core_Manager::$markOnSave = false;
+    fileman_Files::$blockedId = 0;
     cls::$instance = new fileman_Download(array(new DownloadPolicy()));
     verifyDownload(fileman_Download::getDownloadUrl('synthetic-handler', 1, 'handler', false) === '/sbf/_dl_/' . $first->prefix . '/report.txt',
         'An observing hook preserves the native relative URL');
@@ -353,11 +377,18 @@ try {
     DownloadPolicy::$deny = true;
     failedDownloadOperation(function () use ($old) { fileman_Download::openDownload($old); }, 'Honor the serving policy');
     DownloadPolicy::$deny = false;
-    foreach (array('state' => 'rejected', 'dangerRate' => 1, 'dataId' => 999) as $field => $value) {
+    foreach (array('state' => 'rejected', 'dangerRate' => 0.000001, 'dataId' => 999) as $field => $value) {
         $blocked = clone $old;
         $blocked->{$field} = $value;
         failedDownloadOperation(function () use ($blocked) { fileman_Download::openDownload($blocked); }, 'Refuse unavailable content: ' . $field);
     }
+
+    fileman_Files::$blockedId = 11;
+    failedDownloadOperation(function () use ($old) { fileman_Download::openDownload($old); }, 'Late verdict on a shared revision');
+    failedDownloadOperation(function () { cls::$instance->act_Serve(); }, 'Late verdict on inline content');
+    failedDownloadOperation(function () { cls::$instance->act_Download(); }, 'Late verdict on direct download');
+    verifyDownload(!fileman_Download::getDownloadUrl('synthetic-handler'), 'A blocked file cannot renew an existing publication');
+    fileman_Files::$blockedId = 0;
 
     $duplicate = (object) array('id' => 2, 'fileId' => 11, 'prefix' => 'B00002', 'fileName' => 'copy.txt');
     core_Manager::$records[2] = $duplicate;
@@ -368,7 +399,11 @@ try {
     core_Manager::$records[3] = $unrelated;
     mkdir(EF_DOWNLOAD_DIR . '/C00003');
     file_put_contents(EF_DOWNLOAD_DIR . '/C00003/public.txt', 'Public fixture');
-    verifyDownload(fileman_Download::revokePublicFile(11) === 2, 'All generated addresses for the canonical file are revoked');
+    core_Manager::$records[8] = (object) array('id' => 8, 'fileId' => '11v2', 'prefix' => 'V00008', 'fileName' => 'old.txt');
+    core_Manager::$records[9] = (object) array('id' => 9, 'fileId' => '111v2', 'prefix' => 'V00009', 'fileName' => 'other.txt');
+    verifyDownload(fileman_Download::revokePublicFile(11, true) === 3 && !isset(core_Manager::$records[8])
+        && isset(core_Manager::$records[9]), 'Revoke the handle and its own versions only');
+    verifyDownload(fileman_Download::revokePublicFile('111v2') === 1, 'A version identity can be revoked separately');
     verifyDownload(is_file($original) && !file_exists($publicPath) && !file_exists(EF_DOWNLOAD_DIR . '/B00002/copy.txt')
         && is_file(EF_DOWNLOAD_DIR . '/B00002/keep.txt') && is_file(EF_DOWNLOAD_DIR . '/C00003/public.txt')
         && isset(core_Manager::$records[3]), 'Revocation preserves source, unrelated files and unrelated addresses');

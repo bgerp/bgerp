@@ -152,6 +152,24 @@ class docoffice_Setup extends core_ProtoSetup
 
             return $html;
         }
+        // При защита проверяваме програмите без старт или спиране на общ Office процес.
+        $guard = fconv_Setup::getNetworkGuard(true);
+        if ($guard) {
+            cls::load('docoffice_Office');
+            $probe = 'java -version';
+            if ($converter === 'docoffice_Unoconv') {
+                $python = self::get('OFFICE_CONVERTER_PYTHON', true);
+                $probe = ($python ? escapeshellarg($python) . ' ' : '')
+                    . escapeshellarg(self::get('OFFICE_CONVERTER_UNOCONV', true)) . ' --version';
+            }
+            foreach (array(escapeshellarg(OFFICE_PACKET_PATH) . ' --version', $probe) as $command) {
+                exec(escapeshellarg($guard) . ' ' . $command . ' 2>&1', $output, $status);
+                if ($status !== 0) {
+
+                    return $html . "<li class='debug-error'>Проверете Office, избрания конвертор и мрежовата защита.</li>";
+                }
+            }
+        }
         if (is_file(core_Composer::getAutoloadPath())) {
             foreach (array('bgerp/jodconverter-cli', 'bgerp/unoserver') as $unused) {
                 if (core_Composer::isInstalled($unused)) {
@@ -160,6 +178,10 @@ class docoffice_Setup extends core_ProtoSetup
             }
         }
 
+        if ($guard) {
+
+            return $html . '<li>Office и избраният конвертор са налични.</li>';
+        }
         // Проверяваме дали офис пакета е инсталиран и работи коректно
         if (docoffice_Office::startOffice()) {
             $html .= '<li>Офис пакета работи коректно.';
@@ -246,6 +268,31 @@ class docoffice_Setup extends core_ProtoSetup
             'Липсва Unoserver 3.7. Инициализирайте пакета docoffice');
 
         return $path;
+    }
+
+
+    /** Задава филтъра за LibreOffice и избраното ограничение за управляващия клиент. */
+    public static function getRestrictedOfficeCommand($script)
+    {
+        $guard = fconv_Setup::getNetworkGuard(true);
+        if (!$guard) {
+
+            return '';
+        }
+        cls::load('docoffice_Office');
+        $worker = getFullPath('docoffice/restricted.py');
+        expect($worker && is_readable($worker) && OFFICE_PACKET_PATH, 'Недостъпна мрежова защита за Office');
+        $script->setParam('WORKER', $worker);
+        $script->setParam('GUARD', $guard);
+        $script->setParam('OFFICE', OFFICE_PACKET_PATH);
+
+        $command = '/usr/bin/python3 -I [#WORKER#]';
+        if ($client = fconv_Setup::getOfficeClientGuard()) {
+            $script->setParam('CLIENT_GUARD', $client);
+            $command .= ' --client-guard [#CLIENT_GUARD#]' . fconv_Setup::getOfficeOptions();
+        }
+
+        return $command . ' [#GUARD#] [#OFFICE#]';
     }
 
 

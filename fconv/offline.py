@@ -11,7 +11,12 @@ class Arg(c.Structure):
     _fields_ = [("arg", c.c_uint), ("op", c.c_int), ("datum_a", c.c_uint64), ("datum_b", c.c_uint64)]
 
 
-def restrict(uno):
+DENY = 0x50000 | errno.EPERM
+NOTIFY = 0x7fc00000
+
+
+def load_filter(rules):
+    """Load one libseccomp filter and keep its optional notification descriptor."""
     lib = c.CDLL("libseccomp.so.2")
     lib.seccomp_init.argtypes = [c.c_uint32]
     lib.seccomp_init.restype = c.c_void_p
@@ -23,25 +28,79 @@ def restrict(uno):
     if not ctx:
         raise RuntimeError("Cannot initialize the converter network filter")
     try:
-        # LibreOffice accepts the local UNO connection. Only the client connects.
-        rules = [b"connect", b"sendmsg", b"sendmmsg", b"sendto", b"io_uring_setup"]
-        if not uno:
-            rules.append(b"socket")
-        for name in rules:
+        for name, arg, action in rules:
             nr = lib.seccomp_syscall_resolve_name(name)
-            # send() on a connected socket can use sendto with a NULL destination.
-            arg = Arg(4, 1, 0, 0) if name == b"sendto" else None  # SCMP_CMP_NE
-            if nr < 0 or lib.seccomp_rule_add_array(ctx, 0x50000 | errno.EPERM, nr, int(arg is not None), arg):
+            count = len(arg) if isinstance(arg, c.Array) else int(arg is not None)
+            if nr < 0 or lib.seccomp_rule_add_array(ctx, action, nr, count, arg):
                 raise RuntimeError("Cannot apply converter rule for " + name.decode())
         if lib.seccomp_load(ctx):
             raise RuntimeError("Cannot load the converter network filter")
+        if any(action == NOTIFY for _, _, action in rules):
+            lib.seccomp_notify_fd.argtypes = [c.c_void_p]
+            return os.dup(lib.seccomp_notify_fd(ctx))
     finally:
         lib.seccomp_release(ctx)
+
+
+def send_rules():
+    # send() on a connected socket can use sendto with a NULL destination.
+    rules = [(b"sendto", Arg(4, 1, 0, 0), DENY)]
+    rules.extend((name, None, DENY) for name in (b"sendmsg", b"sendmmsg", b"io_uring_setup"))
+    return rules
+
+
+def private_rules():
+    """Converters do not inspect other tasks, grant debugging exceptions or export keys."""
+    rules = [(name, None, DENY) for name in (b"ptrace", b"process_vm_readv", b"process_vm_writev", b"pidfd_getfd")]
+    rules.append((b"prctl", Arg(0, 7, 0xffffffff, 0x59616d61), DENY))  # PR_SET_PTRACER
+    # Only getsockopt(IPPROTO_TCP, TCP_AO_GET_KEYS). Both arguments are 32-bit integers.
+    opts = (Arg * 2)(Arg(1, 7, 0xffffffff, 6), Arg(2, 7, 0xffffffff, 41))
+    rules.append((b"getsockopt", opts, DENY))
+    return rules
+
+
+def restrict(uno, private=False, job_socket=False):
+    rules = send_rules() + [(b"connect", None, DENY)]
+    if job_socket:
+        # LibreOffice uses OSL_SOCKET_PATH only if access(..., W_OK) fails on /tmp and /var/tmp.
+        if os.uname().machine == "aarch64":
+            rules.append((b"faccessat", Arg(2, 4, os.W_OK, 0), DENY))
+        else:
+            rules.append((b"access", Arg(1, 4, os.W_OK, 0), DENY))
+    if private:
+        rules.extend(private_rules())
+    if not uno:
+        rules.append((b"socket", None, DENY))
+    load_filter(rules)
 
 
 if __name__ == "__main__":
     office = os.environ.pop("BGERP_UNO_OFFICE", "")
     command = ([office] if office else []) + sys.argv[1:]
     os.closerange(3, os.sysconf("SC_OPEN_MAX"))
-    restrict(bool(office))
+    if "BGERP_JOB_FILES" in os.environ or command[0] == "--job-files":
+        from pathlib import Path
+        sys.dont_write_bytecode = True
+        sys.path.insert(0, str(Path(__file__).resolve().parent))
+        from jobFiles import apply_job, convert
+        if command[0] == "--job-files":
+            sys.exit(convert(__file__, *command[1:]))
+        apply_job()
+    folder = office and os.environ.pop("BGERP_JOB_SOCKET", "")
+    if folder:
+        import shutil
+        import subprocess
+        os.chdir(folder)
+        os.environ["OSL_SOCKET_PATH"] = "."
+        # oosplash requires a shared temporary directory. Start the headless binary directly.
+        path = os.path.realpath(shutil.which(office) or office)
+        binary = os.path.join(os.path.dirname(path), "soffice.bin")
+        if os.path.basename(path) == "soffice" and os.path.isfile(binary):
+            command[0] = binary
+    restrict(bool(office), os.environ.pop("BGERP_PRIVATE_OFFICE", "") == "1", bool(folder))
+    if folder:
+        # A newly initialized profile requests a single restart from the launcher.
+        status = subprocess.call(command)
+        if status != 81:
+            sys.exit(status)
     os.execvp(command[0], command)

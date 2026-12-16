@@ -11,7 +11,7 @@
  * @package   doc
  *
  * @author    Milen Georgiev <milen@download.bg>
- * @copyright 2006 - 2012 Experta OOD
+ * @copyright 2006 - 2026 Experta EOOD
  * @license   GPL 3
  *
  * @since     v 0.1
@@ -104,6 +104,8 @@ class doc_Wrapper extends plg_ProtoWrapper
         
         $this->TAB('doc_UnsortedFolders', 'Проекти->Списък', 'admin,ceo');
         $this->TAB('doc_UnsortedFolderSteps', 'Проекти->Етапи', 'admin,ceo');
+        $this->TAB('doc_ApprovalRequests', 'Одобрения->Заявки', 'powerUser');
+        $this->TAB('doc_ApprovalRules', 'Одобрения->Правила', 'admin,ceo');
 
         // Показва таба за Шаблони, само ако имаме права за листване
         $this->TAB('doc_TplManager', 'Изгледи||Views', 'ceo,admin');

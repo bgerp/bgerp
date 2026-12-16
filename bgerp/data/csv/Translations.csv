@@ -12611,6 +12611,7 @@ en,Прехвърляне на артикулите в съществуваща,
 en,Прехвърляне на вземане,Transfer of receivable
 en,Прехвърляне на задължение,Transfer of payable
 en,Прехвърляне на к-то в операцията,Transferring the quantity to the operation
+en,При Doubleword цената за запис включва изричния кеш (маркери cache_control). Оставете празно за модел без изричен кеш: маркерът спира и неявния кеш и тогава нищо не се кешира,"Setting a cache write price enables explicit caching in Doubleword using cache_control markers. Leave this field blank if the model does not support explicit caching. The markers would also disable implicit caching, leaving nothing cached."
 en,При ГРУПИРАНО показване не може да има подредба по КОД.,"With GROUPED display, there cannot be sorting by CODE."
 en,При ГРУПИРАНО показване не може да има подредба по КОЛИЧЕСТВО.,"With GROUPED display, there cannot be sorting by QUANTITY."
 en,"При аванс с нулева ставка, трябва да е посочено основание за неначисляване на ДДС","For an advance with a zero rate, a reason for not charging VAT must be specified"
@@ -16770,3 +16771,47 @@ en,"Началото на производството е след първат�
 en,"няма произведено количество към датата за първа продукция","has no produced quantity by the first output date"
 en,"Известие за липса на първа продукция по задание","Notification for a job without first output"
 en,Роли/екипи,Roles/teams
+en,Одобряване,Approve
+en,"Заявки за одобрение","Approval requests"
+en,"Правила за одобрение","Approval rules"
+en,"Правило за одобрение","Approval rule"
+en,"Заявка за одобрение","Approval request"
+en,Одобрения,Approvals
+en,Одобряващи,Approvers
+en,Одобрена,Approved
+en,Решение,Decision
+en,"Решение на","Decided on"
+en,"Решение от","Decided by"
+en,"За одобрение от мен","Awaiting my approval"
+en,"Изпратени от мен","Sent by me"
+en,"Документът вече чака одобрение от","The document is already awaiting approval by"
+en,"Документът е изпратен за одобрение на","The document was sent for approval to"
+en,"Документ за одобрение","Document for approval"
+en,"Документът не може да бъде активиран","The document cannot be activated"
+en,Одобрено,Approved
+en,"Отказ на","Rejection of"
+en,"Отказ на одобрението","Reject the approval"
+en,"Одобряване и активиране на документа","Approve and activate the document"
+en,"Наистина ли желаете да одобрите документа","Do you really want to approve the document"
+en,"Чака одобрение от","Awaiting approval by"
+en,"Документи с одобрение","Documents with approval"
+en,"Документът не може да се активира след одобрение","The document cannot be activated after approval"
+en,"Документ ид","Document id"
+en,"Изпращане за одобрение","Sending for approval"
+en,"Отказ на одобрение","Approval rejection"
+en,"Заявката се обработва в момента","The request is being processed at the moment"
+en,"Неуспешно активиране след одобрение","Activation after approval failed"
+en,"Чакащи одобрение","Awaiting approval"
+en,"Правило с избрани папки изключва общите правила за тези папки","A rule with selected folders excludes the general rules for those folders"
+en,"Сума без ДДС","Amount without VAT"
+en,"При одобрение","On approval"
+en,"изпрати за одобрение","sent for approval"
+en,"одобри","approved"
+en,"отказа","rejected"
+en,"Неуспешно активиране след одобрение на","Failed activation after approval of"
+en,"Одобрението е отказано от","Approval rejected by"
+en,"Заявка - Чака одобрение","Pending - Awaiting approval"
+en,"Отказано одобрение","Approval rejected"
+en,"Спешна","Urgent"
+en,"Вече има правило със същия праг - добавете одобряващите в него","A rule with the same threshold already exists - add the approvers to it"
+en,"Няма активни одобряващи в правилото за одобрение - обърнете се към администратора","There are no active approvers in the approval rule - contact the administrator"

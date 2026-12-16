@@ -502,6 +502,55 @@ abstract class deals_DealMaster extends deals_DealBase
     
     
     /**
+     * Какво се сравнява с прага на правилата за одобрение
+     *
+     * @see doc_ApprovalIntf
+     */
+    public function getApprovalMeasure_()
+    {
+        return (object) array('caption' => 'Сума без ДДС', 'unit' => acc_Periods::getBaseCurrencyCode());
+    }
+
+
+    /**
+     * Сумата на сделката без ДДС в основната валута към днес
+     *
+     * @see doc_ApprovalIntf
+     */
+    public function getApprovalValue_($rec)
+    {
+        $rec = $this->fetchRec($rec);
+        $amount = ($rec->amountDeal ?? 0) - ($rec->amountVat ?? 0);
+        $valior = !empty($rec->valior) ? $rec->valior : dt::today();
+
+        return round(deals_Helper::getSmartBaseCurrency($amount, $valior), 2);
+    }
+
+
+    /**
+     * Избраните при активиране бързи действия, които ще се изпълнят при одобрението
+     *
+     * @see doc_ApprovalIntf
+     */
+    public function getApprovalNote_($rec)
+    {
+        $rec = $this->fetchRec($rec);
+        $actions = type_Set::toArray($rec->contoActions ?? null);
+        $opt = ($this instanceof sales_Sales) ? self::$contoMap['sales'] : self::$contoMap['purchase'];
+
+        $res = array();
+        if (isset($actions['ship'])) {
+            $res[] = !empty($rec->shipmentStoreId) ? tr($opt['ship']) . '"' . store_Stores::getTitleById($rec->shipmentStoreId) . '"' : tr($opt['service']);
+        }
+        if (isset($actions['pay']) && !empty($rec->caseId)) {
+            $res[] = tr($opt['pay']) . '"' . cash_Cases::getTitleById($rec->caseId) . '"';
+        }
+
+        return countR($res) ? implode(', ', $res) : null;
+    }
+
+
+    /**
      * Връща разбираемо за човека заглавие, отговарящо на записа
      */
     public static function getRecTitle($rec, $escaped = true)
@@ -667,6 +716,7 @@ abstract class deals_DealMaster extends deals_DealBase
         $options = arr::make('all=Всички,
                            active=Активни,
                           pending=Заявки,
+                  pendingApproval=Чакащи одобрение,
                             draft=Чернови,
                            closed=Приключени,
                          clAndAct=Активни+Приключени,
@@ -719,6 +769,18 @@ abstract class deals_DealMaster extends deals_DealBase
                 break;
             case 'pending':
                 $query->where("#state = 'pending'");
+                break;
+            case 'pendingApproval':
+                $rQuery = doc_ApprovalRequests::getQuery();
+                $rQuery->where(array("#state = 'waiting' AND #docClassId = [#1#]", $this->getClassId()));
+                $rQuery->show('containerId');
+                $containerIds = arr::extractValuesFromArray($rQuery->fetchAll(), 'containerId');
+                $query->where("#state = 'pending'");
+                if (countR($containerIds)) {
+                    $query->in('containerId', $containerIds);
+                } else {
+                    $query->where('1 = 0');
+                }
                 break;
             case 'draftAndPendingAndActive':
                 $query->where("#state IN ('draft', 'pending', 'active')");
@@ -1598,6 +1660,11 @@ abstract class deals_DealMaster extends deals_DealBase
             $headerInfo = deals_Helper::getDocumentHeaderInfo($rec->containerId, $rec->contragentClassId, $rec->contragentId);
             $row = (object) ((array) $row + (array) $headerInfo);
             
+            // Докато е заявка бързите действия още не са изпълнени
+            if ($rec->state == 'pending') {
+                unset($actions['ship'], $actions['pay']);
+            }
+
             if (isset($actions['ship'])) {
                 $row->isDelivered = ($row->isDelivered ?? '') . mb_strtoupper(tr('доставено'));
                 if ($rec->state == 'rejected') {
@@ -2022,7 +2089,9 @@ abstract class deals_DealMaster extends deals_DealBase
             $contoRes = $this->conto($id);
             if ($contoRes !== false) {
                 $this->invoke('AfterContoQuickSale', array($rec));
-            } else {
+            } elseif (!doc_ApprovalRequests::getWaiting($rec->containerId)) {
+
+                // Избраните действия се пазят за контирането след одобрение
                 $this->invoke('beforeContoRedirectError', array($rec));
             }
             

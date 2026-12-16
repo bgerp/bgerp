@@ -443,6 +443,58 @@
 С отделен безвреден тестов адрес извън списъка потвърдете отказ през подписана заявка
 към `/converter`. Директна проверка с `curl` от контейнера не използва този филтър.
 
+## Ограничения на ресурсите на Euro-Office Docs по избор
+
+Лимитите се задават на конкретния Docker контейнер. Инсталирането и обновяването
+на пакета в bgERP не ги променят. Те обхващат редактора и конверсиите в този
+контейнер. Отделните процеси на PHP, Аида и локалните конвертори на `fconv`
+използват ресурсите на собствената си среда.
+
+Пример за работещ контейнер под Linux с до 2 CPU, 4 GiB RAM и 1 GiB допълнителен
+swap. Преди промяната проверете текущата консумация, запишете старите лимити
+и изчакайте да приключат редакциите и конверсиите.
+
+```sh
+docker stats --no-stream euro-office
+docker inspect -f 'CPU={{.HostConfig.NanoCpus}} RAM={{.HostConfig.Memory}} RAM+swap={{.HostConfig.MemorySwap}}' euro-office
+docker update --cpus=2 --memory=4g --memory-swap=5g euro-office
+```
+
+При версия 9.3.8 конверторът определя броя работни процеси при стартиране.
+`FileConverter.converter.maxprocesscount` е коефициент спрямо достъпните CPU.
+При `availableParallelism=2` и коефициент 1 има две едновременни конверсии.
+Самата CPU квота не гарантира този брой във всяка среда. При празна опашка
+презаредете само конвертора и проверете реалния брой процеси.
+
+```sh
+docker exec -u rabbitmq euro-office rabbitmqctl -q list_queues name messages_ready messages_unacknowledged
+# Продължете само ако и двете стойности за всяка опашка са нула.
+docker exec euro-office supervisorctl restart converter
+docker exec euro-office supervisorctl status converter docservice
+docker exec euro-office sh -c 'grep -E "availableParallelism|worker [0-9]+ started" /var/log/euro-office/documentserver/converter/out.log | tail -10'
+```
+
+За нов контейнер добавете следните опции преди образа в командата `docker run`
+от настройките на пакета. Запазете JWT и списъка с разрешени адреси.
+
+```sh
+--cpus=2 --memory=4g --memory-swap=5g --tmpfs /tmp:rw,nosuid,nodev,size=1g,mode=1777
+```
+
+Този [tmpfs](https://docs.docker.com/engine/storage/tmpfs/) ограничава само
+`/tmp`. Заетото място влиза в лимита за паметта и съдържанието се губи при
+спиране. Кешът на документите и логовете извън `/tmp` остават на диска.
+Монтирането изисква нов контейнер. Преди пресъздаване запазете настройките
+и нужните данни от записваемия слой. Повторете избраните
+[лимити на Docker](https://docs.docker.com/engine/containers/resource_constraints/)
+при всяко пресъздаване.
+
+След промяна проверете `/healthcheck`, връзката от bgERP, запис на версия
+в редактора и няколко едновременни конверсии на DOCX и XLSX в PDF. Проверете
+съдържанието на всички резултати и дали е нараснал броят на прекратените
+процеси поради недостиг на памет (`oom_kill` в `/sys/fs/cgroup/memory.events`
+при cgroup v2).
+
 ## Бележки от локалната проба
 
 - Образ `ghcr.io/euro-office/documentserver:latest` (около 5 GB), версия 9.3.8.
