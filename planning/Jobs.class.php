@@ -2664,7 +2664,8 @@ class planning_Jobs extends core_Master
         $query = self::getQuery();
         $query->in('state', array('active', 'wakeup'));
         $query->where("#type != 'disassembly' AND #quantityProduced = 0 AND #firstOutputNotifiedOn IS NULL");
-        $query->where(array("#firstOutputDate < '[#1#]'", $threshold));
+        // В последния ден от толеранса, за да остане време производството да се ускори
+        $query->where(array("#firstOutputDate <= '[#1#]'", $threshold));
         $query->show('id,firstOutputDate,firstOutputNotifiedOn');
 
         while ($rec = $query->fetch()) {
