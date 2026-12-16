@@ -134,6 +134,11 @@ class fileman_FileSafety
 
             return 'malware_risk';
         }
+        // Настройката е само за прегледа и индексирането. Инструментите и редакторът проверяват винаги.
+        if ($preview && fileman_Setup::get('CHECK_OFFICE_PREVIEW') === 'no') {
+
+            return null;
+        }
         $ext = fileman_Files::getExt(rtrim((string) ($file->name ?? ''), " .\t\r\n"));
         if (in_array($ext, array('doc', 'dot', 'xls', 'xlt', 'ppt', 'pot', 'pps', 'xlsb', 'rtf'), true)) {
 
@@ -149,7 +154,7 @@ class fileman_FileSafety
         }
 
         // Само резултатът от анализа на неизменяемите байтове може да се използва повторно.
-        $ok = core_Cache::remember(__METHOD__, array(2, $dataId, $ext), function () use ($dataId, $ext) {
+        $ok = core_Cache::remember(__METHOD__, array(3, $dataId, $ext), function () use ($dataId, $ext) {
             return fileman_OfficeSafety::check(fileman_Data::fetchField($dataId, 'path'), $ext);
         }, array(), 60);
 

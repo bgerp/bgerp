@@ -123,8 +123,13 @@ class fileman_OfficeSafety
             $roots = array('word/document.xml' => 'document', 'xl/workbook.xml' => 'workbook', 'ppt/presentation.xml' => 'presentation',
                 'content.xml' => 'document-content', 'META-INF/manifest.xml' => 'manifest', '[Content_Types].xml' => 'types', '_rels/.rels' => 'relationships');
             foreach ($xmlParts as $i => $size) {
+                $name = $zip->getNameIndex($i);
                 $xml = $zip->getFromIndex($i, $size + 1);
-                if (!$xml || strlen($xml) !== $size || !self::checkXml($xml, $roots[$zip->getNameIndex($i)] ?? null)) {
+                // OpenDocument може да пази празна конфигурация на клавишните комбинации.
+                if ($main === 'content.xml' && $name === 'Configurations2/accelerator/current.xml' && $size === 0 && $xml === '') {
+                    continue;
+                }
+                if (!$xml || strlen($xml) !== $size || !self::checkXml($xml, $roots[$name] ?? null)) {
 
                     return false;
                 }
