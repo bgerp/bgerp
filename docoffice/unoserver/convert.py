@@ -14,11 +14,13 @@ def interrupt(signum, frame):
     raise SystemExit(128 + signum)
 
 
-def convert(library, office, source, destination, guard=None):
+def convert(library, office, source, destination, guard=None, client_guard=None):
     """Use upstream server/client, bounded execution and an owned process group."""
     output = Path(destination)
     existed = output.exists()
     environment = dict(os.environ, PYTHONPATH=library, PYTHONDONTWRITEBYTECODE="1")
+    if client_guard is not None and (not guard or not os.access(client_guard, os.X_OK)):
+        raise RuntimeError("Missing Office network guard")
     if guard:
         environment["BGERP_UNO_OFFICE"] = office
         office = guard
@@ -47,6 +49,9 @@ def convert(library, office, source, destination, guard=None):
                        "--infilter=Text - txt - csv (StarCalc):44,34,76,1",
                        "--convert-to", output.suffix[1:], "--outdir", work,
                        str(Path(source).resolve())]
+        elif client_guard:
+            # The RPC server talks only to UNO and starts both local listeners.
+            command = [client_guard, uno_port, rpc_port + "," + uno_port] + command
         server = subprocess.Popen(command, env=environment, start_new_session=True)
         try:
             if utf8_csv:
@@ -59,8 +64,9 @@ def convert(library, office, source, destination, guard=None):
                 if Path(source).suffix.lower() in (".html", ".htm") and output.suffix.lower() == ".docx":
                     # WebDocument has no DOCX export filter; load HTML as a Writer document.
                     input_filter = ["--input-filter", "HTML (StarWriter)"]
+                client = [client_guard, rpc_port, ""] if client_guard else []
                 subprocess.run(
-                    [sys.executable, "-c", "from unoserver.client import converter_main; converter_main()",
+                    client + [sys.executable, "-c", "from unoserver.client import converter_main; converter_main()",
                      "--port", rpc_port, "--host-location", "local", "--quiet"] + input_filter + [
                      str(Path(source).resolve()), str(output.resolve())],
                     env=environment, check=True, timeout=180,

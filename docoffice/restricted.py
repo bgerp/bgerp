@@ -44,13 +44,15 @@ def stop(process):
     process.wait()
 
 
-def run(guard, office, backend, *args, timeout=180):
-    """Keep the UNO client outside the filter and start only a guarded Office."""
+def run(guard, office, backend, *args, timeout=180, client_guard=None):
+    """Always guard Office and optionally restrict the client to its own UNO port."""
     *client, source, destination = args
     output = Path(destination)
     existed = output.exists()
     if not office or not os.path.isfile(guard) or not os.access(guard, os.X_OK):
         raise RuntimeError("Missing Office executable or network guard")
+    if client_guard is not None and not os.access(client_guard, os.X_OK):
+        raise RuntimeError("Missing Office client network guard")
     with tempfile.TemporaryDirectory(prefix="office-", dir=output.parent) as work:
         env = dict(os.environ, BGERP_UNO_OFFICE=office, HOME=work)
         with socket.socket() as sock:
@@ -69,12 +71,17 @@ def run(guard, office, backend, *args, timeout=180):
                 client.extend(["--office-home", work, "--host-name", "127.0.0.1"])
             client.insert(1, "-Djava.io.tmpdir=" + work)
             command = client + ["--port", port, source, destination]
+            if client_guard:
+                # Java starts the Office listener in its own process tree.
+                command = [client_guard, port, port] + command
         elif backend == "unoconv":
             command = [guard, "--headless", "--norestore", "--nologo", "--nofirststartwizard",
                        "-env:UserInstallation=" + Path(work, "profile").as_uri(),
                        "--accept=socket,host=127.0.0.1,port=" + port + ";urp;StarOffice.ComponentContext"]
             client.extend(csv_options(source))
             client.extend(["--no-launch", "--server", "127.0.0.1", "--port", port, "-o", destination, source])
+            if client_guard:
+                client = [client_guard, port, ""] + client
         else:
             raise ValueError("Unknown Office converter")
 
@@ -116,4 +123,7 @@ def run(guard, office, backend, *args, timeout=180):
 
 if __name__ == "__main__":
     signal.signal(signal.SIGTERM, interrupt)
-    run(*sys.argv[1:])
+    if sys.argv[1] == "--client-guard":
+        run(*sys.argv[3:], client_guard=sys.argv[2])
+    else:
+        run(*sys.argv[1:])

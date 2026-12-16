@@ -153,7 +153,7 @@ class docoffice_Setup extends core_ProtoSetup
             return $html;
         }
         // При защита проверяваме програмите без старт или спиране на общ Office процес.
-        $guard = fconv_Setup::getNetworkGuard();
+        $guard = fconv_Setup::getNetworkGuard(true);
         if ($guard) {
             cls::load('docoffice_Office');
             $probe = 'java -version';
@@ -271,10 +271,10 @@ class docoffice_Setup extends core_ProtoSetup
     }
 
 
-    /** При JODConverter и Unoconv ограничаваме само процеса, който отваря файла. */
+    /** Задава филтъра за LibreOffice и избраното ограничение за управляващия клиент. */
     public static function getRestrictedOfficeCommand($script)
     {
-        $guard = fconv_Setup::getNetworkGuard();
+        $guard = fconv_Setup::getNetworkGuard(true);
         if (!$guard) {
 
             return '';
@@ -286,7 +286,13 @@ class docoffice_Setup extends core_ProtoSetup
         $script->setParam('GUARD', $guard);
         $script->setParam('OFFICE', OFFICE_PACKET_PATH);
 
-        return '/usr/bin/python3 -I [#WORKER#] [#GUARD#] [#OFFICE#]';
+        $command = '/usr/bin/python3 -I [#WORKER#]';
+        if ($client = fconv_Setup::getOfficeClientGuard()) {
+            $script->setParam('CLIENT_GUARD', $client);
+            $command .= ' --client-guard [#CLIENT_GUARD#]';
+        }
+
+        return $command . ' [#GUARD#] [#OFFICE#]';
     }
 
 

@@ -23,6 +23,10 @@ defIfNot('FCONV_USE_TIME_LIMIT', 'no');
 defIfNot('FCONV_RESTRICT_NETWORK', 'no');
 
 
+/** Java и Python ползват само локалните Office портове на задачата. */
+defIfNot('FCONV_RESTRICT_OFFICE_CLIENTS', 'no');
+
+
 /**
  * "Подправка" за кодиране на fconv
  */
@@ -83,14 +87,15 @@ class fconv_Setup extends core_ProtoSetup
         'FCONV_TIME_LIMIT' => array('varchar', 'caption=Убиване на увиснали скриптове->Скрипт'),
         'FCONV_USE_TIME_LIMIT' => array('enum(no=Не, yes=Да)', 'caption=Дали да се използва скрипт за убиване на увиснали програми->Избор'),
         'FCONV_RESTRICT_NETWORK' => array('enum(no=Не,yes=Да)', 'caption=Забрана на изходящите връзки под Linux->LibreOffice (Unoserver/JODConverter/Unoconv) и конвертори за PDF и изображения'),
+        'FCONV_RESTRICT_OFFICE_CLIENTS' => array('enum(no=Не,yes=Да)', 'caption=Забрана на изходящите връзки под Linux->Ограничаване на Java и Python до локалните Office портове на задачата'),
         'FCONV_SALT' => array('varchar', 'caption=Ключ за отдалечено конвертиране->Ключ'),
     );
     
     
     /** При включена защита не допускаме тихо преминаване към обикновена команда. */
-    public static function getNetworkGuard()
+    public static function getNetworkGuard($office = false)
     {
-        if (self::get('RESTRICT_NETWORK') !== 'yes') {
+        if (self::get('RESTRICT_NETWORK') !== 'yes' && !($office && self::get('RESTRICT_OFFICE_CLIENTS') === 'yes')) {
 
             return;
         }
@@ -101,23 +106,51 @@ class fconv_Setup extends core_ProtoSetup
     }
 
 
+    /** Клиентската защита изисква по-ново ядро и се включва отделно. */
+    public static function getOfficeClientGuard()
+    {
+        if (self::get('RESTRICT_OFFICE_CLIENTS') !== 'yes') {
+
+            return;
+        }
+        $guard = getFullPath('fconv/officeClient.py');
+        expect($guard && is_executable($guard), 'Недостъпна мрежова защита за Office клиентите');
+
+        return $guard;
+    }
+
+
     /** Проверява и зареждането на филтъра от системния потребител. */
     public function checkConfig()
     {
-        if (self::get('RESTRICT_NETWORK') !== 'yes') {
+        $clients = self::get('RESTRICT_OFFICE_CLIENTS') === 'yes';
+        if (self::get('RESTRICT_NETWORK') !== 'yes' && !$clients) {
 
             return;
         }
         $guard = getFullPath('fconv/offline.py');
+        $status = -1;
         if (PHP_OS_FAMILY === 'Linux' && $guard && is_executable($guard) && function_exists('exec')) {
             exec(escapeshellarg($guard) . ' /bin/true 2>&1', $output, $status);
+        }
+        if ($status !== 0) {
+
+            return 'Ограничаването на мрежата изисква Linux, /usr/bin/python3, libseccomp.so.2 и право за изпълнение на fconv/offline.py.';
+        }
+        if (!$clients) {
+
+            return;
+        }
+        $client = getFullPath('fconv/officeClient.py');
+        if ($client && is_executable($client)) {
+            exec(escapeshellarg($client) . ' --check 2>&1', $output, $status);
             if ($status === 0) {
 
                 return;
             }
         }
 
-        return 'Ограничаването на мрежата изисква Linux, /usr/bin/python3, libseccomp.so.2 и право за изпълнение на fconv/offline.py.';
+        return 'Защитата на Office клиентите изисква Linux с Landlock ABI 4 и seccomp уведомления. Проверете fconv/officeClient.py --check като уеб потребителя.';
     }
 
 

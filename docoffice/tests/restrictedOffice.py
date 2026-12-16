@@ -20,6 +20,9 @@ class RestrictedOffice(unittest.TestCase):
             for backend in ("jod", "unoconv"):
                 with self.assertRaises(RuntimeError):
                     worker.run(Path(work, "missing"), "soffice", backend, "client", "input", Path(work, "out"))
+                with self.assertRaises(RuntimeError):
+                    worker.run("/bin/true", "soffice", backend, "client", "input", Path(work, "out"),
+                               client_guard=Path(work, "missing"))
             start.assert_not_called()
 
     def test_no_fallback(self):

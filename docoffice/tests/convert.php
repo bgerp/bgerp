@@ -33,6 +33,7 @@ class core_ProtoSetup
     {
         global $argv, $converter;
         if ($name === 'RESTRICT_NETWORK') return getenv('BGERP_TEST_OFFLINE') === '1' ? 'yes' : 'no';
+        if ($name === 'RESTRICT_OFFICE_CLIENTS') return getenv('BGERP_TEST_CLIENTS') === '1' ? 'yes' : 'no';
         if ($name === 'OFFICE_CONVERTER_PYTHON') return getenv('BGERP_TEST_PYTHON') ?: '';
         if ($name === 'OFFICE_CONVERTER_UNOCONV') return getenv('BGERP_TEST_UNOCONV') ?: 'unoconv';
         if ($name === 'OFFICE_CONVERTER_CLASS') return $converter;
@@ -135,7 +136,15 @@ class fconv_Script
     /** Екранира аргумент на командата. */
     public function setParam($name, $value, $escape = true) { $this->values[$name] = $escape ? escapeshellarg((string) $value) : $value; }
     /** Запомня точната команда на адаптера. */
-    public function lineExec($line, $options) { $this->line = $line; $this->options = $options; }
+    public function lineExec($line, $options)
+    {
+        if (!empty($options['unoServer']) && ($guard = fconv_Setup::getNetworkGuard(true))) {
+            $line .= ' ' . escapeshellarg($guard);
+            if ($client = fconv_Setup::getOfficeClientGuard()) $line .= ' ' . escapeshellarg($client);
+        }
+        $this->line = $line;
+        $this->options = $options;
+    }
     /** Запомня callback-а на адаптера. */
     public function callBack($callback) { $this->callback = $callback; }
     /** Проверява заявената външна програма. */
@@ -147,6 +156,7 @@ class fconv_Script
         if (self::$fail) return false;
         $cmd = $this->line;
         foreach ($this->values as $name => $value) $cmd = str_replace('[#' . $name . '#]', $value, $cmd);
+        if (getenv('BGERP_TEST_CLIENTS') === '1') expect(strpos($cmd, 'officeClient.py') !== false, 'Missing client filter');
         $proof = $this->tempDir . 'guard.ok';
         putenv('BGERP_TEST_GUARD_PROOF=' . $proof);
         $cmd = 'LANG=' . escapeshellarg($this->options['LANG']) . ' ' . $cmd . ' > ' . escapeshellarg($this->outFilePath . '.log') . ' 2> ' . escapeshellarg($this->options['errFilePath']);
@@ -160,14 +170,14 @@ class fconv_Script
 expect(isset($argv[1], $argv[2]) && is_dir($argv[2]), 'Usage: php docoffice/tests/convert.php VERSION|unoserver|unoconv OUTPUT_DIR [BASELINE_ADAPTER]');
 $converter = $argv[1] === 'unoserver' ? 'docoffice_Unoserver' : 'docoffice_Jodconverter';
 if ($argv[1] === 'unoconv') {
-    expect(getenv('BGERP_TEST_OFFLINE') === '1', 'Use BGERP_TEST_OFFLINE=1 to avoid shared Unoconv listeners');
+    expect(getenv('BGERP_TEST_OFFLINE') === '1' || getenv('BGERP_TEST_CLIENTS') === '1', 'Use BGERP_TEST_OFFLINE=1 to avoid shared Unoconv listeners');
     $converter = 'docoffice_Unoconv';
 }
 define('EF_ROOT_PATH', dirname(__DIR__, 3));
 define('EF_TEMP_PATH', $argv[2]);
 define('EF_SALT', 'docoffice-test');
 define('EF_VENDOR_PATH', getenv('BGERP_TEST_VENDOR_PATH') ?: $argv[2] . '/dependencies');
-if (getenv('BGERP_TEST_OFFLINE') === '1' && $converter !== 'docoffice_Unoserver') {
+if (getenv('BGERP_TEST_OFFLINE') === '1' || getenv('BGERP_TEST_CLIENTS') === '1') {
     // Проверяваме TCP и UDP в действителния дъщерен процес преди всеки старт на Office.
     define('TEST_GUARDED_OFFICE', tempnam($argv[2], 'test-office-'));
     $probe = escapeshellarg(getFullPath('fconv/tests/network.py'));
@@ -222,7 +232,7 @@ foreach (array('София', 'България', 'Общо', '12.5', '25', '37.5
 expect($code === 0 && !core_Locks::$held, 'XLS export failed or left locks');
 $results['export.csv'] = array('xls' => $xls, 'pdf' => $pdf, 'text' => $text);
 echo "CSV -> XLS -> PDF: OK\n";
-if ($argv[1] !== '3.0b4' || getenv('BGERP_TEST_OFFLINE') === '1') {
+if ($argv[1] !== '3.0b4' || defined('TEST_GUARDED_OFFICE')) {
     expect(docoffice_Office::$prepared === 0 && docoffice_Office::$count === 0, 'Conversion changed the shared Office lifecycle');
 }
 if ($argv[1] === 'unoserver') {
