@@ -21,7 +21,7 @@ defIfNot('LINK_NARROW_MIN_FILELEN_SHOW', 102400);
 
 
 /** Допълнителна проверка при преглед и индексиране на офис файлове. */
-defIfNot('FILEMAN_CHECK_OFFICE_PREVIEW', 'yes');
+defIfNot('FILEMAN_CHECK_OFFICE_PREVIEW', 'no');
 
 
 /**

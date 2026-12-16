@@ -22,7 +22,7 @@ require dirname(__DIR__) . '/exception/UnsafeFile.class.php';
 
 class fileman_Setup
 {
-    public static $check = 'yes';
+    public static $check = 'no';
     public static function get($name)
     {
         if ($name !== 'CHECK_OFFICE_PREVIEW') throw new RuntimeException('Unexpected fileman setting');
