@@ -739,10 +739,9 @@ class core_Cron extends core_Manager
         $description = mb_strtolower(mb_substr($rec->description, 0, 1)) . mb_substr($rec->description, 1);
         
         $mustSave = false;
+        $saveFields = null;
         $msg = '';
 
-        // Ако има стар запис и е редактиран от потребител
-        // - обновяваме записа с изключение на състоянието, отместването, периода и времелимит-а
         if ($exRec) {
             // Имаме стар запис
             $rec->id = $exRec->id;
@@ -750,9 +749,11 @@ class core_Cron extends core_Manager
                                   $rec->description != $exRec->description ||
                                   $rec->controller != $exRec->controller ||
                                   $rec->action != $exRec->action);
-            if ($exRec->modifiedBy == -1 || !$exRec->modifiedBy) {
+            $modifiedBy = $exRec->modifiedBy ?? null;
+            if (!$modifiedBy || $modifiedBy == -1) {
                 // Ако не е редактиран и има промени го обновяваме
-                if ($systemDataChanged || floor($rec->period) != $exRec->period || ((floor($rec->offset) != $exRec->offset) && (!$rec->isRandOffset)) ||
+                if ($systemDataChanged || floor($rec->period) != ($exRec->period ?? null) ||
+                      (empty($rec->isRandOffset) && floor($rec->offset) != ($exRec->offset ?? null)) ||
                       floor($rec->delay ?? 0) != floor($exRec->delay ?? 0) ||
                       ($rec->timeLimit ?? null) != ($exRec->timeLimit ?? null)
                     ) {
@@ -764,10 +765,8 @@ class core_Cron extends core_Manager
                 }
             } elseif ($systemDataChanged) {
                 $mustSave = true;
-                unset($rec->period);
-                unset($rec->offset);
-                unset($rec->delay);
-                unset($rec->timeLimit);
+                // Запазваме и modifiedBy, за да разпознаваме ръчната настройка при следваща инициализация.
+                $saveFields = 'systemId,description,controller,action';
                 $msg = "<li class=\"debug-notice\">Запазени потребителски настройки на разписание за {$description}</li>";
             }
         } else {
@@ -777,7 +776,7 @@ class core_Cron extends core_Manager
         
         
         if ($mustSave) {
-            if (!self::save($rec)) {
+            if (!self::save($rec, $saveFields)) {
                 $msg = "<li class=\"debug-error\">Грешка при нагласяне на разписание за {$description}</li>";
             }
         }
