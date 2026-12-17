@@ -32,7 +32,7 @@ require_once 'phpqrcode/' . PHP_QRCODE_VERSION . '/qrlib.php';
  * @package   barcode
  *
  * @author    Yusein Yuseinov <yyuseinov@gmail.com>
- * @copyright 2006 - 2014 Experta OOD
+ * @copyright 2006 - 2026 Experta EOOD
  * @license   GPL 3
  *
  * @since     v 0.1
@@ -43,6 +43,10 @@ class barcode_Generator extends core_Manager
      * Сол за генериране на ключ за криптиране
      */
     const KEY_SALT = 'BARCODE IMAGE';
+
+
+    /** Параметри на баркодовете от текущата заявка за печат. */
+    private static $printCodes = array();
     
     
     /**
@@ -423,12 +427,22 @@ class barcode_Generator extends core_Manager
         
         // Криптираме данните
         $id = core_Crypt::encodeVar($cryptArr, self::getCryptKey());
+        if (Mode::is('pdf') || Mode::is('text', 'xhtml')) {
+            self::$printCodes[$id] = $cryptArr;
+        }
         
         // Връщаме линка
         return toUrl(array('barcode_Generator', 'S', 't' => $id), $linkType);
     }
     
     
+    /** Връща само кодове, създадени тук, без декодиране на параметри от HTML. */
+    public static function getPrintCode($id)
+    {
+        return self::$printCodes[$id] ?? null;
+    }
+
+
     /**
      * Връща ключа за криптиране на отложение връзки
      *
