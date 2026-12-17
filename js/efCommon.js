@@ -914,7 +914,15 @@ function ajaxAutoRefreshOptions(id, selectId, input, params) {
 
     params.q = get$(id).value;
 
-    if (params.q == '') return;
+    // При изчистено поле се връщат първоначалните опции, а чакащите отговори се пренебрегват
+    if (params.q == '') {
+        if (typeof (input.initialOptions) != 'undefined') {
+            input.ajaxReqId = (input.ajaxReqId || 0) + 1;
+            setSelectInnerHtml(get$(selectId), input.initialOptions);
+            input.savedValue = '';
+        }
+        return;
+    }
 
     // Не зареждаме нови опции, ако текущо е избрана опция
     if (isOptionExists(selectId, params.q)) return;
@@ -939,6 +947,14 @@ function ajaxAutoRefreshOptions(id, selectId, input, params) {
     }
 
 
+    if (typeof (input.initialOptions) == 'undefined') {
+        input.initialOptions = get$(selectId).innerHTML;
+    }
+
+    // Отговор на по-стара заявка не бива да подменя опциите на по-новата
+    var reqId = input.ajaxReqId = (input.ajaxReqId || 0) + 1;
+    var reqQ = params.q;
+
     var xmlHttpReq = createXHR();
 
     xmlHttpReq.open('GET', urlget, true);
@@ -949,9 +965,12 @@ function ajaxAutoRefreshOptions(id, selectId, input, params) {
 
 
             if (xmlHttpReq.responseText.length > 0) {
+                if (reqId != input.ajaxReqId) return;
                 jsonGetContent(xmlHttpReq.responseText, function (c) {
                     setSelectInnerHtml(get$(selectId), c);
-                    input.savedValue = input.value;
+
+                    // Запомня се търсеното, за да тръгне ново търсене, ако полето е дописано междувременно
+                    input.savedValue = reqQ;
                     input.onchange();
                 });
             }

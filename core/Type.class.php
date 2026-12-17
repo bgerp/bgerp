@@ -9,7 +9,7 @@
  * @package   core
  *
  * @author    Milen Georgiev <milen@download.bg>
- * @copyright 2006 - 2012 Experta OOD
+ * @copyright 2006 - 2026 Experta EOOD
  * @license   GPL 3
  *
  * @since     v 0.1
@@ -377,12 +377,87 @@ class core_Type extends core_BaseClass
         
         setIfNot($attr['type'], 'text');
         if (countR($this->suggestions)) {
-            $tpl = ht::createCombo($name, $value, $attr, $this->suggestions);
+            $suggestions = $this->suggestions;
+            
+            // При много предложения в комбото са само първите, а останалите се търсят по ajax
+            if (!Mode::is('javascript', 'no')) {
+                $suggestions = $this->prepareAjaxSuggestions($suggestions, $attr);
+            }
+            $tpl = ht::createCombo($name, $value, $attr, $suggestions);
         } else {
             $tpl = ht::createTextInput($name, $value, $attr);
         }
         
         return $tpl;
+    }
+    
+    
+    /**
+     * Ако предложенията са над критичния брой, кешира всички за търсене по ajax и връща само първите
+     *
+     * @param array $suggestions
+     * @param array $attr
+     *
+     * @return array
+     */
+    protected function prepareAjaxSuggestions($suggestions, &$attr)
+    {
+        $maxSuggestions = $this->params['maxSuggestions'] ?? core_Packs::getConfig('core')->TYPE_KEY_MAX_SUGGESTIONS;
+        if (countR($suggestions) <= $maxSuggestions) {
+            
+            return $suggestions;
+        }
+        
+        $cacheSugg = array();
+        foreach ($suggestions as $key => $v) {
+            if (is_object($v) && !empty($v->group)) continue;
+            
+            $title = is_object($v) ? (($v instanceof core_ET) ? $v->getContent() : ($v->title ?? '')) : $v;
+            $optAttr = (is_object($v) && is_array($v->attr ?? null)) ? $v->attr : array();
+            $cacheSugg[$key] = array('title' => $title, 'attr' => $optAttr, 'norm' => plg_Search::normalizeText($title));
+        }
+        
+        $handler = md5(serialize($cacheSugg) . '|' . core_Lg::getCurrent() . '|' . core_Users::getCurrent());
+        core_Cache::set('ComboSuggestions', $handler, $cacheSugg, 60);
+        $attr['ajaxAutoRefreshOptions'] = '{Ctr:"core_Type"' .
+            ", Act:\"ajax_GetSuggestions\", hnd:\"{$handler}\", maxSugg:\"{$maxSuggestions}\", ajax_mode:1}";
+        
+        return array_slice($suggestions, 0, $maxSuggestions, true);
+    }
+    
+    
+    /**
+     * Връща <option> елементите на кешираните предложения, съдържащи търсения текст
+     */
+    public function act_ajax_GetSuggestions()
+    {
+        $hnd = Request::get('hnd', 'varchar');
+        $maxSuggestions = Request::get('maxSugg', 'int') ?: core_Packs::getConfig('core')->TYPE_KEY_MAX_SUGGESTIONS;
+        $words = array_filter(explode(' ', trim(plg_Search::normalizeText(Request::get('q', 'varchar')))), 'strlen');
+        
+        $suggestions = $hnd ? core_Cache::get('ComboSuggestions', $hnd) : null;
+        if (!is_array($suggestions)) {
+            core_App::outputJson(array('error' => tr('Предложенията са изтекли. Презаредете формата|*!')));
+        }
+        
+        $html = '<option value="">&nbsp;</option>';
+        $cnt = 0;
+        foreach ($suggestions as $key => $sugg) {
+            if ($key === '') continue;
+            
+            foreach ($words as $w) {
+                if (strpos($sugg['norm'], $w) === false) continue 2;
+            }
+            
+            $optAttr = $sugg['attr'] ?? array();
+            if (!isset($optAttr['value'])) {
+                $optAttr['value'] = $key;
+            }
+            $html .= "\n" . ht::createElement('option', $optAttr, $sugg['title'])->getContent();
+            if (++$cnt >= $maxSuggestions) break;
+        }
+        
+        core_App::outputJson(array('content' => $html));
     }
     
     
