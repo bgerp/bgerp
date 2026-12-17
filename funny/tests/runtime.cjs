@@ -91,6 +91,12 @@ function environment(settings = {}, config = {}) {
     const touch = (x,y) => {document.emit('pointerdown',event({pointerType:'touch',clientX:x,clientY:y}));tick(50);document.emit('pointerup',event({pointerType:'touch',clientX:x,clientY:y}));};
     return {options,window,document,reduced,visitors,center,tick,event,click,touch,timers,raf,audio,sounds,volumes,buffers,blank,block,traces,weatherTriggers,storage, Element, now:()=>now};
 }
+/** Send a new counter value once the page has been idle long enough for an effect. */
+function idleNotification(e, cnt=6, notifyTime=1000) {
+    const wait=e.options.frequency==='frequent'?10000:60000;
+    e.tick(wait,wait);
+    return e.window.render_notificationsCnt({id:'nCntLink',cnt,notifyTime});
+}
 let checks = 0;
 /** Let completed audio promises release each VM fixture before starting the next check. */
 function check(name, fn) { if (process.env.FUNNY_TEST_PATTERN && !new RegExp(process.env.FUNNY_TEST_PATTERN).test(name)) return; setImmediate(()=>{ fn(); checks++; console.log('PASS '+name); }); }
@@ -272,7 +278,7 @@ check('automatic groups emerge from a distant portal with unique characters and 
         const e=environment({trigger},{seed});
         e.document.emit('pointerdown',e.event());
         if(trigger==='random') e.tick([...e.timers.values()][0].at);
-        else e.window.render_notificationsCnt({id:'nCntLink',cnt:6,notifyTime:1000});
+        else idleNotification(e);
         const portal=e.document.body.children.find(n=>n.className==='funny-portal');assert.equal(e.visitors().length,1);
         const node=e.visitors()[0],first=e.center(node);
         if(node.className.includes('funny-spiders')) {assert(first.y<0);assert(e.document.body.children.some(n=>n.className==='funny-spider-line'));}
@@ -331,14 +337,55 @@ check('background and unfocused tabs stop effects and close sound without replay
     e.document.focused=true;e.window.emit('focus');assert.equal(e.visitors().length,0);
     e.document.visibilityState='hidden';e.document.emit('visibilitychange');e.click();assert.equal(e.visitors().length,0);assert.equal(e.sounds.length,count);
 });
+check('counter refreshes respect focused idle time during typing, tab switches and background loading',()=>{
+    for(const trigger of ['notification','both']) for(const [frequency,min] of [['normal',60000],['frequent',10000]]) {
+        const e=environment({trigger,frequency,mode:'selected',characters:['ghost']},{scene:true,realWeather:true,random:()=>0.5});
+        let cnt=5;
+        const update=()=>assert.equal(e.window.render_notificationsCnt({id:'nCntLink',cnt:++cnt,notifyTime:cnt*1000}),cnt);
+        const quiet=()=>{assert.equal(e.visitors().length,0);assert(!e.window.funnyWeather.visible());assert.equal(e.sounds.length,0);};
+        update();quiet();
+        for(const type of ['focusin','keydown','beforeinput','input','keyup','compositionstart','compositionupdate','compositionend','paste','cut','drop','focusout','pointermove','wheel','scroll','touchmove']) {
+            e.tick(min-1,min);e.document.emit(type,e.event());update();quiet();
+        }
+        e.document.focused=false;e.window.emit('blur');e.document.visibilityState='hidden';e.document.emit('visibilitychange');
+        e.tick(3600000,3600000);update();quiet();
+        e.document.visibilityState='visible';e.document.emit('visibilitychange');update();quiet();
+        e.document.focused=true;e.window.emit('focus');update();quiet();
+        e.tick(min-1,min);update();quiet();
+        e.tick(1);e.window.render_notificationsCnt({id:'nCntLink',cnt,notifyTime:cnt*1000});quiet();
+        update();assert.equal(e.visitors().length,1);assert(e.window.funnyWeather.visible());assert.equal(e.sounds.length,0);
+        assert.equal(e.window.originalCalls,cnt-5+1);
+    }
+});
+check('an embedded editor can retain focus on tab activation without starting either idle timer',()=>{
+    for(const mode of ['selected','off']) {
+        const e=environment({mode,trigger:'both',characters:['ghost']},{scene:true,realWeather:true,random:()=>0.5});
+        e.window.emit('blur');e.document.activeElement={tagName:'IFRAME'};
+        e.window.emit('focus');assert(e.document.hasFocus());assert.equal(e.timers.size,0);
+        idleNotification(e);assert.equal(e.visitors().length,0);assert(!e.window.funnyWeather.visible());
+        e.document.activeElement=e.document.body;e.window.emit('focus');
+        e.tick(89999,89999);assert(!e.window.funnyWeather.visible());assert.equal(e.visitors().length,0);
+        e.tick(1);assert(e.window.funnyWeather.visible());assert.equal(e.visitors().length,mode==='off'?0:1);
+    }
+});
+check('editing interrupts an automatic group including pending visitors and starts a fresh interval',()=>{
+    for(const type of ['focusin','keydown','beforeinput','input','compositionstart']) {
+        const e=environment({trigger:'both',mode:'selected',characters:['ghost','cat','elf']},{realWeather:true,random:()=>0.5});
+        e.tick(90000,90000);assert.equal(e.visitors().length,1);assert(e.window.funnyWeather.visible());
+        e.block.interactive=true;e.document.emit(type,{target:e.block});
+        e.tick(2000);assert.equal(e.visitors().length,0);assert(!e.window.funnyWeather.visible());
+        e.tick(87999,87999);assert.equal(e.visitors().length,0);
+        e.tick(1);assert.equal(e.visitors().length,1);
+    }
+});
 check('notifications are silent including burst and ignore background changes', () => {
     const e=environment({mode:'selected',characters:['ghost'],trigger:'notification'});e.document.emit('pointerdown',e.event());
-    assert.equal(e.window.render_notificationsCnt({id:'nCntLink',cnt:6,notifyTime:1000}),6);assert.equal(e.visitors().length,1);assert.equal(e.sounds.length,0);
+    assert.equal(idleNotification(e),6);assert.equal(e.visitors().length,1);assert.equal(e.sounds.length,0);
     e.tick(2000);const victim=e.visitors()[0],p=e.center(victim);e.document.emit('pointermove',e.event({clientX:p.x,clientY:p.y}));
     assert(e.document.body.children.some(n=>n.className.startsWith('funny-burst ')));assert.equal(e.sounds.length,0);e.tick(50000);
     e.document.focused=false;e.window.emit('blur');e.window.render_notificationsCnt({id:'nCntLink',cnt:7,notifyTime:2000});
     e.document.focused=true;e.window.emit('focus');e.window.render_notificationsCnt({id:'nCntLink',cnt:7,notifyTime:2000});assert.equal(e.visitors().length,0);
-    e.window.render_notificationsCnt({id:'nCntLink',cnt:7,notifyTime:3000});assert.equal(e.visitors().length,1);
+    idleNotification(e,7,3000);assert.equal(e.visitors().length,1);
 });
 check('links, controls, text and disabled effects do not summon visitors', () => {
     const e=environment({trigger:'notification'});e.blank.interactive=true;e.click();assert.equal(e.visitors().length,0);
@@ -584,7 +631,7 @@ check('muncher eating and finishing sounds respect silent notifications',()=>{
     for(const notification of [false,true]) {
         const e=environment({mode:'selected',characters:['muncher'],trigger:'notification'},{meals:true});
         e.document.emit('pointerdown',e.event());
-        if(notification) e.window.render_notificationsCnt({id:'nCntLink',cnt:6,notifyTime:1000}); else e.click();
+        if(notification) idleNotification(e); else e.click();
         const initial=e.sounds.length;e.tick(650);const p=e.center(e.visitors()[0]);
         e.block.rect={left:p.x-10,right:p.x+10,top:p.y-10,bottom:p.y+10,width:20,height:20};
         e.tick(50);assert(e.block.className.includes('funny-eaten'));e.tick(700);
@@ -672,7 +719,7 @@ check('rare glass knocks are brief, respect sound and notifications, and have a 
     let silentKnock=false;
     for(let seed=1;seed<=100 && !silentKnock;seed++) {
         const e=environment({mode:'selected',characters:['casper'],trigger:'notification'},{seed});
-        e.document.emit('pointerdown',e.event());e.window.render_notificationsCnt({id:'nCntLink',cnt:6,notifyTime:1000});e.tick(4100);
+        e.document.emit('pointerdown',e.event());idleNotification(e);e.tick(4100);
         silentKnock=e.document.body.children.some(n=>n.className==='funny-knock');assert.equal(e.sounds.length,0);
         if(silentKnock){e.document.focused=false;e.window.emit('blur');assert(!e.document.body.children.some(n=>n.className==='funny-knock'));assert.equal(e.raf.size,0);}
     }
@@ -692,7 +739,7 @@ check('scary sound is opt-in, short, silent for notifications and stops on blur'
     assert.notDeepEqual(scary.sounds,normal.sounds);assert(scary.sounds.every(s=>s.time<1));
     scary.document.focused=false;scary.window.emit('blur');assert.equal(scary.audio[0].state,'closed');
     const notification=environment({trigger:'notification',sound:'scary'});notification.document.emit('pointerdown',notification.event());
-    notification.window.render_notificationsCnt({id:'nCntLink',cnt:6,notifyTime:1000});assert.equal(notification.sounds.length,0);
+    idleNotification(notification);assert.equal(notification.sounds.length,0);
     for(const sound of ['no',false]) {const silent=environment({sound});silent.click();assert.equal(silent.audio.length,0);assert.equal(silent.sounds.length,0);}
 });
 check('a stalled frame never keeps visitors beyond their hard lifetime', () => {
@@ -760,7 +807,7 @@ check('all roaming characters leave their own short traces without weather and s
 check('a caught snowman melts once, leaves a temporary puddle and stops on focus loss',()=>{
     for(const trigger of ['manual','notification']) {
         const e=environment({trigger,mode:'selected',characters:['snowman']},{weather:'snow clouds'});
-        if(trigger==='manual') e.click();else e.window.render_notificationsCnt({id:'nCntLink',cnt:6,notifyTime:1});
+        if(trigger==='manual') e.click();else idleNotification(e);
         e.tick(800);const v=e.visitors()[0],p=e.center(v);e.document.emit('pointermove',e.event({clientX:p.x,clientY:p.y}));
         assert(v.className.includes('funny-melting'));assert(!e.document.body.children.some(n=>n.className.startsWith('funny-burst')));
         const puddle=e.document.body.children.find(n=>n.className==='funny-melt-puddle');assert(puddle);assert.equal(puddle.attrs['aria-hidden'],'true');
@@ -835,7 +882,7 @@ check('each group can start weather; disabled characters retain blank double-cli
         e.document.focused=false;e.window.emit('blur');e.click();assert.equal(e.weatherTriggers.length,2);
     }
     const notification=environment({trigger:'notification'},{weather:'rain clouds'});
-    notification.window.render_notificationsCnt({id:'nCntLink',cnt:6,notifyTime:1});assert.deepEqual(notification.weatherTriggers,['notification']);
+    idleNotification(notification);assert.deepEqual(notification.weatherTriggers,['notification']);
 });
 check('weather gestures happen once, stay brief and never delay escape or the hard lifetime',()=>{
     for(const [weather,reaction] of [['snow clouds','shiver'],['clouds cold','shiver'],['wind clouds','shiver'],['rain clouds','shake'],['sun','adjust']]) {
@@ -1000,7 +1047,7 @@ check('insect buzz is quiet, distinct, optional and suppressed for notifications
         assert(e.sounds.length>0);assert(e.volumes.every(v=>v<=.02));
         const silent=environment({mode:'selected',characters:[character],sound:'no',trigger:'manual'});silent.click();assert.equal(silent.sounds.length,0);
         const n=environment({mode:'selected',characters:[character],trigger:'both'});n.document.emit('pointerdown',n.event());
-        n.window.render_notificationsCnt({id:'nCntLink',cnt:6,notifyTime:1000});n.tick(700);const p=n.center(n.visitors()[0]);
+        idleNotification(n);n.tick(700);const p=n.center(n.visitors()[0]);
         n.document.emit('pointermove',n.event({clientX:p.x,clientY:p.y}));assert.equal(n.sounds.length,0);
         const bg=environment({mode:'selected',characters:[character]},{focused:false});bg.click();assert.equal(bg.sounds.length,0);assert.equal(bg.visitors().length,0);
     }
@@ -1314,7 +1361,7 @@ check('wolf meals leave an active score unchanged and notification fear stays si
     for(let t=0;t<10000 && !eaten;t+=16) {e.tick(16);eaten=e.visitors().find(v=>v.className.includes('funny-leaving'));}
     assert(eaten);e.tick(1300);assert.deepEqual(stats.children.map(n=>n.textContent),before);
     const n=environment({mode:'selected',characters:['wolf','casper'],trigger:'notification',sound:'yes'},{seed:7919});
-    n.document.emit('pointerdown',n.event());n.window.render_notificationsCnt({id:'nCntLink',cnt:6,notifyTime:1000});let scared;
+    n.document.emit('pointerdown',n.event());idleNotification(n);let scared;
     for(let t=0;t<12000 && !scared;t+=16) {n.tick(16);scared=n.visitors().find(v=>v.attrs['data-encounter']==='afraid');}
     assert(scared);assert.equal(n.sounds.length,0);
 });
@@ -1487,7 +1534,7 @@ check('elf gifts open once on pointer or blank touch, stay silent when disabled 
         let sample;
         for(let seed=1;seed<=30 && !sample;seed++) {
             const e=environment({mode:'selected',characters:['elf'],trigger,sound},{seed:seed*631});
-            if(trigger==='notification') {e.document.emit('pointerdown',e.event());e.window.render_notificationsCnt({id:'nCntLink',cnt:6,notifyTime:1});} else e.click();
+            if(trigger==='notification') {e.document.emit('pointerdown',e.event());idleNotification(e);} else e.click();
             e.tick(7000);const gift=e.document.body.children.find(n=>n.className==='funny-gift');if(gift) sample={e,gift};
         }
         assert(sample,'gift appears occasionally');const {e,gift}=sample,before=e.sounds.length;
@@ -1676,14 +1723,14 @@ check('sun interrupts vampire feeding, preserves a partial blood splat, and stay
     const p=e.center(v);e.document.emit('pointermove',e.event({clientX:p.x,clientY:p.y}));
     assert(v.className.includes('funny-squashed'));assert(v.children.some(n=>n.attrs.class==='funny-insect-blood'));assert(!v.children.some(n=>n.attrs.class==='funny-vampire-cloak'));
     e.window.emit('blur');e.tick(500);assert.equal(e.visitors().length,0);assert.equal(e.timers.size,0);
-    const silent=environment({mode:'selected',characters:['vampire'],trigger:'notification'},{weather:'sun'});silent.document.emit('pointerdown',silent.event());silent.window.render_notificationsCnt({id:'nCntLink',cnt:6,notifyTime:1});silent.tick(10000);assert.equal(silent.sounds.length,0);
+    const silent=environment({mode:'selected',characters:['vampire'],trigger:'notification'},{weather:'sun'});silent.document.emit('pointerdown',silent.event());idleNotification(silent);silent.tick(10000);assert.equal(silent.sounds.length,0);
 });
 
 /** Exercise natural groups, recording actors even after they have left the document. */
 function wolfScene(predicate, config={}, settings={}) {
     for(let seed=1;seed<=60;seed++) {
         const e=environment({trigger:'manual',mode:'selected',characters:['wolf','bunny','chick','elf','snowmaiden','deer','cat'],sound:'no',...settings},{...config,seed:seed*7919});
-        if(settings.trigger==='notification') {e.document.emit('pointerdown',e.event());e.window.render_notificationsCnt({id:'nCntLink',cnt:6,notifyTime:1});} else e.click();
+        if(settings.trigger==='notification') {e.document.emit('pointerdown',e.event());idleNotification(e);} else e.click();
         const actors=new Set();
         for(let t=0;t<20000;t+=32) {
             e.tick(32);e.visitors().forEach(v=>actors.add(v));
@@ -1802,7 +1849,7 @@ check('seasonal actors dominate whole groups, guests remain possible and manual 
 /** Exercise gremlins through the same pointer, clock and notification entry points as other actors. */
 function gremlinFixture(config={}, settings={}) {
     const e=environment(Object.assign({mode:'selected',characters:['imp'],trigger:'manual',sound:'no'},settings),config);
-    if(settings.trigger==='notification') {e.document.emit('pointerdown',e.event());e.window.render_notificationsCnt({id:'nCntLink',cnt:6,notifyTime:1});}
+    if(settings.trigger==='notification') {e.document.emit('pointerdown',e.event());idleNotification(e);}
     else e.click();
     e.tick(700);
     return e;
@@ -1825,7 +1872,7 @@ check('gremlin clicks add one copy with a cooldown, preserve notification silenc
 /** Seed a lone holiday gift so unrelated arrival sounds do not occupy the shared cue slot. */
 function presentFixture(config={}, settings={}) {
     const e=environment({trigger:'manual',sound:'no',...settings},{date:'2026-12-25T12:00:00',seed:settings.trigger==='notification'?175:settings.strength==='gentle'?327:1703,...config});
-    if(settings.trigger==='notification') {e.document.emit('pointerdown',e.event());e.window.render_notificationsCnt({id:'nCntLink',cnt:6,notifyTime:1});}
+    if(settings.trigger==='notification') {e.document.emit('pointerdown',e.event());idleNotification(e);}
     else e.click({clientX:e.window.innerWidth/2,clientY:e.window.innerHeight/2});
     e.tick(2100);
     const present=e.visitors().find(v=>v.className.includes('funny-present'));
