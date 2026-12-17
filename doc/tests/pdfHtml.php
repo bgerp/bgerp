@@ -62,7 +62,11 @@ class webkittopdf_Setup
 {
     public static $offline = false;
     /** Превключва само мрежовия режим в тази проверка. */
-    public static function isOffline() { return self::$offline; }
+    public static function isOffline() { return static::$offline; }
+}
+class chromephp_Setup extends webkittopdf_Setup
+{
+    public static $offline = false;
 }
 class Mode
 {
@@ -185,6 +189,13 @@ webkittopdf_Setup::$offline = true;
 $offline = doc_PdfCreator::convert($body, $name);
 checkPdfHtml($normal !== $offline, 'WebKit modes use different cache keys');
 checkPdfHtml($offline === doc_PdfCreator::convert($body, $name), 'Protected PDF cache hit');
+doc_Setup::$generator = 'chromephp_Browser';
+checkPdfHtml($normal === doc_PdfCreator::convert($body, $name), 'Chrome ignores the WebKit setting');
+chromephp_Setup::$offline = true;
+$chrome = doc_PdfCreator::convert($body, $name);
+checkPdfHtml($chrome !== $offline && $chrome !== $normal, 'Protected Chrome has its own cache');
+checkPdfHtml($chrome === doc_PdfCreator::convert($body, $name), 'Protected Chrome cache hit');
+doc_Setup::$generator = 'webkittopdf_Converter';
 webkittopdf_Setup::$offline = false;
 checkPdfHtml($normal === doc_PdfCreator::convert($body, $name), 'Original PDF cache hit');
 echo "PASS: $checks PDF HTML checks\n";

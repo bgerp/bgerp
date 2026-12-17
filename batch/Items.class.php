@@ -837,14 +837,17 @@ class batch_Items extends core_Master
             }
         }
 
-        $bQuery->where("#date <= '{$date}'");
-        $bQuery->groupBy('batch');
-        $bQuery->show('batch');
-        $bQuery->where("#state = 'active'");
+        // Партидите само от документи се добавят с нулево к-во, затова за само активните заявката е излишна
+        if ($onlyActiveBatches === false) {
+            $bQuery->where("#date <= '{$date}'");
+            $bQuery->groupBy('batch');
+            $bQuery->show('batch');
+            $bQuery->where("#state = 'active'");
 
-        while ($bRec = $bQuery->fetch()) {
-            if (!array_key_exists($bRec->batch, $res) && $onlyActiveBatches === false) {
-                $res[$bRec->batch] = 0;
+            while ($bRec = $bQuery->fetch()) {
+                if (!array_key_exists($bRec->batch, $res)) {
+                    $res[$bRec->batch] = 0;
+                }
             }
         }
 

@@ -79,9 +79,16 @@ class chromephp_Browser extends core_BaseClass
         // Трети параметър трябва да е TRUE, за да се вземе и CSS
         $html = $wrapperTpl->getContent(null, 'CONTENT', true);
 
-        $browser = self::startBrowser(self::getResponseTimeout());
+        $offline = chromephp_Setup::isOffline();
+        if ($offline) {
+            $html = webkittopdf_Resources::embed($html);
+        }
+        $browser = self::startBrowser(self::getResponseTimeout(), $offline);
         try {
             $pdf = $this->renderPdf($browser, $html);
+            if ($offline) {
+                expect(is_string($pdf) && substr($pdf, 0, 5) === '%PDF-', 'Неуспешно генериране на PDF с мрежова защита');
+            }
 
             return fileman::absorbStr($pdf, $bucketName, $fileName);
         } finally {
@@ -91,10 +98,10 @@ class chromephp_Browser extends core_BaseClass
 
 
     /** Използва същия браузър и резервен режим при експорт и при ръчната проба. */
-    private static function startBrowser($timeout, $startupTimeout = 30, &$seconds = null)
+    private static function startBrowser($timeout, $offline = false, $startupTimeout = 30, &$seconds = null)
     {
-        $browserFactory = new BrowserFactory(self::getBinPath() ?: null);
-        $browserFactory->addOptions([
+        $binary = self::getBinPath() ?: null;
+        $options = [
             'ignoreCertificateErrors' => true,
             'enableImages' => true,
             // Под натоварване новият таб и печатът отговарят по-бавно от стандартните 5 секунди
@@ -104,7 +111,17 @@ class chromephp_Browser extends core_BaseClass
             // По-новите версии на Chrome иначе могат да върнат 403 при handshake-а.
             // Без JIT: услугата на Apache в Ubuntu 26.04 е с MemoryDenyWriteExecute и табът иначе не отговаря
             'customFlags' => ['--remote-allow-origins=*', '--js-flags=--jitless'],
-        ]);
+        ];
+        if ($offline) {
+            // И при резервния старт през същата фабрика филтърът се зарежда преди Chrome.
+            $guard = chromephp_Setup::getNetworkGuard();
+            expect($guard && $binary, 'Недостъпна мрежова защита за Chrome PDF');
+            $options['envVariables'] = ['BGERP_PDF_CHROME' => $binary];
+            $options['customFlags'][] = '--remote-debugging-address=127.0.0.1';
+            $binary = $guard;
+        }
+        $browserFactory = new BrowserFactory($binary);
+        $browserFactory->addOptions($options);
 
         return self::measureStep('createBrowser', $timeout, function () use ($browserFactory) {
             try {
@@ -362,7 +379,7 @@ class chromephp_Browser extends core_BaseClass
             // Кратка проба независимо от по-дългия лимит за печат на истински документ.
             $timeout = 5000;
             $step = 'createBrowser';
-            $browser = self::startBrowser($timeout, 5, $result['startup']);
+            $browser = self::startBrowser($timeout, chromephp_Setup::isOffline(), 5, $result['startup']);
             $step = 'Browser.getVersion';
             $version = $browser->getConnection()->sendMessageSync(new Message($step), $timeout);
             $result['product'] = $version['result']['product'] ?? '';

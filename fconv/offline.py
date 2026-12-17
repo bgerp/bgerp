@@ -42,6 +42,22 @@ def load_filter(rules):
         lib.seccomp_release(ctx)
 
 
+def stream_socket_rules():
+    """Keep Unix IPC and TCP streams, without datagrams or raw sockets."""
+    import socket
+
+    rules = [(b"socket", Arg(0, 6, socket.AF_INET6, 0), DENY)]  # SCMP_CMP_GT
+    for family in range(socket.AF_INET6):
+        if family not in (socket.AF_UNIX, socket.AF_INET):
+            rules.append((b"socket", Arg(0, 4, family, 0), DENY))
+    for bit in (2, 4, 8):
+        rules.append((b"socket", Arg(1, 7, bit, bit), DENY))  # SCMP_CMP_MASKED_EQ
+    rules.append((b"socket", Arg(2, 6, socket.IPPROTO_TCP, 0), DENY))
+    for protocol in range(1, socket.IPPROTO_TCP):
+        rules.append((b"socket", Arg(2, 4, protocol, 0), DENY))
+    return rules
+
+
 def send_rules():
     # send() on a connected socket can use sendto with a NULL destination.
     rules = [(b"sendto", Arg(4, 1, 0, 0), DENY)]

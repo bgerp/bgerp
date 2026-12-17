@@ -96,11 +96,16 @@ class doc_PdfCreator extends core_Manager
         
         $html = (string) $html;
         
-        // Двата режима могат да показват различни изображения за едно и също съдържание.
+        // Различните генератори и режими могат да вградят различни ресурси.
         $generator = doc_Setup::get('BGERP_PDF_GENERATOR', true);
         $class = is_numeric($generator) ? core_Classes::getName($generator) : $generator;
-        $offline = $class === 'webkittopdf_Converter' && webkittopdf_Setup::isOffline();
-        $md5 = md5(($offline ? 'webkit-offline:' : '') . "<div class='wide'>" . $html . '</div>');
+        $prefix = '';
+        if ($class === 'webkittopdf_Converter' && webkittopdf_Setup::isOffline()) {
+            $prefix = 'webkit-offline:';
+        } elseif ($class === 'chromephp_Browser' && chromephp_Setup::isOffline()) {
+            $prefix = 'chrome-offline:';
+        }
+        $md5 = md5($prefix . "<div class='wide'>" . $html . '</div>');
         $fileHnd = self::fetchField("#md5='{$md5}'", 'fileHnd');
         if ($fileHnd && isDebug()) {
             doc_PdfCreator::delete("#fileHnd = '{$fileHnd}'");
