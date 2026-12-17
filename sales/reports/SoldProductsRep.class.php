@@ -215,7 +215,7 @@ class sales_reports_SoldProductsRep extends frame2_driver_TableData
      *
      * @var int
      */
-    protected $summaryListFields= 'primeCost,changeSales,invAmount,delta';
+    protected $summaryListFields= 'primeCost,primeCostCompare,changeSales,invAmount,delta';
 
 
     /**
@@ -1864,6 +1864,18 @@ class sales_reports_SoldProductsRep extends frame2_driver_TableData
         }
 
         self::addReportStat($data, 'groups', microtime(true) - $timer, countR($recs));
+
+        // Обобщението сумира числовите полета преди вербализирането на редовете.
+        if (in_array($rec->compare ?? null, array('previous', 'month', 'year'))) {
+            $compareField = ($rec->compare ?? null) == 'year' ? 'primeCostLastYear' : 'primeCostPrevious';
+            if (($rec->grouping ?? null) == 'yes') {
+                $compareField = ($rec->compare ?? null) == 'year' ? 'groupPrimeCostLastYear' : 'groupPrimeCostPrevious';
+            }
+            foreach ($recs as $comparisonRec) {
+                $comparisonRec->primeCostCompare = $comparisonRec->{$compareField} ?? 0;
+                $comparisonRec->changeSales = ($comparisonRec->primeCost ?? 0) - $comparisonRec->primeCostCompare;
+            }
+        }
 
         //Добавяне на колона за теглото
         if ($rec->seeWeight == 'yes' && $rec->grouping == 'no' && $rec->compare == 'no') {
