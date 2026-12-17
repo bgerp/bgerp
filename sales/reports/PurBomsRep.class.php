@@ -10,7 +10,7 @@
  * @package   sales
  *
  * @author    Gabriela Petrova <gab4eto@gmail.com> и Ivelin Dimov <ivelin_pdimov@abv.bg>
- * @copyright 2006 - 2017 Experta OOD
+ * @copyright 2006 - 2026 Experta EOOD
  * @license   GPL 3
  *
  * @since     v 0.1
@@ -198,7 +198,7 @@ class sales_reports_PurBomsRep extends frame2_driver_TableData
             $jobsCount = 0;
             $jQuery = planning_Jobs::getQuery();
             $jQuery->in('saleId', array_merge(...array_values($jobSaleIds)));
-            $jQuery->notIn('state', array('draft', 'rejected'));
+            $jQuery->notIn('state', array('draft', 'pending', 'rejected'));
             $jQuery->where("#type = 'manifacture'");
             $jQuery->show('saleId,productId,quantity');
             while ($jRec = $jQuery->fetch()) {

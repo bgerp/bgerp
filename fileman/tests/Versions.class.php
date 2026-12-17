@@ -596,6 +596,55 @@ class fileman_tests_Versions extends unit_Class
     }
     
     
+    /** Положителната оценка на данните важи за цялата история на всеки файл с тези данни. */
+    public static function test_historyRisk($mvc)
+    {
+        list($fh, , $old, $new) = self::fileWithOldVersion();
+        $before = fileman_Files::fetchByFh($fh);
+        $sameData = fileman::absorbStr($old, self::$bucket, 'versions-shared.txt', true);
+        $other = fileman::absorbStr($new, self::$bucket, 'versions-independent.txt', true);
+        self::check(!fileman_FileSafety::isBlocked($before), 'unmarked history');
+
+        $source = fileman_Files::fetchByFh($sameData);
+        $source->dangerRate = 1 / 80;
+        fileman_Files::save($source, 'dangerRate');
+        self::check(fileman_FileSafety::isBlocked($before), 'recheck the handle even with an earlier record');
+        self::check(!fileman_FileSafety::isBlocked(fileman_Files::fetchByFh($other)), 'independent file with the same clean bytes');
+
+        $next = self::dataId();
+        self::check(fileman_Versions::saveData($fh, $next, 'next'), 'new revision under the same handle');
+        $file = fileman_Files::fetchByFh($fh);
+        $file->dangerRate = 0;
+        fileman_Files::save($file, 'dangerRate');
+        fileman_Files::renameFile($file, 'versions-renamed.txt');
+        foreach (array($fh . '-1', $fh . '-2', $fh) as $hnd) {
+            $file = fileman_Files::fetchByFh($hnd);
+            self::check(($file->dangerRate ?? 0) > 0, 'persistent history marker');
+            self::check(!fileman_FileSafety::canProcess($file) && !fileman_Download::getDownloadUrl($hnd), 'blocked revision');
+        }
+        self::check(fileman_FileSafety::isMarked($next), 'data without a handle must be checked conservatively');
+        self::check(!fileman_FileSafety::getDataRisk($next), 'inherited risk is not a detection for an independent file');
+    }
+
+
+    /** Закъсняла оценка на междинна версия, за която няма текущ файл със същото съдържание. */
+    public static function test_lateVersionRisk($mvc)
+    {
+        list($fh) = self::fileWithOldVersion();
+        $middle = fileman_Files::fetchByFh($fh, 'dataId');
+        self::check(fileman_Versions::saveData($fh, self::dataId(), 'third'), 'third revision');
+        $old = fileman_Files::fetchByFh($fh . '-1');
+        self::check(!fileman_FileSafety::isBlocked($old), 'first revision before detection');
+        fileman_FileSafety::markData($middle, fileman_FileSafety::vtRate('1|80'));
+        self::check(fileman_FileSafety::isBlocked($old), 'first revision after detection');
+        self::check(fileman_Versions::saveData($fh, self::dataId(), 'fourth'), 'fourth revision');
+        foreach (array($fh . '-1', $fh . '-2', $fh . '-3', $fh) as $hnd) {
+            $file = fileman_Files::fetchByFh($hnd);
+            self::check(($file->dangerRate ?? 0) > 0 && !fileman_Download::getDownloadUrl($hnd), 'no download after late verdict');
+        }
+    }
+
+
     /**
      * Нов тестов файл с уникално съдържание
      */

@@ -188,7 +188,7 @@ class planning_reports_MaterialPlanning extends frame2_driver_TableData
 
         if ($rec->type == 'byWeeks') {
             $jobsQuery = planning_Jobs::getQuery();
-            $jobsQuery->where("#state != 'rejected' AND #state != 'closed' AND #state != 'draft'");
+            $jobsQuery->where("#state != 'rejected' AND #state != 'closed' AND #state != 'draft' AND #state != 'pending'");
 
             $thisWeek = date('W', strtotime($today));
             $year = date('Y', strtotime($today));
@@ -664,7 +664,7 @@ class planning_reports_MaterialPlanning extends frame2_driver_TableData
 
         // Задания за производство към договорите за този период
         $jobsQuery = planning_Jobs::getQuery();
-        $jobsQuery->where("#state != 'rejected' AND #state != 'draft'");
+        $jobsQuery->where("#state != 'rejected' AND #state != 'draft' AND #state != 'pending'");
         $jobsQuery->in('saleId', $salesIdArr);
         $jobsQuery->show('saleId,productId,quantityInPack,quantity');
 

@@ -223,7 +223,7 @@ class sales_reports_SoldProductsRep extends frame2_driver_TableData
      *
      * @var int
      */
-    protected $summaryRowCaption = 'ОБЩО [EUR]';
+    protected $summaryRowCaption = 'ОБЩО';
 
 
     /**
@@ -822,6 +822,39 @@ class sales_reports_SoldProductsRep extends frame2_driver_TableData
     }
 
 
+    /** Валутата е обща за всички периоди, редове, обобщения и експорт. */
+    protected static function getReportCurrencyCode($rec)
+    {
+        $date = $rec->to ?? null;
+        if (($rec->compare ?? null) == 'month' && !empty($rec->firstMonth)) {
+            $date = acc_Periods::fetchField($rec->firstMonth, 'end');
+        }
+
+        return !empty($rec->currency) ? currency_Currencies::getCodeById($rec->currency) : acc_Periods::getBaseCurrencyCode($date);
+    }
+
+
+    /** Превалутира само парични стойности, с изрично зададена изходна валута. */
+    protected static function convertReportAmount($amount, $from, $to, $date, &$rates)
+    {
+        $amount = $amount ?? 0;
+        if ($from == $to || !$amount) return $amount;
+
+        // За BGN/EUR използваме точния курс, а не закръгления реципрочен курс.
+        if (($from == 'BGN' && $to == 'EUR') || ($from == 'EUR' && $to == 'BGN')) {
+            return currency_CurrencyRates::convertAmount($amount, $date, $from, $to);
+        }
+
+        $key = $from . '|' . $to . '|' . ($date ?? dt::today());
+        if (!array_key_exists($key, $rates)) {
+            $rates[$key] = currency_CurrencyRates::getRate($date, $from, $to);
+        }
+        expect(isset($rates[$key]), 'Липсва валутен курс', $from, $to, $date);
+
+        return $amount * $rates[$key];
+    }
+
+
     /**
      * Кои записи ще се показват в таблицата
      *
@@ -836,9 +869,15 @@ class sales_reports_SoldProductsRep extends frame2_driver_TableData
         self::applyRecDefaults($rec);
         self::$reportRecords = self::$reportWeights = array();
 
-        //Код и Id  на основната валута в края на периода
-        $baseCurrency = acc_Periods::getBaseCurrencyCode($rec->to);
-        $baseCurrencyId = currency_Currencies::getIdByCode($baseCurrency);
+        if (($rec->compare ?? null) == 'month') {
+            $rec->from = acc_Periods::fetchField($rec->firstMonth ?? null, 'start');
+            $rec->to = acc_Periods::fetchField($rec->firstMonth ?? null, 'end');
+        }
+        $reportCurrency = self::getReportCurrencyCode($rec);
+        $registerCurrency = acc_Periods::getBaseCurrencyCode();
+        $currencyRates = array();
+        $this->summaryRowCaption = "ОБЩО [{$reportCurrency}]";
+        if (is_object($data)) $data->summaryRowCaption = "ОБЩО [{$reportCurrency}]";
 
         //При групиране по кои групи да работи: групи артикули или категории артикули
         if ($rec->typeOfGroups == 'art' || $rec->typeOfGroups == 'nogrp') {
@@ -896,10 +935,6 @@ class sales_reports_SoldProductsRep extends frame2_driver_TableData
                 $invQuantity = $discount = $invAmount = 0;
                 $originQuantity = $changeQuatity = 0;
 
-                //Превалутиране на сумите
-                $invDetRec->price = deals_Helper::getSmartBaseCurrency($invDetRec->price, $invDetRec->date, $rec->to);
-                $invDetRec->discount = deals_Helper::getSmartBaseCurrency($invDetRec->discount, $invDetRec->date, $rec->to);
-
                 //Ключ на масива
                 $id = $invDetRec->productId . ' | ' . $invDetRec->folderId . ' | ' . $invDetRec->folderId;
 
@@ -919,6 +954,11 @@ class sales_reports_SoldProductsRep extends frame2_driver_TableData
                     $invQuantity = $correctionArray['quantity'];
                     $invAmount = $correctionArray['amount'];   //превалутирано в метода
 
+                }
+
+                if (($invDetRec->type ?? null) != 'dc_note') {
+                    $invoiceDate = $invDetRec->date ?? null;
+                    $invAmount = self::convertReportAmount($invAmount, acc_Periods::getBaseCurrencyCode($invoiceDate), $reportCurrency, $invoiceDate, $currencyRates);
                 }
 
                 // Запис в масива с фактурираните артикули $invProd
@@ -1016,10 +1056,6 @@ class sales_reports_SoldProductsRep extends frame2_driver_TableData
             }
 
             if (($rec->compare == 'month')) {
-                $rec->from = (acc_Periods::fetch($rec->firstMonth)->start);
-
-                $rec->to = (acc_Periods::fetch($rec->firstMonth)->end);
-
                 $fromPreviuos = (acc_Periods::fetch($rec->secondMonth)->start);
 
                 $toPreviuos = (acc_Periods::fetch($rec->secondMonth)->end);
@@ -1195,8 +1231,7 @@ class sales_reports_SoldProductsRep extends frame2_driver_TableData
 
         $conf = core_Packs::getConfig('sales');
         $deltaMinCoef = is_numeric($conf->SALES_DELTA_MIN_PERCENT ?? null) ? $conf->SALES_DELTA_MIN_PERCENT : 0;
-        $checkedCurrencyCode = $rec->currency ? currency_Currencies::getCodeById($rec->currency) : null;
-        $currencyRates = $detailClasses = array();
+        $detailClasses = array();
 
         foreach (self::readReportRows($query) as $recPrime) {
             // FNC delta иначе принуждава core_Query да SELECT-не всички колони.
@@ -1294,9 +1329,7 @@ class sales_reports_SoldProductsRep extends frame2_driver_TableData
 
                     if ($DetClass instanceof store_ReceiptDetails || $DetClass instanceof purchase_ServicesDetails) {
 
-                        //Превалутиране
-                        $pricePr = deals_Helper::getSmartBaseCurrency($recPrime->{"{$price}"}, $recPrime->valior, $rec->to);
-                        $recPrime->delta = deals_Helper::getSmartBaseCurrency($recPrime->delta, $recPrime->valior, $rec->to);
+                        $pricePr = $recPrime->{"{$price}"};
 
                         $quantityPrevious = (-1) * $recPrime->quantity;
                         $primeCostPrevious = (-1) * $pricePr * $recPrime->quantity;
@@ -1306,8 +1339,7 @@ class sales_reports_SoldProductsRep extends frame2_driver_TableData
                     } elseif ($DetClass instanceof sales_SalesDetails || $DetClass instanceof store_ShipmentOrderDetails || $DetClass instanceof pos_Reports) {
                         $quantityPrevious = $recPrime->quantity;
 
-                        //Превалутиране
-                        $pricePr = deals_Helper::getSmartBaseCurrency($recPrime->{"{$price}"}, $recPrime->valior, $rec->to);
+                        $pricePr = $recPrime->{"{$price}"};
                         $primeCostPrevious = $pricePr * $recPrime->quantity;
 
 
@@ -1315,14 +1347,8 @@ class sales_reports_SoldProductsRep extends frame2_driver_TableData
                         // приемаме че, себестойността е 95% от продажната цена
                         if ($rec->primeCostType == 'dealerPrimeCost' && $recPrime->delta <= 0 && $prodRec->isPublic == 'no') {
 
-                            //Превалутиране
-                            $recPrime->sellCost = deals_Helper::getSmartBaseCurrency($recPrime->sellCost, $recPrime->valior, $rec->to);
-
-                            $deltaPrevious = $recPrime->sellCost * $deltaMinCoef * $recPrime->quantity * 1.95583;
+                            $deltaPrevious = $recPrime->sellCost * $deltaMinCoef * $recPrime->quantity;
                         } else {
-
-                            //Превалутиране
-                            $recPrime->delta = deals_Helper::getSmartBaseCurrency($recPrime->delta, $recPrime->valior, $rec->to);
 
                             $deltaPrevious = $recPrime->delta ;
                         }
@@ -1333,10 +1359,6 @@ class sales_reports_SoldProductsRep extends frame2_driver_TableData
                         if ($recPrime->type == 'invoice') {
 
                             $quantityPrevious = $recPrime->quantity * $recPrime->quantityInPack;
-
-                            //Превалутиране
-                            $recPrime->price = deals_Helper::getSmartBaseCurrency($recPrime->price, $recPrime->valior, $rec->to);
-                            $recPrime->discount = deals_Helper::getSmartBaseCurrency($recPrime->discount, $recPrime->valior, $rec->to);
 
                             $discount = $recPrime->price * $quantityPrevious * $recPrime->discount;
 
@@ -1364,9 +1386,7 @@ class sales_reports_SoldProductsRep extends frame2_driver_TableData
 
                     if ($DetClass instanceof store_ReceiptDetails || $DetClass instanceof purchase_ServicesDetails ) {
 
-                        //Превалутиране
-                        $pricePr = deals_Helper::getSmartBaseCurrency($recPrime->{"{$price}"}, $recPrime->valior, $rec->to);
-                        $recPrime->delta = deals_Helper::getSmartBaseCurrency($recPrime->delta, $recPrime->valior, $rec->to);
+                        $pricePr = $recPrime->{"{$price}"};
 
                         $quantityLastYear = (-1) * $recPrime->quantity;
                         $primeCostLastYear = (-1) * $pricePr * $recPrime->quantity;
@@ -1374,8 +1394,7 @@ class sales_reports_SoldProductsRep extends frame2_driver_TableData
 
                     } elseif ($DetClass instanceof sales_SalesDetails || $DetClass instanceof store_ShipmentOrderDetails || $DetClass instanceof pos_Reports) {
 
-                        //Превалутиране
-                        $pricePr = deals_Helper::getSmartBaseCurrency($recPrime->{"{$price}"}, $recPrime->valior, $rec->to);
+                        $pricePr = $recPrime->{"{$price}"};
 
                         $quantityLastYear = $recPrime->quantity;
                         $primeCostLastYear = $pricePr * $recPrime->quantity ;
@@ -1384,15 +1403,10 @@ class sales_reports_SoldProductsRep extends frame2_driver_TableData
                         // приемаме че, себестойността е 95% от продажната цена
                         if ($rec->primeCostType == 'dealerPrimeCost' && $recPrime->delta <= 0 && $prodRec->isPublic == 'no') {
 
-                            //Превалутиране
-                            $recPrime->sellCost = deals_Helper::getSmartBaseCurrency($recPrime->sellCost, $recPrime->valior, $rec->to);
-
-                            $deltaLastYear = $recPrime->sellCost * $deltaMinCoef * $recPrime->quantity * 1.95583;
+                            $deltaLastYear = $recPrime->sellCost * $deltaMinCoef * $recPrime->quantity;
                         } else {
 
-                            //Превалутиране
-                            $recPrime->delta = deals_Helper::getSmartBaseCurrency($recPrime->delta, $recPrime->valior, $rec->to);
-                           $deltaLastYear = $recPrime->delta * 1.95583;
+                            $deltaLastYear = $recPrime->delta;
                         }
 
                     } elseif ($DetClass instanceof sales_InvoiceDetails) {
@@ -1400,10 +1414,6 @@ class sales_reports_SoldProductsRep extends frame2_driver_TableData
                         if ($recPrime->type == 'invoice') {
 
                             $quantityLastYear = $recPrime->quantity * $recPrime->quantityInPack;
-
-                            //Превалутиране
-                            $recPrime->price = deals_Helper::getSmartBaseCurrency($recPrime->price, $recPrime->valior, $rec->to);
-                            $recPrime->discount = deals_Helper::getSmartBaseCurrency($recPrime->discount, $recPrime->valior, $rec->to);
 
                             $discount = $recPrime->price * $quantityLastYear * $recPrime->discount;
                             $primeCostLastYear = ($recPrime->price * $quantityLastYear) - $discount;
@@ -1427,17 +1437,7 @@ class sales_reports_SoldProductsRep extends frame2_driver_TableData
             if ($recPrime->valior >= $rec->from && $recPrime->valior <= $rec->to) {
                 if ($DetClass instanceof store_ReceiptDetails || $DetClass instanceof purchase_ServicesDetails) {
                     $quantity = (-1) * $recPrime->quantity;
-
-                    //Превалутиране
-                    if($rec->quantityType != 'shipped'){
-                        $pricePr = deals_Helper::getSmartBaseCurrency($recPrime->{"{$price}"}, $recPrime->valior, $rec->to);
-                    }else{
-                        $pricePr = $recPrime->{"{$price}"};
-                    }
-                    if($rec->quantityType != 'shipped'){
-
-                        $recPrime->delta = deals_Helper::getSmartBaseCurrency($recPrime->delta, $recPrime->valior, $rec->to);
-                    }
+                    $pricePr = $recPrime->{"{$price}"};
 
                     $primeCost = (-1) * $pricePr * $recPrime->quantity;
 
@@ -1445,14 +1445,7 @@ class sales_reports_SoldProductsRep extends frame2_driver_TableData
 
                 } elseif ($DetClass instanceof sales_SalesDetails || $DetClass instanceof store_ShipmentOrderDetails || $DetClass instanceof pos_Reports || $DetClass instanceof sales_ServicesDetails) {
                     $quantity = $recPrime->quantity;
-
-                    //Превалутиране
-                    if($rec->quantityType != 'shipped'){
-
-                        $pricePr = deals_Helper::getSmartBaseCurrency($recPrime->{"{$price}"}, $recPrime->valior, $rec->to);
-                    }else{
-                        $pricePr = $recPrime->{"{$price}"};
-                    }
+                    $pricePr = $recPrime->{"{$price}"};
 
                     $primeCost = $pricePr * $recPrime->quantity;
 
@@ -1460,21 +1453,9 @@ class sales_reports_SoldProductsRep extends frame2_driver_TableData
                     // приемаме че, себестойността е 95% от продажната цена
                     if ($rec->primeCostType == 'dealerPrimeCost' && $recPrime->delta <= 0 && $prodRec->isPublic == 'no') {
 
-                        //Превалутиране
-                        if($rec->quantityType != 'shipped'){
-                            $recPrime->sellCost = deals_Helper::getSmartBaseCurrency($recPrime->sellCost, $recPrime->valior, $rec->to);
-                        }
-
                         $delta = $recPrime->sellCost * $deltaMinCoef * $recPrime->quantity ;
 
                     } else {
-
-                        //Превалутиране
-
-                        if($rec->quantityType != 'shipped'){
-
-                            $recPrime->delta = deals_Helper::getSmartBaseCurrency($recPrime->delta, $recPrime->valior, $rec->to);
-                        }
 
                         $delta = $recPrime->delta ;
                     }
@@ -1484,14 +1465,6 @@ class sales_reports_SoldProductsRep extends frame2_driver_TableData
                     if ($recPrime->type == 'invoice') {
 
                         $quantity = $recPrime->quantity * $recPrime->quantityInPack;
-
-                        //Превалутиране
-                        if($rec->quantityType != 'shipped'){
-
-                             $recPrime->price = deals_Helper::getSmartBaseCurrency($recPrime->price, $recPrime->valior, $rec->to);
-                             $recPrime->discount = deals_Helper::getSmartBaseCurrency($recPrime->discount, $recPrime->valior, $rec->to);
-
-                        }
 
                         $discount = $recPrime->price * $quantity * $recPrime->discount;
                         $primeCost = ($recPrime->price * $quantity) - $discount;
@@ -1513,23 +1486,16 @@ class sales_reports_SoldProductsRep extends frame2_driver_TableData
 
             $invProdRec = $invProd[$id] ?? (object) array('invQuantity' => 0, 'invAmount' => 0);
 
-            //Ако има избрана валута и тя е различна от основната преизчислява сумите
-            if ($rec->currency && ($rec->currency != $baseCurrencyId)) {
-                $rateDate = $recPrime->valior;
-                if (!array_key_exists($rateDate, $currencyRates)) {
-                    $currencyRates[$rateDate] = currency_CurrencyRates::getRate($rateDate, null, $checkedCurrencyCode);
-                }
-                $rate = $currencyRates[$rateDate];
-
-                $primeCost *= $rate;
-                $delta *= $rate;
-                $primeCostPrevious *= $rate;
-                $deltaPrevious *= $rate;
-                $primeCostLastYear *= $rate;
-                $deltaLastYear *= $rate;
-                if ($invProdRec->invAmount) {
-                    $invProdRec->invAmount *= $rate;
-                }
+            // Регистърът е в текущата основна валута; детайлите са във валутата към документа.
+            if (($rec->quantityType ?? null) != 'invoiced' || ($recPrime->type ?? null) != 'dc_note') {
+                $rateDate = $recPrime->valior ?? null;
+                $sourceCurrency = ($rec->quantityType ?? null) == 'shipped' ? $registerCurrency : acc_Periods::getBaseCurrencyCode($rateDate);
+                $primeCost = self::convertReportAmount($primeCost, $sourceCurrency, $reportCurrency, $rateDate, $currencyRates);
+                $delta = self::convertReportAmount($delta, $sourceCurrency, $reportCurrency, $rateDate, $currencyRates);
+                $primeCostPrevious = self::convertReportAmount($primeCostPrevious, $sourceCurrency, $reportCurrency, $rateDate, $currencyRates);
+                $deltaPrevious = self::convertReportAmount($deltaPrevious, $sourceCurrency, $reportCurrency, $rateDate, $currencyRates);
+                $primeCostLastYear = self::convertReportAmount($primeCostLastYear, $sourceCurrency, $reportCurrency, $rateDate, $currencyRates);
+                $deltaLastYear = self::convertReportAmount($deltaLastYear, $sourceCurrency, $reportCurrency, $rateDate, $currencyRates);
             }
 
             // Запис в масива
@@ -1648,26 +1614,22 @@ class sales_reports_SoldProductsRep extends frame2_driver_TableData
 
                     $sumAmounts = array_sum($amountsArr);
 
-                    //Превалутиране на сумата
-                    $sumAmounts = deals_Helper::getSmartBaseCurrency($sumAmounts, $originRec->date, $rec->to);
+                    $noteDate = $iRec->date ?? null;
+                    $changeAmount = self::convertReportAmount($iRec->changeAmount ?? 0, acc_Periods::getBaseCurrencyCode($noteDate), $reportCurrency, $noteDate, $currencyRates);
 
                     foreach ($originDetails as $originDetRec) {
 
                         //Каква част от общата стойност е стойността на този ред
                         if ($sumAmounts) {
 
-                            //Превалутиране
-                            $originAmount = deals_Helper::getSmartBaseCurrency($originDetRec->amount ?? 0, $originRec->date ?? null, $rec->to);
+                            $originAmount = $originDetRec->amount ?? 0;
                             $partOfAmount = $originAmount / $sumAmounts;
                         } else {
                             $partOfAmount = 1;
                         }
 
-                        //Превалутиране
-                        $iRec->changeAmount = deals_Helper::getSmartBaseCurrency($iRec->changeAmount, $iRec->date, $rec->to);
-
                         //Масив с ключ productId и стойностите с които трябва да се коригира стойността на артикула в recs-a
-                        $correctionArr[$originDetRec->productId] = round($iRec->changeAmount * $partOfAmount, 2);
+                        $correctionArr[$originDetRec->productId] = round($changeAmount * $partOfAmount, 2);
 
                     }
                 }
@@ -2053,9 +2015,7 @@ class sales_reports_SoldProductsRep extends frame2_driver_TableData
         $originDetRec = self::getReportRecord('sales_InvoiceDetails', $dcRec->clonedFromDetailId ?? null);
         if ($originDetRec && (($originDetRec->invoiceId ?? null) != $originId
             || ($originDetRec->productId ?? null) != ($dcRec->productId ?? null)
-            || ($originDetRec->packagingId ?? null) != ($dcRec->packagingId ?? null)
-            || (($originDetRec->quantity ?? null) == ($dcRec->quantity ?? null)
-                && ($originDetRec->price ?? null) == ($dcRec->price ?? null)))) {
+            || ($originDetRec->packagingId ?? null) != ($dcRec->packagingId ?? null))) {
             $originDetRec = false;
         }
 
@@ -2066,7 +2026,12 @@ class sales_reports_SoldProductsRep extends frame2_driver_TableData
         $originQuantity = $originDetRec->quantity * $originDetRec->quantityInPack;
 
         $changeQuatity = $dcRec->quantity * $dcRec->quantityInPack - $originQuantity;
-        $changePrice = $dcRec->price - $originDetRec->price;
+        $originRec = self::getReportRecord('sales_Invoices', $originId);
+        $noteDate = $dcRec->date ?? null;
+        $noteCurrency = acc_Periods::getBaseCurrencyCode($noteDate);
+        $rates = array();
+        $originPrice = self::convertReportAmount($originDetRec->price ?? 0, acc_Periods::getBaseCurrencyCode($originRec->date ?? null), $noteCurrency, $noteDate, $rates);
+        $changePrice = ($dcRec->price ?? 0) - $originPrice;
 
         if ($changeQuatity == 0 && $changePrice == 0) {
             return $res;
@@ -2079,8 +2044,7 @@ class sales_reports_SoldProductsRep extends frame2_driver_TableData
             $invAmount = $invAmount * (1 - $dcRec->discount);
         }
 
-        //Превалутиране
-        $invAmount = deals_Helper::getSmartBaseCurrency($invAmount, $dcRec->date, $rec->to);
+        $invAmount = self::convertReportAmount($invAmount, $noteCurrency, self::getReportCurrencyCode($rec), $noteDate, $rates);
 
         $res['quantity'] = $invQuantity;
         $res['amount'] = $invAmount;
@@ -2312,9 +2276,6 @@ class sales_reports_SoldProductsRep extends frame2_driver_TableData
 
         $row = new stdClass();
 
-        $euroZoneDate = acc_Setup::getEurozoneDate();
-        $baseCurrency = acc_Periods::getBaseCurrencyCode($rec->checkDate ?? $rec->to);
-
         //Извеждане на реда с ОБЩО
         if (isset($dRec->totalValue)) {
             $row->productId = '<b>' . 'ОБЩО ЗА ПЕРИОДА:' . '</b>';
@@ -2451,36 +2412,8 @@ class sales_reports_SoldProductsRep extends frame2_driver_TableData
                 $row->category = $prodCategory;
             }
             $dRec->delta = $dRec->delta ?? 0;
-            ////////////////////////////////////////////////////////////////////////
-            // Ако справката се издава за период преди еврозоната с основна валута BGN
-            if ($rec->to < $euroZoneDate) {
-                if ($rec->quantityType != 'shipped') {
-                    $row->primeCost = $Double->toVerbal($dRec->primeCost);
-                    $row->delta = $Double->toVerbal($dRec->delta);
-                } else {
-                    $row->primeCost = $Double->toVerbal($dRec->primeCost * 1.95583);
-                    $row->delta = $Double->toVerbal($dRec->delta * 1.95583);
-                }
-            }
-
-            ///////////////////////////////////////////////////////////////////////
-            // Ако справката се издава за период ОТ ЕВРОЗОНАТА с основна валута EUR
-            if ($rec->to >= $euroZoneDate) {
-
-
-                if ($rec->quantityType != 'shipped') {
-                    $row->primeCost = $Double->toVerbal($dRec->primeCost);
-                    $row->delta = $Double->toVerbal($dRec->delta);
-                } else {
-                    $row->primeCost = $Double->toVerbal($dRec->primeCost );
-                    $row->delta = $Double->toVerbal($dRec->delta );
-                }
-
-
-
-
-            }
-
+            $row->primeCost = $Double->toVerbal($dRec->primeCost ?? 0);
+            $row->delta = $Double->toVerbal($dRec->delta ?? 0);
 
             foreach (array(
                          'quantity',

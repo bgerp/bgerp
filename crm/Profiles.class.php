@@ -117,7 +117,13 @@ class crm_Profiles extends core_Master
      * Кой може да види действията на потребителя
      */
     public $canViewrolesact = 'powerUser';
-    
+
+
+    /**
+     * Кой може да види заявките за одобрение към потребителя (виж on_AfterGetRequiredRoles)
+     */
+    public $canViewapprovals = 'powerUser';
+
     
     /**
      * Поле за търсене
@@ -251,6 +257,13 @@ class crm_Profiles extends core_Master
         $url['logTab'] = 'roleLogs';
         $url['#'] = 'roleLogs';
         $tabs->TAB('roleLogs', 'Роли', $url);
+
+        // Таб само ако има заявки за одобрение към потребителя
+        if ($mvc->haveRightFor('viewapprovals', $data->rec) && doc_ApprovalRequests::getApproverQuery($data->rec->userId ?? null)->count()) {
+            $url['logTab'] = 'approvals';
+            $url['#'] = 'approvals';
+            $tabs->TAB('approvals', 'Одобрения', $url);
+        }
         
         $data->tabs = $tabs;
     }
@@ -460,6 +473,11 @@ class crm_Profiles extends core_Master
                 }
             }
             
+            if (($data->LogTab == 'approvals') && $mvc->haveRightFor('viewapprovals', $data->rec)) {
+                $data->HaveRightForLog = true;
+                $data->ApprovalRequests = doc_ApprovalRequests::prepareForApprover($data->rec->userId);
+            }
+
             // Рендираме екшън лога на потребителя
             if (($data->LogTab == 'roleLogs') && $mvc->haveRightFor('viewrolesact', $data->rec)) {
                 $data->HaveRightForLog = true;
@@ -627,6 +645,10 @@ class crm_Profiles extends core_Master
             }
         }
         
+        if (!empty($data->ApprovalRequests)) {
+            $lTpl = !empty($data->ApprovalRequests->rows) ? doc_ApprovalRequests::renderForApprover($data->ApprovalRequests) : new ET(tr('Няма данни'));
+        }
+
         if (isset($data->tabs) && !empty($data->HaveRightForLog)) {
             if (empty($lTpl)) {
                 $lTpl = new ET(tr('Липсва информация'));
@@ -1509,6 +1531,14 @@ class crm_Profiles extends core_Master
             }
         }
         
+        // Заявките за одобрение към потребителя - той самият и admin
+        if ($action == 'viewapprovals' && $rec) {
+            $userId = $userId ?? core_Users::getCurrent();
+            if (($rec->userId ?? null) != $userId && !haveRole('admin', $userId)) {
+                $requiredRoles = 'no_one';
+            }
+        }
+
         if ($action == 'viewrolesact') {
             if ($rec) {
                 if (!core_RoleLogs::canViewUserLog($rec->userId, $userId)) {

@@ -1201,6 +1201,11 @@ class planning_ProductionTaskDetails extends doc_Detail
         $row->productId = cat_Products::getVerbal($rec->productId, 'name');
         $singleUrl = cat_Products::getSingleUrlArray($rec->productId);
         $row->productId = (countR($singleUrl) && !Mode::is('printing')) ? ht::createLinkRef($row->productId, $singleUrl) : $row->productId;
+        if (Mode::is('renderForLlm') && !empty($rec->productId)) {
+            // Линкът се губи в текста за Аида, а хендълът може да се цитира
+            $row->_llmProductHandle = '#' . cat_Products::getHandle($rec->productId);
+            $row->productId .= ' ' . $row->_llmProductHandle;
+        }
         $foundRec = planning_ProductionTaskProducts::getInfo($rec->taskId, $rec->productId, $rec->type, $rec->fixedAsset ?? null);
         $foundProductId = $foundRec->productId ?? $rec->productId;
 
@@ -1491,7 +1496,7 @@ class planning_ProductionTaskDetails extends doc_Detail
                 if(isset($rec->netWeight) && $rec->weight <= $rec->netWeight){
                     if($rec->state != 'rejected'){
                         $row->weight = ht::createElement('span', array('style' => 'font-weight:bold;color:darkred;'), $row->weight);
-                        $row->weight = ht::createHint($row->weight, 'Брутото трябва да е по-голямо от нетото|*!', 'noicon', false);
+                        $row->weight = ht::createHint($row->weight, 'Брутото трябва да е по-голямо от нетото|*!', 'noicon', false, array('aiHint' => 'Gross not above net'));
                     }
                 }
 
@@ -1526,12 +1531,20 @@ class planning_ProductionTaskDetails extends doc_Detail
             if (isset($data->masterMvc)) {
                 if(($rec->type != 'production' && $rec->type != 'scrap') || !planning_ProductionTaskProducts::isProduct4Task($masterRec->id, $rec->productId)){
                     $row->info = "{$row->productId}";
+                } elseif (!empty($row->_llmProductHandle)) {
+                    // При производство и брак на основния артикул името му не се повтаря в детайла.
+                    $row->type .= ' ' . $row->_llmProductHandle;
                 }
             }
 
             if(!empty($rec->notes)){
                 $notes = $mvc->getFieldType('notes')->toVerbal($rec->notes);
-                $row->type = ht::createHint($row->type, $notes, 'img/16/comment.png');
+                // За Аида бележката е текст: съдържанието на хинта се губи
+                if (Mode::is('renderForLlm')) {
+                    $row->type .= ' (' . tr('Бележка') . ': ' . $notes . ')';
+                } else {
+                    $row->type = ht::createHint($row->type, $notes, 'img/16/comment.png');
+                }
             }
             
             if(!empty($rec->serial) && $rec->state != 'rejected'){
@@ -1543,7 +1556,7 @@ class planning_ProductionTaskDetails extends doc_Detail
                 $serial = $rec->serial ?? null;
                 if(($recsBySerials[$serial] ?? 0) > 1){
                     $styleWithBorder = true;
-                    $row->serial = ht::createHint($row->serial, 'Номерът се повтаря в операцията|*!', 'notice');
+                    $row->serial = ht::createHint($row->serial, 'Номерът се повтаря в операцията|*!', 'notice', true, array('aiHint' => 'Serial repeats in this operation'));
                 }
             }
 
@@ -1557,7 +1570,7 @@ class planning_ProductionTaskDetails extends doc_Detail
                     $otherJobStr[] = "#" . doc_Containers::getDocument($jobContainerId)->getHandle();
                 }
                 $msg = "Номерът се среща и в задание|* " . implode(',', $otherJobStr);
-                $row->serial = ht::createHint($row->serial, "$msg", 'warning');
+                $row->serial = ht::createHint($row->serial, "$msg", 'warning', true, array('aiHint' => 'Serial also in job ' . implode(', ', $otherJobStr)));
                 $styleWithBorder = true;
             }
 
@@ -1590,6 +1603,12 @@ class planning_ProductionTaskDetails extends doc_Detail
      */
     public static function getVerbalEmployees($employees)
     {
+        // За Аида и името, което иначе е само в title на линка - както в "Оператори" на операцията
+        if (Mode::is('renderForLlm')) {
+
+            return implode(', ', planning_Hr::getPersonsCodesArr($employees));
+        }
+
         $verbalEmployees = array();
         $employees = keylist::toArray($employees);
         foreach ($employees as $eId) {
@@ -1820,7 +1839,7 @@ class planning_ProductionTaskDetails extends doc_Detail
             }
 
             $originState = doc_Containers::getDocument($masterRec->originId)->fetchField('state');
-            if(in_array($masterRec->state, array('rejected', 'draft', 'waiting', 'stopped')) || in_array($originState, array('rejected', 'draft', 'stopped'))){
+            if(in_array($masterRec->state, array('rejected', 'draft', 'waiting', 'stopped')) || in_array($originState, array('rejected', 'draft', 'pending', 'stopped'))){
                 $requiredRoles = 'no_one';
             } elseif($masterRec->state == 'closed'){
                 if(!planning_Tasks::isProductionAfterClosureAllowed($rec->taskId, $userId)){

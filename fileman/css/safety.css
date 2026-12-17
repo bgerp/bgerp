@@ -1,0 +1,20 @@
+.fileman-safety {
+    clear: both;
+    box-sizing: border-box;
+    width: fit-content;
+    max-width: 100%;
+    margin: 12px 0;
+    padding: 10px 16px 10px 46px;
+    background: #fff8e6 url('../../img/24/warning.png') no-repeat 12px 12px;
+    border: 1px solid #e8cd90;
+    border-radius: 5px;
+    color: #59441e;
+    line-height: 1.45;
+    white-space: normal;
+}
+
+.fileman-safety strong {
+    display: block;
+    color: #674200;
+    margin-bottom: 2px;
+}

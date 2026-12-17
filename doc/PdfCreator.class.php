@@ -96,8 +96,16 @@ class doc_PdfCreator extends core_Manager
         
         $html = (string) $html;
         
-        // Проверяваме дали файла със същото име съществува в кофата
-        $md5 = md5("<div class='wide'>" . $html . '</div>');
+        // Различните генератори и режими могат да вградят различни ресурси.
+        $generator = doc_Setup::get('BGERP_PDF_GENERATOR', true);
+        $class = is_numeric($generator) ? core_Classes::getName($generator) : $generator;
+        $prefix = '';
+        if ($class === 'webkittopdf_Converter' && webkittopdf_Setup::isOffline()) {
+            $prefix = 'webkit-offline:';
+        } elseif ($class === 'chromephp_Browser' && chromephp_Setup::isOffline()) {
+            $prefix = 'chrome-offline:';
+        }
+        $md5 = md5($prefix . "<div class='wide'>" . $html . '</div>');
         $fileHnd = self::fetchField("#md5='{$md5}'", 'fileHnd');
         if ($fileHnd && isDebug()) {
             doc_PdfCreator::delete("#fileHnd = '{$fileHnd}'");
@@ -123,7 +131,7 @@ class doc_PdfCreator extends core_Manager
             
             $name = self::createPdfName($name);
             
-            $PdfCreatorInst = cls::getInterface('doc_ConvertToPdfIntf', doc_Setup::get('BGERP_PDF_GENERATOR', true));
+            $PdfCreatorInst = cls::getInterface('doc_ConvertToPdfIntf', $generator);
             
             // Емулираме xhtml режим
             Mode::push('text', 'xhtml');
@@ -142,17 +150,12 @@ class doc_PdfCreator extends core_Manager
                 // Стартираме конвертирането
                 $fileHnd = $PdfCreatorInst->convert($html, $name, self::PDF_BUCKET, $jsArr);
             } catch (core_exception_Expect $e) {
-                
-                // Връщаме предишната стойност
-                Mode::pop('text');
-                
                 reportException($e);
                 
                 throw new $e($e->getMessage());
+            } finally {
+                Mode::pop('text');
             }
-            
-            // Връщаме предишната стойност
-            Mode::pop('text');
             
             // Неуспешното конвертиране не се записва - иначе заема md5-а и следващите опити падат
             if (!empty($fileHnd)) {

@@ -9,7 +9,7 @@
  * @package   cond
  *
  * @author    Ivelin Dimov <ivelin_pdimov@abv.bg>
- * @copyright 2006 - 2022 Experta OOD
+ * @copyright 2006 - 2026 Experta EOOD
  * @license   GPL 3
  *
  * @since     v 0.11
@@ -323,24 +323,23 @@ class cond_Ranges extends core_Manager
         // Ако два потребителя извикат функцията едновременно, MySQL нарежда
         // UPDATE-ите последователно - всеки получава различна стойност на current
         $dbQuery = "UPDATE {$me->dbTableName} 
-         SET {$currentColName} = GREATEST(COALESCE({$currentColName}, {$minColName} - 1), {$realMax}) + 1,
+         SET {$currentColName} = LAST_INSERT_ID(GREATEST(COALESCE({$currentColName}, {$minColName} - 1), {$realMax}) + 1),
              {$lastUsedOnName} = '{$now}'
          WHERE {$idColName} = {$id}
            AND {$stateColName} = 'active'
            AND GREATEST(COALESCE({$currentColName}, {$minColName} - 1), {$realMax}) + 1 <= {$maxColName}";
 
-        $res = $me->db->query($dbQuery);
+        $me->db->query($dbQuery);
 
         // Ако UPDATE-а не е засегнал нито един ред, диапазонът е запълнен
         // (current + 1 > max) или е затворен между проверката по-горе и UPDATE-а
-        if (!$res) {
+        if ($me->db->affectedRows() < 1) {
             throw new core_exception_Expect('Избраният диапазон е запълнен. Моля изберете друг|*!', 'Несъответствие');
         }
 
-        // Прочита се новозаписания current без кеш за да се получи точната актуална стойност
-        $cRec = self::fetch($id, '*', false);
-
-        return $cRec->current;
+        // Номерът се чете от същата връзка чрез LAST_INSERT_ID, а не с повторно четене на реда,
+        // което при паралелно активиране може да върне номера на другия процес
+        return (int) $me->db->insertId();
     }
 
 
@@ -353,7 +352,8 @@ class cond_Ranges extends core_Manager
      */
     public static function updateRange($id)
     {
-        expect($rec = self::fetchRec($id));
+        // Без кеш - броячът току-що е променен от getNextNumber()
+        expect($rec = self::fetch($id, '*', false));
         if($rec->current >= $rec->max){
             $rec->state = 'closed';
         }

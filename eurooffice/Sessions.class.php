@@ -102,12 +102,17 @@ class eurooffice_Sessions extends core_Manager
      */
     public static function canOpen($fRec)
     {
+        if (!core_Packs::isInstalled('eurooffice')) {
+
+            return false;
+        }
         $exts = arr::make(strtolower((string) eurooffice_Setup::get('EXTENSIONS')), true);
         $ext = fileman_Files::getExt($fRec->name ?? '');
 
         return eurooffice_Setup::get('URL') && isset($exts[$ext]) && self::getDocType($ext)
             && ($fRec->state ?? null) !== 'rejected' && fileman_Files::haveRightFor('single', $fRec)
-            && fileman_Files::haveRightFor('download', $fRec);
+            && fileman_Files::haveRightFor('download', $fRec)
+            && isset(fileman_OfficeSafety::PARTS[$ext]) && fileman_FileSafety::canProcess($fRec);
     }
 
 
@@ -252,6 +257,7 @@ class eurooffice_Sessions extends core_Manager
      */
     public static function getEditorConfig($fRec, $canEdit)
     {
+        expect(self::canOpen($fRec), 'Файлът не се отваря в редактора');
         $ext = fileman_Files::getExt($fRec->name);
         $lg = core_Lg::getCurrent();
 
@@ -266,7 +272,8 @@ class eurooffice_Sessions extends core_Manager
                 'fileType' => $ext,
                 'key' => $key,
                 'title' => $fRec->name,
-                'url' => self::toServerUrl(fileman_Download::getDownloadUrl($fRec->fileHnd, 1, 'handler', true)),
+                'url' => self::toServerUrl(toUrl(array(get_called_class(), 'source',
+                    'ticket' => eurooffice_Access::sourceTicket($fRec, $member)), 'absolute')),
                 'permissions' => array('edit' => (bool) $canEdit, 'download' => true, 'print' => true),
             ),
             'documentType' => self::getDocType($ext),
@@ -291,6 +298,15 @@ class eurooffice_Sessions extends core_Manager
     }
 
 
+    /** Сървърът получава проверен поток без публично копие на файла. */
+    public function act_Source()
+    {
+        expect404(in_array($_SERVER['REQUEST_METHOD'] ?? '', array('GET', 'HEAD'), true));
+        expect404($download = eurooffice_Access::openSource(Request::get('ticket', 'varchar')));
+        fileman_Download::sendDownload($download);
+    }
+
+
     /**
      * Опростеният изглед: само Файл, Начало и Вмъкване, без странични ленти
      *
@@ -308,6 +324,8 @@ class eurooffice_Sessions extends core_Manager
             'help' => false,
             'feedback' => false,
             'plugins' => false,
+            'macros' => false,
+            'macrosMode' => 'disable',
             'uiTheme' => 'theme-light',
             'features' => array('spellcheck' => array('mode' => false, 'change' => false), 'featuresTips' => false),
 
@@ -698,6 +716,21 @@ class eurooffice_Sessions extends core_Manager
      */
     public static function saveContent($rec, $content, $users)
     {
+        Mode::push('officeFileSave', true);
+        try {
+            return self::saveCheckedContent($rec, $content, $users);
+        } catch (fileman_exception_UnsafeFile $e) {
+            self::logWarning('Файлът е блокиран при проверката за безопасност', $rec->id ?? null);
+
+            return false;
+        } finally {
+            Mode::pop('officeFileSave');
+        }
+    }
+
+
+    private static function saveCheckedContent($rec, $content, $users)
+    {
         $fh = $rec->conflictFh ?? $rec->fileHnd ?? '';
         $base = $rec->dataId ?? null;
         $key = $rec->docKey ?? '';
@@ -763,7 +796,8 @@ class eurooffice_Sessions extends core_Manager
 
         // Копието се тегли само от сървъра на редактора
         $eoUrl = rtrim((string) eurooffice_Setup::get('URL'), '/') . '/';
-        if ($name === '' || $ext === '' || strpos($url, $eoUrl) !== 0) {
+        if ($name === '' || (!isset(fileman_OfficeSafety::PARTS[$ext]) && !in_array($ext, array('pdf', 'txt', 'csv'), true))
+            || strpos($url, $eoUrl) !== 0) {
             core_App::outputJson(array('error' => tr('Невалидно име или адрес')));
         }
 
@@ -772,11 +806,18 @@ class eurooffice_Sessions extends core_Manager
             core_App::outputJson(array('error' => tr('Копието не беше изтеглено')));
         }
 
-        expect(self::renew($fh, $key, $actor, $member) && self::canSaveAs($fRec));
+        expect(self::renew($fh, $key, $actor, $member) && self::canOpen($fRec) && self::canSaveAs($fRec));
         $bucketId = (int) ($fRec->bucketId ?? 0);
         $bucket = fileman_Buckets::fetch($bucketId, 'name,rolesForAdding', false);
         expect($bucket && ($bucket->rolesForAdding ?? null) === fileman_Buckets::fetchField($bucketId, 'rolesForAdding'));
-        expect($newFh = fileman_Files::absorbStr($content, $bucket->name ?? '', $name . '.' . $ext, true));
+        Mode::push('officeFileSave', true);
+        try {
+            expect($newFh = fileman_Files::absorbStr($content, $bucket->name ?? '', $name . '.' . $ext, true));
+        } catch (fileman_exception_UnsafeFile $e) {
+            core_App::outputJson(array('error' => tr('Копието е блокирано при проверката за безопасност')));
+        } finally {
+            Mode::pop('officeFileSave');
+        }
         $newRec = fileman_Files::fetchByFh($newFh);
         fileman_Files::logWrite('Копие от Euro-Office', $newRec->id ?? null);
 
@@ -800,15 +841,25 @@ class eurooffice_Sessions extends core_Manager
         }
 
         $ch = curl_init($url);
-        curl_setopt($ch, CURLOPT_RETURNTRANSFER, true);
+        $content = '';
+        curl_setopt($ch, CURLOPT_WRITEFUNCTION, function ($ch, $chunk) use (&$content) {
+            $size = strlen($chunk);
+            if (strlen($content) + $size > fileman_OfficeSafety::MAX_FILE) {
+
+                return 0;
+            }
+            $content .= $chunk;
+
+            return $size;
+        });
         curl_setopt($ch, CURLOPT_CONNECTTIMEOUT, 10);
         curl_setopt($ch, CURLOPT_TIMEOUT, 120);
-        $content = curl_exec($ch);
+        $ok = curl_exec($ch);
         $code = curl_getinfo($ch, CURLINFO_HTTP_CODE);
         $error = curl_error($ch);
         curl_close($ch);
 
-        if ($content === false || $code != 200) {
+        if (!$ok || $content === '' || $code != 200) {
             self::logErr("Неуспешно теглене от Euro-Office ({$code} {$error})");
 
             return false;

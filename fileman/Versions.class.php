@@ -100,6 +100,7 @@ class fileman_Versions extends core_Manager
         
         $this->setDbUnique('fileHnd,version');
         $this->setDbIndex('fileHnd, dataId');
+        $this->setDbIndex('dataId');
     }
     
     
@@ -142,6 +143,15 @@ class fileman_Versions extends core_Manager
             // Без кеша: друг процес може да е сменил файла преди заключването
             $fRec = fileman_Files::fetch(array("#fileHnd = '[#1#]'", $fh), '*', false);
             expect($fRec, 'Няма такъв запис');
+
+            // Повторна проверка под ключа, преди да се създаде версия или копие при конфликт.
+            if (Mode::is('aiToolInvocation') || Mode::is('officeFileSave')) {
+                fileman_FileSafety::requireAllowed($fRec);
+                if ($expectedDataId && $expectedDataId != ($fRec->dataId ?? null)) {
+                    fileman_FileSafety::requireAllowed((object) array('name' => $fRec->name, 'dataId' => $expectedDataId));
+                }
+                fileman_FileSafety::requireAllowed((object) array('name' => $fRec->name, 'dataId' => $dataId), true);
+            }
 
             if ($expectedDataId !== null) {
                 if ($sessionKey === null && fileman_Files::isBeingEdited($fh)) {
@@ -198,7 +208,13 @@ class fileman_Versions extends core_Manager
             }
             
             $fRec->dataId = $dataId;
-            fileman_Files::save($fRec, 'dataId,fileLen,modifiedOn,modifiedBy');
+            // Оценка за предишните байтове не освобождава новите от проверка.
+            $fields = 'dataId,fileLen,modifiedOn,modifiedBy';
+            if (isset($fRec->dangerRate) && $fRec->dangerRate <= 0) {
+                $fRec->dangerRate = null;
+                $fields .= ',dangerRate';
+            }
+            fileman_Files::save($fRec, $fields);
             fileman_Download::deleteFileFromSbf($fRec->id);
             unset(self::$listCache[$fh]);
             
@@ -606,6 +622,7 @@ class fileman_Versions extends core_Manager
             $docs[self::getSeen($versions, $time)->version][] = $cId;
         }
         
+        $canDownload = !fileman_Files::isDanger($fRec, 0);
         $canRestore = fileman_Files::haveRightFor('editfile', $fRec);
         $notes = Mode::isReadOnly() || Mode::is('text', 'plain') ? null : fileman_VersionNotes::getForFile($fRec);
         $canNote = isset($notes) && fileman_VersionNotes::canAccess($fRec, true);
@@ -628,7 +645,7 @@ class fileman_Versions extends core_Manager
                 $row->notes = fileman_VersionNotes::renderNotes($vRec, $notes[$vRec->version] ?? array(), $canNote);
             }
             
-            $row->tools = ht::createLink('', array('fileman_Download', 'Download', 'fh' => $hnd, 'forceDownload' => true), null, 'ef_icon=img/16/down16.png,title=Сваляне');
+            $row->tools = $canDownload ? ht::createLink('', array('fileman_Download', 'Download', 'fh' => $hnd, 'forceDownload' => true), null, 'ef_icon=img/16/down16.png,title=Сваляне') : '';
             if (!$isLast && $canRestore && $vRec->dataId != $last->dataId) {
                 $row->tools .= ' ' . ht::createLink('', array(get_called_class(), 'restore', 'fh' => $fh, 'version' => $vRec->version, 'ret_url' => true), "Възстановяване на версия|* {$vRec->version}?", 'ef_icon=img/16/arrow_undo.png,title=Възстановяване като нова версия');
             }

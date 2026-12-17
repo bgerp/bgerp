@@ -40,15 +40,18 @@
             var IMP_LIMIT = 50, MAX_VISITOR_AGE = 180000;
             var labels = options.labels || {caught: 'Уцелени', escaped: 'Избягали'};
             var frequent = options.frequency === 'frequent';
+            var minimumIdle = frequent ? 10000 : 60000;
             var appearedSinceActivity = false, lastAppearance = -Infinity, lastActivityPointer = null, lastKnock = -Infinity, lastHowl = -Infinity;
             var remaining = nextDelay();
             var audio = null, printing = false, focused = document.hasFocus();
+            var idleSince = active() ? performance.now() : Infinity;
             var touchStart = null, lastTap = null, lastTouch = -Infinity, lastFrame = 0;
             var pointerSeen = false, pointerHeat = null, lastHeat = -Infinity;
             var counter = document.getElementById('nCntLink');
             var lastCount = counter ? parseInt(counter.textContent, 10) || 0 : null;
             var lastNotifyTime = null;
             var automatic = charactersEnabled && (options.trigger === 'random' || options.trigger === 'both');
+            var notifications = charactersEnabled && (options.trigger === 'notification' || options.trigger === 'both');
             var soundEnabled = charactersEnabled && (options.sound === true || options.sound === 'yes' || options.sound === 'scary');
 
             function random(min, max) { return min + Math.random() * (max - min); }
@@ -88,6 +91,7 @@
 
             function active() {
                 return focused && document.visibilityState === 'visible' && document.hasFocus() &&
+                    !(document.activeElement && document.activeElement.tagName === 'IFRAME') &&
                     !printing && !reducedMotion.matches && !(scene && scene.paused());
             }
 
@@ -213,7 +217,7 @@
 
             /** Every group draws a fresh idle delay from the selected frequency. */
             function nextDelay() {
-                return frequent ? random(10000, 24000) : random(60000, 120000);
+                return random(minimumIdle, frequent ? 24000 : 120000);
             }
 
             /** Counts focused idle time and keeps automatic appearances out of manual groups. */
@@ -227,14 +231,22 @@
                 }, remaining);
             }
 
-            /** User input starts a fresh idle interval without interrupting existing visitors or manual launches. */
+            /** Editing also cancels visitors still waiting to come out of an open portal. */
             function activity(event) {
-                if (!automatic || !active()) return;
+                if (!active()) return;
                 if (event.type === 'pointermove') {
                     var unchanged = lastActivityPointer && lastActivityPointer.x === event.clientX && lastActivityPointer.y === event.clientY;
                     lastActivityPointer = {x: event.clientX, y: event.clientY};
                     if (unchanged) return;
                 }
+                if ((visitors.length || portals.length || peeker || pointerHeat) &&
+                    /^(focusin|keydown|beforeinput|input|compositionstart|paste|cut|drop)$/.test(event.type) &&
+                    event.target instanceof Element && event.target.closest('input,textarea,[role="textbox"],[contenteditable]:not([contenteditable="false"])')) {
+                    clearVisitors();
+                    stopSound();
+                }
+                idleSince = performance.now();
+                if (!automatic) return;
                 coolPointerHeat();
                 appearedSinceActivity = false;
                 remaining = nextDelay();
@@ -5885,11 +5897,13 @@
                 // Some browsers still report hasFocus() during blur; the event must win immediately.
                 if (event && event.type === 'blur') focused = false;
                 if (event && (event.type === 'focus' || event.type === 'pageshow')) focused = true;
+                lastActivityPointer = null;
                 if (!active()) {
+                    idleSince = Infinity;
                     window.clearTimeout(timer);
                     timer = 0;
                     clearVisitors(event && event.type === 'blur' && document.visibilityState === 'visible' && !printing && !reducedMotion.matches);
-                    resetStats();
+                    if (!event || event.type !== 'focusin') resetStats();
                     touchStart = lastTap = null;
                     stopSound();
                 } else {
@@ -5988,7 +6002,7 @@
                 } else lastTap = {x: pointer.x, y: pointer.y, time: lastTouch};
             }
 
-            if (charactersEnabled && (options.trigger === 'notification' || options.trigger === 'both') && typeof window.render_notificationsCnt === 'function') {
+            if (notifications && typeof window.render_notificationsCnt === 'function') {
                 var originalCounter = window.render_notificationsCnt;
                 window.render_notificationsCnt = function (data) {
                     var result = originalCounter.apply(this, arguments);
@@ -5998,15 +6012,16 @@
                             (count > 0 && lastNotifyTime !== null && time > lastNotifyTime));
                         lastCount = count;
                         lastNotifyTime = time;
-                        // Consume background updates without replaying them when focus returns.
-                        if (isNew && active()) summon('notification');
+                        // Always update the baseline. Never replay notifications received while busy or away.
+                        if (isNew && active() && performance.now() - idleSince >= minimumIdle) summon('notification');
                     }
                     return result;
                 };
             }
 
             // Mobile keyboards and IMEs may edit text without delivering keydown.
-            ['pointermove', 'pointerdown', 'keydown', 'input', 'compositionstart', 'focusin', 'wheel', 'touchmove', 'scroll'].forEach(function (name) {
+            ['pointermove', 'pointerdown', 'pointerup', 'keydown', 'keyup', 'beforeinput', 'input', 'paste', 'cut', 'drop',
+                'compositionstart', 'compositionupdate', 'compositionend', 'focusin', 'focusout', 'wheel', 'touchmove', 'scroll'].forEach(function (name) {
                 document.addEventListener(name, activity, {passive: true, capture: true});
             });
             ['input', 'compositionstart', 'focusin'].forEach(function (name) {

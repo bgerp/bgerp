@@ -191,6 +191,11 @@ class fileman_Files extends core_Master
             $rec = $Files->fetch(array("#fileHnd = '[#1#]'", $fh));
         }
 
+        // Инструментите получават и кеширан текст, пътища или файлове без изглед single.
+        if ($rec && Mode::is('aiToolInvocation')) {
+            fileman_FileSafety::requireAllowed($rec);
+        }
+
         if ($field === null || !$rec) {
 
             return $rec;
@@ -247,6 +252,10 @@ class fileman_Files extends core_Master
         
         // Инвокваме функцията
         $me->invoke('prepareFileName', array(&$name, $dataId));
+
+        if (Mode::is('aiToolInvocation') || Mode::is('officeFileSave')) {
+            fileman_FileSafety::requireAllowed((object) array('name' => $name, 'dataId' => $dataId), true);
+        }
         
         // Проверяваме дали същия файл вече съществува
         if ($forceNew || !empty($data->new) || !($fh = static::checkFileNameExist($dataId, $bucketId, $name))) {
@@ -1528,6 +1537,12 @@ class fileman_Files extends core_Master
      */
     public static function getLink($fh, $title = null, $url = null)
     {
+        if (Mode::is('renderForLlm')) {
+            $title = trim((string) $title);
+
+            return fileman_RichTextPlg::getLlmReference($fh, $title ? core_Type::escape($title) : null, false);
+        }
+
         $conf = core_Packs::getConfig('fileman');
         
         //Намираме записа на файла
@@ -1565,12 +1580,6 @@ class fileman_Files extends core_Master
             $name = static::getVerbal($fRec, 'name');
         }
 
-        // При рендиране за LLM файлът не е линк, а bbCode таг с хендлъра, името и размера му
-        if (Mode::is('renderForLlm')) {
-
-            return fileman_RichTextPlg::getLlmTag($fh, $name, $fRec->fileLen ?? null, $fRec);
-        }
-        
         //Разширението на файла
         $ext = static::getExt($fRec->name);
         
@@ -1721,7 +1730,7 @@ class fileman_Files extends core_Master
         } else {
             if ($fh) {
                 $fRec = self::fetchByFh($fh);
-                if ($fRec && !fileman_Files::isDanger($fRec, 0.00001)) {
+                if ($fRec && !fileman_Files::isDanger($fRec, 0)) {
                     //Генерираме връзката за сваляне
                     $url = toUrl(array('fileman_Download', 'Download', 'fh' => $fh, 'forceDownload' => true), $isAbsolute);
                 }
@@ -2088,6 +2097,7 @@ class fileman_Files extends core_Master
         $fRec = $this->versionHndInUrl ? static::fetchByFh($this->versionHndInUrl) : static::fetch($id);
         expect($fRec && ($fRec->id ?? null) == $id);
         $this->requireRightFor('single', $fRec);
+        expect404(!fileman_FileSafety::isBlocked($fRec));
         
         $ext = fileman_Files::getExt($fRec->name);
         
@@ -2166,8 +2176,11 @@ class fileman_Files extends core_Master
             Mode::pop('text');
         }
         
-        $linkBtn = ht::createLink(tr('Линк'), array('F', 'GetLink', 'fileHnd' => $fh, 'ret_url' => true), null, array('ef_icon' => 'img/16/link.png', 'title' => 'Създаване на линк към файла', 'class' => 'button'));
-        $tpl->append($linkBtn);
+        $canDownload = !self::isDanger($fRec, 0);
+        if ($canDownload) {
+            $linkBtn = ht::createLink(tr('Линк'), array('F', 'GetLink', 'fileHnd' => $fh, 'ret_url' => true), null, array('ef_icon' => 'img/16/link.png', 'title' => 'Създаване на линк към файла', 'class' => 'button'));
+            $tpl->append($linkBtn);
+        }
         
         if ($printAttr = $this->checkForPrintBtn($this, $fRec)) {
             if (!$printAttr['disabled']) {
@@ -2176,9 +2189,11 @@ class fileman_Files extends core_Master
             }
         }
         
-        $downloadUrl = toUrl(array('fileman_Download', 'Download', 'fh' => $fh, 'forceDownload' => true), false);
-        $download = ht::createLink(tr('Сваляне') . ' ' . $fileLen, $downloadUrl, null, array('ef_icon' => 'img/16/down16.png', 'title' => 'Сваляне на файла', 'class' => 'button'));
-        $tpl->append($download);
+        if ($canDownload) {
+            $downloadUrl = toUrl(array('fileman_Download', 'Download', 'fh' => $fh, 'forceDownload' => true), false);
+            $download = ht::createLink(tr('Сваляне') . ' ' . $fileLen, $downloadUrl, null, array('ef_icon' => 'img/16/down16.png', 'title' => 'Сваляне на файла', 'class' => 'button'));
+            $tpl->append($download);
+        }
         
         if (empty($fRec->_version) && core_Users::haveRole('user')) {
             $copy = ht::createLink(tr('Копиране'), 'javascript:void(0);', null, array('ef_icon' => 'img/16/copy16.png', 'title' => 'Копиране на файла', 'class' => 'button', 'onclick' => "copyFileToLast('{$fh}')"));
@@ -2294,6 +2309,49 @@ class fileman_Files extends core_Master
     }
     
     
+    /** Една положителна оценка важи за целия fileHnd, включително след преименуване и нов запис. */
+    protected static function on_BeforeSaveFields($mvc, &$rec, &$fields)
+    {
+        if (!isset($fields['dangerRate']) && !isset($fields['dataId'])) {
+
+            return;
+        }
+
+        $id = (int) ($rec->id ?? 0);
+        $old = $id ? self::fetch($id, 'dataId,dangerRate', false) : null;
+        $oldRate = $old->dangerRate ?? 0;
+        if ($oldRate > 0 && $oldRate >= ($rec->dangerRate ?? 0)) {
+            $rec->dangerRate = $oldRate;
+            unset($fields['dangerRate']);
+
+            return;
+        }
+
+        $dataId = (int) ($rec->dataId ?? $old->dataId ?? 0);
+        if (isset($fields['dataId']) && $dataId > 0 && $dataId != ($old->dataId ?? null)
+            && ($rec->dangerRate ?? 0) <= 0) {
+            $rate = fileman_FileSafety::getDataRisk($dataId);
+            if ($rate > 0) {
+                $rec->dangerRate = $rate;
+                $fields['dangerRate'] = true;
+            }
+        }
+        if (isset($fields['dangerRate']) && ($rec->dangerRate ?? 0) > 0 && empty($rec->_inheritedRisk)) {
+            $rec->_riskDataId = $dataId;
+        }
+    }
+
+
+    protected static function on_AfterSave($mvc, &$id, $rec)
+    {
+        if ($id && !empty($rec->_riskDataId)) {
+            $dataId = $rec->_riskDataId ?? null;
+            unset($rec->_riskDataId);
+            fileman_FileSafety::markData($dataId, $rec->dangerRate ?? 0);
+        }
+    }
+
+
     /**
      * Какви роли са необходими за качване или сваляне?
      */
@@ -2307,7 +2365,7 @@ class fileman_Files extends core_Master
                     $rec = $selected;
                 }
             }
-            if (!fileman_Versions::canReadVersion($rec, $userId)) {
+            if (!fileman_Versions::canReadVersion($rec, $userId) || ($action == 'download' && self::isDanger($rec, 0))) {
                 $roles = 'no_one';
 
                 return false;
@@ -2332,6 +2390,13 @@ class fileman_Files extends core_Master
      */
     public static function on_AfterGetRequiredRoles($mvc, &$roles, $action, $rec = null, $userId = null)
     {
+        if ($rec && Mode::is('aiToolInvocation') && in_array($action, array('single', 'download', 'editfile'), true)
+            && !fileman_FileSafety::canProcess($rec)) {
+            $roles = 'no_one';
+
+            return;
+        }
+
         if ($action == 'editfile' && !haveRole('powerUser', $userId)) {
             if ($rec && ($rec->createdBy ?? null) != $userId) {
                 $roles = 'no_one';
@@ -2339,7 +2404,7 @@ class fileman_Files extends core_Master
         }
 
         if ($action == 'single' && $rec) {
-            if ($mvc->isDanger($rec, 0.00001) && !haveRole('debug')) {
+            if ($mvc->isDanger($rec, 0) && !haveRole('debug')) {
 
                 $roles = 'no_one';
             }
@@ -2385,7 +2450,7 @@ class fileman_Files extends core_Master
         $isAbsolute = (boolean) Mode::is('text', 'xhtml') || Mode::is('printing') || Mode::is('pdf');
         
         $dangerFileClass = '';
-        if (!$isAbsolute && fileman_Files::isDanger($rec)) {
+        if (!$isAbsolute && fileman_Files::isDanger($rec, 0)) {
             $dangerFileClass .= ' dangerFile';
         }
 
@@ -2554,10 +2619,12 @@ class fileman_Files extends core_Master
     
     public function on_AfterPrepareSingleToolbar($mvc, $data)
     {
-        // Добавяме бутон за сваляне
-        $downloadUrl = toUrl(array('fileman_Download', 'Download', 'fh' => $data->rec->fileHnd, 'forceDownload' => true), false);
-        $data->toolbar->addBtn('Сваляне', $downloadUrl, 'id=btn-download', 'ef_icon = img/16/down16.png, order=8');
-        $data->toolbar->addBtn('Линк', array('F', 'GetLink', 'fileHnd' => $data->rec->fileHnd, 'ret_url' => true), 'id=btn-downloadLink', 'ef_icon = img/16/link.png, title=Създаване на линк към файла, order=9');
+        $fh = $data->rec->fileHnd ?? null;
+        if ($fh && !self::isDanger($data->rec, 0)) {
+            $downloadUrl = toUrl(array('fileman_Download', 'Download', 'fh' => $fh, 'forceDownload' => true), false);
+            $data->toolbar->addBtn('Сваляне', $downloadUrl, 'id=btn-download', 'ef_icon = img/16/down16.png, order=8');
+            $data->toolbar->addBtn('Линк', array('F', 'GetLink', 'fileHnd' => $fh, 'ret_url' => true), 'id=btn-downloadLink', 'ef_icon = img/16/link.png, title=Създаване на линк към файла, order=9');
+        }
         
         if ($mvc->haveRightFor('regenerate', $data->rec->id)) {
             $data->toolbar->addBtn('Регенериране', array($mvc, 'Regenerate', 'fileHnd' => $data->rec->fileHnd, 'ret_url' => true), 'id=btn-regenerate', 'ef_icon = img/16/recycle.png, title=Повторна обработка на файла, order=19.99, row=2');
