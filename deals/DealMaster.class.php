@@ -160,12 +160,15 @@ abstract class deals_DealMaster extends deals_DealBase
         $overdueToleranceAmount = deals_Setup::get('OVERDUE_TOLERANCE_AMOUNT');
 
         $explained = "Баланс <b>{$amountBl}</b>; Днес {$today}<br />";
-        // Ако имаме фактури към сделката
-        $invoices = deals_Helper::getInvoicePayments($rec->threadId, null, false);
+        // Ако имаме фактури към сделката (обединената не ги чете - просрочието е в обединяващата)
+        $invoices = !empty($rec->closeWith) ? array() : deals_Helper::getInvoicePayments($rec->threadId, null, false);
         $countInvoices = countR($invoices);
         $explained .= "Брой фактури: <b>{$countInvoices}</b>" . "<br />";
 
-        if ($countInvoices) {
+        // Обединената сделка се плаща в обединяващата - просрочието се гледа само там
+        if (!empty($rec->closeWith)) {
+            $explained .= "Обединена в друга сделка - без просрочие<br />";
+        } elseif ($countInvoices) {
             $baseCurrencyCode = acc_Periods::getBaseCurrencyCode($rec->valior);
             $overdueAmount = $overdueAmountPerDays = 0;
             $overdueAddDays = deals_Setup::get('ADD_DAYS_TO_DUE_DATE_FOR_OVERDUE');
@@ -499,6 +502,55 @@ abstract class deals_DealMaster extends deals_DealBase
     
     
     /**
+     * Какво се сравнява с прага на правилата за одобрение
+     *
+     * @see doc_ApprovalIntf
+     */
+    public function getApprovalMeasure_()
+    {
+        return (object) array('caption' => 'Сума без ДДС', 'unit' => acc_Periods::getBaseCurrencyCode());
+    }
+
+
+    /**
+     * Сумата на сделката без ДДС в основната валута към днес
+     *
+     * @see doc_ApprovalIntf
+     */
+    public function getApprovalValue_($rec)
+    {
+        $rec = $this->fetchRec($rec);
+        $amount = ($rec->amountDeal ?? 0) - ($rec->amountVat ?? 0);
+        $valior = !empty($rec->valior) ? $rec->valior : dt::today();
+
+        return round(deals_Helper::getSmartBaseCurrency($amount, $valior), 2);
+    }
+
+
+    /**
+     * Избраните при активиране бързи действия, които ще се изпълнят при одобрението
+     *
+     * @see doc_ApprovalIntf
+     */
+    public function getApprovalNote_($rec)
+    {
+        $rec = $this->fetchRec($rec);
+        $actions = type_Set::toArray($rec->contoActions ?? null);
+        $opt = ($this instanceof sales_Sales) ? self::$contoMap['sales'] : self::$contoMap['purchase'];
+
+        $res = array();
+        if (isset($actions['ship'])) {
+            $res[] = !empty($rec->shipmentStoreId) ? tr($opt['ship']) . '"' . store_Stores::getTitleById($rec->shipmentStoreId) . '"' : tr($opt['service']);
+        }
+        if (isset($actions['pay']) && !empty($rec->caseId)) {
+            $res[] = tr($opt['pay']) . '"' . cash_Cases::getTitleById($rec->caseId) . '"';
+        }
+
+        return countR($res) ? implode(', ', $res) : null;
+    }
+
+
+    /**
      * Връща разбираемо за човека заглавие, отговарящо на записа
      */
     public static function getRecTitle($rec, $escaped = true)
@@ -661,7 +713,37 @@ abstract class deals_DealMaster extends deals_DealBase
      */
     protected function getListFilterTypeOptions_($data)
     {
-        $options = arr::make('all=Всички,active=Активни,closed=Приключени,draft=Чернови,clAndAct=Активни и приключени,notInvoicedActive=Активни и нефактурирани,pending=Заявки,paid=Платени,overdue=Просрочени (Всички),overdueAndAct=Просрочени (активни ),overdueAndClosed=Просрочени (приключени),unpaid=Неплатени,expectedPayment=С чакащо плащане,paidnotdelivered=Платени и недоставени,delivered=Доставени,undelivered=Недоставени,invoiced=Фактурирани,invoiceDownpaymentToDeduct=С аванс за приспадане,notInvoiced=Нефактурирани,unionDeals=Обединяващи сделки,notUnionDeals=Без обединяващи сделки,closedWith=Приключени с други сделки,notClosedWith=Без обединени сделки,noInvoice=Без фактуриране,noActiveInvoice=Активни "Без фактуриране",stopped=Спрени,fastPayment=Платено веднага,fastDelivery=Доставено веднага,fastBoth=Платено и доставено веднага');
+        $options = arr::make('all=Всички,
+                           active=Активни,
+                          pending=Заявки,
+                  pendingApproval=Чакащи одобрение,
+                            draft=Чернови,
+                           closed=Приключени,
+                         clAndAct=Активни+Приключени,
+         draftAndPendingAndActive=Активни+Заявки+Чернови,
+                         invoiced=Фактурирани,
+                      notInvoiced=Нефактурирани,
+                notInvoicedActive=Активни и нефактурирани,
+                        noInvoice=Без фактуриране,
+                  noActiveInvoice=Активни "Без фактуриране",
+                             paid=Платени,
+                           unpaid=Неплатени,
+                  expectedPayment=С чакащо плащане,
+                          overdue=Просрочени (всички),
+                    overdueAndAct=Просрочени и активни,
+                 overdueAndClosed=Просрочени и приключени,
+                        delivered=Доставени,
+                      undelivered=Недоставени,
+                 paidnotdelivered=Платени и недоставени,
+       invoiceDownpaymentToDeduct=С аванс за приспадане,
+                       unionDeals=Обединяващи сделки,
+                    notUnionDeals=Без обединяващи сделки,
+                       closedWith=Обединени (приключени с други) сделки,
+                    notClosedWith=Без обединени сделки,
+                          stopped=Спрени,
+                      fastPayment=Платено веднага,
+                     fastDelivery=Доставено веднага,
+                         fastBoth=Платено и доставено веднага');
     
         return $options;
     }
@@ -688,6 +770,22 @@ abstract class deals_DealMaster extends deals_DealBase
             case 'pending':
                 $query->where("#state = 'pending'");
                 break;
+            case 'pendingApproval':
+                $rQuery = doc_ApprovalRequests::getQuery();
+                $rQuery->where(array("#state = 'waiting' AND #docClassId = [#1#]", $this->getClassId()));
+                $rQuery->show('containerId');
+                $containerIds = arr::extractValuesFromArray($rQuery->fetchAll(), 'containerId');
+                $query->where("#state = 'pending'");
+                if (countR($containerIds)) {
+                    $query->in('containerId', $containerIds);
+                } else {
+                    $query->where('1 = 0');
+                }
+                break;
+            case 'draftAndPendingAndActive':
+                $query->where("#state IN ('draft', 'pending', 'active')");
+                // Комбинацията изключва оттеглените, които се добавят след switch.
+                return;
             case 'draft':
                 $query->where("#state = 'draft'");
                 break;
@@ -815,6 +913,7 @@ abstract class deals_DealMaster extends deals_DealBase
         $data->listFilter->mvc->toggableFieldsInVerticalListFilter .= ',paymentMethodId';
 
         $data->listFilter->input();
+        $showCreatedFields = in_array($data->listFilter->rec->type ?? null, array('draft', 'pending', 'draftAndPendingAndActive', 'all'));
         if ($filter = $data->listFilter->rec) {
             $data->query->XPR('paidRound', 'double', 'ROUND(COALESCE(#amountPaid, 0), 2)');
             $data->query->XPR('dealRound', 'double', 'ROUND(COALESCE(#amountDeal, 0), 2)');
@@ -840,7 +939,7 @@ abstract class deals_DealMaster extends deals_DealBase
             if (!empty($filter->type)) {
                 $mvc->filterListFilterByOption($filter->type, $data->query);
                 
-                if(!in_array($filter->type, array('draft', 'pending', 'all'))){
+                if (!$showCreatedFields) {
                     // След подредба по createdOn второто поле не променя реда, а изключва индекса ѝ
                     $firstOrder = reset($data->query->orderBy);
                     if (!is_object($firstOrder) || ltrim($firstOrder->field ?? '', '#') != 'createdOn') {
@@ -851,7 +950,7 @@ abstract class deals_DealMaster extends deals_DealBase
             }
         }
         
-        if(!in_array($data->listFilter->rec->type ?? null, array('draft', 'pending', 'all'))){
+        if (!$showCreatedFields) {
             unset($data->listFields['createdBy']);
             unset($data->listFields['createdOn']);
         }
@@ -1561,6 +1660,11 @@ abstract class deals_DealMaster extends deals_DealBase
             $headerInfo = deals_Helper::getDocumentHeaderInfo($rec->containerId, $rec->contragentClassId, $rec->contragentId);
             $row = (object) ((array) $row + (array) $headerInfo);
             
+            // Докато е заявка бързите действия още не са изпълнени
+            if ($rec->state == 'pending') {
+                unset($actions['ship'], $actions['pay']);
+            }
+
             if (isset($actions['ship'])) {
                 $row->isDelivered = ($row->isDelivered ?? '') . mb_strtoupper(tr('доставено'));
                 if ($rec->state == 'rejected') {
@@ -1985,7 +2089,9 @@ abstract class deals_DealMaster extends deals_DealBase
             $contoRes = $this->conto($id);
             if ($contoRes !== false) {
                 $this->invoke('AfterContoQuickSale', array($rec));
-            } else {
+            } elseif (!doc_ApprovalRequests::getWaiting($rec->containerId)) {
+
+                // Избраните действия се пазят за контирането след одобрение
                 $this->invoke('beforeContoRedirectError', array($rec));
             }
             
@@ -2155,6 +2261,27 @@ abstract class deals_DealMaster extends deals_DealBase
                 reportException($e);
                 continue;
            }
+        }
+    }
+
+
+    /**
+     * Преизчислява платежното състояние на обединените в друга сделка просрочени сделки
+     */
+    public function callback_recalcMergedOverduePaymentStates()
+    {
+        $query = $this->getQuery();
+        $query->where("#closeWith IS NOT NULL AND #paymentState = 'overdue'");
+        $recs = $query->fetchAll();
+        core_App::setTimeLimit(countR($recs) * 0.5, false, 60);
+
+        foreach ($recs as $rec) {
+            try {
+                $rec->paymentState = $this->getPaymentState($rec);
+                $this->save_($rec, 'paymentState,overdueAmountPerDays,overdueAmount');
+            } catch (core_exception_Expect $e) {
+                reportException($e);
+            }
         }
     }
 
@@ -2682,7 +2809,7 @@ abstract class deals_DealMaster extends deals_DealBase
         
         // Ако няма цена, опитваме се да я намерим от съответната ценова политика
         if (empty($price)) {
-            $listId = ($rec->priceListId) ? $rec->priceListId : null;
+            $listId = !empty($rec->priceListId) ? $rec->priceListId : null;
             $Policy = (isset($Detail->Policy)) ? $Detail->Policy : cls::get('price_ListToCustomers');
             $policyInfo = $Policy->getPriceInfo($rec->contragentClassId, $rec->contragentId, $productId, $packagingId, $quantityInPack * $packQuantity, $rec->valior, 1, 'no', $listId);
             $price = $policyInfo->price;

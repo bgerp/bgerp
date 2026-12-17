@@ -10,7 +10,7 @@
  * @package   mobio
  *
  * @author    Yusein Yuseinov <yyuseinov@gmail.com>
- * @copyright 2006 - 2013 Experta OOD
+ * @copyright 2006 - 2026 Experta EOOD
  * @license   GPL 3
  *
  * @since     v 0.1
@@ -77,6 +77,15 @@ class smsapi_SMS extends core_Manager
      */
     public function sendSMS($number, $message, $sender)
     {
+        return $this->sendCampaignSMS($number, $message, $sender, null);
+    }
+
+
+    /**
+     * При посочена кампания SMSAPI пази номера от повторно подаване за 24 часа.
+     */
+    public function sendCampaignSMS($number, $message, $sender, $campaign)
+    {
         // Конфигурацията на модула
         $conf = core_Packs::getConfig('smsapi');
         
@@ -89,10 +98,14 @@ class smsapi_SMS extends core_Manager
             
             $params = array(
                 'to'            => $number,     //destination number
-                'from'          => '1511',      //sendername made in https://portal.smsapi.bg/sms_settings/sendernames
+                'from'          => '1511',
                 'message'       => $message,    //message content
                 'format'        => 'json',
             );
+            if ($campaign !== null) {
+                $params['idx'] = hash_hmac('sha256', $campaign . '|' . $number, EF_SALT);
+                $params['check_idx'] = 1;
+            }
             
             if (!empty($conf->SMSAPI_NOTIFY_URL)) {
                 $params['notify_url'] = $conf->SMSAPI_NOTIFY_URL;
@@ -103,6 +116,8 @@ class smsapi_SMS extends core_Manager
             curl_setopt($c, CURLOPT_POST, true);
             curl_setopt($c, CURLOPT_POSTFIELDS, $params);
             curl_setopt($c, CURLOPT_RETURNTRANSFER, true);
+            curl_setopt($c, CURLOPT_CONNECTTIMEOUT, 5);
+            curl_setopt($c, CURLOPT_TIMEOUT, 20);
             curl_setopt($c, CURLOPT_HTTPHEADER, array(
                 "Authorization: Bearer {$conf->SMSAPI_TOKEN}"
             ));
@@ -113,33 +128,23 @@ class smsapi_SMS extends core_Manager
             
             curl_close($c);
             
-            // Ако има грешки
-            if ($http_status != 200) {
-                // Сетваме променливите
+            $res = is_string($res) ? json_decode($res) : null;
+            $item = $res->list[0] ?? null;
+            if ($campaign !== null && (int) ($res->error ?? 0) === 53) {
+                $nRes['sendStatus'] = 'pending';
+                $nRes['msg'] = '|SMSAPI вече е регистрирала този номер за кампанията';
+            } elseif (isset($res->error)) {
                 $nRes['sendStatus'] = 'sendError';
-                $nRes['msg'] = '|Не може да се изпрати';
-                
-                if (isDebug()) {
-                    $nRes['msg'] .= '|*.<br>' . 'http_status: ' . $http_status;
-                }
-                
-                self::logErr('Грешка при изпращане на SMS: ' . 'http_status: ' . $http_status);
-            }
-            
-            $res = json_decode($res);
-                        
-            if (isset($res->error)) {
-                // Сетваме грешките
+                $nRes['msg'] = '|SMSAPI отказа съобщението. Код|*: ' . (int) $res->error;
+                self::logWarning('SMSAPI отказа съобщението. Код: ' . (int) $res->error);
+            } elseif ($http_status != 200 || empty($item->id) || empty($item->status)) {
                 $nRes['sendStatus'] = 'sendError';
-                $nRes['msg'] = "|{$res->message}";
-                
-                // Записваме в лога
-                self::logAlert("{$res->message}");
+                $nRes['msg'] = '|Няма потвърждение от SMSAPI. Проверете отчета при доставчика преди повторение';
+                self::logWarning('Няма потвърждение от SMSAPI. HTTP: ' . $http_status);
             } else {
-                // Сетваме променливите
-                $nRes['sendStatus'] = $res->list[0]->status;
-                $nRes['uid'] = $res->list[0]->id;
-                $nRes['msg'] = '|Успешно изпратен SMS';
+                $nRes['sendStatus'] = self::getLocalStatus($item->status);
+                $nRes['uid'] = $item->id;
+                $nRes['msg'] = '|Статус от SMSAPI|*: ' . core_Type::escape($item->status);
             }
         } else {
             // Сетваме грешки
@@ -203,6 +208,26 @@ class smsapi_SMS extends core_Manager
     public function getStatus($uid)
     {
     }
+
+
+    protected static function getLocalStatus($code)
+    {
+        switch ($code) {
+            case 'SENT':
+            case 'ACCEPTED':
+                return 'sended';
+            case 'DELIVERED':
+                return 'received';
+            case 'QUEUE':
+                return 'pending';
+            case 'UNDELIVERED':
+            case 'EXPIRED':
+            case 'REJECTED':
+                return 'receiveError';
+            default:
+                return 'sendError';
+        }
+    }
     
     
     /**
@@ -212,41 +237,22 @@ class smsapi_SMS extends core_Manager
     public function act_Delivery()
     {
         // Вземаме променливите
-        $uid = Request::get('MsgId', 'varchar');
-        $number = Request::get('to', 'varchar');
-        $code = Request::get('status_name', 'varchar');
-        $time = Request::get('sent_at', 'varchar');
-        $timestamp = null;
-        // Определяне състоянието
-        switch ($code) {
-            case "SENT":
-            case "ACCEPTED":
-                $status = 'sended';
-                break;
-            case "DELIVERED":
-                $status = 'received';
-                break;
-            case "QUEUE":
-                $status = 'pending';
-                break;
-            case "UNDELIVERED":
-                $status = 'receiveError';
-                break;
-            default: $status = 'sendError';
-        }
-        
-        try {
-            $classId = $this->getClassId();
-            
-            if ($time) {
-                $timestamp = dt::mysql2timestamp($time);
+        $ids = explode(',', Request::get('MsgId', 'varchar') ?? '');
+        $codes = explode(',', Request::get('status_name', 'varchar') ?? '');
+        $times = explode(',', Request::get('donedate', 'varchar') ?: (Request::get('sent_at', 'varchar') ?? ''));
+        $classId = $this->getClassId();
+        foreach ($ids as $i => $uid) {
+            if (!$uid || empty($codes[$i])) {
+                continue;
             }
-            
-            // Обновяваме статуса на съобщението
-            callcenter_SMS::update($classId, $uid, $status, $timestamp);
-        } catch (core_exception_Expect $e) {
-            reportException($e);
-            self::logErr('Възникна грешка при обновяване на състоянието с msgid: ' . $uid . ' ' . $e->getMessage());
+            $time = $times[$i] ?? '';
+            $timestamp = ctype_digit($time) ? (int) $time : null;
+            try {
+                callcenter_SMS::update($classId, $uid, self::getLocalStatus($codes[$i]), $timestamp);
+            } catch (core_exception_Expect $e) {
+                reportException($e);
+                self::logErr('Грешка при обновяване на статуса от SMSAPI: ' . $uid);
+            }
         }
         
         die('OK');

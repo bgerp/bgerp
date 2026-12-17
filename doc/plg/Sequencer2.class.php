@@ -9,7 +9,7 @@
  * @package   doc
  * 
  * @author    Ivelin Dimov <ivelin_pdimov@abv.bg>
- * @copyright 2006 - 2021 Experta OOD
+ * @copyright 2006 - 2026 Experta EOOD
  * @license   GPL 3
  *
  * @since     v 0.11
@@ -68,25 +68,30 @@ class doc_plg_Sequencer2 extends core_Plugin
             
             if (($rec->state ?? null) == 'active') {
                 if (empty($rec->{$mvc->numberFld})) {
-                    $errorMsg = null;
+                    // Вече активиран документ не се номерира, а контировката му не се връща - тя е отпреди
+                    if(isset($rec->id)){
+                        $exRec = $mvc->fetch("#id = {$rec->id}", 'state', false);
+                        if(($exRec->state ?? null) == 'active'){
+                            $mvc->logErr('Документа е вече активиран', $rec->id);
+
+                            // При реконтиране записът е същият, иначе повторното активиране се прекъсва
+                            if(Mode::is('recontoTransaction')){
+
+                                return;
+                            }
+                            expect(false, 'Документа е вече активиран');
+                        }
+                    }
 
                     try{
                         $rec->{$mvc->numberFld} = cond_Ranges::getNextNumber($rec->{$mvc->rangeNumFld}, $mvc, $mvc->numberFld);
-                        if(isset($rec->id)){
-                            $exRec = $mvc->fetch("#id = {$rec->id}", 'state', false);
-                            if(($exRec->state ?? null) == 'active'){
-                                $errorMsg = 'Документа е вече активиран';
-                                expect(false, 'Не бива да се стига до тук');
-                            }
-                        }
-
                         $rec->_isNumberGenerated = true;
-
                     } catch(core_exception_Expect $e){
-                        $errorMsg = ($errorMsg) ? $errorMsg : 'Изберете друг диапазон, този е запълнен';
-                        reportException($e);
+                        core_Statuses::newStatus('Изберете друг диапазон, този е запълнен', 'error');
 
-                        return new Redirect(array($mvc, 'single', $rec->id), $errorMsg, 'error');
+                        // Върнат Redirect не спира записа - хвърля се, за да се върне контирането
+                        $rec->_numberNotGenerated = true;
+                        throw $e;
                     }
                 }
             }

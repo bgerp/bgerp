@@ -1306,7 +1306,7 @@ class planning_DirectProductionNote extends planning_ProductionDocument
      *
      * @return mixed $price
      */
-    private static function getDefaultDebitPrice($rec)
+    public static function getDefaultDebitPrice($rec)
     {
         if(!static::isForJobProductId($rec)) return 0;
 
@@ -1566,7 +1566,7 @@ class planning_DirectProductionNote extends planning_ProductionDocument
     {
         $rec = new stdClass();
         expect($jRec = planning_Jobs::fetch($jobId), 'Няма такова задание');
-        expect($jRec->state != 'rejected' && $jRec->state != 'draft', 'Заданието не е активно');
+        expect(!in_array($jRec->state, array('rejected', 'draft', 'pending')), 'Заданието не е активно');
         expect($productRec = cat_Products::fetch($productId, 'canManifacture,canStore,fixedAsset,canConvert'));
         $rec->valior = ($valior) ? $valior : dt::today();
         $rec->valior = dt::verbal2mysql($rec->valior);

@@ -267,8 +267,8 @@ class drdata_ParseAddressBg extends core_Manager
         } elseif (!isset($parts['п.код']) && preg_match('/^([0-9]{4})([^0-9]|)/', $p, $matches)) {
             $parts['п.код'] = $matches[1];
             $p = trim(substr($p, 4));
-        } elseif (!isset($parts['ж.к.']) && preg_match("/(\"?(младост|люлин|надежда|обеля|връбница|зона б|сторгозия|дружба|красно село)\"? ?[ \-]? ?[0-9]{0,2})/ui", $p, $matches)) {
-            $parts['ж.к.'] = $matches[2] . ' ' . $matches[3];
+        } elseif (!isset($parts['ж.к.']) && preg_match("/(\"?(младост|люлин|надежда|обеля|връбница|зона б|сторгозия|дружба|красно село)\"? ?[ \-]? ?([0-9]{0,2}))/ui", $p, $matches)) {
+            $parts['ж.к.'] = trim($matches[2] . ' ' . $matches[3]);
             $p = trim(substr($p, strlen($matches[1])));
         } elseif (!isset($parts['ул.']) && !isset($parts['бул.']) && preg_match('/^\\"?([a-zа-я\. ]{3,64})\\"?[ \-]{1,3}([0-9]{1,3}( ?[\-\/] ?[0-9]{1,3}|)[a-zа-я]?)$/iu', $p, $matches)) {
             $parts['ул.'] = $matches[1] . ' ' . $matches[2];

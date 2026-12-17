@@ -37,7 +37,20 @@ class fixture_Public extends core_Master { public $loadList = 'cms_ExternalWrapp
 class fixture_PublicArray extends core_Master { public $loadList = array('cms_ExternalWrapper'); }
 class fixture_Index extends core_Manager { public function act_Default() {} }
 class borsa_Lots extends core_Master {}
-class fileman_Files extends core_Master { public function act_Previewfile() {} }
+class fileman_Files extends core_Master
+{
+    public function act_Previewfile() {}
+    public static function fetchByFh($fh)
+    {
+        return in_array($fh, array('ZSIADF', 'ZSIADF-2'), true) ? (object) array('name' => 'Proof.pdf') : false;
+    }
+    public static function getLink($fh, $title = null)
+    {
+        $name = trim((string) $title) ?: self::fetchByFh($fh)->name;
+
+        return '<a class="fileLink" href="/files/' . $fh . '"><img src="pdf.png">' . $name . '</a>';
+    }
+}
 class bgerp_Portal extends core_Manager { public function act_Show() {} }
 class doc_Threads extends core_Manager
 {
@@ -61,6 +74,7 @@ class type_Varchar { public static function escape($value) { return htmlspecialc
 class ht { public static function balanceTags($value) { return $value; } }
 require dirname(__DIR__, 2) . '/core/BaseClass.class.php';
 require dirname(__DIR__, 2) . '/core/Plugin.class.php';
+require dirname(__DIR__, 2) . '/fileman/RichTextPlg.class.php';
 require dirname(__DIR__, 2) . '/bgerp/plg/InternalLinkReplacement.class.php';
 class fixture_Observer extends core_Plugin
 {
@@ -92,6 +106,33 @@ function renderLink($url, $bbcode, $title = ' Link')
     preg_match('/href="([^"]+)"/', $html, $match);
     return array($match[1] ?? $html, $rt->internalCalls, $html);
 }
+$rt = new type_Richtext();
+$fileTag = '[file=ZSIADF]Proof.pdf [/file]';
+(new fileman_RichTextPlg())->on_AfterCatchRichElements($rt, $fileTag);
+$expectedFile = str_replace('[#richText1#]', $rt->_htmlBoard['richText1'], $fileTag);
+foreach (array('', '/bgerp') as $base) {
+    Fixture::$base = $base;
+    foreach (array_unique(array('', $base)) as $prefix) {
+        $fileUrl = 'https://example.com' . $prefix . '/fileman_Files/single/ZSIADF';
+        foreach (array(false, true) as $bbcode) {
+            list(, , $html) = renderLink($fileUrl, $bbcode, $fileUrl);
+            check($html === $expectedFile, 'Single file must render like a file tag: ' . $fileUrl);
+        }
+        list(, , $html) = renderLink($fileUrl, true, '');
+        check($html === $expectedFile, 'Empty file label');
+        list(, , $html) = renderLink($fileUrl, true, 'Custom');
+        check(strpos($html, '>Custom</a>') !== false, 'Preserve a custom label');
+        list($href) = renderLink($fileUrl . '-2/?tab=info', false);
+        check($href === '/files/ZSIADF-2', 'Keep the selected file version');
+    }
+}
+Fixture::$base = '';
+foreach (array('https://example.com.other.test', 'https://example.com/other', 'https://example.com@other.test') as $host) {
+    $url = $host . '/fileman_Files/single/ZSIADF';
+    list($href) = renderLink($url, false);
+    check($href === $url, 'Do not resolve foreign files: ' . $url);
+}
+echo "PASS: {$checks} single-file checks\n";
 $cases = array(
     'https://example.com/fixture_Items/list/' => '/fixture_Items/list/',
     'https://example.com/fixture_Items/single/17' => '/fixture_Items/single/17',

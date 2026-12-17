@@ -8,7 +8,7 @@
  * @package   bank
  *
  * @author    Ivelin Dimov <ivelin_pdimov@abv.bg>
- * @copyright 2006 - 2014 Experta OOD
+ * @copyright 2006 - 2026 Experta EOOD
  * @license   GPL 3
  *
  * @since     v 0.1
@@ -207,7 +207,7 @@ class bank_DepositSlips extends bank_DocumentBlank
     {
         if ($form->isSubmitted()) {
             if (!$form->rec->beneficiaryBank) {
-                $form->rec->beneficiaryBank = bglocal_Banks::getBankName($form->rec->beneficiaryIban);
+                $form->rec->beneficiaryBank = bglocal_Banks::getBankDataFromIban($form->rec->beneficiaryIban ?? null)->name ?? null;
             }
         }
     }

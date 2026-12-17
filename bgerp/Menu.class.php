@@ -9,7 +9,7 @@
  * @package   bgerp
  *
  * @author    Milen Georgiev <milen@download.bg>
- * @copyright 2006 - 2014 Experta OOD
+ * @copyright 2006 - 2026 Experta EOOD
  * @license   GPL 3
  *
  * @since     v 0.1
@@ -437,9 +437,9 @@ class bgerp_Menu extends core_Manager
                                 $urlAct = $obj->url['Act'] ?? '';
                                 if ($urlCtr && ($urlAct == 'list' || $urlAct == 'default' || $urlAct == '')) {
                                     $inst = cls::get($obj->url['Ctr']);
-                                    if ($inst->canList) {
+                                    if (!empty($inst->canList)) {
                                         $obj->roles = $inst->canList;
-                                    } elseif ($inst->canRead) {
+                                    } elseif (!empty($inst->canRead)) {
                                         $obj->roles = $inst->canRead;
                                     } else {
                                         $obj->roles = 'ceo';

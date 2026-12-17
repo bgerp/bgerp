@@ -8,10 +8,13 @@
  */
 function render_alignJobHeaderFields(jobTable) {
     var scope = jobTable instanceof HTMLTableElement ? jobTable : document;
+    if (!jobTable) document.querySelectorAll('.jobTable').forEach(prepareProductParams);
+    if (scope !== document) prepareProductParams(scope);
     if (scope !== document && !scope.parentElement.style.maxWidth && scope.closest('.doc_Containers')
         && typeof setThreadElemWidth === 'function') {
         setThreadElemWidth();
     }
+    scope.querySelectorAll('.jobProductDescription').forEach(observeProductPreview);
     $('.jobHeaderColumns:visible', scope).each(function () {
         var header = $(this);
         var columns = header.children('div');
@@ -22,7 +25,7 @@ function render_alignJobHeaderFields(jobTable) {
 
         header[0].style.removeProperty('--jobHeaderSecondaryOffset');
         captions.add(secondaryCaptions).css({'width': '', 'min-width': ''});
-        var captionWidth = getJobHeaderCaptionWidth(captions);
+        var captionWidth = getMaxCaptionWidth(captions);
         captions.css('min-width', captionWidth + 'px');
 
         if (isDeal) {
@@ -41,7 +44,7 @@ function render_alignJobHeaderFields(jobTable) {
         var paired = secondaryCaptions.length > 0
             && Math.abs(columns[0].getBoundingClientRect().top - columns[1].getBoundingClientRect().top) < 1;
         if (!paired) {
-            captionWidth = Math.max(captionWidth, getJobHeaderCaptionWidth(secondaryCaptions));
+            captionWidth = Math.max(captionWidth, getMaxCaptionWidth(secondaryCaptions));
             captions = captions.add(secondaryCaptions);
         }
         captions.css({
@@ -92,15 +95,6 @@ function alignJobWasteSummary() {
         summary.removeClass('jobWasteMeasure');
         total.toggleClass('jobWasteTotalStacked', requiredWidth > availableWidth + 1);
     });
-}
-
-function getJobHeaderCaptionWidth(captions) {
-    var width = 0;
-    captions.each(function () {
-        width = Math.max(width, this.getBoundingClientRect().width);
-    });
-
-    return Math.ceil(width);
 }
 
 $(window).off('resize.jobHeaderFields beforeprint.jobHeaderFields')

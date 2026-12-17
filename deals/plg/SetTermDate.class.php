@@ -10,7 +10,7 @@
  * @package   deals
  *
  * @author    Ivelin Dimov <ivelin_pdimov@abv.com>
- * @copyright 2006 - 2020 Experta OOD
+ * @copyright 2006 - 2026 Experta EOOD
  * @license   GPL 3
  *
  * @since     v 0.1
@@ -38,7 +38,8 @@ class deals_plg_SetTermDate extends core_Plugin
             $row->{$mvc->termDateFld} = $row->{$mvc->termDateFld} . ht::createLink('', array($mvc, 'settermdate', $rec->id, 'ret_url' => true), false, 'ef_icon=img/16/edit.png,title=Задаване на нова дата');
         }
 
-        if(in_array($rec->state, array('pending', 'draft'))){
+        // Скрит документ се показва само с част от полетата - тогава датата я няма в реда
+        if(isset($row->{$mvc->termDateFld}) && in_array($rec->state ?? null, array('pending', 'draft'))){
             if(!empty($rec->{$mvc->termDateFld}) && $rec->{$mvc->termDateFld} < dt::today()){
                 $row->{$mvc->termDateFld} = "<span class='red'>{$row->{$mvc->termDateFld}}</span>";
                 $row->{$mvc->termDateFld} = ht::createHint($row->{$mvc->termDateFld}, 'Датата е в миналото', 'noicon', false);

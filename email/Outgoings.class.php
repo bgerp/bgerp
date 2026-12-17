@@ -383,6 +383,29 @@ class email_Outgoings extends core_Master
 
 
     /**
+     * Прикачените файлове - с версиите им към момента на писмото
+     *
+     * Писмото вижда файловете си към първото изпращане: ако е изпратено от чернова, без да е
+     * активирано, моментът се записва сега. При повторно изпращане отиват същите версии.
+     *
+     * @param stdClass $rec - писмото, с прикачените файлове в attachmentsFh
+     */
+    public static function setAttachmentsTime($rec)
+    {
+        if (empty($rec->activatedOn) && !empty($rec->id)) {
+            $rec->activatedOn = dt::now();
+            $rec->activatedBy = core_Users::getCurrent();
+            cls::get(get_called_class())->save_($rec, 'activatedOn,activatedBy');
+        }
+        
+        $filesTime = doc_Files::getFilesTime($rec);
+        foreach ((array) ($rec->attachmentsFh ?? array()) as $key => $fh) {
+            $rec->attachmentsFh[$key] = fileman_Versions::getHnd($fh, $filesTime);
+        }
+    }
+    
+    
+    /**
      * Изпраща имейла
      *
      * @param object $rec
@@ -409,6 +432,8 @@ class email_Outgoings extends core_Master
             $rec->attachments = keylist::fromArray($attachments);
         }
 
+        static::setAttachmentsTime($rec);
+        
         // Генерираме списък с документи, избрани за прикачане
         $docsArr = static::getAttachedDocuments($options);
 
@@ -2666,19 +2691,17 @@ class email_Outgoings extends core_Master
         foreach ((array) $placeArr as $placeHolder) {
             $placeHolderU = strtoupper($placeHolder);
 
-            $yearMask = 'd-M';
-
-            $cYear = date('Y');
-            $eYear = date('Y', dt::mysql2timestamp($date));
-            $yearMask .= ($cYear != $eYear) ? '-Y' : '';
-
             switch ($placeHolderU) {
                 case 'DATETIME':
-                    $valArr[$placeHolder] = dt::mysql2verbal($date, $yearMask . ' H:i', null, false);
-                break;
-                
                 case 'DATE':
-                    $valArr[$placeHolder] = dt::mysql2verbal($date, $yearMask, null, false);
+                    $mask = date('Y') == date('Y', dt::mysql2timestamp($date)) ? 'd-M' : 'd-M-Y';
+                    $valArr[$placeHolder] = dt::mysql2verbal($date, $mask . ($placeHolderU == 'DATETIME' ? ' H:i' : ''), null, false);
+                break;
+
+                case 'DATE_SYSTEM':
+                case 'DATETIME_SYSTEM':
+                    $mask = dt::getDefaultDateFormat() . ($placeHolderU == 'DATETIME_SYSTEM' ? ' H:i' : '');
+                    $valArr[$placeHolder] = dt::mysql2verbal($date ?? '', $mask, null, false);
                 break;
                 
                 case 'MSG':

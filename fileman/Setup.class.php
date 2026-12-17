@@ -151,6 +151,12 @@ defIfNot('FILEMAN_DELETE_UNUSED_AFTER', 63113904);
 
 
 /**
+ * По подразбиране пазим цялата история на файловете
+ */
+defIfNot('FILEMAN_DELETE_UNUSED_VERSIONS', 'no');
+
+
+/**
  * Максимален размер на част от файл при качване
  * 2MB
  */
@@ -212,7 +218,7 @@ class fileman_Setup extends core_ProtoSetup
      * Описание на конфигурационните константи
      */
     public $configDescription = array(
-        
+
         'FILEMAN_PREVIEW_WIDTH' => array('int', 'caption=Размер на изгледа в широк режим->Широчина,unit=pix'),
         
         'FILEMAN_PREVIEW_HEIGHT' => array('int', 'caption=Размер на изгледа в широк режим->Височина,unit=pix'),
@@ -245,6 +251,8 @@ class fileman_Setup extends core_ProtoSetup
 
         'FILEMAN_DELETE_UNUSED_AFTER' => array('time(suggestions=1 година|2 години|5 години,unit=year)', 'canView=debug, caption=Изтриване на неизползваните файлове->Време'),
 
+        'FILEMAN_DELETE_UNUSED_VERSIONS' => array('enum(no=Не,yes=Да)', 'caption=Версии на файловете->Изтриване на неизползваните версии,hint=При включване се запазват текущата версия и версиите с вътрешни бележки или използвани от активирани документи. Другите стари версии се изтриват безвъзвратно.'),
+
         'FILEMAN_CHUNK_SIZE' => array('fileman_FileSize', 'caption=Максимален размер на част от файл при качване->Размер'),
 
     );
@@ -266,6 +274,7 @@ class fileman_Setup extends core_ProtoSetup
         
         // Установяваме версиите;
         'fileman_Versions',
+        'fileman_VersionNotes',
         
         // Установяваме данните;
         'fileman_Data',
@@ -286,6 +295,8 @@ class fileman_Setup extends core_ProtoSetup
         'fileman_import_Base64',
 
         'migrate::fixLastUse2338',
+        'migrate::numberVersions2651',
+        'migrate::markFileHistory2651',
     );
     
     
@@ -364,6 +375,17 @@ class fileman_Setup extends core_ProtoSetup
         $rec->isRandOffset = true;
         $html .= core_Cron::addOnce($rec);
 
+        $rec = new stdClass();
+        $rec->systemId = 'DeleteUnusedFileVersions';
+        $rec->description = 'Изтриване на версиите на файлове, които не се ползват';
+        $rec->controller = 'fileman_Versions';
+        $rec->action = 'DeleteUnused';
+        $rec->period = 24 * 60;
+        $rec->timeLimit = 100;
+        $rec->offset = mt_rand(0, 300);
+        $rec->isRandOffset = true;
+        $html .= core_Cron::addOnce($rec);
+        
         return $html;
     }
     
@@ -562,6 +584,55 @@ class fileman_Setup extends core_ProtoSetup
         $query->show('id');
         while ($rec = $query->fetch()) {
             fileman_Data::updateLastUse($rec->id);
+        }
+    }
+    
+    
+    /**
+     * Миграция: номера 1, 2, 3 на старите версии и запис за текущата
+     */
+    public static function numberVersions2651()
+    {
+        $query = fileman_Versions::getQuery();
+        $query->where('#version IS NULL');
+        $query->groupBy('fileHnd');
+        $query->show('fileHnd');
+        $fhs = array();
+        while ($rec = $query->fetch()) {
+            $fhs[] = $rec->fileHnd;
+        }
+        
+        foreach ($fhs as $fh) {
+            fileman_Versions::convertLegacy($fh);
+        }
+    }
+
+
+    /** Пренасяме наличните положителни оценки и върху файловете с по-нови версии. */
+    public static function markFileHistory2651()
+    {
+        if (core_Packs::isInstalled('vtotal')) {
+            $checks = vtotal_Checks::getQuery();
+            $checks->where("#rateByVT REGEXP '^[1-9]'");
+            $checks->show('filemanDataId,rateByVT');
+            while ($check = $checks->fetch()) {
+                fileman_FileSafety::markData($check->filemanDataId ?? null, fileman_FileSafety::vtRate($check->rateByVT ?? ''));
+            }
+        }
+
+        $files = fileman_Files::getQuery();
+        $files->where('#dangerRate > 0');
+        $files->show('dataId');
+        $checked = array();
+        while ($file = $files->fetch()) {
+            $dataId = (int) ($file->dataId ?? 0);
+            if ($dataId && !isset($checked[$dataId])) {
+                $checked[$dataId] = fileman_FileSafety::getDataRisk($dataId);
+                fileman_FileSafety::markData($dataId, $checked[$dataId]);
+            }
+            if (empty($checked[$dataId])) {
+                fileman_Download::revokePublicFile((int) ($file->id ?? 0), true);
+            }
         }
     }
 }

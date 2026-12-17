@@ -585,7 +585,7 @@ class cat_Boms extends core_Master
 
             if($origin->isInstanceOf('planning_Tasks')){
                 $res = 'no_one';
-            } elseif(in_array($origin->fetchField('state'), array('draft', 'rejected'))) {
+            } elseif(in_array($origin->fetchField('state'), array('draft', 'rejected')) || ($origin->isInstanceOf('planning_Jobs') && $origin->fetchField('state') == 'pending')) {
                 $res = 'no_one';
             } elseif(!doc_Threads::haveRightFor('single', $threadId)){
                 $res = 'no_one';
@@ -1196,6 +1196,11 @@ class cat_Boms extends core_Master
             $typeVerbal = isset($section['type']) ? tr($section['type']) : ($row->type ?? null);
             $row->type = static::renderTypeBadge($typeVerbal, $section['mvc'], $rec);
 
+            // Състоянието се вижда само по цвета на реда, който не стига до LLM
+            if (Mode::is('renderForLlm')) {
+                $row->title = $row->title . ' ' . doc_plg_LlmExportable::systemNote('state ' . ($rec->state ?? ''));
+            }
+
             $data->recs[$key] = $rec;
             $data->rows[$key] = $row;
         }
@@ -1331,7 +1336,10 @@ class cat_Boms extends core_Master
             $nRec->originId = $toProductRec->containerId;
             $nRec->state = 'draft';
             $nRec->clonedFromId = $activeBom->id;
-            foreach (array('id', 'modifiedOn', 'modifiedBy', 'createdOn', 'createdBy', 'containerId', 'prototypeId') as $fld) {
+            // Като при бутона за клониране: без данните за активирането и полетата, които рецептата не клонира
+            $skipFields = array('id', 'modifiedOn', 'modifiedBy', 'createdOn', 'createdBy', 'containerId', 'prototypeId', 'activatedOn', 'activatedBy');
+            $skipFields = array_merge($skipFields, arr::make(cls::get('cat_Boms')->fieldsNotToClone));
+            foreach ($skipFields as $fld) {
                 unset($nRec->{$fld});
             }
 

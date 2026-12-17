@@ -36,3 +36,4 @@
 Отделни редове в POS,cond_type_YesOrNo,,separateInPos,,no,active,,no,no
 Технологичен брак,cond_type_Percent,,productionScrap,,no,active,,no,no
 Страна на произход,cond_type_Key,,originCountry,,no,active,"class=drdata_Countries,select=commonName,selectBg=commonNameBg,displayVerbal=letterCode2",no,no
+Изисква регистрация,cond_type_YesOrNo,,requireLogin,,no,active,,no,yes

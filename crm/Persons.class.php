@@ -1960,6 +1960,7 @@ class crm_Persons extends core_Master
         $conf = core_Packs::getConfig('crm');
 
         $form = &$data->form;
+        doc_Threads::setContragentFormDefaults($form, true);
 
         if (empty($form->rec->id)) {
             $defaultGroupId = Request::get('groupId', 'int');

@@ -1,0 +1,107 @@
+/**
+ * Подреждане на параметрите и снимката на артикула в задания, договори и оферти.
+ *
+ * @package cat
+ * @author Stefan Arsov <stefan.arsof@gmail.com> with Codex
+ * @copyright 2026 Experta EOOD
+ * @license GPL 3
+ */
+
+/* В офертите височината на описанието включва и плаващата снимка. */
+.products-table div.dealProductDescription {
+    display: flow-root;
+}
+
+/* В тесен изглед снимката отляво би изместила само горната част на параметрите. */
+.narrow .products-table .dealProductDescription div.productImage {
+    float: right;
+    padding-inline: 8px 0;
+}
+
+/* Разгънат протокол за производство задава float: none и на останалите документи в нишката. */
+.wide .dealProductDescription .productPreviewHolder:not(.linkWithIcon) {
+    float: right !important;
+}
+
+/* Запазваме мястото на миниатюрата още преди зареждането ѝ. */
+:is(.jobTable, .dealProductDescription) .productImage a.fancybox img[width][height] {
+    width: revert-layer;
+}
+
+/* При вграждане на стиловете за PDF селекторите с :is() не се разчитат. */
+.products-table .dealProductDescription .colorName,
+:is(.jobTable, .dealProductDescription) .colorName {
+    top: 0;
+}
+
+.products-table .dealProductDescription .groupList .nowrap > .colorBox:nth-child(1),
+.products-table .dealProductDescription .colorName + .colorBox,
+:is(.jobTable, .dealProductDescription) .groupList .nowrap > .colorBox:first-child,
+:is(.jobTable, .dealProductDescription) .colorName + .colorBox {
+    top: 1px;
+    /* Долният ръб е основата на мострата дори когато тя съдържа &nbsp;. */
+    overflow: hidden;
+    vertical-align: baseline;
+}
+
+/* Мострите за мастила в описанието имат вградени vertical-align и margin-bottom. */
+:is(.jobTable, .dealProductDescription) .groupList :is(span, div):empty:not([class])[style*="background-color"][style*="vertical-align"] {
+    margin-bottom: 0 !important;
+    vertical-align: -1px !important;
+}
+
+/* Интервалът след тирето не трябва да образува празен ред. */
+.products-table .dealProductDescription .groupList > .small-padding > tr > td:nth-child(1),
+:is(.jobTable, .dealProductDescription) .groupList > .small-padding > tbody > tr > td:first-child:not([colspan]) {
+    white-space: nowrap;
+}
+
+/* В изходния HTML за PDF няма добавения от браузъра tbody. */
+.products-table .dealProductDescription .groupList > .small-padding > tr > td.productGroupInfo {
+    white-space: normal;
+}
+
+.products-table .dealProductDescription .groupList > .small-padding > tr > td:nth-child(2) {
+    width: 1%;
+}
+
+/* Пренасяме надписите между думите и пазим двоеточието до последната дума. */
+.products-table .dealProductDescription .groupList > .quiet,
+:is(.jobTable, .dealProductDescription) .groupList > .small-padding > tbody > tr > td:nth-child(2):not([colspan]),
+:is(.jobTable, .dealProductDescription) .stepParamTable > tbody > tr > td.quiet:first-child,
+:is(.jobTable, .dealProductDescription) .productGroupInfo,
+:is(.jobTable, .dealProductDescription) .stepProductSingleGroup {
+    overflow-wrap: normal;
+    word-break: normal;
+    hyphens: none;
+}
+
+:is(.jobTable, .dealProductDescription) .jobPreviewParams > tbody > tr > td:nth-child(2):not([colspan]) {
+    white-space: normal;
+    box-sizing: border-box;
+    width: var(--jobParamCaptionWidth);
+    min-width: var(--jobParamCaptionWidth);
+}
+
+/* Около снимката и под нея има различно място за стойностите, но надписите са с обща широчина. */
+:is(.jobTable, .dealProductDescription) .jobParamsAroundPreview {
+    display: block;
+}
+
+:is(.jobTable, .dealProductDescription) .jobParamsAroundPreview > tbody {
+    display: table;
+}
+
+:is(.jobTable, .dealProductDescription) .jobParamsAroundPreview > tbody + tbody {
+    clear: both;
+}
+
+:is(.jobTable, .dealProductDescription) .jobParamsAroundPreview > tbody > tr > td:first-child:not([colspan]) {
+    width: 0;
+    overflow-wrap: normal;
+}
+
+/* Дълъг надпис под снимката може да се пренесе, без да я измества от горните редове. */
+:is(.jobTable, .dealProductDescription) .jobParamsAroundPreview > tbody + tbody > tr > td:nth-child(2):not([colspan]) {
+    width: var(--jobParamCaptionWidth, 0px);
+}

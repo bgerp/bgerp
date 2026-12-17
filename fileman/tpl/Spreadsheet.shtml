@@ -1,0 +1,20 @@
+<main id="spreadsheet" data-url="[#dataUrl#]" data-worker="[#worker#]" data-cfb="[#cfb#]"
+      data-uncached="|Формулата няма записан резултат.||This formula has no saved result.|*">
+    <p id="sheetLoading" role="status">|Зареждане||Loading|*…</p>
+    <p id="sheetError" role="alert" hidden>|Таблицата не може да се отвори. Проверете другите изгледи на файла.||Cannot open the spreadsheet. Try another file view.|*</p>
+    <p id="sheetSize" role="alert" hidden>|Листът е твърде голям за преглед в таблица.||This sheet is too large for the grid preview.|*</p>
+    <p id="sheetEmpty" role="status" hidden>|Празен лист||Empty sheet|*</p>
+    <div id="sheetGrid" role="grid" tabindex="0" aria-readonly="true" aria-label="|Таблица||Table|*" hidden>
+        <div id="sheetCanvas"></div>
+    </div>
+    <div id="sheetPopup" role="note" hidden>
+        <strong></strong><button type="button" aria-label="|Затваряне||Close|*">×</button>
+        <div dir="auto"></div>
+    </div>
+    <small id="sheetIndexed" hidden>|Извлечени данни. Възможно е празните редове да липсват.||Extracted data. Empty rows may be omitted.|*</small>
+    <small id="sheetCalculated" hidden>|Някои стойности са изчислени само за прегледа.||Some values were calculated for this preview.|*</small>
+    <nav id="sheetNav" aria-label="|Листове||Sheets|*" hidden>
+        <select aria-label="|Избор на лист||Select sheet|*"></select>
+        <div></div>
+    </nav>
+</main>

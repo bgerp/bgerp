@@ -857,7 +857,7 @@ class store_ConsignmentProtocols extends core_Master
             $res['deliveryTime']['placeholder'] = ($cache && !empty($rec->deliveryTimeCalc)) ? $rec->deliveryTimeCalc : store_Stores::calcLoadingDate($rec->storeId, $rec->deliveryOn ?? null);
             $res['readyOn']['placeholder'] = ($cache && !empty($rec->readyOnCalc)) ? $rec->readyOnCalc : $this->getEarliestDateAllProductsAreAvailableInStore($rec);
 
-            $loadingOn = !empty($rec->deliveryTime) ? $rec->deliveryTime : ($rec->deliveryTimeCalc ?? null);
+            $loadingOn = !empty($rec->deliveryTime) ? $rec->deliveryTime : ($res['deliveryTime']['placeholder'] ?? null);
             $res['shipmentOn']['placeholder'] = ($cache && !empty($rec->shipmentOnCalc)) ? $rec->shipmentOnCalc : trans_Helper::calcShippedOnDate($rec->valior ?? null, $rec->lineId ?? null, $rec->activatedOn ?? null, $loadingOn);
         }
         
@@ -998,9 +998,9 @@ class store_ConsignmentProtocols extends core_Master
                 });
 
 
-                // Колко са салдата по сметката за ОП
+                // Колко са салдата по сметката за ОП (по оригинала - при рекламация контрагентът и видът са други)
                 $DetailMvc = cls::get('store_ConsignmentProtocolDetailsSend');
-                $blByNow = $mvc->getBlQuantitiesByNow($rec, dt::now());
+                $blByNow = $mvc->getBlQuantitiesByNow($Origin->fetch(), dt::now());
                 array_walk($blByNow, function($a) use (&$expectedQuantities) {
                     if($a->blQuantity <= 0) {$expectedQuantities[$a->productId] = abs($a->blQuantity);}
                 });
@@ -1093,7 +1093,7 @@ class store_ConsignmentProtocols extends core_Master
 
         // Извличане на нишките на заданията към продажбата и на нишките на ПО-та към тях
         $jQuery = planning_Jobs::getQuery();
-        $jQuery->where("#saleId = {$firstDocument->that} AND #state NOT IN ('draft', 'rejected')");
+        $jQuery->where("#saleId = {$firstDocument->that} AND #state NOT IN ('draft', 'pending', 'rejected')");
         $jQuery->show('threadId,containerId');
         $jobAll = $jQuery->fetchAll();
         if(!countR($jobAll)) return;

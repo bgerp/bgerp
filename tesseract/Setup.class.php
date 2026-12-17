@@ -121,7 +121,7 @@ class tesseract_Setup extends core_ProtoSetup
             return ;
         }
         
-        $tesseract = escapeshellcmd(self::get('PATH'));
+        $tesseract = escapeshellarg(self::get('PATH'));
 
         $haveError = false;
 
@@ -188,7 +188,7 @@ class tesseract_Setup extends core_ProtoSetup
     public static function getVersionAndSubVersion()
     {
         $versionArr = array();
-        $tesseract = escapeshellcmd(self::get('PATH'));
+        $tesseract = escapeshellarg(self::get('PATH'));
         @exec($tesseract . ' --version', $resArr, $erroCode);
         
         $tVerStr = $resArr[0] ?? null;
@@ -198,11 +198,10 @@ class tesseract_Setup extends core_ProtoSetup
             return $versionArr;
         }
         
-        $tVerStrArr = explode(' ', $tVerStr);
-        $tVerStrArr = explode('.', $tVerStrArr[1] ?? '', 2);
-        
-        $versionArr['version'] = $tVerStrArr[0];
-        $versionArr['subVersion'] = $tVerStrArr[1] ?? null;
+        if (preg_match('/^tesseract\s+v?(\d+)(?:\.(\S+))?/i', $tVerStr, $matches)) {
+            $versionArr['version'] = (int) $matches[1];
+            $versionArr['subVersion'] = $matches[2] ?? null;
+        }
         
         return $versionArr;
     }

@@ -9,7 +9,7 @@
  * @package   type
  *
  * @author    Milen Georgiev <milen@download.bg> и Yusein Yuseinov <yyuseinov@gmail.com>
- * @copyright 2006 - 2015 Experta OOD
+ * @copyright 2006 - 2026 Experta EOOD
  * @license   GPL 3
  *
  * @since     v 0.1
@@ -784,6 +784,7 @@ class type_Key extends type_Int
         
         if (is_array($options)) {
             $openGroup = false;
+            $newGroup = null;
             
             foreach ($options as $key => $titleArr) {
                 $title = $titleArr['title'];

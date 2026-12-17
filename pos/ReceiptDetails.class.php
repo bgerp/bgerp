@@ -701,16 +701,22 @@ class pos_ReceiptDetails extends core_Detail
             pos_TerminalException::expect(!empty($rec->productId), 'Няма такъв продукт в системата|*!');
             pos_TerminalException::expect(empty($rec->notSellable), "Артикулът е спрян от продажба|* #Art{$rec->productId}!");
 
-            // Ако няма цена
-            if (!$rec->price) {
-                $now = dt::mysql2verbal(dt::now(), 'd.m.Y H:i');
-                pos_TerminalException::expect(false,  "|*#Art{$rec->productId} |няма цена към|* <b>{$now}</b>!");
-            }
-
             $originProductRec = null;
             if (!empty($receiptRec->revertId) && $receiptRec->revertId != pos_Receipts::DEFAULT_REVERT_RECEIPT) {
                 $originProductRec = $this->findSale($rec->productId, $receiptRec->revertId, $rec->value);
                 pos_TerminalException::expect(is_object($originProductRec), 'Артикулът го няма в оригиналната бележка|*!');
+
+                // Сторнира се по цената от оригиналната бележка (ваучер, клиент, стара цена), както при зареждането ѝ
+                $rec->price = $originProductRec->price;
+                $rec->discountPercent = $originProductRec->inputDiscount ?? null;
+                $rec->autoDiscount = $originProductRec->autoDiscount ?? null;
+                $rec->amount = $rec->price * $rec->quantity;
+            }
+
+            // Ако няма цена
+            if (!$rec->price) {
+                $now = dt::mysql2verbal(dt::now(), 'd.m.Y H:i');
+                pos_TerminalException::expect(false,  "|*#Art{$rec->productId} |няма цена към|* <b>{$now}</b>!");
             }
 
             // Проверка дали избраната мярка приема подаденото количество

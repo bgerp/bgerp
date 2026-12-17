@@ -125,17 +125,20 @@ class fileman_Indexes extends core_Manager
      */
     public static function prepare_(&$data, $fh)
     {
-        if (!haveRole('debug') && !empty($data->rec)) {
-            if (fileman_Files::isDanger($data->rec, 0.00001)) {
-
-                return ;
-            }
-        }
-
         // Записи за текущия файл
         $data->fRec = fileman_Files::fetchByFh($fh);
+        $data->tabs = array();
         if (empty($data->fRec)) {
-            $data->tabs = array();
+
+            return;
+        }
+        $reason = fileman_FileSafety::reason($data->fRec);
+        if ($reason) {
+            $title = $reason === 'missing_data' ? 'Липсват данни за файла' : 'Засечен е риск от вирус';
+            $notice = new ET('<div class="fileman-safety" role="alert"><strong>[#1#]</strong>[#2#]</div>',
+                tr($title), tr('Автоматичната обработка и прегледът са спрени.'));
+            $notice->push('fileman/css/safety.css', 'CSS');
+            $data->tabs['safety'] = (object) array('title' => 'Безопасност', 'order' => 1, 'html' => $notice);
 
             return;
         }
@@ -145,9 +148,6 @@ class fileman_Indexes extends core_Manager
         
         // Вземаме уеб-драйверите за това файлово разширение
         $webdrvArr = self::getDriver($ext, $data->fRec->name);
-
-        // Масив с всички табове
-        $data->tabs = array();
 
         // Обикаляме всички открити драйвери
         foreach ($webdrvArr as $drv) {
@@ -172,6 +172,10 @@ class fileman_Indexes extends core_Manager
         if (!countR($tabsArr)) {
             
             return false;
+        }
+        if (isset($tabsArr['safety']) && countR($tabsArr) === 1) {
+
+            return $tabsArr['safety']->html;
         }
         
         if (empty($data->fhName)) {
@@ -736,7 +740,7 @@ class fileman_Indexes extends core_Manager
         $fNameStr = '';
         while ($fRec = $fQuery->fetch()) {
             // Да не се обработват опасните файлове
-            if (fileman::isDanger($fRec, 0.00001)) {
+            if (!fileman_FileSafety::canProcess($fRec)) {
 
                 return true;
             }

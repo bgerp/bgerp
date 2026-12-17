@@ -333,6 +333,10 @@ class doc_DocumentPlg extends core_Plugin
             $data->row = new stdClass();
         }
         
+        // Шаблонът на документа може да е подменил състоянието след вербализирането
+        if (cls::haveInterface('doc_ApprovalIntf', $mvc) && !is_object($data->row->state ?? null)) {
+            doc_ApprovalRequests::addStateHint($mvc, $data->rec, $data->row);
+        }
         $data->row->HEADER_STATE = $data->row->state ?? null;
         $data->row->iconStyle = 'background-image:url("' . sbf($mvc->getIcon($data->rec->id), '', Mode::is('text', 'xhtml') || Mode::is('printing')) . '");';
         $data->row->LetterHead = $mvc->getLetterHead($data->rec, $data->row);
@@ -397,6 +401,13 @@ class doc_DocumentPlg extends core_Plugin
     public function on_AfterPrepareSingleToolbar($mvc, &$res, $data)
     {
         $retUrl = array($mvc, 'single', $data->rec->id);
+
+        // Бутони за одобряващите на документа
+        if (($data->rec->state ?? null) == 'pending' && cls::haveInterface('doc_ApprovalIntf', $mvc) && ($approvalRec = doc_ApprovalRequests::getWaiting($data->rec->containerId ?? null))) {
+            if (doc_ApprovalRequests::haveRightFor('approve', $approvalRec)) {
+                $data->toolbar->addBtn('Одобрение', array('doc_ApprovalRequests', 'approve', $approvalRec->id, 'ret_url' => true), 'id=btnApprove,order=9', 'ef_icon = img/16/tick-circle-frame.png,title=Одобряване или отказ на документа');
+            }
+        }
 
         if (isset($data->rec->id) && $mvc->haveRightFor('reject', $data->rec) && ($data->rec->state != 'rejected')) {
             $rejArr = array($mvc, 'reject', $data->rec->id);
@@ -683,6 +694,11 @@ class doc_DocumentPlg extends core_Plugin
         if (isset($state)) {
             $row->STATE_CLASS .= " state-{$state}";
         }
+
+        // Чакащото и отказаното одобрение се отбелязват при състоянието
+        if (cls::haveInterface('doc_ApprovalIntf', $invoker)) {
+            doc_ApprovalRequests::addStateHint($invoker, $rec, $row);
+        }
         
         $row->modifiedDate = dt::mysql2verbal($rec->modifiedOn ?? null, 'd.m.Y');
         $row->createdDate = dt::mysql2verbal($rec->createdOn ?? null, 'd.m.Y');
@@ -900,7 +916,14 @@ class doc_DocumentPlg extends core_Plugin
                 $updateAll = false;
             }
 
-            doc_Containers::update($containerId, $updateAll, $rec->_notModified ?? null);
+            // Одобряващите получават известие за одобрението, а не и за споделянето
+            $approvers = !empty($rec->_approvalToSend) ? ($rec->_approvalToSend['ruleRec']->approvers ?? null) : null;
+            Mode::push('docApprovalSkipShareNotify', $approvers);
+            try {
+                doc_Containers::update($containerId, $updateAll, $rec->_notModified ?? null);
+            } finally {
+                Mode::pop('docApprovalSkipShareNotify');
+            }
         }
         
         // Само при активиране и оттегляне, се обновяват използванията на документи в документа
@@ -922,6 +945,14 @@ class doc_DocumentPlg extends core_Plugin
             }
         }
         
+        // Изпращане за одобрение или анулиране на чакащото
+        if (!empty($rec->_approvalToSend)) {
+            doc_ApprovalRequests::sendForApproval($mvc, $rec);
+        } elseif (!empty($rec->_cancelApproval)) {
+            unset($rec->_cancelApproval);
+            doc_ApprovalRequests::cancelWaiting($containerId);
+        }
+
         if (($rec->pendingSaved ?? null) === true) {
             $rec->pendingSaved = false;
             $mvc->pendingQueue[$rec->id] = $rec;
@@ -1669,23 +1700,29 @@ class doc_DocumentPlg extends core_Plugin
         // Екшън за разглеждане на файлове - добавя файловете в група и редикретва към сингъла му
         if ($action == 'viewfile') {
             $id = Request::get('id', 'int');
-            
-            $fh = Request::get('fh');
+
+            expect($fh = Request::get('fh', 'varchar'));
             
             $doc = doc_Containers::getDocument($id);
             
             $prev = $next = $cUrlStr = $findNext = $iPrev = null;
             $allFileArr = $fileNavArr = array();
             
-            if ($doc && $doc->haveRightFor('single') && !Mode::isReadOnly()) {
+            $canView = $doc && $doc->haveRightFor('single') && !Mode::isReadOnly();
+            $external = !core_Users::isPowerUser();
+            expect404(!$external || $canView);
+            if ($canView) {
                 $dRec = $doc->fetch();
                 
                 $linkedFilesArr = $doc->getLinkedFiles();
+                if ($external) {
+                    expect404(isset($linkedFilesArr[$fh]) && ($dRec->state ?? '') != 'rejected');
+                }
                 
                 if (!empty($linkedFilesArr)) {
                     $ourImgArr = core_Permanent::get('ourImgEmailArr');
                     
-                    $fileNavArr = core_Cache::get('doc_Files', 'fileNavArr|' . core_Users::getCurrent());;
+                    $fileNavArr = core_Cache::get('doc_Files', 'fileNavArr|' . core_Users::getCurrent()) ?: array();
 
                     foreach ($linkedFilesArr as $linkedFh => $name) {
                         $fRec = fileman::fetchByFh($linkedFh);
@@ -1731,6 +1768,11 @@ class doc_DocumentPlg extends core_Plugin
             $fileNavArr[$fh]['current'] = $cUrlStr;
             core_Cache::set('doc_Files', 'fileNavArr|' . core_Users::getCurrent(), $fileNavArr, 100);
 
+            // Документът вижда файла към своя момент
+            if (!empty($dRec)) {
+                $fh = fileman_Versions::getHnd($fh, doc_Files::getFilesTime($dRec));
+            }
+            
             $rUrl = array('fileman_Files', 'single', $fh);
 
             if ($currentTab = Request::get('currentTab')) {
@@ -1846,6 +1888,12 @@ class doc_DocumentPlg extends core_Plugin
         
         $rec->brState = $rec->state;
         $rec->state = 'rejected';
+
+        // Оттеглянето анулира чакащото одобрение; при възстановяване става чернова
+        if ($rec->brState == 'pending' && cls::haveInterface('doc_ApprovalIntf', $mvc) && doc_ApprovalRequests::getWaiting($rec->containerId)) {
+            doc_ApprovalRequests::cancelWaiting($rec->containerId);
+            $rec->brState = 'draft';
+        }
         
         $res = static::updateDocumentState($mvc, $rec);
         doc_Threads::setModification($rec->threadId);
@@ -2528,7 +2576,9 @@ class doc_DocumentPlg extends core_Plugin
             }
         }
         
-        if ($mvc->haveRightFor('pending', $form->rec) || (isset($rec->state) && $rec->state == 'pending')) {
+        // Заявка, чакаща одобрение, не може да се запише пак като заявка без право за това
+        $isApprovalPending = isset($rec->id) && (($rec->state ?? null) == 'pending') && cls::haveInterface('doc_ApprovalIntf', $mvc) && doc_ApprovalRequests::getWaiting($mvc->fetchField($rec->id, 'containerId'));
+        if ($mvc->haveRightFor('pending', $form->rec) || (isset($rec->state) && $rec->state == 'pending' && !$isApprovalPending)) {
             $form->toolbar->addSbBtn('Заявка', 'save_pending', 'id=btnPending,order=9.99989', 'ef_icon = img/16/tick-circle-frame.png');
         }
     }
@@ -2610,6 +2660,16 @@ class doc_DocumentPlg extends core_Plugin
                 unset($rec->threadId);
             }
             
+            // Редакцията анулира чакащото одобрение (след записа)
+            $hadApproval = false;
+            if (isset($rec->id) && empty($form->_cloneForm) && empty($form->rec->__isBeingChanged) && cls::haveInterface('doc_ApprovalIntf', $mvc)) {
+                $exRec = $mvc->fetch($rec->id, 'state,containerId', false);
+                if ($exRec->state == 'pending' && doc_ApprovalRequests::getWaiting($exRec->containerId)) {
+                    $rec->_cancelApproval = true;
+                    $hadApproval = true;
+                }
+            }
+
             // Ако документа е бил на заявка преди, обръща се в чернова
             if (isset($rec->id) && ($rec->state ?? null) == 'pending' && ($form->cmd == 'save') && empty($form->rec->__isBeingChanged)) {
                 $rec->state = 'draft';
@@ -2621,7 +2681,7 @@ class doc_DocumentPlg extends core_Plugin
                 $sP->updateOnShutdown = true;
             }
 
-            if (in_array($form->cmd, array('save_pending', 'save_pending_new')) && ($mvc->haveRightFor('pending', $rec) || ($rec->state ?? null) == 'pending')) {
+            if (in_array($form->cmd, array('save_pending', 'save_pending_new')) && ($mvc->haveRightFor('pending', $rec) || (($rec->state ?? null) == 'pending' && !$hadApproval))) {
                 // Преизчисляване на запазените количествата, ако новото състояние е "Заявка"
                 if (($rec->state ?? null) != 'pending') {
                     $sP = cls::get('store_Products');
@@ -2700,6 +2760,12 @@ class doc_DocumentPlg extends core_Plugin
         
         Mode::push('inlineDocument', true);
 
+        $forLlm = Mode::is('renderForLlm');
+        if ($forLlm) {
+            $fileDoc = $options->rec ?? $mvc->fetchRec($id);
+            Mode::push('fileVersionTime', doc_Files::getFilesTime($fileDoc));
+        }
+
         $sudoUser = null;
         if (!Mode::is('text', 'html')) {
 
@@ -2748,6 +2814,9 @@ class doc_DocumentPlg extends core_Plugin
         // Възстановяване на текущия потребител
         core_Users::exitSudo($sudoUser);
         
+        if ($forLlm) {
+            Mode::pop('fileVersionTime');
+        }
         Mode::pop('inlineDocument');
         
         // Връщаме старата стойност на 'text'
@@ -2972,13 +3041,14 @@ class doc_DocumentPlg extends core_Plugin
                 if (!doc_Threads::haveRightFor('single', $oRec->threadId, $userId) && ((($rec->createdBy ?? null) != $userId) || core_Users::haveRole('partner', $rec->createdBy ?? null))) {
                     
                     // Ако е инсталиран пакета 'colab'
-                    if (core_Packs::isInstalled('colab') && $oRec->threadId) {
+                    if (core_Packs::isInstalled('colab') && !empty($oRec->threadId)) {
 
                         // И нишката е споделена към контрактора (т.е първия документ в нея е видим и папката на нишката
                         // е споделена с партньора)
-                        $isVisibleToContractors = colab_Threads::haveRightFor('single', doc_Threads::fetch($oRec->threadId));
+                        $thread = doc_Threads::fetch((int) $oRec->threadId);
+                        $isVisibleToContractors = $thread && colab_Threads::haveRightFor('single', $thread, $userId);
 
-                        if ($isVisibleToContractors && doc_Containers::fetch($rec->containerId ?? null)->visibleForPartners == 'yes') {
+                        if ($isVisibleToContractors && !empty($oRec->containerId) && doc_Containers::fetchField((int) $oRec->containerId, 'visibleForPartners') == 'yes') {
                             
                             // Тогава позволяваме на контрактора да има достъп до сингъла на този документ
                             $requiredRoles = 'partner';
@@ -5251,6 +5321,11 @@ class doc_DocumentPlg extends core_Plugin
 
         // Обновяваме първия документ в продуктите
         cat_products_Packagings::updateFirstDocument($mvc, $rec);
+
+        // Активирането от одобряващ приключва чакащото одобрение
+        if (cls::haveInterface('doc_ApprovalIntf', $mvc)) {
+            doc_ApprovalRequests::approveOnActivation($rec->containerId ?? null);
+        }
 
         // Проверка дали има разлика в опаковките
         $notMatchArr = cat_products_Packagings::checkQuantity($mvc, $rec);

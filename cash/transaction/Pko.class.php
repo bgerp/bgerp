@@ -8,7 +8,7 @@
  * @package   cash
  *
  * @author    Ivelin Dimov <ivelin_pdimov@abv.com>
- * @copyright 2006 - 2015 Experta OOD
+ * @copyright 2006 - 2026 Experta EOOD
  * @license   GPL 3
  *
  * @since     v 0.1
@@ -168,9 +168,10 @@ class cash_transaction_Pko extends acc_DocumentTransactionSource
                 $entry[] = $entry1;
             }
 
-            if ($reverse === false) {
+            // Незаписаният ПКО (проверка преди запис) още няма безналични плащания
+            if ($reverse === false && !empty($rec->id)) {
                 $dQuery = cash_NonCashPaymentDetails::getQuery();
-                $dQuery->where("#classId = {$this->class->getClassId()} AND #objectId = '{$rec->id}'");
+                $dQuery->where("#classId = {$this->class->getClassId()} AND #objectId = {$rec->id}");
 
                 $cCode = currency_Currencies::getCodeById($rec->currencyId);
                 while ($dRec = $dQuery->fetch()) {

@@ -208,24 +208,6 @@ class planning_AssetResources extends core_Master
             $form->info = "<div class='formCustomInfo'>" . tr('Обвързано с')  . ' ' . implode(',', $protocolLinks) . "</div>";
         }
         
-        $defOptArr = array(
-            'unsortedFolders' => array('folders' => array(), 'users' => null),
-            'assetFolders' => array('folders' => array(), 'users' => null),
-            'systemFolderId' => array('folders' => array(), 'users' => null),
-        );
-        if (isset($rec->id)) {
-            $fQuery = planning_AssetResourceFolders::getQuery();
-            $fQuery->where(array("#classId = '[#1#]' AND #objectId = '[#2#]'", $mvc->getClassId(), $rec->id));
-            while ($fRec = $fQuery->fetch()) {
-                $Cover = doc_Folders::getCover($fRec->folderId);
-                $keyName = $Cover->isInstanceOf('doc_UnsortedFolders') ? 'unsortedFolders' : (($Cover->isInstanceOf('support_Systems') ? 'systemFolderId' : 'assetFolders'));
-                $defOptArr[$keyName]['folders'][$fRec->folderId] = $fRec->folderId;
-                if (!empty($fRec->users)) {
-                    $defOptArr[$keyName]['users'] = type_Keylist::merge($defOptArr[$keyName]['users'], $fRec->users);
-                }
-            }
-        }
-
         // Добавяне на достъпните за избор планиращи параметри
         $paramSuggestions = cat_Params::getTaskParamOptions($form->rec->planningParams ?? null);
         $form->setSuggestions("planningParams", $paramSuggestions);
@@ -283,12 +265,21 @@ class planning_AssetResources extends core_Master
             $field = $Cover->isInstanceOf('support_Systems') ? 'systemFolderId' : ($Cover->isInstanceOf('doc_UnsortedFolders') ? 'unsortedFolders' : 'assetFolders');
             $form->setDefault($field, keylist::addKey('', $defaultFolderId));
         } else {
-            $form->rec->unsortedFolders = type_Keylist::fromArray($defOptArr['unsortedFolders']['folders']);
-            $form->rec->unsortedUsers = type_Keylist::fromArray($defOptArr['unsortedFolders']['users']);
-            $form->rec->assetFolders = type_Keylist::fromArray($defOptArr['assetFolders']['folders']);
-            $form->rec->assetUsers = $defOptArr['assetFolders']['users'];
-            $form->rec->systemFolderId = type_Keylist::fromArray($defOptArr['systemFolderId']['folders']);
-            $form->rec->systemUsers = $defOptArr['systemFolderId']['users'];
+            $defOptArr = static::getLinkedFolders($rec->id ?? null, $missingFolderIds);
+            foreach (static::$folderUserFields as $field => $userField) {
+                $stored = keylist::toArray($rec->{$field} ?? null);
+                $linked = $defOptArr[$field]['folders'];
+                if ($missingFolderIds) {
+                    $rec->_missingByField[$field] = array_intersect_key($stored, $missingFolderIds);
+                }
+
+                // Миграцията оставя папките без връзка за ръчна проверка. Те не са част от избора.
+                if (array_diff_key($stored, $linked, $missingFolderIds)) {
+                    $form->_unlinkedByField[$field] = array('stored' => $stored, 'linked' => $linked, 'users' => $rec->{$userField} ?? null);
+                }
+                $rec->{$field} = keylist::fromArray($linked);
+                $rec->{$userField} = $defOptArr[$field]['users'];
+            }
         }
     }
     
@@ -339,6 +330,17 @@ class planning_AssetResources extends core_Master
 
             if (empty($rec->assetFolders) && !empty($rec->simultaneity)) {
                 $form->setWarning('assetFolders,simultaneity', "Избрана е едновременност, но не е избран център на дейност - ресурсът няма да може да бъде избиран в производствени операции|*!");
+            }
+
+            foreach ($form->_unlinkedByField ?? array() as $field => $old) {
+                $selected = keylist::toArray($rec->{$field} ?? null);
+                if ($selected != $old['linked']) {
+                    // При редакция през Аида непосочените полета се възстановяват от записа.
+                    // Различаваме ги от изрично избраните стари папки по подадените номера.
+                    $requested = keylist::toArray(Request::get($field, false));
+                    if ($selected != $old['stored'] || array_diff_key($requested, $old['linked'])) continue;
+                }
+                $rec->_preservedFolderFields[$field] = $old;
             }
         }
     }
@@ -522,10 +524,17 @@ class planning_AssetResources extends core_Master
                 $data->query->where(array("#type = '[#1#]'", $filterRec->type));
             }
 
+            // По връзките, както табът "Ресурси" и изборът в операциите: полетата в оборудването може да изостават
             if (!empty($filterRec->folderId)) {
-                $data->query->likeKeylist('assetFolders', $filterRec->folderId);
-                $data->query->orLikeKeylist('systemFolderId', $filterRec->folderId);
-                $data->query->orLikeKeylist('unsortedFolders', $filterRec->folderId);
+                $fQuery = planning_AssetResourceFolders::getQuery();
+                $fQuery->where(array("#classId = '[#1#]' AND #folderId = '[#2#]'", $mvc->getClassId(), $filterRec->folderId));
+                $fQuery->show('objectId');
+                $assetIds = arr::extractValuesFromArray($fQuery->fetchAll(), 'objectId');
+                if (countR($assetIds)) {
+                    $data->query->in('id', $assetIds);
+                } else {
+                    $data->query->where('1=2');
+                }
             }
 
             if (!empty($filterRec->state) && $filterRec->state != 'all') {
@@ -708,6 +717,134 @@ class planning_AssetResources extends core_Master
     
     
     /**
+     * Поле за папките от даден вид и съответният общ списък с отговорници
+     */
+    protected static $folderUserFields = array(
+        'unsortedFolders' => 'unsortedUsers',
+        'assetFolders' => 'assetUsers',
+        'systemFolderId' => 'systemUsers',
+    );
+
+
+    /**
+     * Папките и отговорниците на оборудването по вид (центрове, проекти, системи) от връзките му
+     *
+     * @param int|null   $id
+     * @param array|null $missingFolderIds Номера на липсващите папки, отделени от избираемите
+     * @param array|null $linksByFolder    Връзките с индивидуалните отговорници по папки
+     *
+     * @return array ['assetFolders' => ['folders' => [...], 'users' => keylist|null], ...]
+     */
+    public static function getLinkedFolders($id, &$missingFolderIds = null, &$linksByFolder = null)
+    {
+        $missingFolderIds = array();
+        $linksByFolder = array();
+        $res = array_fill_keys(array_keys(static::$folderUserFields), array('folders' => array(), 'users' => null));
+        if (empty($id)) return $res;
+
+        $fQuery = planning_AssetResourceFolders::getQuery();
+        $fQuery->where(array("#classId = '[#1#]' AND #objectId = '[#2#]'", static::getClassId(), $id));
+        while ($fRec = $fQuery->fetch()) {
+            $folderId = (int) ($fRec->folderId ?? 0);
+            $keyName = static::getFolderField($folderId);
+            if ($keyName === null) {
+                $missingFolderIds[$folderId] = $folderId;
+                continue;
+            }
+            $linksByFolder[$folderId] = $fRec;
+            $res[$keyName]['folders'][$folderId] = $folderId;
+            if (!empty($fRec->users)) {
+                $res[$keyName]['users'] = type_Keylist::merge($res[$keyName]['users'], $fRec->users ?? null);
+            }
+        }
+
+        return $res;
+    }
+
+
+    /**
+     * Ид-тата на оборудването, чиито връзки в момента се записват от самото него
+     */
+    public static $savingLinksOf = array();
+
+
+    /**
+     * Полето на оборудването за папката: центрове, проекти или системи
+     *
+     * @param int $folderId
+     *
+     * @return string|null null при липсваща папка
+     */
+    public static function getFolderField($folderId)
+    {
+        $folderId = (int) $folderId;
+        $folder = $folderId > 0 ? doc_Folders::fetch($folderId, 'coverClass,coverId') : null;
+        if (!$folder) return null;
+
+        $Cover = doc_Folders::getCover($folder);
+
+        return $Cover->isInstanceOf('doc_UnsortedFolders') ? 'unsortedFolders' : (($Cover->isInstanceOf('support_Systems') ? 'systemFolderId' : 'assetFolders'));
+    }
+
+
+    /**
+     * Добавя или маха папка от полетата на оборудването, когато връзката се прави или трие извън него (таб "Ресурси")
+     *
+     * @param int  $id
+     * @param int  $folderId
+     * @param bool $add
+     * @param bool $syncUsers При промяна на връзка обновяваме и отговорниците. Миграцията само допълва папки.
+     *
+     * @return bool дали полето е променено
+     */
+    public static function updateFolderField($id, $folderId, $add, $syncUsers = false)
+    {
+        $id = (int) $id;
+        $folderId = (int) $folderId;
+        if ($id <= 0 || $folderId <= 0 || !empty(static::$savingLinksOf[$id])) return false;
+        $field = static::getFolderField($folderId);
+        if ($field === null && $add) return false;
+
+        // При изтриване на връзка към липсваща папка вече не знаем в кое поле е номерът ѝ
+        $fields = $field !== null ? array($field) : array_keys(static::$folderUserFields);
+        $userField = $syncUsers && $field !== null ? static::$folderUserFields[$field] : null;
+        $rec = static::fetch($id, $userField ? array($field, $userField) : $fields, false);
+        if (!$rec) return false;
+
+        $changes = array();
+        foreach ($fields as $name) {
+            $current = $rec->{$name} ?? null;
+            if (!$add && !keylist::isIn($folderId, $current)) continue;
+            $value = $add ? keylist::addKey($current, $folderId) : keylist::removeKey($current, $folderId);
+            if ((string) $value !== (string) $current) {
+                $changes[$name] = $value === '' ? null : $value;
+            }
+        }
+        if ($userField) {
+            $users = static::getLinkedFolders($id)[$field]['users'];
+            if ((string) $users !== (string) ($rec->{$userField} ?? null)) {
+                $changes[$userField] = $users;
+            }
+        }
+
+        return static::saveFolderChanges($id, $changes);
+    }
+
+
+    /**
+     * Записва само променените полета без повторно извикване на синхронизацията на връзките
+     */
+    protected static function saveFolderChanges($id, $changes)
+    {
+        if (!$changes) return false;
+
+        $new = (object) (array('id' => (int) $id) + $changes);
+
+        return (bool) cls::get(get_called_class())->save_($new, array_keys($changes));
+    }
+
+
+    /**
      * Извиква се след успешен запис в модела
      *
      * @param core_Mvc     $mvc    Мениджър, в който възниква събитието
@@ -718,61 +855,74 @@ class planning_AssetResources extends core_Master
      */
     protected static function on_AfterSave(core_Mvc $mvc, &$id, $rec, &$fields = null, $mode = null)
     {
-        $rec = $mvc->fetch($id);
-        if (!$rec) return;
-
-        $rArr = array();
-        $allFoldersArr = array();
-
-        if (!empty($rec->unsortedFolders)) {
-            $rArr[] = array('folderId' => type_Keylist::toArray($rec->unsortedFolders), 'users' => $rec->unsortedUsers ?? null);
+        // При частичен запис дори без изричен списък участват само подадените полета.
+        $saved = $mvc->prepareSaveFields($fields, $rec);
+        // Запазените стари стойности не са заявка за споделяне в нови папки.
+        foreach ($rec->_preservedFolderFields ?? array() as $field => $old) {
+            unset($saved[$field]);
         }
+        $folderFields = array_merge(array_keys(static::$folderUserFields), static::$folderUserFields);
+        if (!$id || !$saved || !array_intersect(array_keys($saved), $folderFields)) return;
 
-        if (!empty($rec->assetFolders)) {
-            $rArr[] = array('folderId' => type_Keylist::toArray($rec->assetFolders), 'users' => $rec->assetUsers ?? null);
+        $stored = $mvc->fetch((int) $id);
+        if (!$stored) return;
+        static::$savingLinksOf[$id] = true;
+        try {
+            static::saveLinksFromFields($mvc, $stored, $saved);
+        } finally {
+            unset(static::$savingLinksOf[$id]);
         }
-        
-        if (!empty($rec->systemFolderId)) {
-            $rArr[] = array('folderId' => type_Keylist::toArray($rec->systemFolderId), 'users' => $rec->systemUsers ?? null);
-        }
+    }
 
+
+    /**
+     * Синхронизира само записаните групи папки и отговорници от оборудването
+     */
+    protected static function saveLinksFromFields($mvc, $rec, $fields)
+    {
+        $id = (int) ($rec->id ?? 0);
         $clsId = $mvc->getClassId();
-        foreach ($rArr as $r) {
-            if (!$r['folderId']) continue;
-            
-            foreach ($r['folderId'] as $fId) {
-                $fRec = planning_AssetResourceFolders::fetch(array("#classId = '[#1#]' AND #objectId = '[#2#]' AND #folderId = '[#3#]'", $clsId, $rec->id, $fId));
-                if (!$fRec) {
-                    $fRec = new stdClass();
-                    $fRec->classId = $clsId;
-                    $fRec->objectId = $rec->id;
-                    $fRec->folderId = $fId;
+        $linked = static::getLinkedFolders($id, $missingFolderIds, $linksByFolder);
+        $remove = $changes = array();
+        foreach (static::$folderUserFields as $field => $userField) {
+            if (!isset($fields[$field]) && !isset($fields[$userField])) continue;
+
+            $folders = $linked[$field]['folders'];
+            if (isset($fields[$field])) {
+                $selected = array_diff_key(keylist::toArray($rec->{$field} ?? null), $missingFolderIds);
+                $remove += array_diff_key($folders, $selected);
+                $folders = $selected;
+            }
+
+            // Формата показва обединението. Само изрична промяна го задава на всички папки от този вид.
+            $users = $rec->{$userField} ?? null;
+            $replaceUsers = isset($fields[$userField]) && keylist::toArray($users) != keylist::toArray($linked[$field]['users']);
+            $actualUsers = array();
+            foreach ($folders as $folderId) {
+                $link = $linksByFolder[$folderId] ?? null;
+                if (!$link) {
+                    $link = (object) array('classId' => $clsId, 'objectId' => $id, 'folderId' => (int) $folderId, 'users' => $users);
+                    planning_AssetResourceFolders::save($link);
+                } elseif ($replaceUsers && (string) ($link->users ?? null) !== (string) $users) {
+                    $link->users = $users;
+                    planning_AssetResourceFolders::save($link, 'users');
                 }
-                $allFoldersArr[$fId] = $fId;
-                $fRec->users = $r['users'];
-                
-                planning_AssetResourceFolders::save($fRec);
+                $actualUsers += keylist::toArray($link->users ?? null);
+            }
+
+            // При махане на папка отпадат само хората, които не отговарят за друга от същия вид.
+            if ($linked[$field]['folders'] && $actualUsers != keylist::toArray($users)) {
+                $changes[$userField] = $actualUsers ? keylist::fromArray($actualUsers) : null;
             }
         }
-        
-        if ($allFoldersArr) {
-            $values = implode(',', $allFoldersArr);
-            planning_AssetResourceFolders::delete(array("#classId = '[#1#]' AND #objectId = '[#2#]' AND #folderId NOT IN ([#3#])", $clsId, $rec->id, $values));
-        } else {
-            $delFolders = false;
-            if (!$fields) {
-                $delFolders = true;
-            } else {
-                $fields = arr::make(true);
-                if (!empty($fields['assetFolders']) || !empty($fields['systemFolderId']) || !empty($fields['unsortedFolders'])) {
-                    $delFolders = true;
-                }
-            }
-            
-            if ($delFolders) {
-                planning_AssetResourceFolders::delete(array("#classId = '[#1#]' AND #objectId = '[#2#]'", $clsId, $rec->id));
-            }
+
+        if ($remove) {
+            $query = planning_AssetResourceFolders::getQuery();
+            $query->where(array("#classId = '[#1#]' AND #objectId = '[#2#]'", $clsId, $id));
+            $query->in('folderId', arr::makeIds($remove));
+            $query->delete();
         }
+        static::saveFolderChanges($id, $changes);
     }
 
 
@@ -782,6 +932,20 @@ class planning_AssetResources extends core_Master
      */
     public static function on_BeforeSave($mvc, &$id, $rec, $fields = null, $mode = null)
     {
+        foreach ($rec->_preservedFolderFields ?? array() as $field => $old) {
+            $rec->{$field} = keylist::fromArray($old['linked'] + $old['stored']);
+            if (!$old['linked']) {
+                $userField = static::$folderUserFields[$field];
+                $rec->{$userField} = $old['users'];
+            }
+        }
+
+        foreach ($rec->_missingByField ?? array() as $field => $ids) {
+            if ($ids) {
+                $rec->{$field} = keylist::merge($rec->{$field} ?? null, $ids);
+            }
+        }
+
         // След първия запис новото поле е единствен източник, а старото остава неутрално.
         if (property_exists($rec, 'planningParamGroupDays')) {
             $rec->taskQuantization = 'weekly';
@@ -1242,24 +1406,38 @@ class planning_AssetResources extends core_Master
 
 
     /**
-     * Може ли материалното оборудването да се добави в посочената папка
+     * Може ли оборудването да се добави или премести в посочената папка
      *
-     * @param int $assetId
-     * @param int $folderId
+     * @param int      $assetId
+     * @param int      $folderId
+     * @param int|null $linkId Редактираната връзка при преместване
+     *
      * @return bool
      */
-    public static function canAssetBeAddedToFolder($assetId, $folderId)
+    public static function canAssetBeAddedToFolder($assetId, $folderId, $linkId = null)
     {
+        $assetId = (int) $assetId;
+        $folderId = (int) $folderId;
+        $linkId = (int) $linkId;
+        if ($assetId <= 0 || $folderId <= 0) return false;
+
         // Ограничението е само за папки на центрове на дейност, в система/проект може да се добавя свободно
         $Cover = doc_Folders::getCover($folderId);
         if (!$Cover->isInstanceOf('planning_Centers')) return true;
 
-        $resourceType = planning_AssetGroups::fetchField(planning_AssetResources::fetchField($assetId, 'groupId'), 'type');
+        $groupId = (int) planning_AssetResources::fetchField($assetId, 'groupId');
+        if ($groupId <= 0) return false;
+
+        $resourceType = planning_AssetGroups::fetchField($groupId, 'type');
         if ($resourceType == 'material') {
-            $assetClassId = planning_AssetResources::getClassId();
             $query = planning_AssetResourceFolders::getQuery();
             $query->EXT('coverClass', 'doc_Folders', 'externalKey=folderId');
-            $query->where("#classId = {$assetClassId} AND #objectId = {$assetId} AND #folderId != '{$folderId}' AND #coverClass = " . planning_Centers::getClassId());
+            $query->where(array("#classId = '[#1#]' AND #objectId = '[#2#]'", planning_AssetResources::getClassId(), $assetId));
+            $query->where(array("#folderId != '[#1#]' AND #coverClass = '[#2#]'", $folderId, planning_Centers::getClassId()));
+            // Старата папка на редактирания ред се заменя при записа.
+            if ($linkId > 0) {
+                $query->where(array("#id != '[#1#]'", $linkId));
+            }
 
             if ($query->count() > 0) return false;
         }

@@ -1572,7 +1572,7 @@ class planning_Tasks extends core_Master
             if (isset($rec->originId)) {
                 $origin = doc_Containers::getDocument($rec->originId);
                 $state = $origin->fetchField('state');
-                $notAllowedStates = ($action == 'edit') ? array('closed', 'rejected', 'draft') : array('closed', 'rejected', 'draft', 'stopped');
+                $notAllowedStates = ($action == 'edit') ? array('closed', 'rejected', 'draft', 'pending') : array('closed', 'rejected', 'draft', 'pending', 'stopped');
                 if (in_array($state, $notAllowedStates)) {
                     $requiredRoles = 'no_one';
                 }

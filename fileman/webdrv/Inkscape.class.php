@@ -8,7 +8,7 @@
  * @package   fileman
  *
  * @author    Yusein Yuseinov <yyuseinov@gmail.com>
- * @copyright 2006 - 2015 Experta OOD
+ * @copyright 2006 - 2026 Experta OOD
  * @license   GPL 3
  *
  * @since     v 0.1
@@ -114,6 +114,22 @@ class fileman_webdrv_Inkscape extends fileman_webdrv_ImageT
 
         return ($type == 'plain-svg') ? '--export-plain-svg --export-type=svg --export-filename=[#OUTPUTF#]' : "--export-type={$type} --export-filename=[#OUTPUTF#]";
     }
+
+
+    /**
+     * Област за PNG: по нарисуваното, цялата страница или областта на обект с всичко видимо в нея.
+     *
+     * @param string|null $area - null, page или идентификатор на SVG обект
+     * @return string
+     */
+    public static function getPngAreaOption($area = null)
+    {
+        if ($area === null) return '--export-area-drawing';
+        if ($area === 'page') return '--export-area-page';
+        expect(is_string($area) && preg_match('/\A[A-Za-z_][A-Za-z0-9_-]*\z/', $area));
+
+        return '--export-id=' . $area;
+    }
     
     
     /**
@@ -141,7 +157,7 @@ class fileman_webdrv_Inkscape extends fileman_webdrv_ImageT
 
         if ($to == 'png') {
             $height = static::$pngExportHeight;
-            $lineExec = 'inkscape [#INPUTF#] ' . self::getExportOption('png') . ' --export-area-drawing';
+            $lineExec = 'inkscape [#INPUTF#] ' . self::getExportOption('png') . ' ' . self::getPngAreaOption($otherParam['exportArea'] ?? null);
             if (!empty($otherParam['exportHeight'])) {
                 $lineExec .= ' --export-height=' . $otherParam['exportHeight'];
             }

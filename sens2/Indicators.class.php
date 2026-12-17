@@ -68,6 +68,11 @@ class sens2_Indicators extends core_Detail
      * Права за писане
      */
     public $canEdit = 'debug';
+
+    /**
+     * Кой може да променя само описанието на показанието
+     */
+    public $canDescribe = 'ceo,sens,admin';
     
     
     /**
@@ -109,6 +114,7 @@ class sens2_Indicators extends core_Detail
         $this->FLD('controllerId', 'key(mvc=sens2_Controllers, select=name, allowEmpty, find=everywhere)', 'caption=Контролер, mandatory, silent,refreshForm');
         $this->FLD('port', 'varchar(64)', 'caption=Порт, mandatory');
         $this->FLD('name', 'varchar(64,nullIfEmpty)', 'caption=Наименование,column=none');
+        $this->FLD('description', 'text(rows=3)', 'caption=Описание,hint=Какво означава показанието на този порт. Видимо за Аида при справки за показанията. Не въвеждайте данни за достъп.');
         $this->FLD('value', 'double(minDecimals=0, maxDecimals=4, smartRound)', 'caption=Стойност,smartCenter,input=none');
         $this->FLD('lastValue', 'datetime', 'caption=Към момент,oldFieldName=time,input=none');
         $this->FLD('lastUpdate', 'datetime', 'caption=Обновяване,column=none,input=none');
@@ -126,7 +132,39 @@ class sens2_Indicators extends core_Detail
     
     
     /**
+     * Редакцията на описанието не дава права за промяна на порта и показанията.
      *
+     * @return core_ET|Redirect
+     */
+    public function act_Describe()
+    {
+        $this->requireRightFor('describe');
+        expect($id = Request::get('id', 'int'));
+        expect($rec = $this->fetch($id, 'name,port,controllerId,description,state'));
+        $this->requireRightFor('describe', $rec);
+        $retUrl = getRetUrl() ?: array($this, 'list');
+        $form = $this->getForm(array('method' => 'POST'));
+        $form->title = 'Описание на индикатор||Indicator description|* ' . self::getRecTitle($rec);
+        $form->showFields = 'description';
+        $form->setDefault('id', $id);
+        $form->setDefault('description', $rec->description ?? '');
+        $form->input('description');
+        if ($form->isSubmitted()) {
+            $rec->description = $form->rec->description ?? '';
+            $this->save($rec, 'description');
+            $this->logWrite('Промяна на описанието', $id);
+
+            return new Redirect($retUrl);
+        }
+
+        $form->toolbar->addSbBtn('Запис', 'save', 'ef_icon=img/16/disk.png');
+        $form->toolbar->addBtn('Отказ', $retUrl, 'ef_icon=img/16/close-red.png');
+
+        return $this->renderWrapping($form->renderHtml());
+    }
+
+
+    /**
      * @param array $idArr
      *
      * @return string|core_ET
@@ -330,8 +368,13 @@ class sens2_Indicators extends core_Detail
     
     /**
      * Връща заглавието на дадения запис (името на порта)
+     *
+     * @param stdClass $rec
+     * @param bool $escape
+     * @param stdClass|null $controller Предварително зареден контролер при списък с показания
+     * @return string
      */
-    public static function getRecTitle($rec, $escape = true)
+    public static function getRecTitle($rec, $escape = true, $controller = null)
     {
         if (!empty($rec->name)) {
             $title = $rec->name;
@@ -342,17 +385,17 @@ class sens2_Indicators extends core_Detail
             return $title;
         }
         
-        $cRec = sens2_Controllers::fetch($rec->controllerId);
+        $cRec = $controller ?? sens2_Controllers::fetch((int) ($rec->controllerId ?? 0), 'name,config');
         
         $title = sens2_Controllers::getVerbal($cRec, 'name') . '.';
         
-        $nameVar = $rec->port . '_name';
+        $nameVar = ($rec->port ?? '') . '_name';
         $portName = $cRec->config->{$nameVar} ?? null;
 
         if ($portName) {
             $title .= $portName;
         } else {
-            $title .= $rec->port;
+            $title .= $rec->port ?? '';
         }
         
         if ($escape) {
@@ -518,6 +561,9 @@ class sens2_Indicators extends core_Detail
         $ddTools = &$row->_rowTools;
         $url = array('sens2_DataLogs', 'List', 'indicatorId' => $rec->id);
         $ddTools->addLink('Записи', $url, 'ef_icon=img/16/clock_history.png,title=Хронологични записи');
+        if ($mvc->haveRightFor('describe', $rec)) {
+            $ddTools->addLink('Описание', array($mvc, 'describe', $rec->id ?? null, 'ret_url' => true), 'ef_icon=img/16/edit.png,title=Описание на индикатора');
+        }
         
         $row->controllerId = sens2_Controllers::getLinkToSingle($rec->controllerId, 'name');
         
@@ -567,6 +613,9 @@ class sens2_Indicators extends core_Detail
         }
 
         $row->title = ht::createLink($row->title, $url, null, "ef_icon=img/16/{$icon}");
+        if (strlen($rec->description ?? '')) {
+            $row->title .= '<br><small>' . self::getVerbal($rec, 'description') . '</small>';
+        }
 
         if (!empty($rec->error)) {
             $row->ROW_ATTR['class'] = 'state-closed';

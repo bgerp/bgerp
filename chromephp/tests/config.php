@@ -21,9 +21,12 @@ function defIfNot($name, $value) { if (!defined($name)) define($name, $value); }
 class core_ProtoSetup
 {
     public static $version = '1.16.1';
+    public static $network = 'no';
     /** Изолира избора от базата данни. */
-    public static function get($name) { return self::$version; }
+    public static function get($name) { return $name === 'RESTRICT_NETWORK' ? self::$network : self::$version; }
 }
+/** Филтърът липсва в тази изолирана инсталация. */
+function getFullPath($path) { return false; }
 class cls
 {
     /** Composer е предоставен от теста. */
@@ -67,6 +70,10 @@ expect(chromephp_Setup::isLibraryInstalled(), 'Installed selected version reject
 expect(strpos($setup->checkConfig(), 'Chrome/Chromium') !== false, 'Missing binary accepted');
 chromephp_Browser::$binary = true;
 expect($setup->checkConfig() === null, 'Valid configuration rejected');
+expect(CHROMEPHP_RESTRICT_NETWORK === 'no' && !chromephp_Setup::isOffline(), 'Unexpected protection by default');
+core_ProtoSetup::$network = 'yes';
+expect(strpos($setup->checkConfig(), 'chromePdf.py') !== false, 'Missing network filter accepted');
+core_ProtoSetup::$network = 'no';
 expect(chromephp_Setup::loadLibrary());
 expect(class_exists('HeadlessChromium\\BrowserFactory'));
 $reflection = new ReflectionClass('HeadlessChromium\\BrowserFactory');

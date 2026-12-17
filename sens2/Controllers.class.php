@@ -120,6 +120,7 @@ class sens2_Controllers extends core_Master
     {
         $this->FLD('name', 'identifier(64,utf8)', 'caption=Наименование, mandatory,notConfig');
         $this->FLD('driver', 'class(interface=sens2_ControllerIntf, allowEmpty, select=title)', 'caption=Драйвер,silent,mandatory,notConfig,placeholder=Драйвер');
+        $this->FLD('description', 'text(rows=5)', 'caption=Предназначение,notConfig,column=none,hint=Какво следи или управлява контролерът и къде. Видимо за Аида при справки за показанията. Не въвеждайте данни за достъп.');
         $this->FLD('config', 'blob(serialize, compress)', 'caption=Конфигурация,input=none,single=none,column=none');
         $this->FLD('state', 'enum(active=Активен, closed=Спрян)', 'caption=Състояние,input=none');
         $this->FLD('persistentState', 'blob(serialize)', 'caption=Персистентно състояние,input=none,single=none,column=none');
@@ -169,6 +170,10 @@ class sens2_Controllers extends core_Master
         
         if (!empty($rec->driver)) {
             self::prepareConfigForm($form, $rec);
+            $info = sens2_DriverDescriptions::getInfo($rec->driver);
+            if ($info !== '') {
+                $form->setInfoBeforeField('description', ET::escape($info));
+            }
         }
         
         if (!empty($rec->id)) {
@@ -690,6 +695,7 @@ class sens2_Controllers extends core_Master
     public static function on_AfterRecToVerbal($mvc, $row, $rec, $fields)
     {
         if (isset($fields['-single'])) {
+            $row->driverInfo = sens2_DriverDescriptions::getInfo($rec->driver ?? null);
             $Driver = cls::get($rec->driver);
             $path = $Driver->getPicture($rec->config);
             if (!$path) {

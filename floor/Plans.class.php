@@ -9,7 +9,7 @@
  * @package   floor
  *
  * @author    Milen Georgiev <milen@experta.bg>
- * @copyright 2006 - 2020 Experta OOD
+ * @copyright 2006 - 2026 Experta EOOD
  * @license   GPL 3
  *
  * @since     v 0.1
@@ -199,16 +199,17 @@ class floor_Plans extends core_Master {
             $planId = Request::get('id', 'int');
         }
 
+        expect(ctype_digit((string) $planId) && $planId > 0);
+        $planId = (int) $planId;
         expect($pRec = floor_Plans::fetch($planId));
 
-        $width = self::toPix($pRec->width, $pRec->zoom);
-        $height = self::toPix($pRec->height, $pRec->zoom);
-        if(!$pRec->backgroundColor) {
-            $pRec->backgroundColor = 'white';
-        }
+        $zoom = $pRec->zoom ?? 1;
+        $width = self::toPix($pRec->width ?? 0, $zoom);
+        $height = self::toPix($pRec->height ?? 0, $zoom);
+        $background = !empty($pRec->backgroundColor) ? $pRec->backgroundColor : 'white';
         
         $style = array();
-        if($pRec->image) {
+        if(!empty($pRec->image)) {
             $style[] =  "background-image:url('" . trim(fileman_Download::getDownloadUrl($pRec->image)) . "')";
             $style[] = "background-size: {$width}px {$height}px";
         }
@@ -221,60 +222,67 @@ class floor_Plans extends core_Master {
             $styleStr = '';
         }
         
-        if($tabs) {
-            $tpl = new ET("{$tabs}<div class='holder' data-id=\"{$planId}\" id=\"floor\"><div  class=\"floor\" style=\"width:{$width}px;height:{$height}px; background-color:{$pRec->backgroundColor};{$styleStr}\">[#OBJECTS#]</div></div>");
-        } else {
-            $tpl = new ET("<div class='holder' data-id=\"{$planId}\" id=\"floor\"> <div  class=\"floor\" style=\"width:{$width}px;height:{$height}px; background-color:{$pRec->backgroundColor};{$styleStr}\">[#OBJECTS#]</div></div>");
-        }
+        $tpl = new ET("{$tabs}<div class='holder' data-id=\"{$planId}\" id=\"floor\">[#PLAN_SUMMARY#]<div  class=\"floor\" style=\"width:{$width}px;height:{$height}px; background-color:{$background};{$styleStr}\">[#OBJECTS#]</div></div>");
         
         jqueryui_Ui::enable($tpl);
-        $refreshTime = Mode::is('screenMode', 'narrow') ? 60000 : 3000;
-        jquery_Jquery::run($tpl, $design ? 'editFloorplan();' : 'calculatePosition();setTimeout(refreshFloor, ' . $refreshTime . ');');
+        if ($design) {
+            jquery_Jquery::run($tpl, 'editFloorplan();');
+        } elseif (!Request::get('ajax_mode')) {
+            $refreshTime = Mode::is('screenMode', 'narrow') ? 60000 : 3000;
+            // При изход от друг таб входът трябва да върне към изгледа, а не към RefreshFloor.
+            $parentUrl = json_encode(toUrl(getCurrentUrl(), 'local'), JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT);
+            jquery_Jquery::run($tpl, "calculatePosition();setTimeout(refreshFloor, {$refreshTime}, {$parentUrl});");
+        }
         $tpl->push('floor/css/floorplan.css', 'CSS');
         $tpl->push('floor/js/floorplan.js', 'JS');
 
         $Objects = cls::get('floor_Objects');
         
         $query = $Objects->getQuery();
+        $rows = $planData = array();
         
-        while($oRec = $query->fetch("#planId = {$planId}")) {
+        $query->where(array("#planId = [#1#]", $planId));
+        while($oRec = $query->fetch()) {
             
-            $w = self::toPix($oRec->width, $pRec->zoom);
-            $h = self::toPix($oRec->height, $pRec->zoom);
-            $x = self::toPix($oRec->x, $pRec->zoom);
-            $y = self::toPix($oRec->y, $pRec->zoom);
+            $w = self::toPix($oRec->width ?? 0, $zoom);
+            $h = self::toPix($oRec->height ?? 0, $zoom);
+            $x = self::toPix($oRec->x ?? 0, $zoom);
+            $y = self::toPix($oRec->y ?? 0, $zoom);
             $text = $Objects->getVerbal($oRec, 'text');
             if(!$text) {
                 $text = $Objects->getVerbal($oRec, 'name');
             }
-            $borderWidth = $oRec->borderWidth;
+            $borderWidth = $oRec->borderWidth ?? '';
 
-            $borderColor = $oRec->borderColor ? $oRec->borderColor : "#333";
+            $borderColor = !empty($oRec->borderColor) ? $oRec->borderColor : "#333";
             
             $style = array();
 
-            if($oRec->backgroundColor) {
-                $o = $oRec->opacity ? $oRec->opacity : 1;
+            if(!empty($oRec->backgroundColor)) {
+                $o = !empty($oRec->opacity) ? $oRec->opacity : 1;
                 list($r, $g, $b) = color_Object::hexToRgbArr($oRec->backgroundColor);
                 $style['background-color'] = "background-color:rgba($r, $g, $b, $o)";
             }
             
-            if($oRec->image) {
+            if(!empty($oRec->image)) {
                 $style['background-image'] = "background-image:url('" . trim(fileman_Download::getDownloadUrl($oRec->image)) . "')";
                 $style['background-size'] = "background-size: {$w}px";
             }
 
-            $decorator = null;
-            if($pRec->decorator) $decorator = $pRec->decorator;
-            if($oRec->decorator) $decorator = $oRec->decorator;
+            $objectId = (int) ($oRec->id ?? 0);
+            $decorator = !empty($oRec->decorator) ? $oRec->decorator : ($pRec->decorator ?? null);
         
             if($decorator && (!$design)) {
                 $d = cls::get($decorator);
-                $d->decorate($oRec->sysName ? $oRec->sysName : $oRec->name, $style, $text);
+                $name = !empty($oRec->sysName) ? $oRec->sysName : ($oRec->name ?? '');
+                $data = $d->decorate($name, $style, $text);
+                if (isset($data) && method_exists($d, 'getPlanSummary')) {
+                    $planData[$decorator][$objectId] = $data;
+                }
             }
 
             if($design) {
-                $url = toUrl(array('floor_Objects', 'edit', $oRec->id, 'ret_url' => true));
+                $url = toUrl(array('floor_Objects', 'edit', $objectId, 'ret_url' => true));
                 $dblClick = "ondblclick='document.location=\"{$url}\"'";
             } else {
                 $dblClick = '';
@@ -294,9 +302,19 @@ class floor_Plans extends core_Master {
                 $styleObj = '';
             }
 
-            $r = round(min($w, $h) * $oRec->round);
-            $tpl->append("<div id='{$oRec->id}' class='floor-object' {$dblClick} style=\"left:{$x}px;top:{$y}px;width:{$w}px;height:{$h}px;border-radius:{$r}px;border: {$borderWidth}px solid {$borderColor};{$styleStr};\">
-                <div class='floor-obj' {$styleObj}>{$text}</div></div>", 'OBJECTS');
+            $r = round(min($w, $h) * ($oRec->round ?? 0));
+            $rows[$objectId] = "<div id='{$objectId}' class='floor-object' {$dblClick} style=\"left:{$x}px;top:{$y}px;width:{$w}px;height:{$h}px;border-radius:{$r}px;border: {$borderWidth}px solid {$borderColor};{$styleStr};\">
+                <div class='floor-obj' {$styleObj}>{$text}";
+        }
+
+        // Декораторът може да обобщи своите обекти и да отбележи изключенията в тях.
+        $notes = array();
+        foreach ($planData as $decorator => $data) {
+            $summary = cls::get($decorator)->getPlanSummary($data, $notes);
+            $tpl->append($summary, 'PLAN_SUMMARY');
+        }
+        foreach ($rows as $objectId => $row) {
+            $tpl->append($row . ($notes[$objectId] ?? '') . '</div></div>', 'OBJECTS');
         }
 
         return $tpl;
@@ -382,7 +400,7 @@ class floor_Plans extends core_Master {
     {
         $id = Request::get('floorId', 'int');
         
-        if($rec = self::fetch($id)) {
+        if ($id > 0 && ($rec = self::fetch($id))) {
             $this->requireRightFor('view', $rec);
             $res = array();
             $tpl = $this->act_View($id);

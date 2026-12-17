@@ -37,12 +37,15 @@ class gdocs_Plugin extends core_Plugin
                     }
                     $url = 'https://docs.google.com/viewer?url=' . rawurlencode($downloadUrl);
                     
+                    // Щом файлът се отваря в Euro-Office, Google Docs е в скритото меню
+                    $row = (core_Packs::isInstalled('eurooffice') && eurooffice_Sessions::canOpen($rec)) ? 2 : 1;
+                    
                     // Добавяме бутона
                     $toolbar->addBtn(
                         'Отвори',
                         $url,
                         "id='btn-gdocs', checkPrivateHost, ef_icon=gdocs/img/drive.png, title=Разглеждане с GOOGLE DOCS",
-                        array('target' => '_blank', 'order' => '20', 'row' => 1)
+                        array('target' => '_blank', 'order' => '20', 'row' => $row)
                     );
                 }
             } catch (core_Exception_Expect $expect) {

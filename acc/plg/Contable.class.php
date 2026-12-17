@@ -9,7 +9,7 @@
  * @package   acc
  *
  * @author    Stefan Stefanov <stefan.bg@gmail.com> и Ivelin Dimov <ivelin_pdimov@abv.com>
- * @copyright 2006 - 2016 Experta OOD
+ * @copyright 2006 - 2026 Experta EOOD
  * @license   GPL 3
  *
  * @since     v 0.1
@@ -706,6 +706,8 @@ class acc_plg_Contable extends core_Plugin
     
     /**
      * Помощна ф-я за контиране на документ
+     *
+     * @return bool|null - false ако документът е изпратен за одобрение
      */
     private static function conto($mvc, $id)
     {
@@ -715,11 +717,19 @@ class acc_plg_Contable extends core_Plugin
         $period = acc_Periods::fetchByDate($mvc->getValiorValue($rec));
         expect($period && ($period->state != 'closed' && $period->state != 'draft'), 'Не може да се контира в несъществуващ, бъдещ или затворен период');
         $cRes = acc_Journal::saveTransaction($mvc->getClassId(), $rec);
+
+        // Изпратен е за одобрение, не е контиран
+        if ($cRes === acc_Journal::SENT_FOR_APPROVAL) {
+
+            return false;
+        }
         
         if (empty($cRes)) {
             $handle = $mvc->getHandle($rec->id);
             $cRes = 'НЕ Е контиран';
             status_Messages::newStatus("#{$handle} |" . $cRes);
+
+            return;
         } elseif ($rec->state == 'active' && ($rec->_reconto ?? false) !== true) {
             $mvc->logWrite('Контиране на документ', $id);
         }
@@ -740,7 +750,6 @@ class acc_plg_Contable extends core_Plugin
     public static function on_AfterConto(core_Mvc $mvc, &$res, $id)
     {
         $rec = $mvc->fetchRec($id);
-        core_Locks::release("conto_{$mvc->getClassId()}_{$rec->id}");
 
         // Ако документа се контира при обединяване със сделка да не се try/catch
         if(Mode::is('isBeingClosedWithDeal')){
@@ -749,7 +758,9 @@ class acc_plg_Contable extends core_Plugin
         }
 
         try {
-            self::conto($mvc, $rec);
+            if (self::conto($mvc, $rec) === false) {
+                $res = false;
+            }
         } catch (acc_journal_RejectRedirect $e) {
 
             $mvc->invoke('beforeContoRedirectError', array($rec));

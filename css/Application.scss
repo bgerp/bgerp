@@ -92,7 +92,7 @@ $orange: #f90; /*оранжево като при ховър на менюто*/
 	td{
 		vertical-align: top;
 		line-height: 1.5em;
-		&:first-child {
+		&.rowtools-column {
 			white-space:nowrap;
 		}
 	}
@@ -806,7 +806,7 @@ div.productImage {
 	}
 }
 
-.products-table,  .jobTable, .general-product-description, .sales_SalesDetails, .store_ShipmentOrderDetails {
+.products-table,  .jobTable, .general-product-description, .sales_SalesDetails, .purchase_PurchasesDetails, .store_ShipmentOrderDetails {
 	.productPreview {
 		max-width: 320px;
 		max-height: 320px;
@@ -952,7 +952,7 @@ div.productImage {
 	border-radius:5px;
 }
 
-.products-table,  .jobTable, .sales_SalesDetails .productImage{
+.products-table,  .jobTable, .sales_SalesDetails .productImage, .purchase_PurchasesDetails .productImage{
 	a.fancybox img{
 		max-width: 320px;
 	    max-height: 320px;
@@ -4787,6 +4787,12 @@ fieldset.sharing-history {
        background-color: rgba(243, 255, 142, 0.8) !important;
        color: black !important;
     }
+
+	&.requireLogin {
+		background-color: #fdf6e7 !important;
+		border: 1px solid #e39b1b !important;
+		color: #8a5a06 !important;
+	}
 }
 .eshop-product-list-param {
 	font-size: 0.85em;

@@ -1255,6 +1255,16 @@ body.eshop-public .cart-holder-external .cart-payment-note::before {
     background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='24' height='24' fill='none' stroke='%232f7d4f' stroke-width='1.7' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect x='2' y='5' width='20' height='14' rx='2'/%3E%3Cpath d='M2 10h20M6 15h4'/%3E%3C/svg%3E") center / contain no-repeat;
 }
 body.eshop-public .cart-holder-external .cart-payment-note b { color: #2f7d4f; }
+/* Вход за артикули само за регистрирани клиенти: известие над бутона, иконата е профил */
+body.eshop-public .cart-holder-external .cart-login-note {
+    position: relative; margin: 0 0 0.75rem; padding: 0.75rem 1rem 0.75rem 3.25rem;
+    border: 1px solid #f0d9a8; border-left: 4px solid #e39b1b; border-radius: 0.5rem;
+    background: #fdf6e7; color: var(--c-ink); font-size: 0.9375rem; line-height: 1.45;
+}
+body.eshop-public .cart-holder-external .cart-login-note::before {
+    content: ""; position: absolute; left: 1rem; top: 50%; width: 1.5rem; height: 1.5rem; transform: translateY(-50%);
+    background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='24' height='24' fill='none' stroke='%23b8740b' stroke-width='1.7' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='12' cy='8' r='4'/%3E%3Cpath d='M4 21a8 8 0 0 1 16 0'/%3E%3C/svg%3E") center / contain no-repeat;
+}
 body.eshop-public .cartInfoBlock .order-info { margin: 0; padding: 0; }
 body.eshop-public .cartInfoBlock h4 { background: none; color: var(--c-ink); font-size: 1.0625rem; }
 body.eshop-public .cartInfoBlock table { width: 100%; margin-left: 0 !important; }

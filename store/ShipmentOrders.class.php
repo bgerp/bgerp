@@ -863,7 +863,7 @@ class store_ShipmentOrders extends store_DocumentMaster
 
         if (isset($rec)) {
             $res['deliveryTime']['placeholder'] = ($cache && !empty($rec->deliveryTimeCalc)) ? $rec->deliveryTimeCalc : $this->getDefaultLoadingDate($rec, $rec->deliveryOn ?? null, $cache);
-            $loadingOn = !empty($rec->deliveryTime) ? $rec->deliveryTime : ($rec->deliveryTimeCalc ?? null);
+            $loadingOn = !empty($rec->deliveryTime) ? $rec->deliveryTime : ($res['deliveryTime']['placeholder'] ?? null);
             $res['readyOn']['placeholder'] = ($cache && !empty($rec->readyOnCalc)) ? $rec->readyOnCalc : $this->getEarliestDateAllProductsAreAvailableInStore($rec);
             $res['shipmentOn']['placeholder'] = ($cache && !empty($rec->shipmentOnCalc)) ? $rec->shipmentOnCalc : trans_Helper::calcShippedOnDate($rec->valior ?? null, $rec->lineId ?? null, $rec->activatedOn ?? null, $loadingOn);
             $res['deliveryOn']['placeholder'] = ($cache && !empty($rec->deliveryOnCalc)) ? $rec->deliveryOnCalc : trans_Helper::calcDeliveryOnDate($rec->threadId, $rec->valior);
@@ -877,7 +877,7 @@ class store_ShipmentOrders extends store_DocumentMaster
      * Коя е дефолтната дата за натоварване
      *
      * @param int|stdClass $id - ид или запис
-     * @param datetime $deliveryDate - краен срок на доставка
+     * @param datetime $deliveryDate - датата на доставка в документа
      * @param boolean $cache - работен кеш
      * @return datetime              - датата на натоварване
      */
@@ -891,19 +891,22 @@ class store_ShipmentOrders extends store_DocumentMaster
 
         if (!$cache || $res === false) {
 
+            // Срокът на доставка от договора е краен срок, а не дата на товарене - смята се само от датата на доставка в документа
+            if (empty($deliveryDate)) {
+
+                return null;
+            }
+
             // Кой е първия документ в нишката
             $firstDoc = doc_Threads::getFirstDocument($rec->threadId);
 
             $firstRec = null;
             if (is_object($firstDoc) && $firstDoc->isInstanceOf('sales_Sales')) {
-                $firstRec = $firstDoc->fetch('deliveryTermId,deliveryCalcTransport,deliveryData,deliveryTermTime,valior,deliveryTime');
+                $firstRec = $firstDoc->fetch('deliveryTermId,deliveryCalcTransport,deliveryData');
             }
 
             // Записът на продажбата може да липсва (изтрит)
             if (is_object($firstRec)) {
-                if (empty($deliveryDate)) {
-                    $deliveryDate = !empty($firstRec->deliveryTermTime) ? dt::addSecs($firstRec->deliveryTermTime, $firstRec->valior) : $firstRec->deliveryTime;
-                }
 
                 // Има ли калкулатор за транспорт
                 if ($Calculator = cond_DeliveryTerms::getTransportCalculator($firstRec->deliveryTermId)) {

@@ -9,7 +9,7 @@
  * @package   cms
  *
  * @author    Ivelin Dimov <ivelin_pdimov@abv.com>
- * @copyright 2006 - 2016 Experta OOD
+ * @copyright 2006 - 2026 Experta EOOD
  * @license   GPL 3
  *
  * @since     v 0.12
@@ -132,12 +132,21 @@ class cms_Profiles extends core_Master
         // Рендираме изгледа
         $tpl = $this->Profile->renderSingle($data);
         if (haveRole('partner') && core_Packs::isInstalled('colab')) {
+            $companyRows = '';
             foreach (colab_Folders::getSharedFolders($userId, false, 'crm_ContragentAccRegIntf') as $folderId) {
                 $cover = doc_Folders::getCover($folderId);
                 if (!$cover->isInstanceOf('crm_Companies')) continue;
                 $company = crm_Companies::fetch($cover->that);
                 $link = crm_CompanyUpdates::partnerLink($company, array($this, 'single'));
-                if ($link) $tpl->append(new core_ET('<p>[#1#] · [#2#]</p>', core_Type::escape($company->name), $link));
+                if ($link) {
+                    $companyRows .= "<tr><td class='dt'>" . core_Type::escape($company->name) . "</td><td>{$link}</td></tr>";
+                }
+            }
+
+            // Фирмите на партньора - отделна секция като останалите в профила
+            if (!empty($companyRows)) {
+                $companiesTpl = new core_ET("<fieldset class='detail-info'><legend class='groupTitle'>[#1#]</legend><div class='groupList'><table>[#2#]</table></div></fieldset>", tr('Фирми'), $companyRows);
+                $tpl->append($companiesTpl, 'DETAILS');
             }
         }
         

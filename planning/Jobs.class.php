@@ -16,15 +16,28 @@
  */
 class planning_Jobs extends core_Master
 {
-    // Досегашните настройки съдържат само полето view под този ключ.
+    /**
+     * Ключ на запомнените настройки на филтъра (досегашните съдържат само полето view)
+     */
     const LIST_FILTER_KEY = 'planningJobsListView';
+
+
+    /**
+     * Полета на филтъра, специфични за списъка на заданията
+     */
     const LIST_FILTER_SPECIFIC_FIELDS = 'view';
-    const LIST_VIEW_TYPE = 'enum(activeAndWakeupAndStopped=Активни+Събудени+Спрени,all=Всички,progress=Според изпълнението,overdue=Просрочен падеж,draft=Черновите,active=Активните,activenotasks=Активните без задачи,stopped=Спрените,closed=Приключените,wakeup=Събудените)';
+
+
+    /**
+     * Възможни изгледи по състояние във филтъра на списъка
+     */
+    const LIST_VIEW_TYPE = 'enum(activeAndWakeupAndStopped=Активни+Събудени+Спрени,all=Всички,progress=Според изпълнението,overdue=Просрочен падеж,draft=Черновите,pending=Чакащи одобрение,active=Активните,activenotasks=Активните без задачи,stopped=Спрените,closed=Приключените,wakeup=Събудените)';
+
 
     /**
      * Интерфейси, поддържани от този мениджър
      */
-    public $interfaces = 'doc_DocumentIntf,hr_IndicatorsSourceIntf';
+    public $interfaces = 'doc_DocumentIntf,hr_IndicatorsSourceIntf,doc_ApprovalIntf';
     
     
     /**
@@ -62,7 +75,7 @@ class planning_Jobs extends core_Master
     /**
      * Плъгини за зареждане
      */
-    public $loadList = 'plg_RowTools2, store_plg_StockPlanning, cat_plg_LogPackUsage, doc_DocumentPlg, doc_plg_Tabs, planning_plg_StateManager, doc_SharablePlg, planning_Wrapper, support_plg_IssueSource, plg_Sorting, acc_plg_DocumentSummary, plg_Search, change_Plugin, plg_Clone, plg_Printing, doc_plg_SelectFolder, cat_plg_AddSearchKeywords, plg_SaveAndNew, bgerp_plg_Blank';
+    public $loadList = 'plg_RowTools2, store_plg_StockPlanning, cat_plg_LogPackUsage, doc_DocumentPlg, doc_plg_Approval, doc_plg_Tabs, planning_plg_StateManager, doc_SharablePlg, planning_Wrapper, support_plg_IssueSource, plg_Sorting, acc_plg_DocumentSummary, plg_Search, change_Plugin, plg_Clone, plg_Printing, doc_plg_SelectFolder, cat_plg_AddSearchKeywords, plg_SaveAndNew, bgerp_plg_Blank';
 
 
     /**
@@ -84,7 +97,7 @@ class planning_Jobs extends core_Master
     /**
      * Полетата, които могат да се променят с change_Plugin
      */
-    public $changableFields = 'oldJobId,storeId,dueDate,packQuantity,notes,tolerance,productionScrap,inputStores,sharedUsers,allowSecondMeasure';
+    public $changableFields = 'oldJobId,storeId,dueDate,startDate,firstOutputDate,packQuantity,notes,tolerance,productionScrap,inputStores,sharedUsers,allowSecondMeasure';
     
     
     /**
@@ -214,7 +227,7 @@ class planning_Jobs extends core_Master
     /**
      * Поле за дата по което ще филтрираме
      */
-    public $filterDateField = 'createdOn,dueDate,expectedDueDate,deliveryDate,modifiedOn,lastChangeStateOn,activatedOn';
+    public $filterDateField = 'createdOn,dueDate,expectedDueDate,startDate,firstOutputDate,deliveryDate,modifiedOn,lastChangeStateOn,activatedOn';
     
     
     /**
@@ -287,7 +300,7 @@ class planning_Jobs extends core_Master
      *
      * @see plg_Clone
      */
-    public $fieldsNotToClone = 'dueDate,quantityProduced,quantityDisassembled,history,oldJobId,secondMeasureQuantity,productViewCacheDate,salesBomIdOnActivation,instantBomIdOnActivation,productionBomIdOnActivation,disassemblyBomIdOnActivation,bomComponentsOnActivation';
+    public $fieldsNotToClone = 'dueDate,startDate,firstOutputDate,firstOutputNotifiedOn,quantityProduced,quantityDisassembled,history,oldJobId,secondMeasureQuantity,productViewCacheDate,salesBomIdOnActivation,instantBomIdOnActivation,productionBomIdOnActivation,disassemblyBomIdOnActivation,bomComponentsOnActivation';
 
 
     /**
@@ -344,6 +357,9 @@ class planning_Jobs extends core_Master
         $this->FLD('oldJobId', 'key2(mvc=planning_Jobs,selectSourceArr=planning_Jobs::getJobOptions,allowEmpty,forceAjax,maxSuggestions=100)', 'silent,after=productId,caption=Предходно задание,removeAndRefreshForm=notes|department|packagingId|quantityInPack|storeId,input=none,class=w100');
         $this->FLD('dueDate', 'date(smartTime)', 'caption=Падеж,mandatory,remember');
         $this->FLD('expectedDueDate', 'date(smartTime)', 'caption=Очакван падеж,input=none');
+        $this->FLD('startDate', 'date(smartTime)', 'caption=Начало на производство,after=dueDate');
+        $this->FLD('firstOutputDate', 'date(smartTime)', 'caption=Първа продукция,after=startDate');
+        $this->FLD('firstOutputNotifiedOn', 'datetime', 'caption=Известие за липса на първа продукция,input=none');
 
         $this->FLD('packagingId', 'key(mvc=cat_UoM, select=shortName, select2MinItems=0)', 'caption=Мярка', 'smartCenter,mandatory,input=hidden,before=packQuantity,silent,removeAndRefreshForm');
         $this->FNC('packQuantity', 'double(Min=0,smartRound)', 'caption=Количество,input,mandatory,after=jobQuantity');
@@ -370,7 +386,7 @@ class planning_Jobs extends core_Master
 
         $this->FLD('weight', 'cat_type_Weight', 'caption=Тегло,input=none');
         $this->FLD('brutoWeight', 'cat_type_Weight', 'caption=Бруто,input=none');
-        $this->FLD('state','enum(draft=Чернова, active=Активиран, rejected=Оттеглен, closed=Приключен, stopped=Спрян, wakeup=Събуден)', 'caption=Състояние, input=none');
+        $this->FLD('state','enum(draft=Чернова, pending=Заявка, active=Активиран, rejected=Оттеглен, closed=Приключен, stopped=Спрян, wakeup=Събуден)', 'caption=Състояние, input=none');
 
         $this->FLD('saleId', 'key(mvc=sales_Sales)', 'input=hidden,silent,caption=Продажба');
         $this->FLD('purchaseId', 'key(mvc=purchase_Purchases)', 'input=hidden,silent,caption=Покупка');
@@ -415,6 +431,7 @@ class planning_Jobs extends core_Master
         if (($rec->type ?? null) == 'disassembly') {
             $form->setField('storeId', 'caption=Влагане от');
             $form->setField('inputStores', 'caption=Произвеждане в');
+            $form->setField('firstOutputDate', 'input=none');
         }
 
         $defaultProductId = $defaultProductPack = $defaultQuantity = null;
@@ -1038,6 +1055,14 @@ class planning_Jobs extends core_Master
                         arr::placeInAssocArray($data->listFields, array('expectedDueDate' => 'Очак. падеж'), null, 'dueDate');
                         $data->query->orderBy('expectedDueDate', 'ASC');
                         break;
+                    case 'startDate':
+                        arr::placeInAssocArray($data->listFields, array('startDate' => 'Начало'), null, 'dueDate');
+                        $data->query->orderBy('startDate', 'ASC');
+                        break;
+                    case 'firstOutputDate':
+                        arr::placeInAssocArray($data->listFields, array('firstOutputDate' => 'Първа продукция'), null, 'dueDate');
+                        $data->query->orderBy('firstOutputDate', 'ASC');
+                        break;
                 }
             }
 
@@ -1049,6 +1074,11 @@ class planning_Jobs extends core_Master
                         $listQuery->in('state', array('active', 'wakeup', 'stopped'));
                         break;
                     case 'draft':
+                        $data->query->in('state', array('draft', 'pending'));
+                        break;
+                    case 'pending':
+                        $data->query->where("#state = 'pending'");
+                        break;
                     case 'active':
                     case 'stopped':
                     case 'closed':
@@ -1109,6 +1139,8 @@ class planning_Jobs extends core_Master
     public function renderSingle_($data)
     {
         $tpl = parent::renderSingle_($data);
+        $tpl->push('cat/tpl/css/productDescription.css', 'CSS');
+        $tpl->push('cat/tpl/js/productDescription.js', 'JS');
         $tpl->push('planning/tpl/styles.css', 'CSS');
         $tpl->push('planning/js/JobHeader.js', 'JS');
         // Измерваме стандартния шаблон, щом целият HTML на нишката е наличен.
@@ -1218,6 +1250,15 @@ class planning_Jobs extends core_Master
                 $form->setWarning('dueDate', 'Падежът е в миналото');
             }
 
+            if (!empty($rec->firstOutputDate) && $rec->firstOutputDate > $rec->dueDate) {
+                $form->setWarning('firstOutputDate', 'Първата продукция е след падежа');
+            }
+
+            $startLimit = !empty($rec->firstOutputDate) ? $rec->firstOutputDate : $rec->dueDate;
+            if (!empty($rec->startDate) && $rec->startDate > $startLimit) {
+                $form->setWarning('startDate', 'Началото на производството е след първата продукция/падежа');
+            }
+
             //  Проверка има ли други активни задания
             $id = isset($rec->clonedFromId) ? null : $rec->id;
             if(!haveRole('debug')){
@@ -1303,6 +1344,14 @@ class planning_Jobs extends core_Master
             }
         } else {
             $rec->_dueDateChanged = true;
+        }
+
+        // При нова дата за първа продукция контролът започва наново
+        if (isset($rec->id) && property_exists($rec, 'firstOutputDate')) {
+            $exFirstOutputDate = $mvc->fetchField($rec->id, 'firstOutputDate', false);
+            if ($exFirstOutputDate != $rec->firstOutputDate) {
+                $rec->firstOutputNotifiedOn = null;
+            }
         }
     }
     
@@ -1561,7 +1610,7 @@ class planning_Jobs extends core_Master
                 }
             }
 
-            $date = ($rec->state == 'draft') ? null : (!empty($rec->productViewCacheDate) ? $rec->productViewCacheDate : $rec->modifiedOn);
+            $date = in_array($rec->state, array('draft', 'pending')) ? null : (!empty($rec->productViewCacheDate) ? $rec->productViewCacheDate : $rec->modifiedOn);
             if(!empty($date)){
                 $row->title = ht::createHint($row->title, "Описанието на артикула е към дата|*: {$mvc->getFieldType('productViewCacheDate')->toVerbal($date)}");
             }
@@ -1616,15 +1665,75 @@ class planning_Jobs extends core_Master
 
 
     /**
+     * Какво се сравнява с прага на правилата за одобрение
+     *
+     * @see doc_ApprovalIntf
+     */
+    public function getApprovalMeasure_()
+    {
+        return (object) array('caption' => 'Себестойност', 'unit' => acc_Periods::getBaseCurrencyCode());
+    }
+
+
+    /**
+     * Себестойността на заданието за одобрение
+     *
+     * По последната рецепта, иначе по себестойността на артикула
+     *
+     * @see doc_ApprovalIntf
+     */
+    public function getApprovalValue_($rec)
+    {
+        $rec = $this->fetchRec($rec);
+
+        // При активиране от формата количеството още не е преизчислено
+        $quantity = $rec->quantity ?? 0;
+        if (isset($rec->packQuantity, $rec->packagingId)) {
+            $quantityInPack = cat_products_Packagings::getPack($rec->productId, $rec->packagingId, 'quantity');
+            $quantity = $rec->packQuantity * ($quantityInPack ?: 1);
+        }
+
+        $price = false;
+        if ($bomRec = cat_Products::getLastActiveBom($rec->productId, 'production,instant,sales')) {
+            try {
+                $price = cat_Boms::getBomPrice($bomRec, $quantity, 0, 0, dt::now(), price_ListRules::PRICE_LIST_COST);
+            } catch (core_exception_Expect $e) {
+                reportException($e);
+            }
+        }
+
+        if (!is_numeric($price)) {
+            $price = cat_Products::getPrimeCost($rec->productId, null, $quantity);
+        }
+
+        if (!is_numeric($price)) {
+
+            return false;
+        }
+
+        return round($price * $quantity, 2);
+    }
+
+
+    /**
      * Връща разбираемо за човека заглавие, отговарящо на записа
      */
     public static function getRecTitle($rec, $escaped = true)
     {
-        $rec = static::fetchRec($rec);
-        $pTitle = cat_Products::getTitleById($rec->productId, $escaped);
-        $title = "Job{$rec->id} - {$pTitle}";
+        $rec = $rec ? static::fetchRec($rec, 'productId') : null;
+        $id = $rec->id ?? null;
 
-        return $title;
+        // И в кеша може да има непълен запис от заявка с show().
+        if ($id && !isset($rec->productId)) {
+            $rec->productId = static::fetch((int) $id, 'productId')->productId ?? null;
+        }
+
+        $productId = $rec->productId ?? null;
+        if (!$productId) {
+            return $id ? "Job{$id}" : '';
+        }
+
+        return "Job{$id} - " . cat_Products::getTitleById($productId, $escaped);
     }
     
     
@@ -1844,6 +1953,14 @@ class planning_Jobs extends core_Master
         $rec = &$data->rec;
         $row = &$data->row;
 
+        // Състояние на одобрението до заглавието
+        $approvalState = doc_ApprovalRequests::getApprovalState($rec);
+        if ($approvalState == 'waiting') {
+            $row->approvalState = mb_strtoupper(tr('Чака одобрение'));
+        } elseif ($approvalState == 'rejected') {
+            $row->approvalState = mb_strtoupper(tr('Отказано одобрение'));
+        }
+
         // Подготвяме данните на историята за показване
         $row->history = array();
         if (!empty($rec->history) && is_array($rec->history)) {
@@ -2005,11 +2122,18 @@ class planning_Jobs extends core_Master
         $noteQuery = self::getJobProductionNotesQuery($rec);
         $allRecs = $noteQuery->fetchAll();
 
+        $exQuantityProduced = $rec->quantityProduced ?? 0;
         $totalQuantity = arr::sumValuesArray($allRecs, 'quantity');
         $rec->quantityProduced = empty($totalQuantity) ? 0 : $totalQuantity;
 
         // Ако артикулът поддържа втора мярка
         $saveFields = 'quantityProduced';
+
+        // Оттеглена е цялата продукция - контролът за първа продукция започва наново
+        if ($exQuantityProduced > 0 && empty($rec->quantityProduced) && !empty($rec->firstOutputNotifiedOn)) {
+            $rec->firstOutputNotifiedOn = null;
+            $saveFields .= ',firstOutputNotifiedOn';
+        }
 
         if($rec->secondMeasureId) {
             $secondMeasureDerivities = cat_UoM::getSameTypeMeasures($rec->secondMeasureId);
@@ -2031,6 +2155,10 @@ class planning_Jobs extends core_Master
 
         $me->save_($rec, $saveFields);
         $me->touchRec($rec);
+
+        if ($rec->quantityProduced > 0) {
+            self::clearFirstOutputNotification($rec);
+        }
     }
 
 
@@ -2603,6 +2731,68 @@ class planning_Jobs extends core_Master
         $purchaseId = Request::get('purchaseId', 'int');
 
         return isset($saleId) || isset($purchaseId);
+    }
+
+
+    /**
+     * Известява, ако няма произведено количество след датата за първа продукция
+     */
+    public function cron_CheckFirstOutput()
+    {
+        $roles = planning_Setup::get('JOB_FIRST_OUTPUT_NOTIFY_ROLES');
+        if (empty($roles)) {
+
+            return;
+        }
+
+        $users = core_Users::getUsersByRoles($roles);
+        if (!countR($users)) {
+
+            return;
+        }
+
+        // Толерансът е в цели дни, за да е известието винаги по обяд на последния ден
+        $toleranceDays = (int) round((int) planning_Setup::get('JOB_FIRST_OUTPUT_TOLERANCE') / (24 * 60 * 60));
+        $threshold = dt::addDays(-1 * $toleranceDays, dt::today(), false);
+
+        $query = self::getQuery();
+        $query->in('state', array('active', 'wakeup'));
+        $query->where("#type != 'disassembly' AND #quantityProduced = 0 AND #firstOutputNotifiedOn IS NULL");
+        // В последния ден от толеранса, за да остане време производството да се ускори
+        $query->where(array("#firstOutputDate <= '[#1#]'", $threshold));
+        $query->show('id,firstOutputDate,firstOutputNotifiedOn');
+
+        while ($rec = $query->fetch()) {
+            $firstOutputDate = dt::mysql2verbal($rec->firstOutputDate, 'd.m.Y');
+            $msg = "|*#{$this->getHandle($rec->id)} |няма произведено количество към датата за първа продукция|* {$firstOutputDate}";
+            foreach (array_keys($users) as $userId) {
+                if (!static::haveRightFor('single', $rec->id, $userId)) {
+                    continue;
+                }
+
+                bgerp_Notifications::add($msg, array($this, 'single', 'id' => $rec->id), $userId);
+            }
+
+            $rec->firstOutputNotifiedOn = dt::now();
+            $this->save_($rec, 'firstOutputNotifiedOn');
+        }
+    }
+
+
+    /**
+     * Изчиства известието за липса на първа продукция
+     *
+     * @param stdClass $rec
+     * @return void
+     */
+    private static function clearFirstOutputNotification($rec)
+    {
+        if (empty($rec->firstOutputNotifiedOn)) {
+
+            return;
+        }
+
+        bgerp_Notifications::clear(array('planning_Jobs', 'single', 'id' => $rec->id), '*');
     }
 
 
@@ -3269,7 +3459,7 @@ class planning_Jobs extends core_Master
      */
     protected static function on_AfterPrepareDocumentTabs($mvc, &$res, $data)
     {
-        if (!in_array($data->rec->state, array('draft', 'rejected'))) {
+        if (!in_array($data->rec->state, array('draft', 'pending', 'rejected'))) {
             $url = getCurrentUrl();
             $url["docTab{$data->rec->containerId}"] = 'WorkInProgress';
             $data->tabs->TAB('WorkInProgress', 'Незавършено производство', $url, null, 2);

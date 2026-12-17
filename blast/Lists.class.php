@@ -11,7 +11,7 @@
  * @package   blast
  *
  * @author    Milen Georgiev <milen@download.bg>
- * @copyright 2006 - 2014 Experta OOD
+ * @copyright 2006 - 2026 Experta EOOD
  * @license   GPL 3
  *
  * @since     v 0.1
@@ -199,6 +199,7 @@ class blast_Lists extends core_Master
         $this->FLD('negativeList', 'keylist(mvc=blast_Lists, select=title, where=#state !\\= \\\'rejected\\\')', 'caption=Списък->Игнориране');
         
         $this->setDbUnique('title');
+        $this->setDbIndex('keyField,createdOn');
     }
     
     
@@ -405,10 +406,19 @@ class blast_Lists extends core_Master
      */
     public static function on_AfterPrepareSingleToolbar($mvc, &$res, $data)
     {
-        if ($data->rec->keyField == 'email' && blast_Emails::haveRightFor('add') && $data->rec->state != 'draft' && $data->rec->state != 'rejected') {
-            Request::setProtected(array('perSrcObjectId', 'perSrcClassId'));
-            
-            $data->toolbar->addBtn('Циркулярен имейл', array('blast_Emails', 'add', 'perSrcClassId' => core_Classes::getId($mvc), 'perSrcObjectId' => $data->rec->id, 'ret_url' => true), 'id=btnEmails', 'ef_icon = img/16/emails.png,title=Създаване на циркулярен имейл');
+        $rec = $data->rec;
+        if (in_array($rec->state ?? null, array('draft', 'rejected'), true)) {
+            return;
+        }
+
+        Request::setProtected(array('perSrcObjectId', 'perSrcClassId'));
+        $source = array('perSrcClassId' => $mvc->getClassId(), 'perSrcObjectId' => $rec->id, 'ret_url' => true);
+        $fields = $mvc->getPersonalizationDescr($rec->id);
+        if ((isset($fields['email']) || isset($fields['emails'])) && blast_Emails::haveRightFor('add')) {
+            $data->toolbar->addBtn('Циркулярен имейл', array('blast_Emails', 'add') + $source, 'id=btnEmails', 'ef_icon=img/16/emails.png,title=Създаване на циркулярен имейл');
+        }
+        if ((isset($fields['mobile']) || isset($fields['tel']) || isset($fields['phone'])) && callcenter_SMS::haveRightFor('send')) {
+            $data->toolbar->addBtn('Циркулярен SMS', array('callcenter_SMS', 'blastSms') + $source, 'id=btnSms', 'ef_icon=img/16/sms.png,title=Създаване на циркулярен SMS');
         }
     }
     

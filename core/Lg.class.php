@@ -15,7 +15,7 @@ defIfNot('EF_LANGUAGES', 'bg=Български,en=Английски');
  * @package   core
  *
  * @author    Milen Georgiev <milen@download.bg>
- * @copyright 2006 - 2015 Experta OOD
+ * @copyright 2006 - 2026 Experta EOOD
  * @license   GPL 3
  *
  * @since     v 0.1
@@ -568,7 +568,7 @@ class core_Lg extends core_Manager
         $data->form->fields['kstring']->type->params[0] = 1000; 
         
         // Ако едитваме
-        if ($data->form->rec->id) {
+        if (!empty($data->form->rec->id)) {
             
             // Полето за език и стринг да не могат да се променят
             $data->form->setReadOnly('lg');

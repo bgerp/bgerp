@@ -53,7 +53,8 @@
             var bearing = typeof options.windDirection === 'number' ? options.windDirection * Math.PI / 180 : (Math.random() < 0.5 ? Math.PI / 2 : -Math.PI / 2) + (Math.random() - 0.5) * 0.6;
             var wind = {x:-Math.sin(bearing),y:Math.cos(bearing),speed:typeof options.wind === 'number' ? Math.max(0, Math.min(60, options.wind)) : 8};
             // Software keyboards and IMEs also report edits without physical key events.
-            var inputs = ['pointermove', 'pointerdown', 'keydown', 'input', 'compositionstart', 'focusin', 'wheel', 'touchmove', 'scroll'];
+            var inputs = ['pointermove', 'pointerdown', 'pointerup', 'keydown', 'keyup', 'beforeinput', 'input', 'paste', 'cut', 'drop',
+                'compositionstart', 'compositionupdate', 'compositionend', 'focusin', 'focusout', 'wheel', 'touchmove', 'scroll'];
             var interactive = 'a,button,input,select,textarea,label,summary,[role="button"],[role="link"],[role="textbox"],[tabindex],[onclick],[contenteditable]:not([contenteditable="false"])';
 
             /** Every new idle period starts with the same interval as a freshly loaded page. */
@@ -63,7 +64,9 @@
 
             /** Neither visual nor audio work is allowed in a background or unfocused page. */
             function active() {
-                return focused && document.visibilityState === 'visible' && document.hasFocus() && !printing && !reduced.matches && !(scene && scene.paused());
+                return focused && document.visibilityState === 'visible' && document.hasFocus() &&
+                    !(document.activeElement && document.activeElement.tagName === 'IFRAME') &&
+                    !printing && !reduced.matches && !(scene && scene.paused());
             }
 
             /** The server has already resolved the user's location and hourly/daily fallback. */
@@ -554,7 +557,7 @@
                 }
                 remaining = nextDelay();
                 if (layer) {
-                    if (event.type === 'pointerdown' && (!event.target || !event.target.closest(interactive))) return;
+                    if ((event.type === 'pointerdown' || event.type === 'pointerup') && (!event.target || !event.target.closest(interactive))) return;
                     stop(true);
                 } else { window.clearTimeout(timer); timer = 0; }
                 schedule();
@@ -564,6 +567,7 @@
             function focusChanged(event) {
                 if (event && (event.type === 'blur' || event.type === 'pagehide')) focused = false;
                 if (event && (event.type === 'focus' || event.type === 'pageshow')) focused = document.hasFocus();
+                lastPointer = null;
                 stop();
                 activity({type: 'focus'});
             }

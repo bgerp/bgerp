@@ -44,8 +44,7 @@ class purchase_plg_Vop extends core_Plugin
         $mvc->setDbUnique('vopNumber');
         $mvc->setDbIndex('vopDate');
 
-        // @todo Засега генерирането е само за тестване - да се върне на 'acc, ceo' преди пускане
-        setPartIfNot($mvc, 'canGeneratevop', 'debug');
+        setPartIfNot($mvc, 'canGeneratevop', 'acc, ceo');
         setPartIfNot($mvc, 'canPrintvop', 'ceo, purchase, acc');
         setPartIfNot($mvc, 'canResetvop', 'debug');
 
@@ -267,6 +266,10 @@ class purchase_plg_Vop extends core_Plugin
      */
     public static function on_AfterGetRequiredRoles($mvc, &$res, $action, $rec = null, $userId = null)
     {
+        if (in_array($action, array('generatevop', 'resetvop')) && !purchase_VopGenerator::isNumberingSet()) {
+            $res = 'no_one';
+        }
+
         if ($action == 'generatevop' && isset($rec)) {
             if (($rec->state ?? null) != 'active' || !empty($rec->vopNumber) || !purchase_VopGenerator::isInScope($rec)) {
                 $res = 'no_one';

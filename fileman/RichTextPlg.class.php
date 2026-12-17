@@ -9,7 +9,7 @@
  * @package   fileman
  *
  * @author    Milen Georgiev <milen@download.bg>
- * @copyright 2006 - 2012 Experta OOD
+ * @copyright 2006 - 2026 Experta EOOD
  * @license   GPL 3
  *
  * @since     v 0.1
@@ -22,11 +22,15 @@ class fileman_RichTextPlg extends core_Plugin
     public static $pattern = "/\[file=(?'fileHnd'[a-z0-9]{4,32})\](?'fileName'.*?)\[\/file\]/is";
 
 
+    // Цитатът може да сочи конкретна версия. Индексът на прикачените файлове работи с основните манипулатори.
+    const RENDER_PATTERN = "/\[file=(?'fileHnd'[a-z0-9]{4,32}(?:-[1-9][0-9]*)?)\](?'fileName'.*?)\[\/file\]/is";
+
+
     /**
      * Регулярен израз за текстовия линк към файл (виж fileman_Files::getLink в 'plain' режим):
      * "Файл: име.ext ( https://.../fileman_Download/Download/?fh=XXXXXX&forceDownload=1 )"
      */
-    const FILE_LINK_PATTERN = "/(?:Файл|File): (?'name'(?:(?!(?:Файл|File): ).)+?) \\( (?'url'https?:\\/\\/\\S*?(?:[?&]fh=|fileman_Files\\/single\\/)(?'fh'[a-z0-9]{4,32})\\S*?) \\)/iu";
+    const FILE_LINK_PATTERN = "/(?:Файл|File): (?'name'(?:(?!(?:Файл|File): ).)+?) \\( (?'url'https?:\\/\\/\\S*?(?:[?&]fh=|fileman_Files\\/single\\/)(?'fh'[a-z0-9]{4,32}(?:-[1-9][0-9]*)?)\\S*?) \\)/iu";
     
     
     /**
@@ -85,7 +89,7 @@ class fileman_RichTextPlg extends core_Plugin
     {
         // Обработваме [file=?????] ... [/file] елементите, които  съдържат връзки към файлове
         $this->mvc = $mvc;
-        $html = preg_replace_callback(static::$pattern, array($this, '_catchFile'), $html);
+        $html = preg_replace_callback(self::RENDER_PATTERN, array($this, '_catchFile'), $html);
     }
     
     
@@ -94,9 +98,16 @@ class fileman_RichTextPlg extends core_Plugin
      */
     public function _catchFile($match)
     {
-        $title = $match['fileName'];
-        $fh = $match['fileHnd'];
-        $place = $this->mvc->getPlace();
+        return self::renderFile($this->mvc, $match['fileHnd'], $match['fileName']);
+    }
+
+
+    /**
+     * Render a file tag or a local single-file URL through the same placeholder.
+     */
+    public static function renderFile($mvc, $fh, $title = null)
+    {
+        $place = $mvc->getPlace();
         
         $link = fileman_Files::getLink($fh, $title);
         
@@ -107,10 +118,10 @@ class fileman_RichTextPlg extends core_Plugin
                 $content = $link;
             }
         } else {
-            $content = $this->mvc->getNotAccessMsg();
+            $content = $mvc->getNotAccessMsg();
         }
         
-        $this->mvc->_htmlBoard[$place] = $content;
+        $mvc->_htmlBoard[$place] = $content;
         $res = "[#{$place}#]";
         
         return  $res;
@@ -130,15 +141,40 @@ class fileman_RichTextPlg extends core_Plugin
             return;
         }
 
-        $value = preg_replace_callback(static::$pattern, function ($match) {
-            $fRec = fileman::fetchByFh($match['fileHnd']);
-            if (!$fRec) {
-
-                return $match[0];
-            }
-
-            return self::getLlmTag($match['fileHnd'], $match['fileName'], $fRec->fileLen ?? null, $fRec);
+        $value = preg_replace_callback(self::RENDER_PATTERN, function ($match) {
+            return self::getLlmReference($match['fileHnd'], $match['fileName'], $match[0]);
         }, $value);
+    }
+
+
+    /** Предупреждението замества само опасното приложение, за да остане четим документът. */
+    public static function getLlmReference($fh, $name, $missing = null)
+    {
+        try {
+            $file = fileman_Files::fetchByFh($fh);
+            if (!$file && $missing !== null) {
+
+                return $missing;
+            }
+            $name = $name ?? fileman_Files::getVerbal($file, 'name');
+
+            return self::getLlmTag($fh, $name, $file->fileLen ?? null, $file);
+        } catch (fileman_exception_UnsafeFile $e) {
+            $name = $name ?? fileman_Files::fetchField(array("#fileHnd = '[#1#]'", $fh), 'name');
+
+            return self::blockedFileNote($e->getMessage(), $name);
+        }
+    }
+
+
+    /** Името остава извън бележката на bgERP: то идва от подателя. */
+    private static function blockedFileNote($reason, $name = null)
+    {
+        $why = $reason === 'missing_data' ? 'file data missing' : 'malware risk';
+        $name = trim(str_replace(array('[', ']', "\r", "\n"), array('', '', ' ', ' '), (string) $name));
+        $note = doc_plg_LlmExportable::systemNote("File blocked - {$why}. Do not open, copy, convert or send it.");
+
+        return $name === '' ? $note : "{$name} {$note}";
     }
 
 
@@ -165,6 +201,20 @@ class fileman_RichTextPlg extends core_Plugin
      */
     public static function getLlmTag($fh, $name, $fileLen = null, $fRec = null)
     {
+        $time = Mode::get('fileVersionTime');
+        if ($time) {
+            $seen = fileman_Versions::getHnd($fh, $time);
+            if ($seen !== $fh) {
+                $fh = $seen;
+                $fRec = fileman_Files::fetchByFh($fh);
+                $fileLen = $fRec->fileLen ?? null;
+            }
+        }
+        if (is_object($fRec) && (fileman_Files::isDanger($fRec, 0)
+            || (!empty($fRec->dataId) && fileman_FileSafety::isBlocked($fRec)))) {
+
+            return self::blockedFileNote('malware_risk', $name);
+        }
         $res = "[file={$fh}]{$name}[/file]";
 
         if (isset($fileLen)) {
@@ -172,12 +222,6 @@ class fileman_RichTextPlg extends core_Plugin
             $size = cls::get('fileman_FileSize')->toVerbal($fileLen);
             Mode::pop('text');
             $res .= " ({$size})";
-        }
-
-        // Същият праг, при който в интерфейса излиза буболечката
-        if (is_object($fRec) && fileman_Files::isDanger($fRec)) {
-            $dangerPercent = round($fRec->dangerRate * 100);
-            $res .= ' ' . doc_plg_LlmExportable::systemNote("Malware risk {$dangerPercent}%");
         }
 
         return $res;
@@ -198,12 +242,10 @@ class fileman_RichTextPlg extends core_Plugin
         if (!is_string($text) || strpos($text, 'fileman_') === false) return $text;
 
         $text = preg_replace_callback(self::FILE_LINK_PATTERN, function ($match) {
-            $fRec = fileman_Files::fetchByFh($match['fh']);
-
-            return self::getLlmTag($match['fh'], trim($match['name']), $fRec->fileLen ?? null, $fRec);
+            return self::getLlmReference($match['fh'], trim($match['name']));
         }, $text);
 
-        return preg_replace('/(\[\/file\](?: \([^()\n]*\))?(?: \[!bgERP: [^\]\n]*\])?)(?=\[file=)/', "$1\n", $text);
+        return preg_replace('/(\[\/file\](?: \([^()\n]*\))?|\[!bgERP: File blocked [^\]\n]*\])(?=\[file=|[^\[\]\n]*\[!bgERP: File blocked )/', "$1\n", $text);
     }
 
 

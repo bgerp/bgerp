@@ -128,10 +128,10 @@
                     <table class='signature-table' style='width:1%;'>
                         <tr>
                             <td class="nowrap" style='width:1%;'>|За получателя|*: </td>
-                            <td class='centered' style='position:relative; z-index:3;'>[#RESPONSIBLE_SIGN_PAD#]</td>
+                            <td class='centered' style='position:relative; z-index:3;'></td>
                         </tr>
                         <tr>
-                            <td></td><td class='nowrap centered' style="position: relative; top: -10px;">[#RESPONSIBLE_SIGN#]</td>
+                            <td></td><td class='nowrap centered' style="position: relative; top: -10px;"></td>
                         </tr>
                         <tr>
                             <td></td>

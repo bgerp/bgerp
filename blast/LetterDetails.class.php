@@ -9,7 +9,7 @@
  * @package   blast
  *
  * @author    Yusein Yuseinov <yyuseinov@gmail.com>
- * @copyright 2006 - 2014 Experta OOD
+ * @copyright 2006 - 2026 Experta EOOD
  * @license   GPL 3
  *
  * @since     v 0.1
@@ -108,6 +108,8 @@ class blast_LetterDetails extends doc_Detail
         $this->FLD('letterId', 'key(mvc=blast_Letters, select=subject)', 'caption=Заглавие');
         $this->FLD('listDetailsId', 'keylist(mvc=blast_ListDetails, select=id)', 'caption=До:');
         $this->FLD('printedDate', 'datetime', 'caption=Отпечатано на, input=none');
+
+        $this->setDbIndex('letterId,printedDate', 'letter_id');
     }
     
     

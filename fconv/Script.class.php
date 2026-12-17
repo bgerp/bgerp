@@ -394,6 +394,30 @@ class fconv_Script
             }
         }
         
+        // Ограничаваме конкретната програма. Обратната заявка до bgERP остава извън нея.
+        $uno = !empty($params['unoServer']);
+        if ($guard = fconv_Setup::getTextGuard($program)) {
+            $cmdLine = escapeshellarg($guard) . " --job-{$program} " . $cmdLine;
+        } elseif (($uno || in_array($program, array('gs', 'pdftotext', 'pdftocairo', 'convert', 'inkscape'), true))
+            && ($guard = fconv_Setup::getNetworkGuard($uno))) {
+            $guard = escapeshellarg($guard);
+            if ($uno) {
+                $cmdLine .= ' ' . $guard;
+                if ($client = fconv_Setup::getOfficeClientGuard()) {
+                    $cmdLine .= ' ' . escapeshellarg($client) . fconv_Setup::getOfficeOptions();
+                }
+            } else {
+                if (fconv_Setup::get('RESTRICT_FILES') === 'yes') {
+                    // При pdfform пътищата са вече екранирани параметри, при fileman се поставят от run().
+                    $input = isset($this->files['INPUTF']) ? '[#INPUTF#]' : ($this->cmdParams['IN'] ?? null);
+                    $output = isset($this->files['OUTPUTF']) ? '[#OUTPUTF#]' : ($this->cmdParams[$program === 'pdftocairo' ? 'PAGEIMG' : 'OUT'] ?? null);
+                    expect($input && $output, 'Липсва вход или изход за изолирания конвертор');
+                    $guard .= " --job-files {$input} {$output}";
+                }
+                $cmdLine = $guard . ' ' . $cmdLine;
+            }
+        }
+
         if ($addTimeLimit && $cmdLine) {
             $timeLimitScr = $this->getTimeLimitScript();
             if ($timeLimitScr) {
@@ -689,6 +713,9 @@ class fconv_Script
 
         // Resolve paths after remote dispatch, on the host which will actually run the renderer.
         $fonts = fconv_Fonts::forPrograms(array_keys($this->commands));
+        if (isset($fonts['GS_FONTPATH']) && fconv_Setup::get('RESTRICT_FILES') === 'yes') {
+            $fonts['BGERP_JOB_FONTS'] = explode(PATH_SEPARATOR, $fonts['GS_FONTPATH'])[0];
+        }
         if ($windows) {
             self::runWindowsCommand($shell, $fonts);
         } else {

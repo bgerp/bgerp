@@ -1205,6 +1205,10 @@ class core_Form extends core_FieldSet
                     $icon = ($originalCaption != '@') ? $icon : 'notice';
                     $caption = ht::createHint($caption, $field->hint, $icon);
                 }
+                if (!empty($field->captionInfo)) {
+                    $info = ht::createHint('', $field->captionInfo, 'notice', false, array('isHtml' => true, 'iconAttr' => array('alt' => tr('Информация'))));
+                    $caption = "<span class='nowrap'>{$info}{$caption}</span>";
+                }
 
                 // Ако полето може да се скрива и няма стойност ()
                 $toggable = ' ';

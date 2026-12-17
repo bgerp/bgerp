@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="[#LANG#]"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="referrer" content="no-referrer"><title>[#NAME#]</title>
+<link rel="stylesheet" href="[#CSS#]"><script defer src="[#OSD#]"></script><script defer src="[#JS#]"></script></head>
+<body data-mode="[#MODE#]" data-manifest="[#MANIFEST#]" data-manifest-data="[#MANIFEST_DATA#]" data-tile="[#TILE#]" data-tiles="[#TILES#]" data-prepare="[#PREPARE#]" data-preview="[#PREVIEW#]" data-detail="[#DETAIL#]" data-background-key="[#BACKGROUND_KEY#]">
+<header><details id="filename">
+<summary><img src="[#ICON#]" width="16" height="16" alt=""><span>[#NAME#]</span><svg aria-hidden="true" width="12" height="12" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.5"><path d="m2 4 4 4 4-4"/></svg></summary>
+<div id="file-path"><ol><li><strong><img src="[#ICON#]" width="16" height="16" alt="">[#NAME#]</strong></li></ol></div>
+</details>
+<div class="choices"><div id="page-nav" role="group" hidden>
+<button id="prev-page" type="button"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8"><path d="m10 3-5 5 5 5"/></svg></button>
+<label id="page-position"><input id="page-number" type="text" inputmode="numeric" enterkeyhint="go" autocomplete="off" aria-describedby="page-total"><span id="page-total"></span></label>
+<select id="page" hidden></select>
+<button id="next-page" type="button"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8"><path d="m6 3 5 5-5 5"/></svg></button>
+</div>
+<button id="present" type="button" hidden><svg aria-hidden="true" width="18" height="18" viewBox="0 0 18 18" fill="currentColor"><path d="M4 2.5a.7.7 0 0 1 1-.6l10.2 6.5a.7.7 0 0 1 0 1.2L5 16.1a.7.7 0 0 1-1-.6Z"/></svg></button>
+<select id="view" hidden></select></div>
+<div class="zoom"><button id="minus" type="button">−</button><output id="percent">…</output><button id="plus" type="button">+</button>
+<div class="tools">
+<button id="more" type="button" aria-expanded="false" aria-controls="tool-panel">
+<svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="currentColor"><circle cx="5" cy="12" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="19" cy="12" r="2"/></svg></button>
+<div id="tool-panel">
+<button id="thin-lines" type="button" aria-pressed="false" hidden><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round"><path stroke-width="3" d="M3 6h18"/><path stroke-width="1.7" d="M3 12h18"/><path d="M3 18h18"/></svg><span class="tool-label"></span></button>
+<button id="fit" type="button"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M3 9V5h4m10 0h4v4m0 6v4h-4M7 19H3v-4"/><rect x="7" y="8" width="10" height="8" rx="1"/></svg><span></span></button>
+<button id="rotate-left" type="button"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 4v6h6M3.5 10a8.5 8.5 0 1 1 .8 6"/></svg><span class="tool-label"></span></button>
+<button id="rotate-right" type="button"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M21 4v6h-6m5.5 0a8.5 8.5 0 1 0-.8 6"/></svg><span class="tool-label"></span></button>
+<button id="background" type="button" hidden><span class="background-swatch" aria-hidden="true"></span><span class="tool-label"></span></button>
+</div></div>
+<button id="fullscreen" type="button" aria-pressed="false" hidden>
+<svg aria-hidden="true" focusable="false" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+<path class="expand" d="M9 3H3v6m12-6h6v6M3 15v6h6m12-6v6h-6"/>
+<path class="collapse" d="M3 9h6V3m6 0v6h6M9 21v-6H3m12 6v-6h6"/>
+</svg></button></div></header>
+<main id="stage" tabindex="0"><div id="canvas"></div><img id="preview" alt="" hidden><div id="message" role="status"></div><div id="loading" role="status" hidden></div>
+<div id="curtain" role="status" hidden></div><button id="stop-presentation" type="button" hidden>×</button></main>
+<footer id="note" hidden></footer><footer id="inspection-note" role="status" hidden></footer></body></html>

@@ -937,7 +937,8 @@ class store_reports_ProductAvailableQuantity1 extends frame2_driver_TableData
             foreach (array_keys($prArr) as $val) {
 
                 $pRec = cat_Products::fetch($val);
-                $code = $pRec->code ?: 'Art' . $pRec->productId;
+                if (empty($pRec)) continue;
+                $code = !empty($pRec->code) ? $pRec->code : 'Art' . $pRec->id;
                 $artSuggestionsArr[$val] = $code . '|' . $pRec->name;
 
             }

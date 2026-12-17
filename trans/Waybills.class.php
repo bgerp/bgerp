@@ -748,7 +748,7 @@ class trans_Waybills extends core_Master
         $full = $mvc->fetch($id, '*', false);
         if (!empty($full->lineId)) {
             trans_LineDetails::sync($full->lineId, $full->containerId);
-            unset($mvc->syncLineDetails[$full->lineId], $mvc->updateLines[$full->lineId]);
+            unset($mvc->syncLineDetails[$full->containerId], $mvc->updateLines[$full->lineId]);
         }
     }
 

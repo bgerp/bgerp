@@ -191,12 +191,13 @@ class bank_PaymentOrders extends bank_DocumentBlank
         if ($form->isSubmitted()) {
             $ordererIban = $rec->ordererIban ?? null;
 
+            $bankData = bglocal_Banks::getBankDataFromIban($ordererIban);
             if (empty($rec->execBank)) {
-                $rec->execBank = bglocal_Banks::getBankName($ordererIban);
+                $rec->execBank = $bankData->name ?? null;
             }
             
             if (empty($rec->execBankBic)) {
-                $rec->execBankBic = bglocal_Banks::getBankBic($ordererIban);
+                $rec->execBankBic = $bankData->bic ?? null;
             }
             
             if ((int) !empty($rec->LNC) + (int) !empty($rec->EGN) + (int) !empty($rec->vatId) > 1) {
@@ -231,8 +232,9 @@ class bank_PaymentOrders extends bank_DocumentBlank
             
             // Извличаме името на банката и BIC-а на получателя от IBAN-а му
             $beneficiaryIban = $rec->beneficiaryIban ?? null;
-            $row->contragentBank = bglocal_Banks::getBankName($beneficiaryIban);
-            $row->contragentBankBic = bglocal_Banks::getBankBic($beneficiaryIban);
+            $bankData = bglocal_Banks::getBankDataFromIban($beneficiaryIban);
+            $row->contragentBank = $bankData->name ?? null;
+            $row->contragentBankBic = $bankData->bic ?? null;
             $row->sayWords = self::spellAmount($rec);
         }
     }

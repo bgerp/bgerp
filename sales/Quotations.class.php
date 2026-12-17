@@ -424,6 +424,11 @@ class sales_Quotations extends deals_QuotationMaster
                 if(!Mode::isReadOnly() && !Mode::is('text', 'plain')){
                     $row->bankAccountId = ht::createLink($ownAccount->iban, bank_OwnAccounts::getSingleUrlArray($rec->bankAccountId));
                 }
+
+                // Клиент извън ЕС: банката, адресът ѝ и BIC/SWIFT за международния превод
+                if (!empty($rec->contragentCountryId) && !drdata_Countries::isEu($rec->contragentCountryId)) {
+                    $row->bankAccountId .= self::getForeignBankInfo($ownAccount, $rec->tplLang ?? null);
+                }
             }
 
             if(empty($row->deliveryError)){
@@ -454,6 +459,36 @@ class sales_Quotations extends deals_QuotationMaster
                 $text .= "\n\n" . $note;
             }
         }
+    }
+
+
+    /**
+     * BIC/SWIFT до сметката, а на нов ред банката и адресът ѝ - на латиница при шаблон на чужд език
+     *
+     * @param stdClass    $ownAccount Сметката от bank_OwnAccounts::getOwnAccountInfo()
+     * @param string|null $lang       Езикът на шаблона
+     *
+     * @return string
+     */
+    private static function getForeignBankInfo($ownAccount, $lang)
+    {
+        $Varchar = core_Type::getByName('varchar');
+        $bankParts = array();
+        foreach (array('bank', 'bankAddress') as $fld) {
+            $value = $ownAccount->{$fld} ?? '';
+            if ($value === '') continue;
+            $bankParts[] = $Varchar->toVerbal(($lang && $lang != 'bg') ? transliterate($value) : $value);
+        }
+
+        $res = '';
+        if (!empty($ownAccount->bic)) {
+            $res .= ', BIC/SWIFT: ' . $Varchar->toVerbal($ownAccount->bic);
+        }
+        if (countR($bankParts)) {
+            $res .= (Mode::is('text', 'plain') ? "\n" : '<br>') . tr('Банка') . ': ' . implode(', ', $bankParts);
+        }
+
+        return $res;
     }
 
 

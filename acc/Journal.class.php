@@ -9,13 +9,19 @@
  * @package   acc
  *
  * @author    Milen Georgiev <milen@download.bg>
- * @copyright 2006 - 2026 Experta OOD
+ * @copyright 2006 - 2026 Experta EOOD
  * @license   GPL 3
  *
  * @since     v 0.1
  */
 class acc_Journal extends core_Master
 {
+    /**
+     * Резултат от saveTransaction, когато документът е изпратен за одобрение вместо да се контира
+     */
+    const SENT_FOR_APPROVAL = 'sentForApproval';
+
+
     /**
      * Заглавие
      */
@@ -325,9 +331,20 @@ class acc_Journal extends core_Master
             return new Redirect($redirectUrl);
         }
 
-        // Контиране на документа
-        $mvc->conto($docId);
-        core_Locks::release("conto_{$docClassId}_{$docId}");
+        // Заключването се пази през цялото контиране, вкл. при пренасочване от вътре
+        try {
+            // Друг процес може да го е контирал между проверката на правата и заключването
+            $state = $mvc->fetchField($docId, 'state', false);
+            if (!in_array($state, array('draft', 'pending'))) {
+                core_Statuses::newStatus('Документът вече е контиран|*!', 'warning');
+
+                return new Redirect($redirectUrl);
+            }
+
+            $mvc->conto($docId);
+        } finally {
+            core_Locks::release("conto_{$docClassId}_{$docId}");
+        }
 
         return new Redirect($redirectUrl);
     }
@@ -374,6 +391,8 @@ class acc_Journal extends core_Master
      * @param mixed      $docClassId     - класа на документа
      * @param int|object $docId          - ид на документа
      * @param boolean       $notifyDocument - да нотифицира ли документа, че транзакцията е приключена
+     *
+     * @return mixed - резултат от записа или self::SENT_FOR_APPROVAL
      */
     public static function saveTransaction($docClassId, $docId, $notifyDocument = true)
     {
@@ -392,6 +411,13 @@ class acc_Journal extends core_Master
             error($ex->getMessage(), $tr, $ex->getMessage());
         }
         
+        // След всички проверки, ако трябва одобрение, вместо да се контира документът става заявка
+        $isPosting = !Mode::is('recontoTransaction') && !Mode::is('closedDealCall') && !Mode::is('isBeingClosedWithDeal');
+        if ($isPosting && in_array($docRec->state, array('draft', 'pending')) && !doc_ApprovalRequests::checkOnActivation($mvc, $docRec)) {
+
+            return self::SENT_FOR_APPROVAL;
+        }
+
         $transaction->rec->docType = $mvc->getClassId();
         $transaction->rec->docId = $docRec->id;
         
@@ -400,6 +426,12 @@ class acc_Journal extends core_Master
             // Нотифицира мениджъра на документа за успешно приключилата транзакция, ако сме задали
             if ($notifyDocument === true) {
                 $docClass->finalizeTransaction($docRec);
+
+                // Активирането е неуспешно и контировката е върната
+                if (!empty($docRec->_rollback)) {
+
+                    return false;
+                }
             }
             
             // Нотифицираме документа че транзакцията му е записана

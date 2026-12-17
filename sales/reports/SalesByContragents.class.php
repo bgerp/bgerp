@@ -62,7 +62,7 @@ class sales_reports_SalesByContragents extends frame2_driver_TableData
     /**
      * Кои полета може да се променят от потребител споделен към справката, но нямащ права за нея
      */
-    protected $changeableFields = 'from,to,compare,group,dealers,contragent,crmGroup,articleType';
+    protected $changeableFields = 'from,to,compare,group,dealers,contragent,crmGroup,countries,articleType';
 
 
     /**
@@ -93,7 +93,8 @@ class sales_reports_SalesByContragents extends frame2_driver_TableData
         $fieldset->FLD('orderBy', 'enum(saleValue=Продажби, delta=Делта,change=Промяна на продажбите,salesArr=Брой сделки,unicart=Брой артикули)', 'caption=Подреди по,after=dealers,silent,refreshForm');
         $fieldset->FLD('contragent', 'keylist(mvc=doc_Folders,select=title,allowEmpty)', 'caption=Контрагенти->Контрагент,placeholderType=all,single=none,after=orderBy');
         $fieldset->FLD('crmGroup', 'keylist(mvc=crm_Groups,select=name)', 'caption=Контрагенти->Група контрагенти,placeholderType=all,after=contragent,single=none');
-        $fieldset->FLD('group', 'keylist(mvc=cat_Groups,select=name)', 'caption=Артикули->Група артикули,placeholderType=all,after=crmGroup,single=none');
+        $fieldset->FLD('countries', 'keylist(mvc=drdata_Countries,select=commonNameBg,allowEmpty)', 'caption=Контрагенти->Държави,placeholderType=all,after=crmGroup,single=none');
+        $fieldset->FLD('group', 'keylist(mvc=cat_Groups,select=name)', 'caption=Артикули->Група артикули,placeholderType=all,after=countries,single=none');
         $fieldset->FLD('articleType', 'enum(yes=Стандартни,no=Нестандартни,all=Всички)', 'caption=Артикули->Тип артикули,maxRadio=3,columns=3,after=group,single=none');
         $fieldset->FLD('seeDelta', 'set(yes = )', 'caption=Делти,after=articleType,single=none');
         $fieldset->FLD('see', 'set(sales=Сделки, articles=Артикули)', 'caption=Покажи,maxRadio=2,after=articleType,single=none,silent');
@@ -215,6 +216,7 @@ class sales_reports_SalesByContragents extends frame2_driver_TableData
         $rec->compare = $rec->compare ?? 'no';
         $rec->contragent = $rec->contragent ?? null;
         $rec->crmGroup = $rec->crmGroup ?? null;
+        $rec->countries = $rec->countries ?? null;
         $rec->group = $rec->group ?? null;
         $rec->articleType = $rec->articleType ?? 'all';
         $rec->dealers = $rec->dealers ?? null;
@@ -301,12 +303,17 @@ class sales_reports_SalesByContragents extends frame2_driver_TableData
             $query->in('folderId', $checkContragentsFolders);
         }
 
-        // Предварителен филтър по клиентски групи - контрагентите от тях по класове
-        if (!empty($rec->crmGroup)) {
+        // Предварителен филтър по клиентски групи и държави - контрагентите от тях по класове
+        if (!empty($rec->crmGroup) || !empty($rec->countries)) {
             $contragentConditions = array();
             foreach (array('crm_Companies', 'crm_Persons') as $contragentClass) {
                 $groupQuery = cls::get($contragentClass)->getQuery();
-                plg_ExpandInput::applyExtendedInputSearch($contragentClass, $groupQuery, $rec->crmGroup);
+                if (!empty($rec->crmGroup)) {
+                    plg_ExpandInput::applyExtendedInputSearch($contragentClass, $groupQuery, $rec->crmGroup);
+                }
+                if (!empty($rec->countries)) {
+                    $groupQuery->in('country', keylist::toArray($rec->countries));
+                }
                 $groupQuery->show('id');
                 $groupContragentIds = arr::extractValuesFromArray($groupQuery->fetchAll(), 'id');
                 if (countR($groupContragentIds)) {
@@ -1024,6 +1031,7 @@ class sales_reports_SalesByContragents extends frame2_driver_TableData
                                         <!--ET_BEGIN dealers--><div>|Търговци|*: [#dealers#]</div><!--ET_END dealers-->
                                         <!--ET_BEGIN contragent--><div>|Контрагент|*: [#contragent#]</div><!--ET_END contragent-->
                                         <!--ET_BEGIN crmGroup--><div>|Група контрагенти|*: [#crmGroup#]</div><!--ET_END crmGroup-->
+                                        <!--ET_BEGIN countries--><div>|Държави|*: [#countries#]</div><!--ET_END countries-->
                                         <!--ET_BEGIN group--><div>|Групи продукти|*: [#group#]</div><!--ET_END group-->
                                         <!--ET_BEGIN compare--><div>|Сравнение|*: [#compare#]</div><!--ET_END compare-->
                                         <!--ET_BEGIN currency--><div>|Валута|*: [#currency#]</div><!--ET_END currency-->
@@ -1085,6 +1093,15 @@ class sales_reports_SalesByContragents extends frame2_driver_TableData
 
                 $fieldTpl->append('<b>' . $groupVerb . '</b>', 'crmGroup');
             }
+        }
+
+        if (!empty($data->rec->countries)) {
+            $countriesVerb = array();
+            foreach (keylist::toArray($data->rec->countries) as $countryId) {
+                $countriesVerb[] = drdata_Countries::getCountryName($countryId, core_Lg::getCurrent());
+            }
+
+            $fieldTpl->append('<b>' . implode(', ', $countriesVerb) . '</b>', 'countries');
         }
 
         //Валута

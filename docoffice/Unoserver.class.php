@@ -32,7 +32,7 @@ class docoffice_Unoserver extends docoffice_Unoconv
         $Script->setParam('LIBRARY', $library, true);
         $Script->setParam('OFFICE', OFFICE_PACKET_PATH, true);
         $Script->lineExec('[#PYTHON#] [#WORKER#] [#LIBRARY#] [#OFFICE#] [#INPUTF#] [#OUTPUTF#]',
-            array('LANG' => 'C.UTF-8', 'HOME' => $Script->tempPath, 'errFilePath' => $errFilePath));
+            array('LANG' => 'C.UTF-8', 'HOME' => $Script->tempPath, 'errFilePath' => $errFilePath, 'unoServer' => true));
         $Script->callBack('docoffice_Unoconv::afterConvertDoc');
         $params['errFilePath'] = $errFilePath;
         $Script->params = serialize($params);

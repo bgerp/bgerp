@@ -212,27 +212,79 @@ class core_Debug
         if (self::$requestSecrets === null) self::collectRequestSecrets();
         if (!self::$requestSecrets && !self::$diagnosticReplacements) return $value;
         $budget = 20000;
-        return self::redactDiagnosticValue($value, 0, $budget);
+        return self::redactDiagnosticValue($value, 0, $budget, self::$diagnosticReplacements);
     }
 
-    private static function redactDiagnosticValue($value, $depth, &$budget)
+    /** Полетата се пропускат и при директен дъмп с Reflection, включително статичният кеш. */
+    public static function isDbPasswordField($key)
+    {
+        return in_array(strtolower((string) $key), array('dbpass', '__origdbpass', 'linkpasswords', 'ef_db_pass', 'search_db_pass'), true);
+    }
+
+    /** Позицията на паролата зависи от метода и от процедурния или обектния запис. */
+    private static function redactTraceArguments($frame, $args)
+    {
+        static $positions = array(
+            'mysqli::__construct' => 2, 'mysqli::connect' => 2, 'mysqli::real_connect' => 2, 'mysqli::change_user' => 1,
+            'mysqli_connect' => 2, 'mysqli_real_connect' => 3, 'mysqli_change_user' => 2,
+        );
+        if (!is_string($frame['function'] ?? null) || !is_string($frame['class'] ?? '')) return $args;
+        $call = strtolower((isset($frame['class']) ? $frame['class'] . '::' : '') . $frame['function']);
+        // PHP 7.4 предава и локалните променливи на мястото на грешката.
+        if ($call === 'core_debug::errorhandler') return array_slice($args, 0, 4);
+
+        $index = $positions[$call] ?? null;
+        if ($index !== null && isset($args[$index])) {
+            // Аргумент в стека може да е референция към жива променлива.
+            return array_replace($args, array($index => '[redacted]'));
+        }
+
+        return $args;
+    }
+
+    /** Конфигурацията се зарежда след init(). Грешка при свързване е възможна и без входни токъни. */
+    private static function redactErrorData($value, $dump = false)
+    {
+        if (self::$requestSecrets === null) self::collectRequestSecrets();
+        $replacements = self::$diagnosticReplacements;
+        foreach (array('EF_DB_PASS', 'SEARCH_DB_PASS') as $name) {
+            if (defined($name) && strlen((string) constant($name)) >= 8) {
+                $replacements[constant($name)] = '[redacted]';
+            }
+        }
+        $budget = 20000;
+
+        return self::redactDiagnosticValue($value, 0, $budget, $replacements, $dump);
+    }
+
+    /** Ограничено копие за диагностиката, без промяна на входните обекти. */
+    private static function redactDiagnosticValue($value, $depth, &$budget, $replacements, $dump = false)
     {
         if (is_string($value)) {
             if (isset(self::$requestSecrets[$value])) return '[redacted]';
-            return strtr($value, self::$diagnosticReplacements);
+            if ($value !== '' && ((defined('EF_DB_PASS') && $value === EF_DB_PASS) || (defined('SEARCH_DB_PASS') && $value === SEARCH_DB_PASS))) {
+                return '[redacted]';
+            }
+            return strtr($value, $replacements);
         }
         if (!is_array($value) && !is_object($value)) return $value;
         if ($depth >= 16) return '[depth limit]';
-        if (is_object($value) && get_class($value) !== 'stdClass') return get_class($value);
+        if (is_object($value) && get_class($value) !== 'stdClass') {
+            if (!$dump || self::$requestSecrets || self::$diagnosticReplacements) return get_class($value);
+            $value = (object) (array('__class' => get_class($value)) + get_object_vars($value));
+        }
         $clean = array();
         foreach ((array) $value as $key => $part) {
             if (--$budget < 0) break;
-            if (self::isAuthorizationField((string) $key) || strcasecmp((string) $key, 'ticket') === 0) {
+            if (self::isDbPasswordField($key) || self::isAuthorizationField((string) $key) || strcasecmp((string) $key, 'ticket') === 0) {
                 $clean[$key] = '[redacted]';
             } else {
+                if ($key === 'args' && is_array($part)) {
+                    $part = self::redactTraceArguments((array) $value, $part);
+                }
                 // Preserve structural keys such as a stack frame's "function" even for a short incoming credential.
-                $safeKey = is_string($key) && strlen($key) >= 32 ? strtr($key, self::$diagnosticReplacements) : $key;
-                $clean[$safeKey] = self::redactDiagnosticValue($part, $depth + 1, $budget);
+                $safeKey = is_string($key) && strlen($key) >= 32 ? strtr($key, $replacements) : $key;
+                $clean[$safeKey] = self::redactDiagnosticValue($part, $depth + 1, $budget, $replacements, $dump);
             }
         }
         return is_object($value) ? (object) $clean : $clean;
@@ -482,7 +534,7 @@ class core_Debug
     
     public static function getTraceAsHtml($trace)
     {
-        $trace = self::prepareTrace($trace);
+        $trace = self::prepareTrace(self::redactErrorData($trace));
         
         $result = '';
 
@@ -495,9 +547,6 @@ class core_Debug
             }
             $result .= "\n<tr style='background-color:{$bgk}'>";
             foreach ($row as $cell) {
-                if (defined('EF_DB_PASS') && strlen(EF_DB_PASS)) {
-                    $cell = str_replace(array("'" . EF_DB_PASS . "'", '"' . EF_DB_PASS . '"'), array("'******'", '"******"'), $cell);
-                }
                 $result .= '<td>' . $cell . '</td>';
             }
             $result .= '</tr>';
@@ -519,7 +568,9 @@ class core_Debug
         foreach ($trace as $count => $frame) {
             $file = 'unknown';
             $frame = (array) $frame;
-            if (!empty($frame['file'])) {
+            // Лимитът на диагностиката може да е достигнат по средата на последния запис.
+            if (!isset($frame['function'])) continue;
+            if (!empty($frame['file']) && isset($frame['line'])) {
                 $line = self::getEditLink($frame['file'], $frame['line'], $frame['line']);
                 $file = self::getEditLink($frame['file']);
                 $file = $file . ' : ' . $line;
@@ -547,7 +598,7 @@ class core_Debug
                 $githubLink,
                 sprintf(
                     '%s(%s)',
-                    isset($frame['class']) ?
+                    isset($frame['class'], $frame['type']) ?
                         $frame['class'].$frame['type'].$frame['function'] :
                         $frame['function'],
                      $args
@@ -722,7 +773,7 @@ class core_Debug
         
         foreach ($stack as $i => $f) {
             $f = (array) $f;
-            if (in_array(strtolower($f['function'] . ':' . (isset($f['class']) ? $f['class'] : '')), $intFunc)) {
+            if (isset($f['function']) && in_array(strtolower($f['function'] . ':' . ($f['class'] ?? '')), $intFunc)) {
                 $breakpointPos = $i;
             }
         }
@@ -1051,7 +1102,7 @@ class core_Debug
  
 
         foreach ($state as $key => $value) {
-            $state[$key] = self::redactAuthorizationHeaders($value);
+            $state[$key] = self::redactErrorData($value, $key === 'dump');
         }
         return $state;
     }

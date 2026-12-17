@@ -15,6 +15,9 @@
 	                    <!--ET_BEGIN repeat-->
 	                    <div style='margin-top: 5px;'>[#repeat#]</div>
 	                    <!--ET_END repeat-->
+	                    <!--ET_BEGIN shipmentOn-->
+	                    <div style='margin-top: 5px;'><span class="quiet">|Експедиране|*:</span> <b>[#shipmentOn#]</b></div>
+	                    <!--ET_END shipmentOn-->
 	                    <div style='margin-top: 5px;font-weight:bold'>( [#countStoreDocuments#] <span class="quiet">/</span> [#countActiveDocuments#] <span class="quiet">/</span> [#countReadyDocuments#] )</div>
 	                </td>
 	            </tr>

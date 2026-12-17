@@ -657,7 +657,7 @@ class doc_RichTextPlg extends core_Plugin
         }
 
         // Добавяме датата
-        $date = dt::mysql2verbal($cRec->createdOn);
+        $date = dt::mysql2verbal($cRec->createdOn ?? '', dt::getDefaultDateFormat() . ' H:i', null, false);
 
         $author = '';
 

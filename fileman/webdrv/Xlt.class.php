@@ -13,6 +13,6 @@
  *
  * @since     v 0.1
  */
-class fileman_webdrv_Xlt extends fileman_webdrv_Office
+class fileman_webdrv_Xlt extends fileman_preview_Spreadsheet
 {
 }

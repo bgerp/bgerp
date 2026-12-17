@@ -8,7 +8,7 @@
  * @package   planning
  *
  * @author    Yusein Yuseinov <yyuseinov@gmail.com>
- * @copyright 2006 - 2023 Experta OOD
+ * @copyright 2006 - 2026 Experta EOOD
  * @license   GPL 3
  *
  * @since     v 0.1
@@ -69,6 +69,12 @@ class planning_AssetResourceFolders extends core_Manager
      *  @var string
      */
     public $hideListFieldsIfEmpty = 'users';
+
+
+    /**
+     * Полетата на изтритите връзки, нужни за синхронизирането на оборудването
+     */
+    public $fetchFieldsBeforeDelete = 'classId,objectId,folderId';
     
     
     /**
@@ -118,6 +124,7 @@ class planning_AssetResourceFolders extends core_Manager
 
         // Подготвяме вербалните стойности за редовете
         $this->prepareListRows($data);
+        $data->listFields = 'folderId=Папка,users=Отговорници';
 
         if(($data->masterMvc ?? null) instanceof planning_AssetResources){
             foreach ($data->rows as $id => $row){
@@ -171,7 +178,6 @@ class planning_AssetResourceFolders extends core_Manager
         
         // Попълваме таблицата с редовете
         setIfNot($data->listTableMvc, clone $this);
-        $data->listFields = 'folderId=Папка,users=Отговорници';
         $tpl->append($this->renderListTable($data), 'ListTable');
         
         // Попълваме таблицата с редовете
@@ -258,16 +264,11 @@ class planning_AssetResourceFolders extends core_Manager
      */
     protected static function on_AfterInputEditForm($mvc, &$form)
     {
-        $rec = $form->rec;
-        if ($form->isSubmitted()) {
-            if($rec->classId == planning_AssetResources::getClassId()){
-                $Cover = doc_Folders::getCover($rec->folderId);
-                if($Cover->isInstanceOf('planning_Centers')){
-                    if(!planning_AssetResources::canAssetBeAddedToFolder($rec->objectId, $rec->folderId)) {
-                        $form->setError('folderId', 'Материалните ресурс не може да е в повече от един център на дейност|*!');
-                    }
-                }
-            }
+        $rec = $form->rec ?? null;
+        if (!$form->isSubmitted() || ($rec->classId ?? null) != planning_AssetResources::getClassId()) return;
+
+        if (!planning_AssetResources::canAssetBeAddedToFolder($rec->objectId ?? null, $rec->folderId ?? null, $rec->id ?? null)) {
+            $form->setError('folderId', 'Материалните ресурс не може да е в повече от един център на дейност|*!');
         }
     }
 
@@ -281,6 +282,65 @@ class planning_AssetResourceFolders extends core_Manager
         if ($rec->classId) {
             $data->form->title = core_Detail::getEditTitle($rec->classId, $rec->objectId, $mvc->singleTitle, $rec->id ?? null, 'към');
         }
+    }
+
+
+    /**
+     * Преди запис на връзка
+     */
+    public static function on_BeforeSave($mvc, &$id, $rec, $fields = null, $mode = null)
+    {
+        // Старата папка се маха от оборудването, ако връзката се премести в друга
+        if (!empty($rec->id)) {
+            $rec->_oldLink = $mvc->fetch($rec->id, 'classId,objectId,folderId', false);
+        }
+    }
+
+
+    /**
+     * След запис на връзка
+     */
+    public static function on_AfterSave($mvc, &$id, $rec, $fields = null, $mode = null)
+    {
+        $old = $rec->_oldLink ?? null;
+
+        // При частичен запис подаденият обект може да съдържа и незаписани промени по връзката.
+        if ($fields || empty($rec->classId) || empty($rec->objectId) || empty($rec->folderId)) {
+            $rec = $mvc->fetch((int) $id, 'classId,objectId,folderId', false);
+        }
+        if (!$rec) return;
+
+        if (is_object($old) && (($old->folderId ?? null) != ($rec->folderId ?? null)
+            || ($old->objectId ?? null) != ($rec->objectId ?? null)
+            || ($old->classId ?? null) != ($rec->classId ?? null))) {
+            self::syncAsset($old, false);
+        }
+        self::syncAsset($rec, true);
+    }
+
+
+    /**
+     * След изтриване на връзки
+     */
+    public static function on_AfterDelete($mvc, &$numRows, $query, $cond)
+    {
+        foreach ($query->getDeletedRecs() as $rec) {
+            self::syncAsset($rec, false);
+        }
+    }
+
+
+    /**
+     * Папката на връзката се отразява в полетата на оборудването, откъдето и да е добавена (таб "Ресурси", детайл "Папки")
+     *
+     * @param stdClass $rec
+     * @param bool     $add
+     */
+    protected static function syncAsset($rec, $add)
+    {
+        if (empty($rec->objectId) || empty($rec->folderId) || ($rec->classId ?? null) != planning_AssetResources::getClassId()) return;
+
+        planning_AssetResources::updateFolderField($rec->objectId ?? null, $rec->folderId ?? null, $add, true);
     }
 
 
