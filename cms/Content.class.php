@@ -1710,21 +1710,34 @@ class cms_Content extends core_Master
      * Маха се само генерираният файл - ръчно каченият (от "Статични файлове") остава.
      *
      * @param stdClass $dRec
+     * @param bool $onlyMissing При инициализиране се запазва всяко налично съдържание
      */
-    public static function registerLlmsTxt($dRec)
+    public static function registerLlmsTxt($dRec, $onlyMissing = false)
     {
+        $domainId = (int) ($dRec->id ?? 0);
+        $headers = 'Content-Type: text/plain; charset=utf-8';
+        if ($onlyMissing && core_Webroot::isExists('llms.txt', $domainId)) {
+
+            return core_Webroot::register(null, $headers, 'llms.txt', $domainId, true);
+        }
+
         // Обхожда целия сайт - вика се от cron и от core_CallOnTime, които имат малък лимит
         core_App::setTimeLimit(300);
 
-        $domainId = (int) ($dRec->id ?? 0);
         $key = 'cms_LlmsTxt|' . cms_Domains::getReal($dRec->domain ?? '');
         $txt = self::getLlmsTxt($dRec);
 
         if ($txt !== null) {
-            core_Webroot::register($txt, 'Content-Type: text/plain; charset=utf-8', 'llms.txt', $domainId);
-            core_Permanent::set($key, md5($txt), core_Permanent::FOREVER_VALUE);
+            $created = core_Webroot::register($txt, $headers, 'llms.txt', $domainId, $onlyMissing);
+            if (!$onlyMissing || $created) {
+                core_Permanent::set($key, md5($txt), core_Permanent::FOREVER_VALUE);
+            }
 
-            return;
+            return $created;
+        }
+        if ($onlyMissing) {
+
+            return false;
         }
 
         $hash = core_Permanent::get($key);

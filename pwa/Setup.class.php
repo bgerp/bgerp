@@ -263,13 +263,14 @@ class pwa_Setup extends core_ProtoSetup
                 }
             }
 
+            // Само ключовете се променят. Пълният запис би препубликувал и файловете на CMS.
             foreach ($notExistKeysDomainsArr as $dName => $notDArr) {
                 if (!empty($existKeysDomainsArr[$dName])) {
                     foreach ($notDArr as $nRec) {
                         $uRec = reset($existKeysDomainsArr[$dName]);
-                        $nRec->publicKey = $uRec->publicKey;
-                        $nRec->privateKey = $uRec->privateKey;
-                        cms_Domains::save($nRec, 'publicKey, privateKey');
+                        $nRec->publicKey = $uRec->publicKey ?? null;
+                        $nRec->privateKey = $uRec->privateKey ?? null;
+                        $Domains->save_($nRec, 'publicKey, privateKey');
                     }
                 } else {
                     $keysArr = array();
@@ -292,7 +293,7 @@ class pwa_Setup extends core_ProtoSetup
                             $html .= "<li style='green'>Добавени са VAPID ключове към домейн {$nRec->domain}</li>";
                             $nRec->publicKey = $keysArr['publicKey'];
                             $nRec->privateKey = $keysArr['privateKey'];
-                            cms_Domains::save($nRec, 'publicKey, privateKey');
+                            $Domains->save_($nRec, 'publicKey, privateKey');
                         }
                     }
 

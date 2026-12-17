@@ -15,7 +15,7 @@ defIfNot('WEBROOT_FILES_PATH', EF_UPLOADS_PATH . '/wrfiles');
  * @package   core
  *
  * @author    Milen Georgiev <milen@experta.bg>
- * @copyright 2006 - 2018 Experta OOD
+ * @copyright 2006 - 2026 Experta EOOD
  * @license   GPL 3
  *
  * @since     v 0.1
@@ -25,13 +25,27 @@ class core_Webroot
 {
     /**
      * Регистрира статичен файл в корена на посочения домейн
-     * Този файл ще се сервира при търсене в корена на посочения домейн
+     * При възстановяване съдържанието може да се подаде като Closure и се
+     * чете само при липсващ файл. Файлът и заглавките се проверяват отделно.
+     *
+     * @return bool|null При възстановяване - дали е създаден файл или заглавки
      */
-    public static function register($contents, $headers, $filename, $domain = null)
+    public static function register($contents, $headers, $filename, $domain = null, $onlyMissing = false)
     {
         $path = self::getPath($filename, $domain);
-        
-        file_put_contents($path, $contents);
+
+        if ($onlyMissing) {
+            $created = false;
+            if (!is_file($path)) {
+                $created = self::createMissingFile($path, $contents instanceof Closure ? $contents() : $contents);
+            }
+            if (is_file($path . '.headers')) {
+
+                return $created;
+            }
+        } else {
+            file_put_contents($path, $contents);
+        }
         
         if (strpos($headers, 'Pragma:') === false) {
             $headers .= "\nPragma: public";
@@ -53,7 +67,40 @@ class core_Webroot
             $headers .= "\nContent-Length: " . filesize($path);
         }
         
+        if ($onlyMissing) {
+
+            return self::createMissingFile($path . '.headers', $headers) || $created;
+        }
+
         file_put_contents($path . '.headers', $headers);
+    }
+
+
+    /**
+     * Друга заявка може вече да е публикувала файла, докато сме го генерирали.
+     */
+    private static function createMissingFile($path, $contents)
+    {
+        expect(is_string($contents) && $contents !== '', 'Липсва съдържание за възстановяване', $path);
+        $file = @fopen($path, 'xb');
+        if (!$file) {
+            expect(is_file($path), 'Не може да се създаде файл', $path);
+
+            return false;
+        }
+
+        $complete = false;
+        try {
+            $complete = fwrite($file, $contents) === strlen($contents);
+            expect($complete, 'Непълен запис на файл', $path);
+        } finally {
+            fclose($file);
+            if (!$complete) {
+                @unlink($path);
+            }
+        }
+
+        return true;
     }
     
     
