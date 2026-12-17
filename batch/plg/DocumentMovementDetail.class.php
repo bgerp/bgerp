@@ -9,7 +9,7 @@
  * @package   batch
  *
  * @author    Ivelin Dimov <ivelin_pdimov@abv.bg>
- * @copyright 2006 - 2016 Experta OOD
+ * @copyright 2006 - 2026 Experta EOOD
  * @license   GPL 3
  *
  * @since     v 0.1
@@ -102,7 +102,7 @@ class batch_plg_DocumentMovementDetail extends core_Plugin
                 }
                 
                 // Ако има налични партиди в склада да се показват като предложения
-                $exBatches = batch_Items::getBatchQuantitiesInStore($rec->{$mvc->productFieldName}, $storeId);
+                $exBatches = batch_Items::getBatchQuantitiesInStore($rec->{$mvc->productFieldName}, $storeId, null, null, array(), $BatchClass->suggestOnlyActiveBatches);
 
                 $canReceiveNewBatch = $mvc->canReceiveNewBatch($rec);
                 if (countR($exBatches)) {

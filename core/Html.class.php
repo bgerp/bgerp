@@ -160,8 +160,8 @@ class core_Html
             $selectId = $l . $suffix . $r;
             
             if (!empty($attr['ajaxAutoRefreshOptions'])) {
-                $attr['onkeydown'] = "focusSelect(event, '{$selectId}');";
-                $attr['onkeyup'] = "  if(typeof(this.proc) != 'undefined') {clearTimeout(this.proc); delete this.proc;} this.proc = setTimeout( \"  $('#" . $id . "').change();\", 1500); ";
+                $attr['onkeydown'] = ($attr['onkeydown'] ?? '') . "focusSelect(event, '{$selectId}');";
+                $attr['onkeyup'] = ($attr['onkeyup'] ?? '') . "  if(typeof(this.proc) != 'undefined') {clearTimeout(this.proc); delete this.proc;} this.proc = setTimeout( \"  $('#" . $id . "').change();\", 1500); ";
                 if (!empty($attr['onchange'])) {
                     $attr['onchange'] = "if(isOptionExists('" . $selectId . "', this.value)) {" . $attr['onchange'] . '} ';
                 }
@@ -301,13 +301,13 @@ class core_Html
         $select->append('', 'OPTIONS');
         
         if (is_array($options)) {
-            // Опциите се събират в низ и се поставят наведнъж: append() за всяка опция е квадратично при дълъг списък
+            // Опциите се събират в стринг и се добавят наведнъж: append за всяка е квадратично
             $optionsHtml = '';
             $openGroup = false;
             foreach ($options as $id => $title) {
                 $attr = array();
                 $element = 'option';
-
+                
                 if (is_object($title)) {
                     if (!empty($title->group)) {
                         if ($openGroup) {
@@ -318,7 +318,8 @@ class core_Html
                         $attr = is_array($title->attr ?? null) ? $title->attr : array();
                         $attr['label'] = $title->title ?? '';
                         $option = self::createElement($element, $attr);
-                        $optionsHtml .= $option->getContent(null, 'CONTENT', false, false);
+                        $select->importRemovableBlocks($option);
+                        $optionsHtml .= $select->processContent($option);
                         $openGroup = true;
                         continue;
                     } elseif ($title instanceof core_ET) {
@@ -347,20 +348,19 @@ class core_Html
                 }
                 
                 $option = self::createElement($element, $attr, $title);
-
-                $optionsHtml .= "\n" . $option->getContent(null, 'CONTENT', false, false);
+                
+                $select->importRemovableBlocks($option);
+                $optionsHtml .= "\n" . $select->processContent($option);
             }
-
+            
             if ($openGroup) {
                 // затваряме групата
                 $optionsHtml .= '</optgroup>';
             }
-
-            if ($optionsHtml !== '') {
-                $select->append(new core_ET('[#1#]', $optionsHtml), 'OPTIONS');
-            }
+            
+            $select->append($optionsHtml, 'OPTIONS');
         }
-
+        
         return $select;
     }
     

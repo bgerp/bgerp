@@ -9,7 +9,7 @@
  * @package   batch
  *
  * @author    Ivelin Dimov <ivelin_pdimov@abv.bg>
- * @copyright 2006 - 2019 Experta OOD
+ * @copyright 2006 - 2026 Experta EOOD
  * @license   GPL 3
  *
  * @since     v 0.1
@@ -17,6 +17,12 @@
  */
 class batch_definitions_Job extends batch_definitions_Proto
 {
+    /**
+     * Дали в подсказките на полето за партида да са само активните партиди
+     *
+     * @param bool
+     */
+    public $suggestOnlyActiveBatches = true;
 
 
     /**
