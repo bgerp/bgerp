@@ -484,12 +484,14 @@ class fileman_Versions extends core_Manager
             return true;
         }
 
+        // Без вход манипулаторът дава текущите данни, както при файл без версии (публични страници,
+        // връзки F/D). Старите версии се дават само през документ или ключ.
         $versions = self::getList($fh);
-        if (!$versions) {
+        if (!$versions || $userId <= 0) {
 
             return empty($file->_version);
         }
-        if ($userId <= 0 || ($file->state ?? '') == 'rejected' || !haveRole('partner', $userId)) {
+        if (($file->state ?? '') == 'rejected' || !haveRole('partner', $userId)) {
 
             return false;
         }

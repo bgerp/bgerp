@@ -294,12 +294,12 @@ class fileman_Download extends core_Manager
     /**
      * След проверка на достъпа отваряме точно разрешените данни, без публично копие.
      */
-    public static function openDownload($file)
+    public static function openDownload($file, $allowRisk = false)
     {
         $fh = $file->fileHnd ?? '';
         $name = $file->name ?? '';
         $dataId = (int) ($file->dataId ?? 0);
-        expect404($fh && $dataId > 0 && ($file->state ?? '') != 'rejected' && !fileman_FileSafety::isBlocked($file));
+        expect404($fh && $dataId > 0 && ($file->state ?? '') != 'rejected' && ($allowRisk || !fileman_FileSafety::isBlocked($file)));
         expect404($name !== '' && $name !== '.' && $name !== '..' && !preg_match('~[[:cntrl:]/\\\\]~', $name));
 
         $mvc = cls::get(get_called_class());
@@ -443,7 +443,11 @@ class fileman_Download extends core_Manager
         expect404(fileman_Versions::canReadVersion($fRec));
         $download = null;
         $link = null;
-        if (core_Users::isPowerUser()) {
+        if (fileman_FileSafety::isBlocked($fRec)) {
+            // Файл с риск сваля само администратор, за проверка и без публично копие
+            expect404(haveRole('admin, debug'));
+            $download = self::openDownload($fRec, true);
+        } elseif (core_Users::isPowerUser()) {
             $link = $this->getDownloadUrl($fh, 1);
             expect404($link);
         } else {

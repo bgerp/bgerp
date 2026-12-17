@@ -92,12 +92,34 @@ class vtotal_Checks extends core_Master
     /** Проверената версия може вече да не е текуща за никой файл. */
     protected static function on_AfterSave($mvc, &$id, $rec, $fields = null)
     {
-        if (!$id || (int) ($rec->rateByVT ?? 0) <= 0 || ($fields && !isset(arr::make($fields, true)['rateByVT']))) {
+        if (!$id || ($fields && !isset(arr::make($fields, true)['rateByVT']))) {
 
             return;
         }
         $check = self::fetch((int) $id, 'filemanDataId,rateByVT', false);
-        fileman_FileSafety::markData($check->filemanDataId ?? null, fileman_FileSafety::vtRate($check->rateByVT ?? ''));
+        $rateByVT = (string) ($check->rateByVT ?? '');
+
+        // Без присъда от VirusTotal (напр. при проверка с Avast) оценката на файловете не се пипа
+        if (strpos($rateByVT, '|') === false) {
+
+            return;
+        }
+        $rate = fileman_FileSafety::vtRate($rateByVT);
+        if ($rate > 0) {
+            fileman_FileSafety::markData($check->filemanDataId ?? null, $rate);
+        } else {
+            fileman_FileSafety::recheckData($check->filemanDataId ?? null);
+        }
+    }
+
+
+    /** Отблокираната присъда се пази с „!“ отпред. */
+    protected static function on_AfterRecToVerbal($mvc, &$row, $rec)
+    {
+        $rate = (string) ($rec->rateByVT ?? '');
+        if (substr($rate, 0, 1) === '!') {
+            $row->rateByVT = core_Type::escape(substr($rate, 1)) . ' ' . tr('(отблокиран)');
+        }
     }
 
 
@@ -518,26 +540,33 @@ class vtotal_Checks extends core_Master
                 $rec->lastCheck = dt::now();
                 $this->save($rec);
             } elseif ($result->response_code == 1) {
-                $dangerRate = $this->getDangerRate($result);
-                
+                $rateByVT = ($result->positives ?? 0) . '|' . ($result->total ?? 0);
+
+                // Отблокираното от администратор остава, докато няма нови засичания
+                $oldRate = (string) ($rec->rateByVT ?? '');
+                if (substr($oldRate, 0, 1) === '!' && (int) ($result->positives ?? 0) <= (int) substr($oldRate, 1)) {
+                    $rateByVT = '!' . $rateByVT;
+                }
+                $dangerRate = fileman_FileSafety::vtRate($rateByVT);
+
                 $rec->timesScanned = $rec->timesScanned + 1;
                 $rec->firstCheck = $result->scan_date;
                 $rec->lastCheck = dt::now();
-                $rec->rateByVT = $result->positives . '|' . $result->total;
+                $rec->rateByVT = $rateByVT;
                 $this->save($rec);
-                
+
                 $fsQuery = fileman_Files::getQuery();
                 $fsQuery->where("#dataId = {$rec->filemanDataId}");
-                
-                if ($result->positives) {
+
+                if ($dangerRate > 0) {
                     fileman_Data::logNotice('Файл с вирус', $rec->filemanDataId);
                 }
                 
                 while ($fRec = $fsQuery->fetch()) {
                     $fRec->dangerRate = $dangerRate;
                     fileman_Files::save($fRec, 'dangerRate');
-                    
-                    if ($result->positives) {
+
+                    if ($dangerRate > 0) {
                         fileman_Files::logNotice('Файл с вирус', $fRec->id);
                         
                         $extensionFRec = mb_strtolower(pathinfo($fRec->name, PATHINFO_EXTENSION));

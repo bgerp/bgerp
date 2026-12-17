@@ -111,8 +111,8 @@ class bgerp_F extends core_Manager
         
         expect($docRec);
         
-        $state = $docRec->state ?? '';
-        if ($state == 'rejected' || ($state == 'draft' && empty($doc->canEmailDraft))) {
+        // Оттегленият документ не се показва навън, а черновата - да: печатът или PDF-ът ѝ вече са у получателя
+        if (($docRec->state ?? '') == 'rejected') {
             requireRole('powerUser');
         }
         
@@ -521,10 +521,11 @@ class bgerp_F extends core_Manager
     
     /**
      * След проверка на MID или срочен ключ отваряме данните на избраната версия.
+     * Без момент - текущите данни, а при манипулатор X-N - точно тази версия.
      */
-    private static function openSharedDownload($fh, $time)
+    private static function openSharedDownload($fh, $time = null)
     {
-        expect404($fh && $time);
+        expect404($fh);
         $file = fileman_Files::fetchByFh($fh, null, $time);
         $download = fileman_Download::openDownload($file);
         fileman_Log::updateLogInfo($file, 'preview');
@@ -552,7 +553,8 @@ class bgerp_F extends core_Manager
         $fh = $rec->fileHnd ?? '';
         if (!core_Users::isPowerUser()) {
 
-            return fileman_Download::sendDownload(self::openSharedDownload($fh, $rec->createdOn ?? null));
+            // Връзката е към файла, не към момента на създаването си, както и за вътрешните потребители
+            return fileman_Download::sendDownload(self::openSharedDownload($fh));
         }
 
         $fName = fileman_Files::fetchByFh($fh, 'name');

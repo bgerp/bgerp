@@ -409,7 +409,7 @@ class fileman_tests_Versions extends unit_Class
     
     
     /**
-     * Публичната връзка към документ не дава директен достъп по манипулатор или до историята.
+     * Без вход манипулаторът дава само текущите данни, без историята.
      */
     public static function test_versionAccess($mvc)
     {
@@ -421,13 +421,14 @@ class fileman_tests_Versions extends unit_Class
         self::check(!empty($old->_version) && $old->_version == 1, 'document selects the first version');
         foreach (array($old, $current) as $file) {
             self::check(fileman_Versions::canReadVersion($file), 'internal user keeps history');
-            self::check(!fileman_Versions::canReadVersion($file, core_Users::ANONYMOUS_USER), 'no direct anonymous access');
         }
+        self::check(!fileman_Versions::canReadVersion($old, core_Users::ANONYMOUS_USER), 'no direct anonymous access to an old version');
+        self::check(fileman_Versions::canReadVersion($current, core_Users::ANONYMOUS_USER), 'anonymous handle gives the current data');
         $plainFh = self::newFile();
         $plain = fileman_Files::fetchByFh($plainFh);
         self::check(fileman_Versions::canReadVersion($plain, core_Users::ANONYMOUS_USER), 'ordinary file keeps its download rules');
         fileman_Versions::saveData($plainFh, $plain->dataId ?? null);
-        self::check(!fileman_Versions::canReadVersion($plain, core_Users::ANONYMOUS_USER), 'first version takes effect immediately even with unchanged data');
+        self::check(fileman_Versions::canReadVersion($plain, core_Users::ANONYMOUS_USER), 'current data stays public after the first version');
 
         Mode::push('currentUserRec', null);
         Mode::push('saveObjectsToCid', $note->containerId ?? null);
@@ -641,6 +642,48 @@ class fileman_tests_Versions extends unit_Class
         foreach (array($fh . '-1', $fh . '-2', $fh . '-3', $fh) as $hnd) {
             $file = fileman_Files::fetchByFh($hnd);
             self::check(($file->dangerRate ?? 0) > 0 && !fileman_Download::getDownloadUrl($hnd), 'no download after late verdict');
+        }
+    }
+
+
+    /** Чиста присъда и ръчно отблокиране свалят риска; рискът от стара версия остава до отблокиране. */
+    public static function test_riskRecheck($mvc)
+    {
+        list($fh, , , , $oldData) = self::fileWithOldVersion();
+        $current = (int) fileman_Files::fetchByFh($fh, 'dataId');
+        $copyFh = fileman::absorbStr('versions copy ' . str::getRand(), self::$bucket, 'versions-copy.txt');
+        $copy = fileman_Files::fetchByFh($copyFh);
+        fileman_FileSafety::markData($current, fileman_FileSafety::vtRate('1|80'));
+        self::check(fileman_FileSafety::isBlocked(fileman_Files::fetchByFh($fh)), 'marked current data');
+
+        $file = fileman_Files::fetchByFh($fh);
+        $file->dangerRate = 0;
+        fileman_Files::save($file, 'dangerRate');
+        self::check((fileman_Files::fetchByFh($fh)->dangerRate ?? 0) > 0, 'ordinary save keeps the risk');
+
+        fileman_FileSafety::recheckData($current);
+        self::check(!fileman_FileSafety::isBlocked(fileman_Files::fetchByFh($fh)), 'clean verdict clears the risk');
+        self::check(!fileman_FileSafety::isBlocked(fileman_Files::fetchByFh($fh . '-1')), 'clean verdict clears the old version');
+        self::check(!fileman_FileSafety::isBlocked($copy), 'unrelated file untouched');
+
+        if (!core_Packs::isInstalled('vtotal')) {
+
+            return;
+        }
+        $checkId = vtotal_Checks::save((object) array('filemanDataId' => $oldData, 'md5' => md5('test ' . str::getRand()),
+            'timesScanned' => 1, 'rateByVT' => '1|80'));
+        try {
+            self::check(fileman_FileSafety::isBlocked(fileman_Files::fetchByFh($fh)), 'verdict on the old version marks the file');
+            fileman_FileSafety::recheckData($current);
+            self::check(fileman_FileSafety::isBlocked(fileman_Files::fetchByFh($fh)), 'clean current data keeps the risk from the old version');
+
+            fileman_FileSafety::clearRisk(fileman_Files::fetchByFh($fh));
+            self::check(vtotal_Checks::fetchField($checkId, 'rateByVT') === '!1|80', 'verdict kept as reviewed');
+            foreach (array($fh, $fh . '-1') as $hnd) {
+                self::check(!fileman_FileSafety::isBlocked(fileman_Files::fetchByFh($hnd)), 'manual unblock');
+            }
+        } finally {
+            vtotal_Checks::delete($checkId);
         }
     }
 

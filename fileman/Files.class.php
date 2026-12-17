@@ -67,6 +67,12 @@ class fileman_Files extends core_Master
      * Кой има права за регенерира на файла
      */
     protected $canRegenerate = 'admin, debug';
+
+
+    /**
+     * Кой може ръчно да свали риска от вирус
+     */
+    protected $canUnblock = 'admin';
     
     
     /**
@@ -2319,7 +2325,8 @@ class fileman_Files extends core_Master
     /** Една положителна оценка важи за целия fileHnd, включително след преименуване и нов запис. */
     protected static function on_BeforeSaveFields($mvc, &$rec, &$fields)
     {
-        if (!isset($fields['dangerRate']) && !isset($fields['dataId'])) {
+        // Оценката е преизчислена от историята след нова присъда или ръчно отблокиране
+        if ((!isset($fields['dangerRate']) && !isset($fields['dataId'])) || !empty($rec->_riskRecheck)) {
 
             return;
         }
@@ -2372,7 +2379,9 @@ class fileman_Files extends core_Master
                     $rec = $selected;
                 }
             }
-            if (!fileman_Versions::canReadVersion($rec, $userId) || ($action == 'download' && self::isDanger($rec, 0))) {
+            // Администраторът може да свали файл с риск, за да го провери
+            if (!fileman_Versions::canReadVersion($rec, $userId)
+                || ($action == 'download' && self::isDanger($rec, 0) && !haveRole('admin, debug', $userId))) {
                 $roles = 'no_one';
 
                 return false;
@@ -2411,10 +2420,14 @@ class fileman_Files extends core_Master
         }
 
         if ($action == 'single' && $rec) {
-            if ($mvc->isDanger($rec, 0) && !haveRole('debug')) {
+            if ($mvc->isDanger($rec, 0) && !haveRole('debug, admin', $userId)) {
 
                 $roles = 'no_one';
             }
+        }
+
+        if ($action == 'unblock' && $rec && !fileman_FileSafety::isBlocked($rec)) {
+            $roles = 'no_one';
         }
     }
 
@@ -2627,12 +2640,18 @@ class fileman_Files extends core_Master
     public function on_AfterPrepareSingleToolbar($mvc, $data)
     {
         $fh = $data->rec->fileHnd ?? null;
-        if ($fh && !self::isDanger($data->rec, 0)) {
+        $isDanger = self::isDanger($data->rec, 0);
+        if ($fh && (!$isDanger || haveRole('admin, debug'))) {
             $downloadUrl = toUrl(array('fileman_Download', 'Download', 'fh' => $fh, 'forceDownload' => true), false);
             $data->toolbar->addBtn('Сваляне', $downloadUrl, 'id=btn-download', 'ef_icon = img/16/down16.png, order=8');
+        }
+        if ($fh && !$isDanger) {
             $data->toolbar->addBtn('Линк', array('F', 'GetLink', 'fileHnd' => $fh, 'ret_url' => true), 'id=btn-downloadLink', 'ef_icon = img/16/link.png, title=Създаване на линк към файла, order=9');
         }
-        
+        if ($fh && $mvc->haveRightFor('unblock', $data->rec)) {
+            $data->toolbar->addBtn('Отблокиране', array($mvc, 'Unblock', 'fileHnd' => $fh, 'ret_url' => true), array('id' => 'btn-unblock', 'warning' => 'Файлът ще може да се сваля и обработва. Сигурни ли сте, че тревогата за вирус е фалшива?'), 'ef_icon = img/16/lock_unlock.png, title=Сваляне на риска от вирус при фалшива тревога, order=19.98, row=2');
+        }
+
         if ($mvc->haveRightFor('regenerate', $data->rec->id)) {
             $data->toolbar->addBtn('Регенериране', array($mvc, 'Regenerate', 'fileHnd' => $data->rec->fileHnd, 'ret_url' => true), 'id=btn-regenerate', 'ef_icon = img/16/recycle.png, title=Повторна обработка на файла, order=19.99, row=2');
         }
@@ -2891,6 +2910,31 @@ class fileman_Files extends core_Master
         }
         
         return new Redirect($retUrl, '|Стартирано регенериране на индексите за файла');
+    }
+
+
+    /**
+     * Ръчно сваляне на риска от вирус при фалшива тревога
+     */
+    public function act_Unblock()
+    {
+        $this->requireRightFor('unblock');
+
+        $fileHnd = Request::get('fileHnd');
+        expect($fileHnd);
+        $fRec = fileman_Files::fetchByFh($fileHnd);
+        expect($fRec);
+        $this->requireRightFor('unblock', $fRec);
+
+        fileman_FileSafety::clearRisk($fRec);
+        $this->logWrite('Ръчно отблокиране на файл с риск от вирус', $fRec->id ?? null);
+
+        $retUrl = getRetUrl();
+        if (empty($retUrl)) {
+            $retUrl = array($this, 'single', $fileHnd);
+        }
+
+        return new Redirect($retUrl, '|Файлът е отблокиран');
     }
 
 

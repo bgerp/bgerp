@@ -752,7 +752,7 @@ class support_Issues extends core_Master
         $data->listFilter->input();
         
         // id' то на системата
-        $systemId = $data->listFilter->rec->systemId;
+        $systemId = $data->listFilter->rec->systemId ?? null;
         
         // Ако е избрана система
         if ($systemId) {
@@ -775,7 +775,7 @@ class support_Issues extends core_Master
         }
         
         // id' то на компонента
-        $componentId = $data->listFilter->rec->componentId;
+        $componentId = $data->listFilter->rec->componentId ?? null;
         
         // Ако е избран компонент
         if ($componentId) {
@@ -799,7 +799,7 @@ class support_Issues extends core_Master
         }
         
         // Отговорници
-        $maintainers = $data->listFilter->rec->maintainers;
+        $maintainers = $data->listFilter->rec->maintainers ?? null;
         
         // Очакваме да има избран
         expect($maintainers, 'Няма избран отговорник.');
@@ -824,11 +824,11 @@ class support_Issues extends core_Master
             }
         }
         
-        if ($data->listFilter->rec->activatedFrom) {
+        if (!empty($data->listFilter->rec->activatedFrom)) {
             $data->query->where(array("#activatedOn >= '[#1#]'", $data->listFilter->rec->activatedFrom));
         }
         
-        if ($data->listFilter->rec->activatedTo) {
+        if (!empty($data->listFilter->rec->activatedTo)) {
             $data->query->where(array("#activatedOn <= '[#1#] 23:59:59'", $data->listFilter->rec->activatedTo));
         }
     }
