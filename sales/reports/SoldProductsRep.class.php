@@ -42,6 +42,7 @@ class sales_reports_SoldProductsRep extends frame2_driver_TableData
     /** Данни, използвани повторно в рамките на едно изчисление. */
     private static $reportRecords = array();
     private static $reportWeights = array();
+    private static $reportNoteDiscounts = array();
 
 
     /** Зарежда наведнъж липсващите записи, включително запомняне на липсващите ид-та. */
@@ -58,7 +59,7 @@ class sales_reports_SoldProductsRep extends frame2_driver_TableData
         $fields = array(
             'doc_Containers' => 'docId,docClass',
             'doc_Folders' => 'title,coverClass,coverId',
-            'sales_InvoiceDetails' => 'invoiceId,productId,packagingId,quantity,quantityInPack,price',
+            'sales_InvoiceDetails' => 'invoiceId,productId,packagingId,quantity,quantityInPack,price,discount',
             'sales_Invoices' => 'date',
         );
         foreach (array_chunk($missing, 500) as $chunk) {
@@ -867,7 +868,7 @@ class sales_reports_SoldProductsRep extends frame2_driver_TableData
     {
         $startedOn = microtime(true);
         self::applyRecDefaults($rec);
-        self::$reportRecords = self::$reportWeights = array();
+        self::$reportRecords = self::$reportWeights = self::$reportNoteDiscounts = array();
 
         if (($rec->compare ?? null) == 'month') {
             $rec->from = acc_Periods::fetchField($rec->firstMonth ?? null, 'start');
@@ -926,7 +927,7 @@ class sales_reports_SoldProductsRep extends frame2_driver_TableData
 
             self::applyInvoiceDealerScope($invDetQuery, $scope);
 
-            $invDetQuery->show('productId,folderId,quantity,quantityInPack,price,discount,type,date,originId,packagingId,clonedFromDetailId');
+            $invDetQuery->show('invoiceId,productId,folderId,quantity,quantityInPack,price,discount,type,date,originId,packagingId,clonedFromDetailId');
             $invoiceCount = $invDetQuery->selectOnReplica();
             core_App::setTimeLimit($invoiceCount * 0.05);
             foreach (self::readReportRows($invDetQuery) as $invDetRec) {
@@ -1206,7 +1207,7 @@ class sales_reports_SoldProductsRep extends frame2_driver_TableData
         } elseif ($rec->quantityType == 'ordered') {
             $fields .= ',price';
         } else {
-            $fields .= ',price,discount,quantityInPack,type,date,originId,packagingId,clonedFromDetailId';
+            $fields .= ',invoiceId,price,discount,quantityInPack,type,date,originId,packagingId,clonedFromDetailId';
         }
         $query->show($fields);
 
@@ -2021,7 +2022,8 @@ class sales_reports_SoldProductsRep extends frame2_driver_TableData
 
         $res = array();
 
-        $originId = self::getReportDocument($dcRec->originId)->that;
+        $originDocument = self::getReportDocument($dcRec->originId ?? null);
+        $originId = $originDocument->that ?? null;
 
 
         $originDetRec = self::getReportRecord('sales_InvoiceDetails', $dcRec->clonedFromDetailId ?? null);
@@ -2035,24 +2037,41 @@ class sales_reports_SoldProductsRep extends frame2_driver_TableData
             return $res;
         }
 
-        $originQuantity = $originDetRec->quantity * $originDetRec->quantityInPack;
+        $originQuantity = ($originDetRec->quantity ?? 0) * ($originDetRec->quantityInPack ?? 1);
 
-        $changeQuatity = $dcRec->quantity * $dcRec->quantityInPack - $originQuantity;
+        $noteQuantity = ($dcRec->quantity ?? 0) * ($dcRec->quantityInPack ?? 1);
+        $changeQuatity = $noteQuantity - $originQuantity;
         $originRec = self::getReportRecord('sales_Invoices', $originId);
         $noteDate = $dcRec->date ?? null;
         $noteCurrency = acc_Periods::getBaseCurrencyCode($noteDate);
         $rates = array();
-        $originPrice = self::convertReportAmount($originDetRec->price ?? 0, acc_Periods::getBaseCurrencyCode($originRec->date ?? null), $noteCurrency, $noteDate, $rates);
+        $originPrice = $originDetRec->price ?? 0;
+        $applyDiscount = false;
+        if (!empty($originDetRec->discount) && empty($dcRec->discount)) {
+            $invoiceId = $dcRec->invoiceId ?? sales_InvoiceDetails::fetchField($dcRec->id ?? null, 'invoiceId');
+            if (!array_key_exists($invoiceId, self::$reportNoteDiscounts)) {
+                // Както modifyDcDetails(): старите известия могат да пазят отделни отстъпки.
+                self::$reportNoteDiscounts[$invoiceId] = (bool) sales_InvoiceDetails::fetch(array("#invoiceId = '[#1#]' AND #discount != 0", $invoiceId), 'id', false);
+            }
+            $applyDiscount = !self::$reportNoteDiscounts[$invoiceId];
+            if ($applyDiscount) {
+                $originPrice *= 1 - $originDetRec->discount;
+            }
+        }
+        $originPrice = self::convertReportAmount($originPrice, acc_Periods::getBaseCurrencyCode($originRec->date ?? null), $noteCurrency, $noteDate, $rates);
         $changePrice = ($dcRec->price ?? 0) - $originPrice;
+        if ($applyDiscount && abs(round($changePrice * ($dcRec->quantityInPack ?? 1), 5)) <= 0.0001) {
+            $changePrice = 0;
+        }
 
         if ($changeQuatity == 0 && $changePrice == 0) {
             return $res;
         }
 
         $invQuantity = $changeQuatity != 0 ? $changeQuatity : 0;
-        $invAmount = $changeQuatity == 0 ? $changePrice * $dcRec->quantity * $dcRec->quantityInPack : $dcRec->price * $invQuantity;
+        $invAmount = $changeQuatity == 0 ? $changePrice * $noteQuantity : ($dcRec->price ?? 0) * $invQuantity;
 
-        if ($dcRec->discount) {
+        if (!empty($dcRec->discount)) {
             $invAmount = $invAmount * (1 - $dcRec->discount);
         }
 
