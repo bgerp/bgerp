@@ -318,7 +318,17 @@ class core_Sbf extends core_Mvc
      */
     public static function serveStaticFile($name)
     {
-        $result = self::resolveStaticFile($name);
+        $downloadRoot = (defined('EF_DOWNLOAD_ROOT') ? EF_DOWNLOAD_ROOT : '_dl_') . '/';
+        if (is_string($name) && strpos($name, $downloadRoot) === 0 && core_Packs::isInstalled('fileman')) {
+            // Само Fileman може да провери срока, версията и правата за публикуване.
+            $download = fileman_Download::openPublicDownload(substr($name, strlen($downloadRoot)));
+            if ($download) {
+                return fileman_Download::sendDownload($download);
+            }
+            $result = array('status' => 404);
+        } else {
+            $result = self::resolveStaticFile($name);
+        }
         $status = $result['status'];
         $content = $status === 200 ? ($result['content'] ?? @file_get_contents($result['file'])) : false;
         if ($status === 200 && $content === false) {
