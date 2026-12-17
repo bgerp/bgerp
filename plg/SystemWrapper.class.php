@@ -9,7 +9,7 @@
  * @package   plg
  *
  * @author    Milen Georgiev <milen@download.bg>
- * @copyright 2006 - 2012 Experta OOD
+ * @copyright 2006 - 2026 Experta EOOD
  * @license   GPL 3
  *
  * @since     v 0.1
@@ -33,6 +33,8 @@ class plg_SystemWrapper extends plg_ProtoWrapper
         }
         $this->TAB('core_Roles', 'Роли->Роли', 'admin');
         $this->TAB('core_RoleLogs', 'Роли->Лог', 'admin');
+        $this->TAB('doc_ApprovalRules', 'Одобрения->Правила', 'admin');
+        $this->TAB('doc_ApprovalRequests', 'Одобрения->Заявки', 'admin');
         $this->TAB('core_Lg', 'Превод->Система', 'admin, translate');
         $this->TAB('core_UserTranslates', 'Превод->Потребителски', 'admin');
         

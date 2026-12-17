@@ -8,7 +8,7 @@
  * @package   acc
  *
  * @author    Ivelin Dimov <ivelin_pdimov@abv.com>
- * @copyright 2006 - 2015 Experta OOD
+ * @copyright 2006 - 2026 Experta EOOD
  * @license   GPL 3
  *
  * @since     v 0.1
@@ -51,7 +51,12 @@ abstract class acc_DocumentTransactionSource
                 // Ако записа е успешен, нотифицираме документа, че е бил активиран
                 $this->class->invoke('AfterActivation', array($rec));
             }
-        } catch(core_exception_Db $e){
+        } catch(core_exception_Expect $e){
+            // Освен грешките в базата се връща и контирането без генериран номер (doc_plg_Sequencer2)
+            if (!($e instanceof core_exception_Db) && empty($rec->_numberNotGenerated)) {
+                throw $e;
+            }
+
             reportException($e);
             $this->class->logErr('Грешка при финализиране на транзакция', $rec->id);
             $rec->_rollback = true;

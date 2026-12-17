@@ -85,6 +85,10 @@ defIfNot('WEBKIT_TO_PDF_USE_GRAYSCALE', 'no');
 defIfNot('WEBKIT_TO_PDF_INPUT_ENCODING', '');
 
 
+/** При PDF генераторът получава вградени ресурси вместо мрежов достъп. */
+defIfNot('WEBKIT_TO_PDF_RESTRICT_NETWORK', 'no');
+
+
 /**
  * Инсталиране/Деинсталиране на
  * мениджъри за конвертиране в pdf
@@ -93,7 +97,7 @@ defIfNot('WEBKIT_TO_PDF_INPUT_ENCODING', '');
  * @package   webkittopdf
  *
  * @author    Yusein Yuseinov <yyuseinov@gmail.com>
- * @copyright 2006 - 2012 Experta OOD
+ * @copyright 2006 - 2026 Experta EOOD
  * @license   GPL 3
  *
  * @since     v 0.1
@@ -136,6 +140,8 @@ class webkittopdf_Setup extends core_ProtoSetup
         'WEBKIT_TO_PDF_USE_GRAYSCALE' => array('enum(no=Не, yes=Да)', 'caption=PDF файловете да се генерират в grayscale->Избор'),
         
         'WEBKIT_TO_PDF_INPUT_ENCODING' => array('varchar', 'caption=Енкодинг на входящия файл->Енкодинг'),
+
+        'WEBKIT_TO_PDF_RESTRICT_NETWORK' => array('enum(no=Не,yes=Да)', 'caption=Генериране на PDF от HTML без мрежови заявки под Linux->Мрежова защита,hint=Вгражда локалните изображения и QR кодове. Замества недостъпните изображения с надпис.'),
         
         'WEBKIT_TO_PDF_USE_JS' => array('enum( , no=Не, yes=Да)', 'caption=Работа с JS->Да се използва, allowEmpty'),
         
@@ -168,6 +174,18 @@ class webkittopdf_Setup extends core_ProtoSetup
      */
     public function checkConfig()
     {
+        if (self::isOffline()) {
+            $guard = self::getNetworkGuard();
+            $status = -1;
+            if ($guard) {
+                exec(escapeshellarg($guard) . ' /bin/true 2>&1', $output, $status);
+            }
+            if ($status !== 0) {
+
+                return 'Мрежовата защита за PDF изисква Linux, PHP DOM, Python 3, libseccomp и изпълним fconv/offline.py.';
+            }
+        }
+
         // Ако не е инсталиране
         if (!static::isEnabled('WEBKIT_TO_PDF_BIN')) {
             $conf = core_Packs::getConfig('webkittopdf');
@@ -197,6 +215,24 @@ class webkittopdf_Setup extends core_ProtoSetup
     }
     
     
+    /** Отделно от настройките за конвертиране на офис файлове. */
+    public static function isOffline()
+    {
+        return self::get('WEBKIT_TO_PDF_RESTRICT_NETWORK', true) === 'yes';
+    }
+
+
+    /** Път до филтъра, ако системата може да го стартира. */
+    public static function getNetworkGuard()
+    {
+        $guard = getFullPath('fconv/offline.py');
+        if (PHP_OS_FAMILY === 'Linux' && $guard && is_executable($guard) && function_exists('exec') && class_exists('DOMDocument')) {
+
+            return $guard;
+        }
+    }
+
+
     /**
      * Проверява дали програмата е инсталирана в сървъра
      *

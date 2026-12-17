@@ -405,12 +405,7 @@ class doc_DocumentPlg extends core_Plugin
         // Бутони за одобряващите на документа
         if (($data->rec->state ?? null) == 'pending' && cls::haveInterface('doc_ApprovalIntf', $mvc) && ($approvalRec = doc_ApprovalRequests::getWaiting($data->rec->containerId ?? null))) {
             if (doc_ApprovalRequests::haveRightFor('approve', $approvalRec)) {
-                $warning = 'Наистина ли желаете да одобрите документа|*?';
-                if ($note = cls::getInterface('doc_ApprovalIntf', $mvc)->getApprovalNote($data->rec)) {
-                    $warning .= ' |При одобрение|*: ' . $note;
-                }
-                $data->toolbar->addBtn('Одобряване', array('doc_ApprovalRequests', 'approve', $approvalRec->id, 'ret_url' => true), array('id' => 'btnApprove', 'warning' => $warning, 'order' => 9), 'ef_icon = img/16/tick-circle-frame.png,title=Одобряване и активиране на документа');
-                $data->toolbar->addBtn('Отказ', array('doc_ApprovalRequests', 'reject', $approvalRec->id, 'ret_url' => true), 'id=btnRejectApproval,order=9', 'ef_icon = img/16/cancel16.png,title=Отказ на одобрението');
+                $data->toolbar->addBtn('Одобрение', array('doc_ApprovalRequests', 'approve', $approvalRec->id, 'ret_url' => true), 'id=btnApprove,order=9', 'ef_icon = img/16/tick-circle-frame.png,title=Одобряване или отказ на документа');
             }
         }
 
@@ -3747,22 +3742,6 @@ class doc_DocumentPlg extends core_Plugin
     }
     
     
-    /**
-     * Вербалното състояние на заявка, чакаща одобрение
-     */
-    public static function on_AfterGetVerbal($mvc, &$num, $rec, $part)
-    {
-        if ($part != 'state' || !cls::haveInterface('doc_ApprovalIntf', $mvc)) {
-            return;
-        }
-
-        $rec = $mvc->fetchRec($rec);
-        if (is_object($rec) && ($rec->state ?? null) == 'pending' && doc_ApprovalRequests::getWaiting($rec->containerId ?? null)) {
-            $num = tr('Заявка - Чака одобрение');
-        }
-    }
-
-
     /**
      * Връща вербалната стойност на размерите подадени в масива
      *

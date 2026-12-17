@@ -301,22 +301,24 @@ class core_Html
         $select->append('', 'OPTIONS');
         
         if (is_array($options)) {
+            // Опциите се събират в низ и се поставят наведнъж: append() за всяка опция е квадратично при дълъг списък
+            $optionsHtml = '';
             $openGroup = false;
             foreach ($options as $id => $title) {
                 $attr = array();
                 $element = 'option';
-                
+
                 if (is_object($title)) {
                     if (!empty($title->group)) {
                         if ($openGroup) {
                             // затваряме групата
-                            $select->append('</optgroup>', 'OPTIONS');
+                            $optionsHtml .= '</optgroup>';
                         }
                         $element = 'optgroup';
                         $attr = is_array($title->attr ?? null) ? $title->attr : array();
                         $attr['label'] = $title->title ?? '';
                         $option = self::createElement($element, $attr);
-                        $select->append($option, 'OPTIONS');
+                        $optionsHtml .= $option->getContent(null, 'CONTENT', false, false);
                         $openGroup = true;
                         continue;
                     } elseif ($title instanceof core_ET) {
@@ -345,17 +347,20 @@ class core_Html
                 }
                 
                 $option = self::createElement($element, $attr, $title);
-                
-                $select->append("\n", 'OPTIONS');
-                $select->append($option, 'OPTIONS');
+
+                $optionsHtml .= "\n" . $option->getContent(null, 'CONTENT', false, false);
             }
-            
+
             if ($openGroup) {
                 // затваряме групата
-                $select->append('</optgroup>', 'OPTIONS');
+                $optionsHtml .= '</optgroup>';
+            }
+
+            if ($optionsHtml !== '') {
+                $select->append(new core_ET('[#1#]', $optionsHtml), 'OPTIONS');
             }
         }
-        
+
         return $select;
     }
     

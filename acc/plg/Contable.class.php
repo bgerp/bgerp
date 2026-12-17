@@ -728,6 +728,8 @@ class acc_plg_Contable extends core_Plugin
             $handle = $mvc->getHandle($rec->id);
             $cRes = 'НЕ Е контиран';
             status_Messages::newStatus("#{$handle} |" . $cRes);
+
+            return;
         } elseif ($rec->state == 'active' && ($rec->_reconto ?? false) !== true) {
             $mvc->logWrite('Контиране на документ', $id);
         }
@@ -748,7 +750,6 @@ class acc_plg_Contable extends core_Plugin
     public static function on_AfterConto(core_Mvc $mvc, &$res, $id)
     {
         $rec = $mvc->fetchRec($id);
-        core_Locks::release("conto_{$mvc->getClassId()}_{$rec->id}");
 
         // Ако документа се контира при обединяване със сделка да не се try/catch
         if(Mode::is('isBeingClosedWithDeal')){
