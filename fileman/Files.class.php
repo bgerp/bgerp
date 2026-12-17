@@ -254,7 +254,7 @@ class fileman_Files extends core_Master
         $me->invoke('prepareFileName', array(&$name, $dataId));
 
         if (Mode::is('aiToolInvocation') || Mode::is('officeFileSave')) {
-            fileman_FileSafety::requireAllowed((object) array('name' => $name, 'dataId' => $dataId), true);
+            fileman_FileSafety::requireAllowed((object) array('name' => $name, 'dataId' => $dataId));
         }
         
         // Проверяваме дали същия файл вече съществува
@@ -1546,8 +1546,15 @@ class fileman_Files extends core_Master
         $conf = core_Packs::getConfig('fileman');
         
         //Намираме записа на файла
-        $fRec = static::fetchByFh($fh);
-        
+        try {
+            $fRec = static::fetchByFh($fh);
+        } catch (fileman_exception_UnsafeFile $e) {
+            // В инструмент на Аида файл с риск остава само име, за да може документът да се покаже и оттегли
+            $name = trim((string) $title) ?: static::fetchField(array("#fileHnd = '[#1#]'", $fh), 'name');
+
+            return core_Type::escape((string) ($name ?: $fh));
+        }
+
         //Проверяваме дали сме открили записа
         if (!$fRec) {
             sleep(2);

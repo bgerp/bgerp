@@ -18,7 +18,7 @@ defIfNot('CASH_COLLECT_NOT_TRANSFERRED_IN_LAST', 5);
  * @package   cash
  *
  * @author    Milen Georgiev <milen@download.bg>
- * @copyright 2006 - 2016 Experta OOD
+ * @copyright 2006 - 2026 Experta EOOD
  * @license   GPL 3
  *
  * @since     v 0.1
@@ -119,7 +119,14 @@ class cash_Setup extends core_ProtoSetup
             }
         }
 
-        $lastBalanceId = acc_Balances::getLastBalance()->id;
+        // Без каси или без текущ баланс няма какво да се конвертира, а без тях заявката би обхванала всички баланси и пера
+        $lastBalanceRec = acc_Balances::getLastBalance();
+        if (!countR($cases) || !is_object($lastBalanceRec)) {
+
+            return;
+        }
+
+        $lastBalanceId = $lastBalanceRec->id;
         $bQuery = acc_BalanceDetails::getQuery();
         acc_BalanceDetails::filterQuery($bQuery, $lastBalanceId, '502', $cases);
         while($bRec = $bQuery->fetch()){

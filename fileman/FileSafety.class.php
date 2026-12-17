@@ -114,64 +114,31 @@ class fileman_FileSafety
 
 
     /**
-     * Непозната оценка (NULL или -1) не отменя проверката на офис пакета.
-     * Старите двоични формати запазват досегашния преглед във fileman.
+     * Спира само отчетен риск от вирус. Форматът и макросите не са причина за отказ.
      */
-    public static function canProcess($file, $preview = false)
+    public static function canProcess($file)
     {
-        return self::reason($file, $preview) === null;
+        return self::reason($file) === null;
     }
 
 
-    public static function reason($file, $preview = false)
+    public static function reason($file)
     {
         $dataId = (int) ($file->dataId ?? 0);
         if (!$dataId) {
 
             return 'missing_data';
         }
-        if (self::isBlocked($file)) {
 
-            return 'malware_risk';
-        }
-        // Настройката е само за прегледа и индексирането. Инструментите и редакторът проверяват винаги.
-        if ($preview && fileman_Setup::get('CHECK_OFFICE_PREVIEW') === 'no') {
-
-            return null;
-        }
-        $ext = fileman_Files::getExt(rtrim((string) ($file->name ?? ''), " .\t\r\n"));
-        if (in_array($ext, array('doc', 'dot', 'xls', 'xlt', 'ppt', 'pot', 'pps', 'xlsb', 'rtf'), true)) {
-
-            return $preview ? null : 'unsafe_office';
-        }
-        if (in_array($ext, array('docm', 'dotm', 'xlsm', 'xltm', 'xlam', 'xla', 'pptm', 'potm', 'ppsm', 'ppam', 'ppa'), true)) {
-
-            return 'unsafe_office';
-        }
-        if (!isset(fileman_OfficeSafety::PARTS[$ext]) && !in_array($ext, fileman_OfficeSafety::FLAT, true)) {
-
-            return null;
-        }
-
-        // Само резултатът от анализа на неизменяемите байтове може да се използва повторно.
-        $ok = core_Cache::remember(__METHOD__, array(3, $dataId, $ext), function () use ($dataId, $ext) {
-            return fileman_OfficeSafety::check(fileman_Data::fetchField($dataId, 'path'), $ext);
-        }, array(), 60);
-
-        return $ok ? null : 'unsafe_office';
+        return self::isBlocked($file) ? 'malware_risk' : null;
     }
 
 
-    public static function requireAllowed($file, $output = false)
+    public static function requireAllowed($file)
     {
-        $reason = self::reason($file, false);
+        $reason = self::reason($file);
         if ($reason !== null) {
             throw new fileman_exception_UnsafeFile($reason);
-        }
-        // CSV се чете като текст, но получателят може да го отвори като електронна таблица.
-        if ($output && in_array(fileman_Files::getExt($file->name ?? ''), array('csv', 'tsv'), true)
-            && !fileman_OfficeSafety::checkDelimited(fileman_Data::fetchField($file->dataId, 'path'))) {
-            throw new fileman_exception_UnsafeFile('unsafe_spreadsheet');
         }
     }
 }

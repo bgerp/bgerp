@@ -193,7 +193,7 @@ class fileman_webdrv_Generic extends core_Manager
     {
         $intf = static::getMarkdownIntf();
 
-        if (!$intf || (is_object($fRec) && !fileman_FileSafety::canProcess($fRec, true))) {
+        if (!$intf || (is_object($fRec) && !fileman_FileSafety::canProcess($fRec))) {
 
             return ;
         }
@@ -1409,7 +1409,7 @@ class fileman_webdrv_Generic extends core_Manager
         // Ако ще разглежда файла трябва да има права до сингъла му
         if ($rec && in_array($action, array('view', 'addpassword'))) {
             if (!fileman_Files::haveRightFor('single', $rec, $userId)
-                || ($action === 'view' && !empty($rec->dataId) && !fileman_FileSafety::canProcess($rec, true))) {
+                || ($action === 'view' && !empty($rec->dataId) && !fileman_FileSafety::canProcess($rec))) {
                 $requiredRoles = 'no_one';
             }
         }
