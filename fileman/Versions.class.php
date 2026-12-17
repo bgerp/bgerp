@@ -150,7 +150,7 @@ class fileman_Versions extends core_Manager
                 if ($expectedDataId && $expectedDataId != ($fRec->dataId ?? null)) {
                     fileman_FileSafety::requireAllowed((object) array('name' => $fRec->name, 'dataId' => $expectedDataId));
                 }
-                fileman_FileSafety::requireAllowed((object) array('name' => $fRec->name, 'dataId' => $dataId), true);
+                fileman_FileSafety::requireAllowed((object) array('name' => $fRec->name, 'dataId' => $dataId));
             }
 
             if ($expectedDataId !== null) {

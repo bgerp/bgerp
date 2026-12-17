@@ -24,6 +24,12 @@ class eurooffice_Sessions extends core_Manager
 
 
     /**
+     * Най-голямото копие, което се тегли от сървъра на редактора
+     */
+    const MAX_DOWNLOAD = 100 * 1024 * 1024;
+
+
+    /**
      * Заглавие
      */
     public $title = 'Сесии на Euro-Office';
@@ -112,7 +118,7 @@ class eurooffice_Sessions extends core_Manager
         return eurooffice_Setup::get('URL') && isset($exts[$ext]) && self::getDocType($ext)
             && ($fRec->state ?? null) !== 'rejected' && fileman_Files::haveRightFor('single', $fRec)
             && fileman_Files::haveRightFor('download', $fRec)
-            && isset(fileman_OfficeSafety::PARTS[$ext]) && fileman_FileSafety::canProcess($fRec);
+            && fileman_FileSafety::canProcess($fRec);
     }
 
 
@@ -720,7 +726,7 @@ class eurooffice_Sessions extends core_Manager
         try {
             return self::saveCheckedContent($rec, $content, $users);
         } catch (fileman_exception_UnsafeFile $e) {
-            self::logWarning('Файлът е блокиран при проверката за безопасност', $rec->id ?? null);
+            self::logWarning('Файлът е блокиран заради риск от вирус', $rec->id ?? null);
 
             return false;
         } finally {
@@ -796,8 +802,7 @@ class eurooffice_Sessions extends core_Manager
 
         // Копието се тегли само от сървъра на редактора
         $eoUrl = rtrim((string) eurooffice_Setup::get('URL'), '/') . '/';
-        if ($name === '' || (!isset(fileman_OfficeSafety::PARTS[$ext]) && !in_array($ext, array('pdf', 'txt', 'csv'), true))
-            || strpos($url, $eoUrl) !== 0) {
+        if ($name === '' || $ext === '' || strpos($url, $eoUrl) !== 0) {
             core_App::outputJson(array('error' => tr('Невалидно име или адрес')));
         }
 
@@ -814,7 +819,7 @@ class eurooffice_Sessions extends core_Manager
         try {
             expect($newFh = fileman_Files::absorbStr($content, $bucket->name ?? '', $name . '.' . $ext, true));
         } catch (fileman_exception_UnsafeFile $e) {
-            core_App::outputJson(array('error' => tr('Копието е блокирано при проверката за безопасност')));
+            core_App::outputJson(array('error' => tr('Копието е блокирано заради риск от вирус')));
         } finally {
             Mode::pop('officeFileSave');
         }
@@ -844,7 +849,7 @@ class eurooffice_Sessions extends core_Manager
         $content = '';
         curl_setopt($ch, CURLOPT_WRITEFUNCTION, function ($ch, $chunk) use (&$content) {
             $size = strlen($chunk);
-            if (strlen($content) + $size > fileman_OfficeSafety::MAX_FILE) {
+            if (strlen($content) + $size > self::MAX_DOWNLOAD) {
 
                 return 0;
             }

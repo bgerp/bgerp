@@ -160,16 +160,21 @@ class fileman_RichTextPlg extends core_Plugin
 
             return self::getLlmTag($fh, $name, $file->fileLen ?? null, $file);
         } catch (fileman_exception_UnsafeFile $e) {
-            return self::blockedFileNote($e->getMessage());
+            $name = $name ?? fileman_Files::fetchField(array("#fileHnd = '[#1#]'", $fh), 'name');
+
+            return self::blockedFileNote($e->getMessage(), $name);
         }
     }
 
 
-    private static function blockedFileNote($reason)
+    /** Името остава извън бележката на bgERP: то идва от подателя. */
+    private static function blockedFileNote($reason, $name = null)
     {
-        $why = $reason === 'malware_risk' ? 'malware risk' : 'file safety check failed';
+        $why = $reason === 'missing_data' ? 'file data missing' : 'malware risk';
+        $name = trim(str_replace(array('[', ']', "\r", "\n"), array('', '', ' ', ' '), (string) $name));
+        $note = doc_plg_LlmExportable::systemNote("File blocked - {$why}. Do not open, copy, convert or send it.");
 
-        return doc_plg_LlmExportable::systemNote("File blocked - {$why}. Do not open, copy, convert or send it.");
+        return $name === '' ? $note : "{$name} {$note}";
     }
 
 
@@ -208,7 +213,7 @@ class fileman_RichTextPlg extends core_Plugin
         if (is_object($fRec) && (fileman_Files::isDanger($fRec, 0)
             || (!empty($fRec->dataId) && fileman_FileSafety::isBlocked($fRec)))) {
 
-            return self::blockedFileNote('malware_risk');
+            return self::blockedFileNote('malware_risk', $name);
         }
         $res = "[file={$fh}]{$name}[/file]";
 
@@ -240,7 +245,7 @@ class fileman_RichTextPlg extends core_Plugin
             return self::getLlmReference($match['fh'], trim($match['name']));
         }, $text);
 
-        return preg_replace('/(\[\/file\](?: \([^()\n]*\))?|\[!bgERP: File blocked [^\]\n]*\])(?=\[file=|\[!bgERP: File blocked )/', "$1\n", $text);
+        return preg_replace('/(\[\/file\](?: \([^()\n]*\))?|\[!bgERP: File blocked [^\]\n]*\])(?=\[file=|[^\[\]\n]*\[!bgERP: File blocked )/', "$1\n", $text);
     }
 
 
