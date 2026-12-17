@@ -986,7 +986,7 @@ class doc_DocumentPlg extends core_Plugin
             doc_ThreadUsers::syncContainerRelations($rec->containerId ?? null, $sharedArr, $rec->threadId ?? null);
         }
 
-        core_Locks::obtain("{$mvc->className}_UpdateMaster_" . $id, 4, 0, 0, true);
+        $mvc->lockUntilShutdown($id);
 
         // Активацията от формата изисква вече обновен контейнер и документни връзки.
         if (($rec->_isActivated ?? null) === true) {
@@ -4788,7 +4788,7 @@ class doc_DocumentPlg extends core_Plugin
                 $dKey = $mvc->className . '|' . $rec->id;
                 $mvc->pendingUpdateModifiedArr[$dKey] = array('id' => $rec->id, 'mvc' => $mvc, 'modifiedOn' => dt::now(), 'modifiedBy' => core_Users::getCurrent());
 
-                core_Locks::obtain("{$mvc->className}_UpdateMaster_" . $rec->id, 4, 0, 0, true);
+                $mvc->lockUntilShutdown($rec->id);
             }
         }
     }
@@ -4926,7 +4926,7 @@ class doc_DocumentPlg extends core_Plugin
         }
         
         // Когато режима не се показва за външно сервиране, не се принтира и не се генерира PDF
-        $isInternal = (boolean) !Mode::is('text', 'xhtml') && !Mode::is('printing') && !Mode::is('pdf');
+        $isInternal = (bool) !Mode::is('text', 'xhtml') && !Mode::is('printing') && !Mode::is('pdf');
         
         if (!isset($res)) {
             $res = array();
