@@ -90,7 +90,8 @@ def restrict(work, source, resources=(), programs=()):
             if not Path(path).is_file():
                 raise ValueError("Invalid converter executable")
             allow(path, READ | EXECUTE)
-        allow(work, WORK)
+        if work is not None:
+            allow(work, WORK)
         check(libc.prctl(38, 1, 0, 0, 0))  # PR_SET_NO_NEW_PRIVS
         check(libc.syscall(446, rules, 0))
     finally:
@@ -113,9 +114,13 @@ def expected_name(target, name):
     stem, suffix = re.escape(target.stem), re.escape(target.suffix)
     if target.suffix.lower() in (".html", ".htm"):
         return re.fullmatch(stem + r"_html_[\w.-]+\.(?:png|jpe?g|gif|svg|bmp)", name, re.I)
-    if target.suffix.lower() in (".png", ".jpg", ".jpeg"):
+    if target.suffix.lower() in (".png", ".jpg", ".jpeg") or target.name.endswith("-%d.tiff"):
         return re.fullmatch(re.escape(re.sub(r"-%d$", "", target.stem)) + r"-\d+" + suffix, name)
     return False
+
+
+def job_environment():
+    return {k: v for k, v in os.environ.items() if k in ("PATH", "LANG", "LC_ALL", "LC_CTYPE", "TZ")}
 
 
 @contextmanager
@@ -128,8 +133,7 @@ def stage(source, destination, resources=(), programs=(), office=True):
         work = Path(folder)
         out = work / "out"
         out.mkdir()
-        keep = {k: v for k, v in os.environ.items() if k in ("PATH", "LANG", "LC_ALL", "LC_CTYPE", "TZ")}
-        env = dict(keep, HOME=folder, TMPDIR=folder, TMP=folder, TEMP=folder, XDG_RUNTIME_DIR=folder,
+        env = dict(job_environment(), HOME=folder, TMPDIR=folder, TMP=folder, TEMP=folder, XDG_RUNTIME_DIR=folder,
                    MAGICK_TMPDIR=folder, XDG_CACHE_HOME=folder, XDG_CONFIG_HOME=folder)
         if office:
             env["BGERP_JOB_SOCKET"] = folder
@@ -165,6 +169,38 @@ def office_files(guard, office, backend, args):
     else:
         resources.append(args[0])
     return resources, programs
+
+
+def extract_text(guard, mode, program, *args):
+    """Keep the original input name and publish only the expected text file."""
+    binary = shutil.which(program) or program
+    resources = []
+    if mode == "--job-tesseract":
+        source, base = args[:2]
+        suffix = ".tsv" if args[-1] == "tsv" else ".txt"
+        destination = base + suffix
+        for path in ("/usr/share/tesseract-ocr", "/usr/share/tessdata", "/usr/local/share/tessdata"):
+            if Path(path).is_dir():
+                resources.append(path)
+    else:
+        source, option, destination = args[-3:]
+        if option != "-o":
+            raise ValueError("Missing MarkItDown output option")
+        if Path("/etc/mime.types").is_file():
+            resources.append("/etc/mime.types")
+        # A dedicated Python environment may live outside the system directories.
+        root = Path(binary).resolve().parent.parent
+        if (root / "pyvenv.cfg").is_file():
+            resources.extend((str(root / "pyvenv.cfg"), str(root / "lib")))
+    with stage(source, destination, resources, [binary], office=False) as (output, env):
+        command = list(args)
+        if mode == "--job-tesseract":
+            command[1] = output[:-len(suffix)]
+        else:
+            command[-1] = output
+        status = subprocess.call([guard, binary, *command], env=env, stdin=subprocess.DEVNULL)
+        if status:
+            raise RuntimeError("Text extraction failed (exit %d)" % status)
 
 
 def convert(guard, source, destination, program, *args):

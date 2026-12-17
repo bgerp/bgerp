@@ -31,6 +31,15 @@ defIfNot('FCONV_RESTRICT_OFFICE_CLIENTS', 'no');
 defIfNot('FCONV_RESTRICT_FILES', 'no');
 
 
+/** Приемане на задачи от други инсталации на bgERP. */
+defIfNot('FCONV_ALLOW_REMOTE', 'no');
+
+
+/** Независими от общите ограничения за Office и PDF. */
+defIfNot('FCONV_RESTRICT_TESSERACT', 'no');
+defIfNot('FCONV_RESTRICT_MARKITDOWN', 'no');
+
+
 /**
  * "Подправка" за кодиране на fconv
  */
@@ -93,6 +102,9 @@ class fconv_Setup extends core_ProtoSetup
         'FCONV_RESTRICT_NETWORK' => array('enum(no=Не,yes=Да)', 'caption=Забрана на изходящите връзки под Linux за LibreOffice и конверторите за PDF и изображения->Мрежова защита'),
         'FCONV_RESTRICT_OFFICE_CLIENTS' => array('enum(no=Не,yes=Да,private=Да с ключ за всяка задача)', 'caption=Ограничаване на Java и Python до локалните Office портове на задачата под Linux->Office клиенти'),
         'FCONV_RESTRICT_FILES' => array('enum(no=Не,yes=Да)', 'caption=Файлова изолация на конверторите под Linux (включва и мрежовите ограничения)->Файлова защита'),
+        'FCONV_RESTRICT_TESSERACT' => array('enum(no=Не,yes=Да)', 'caption=Мрежова и файлова изолация при локално извличане на текст под Linux->Tesseract'),
+        'FCONV_RESTRICT_MARKITDOWN' => array('enum(no=Не,yes=Да)', 'caption=Мрежова и файлова изолация при локално извличане на текст под Linux->MarkItDown'),
+        'FCONV_ALLOW_REMOTE' => array('enum(no=Не,yes=Да)', 'caption=Разрешаване на конвертиране по заявка от друга инсталация на bgERP->Входящи задачи,hint=Включва се само на приемащия сървър. Не е нужно за връщане на резултатите.'),
         'FCONV_SALT' => array('varchar', 'caption=Ключ за отдалечено конвертиране->Ключ'),
     );
     
@@ -104,6 +116,23 @@ class fconv_Setup extends core_ProtoSetup
 
             return;
         }
+        return self::getGuardPath();
+    }
+
+
+    /** Изборът е на сървъра, който изпълнява програмата. */
+    public static function getTextGuard($program)
+    {
+        if (in_array($program, array('tesseract', 'markitdown'), true) && self::get('RESTRICT_' . strtoupper($program)) === 'yes') {
+
+            return self::getGuardPath();
+        }
+    }
+
+
+    /** При липса на избраната защита спираме преди старта на програмата. */
+    private static function getGuardPath()
+    {
         $guard = getFullPath('fconv/offline.py');
         expect(PHP_OS_FAMILY === 'Linux' && $guard && is_executable($guard), 'Недостъпна мрежова защита за конвертора');
 
@@ -150,7 +179,8 @@ class fconv_Setup extends core_ProtoSetup
     public function checkConfig()
     {
         $clients = self::restrictOfficeClients();
-        if (self::get('RESTRICT_NETWORK') !== 'yes' && !$clients) {
+        $checkFiles = self::get('RESTRICT_FILES') === 'yes' || self::get('RESTRICT_TESSERACT') === 'yes' || self::get('RESTRICT_MARKITDOWN') === 'yes';
+        if (self::get('RESTRICT_NETWORK') !== 'yes' && !$clients && !$checkFiles) {
 
             return;
         }
@@ -163,7 +193,7 @@ class fconv_Setup extends core_ProtoSetup
 
             return 'Ограничаването на мрежата изисква Linux, /usr/bin/python3, libseccomp.so.2 и право за изпълнение на fconv/offline.py.';
         }
-        if (self::get('RESTRICT_FILES') === 'yes') {
+        if ($checkFiles) {
             $files = getFullPath('fconv/jobFiles.py');
             $status = -1;
             if ($files && is_readable($files)) {

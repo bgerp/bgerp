@@ -94,7 +94,7 @@ defIfNot('PURCHASE_ASSET_TRANSFER_REPLACEMENTS_FROM_INVOICE_ABOVE', '1000');
 /**
  * Последният ръчно издаден номер на протокол за ВОП
  */
-defIfNot('PURCHASE_VOP_LAST_MANUAL_NUMBER', 8715);
+defIfNot('PURCHASE_VOP_LAST_MANUAL_NUMBER', '');
 
 
 /**
@@ -180,6 +180,7 @@ class purchase_Setup extends core_ProtoSetup
         'migrate::fixInvoices2824',
         'migrate::forceIsPurchaseOverdue2451',
         'migrate::clearMergedPurchasesOverdue2650',
+        'migrate::moveVopsToInvoices2651',
     );
     
     
@@ -215,7 +216,7 @@ class purchase_Setup extends core_ProtoSetup
         'PURCHASE_SET_DEFAULT_DEALER_ID' => array('enum(yes=Включено,no=Изключено)', 'caption=Попълване на дефолтен закупчик в покупката->Избор'),
         'PURCHASE_SHOW_CODE_IN_SEPARATE_COLUMN' => array('enum(no=Не,yes=Да)', 'caption=Показване на кода на артикула в покупката в отделна колонка->Избор'),
         'PURCHASE_ASSET_TRANSFER_REPLACEMENTS_FROM_INVOICE_ABOVE' => array('double(Min=0)', 'caption=Над каква сума за покупка на резервни части да се пуска протокол за предаване на ремонт->Сума'),
-        'PURCHASE_VOP_LAST_MANUAL_NUMBER' => array('int(Min=0)', 'caption=Протоколи за ВОП->Последен ръчно издаден номер'),
+        'PURCHASE_VOP_LAST_MANUAL_NUMBER' => array('int(Min=0)', 'caption=Протоколи за ВОП->Последен ръчно издаден номер,hint=Докато е празно|*&comma; |протоколи не се генерират'),
         'PURCHASE_VOP_ISSUE_REASON' => array('varchar', 'caption=Протоколи за ВОП->Основание за издаване'),
         'PURCHASE_VOP_VAT_REASON_GOODS' => array('varchar', 'caption=Протоколи за ВОП->Основание за ДДС (стоки)'),
         'PURCHASE_VOP_VAT_REASON_SERVICES' => array('varchar', 'caption=Протоколи за ВОП->Основание за ДДС (услуги)'),
@@ -313,5 +314,75 @@ class purchase_Setup extends core_ProtoSetup
     {
         $callOn = dt::addSecs(120);
         core_CallOnTime::setOnce('purchase_Purchases', 'recalcMergedOverduePaymentStates', null, $callOn);
+    }
+
+
+    /**
+     * Пренася протоколите от премахнатия модел purchase_Vops във входящите фактури
+     */
+    public function moveVopsToInvoices2651()
+    {
+        $Invoices = cls::get('purchase_Invoices');
+        $db = $Invoices->db;
+        $table = EF_DB_TABLE_PREFIX . 'purchase_vops';
+        if (!$db->tableExists($table)) {
+
+            return;
+        }
+
+        // Моделът го няма, затова старата таблица се чете директно
+        $cntRec = $db->fetchObject($db->query("SELECT COUNT(*) AS `cnt` FROM `{$table}`"));
+
+        // Под 10 протокола са тестови и не се пренасят
+        if ((int) ($cntRec->cnt ?? 0) < 10) {
+
+            return;
+        }
+
+        $dbRes = $db->query("SELECT `invoice_id`, `vod_number`, `vod_date`, `vod_issue_reason`, `vod_vat_reason` FROM `{$table}` ORDER BY `vod_number`");
+        $lastNumber = 0;
+        $lastDate = null;
+        while ($vRec = $db->fetchObject($dbRes)) {
+            $invoiceId = (int) ($vRec->invoice_id ?? 0);
+            $number = (int) ($vRec->vod_number ?? 0);
+            if (empty($invoiceId) || empty($number)) {
+                continue;
+            }
+            if ($number >= $lastNumber) {
+                $lastNumber = $number;
+                $lastDate = $vRec->vod_date ?? null;
+            }
+
+            $rec = $Invoices->fetch($invoiceId);
+            if (!is_object($rec) || !empty($rec->vopNumber)) {
+                continue;
+            }
+
+            // Номерът може вече да е даден на друга фактура от генерирането
+            $usedBy = $Invoices->fetchField("#vopNumber = {$number}", 'id');
+            if (!empty($usedBy)) {
+                $Invoices->logErr("Протокол за ВОП №{$number} не е пренесен - номерът е зает от фактура #{$usedBy}", $invoiceId);
+                continue;
+            }
+
+            $rec->vopIssue = 'yes';
+            $rec->vopNumber = $number;
+            $rec->vopDate = $vRec->vod_date ?? null;
+            $rec->vopIssueReason = $vRec->vod_issue_reason ?? null;
+            $rec->vopVatReason = $vRec->vod_vat_reason ?? null;
+            purchase_VopGenerator::saveVopFields($Invoices, $rec, purchase_VopGenerator::FIELDS);
+        }
+
+        // Номерацията и генерирането продължават след последния стар протокол, освен ако вече са зададени
+        $config = array();
+        if (!empty($lastNumber) && !purchase_VopGenerator::isNumberingSet()) {
+            $config['PURCHASE_VOP_LAST_MANUAL_NUMBER'] = $lastNumber;
+        }
+        if (!empty($lastDate) && empty(purchase_Setup::get('VOP_START_DATE'))) {
+            $config['PURCHASE_VOP_START_DATE'] = $lastDate;
+        }
+        if (countR($config)) {
+            core_Packs::setConfig('purchase', $config);
+        }
     }
 }

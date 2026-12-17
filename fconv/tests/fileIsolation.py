@@ -63,6 +63,44 @@ class Isolation(unittest.TestCase):
         self.assertEqual(self.other.read_bytes(), b"private")
         self.assertEqual(self.source.read_bytes(), b"input")
 
+    def test_text_tools(self):
+        # Match the actual CLI layouts, including pdfform's output prefix and TSV mode.
+        tool = self.root / "extract"
+        tool.write_text("""#!/usr/bin/python3 -I
+import os, socket, sys
+from pathlib import Path
+args = sys.argv[1:]
+if '-o' in args:
+    source, _, out = args[-3:]
+else:
+    source, prefix = args[:2]
+    out = prefix + ('.tsv' if args[-1] == 'tsv' else '.txt')
+assert 'TEST_SECRET' not in os.environ
+other = Path(source).parent / 'other'
+for op in (socket.socket, other.read_bytes, lambda: other.write_text('changed')):
+    try:
+        op()
+    except PermissionError:
+        continue
+    sys.exit('unexpected access')
+Path(out).write_bytes(Path(source).read_bytes())
+""")
+        tool.chmod(0o700)
+        prefix = self.root / "text"
+        for kind, args, suffix in (("tesseract", [self.source, prefix, "-l", "eng"], ".txt"),
+                                   ("tesseract", [self.source, prefix, "-l", "eng", "tsv"], ".tsv"),
+                                   ("markitdown", ["--use-plugins", self.source, "-o", self.root / "text.md"], ".md")):
+            with self.subTest(suffix=suffix), mock.patch.dict(os.environ, TEST_SECRET="secret"):
+                subprocess.run([ROOT / "offline.py", "--job-" + kind, tool, *args], check=True, timeout=10)
+                self.assertEqual(prefix.with_suffix(suffix).read_bytes(), b"input")
+        self.assertEqual(self.other.read_bytes(), b"private")
+
+    def test_pdf_input_only(self):
+        command = [ROOT / "offline.py", "--job-read", "/usr/bin/cat"]
+        result = subprocess.run(command + [self.other, self.source], capture_output=True, timeout=10)
+        self.assertNotEqual(result.returncode, 0)
+        self.assertEqual(result.stdout, b"input")
+
     def test_office_client(self):
         with stage(self.source, self.target) as (output, env):
             subprocess.run([ROOT / "officeClient.py", "12345", "", "/usr/bin/python3", "-I",
