@@ -6779,6 +6779,8 @@ en,Документа вече е бил импортиран във факту�
 en,Документа вече не може да бъде шаблонен,The document can no longer be a template
 en,Документа е активиран успешно,The document was activated successfully
 en,Документа е вече активиран,The document is already activated
+en,Документът вече е контиран,The document is already posted
+en,"Изберете друг диапазон, този е запълнен","Choose another range, this one is full"
 en,Документа е премахнат успешно от зоната,The document was successfully removed from the zone
 en,Документа е създаден от операция в силоз! За да се оттегли - трябва да се оттегли и операцията с която е създаден!,"The document was created by an operation in a silo! To withdraw it, the operation with which it was created must also be withdrawn!"
 en,"Документа не може да се оттегли, докато има нагласени количества в зоната",The document cannot be withdrawn while there are adjusted quantities in the zone
@@ -16790,10 +16792,9 @@ en,"Документ за одобрение","Document for approval"
 en,"Документът не може да бъде активиран","The document cannot be activated"
 en,Одобрено,Approved
 en,"Отказ на","Rejection of"
-en,"Отказ на одобрението","Reject the approval"
-en,"Одобряване и активиране на документа","Approve and activate the document"
-en,"Наистина ли желаете да одобрите документа","Do you really want to approve the document"
-en,"Чака одобрение от","Awaiting approval by"
+en,"Одобрение на","Approval of"
+en,"Одобряване или отказ на документа","Approve or reject the document"
+en,"Запис на решението","Save the decision"
 en,"Документи с одобрение","Documents with approval"
 en,"Документът не може да се активира след одобрение","The document cannot be activated after approval"
 en,"Документ ид","Document id"
@@ -16803,14 +16804,14 @@ en,"Заявката се обработва в момента","The request is 
 en,"Неуспешно активиране след одобрение","Activation after approval failed"
 en,"Чакащи одобрение","Awaiting approval"
 en,"Правило с избрани папки изключва общите правила за тези папки","A rule with selected folders excludes the general rules for those folders"
+en,"Важи за","Applies to"
+en,"Потребителят, който активира документа, е избран или има някоя от ролите","The user who activates the document is selected or has one of the roles"
 en,"Сума без ДДС","Amount without VAT"
 en,"При одобрение","On approval"
 en,"изпрати за одобрение","sent for approval"
 en,"одобри","approved"
 en,"отказа","rejected"
 en,"Неуспешно активиране след одобрение на","Failed activation after approval of"
-en,"Одобрението е отказано от","Approval rejected by"
-en,"Заявка - Чака одобрение","Pending - Awaiting approval"
 en,"Отказано одобрение","Approval rejected"
 en,"Спешна","Urgent"
 en,"Вече има правило със същия праг - добавете одобряващите в него","A rule with the same threshold already exists - add the approvers to it"

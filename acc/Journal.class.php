@@ -331,9 +331,20 @@ class acc_Journal extends core_Master
             return new Redirect($redirectUrl);
         }
 
-        // Контиране на документа
-        $mvc->conto($docId);
-        core_Locks::release("conto_{$docClassId}_{$docId}");
+        // Заключването се пази през цялото контиране, вкл. при пренасочване от вътре
+        try {
+            // Друг процес може да го е контирал между проверката на правата и заключването
+            $state = $mvc->fetchField($docId, 'state', false);
+            if (!in_array($state, array('draft', 'pending'))) {
+                core_Statuses::newStatus('Документът вече е контиран|*!', 'warning');
+
+                return new Redirect($redirectUrl);
+            }
+
+            $mvc->conto($docId);
+        } finally {
+            core_Locks::release("conto_{$docClassId}_{$docId}");
+        }
 
         return new Redirect($redirectUrl);
     }
@@ -415,6 +426,12 @@ class acc_Journal extends core_Master
             // Нотифицира мениджъра на документа за успешно приключилата транзакция, ако сме задали
             if ($notifyDocument === true) {
                 $docClass->finalizeTransaction($docRec);
+
+                // Активирането е неуспешно и контировката е върната
+                if (!empty($docRec->_rollback)) {
+
+                    return false;
+                }
             }
             
             // Нотифицираме документа че транзакцията му е записана

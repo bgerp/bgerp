@@ -14,7 +14,7 @@ defIfNot('WEBKIT_TO_PDF_TEMP_DIR', EF_TEMP_PATH . '/webkittopdf');
  * @package   webkittopdf
  *
  * @author    Yusein Yuseinov <yyuseinov@gmail.com>
- * @copyright 2006 - 2012 Experta OOD
+ * @copyright 2006 - 2026 Experta EOOD
  * @license   GPL 3
  *
  * @since     v 0.1
@@ -54,24 +54,18 @@ class webkittopdf_Converter extends core_Manager
         $useXServer = false;
         
         $bin = $isImage ? $conf->WEBKIT_TO_IMAGE_BIN : $conf->WEBKIT_TO_PDF_BIN;
+        $offline = !$isImage && webkittopdf_Setup::isOffline();
+        if ($offline) {
+            $guard = webkittopdf_Setup::getNetworkGuard();
+            expect($guard, 'Недостъпна мрежова защита за PDF');
+            expect(!$oParamsArr, 'Допълнителните опции не се поддържат при защитен PDF');
+        }
         
         if (!webkittopdf_Setup::isEnabled()) {
             self::logAlert("Не е инсталирана програмата '{$bin}'");
             
             throw new core_exception_Expect("Не е инсталирана програмата '{$bin}'");
         }
-        
-        //Генерираме унукално име на папка
-        do {
-            $randId = str::getRand();
-            $tempPath = WEBKIT_TO_PDF_TEMP_DIR . '/' . $randId;
-        } while (is_dir($tempPath));
-        
-        //Създаваме рекурсивно папката
-        core_Os::requireDir($tempPath);
-        
-        //Пътя до html файла
-        $htmlPath = $tempPath . '/' . $randId . '.html';
         
         // Зареждаме опаковката
         $wrapperTpl = cls::get('page_Print');
@@ -121,18 +115,21 @@ class webkittopdf_Converter extends core_Manager
         // Вземаме съдържанието
         // Трети параметър трябва да е TRUE, за да се вземе и CSS
         $html = $wrapperTpl->getContent(null, 'CONTENT', true);
+        if ($offline) {
+            $html = webkittopdf_Resources::embed($html);
+        }
         $html = "\xEF\xBB\xBF" . $html;
-        
-        //Записваме данните в променливата $html в html файла
-        $fileHnd = fopen($htmlPath, 'w');
-        fwrite($fileHnd, $html);
-        fclose($fileHnd);
-        
-        //Пътя до pdf файла
-        $pdfPath = $tempPath . '/' . $fileName;
-        
-        //Ако ще използва xvfb-run
-        if ($conf->WEBKIT_TO_PDF_XVFB_RUN == 'yes') {
+
+        do {
+            $randId = str::getRand();
+            $tempPath = WEBKIT_TO_PDF_TEMP_DIR . '/' . $randId;
+        } while (is_dir($tempPath));
+        core_Os::requireDir($tempPath);
+        $htmlPath = $tempPath . '/' . $randId . '.html';
+        $pdfPath = $tempPath . '/' . ($offline ? 'result.pdf' : $fileName);
+
+        // Qt работи без X сървър, защото филтърът забранява и връзката с него.
+        if (!$offline && $conf->WEBKIT_TO_PDF_XVFB_RUN == 'yes') {
             
             //Променливата screen
             $screen = '-screen 0 ' . $conf->WEBKIT_TO_PDF_SCREEN_WIDTH . 'x' . $conf->WEBKIT_TO_PDF_SCREEN_HEIGHT . 'x' . $conf->WEBKIT_TO_PDF_SCREEN_BIT;
@@ -142,7 +139,7 @@ class webkittopdf_Converter extends core_Manager
             
             //Изпълнение на програмата xvfb-run
             $xvfb = "xvfb-run -a -s {$screen}";
-        } else {
+        } elseif (!$offline) {
             
             // Флаг указващ да се използва XServer в пакета
             $useXServer = true;
@@ -154,7 +151,7 @@ class webkittopdf_Converter extends core_Manager
         $binEsc = escapeshellarg($bin);
         
         // Скрипта за wkhtmltopdf
-        $wk = $binEsc;
+        $wk = $offline ? escapeshellarg($guard) . ' ' . $binEsc . ' --disable-local-file-access' : $binEsc;
         
         foreach ($oParamsArr as $pVal) {
             $wk .= ' ' . $pVal;
@@ -211,25 +208,30 @@ class webkittopdf_Converter extends core_Manager
             $exec = $timeLimit . ' ' . $exec;
         }
 
-        //Стартираме скрипта за генериране на pdf файл от html файл
-        $res = shell_exec($exec);
-        
-        self::logDebug("Резултат от изпълнението на '{$exec}': " . $res);
-        
-        // Ако възникне грешка при качването на файла (липса на права)
         try {
+            expect(file_put_contents($htmlPath, $html) === strlen($html), 'Грешка при подготовката на HTML за PDF');
+            if ($offline) {
+                exec('QT_QPA_PLATFORM=offscreen ' . $exec . ' 2>&1', $output, $status);
+                expect($status === 0 && is_file($pdfPath) && file_get_contents($pdfPath, false, null, 0, 5) === '%PDF-',
+                    'Неуспешно генериране на PDF с мрежова защита', $status);
+            } else {
+                $res = shell_exec($exec);
+                self::logDebug("Резултат от изпълнението на '{$exec}': " . $res);
+            }
             expect(is_file($pdfPath));
             
             // Качваме файла в кофата и му вземаме манипулатора
             $fh = fileman::absorb($pdfPath, $bucketName, $fileName);
         } catch (core_exception_Expect $e) {
+            if ($offline) {
+                throw $e;
+            }
             $fh = null;
             reportException($e);
-            self::logErr("Грешка при изпълнени на '{$exec}': " . $res);
+            self::logErr("Грешка при изпълнени на '{$exec}': " . ($res ?? ''));
+        } finally {
+            core_Os::deleteDir($tempPath);
         }
-        
-        //Изтриваме временната директория заедно с всички създадени папки
-        core_Os::deleteDir($tempPath);
 
         //Връщаме манипулатора на файла
         return $fh;
