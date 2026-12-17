@@ -188,6 +188,11 @@ class social_Sharings extends core_Master
         // Описание на обекта
         $summary = Request::get('socSummary');
         
+        // Стойностите може да пристигнат декодирани (напр. от ботове) - нов ред в Location чупи пренасочването
+        $url = rawurlencode(rawurldecode($url));
+        $title = rawurlencode(rawurldecode($title ?? ''));
+        $summary = rawurlencode(rawurldecode($summary ?? ''));
+        
         // Заместваме данните в URL за редиректване
         $redUrl = str_replace('[#URL#]', $url, $rec->url);
         $redUrl = str_replace('[#TITLE#]', $title, $redUrl);

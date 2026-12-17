@@ -350,6 +350,9 @@ class fconv_Remote extends core_Manager
      */
     public function act_Convert()
     {
+        // Резултатите от изпратени от нас задачи идват през отделно действие.
+        expect404(fconv_Setup::get('ALLOW_REMOTE') === 'yes');
+
         $script = Request::get('script');
         
         expect($script);

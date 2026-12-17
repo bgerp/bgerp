@@ -231,6 +231,8 @@ class tesseract_Converter extends core_Manager
             $ext = fileman_Files::getExt($fileHnd);
         }
         
+        $guard = fconv_Setup::getTextGuard('tesseract');
+
         // Ако е pdf файл, тогава го преобразуваме в tiff
         if ($ext == 'pdf' && core_Os::isWindows()) {
             $pdfPath = !empty($params['isPath']) ? $fileHnd : fileman::extract($fileHnd);
@@ -261,12 +263,13 @@ class tesseract_Converter extends core_Manager
             
             $density = 300;
 
-            $pdfPageCnt = @exec("pdfinfo {$pdfPathEsc}| grep Pages | awk '{print $2}'");
+            $readGuard = $guard ? escapeshellarg($guard) . ' --job-read ' : '';
+            $pdfPageCnt = @exec("{$readGuard}pdfinfo {$pdfPathEsc}| grep Pages | awk '{print $2}'");
             $pdfPageCnt = ($pdfPageCnt && is_numeric($pdfPageCnt)) ? (int) $pdfPageCnt : 0;
 
             // Може и да е вектор или текст, тогава density трябва да е по-ниска стойност
             // За да не се получават огромни файлове
-            if (!@exec("grep -c -i '/image' {$pdfPathEsc}")) {
+            if (!@exec("{$readGuard}grep -c -i '/image' {$pdfPathEsc}")) {
                 $density = 72;
             } else {
                 // Защита от пускане на много голям PDF файл, който да срине системата
@@ -304,6 +307,9 @@ class tesseract_Converter extends core_Manager
                 $pageSel = escapeshellarg($pdfPath . "[{$fromPage}-{$toPage}]");
 
                 $exec = "convert {$limits} -background white +matte -density {$density} {$pageSel} -scene {$fromPage} -depth 8 {$tiffPathEsc}";
+                if ($guard) {
+                    $exec = escapeshellarg($guard) . " --job-files {$pdfPathEsc} {$tiffPathEsc} " . $exec;
+                }
                 if ($timeLimit) {
                     $exec = $timeLimit . ' ' . $exec;
                 }

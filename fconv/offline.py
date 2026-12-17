@@ -94,14 +94,24 @@ if __name__ == "__main__":
     office = os.environ.pop("BGERP_UNO_OFFICE", "")
     command = ([office] if office else []) + sys.argv[1:]
     os.closerange(3, os.sysconf("SC_OPEN_MAX"))
-    if "BGERP_JOB_FILES" in os.environ or command[0] == "--job-files":
+    if "BGERP_JOB_FILES" in os.environ or command[0] in ("--job-files", "--job-read", "--job-tesseract", "--job-markitdown"):
         from pathlib import Path
         sys.dont_write_bytecode = True
         sys.path.insert(0, str(Path(__file__).resolve().parent))
-        from jobFiles import apply_job, convert
+        from jobFiles import apply_job, convert, extract_text, job_environment, restrict as restrict_files
         if command[0] == "--job-files":
             sys.exit(convert(__file__, *command[1:]))
-        apply_job()
+        if command[0] in ("--job-tesseract", "--job-markitdown"):
+            sys.exit(extract_text(__file__, *command))
+        if command[0] == "--job-read":
+            # pdfinfo and grep read the last argument and write to stdout.
+            command = command[1:]
+            env = job_environment()
+            os.environ.clear()
+            os.environ.update(env)
+            restrict_files(None, command[-1])
+        else:
+            apply_job()
     folder = office and os.environ.pop("BGERP_JOB_SOCKET", "")
     if folder:
         import shutil

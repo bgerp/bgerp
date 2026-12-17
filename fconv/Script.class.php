@@ -396,7 +396,9 @@ class fconv_Script
         
         // Ограничаваме конкретната програма. Обратната заявка до bgERP остава извън нея.
         $uno = !empty($params['unoServer']);
-        if (($uno || in_array($program, array('gs', 'pdftotext', 'pdftocairo', 'convert', 'inkscape'), true))
+        if ($guard = fconv_Setup::getTextGuard($program)) {
+            $cmdLine = escapeshellarg($guard) . " --job-{$program} " . $cmdLine;
+        } elseif (($uno || in_array($program, array('gs', 'pdftotext', 'pdftocairo', 'convert', 'inkscape'), true))
             && ($guard = fconv_Setup::getNetworkGuard($uno))) {
             $guard = escapeshellarg($guard);
             if ($uno) {
