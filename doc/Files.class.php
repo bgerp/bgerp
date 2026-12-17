@@ -288,9 +288,10 @@ class doc_Files extends core_Manager
 
         if (($bestRec->show ?? null) == 'yes') {
             if (!empty($bestRec->fileHnd)) {
-                $fRec = fileman::fetchByFh($bestRec->fileHnd);
-                if ($fRec) {
-                    $nameAndExt = fileman::getNameAndExt(mb_strtolower($fRec->name ?? ''));
+                // За видимостта е нужно само името, дори когато файлът е блокиран.
+                $name = fileman_Files::fetchField(array("#fileHnd = '[#1#]'", $bestRec->fileHnd), 'name');
+                if ($name !== null) {
+                    $nameAndExt = fileman::getNameAndExt(mb_strtolower((string) $name));
                     if (($nameAndExt['ext'] ?? null) == 'eml') {
                         $bestRec->show = 'isSearch';
                     }
