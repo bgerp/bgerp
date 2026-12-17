@@ -10,17 +10,27 @@
     var labels = {pause:'Временна пауза на ефектите',paused:'На пауза',pause15:'Пауза за 15 минути',pauseReload:'Пауза до презареждане',resume:'Продължи'};
 
     function foreground() { return focused && document.visibilityState === 'visible' && document.hasFocus(); }
-    function paused() { return pausedUntil > performance.now(); }
+    function paused() { return pausedUntil > performance.now() || editing(); }
+
+    /** A caret keeps both controllers idle, even across a tab switch or a long pause in typing. */
+    function editing() {
+        var field = document.activeElement;
+        if (!field || field.readOnly) return false;
+        if (field.isContentEditable || field.tagName === 'TEXTAREA') return true;
+        return field !== document.body && !!field.matches &&
+            field.matches('input:read-write,[role="textbox"]:not([aria-readonly="true"]),[role="searchbox"]:not([aria-readonly="true"])');
+    }
 
     /** A pause belongs to this page; returning to it never resumes an almost-expired idle timer. */
     function sync(event) {
         if (event && (event.type === 'blur' || event.type === 'pagehide')) focused = false;
         if (event && (event.type === 'focus' || event.type === 'pageshow')) focused = document.hasFocus();
         window.clearTimeout(pauseTimer); pauseTimer = 0;
-        if (pausedUntil && !paused()) pausedUntil = 0;
+        // Only a pause chosen from the menu owns a timer and a status label.
+        if (pausedUntil <= performance.now()) pausedUntil = 0;
         if (controls) {
             controls.style.display = foreground() && !reduced.matches ? '' : 'none';
-            status.textContent = paused() ? 'Funny - ' + labels.paused : 'Funny';
+            status.textContent = pausedUntil ? 'Funny - ' + labels.paused : 'Funny';
         }
         previous = measured = slow = stable = 0;
         if (!foreground() || paused()) {
@@ -28,7 +38,7 @@
             cancelCue = null; cueUntil = 0; cuePriority = -1;
         }
         listeners.forEach(function (fn) { fn(event); });
-        if (foreground() && paused() && Number.isFinite(pausedUntil)) pauseTimer = window.setTimeout(sync, pausedUntil - performance.now());
+        if (foreground() && pausedUntil && Number.isFinite(pausedUntil)) pauseTimer = window.setTimeout(sync, pausedUntil - performance.now());
     }
 
     /** The small menu appears with the first scene and remains available for an explicit resume. */
@@ -95,6 +105,8 @@
             return true;
         }
     };
+    // Cancel pending arrivals immediately. The controllers restart their idle clocks on focusout.
+    document.addEventListener('focusin', function (event) { if (editing()) sync(event); }, true);
     document.addEventListener('visibilitychange', sync);
     window.addEventListener('blur', sync);
     window.addEventListener('focus', sync);

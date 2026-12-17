@@ -368,6 +368,50 @@ check('an embedded editor can retain focus on tab activation without starting ei
         e.tick(1);assert(e.window.funnyWeather.visible());assert.equal(e.visitors().length,mode==='off'?0:1);
     }
 });
+check('a focused editor blocks visitors and standalone weather until a full idle interval after focusout',()=>{
+    for(const mode of ['selected','off']) {
+        const e=environment({mode,trigger:'both',characters:['ghost','cat','elf']},{scene:true,realWeather:true,random:()=>0.5});
+        e.tick(90000,90000);assert(e.window.funnyWeather.visible());
+        const quiet=()=>{
+            assert.equal(e.visitors().length,0);assert(!e.window.funnyWeather.visible());
+            assert.equal(e.timers.size,0);assert.equal(e.raf.size,0);
+        };
+        for(const field of [{tagName:'TEXTAREA'},{isContentEditable:true}]) {
+            e.document.activeElement=field;e.document.emit('focusin',{target:field});quiet();
+            e.tick(300000,300000);e.click();quiet();
+            e.window.emit('blur');e.window.emit('focus');idleNotification(e);quiet();
+            e.document.activeElement=e.document.body;e.document.emit('focusout',{target:field});
+        }
+        e.tick(89999,89999);assert(!e.window.funnyWeather.visible());assert.equal(e.visitors().length,0);
+        e.tick(1);assert(e.window.funnyWeather.visible());assert.equal(e.visitors().length,mode==='off'?0:1);
+    }
+});
+check('notifications in a focused field are consumed and leaving it restarts the threshold',()=>{
+    for(const [frequency,min] of [['normal',60000],['frequent',10000]]) {
+        const e=environment({frequency,trigger:'notification',mode:'selected',characters:['cat']},{scene:true,realWeather:true});
+        e.document.activeElement=e.block;e.block.tagName='TEXTAREA';e.document.emit('focusin',{target:e.block});
+        idleNotification(e);assert.equal(e.visitors().length,0);assert(!e.window.funnyWeather.visible());
+        e.document.activeElement=e.document.body;e.document.emit('focusout',{target:e.block});
+        e.tick(min-1,min);e.window.render_notificationsCnt({id:'nCntLink',cnt:7});assert.equal(e.visitors().length,0);
+        e.tick(1);e.window.render_notificationsCnt({id:'nCntLink',cnt:7});assert.equal(e.visitors().length,0);
+        e.window.render_notificationsCnt({id:'nCntLink',cnt:8});assert.equal(e.visitors().length,1);assert(e.window.funnyWeather.visible());
+    }
+});
+check('editor focus and a timed menu pause can end in either order without resuming early',()=>{
+    for(const editorFirst of [true,false]) {
+        const e=environment({mode:'selected',characters:['ghost']},{scene:true,random:()=>0.5});
+        e.click();e.tick(800);
+        const controls=e.document.body.children.find(n=>n.className==='funny-controls');
+        controls.children[1].emit('click');
+        e.document.activeElement={tagName:'TEXTAREA'};e.document.emit('focusin');
+        const leave=()=>{e.document.activeElement=e.document.body;e.document.emit('focusout');};
+        if(editorFirst)leave();else e.tick(900000,900000);
+        assert(e.window.funnyScene.paused());assert.equal(e.visitors().length,0);
+        if(editorFirst)e.tick(900000,900000);else leave();
+        assert(!e.window.funnyScene.paused());e.tick(89999,89999);assert.equal(e.visitors().length,0);
+        e.tick(1);assert.equal(e.visitors().length,1);
+    }
+});
 check('editing interrupts an automatic group including pending visitors and starts a fresh interval',()=>{
     for(const type of ['focusin','keydown','beforeinput','input','compositionstart']) {
         const e=environment({trigger:'both',mode:'selected',characters:['ghost','cat','elf']},{realWeather:true,random:()=>0.5});

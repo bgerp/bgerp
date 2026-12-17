@@ -5903,7 +5903,7 @@
                     window.clearTimeout(timer);
                     timer = 0;
                     clearVisitors(event && event.type === 'blur' && document.visibilityState === 'visible' && !printing && !reducedMotion.matches);
-                    resetStats();
+                    if (!event || event.type !== 'focusin') resetStats();
                     touchStart = lastTap = null;
                     stopSound();
                 } else {

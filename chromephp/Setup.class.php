@@ -7,6 +7,10 @@
 defIfNot('CHROMEPHP_SHOW_PAGE_NUMBERS', 'no');
 
 
+/** Само при генериране на PDF. */
+defIfNot('CHROMEPHP_RESTRICT_NETWORK', 'no');
+
+
 /**
  * Път до изпълнимия файл на Chrome
  * chrome
@@ -65,6 +69,7 @@ class chromephp_Setup extends core_ProtoSetup
     public $configDescription = array(
         'CHROMEPHP_VERSION' => array('enum(shared=Общ Composer пакет,1.16.1)', 'mandatory, caption=Chrome PHP->Версия'),
         'CHROMEPHP_SHOW_PAGE_NUMBERS' => array('enum(no=Не,yes=Да)', 'caption=Дали да се показват броя на страниците->Избор'),
+        'CHROMEPHP_RESTRICT_NETWORK' => array('enum(no=Не,yes=Да)', 'caption=Генериране на PDF от HTML без изходящи мрежови заявки под Linux->Мрежова защита,hint=Вгражда локалните изображения и QR кодове. Замества недостъпните изображения с надпис.'),
         'CHROMEPHP_BIN_PATH' => array('varchar', 'caption=Път до изпълнимия файл на Chrome->Път'),
         'CHROMEPHP_LOAD_TIMEOUT' => array('int(min=1,max=120)', 'caption=Изчакване на ресурсите на страницата преди печат->Секунди'),
         'CHROMEPHP_RESPONSE_TIMEOUT' => array('int(min=5,max=300)', 'caption=Изчакване на отговор от Chrome->Секунди'),
@@ -202,7 +207,25 @@ class chromephp_Setup extends core_ProtoSetup
     public static function getRuntimeInfo()
     {
         return 'PHP ' . PHP_VERSION . ' · chrome-php/chrome ' . (self::getLibraryVersion() ?? '?')
-            . ' · ' . (chromephp_Browser::getBinPath() ?: '?');
+            . ' · ' . (chromephp_Browser::getBinPath() ?: '?') . (self::isOffline() ? ' · PDF offline' : '');
+    }
+
+
+    /** Настройката на Chrome е независима от тази на WebKit. */
+    public static function isOffline()
+    {
+        return self::get('RESTRICT_NETWORK') === 'yes';
+    }
+
+
+    /** Филтърът допуска локалната управляваща връзка от chrome-php. */
+    public static function getNetworkGuard()
+    {
+        $guard = getFullPath('fconv/chromePdf.py');
+        if (PHP_OS_FAMILY === 'Linux' && $guard && is_executable($guard) && class_exists('DOMDocument')) {
+
+            return $guard;
+        }
     }
 
 
@@ -228,6 +251,16 @@ class chromephp_Setup extends core_ProtoSetup
         }
         if (!chromephp_Browser::getBinPath()) {
             return 'Не е намерен Chrome/Chromium. Инициализирайте пакета или изберете инсталиран браузър.';
+        }
+        if (self::isOffline()) {
+            $guard = self::getNetworkGuard();
+            $status = -1;
+            if ($guard && function_exists('exec')) {
+                exec(escapeshellarg($guard) . ' --check 2>&1', $output, $status);
+            }
+            if ($status !== 0) {
+                return 'Мрежовата защита за Chrome PDF изисква Linux, PHP DOM, Python 3, libseccomp и изпълним fconv/chromePdf.py.';
+            }
         }
     }
 
