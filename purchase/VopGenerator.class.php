@@ -358,6 +358,19 @@ class purchase_VopGenerator
 
 
     /**
+     * Дали е зададен последният ръчно издаден номер - без него не се генерират протоколи
+     *
+     * @return bool
+     */
+    public static function isNumberingSet()
+    {
+        $lastManual = purchase_Setup::get('VOP_LAST_MANUAL_NUMBER');
+
+        return isset($lastManual) && $lastManual !== '';
+    }
+
+
+    /**
      * Следващият свободен номер на протокол
      *
      * @return int
