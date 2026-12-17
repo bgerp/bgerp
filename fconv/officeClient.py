@@ -16,7 +16,7 @@ import sys
 
 sys.dont_write_bytecode = True
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from offline import Arg, DENY, NOTIFY, load_filter, private_rules, send_rules
+from offline import Arg, DENY, NOTIFY, load_filter, private_rules, send_rules, stream_socket_rules
 
 
 LIBC = c.CDLL(None, use_errno=True)
@@ -52,16 +52,7 @@ def confine(channel, parent, allow_listen, private):
     finally:
         os.close(fd)
 
-    # AF_UNIX is needed for Office IPC. Permit only stream sockets, no datagrams.
-    rules = [(b"socket", Arg(0, 6, socket.AF_INET6, 0), DENY)]  # SCMP_CMP_GT
-    for family in range(socket.AF_INET6):
-        if family not in (socket.AF_UNIX, socket.AF_INET):
-            rules.append((b"socket", Arg(0, 4, family, 0), DENY))
-    for bit in (2, 4, 8):
-        rules.append((b"socket", Arg(1, 7, bit, bit), DENY))  # SCMP_CMP_MASKED_EQ
-    rules.append((b"socket", Arg(2, 6, socket.IPPROTO_TCP, 0), DENY))
-    for protocol in range(1, socket.IPPROTO_TCP):
-        rules.append((b"socket", Arg(2, 4, protocol, 0), DENY))
+    rules = stream_socket_rules()
     rules.append((b"connect", None, NOTIFY))
     if not allow_listen:
         rules.append((b"listen", None, DENY))

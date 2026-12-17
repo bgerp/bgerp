@@ -19,6 +19,14 @@ LOCAL = "127.0.0.1"
 
 
 class Network(unittest.TestCase):
+    def test_chrome_pdf(self):
+        """Allow the local DevTools listener, deny outgoing TCP and UDP even in a child."""
+        guard = GUARD.with_name("chromePdf.py")
+        subprocess.run([guard, "--check"], check=True, timeout=10)
+        env = dict(os.environ, BGERP_PDF_CHROME=sys.executable)
+        subprocess.run([guard, "-c", "import subprocess,sys; subprocess.run(sys.argv[1:], check=True)",
+                        sys.executable, __file__, "listener"], env=env, check=True, timeout=10)
+
     def test_converter(self):
         """A child of an ordinary converter cannot create a socket."""
         env = os.environ.copy()

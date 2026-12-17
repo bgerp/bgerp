@@ -11,7 +11,7 @@
  * @since v 0.1
  */
 if (PHP_SAPI !== 'cli') exit;
-if ($argc < 5) exit("Usage: php convert.php DEPENDENCIES OUTPUT CHROME_BIN shared|1.16.1 [BASELINE_ADAPTER]\n");
+if ($argc < 5) exit("Usage: php convert.php DEPENDENCIES OUTPUT CHROME_BIN shared|1.16.1 [--offline|BASELINE_ADAPTER]\n");
 error_reporting(E_ALL);
 set_error_handler(function ($severity, $message, $file, $line) {
     if (error_reporting() & $severity) throw new ErrorException($message, 0, $severity, $file, $line);
@@ -29,10 +29,22 @@ function countR($value) { return is_countable($value) ? count($value) : 0; }
 class core_ProtoSetup
 {
     public static $settings;
+    public static $guard;
     /** Чете само тестовата конфигурация. */
     public static function get($name) { return self::$settings[$name] ?? constant('CHROMEPHP_' . $name); }
 }
 core_ProtoSetup::$settings = array('VERSION' => $argv[4], 'BIN_PATH' => $argv[3]);
+if (($argv[5] ?? '') === '--offline') {
+    unset($argv[5]);
+    core_ProtoSetup::$settings['RESTRICT_NETWORK'] = 'yes';
+    define('EF_SBF', 'sbf');
+    define('EF_APP_NAME', 'synthetic');
+    define('EF_SBF_PATH', EF_TEMP_PATH);
+    require dirname(__DIR__, 2) . '/webkittopdf/Resources.class.php';
+}
+function getBoot($absolute) { return $absolute ? 'https://example.invalid' : ''; }
+function getFullPath($path) { return core_ProtoSetup::$guard ?? dirname(__DIR__, 2) . '/' . $path; }
+function tr($text) { return $text; }
 require_once dirname(__DIR__, 2) . '/core/BaseClass.class.php';
 class Mode
 {
@@ -95,9 +107,42 @@ require dirname(__DIR__) . '/Setup.class.php';
 require $argv[5] ?? dirname(__DIR__) . '/Browser.class.php';
 require __DIR__ . '/Fixtures.class.php';
 expect(CHROMEPHP_VERSION === 'shared' && CHROMEPHP_BIN_PATH === '' && CHROMEPHP_SHOW_PAGE_NUMBERS === 'no', 'Defaults changed');
+expect(CHROMEPHP_RESTRICT_NETWORK === 'no', 'Chrome network protection must be opt-in');
 core_Composer::isInUse();
 if (interface_exists('Psr\\Log\\LoggerInterface')) new Psr\Log\NullLogger();
 $converter = new chromephp_Browser();
+if (chromephp_Setup::isOffline()) {
+    expect((new chromephp_Setup())->checkConfig() === null, 'Chrome PDF filter unavailable');
+    $server = stream_socket_server('tcp://127.0.0.1:0');
+    expect($server, 'Loopback listener unavailable');
+    try {
+        $url = 'http://' . stream_socket_get_name($server, false);
+        $html = '<img src="' . $url . '/photo.png"><img src="/sbf/synthetic/missing.png">'
+            . '<p id="result"></p><script>window.probe = new Image(); window.probe.src = "' . $url . '/dynamic.png";'
+            . 'document.getElementById("result").textContent = "JS_READY";</script>';
+        $file = $converter->convert($html, 'offline.pdf', 'test');
+        expect(!@stream_socket_accept($server, 0), 'Chrome reached a network listener');
+        exec('pdftotext -layout ' . escapeshellarg($file) . ' -', $lines, $code);
+        $text = implode("\n", $lines);
+        expect($code === 0 && strpos($text, 'JS_READY') !== false && substr_count($text, 'Изображението не е налично') === 2,
+            'Missing notice or JavaScript result');
+        echo "Network and placeholders: OK\n";
+    } finally {
+        fclose($server);
+    }
+
+    // Изпълним, който отказва старт. Резервният опит също трябва да спре.
+    core_ProtoSetup::$guard = '/bin/false';
+    try {
+        $converter->convert('<p>Test</p>', 'unguarded.pdf', 'test');
+        throw new LogicException('Chrome started without the network filter');
+    } catch (RuntimeException $error) {
+        expect(!is_file(EF_TEMP_PATH . '/unguarded.pdf') && !core_Debug::$timers, 'Failed filter left output or timers');
+        echo "Failed network filter stops conversion: OK\n";
+    } finally {
+        core_ProtoSetup::$guard = null;
+    }
+}
 $results = array();
 foreach (array('invoice', 'wide', 'large', 'javascript', 'image', 'numbered', 'cmr') as $fixture) {
     core_ProtoSetup::$settings['SHOW_PAGE_NUMBERS'] = $fixture === 'numbered' ? 'yes' : 'no';
