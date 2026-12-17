@@ -27,9 +27,39 @@ class bgerp_plg_InternalLinkReplacement extends core_Plugin
      */
     public function on_AfterInternalLink($rt, &$res, $url, $title, $place, $rest)
     {
+        if ((trim($title) === '' || trim($title) === $url) && $this->renderSingleFile($rt, $res, $rest)) {
+            return false;
+        }
+
         if ($this->prepareInternalUrl($url, $rest)) {
             $rt->_htmlBoard[$place] = $url;
         }
+    }
+
+
+    /**
+     * Use the [file] renderer for local file URLs with or without the application prefix.
+     * The richtext type has already checked the host. Keep versioned handles intact.
+     */
+    private function renderSingleFile($rt, &$res, $rest)
+    {
+        $base = getBoot(false, false, true);
+        if ($base && strpos($rest, $base . '/') === 0) {
+            $rest = substr($rest, strlen($base));
+        }
+        if (!preg_match('~^/fileman_Files/single/([a-z0-9]{4,32}(?:-[1-9][0-9]*)?)/?(?:[?#].*)?$~iD', $rest, $match)) {
+            return false;
+        }
+
+        $fh = $match[1];
+        if (!fileman_Files::fetchByFh($fh)) {
+            // Let the standard route handle legacy protected IDs and missing files.
+            return false;
+        }
+
+        $res = fileman_RichTextPlg::renderFile($rt, $fh);
+
+        return true;
     }
 
 
@@ -70,6 +100,10 @@ class bgerp_plg_InternalLinkReplacement extends core_Plugin
      */
     public function on_BeforeInternalUrl($rt, &$res, &$url, $title, &$rest)
     {
+        if ($this->renderSingleFile($rt, $res, $rest)) {
+            return false;
+        }
+
         if (!$this->prepareInternalUrl($url, $rest)) return;
 
         // Парсираме URL' то

@@ -98,9 +98,16 @@ class fileman_RichTextPlg extends core_Plugin
      */
     public function _catchFile($match)
     {
-        $title = $match['fileName'];
-        $fh = $match['fileHnd'];
-        $place = $this->mvc->getPlace();
+        return self::renderFile($this->mvc, $match['fileHnd'], $match['fileName']);
+    }
+
+
+    /**
+     * Render a file tag or a local single-file URL through the same placeholder.
+     */
+    public static function renderFile($mvc, $fh, $title = null)
+    {
+        $place = $mvc->getPlace();
         
         $link = fileman_Files::getLink($fh, $title);
         
@@ -111,10 +118,10 @@ class fileman_RichTextPlg extends core_Plugin
                 $content = $link;
             }
         } else {
-            $content = $this->mvc->getNotAccessMsg();
+            $content = $mvc->getNotAccessMsg();
         }
         
-        $this->mvc->_htmlBoard[$place] = $content;
+        $mvc->_htmlBoard[$place] = $content;
         $res = "[#{$place}#]";
         
         return  $res;
