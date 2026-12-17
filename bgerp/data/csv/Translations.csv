@@ -6779,6 +6779,8 @@ en,Документа вече е бил импортиран във факту�
 en,Документа вече не може да бъде шаблонен,The document can no longer be a template
 en,Документа е активиран успешно,The document was activated successfully
 en,Документа е вече активиран,The document is already activated
+en,Документът вече е контиран,The document is already posted
+en,"Изберете друг диапазон, този е запълнен","Choose another range, this one is full"
 en,Документа е премахнат успешно от зоната,The document was successfully removed from the zone
 en,Документа е създаден от операция в силоз! За да се оттегли - трябва да се оттегли и операцията с която е създаден!,"The document was created by an operation in a silo! To withdraw it, the operation with which it was created must also be withdrawn!"
 en,"Документа не може да се оттегли, докато има нагласени количества в зоната",The document cannot be withdrawn while there are adjusted quantities in the zone
