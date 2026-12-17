@@ -79,7 +79,12 @@ class ReviewSource {
 }
 class core_App { public static function setTimeLimit($s) {} }
 class core_Webroot {
-    public static $files = array(); public static function register($t, $h, $f, $id) { self::$files[$f] = $t; }
+    public static $files = array();
+    public static function register($t, $h, $f, $id, $onlyMissing = false) {
+        if ($onlyMissing && self::isExists($f, $id)) return false;
+        self::$files[$f] = $t;
+        return true;
+    }
     public static function isExists($f, $id) { return isset(self::$files[$f]); }
     public static function getContents($f, $id) { return self::$files[$f]; }
     public static function remove($f, $id) { unset(self::$files[$f]); }
@@ -115,6 +120,11 @@ $text = cms_Content::getLlmsTxt($d);
 check(strpos($text, 'Page 21') === false, 'Closed language/domain is excluded');
 core_Master::$tables['cms_Domains'][1]->llmsTxt = 'no';
 check(strpos(cms_Content::getLlmsTxt($d), 'Page 21') === false, 'Disabled language is excluded');
+check(cms_Content::registerLlmsTxt($d, true) && isset(core_Webroot::$files['llms.txt']), 'Setup restores missing llms.txt');
+core_Webroot::$files['llms.txt'] = 'Manual content';
+ReviewSource::$throw = true;
+check(!cms_Content::registerLlmsTxt($d, true) && core_Webroot::$files['llms.txt'] === 'Manual content', 'Setup preserves existing llms.txt without crawling');
+ReviewSource::$throw = false;
 cms_Content::registerLlmsTxt($d);
 check(isset(core_Webroot::$files['llms.txt']), 'Enabled host registers a file');
 core_Master::$tables['cms_Domains'][0]->state = 'closed';

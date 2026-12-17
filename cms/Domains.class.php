@@ -33,6 +33,13 @@ class cms_Domains extends core_Embedder
      * Ако името е различно, няма да се показва в robots.txt. 
      */
     const CMS_PUBLIC_SITEMAP_NAME = 'public-sitemap.xml';
+
+
+    // Имена на файловете, които core_App::run() сервира от корена на сайта.
+    const WEBROOT_FILE_PATTERN = '/^[a-z0-9_-]+\.[a-z0-9]{2,11}$/D';
+
+
+    const EDIT_FAVICON_HEADERS = 'Cache-Control: public, max-age=31536000, immutable';
     
     
     /**
@@ -942,15 +949,9 @@ class cms_Domains extends core_Embedder
             Mode::push('BGERP_CURRENT_DOMAIN', $rec->domain);
         }
         
-        // robots.txt
-        $fiContent = $mvc->getRobotsTxt($rec);
+        $fiContent = $mvc->getRobotsFile($rec);
         
         if(!empty($rec->sitemap)) {
-
-            if($rec->sitemap == self::CMS_PUBLIC_SITEMAP_NAME) {
-                $fiContent .= "\nSitemap: " . rtrim(toURL(array(self::CMS_PUBLIC_SITEMAP_NAME), 'absolute'), '/');
-            }
-            
             // Регистриране на sitemap.xml
             cms_Content::registerSitemap($rec);
             
@@ -1024,7 +1025,7 @@ class cms_Domains extends core_Embedder
         // добавя индикатор върху основната икона на домейна.
         if (!empty($rec->editFavicon)) {
             $editIconContent = fileman_Files::getContent($rec->editFavicon);
-            core_Webroot::register($editIconContent, 'Cache-Control: public, max-age=31536000, immutable', 'favicon-edit.ico', $id);
+            core_Webroot::register($editIconContent, self::EDIT_FAVICON_HEADERS, 'favicon-edit.ico', $id);
             $rec->toRemove['favicon-edit.ico'] = 'favicon-edit.ico';
         }
 
@@ -1048,6 +1049,188 @@ class cms_Domains extends core_Embedder
 
         // Общият кеш се използва от всички потребителски сесии.
         core_Cache::remove(get_called_class(), "faviconSources|{$id}");
+    }
+
+
+    /**
+     * robots.txt включва само публичната карта на сайта.
+     */
+    private function getRobotsFile($rec)
+    {
+        $text = $this->getRobotsTxt($rec);
+        if (($rec->sitemap ?? '') == self::CMS_PUBLIC_SITEMAP_NAME) {
+            $text .= "\nSitemap: " . rtrim(toUrl(array(self::CMS_PUBLIC_SITEMAP_NAME), 'absolute'), '/');
+        }
+
+        return $text;
+    }
+
+
+    /**
+     * След преместване на сървър езиковите версии допълват общия webroot на хоста.
+     */
+    public function restoreMissingFiles()
+    {
+        $query = self::getQuery();
+        $query->show('id,domain,lang,state,sitemap,llmsTxt,favicon,editFavicon,wrFiles');
+        $query->orderBy('state', 'ASC');
+        $query->orderBy('id', 'ASC');
+        $hosts = array();
+        while ($rec = $query->fetch()) {
+            if (!empty($rec->domain)) {
+                $hosts[self::getReal($rec->domain ?? '')][] = $rec;
+            }
+        }
+
+        $html = '';
+        foreach ($hosts as $host => $records) {
+            $restored = 0;
+            $errors = array();
+            $headers = array(
+                'favicon-edit.ico' => self::EDIT_FAVICON_HEADERS,
+                'site.webmanifest' => 'Content-Type: application/manifest+json',
+            );
+            $depth = countR(Mode::$stack);
+            try {
+                if ($host != 'localhost') {
+                    Mode::push('BGERP_CURRENT_DOMAIN', $host);
+                }
+                list($files, $llms) = $this->getHostFiles($host, $records, $errors);
+                foreach ($files as $name => $source) {
+                    try {
+                        $restored += (int) core_Webroot::register($source, $headers[$name] ?? '', $name, $host, true);
+                    } catch (core_exception_Redirect $e) {
+                        throw $e;
+                    } catch (Throwable $e) {
+                        reportException($e);
+                        $errors[] = $name;
+                    }
+                }
+                if ($llms && !isset($files['llms.txt'])) {
+                    $restored += (int) cms_Content::registerLlmsTxt($llms, true);
+                }
+            } catch (core_exception_Redirect $e) {
+                throw $e;
+            } catch (Throwable $e) {
+                reportException($e);
+                $errors[] = 'webroot';
+            } finally {
+                while (countR(Mode::$stack) > $depth) {
+                    Mode::pop();
+                }
+            }
+
+            if ($restored) {
+                $html .= '<li class="debug-new">Възстановени статични файлове или заглавки за ' . core_Type::escape($host) . ' - ' . $restored . '</li>';
+            }
+            if ($errors) {
+                $html .= '<li class="debug-error">Неуспешно възстановяване за ' . core_Type::escape($host . ' - ' . implode(', ', $errors)) . '</li>';
+            }
+        }
+
+        return $html;
+    }
+
+
+    /**
+     * Качените икони имат предимство пред ZIP, а ZIP пред стандартните файлове.
+     */
+    private function getHostFiles($host, $records, &$errors)
+    {
+        $files = $sitemaps = array();
+        $archiveFailed = false;
+        $robots = reset($records);
+        $favicon = $editFavicon = $llms = null;
+        foreach ($records as $rec) {
+            $favicon ??= ($rec->favicon ?? '') ?: null;
+            $editFavicon ??= ($rec->editFavicon ?? '') ?: null;
+            if (($rec->llmsTxt ?? '') == 'yes' && ($rec->state ?? '') == 'active') {
+                $llms ??= $rec;
+            }
+            $sitemap = strtolower($rec->sitemap ?? '');
+            if ($sitemap !== '' && !preg_match(self::WEBROOT_FILE_PATTERN, $sitemap)) {
+                $errors[] = $sitemap;
+            } elseif ($sitemap !== '') {
+                $sitemaps[$sitemap] ??= fn() => cms_Content::getSitemapXml($rec);
+                if ($sitemap == self::CMS_PUBLIC_SITEMAP_NAME) {
+                    $robots = $rec;
+                }
+            }
+            if (!empty($rec->wrFiles)) {
+                try {
+                    $files += self::getArchiveFiles($rec->wrFiles ?? '');
+                } catch (core_exception_Redirect $e) {
+                    throw $e;
+                } catch (Throwable $e) {
+                    reportException($e);
+                    $archiveFailed = true;
+                    $errors[] = 'ZIP (' . ($rec->lang ?? '') . ')';
+                }
+            }
+        }
+
+        // Не запълваме с фабрична икона, ако архивът временно е недостъпен.
+        if ($favicon) {
+            $files['favicon.ico'] = $files['favicon.png'] = static function () use ($favicon) {
+                static $contents;
+
+                return $contents ??= fileman_Files::getContent($favicon);
+            };
+            $ext = fileman_Files::getExt(fileman_Files::fetchByFh($favicon, 'name') ?: '');
+            if ($ext) {
+                $files['favicon.' . $ext] = $files['favicon.ico'];
+            }
+        } elseif (!isset($files['favicon.ico']) && !$archiveFailed) {
+            $files['favicon.ico'] = fn() => getFileContent('img/favicon.ico');
+            $files['favicon.png'] ??= fn() => getFileContent('img/favicon.png');
+        }
+        if ($editFavicon) {
+            $files['favicon-edit.ico'] = fn() => fileman_Files::getContent($editFavicon);
+        }
+
+        $files += $sitemaps;
+        $files['robots.txt'] ??= fn() => $this->getRobotsFile($robots);
+        $android = 'android-chrome-512x512.png';
+        if (isset($files[$android]) || core_Webroot::isExists($android, $host)) {
+            // Използваме действителния файл след възстановяването му от архива.
+            unset($files['favicon.png']);
+            $files['favicon.png'] = function () use ($android, $host) {
+                expect(core_Webroot::isExists($android, $host));
+
+                return core_Webroot::getContents($android, $host);
+            };
+        }
+
+        return array($files, $llms);
+    }
+
+
+    /**
+     * Четем само липсващите файлове от корена на ZIP, без повторно качване във fileman.
+     */
+    private static function getArchiveFiles($fh)
+    {
+        $path = fileman_Files::fetchByFh($fh, 'path');
+        expect($path && is_readable($path), 'Липсва архив със статични файлове');
+        $archive = cls::get('archive_Adapter', array('path' => $path));
+        $maxSize = (int) archive_Setup::get('MAX_LEN');
+        $files = array();
+        foreach ($archive->getEntries() as $entry) {
+            $name = strtolower($entry->getPath() ?? '');
+            $size = (int) $entry->getSize();
+            if (!preg_match(self::WEBROOT_FILE_PATTERN, $name) || $entry->isDirectory() || $size <= 0) {
+                continue;
+            }
+            $files[$name] = function () use ($entry, $size, $maxSize) {
+                expect(!$maxSize || $size < $maxSize);
+                $data = $entry->getContent();
+                expect(is_string($data) && strlen($data) === $size);
+
+                return $data;
+            };
+        }
+
+        return $files;
     }
     
     
