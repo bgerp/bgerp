@@ -513,6 +513,35 @@ class fileman_tests_Versions extends unit_Class
      */
     public static function test_versionNotes($mvc)
     {
+        expect(fileman_VersionNotes::storageReady(), 'Липсва таблицата за бележки към версии. Инициализирайте fileman.');
+
+        if (PHP_SAPI !== 'cli') {
+
+            return self::checkVersionNotes();
+        }
+
+        // CLI няма потребителска сесия. Показването на бележките не трябва да създава такава.
+        $mute = core_Session::$mute;
+        $sudo = null;
+        try {
+            core_Session::$mute = true;
+            if (core_Users::getCurrent() <= 0) {
+                $user = core_Users::isActiveUser(unit_Setup::get('DEFAULT_USER'));
+                $userId = (int) ($user->id ?? 0);
+                expect($userId > 0 && core_Users::isPowerUser($user), 'UNIT_DEFAULT_USER трябва да е активен потребител с роля powerUser');
+                $sudo = core_Users::sudo($userId);
+            }
+
+            self::checkVersionNotes();
+        } finally {
+            core_Session::$mute = $mute;
+            core_Users::exitSudo($sudo);
+        }
+    }
+
+
+    private static function checkVersionNotes()
+    {
         $fh = self::newFile();
         $target = $fh . '-2';
         $id = fileman_Versions::saveData($fh, self::dataId(), 'one');
@@ -520,6 +549,7 @@ class fileman_tests_Versions extends unit_Class
         $dataId = self::dataId();
         self::check(fileman_Versions::saveData($fh, $dataId, 'one') == $id, 'same number before note');
         $file = fileman_Files::fetchByFh($fh);
+        expect(fileman_VersionNotes::canAccess($file, true), 'Липсва право за добавяне на бележка към тестовия файл');
         $v = fileman_Versions::fetch($id);
         $rev = fileman_VersionNotes::revision($v);
         self::check(!fileman_VersionNotes::appendNote($target, $old, 'stale'), 'stale form refused');
@@ -531,6 +561,7 @@ class fileman_tests_Versions extends unit_Class
         self::check(fileman_VersionNotes::appendNote($target, $rev, $text), 'first note');
         self::check(fileman_VersionNotes::appendNote($target, $rev, 'Second'), 'second note');
         $notes = fileman_VersionNotes::getForFile($file);
+        expect(is_array($notes), 'Липсва достъп до бележките към тестовия файл');
         $first = $notes[2][0] ?? array();
         self::check(array_keys($notes) === array(2) && array_column($notes[2], 'text') === array($text, 'Second'), 'only the target version, both notes');
         self::check(($first['author'] ?? null) === core_Users::getNick(core_Users::getCurrent()) && !empty($first['createdOn']) && ($first['source'] ?? '') === 'user', 'author and date');
@@ -546,7 +577,7 @@ class fileman_tests_Versions extends unit_Class
         try {
             $conf->_data['FILEMAN_DELETE_UNUSED_VERSIONS'] = 'yes';
             self::check(fileman_Versions::deleteUnused($fh) == 1 && array_keys(self::versions($fh)) === array(2, 3), 'cleanup keeps noted version and latest');
-            self::check(fileman_VersionNotes::getForFile($file, 2) === $notes && !fileman_VersionNotes::getForFile($file, 3), 'notes stay on version 2');
+            self::check(fileman_VersionNotes::getForFile($file, 2) === $notes && fileman_VersionNotes::getForFile($file, 3) === array(), 'notes stay on version 2');
         } finally {
             $conf->_data = $saved;
         }

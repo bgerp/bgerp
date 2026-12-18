@@ -189,6 +189,12 @@ class doc_ApprovalRules extends core_Manager
                 break;
             }
         }
+
+        // Празният праг лесно се пропуска, а означава одобрение на всеки документ
+        $thresholdInput = $form->getField('threshold')->input ?? null;
+        if (!$form->gotErrors() && !isset($rec->threshold) && $thresholdInput != 'none') {
+            $form->setWarning('threshold', 'Без праг правилото важи за всеки документ от този вид, независимо от стойността|*!');
+        }
     }
 
 

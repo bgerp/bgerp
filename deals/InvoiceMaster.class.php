@@ -1826,7 +1826,10 @@ abstract class deals_InvoiceMaster extends core_Master
         $total = (($rec->type ?? null) == 'credit_note') ? -1 * $total : $total;
 
         $displayRate = ($rec->displayRate) ? $rec->displayRate : $rec->rate;
-        if($rec->currencyId == 'EUR'){
+
+        // Фактура в основната валута към датата си (и левова отпреди еврото) се превалутира по датите
+        $inBaseCurrency = ($rec->currencyId == 'EUR' || $rec->currencyId == acc_Periods::getBaseCurrencyCode($rec->date));
+        if($inBaseCurrency){
             $totalInDealBaseCurrency = deals_Helper::getSmartBaseCurrency($total, $rec->date, $dealValior);
         } else {
             $totalInDealBaseCurrency = ($total / $displayRate) * $aggregator->get('rate');
@@ -1849,7 +1852,7 @@ abstract class deals_InvoiceMaster extends core_Master
 
                 $aggregator->sumByArrIndex('downpaymentAccruedByVats', $totalInDealBaseCurrency, $dpVatId);
             } elseif ($rec->dpOperation == 'deducted') {
-                if($rec->currencyId == 'EUR'){
+                if($inBaseCurrency){
                     $deductedDealBaseCurrency = deals_Helper::getSmartBaseCurrency($rec->dpAmount, $rec->date, $dealValior);
                 } else {
                     $deductedDealBaseCurrency = ($rec->dpAmount / $displayRate) * $aggregator->get('rate');
