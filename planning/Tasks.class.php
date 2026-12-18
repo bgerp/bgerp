@@ -4397,8 +4397,19 @@ JS
             $fhArr += fileman_RichTextPlg::getFiles($rec->description);
         }
 
-        if($Driver = cat_Products::getDriver($rec->productId)){
-            $fhArr += $Driver->getLinkedFiles($rec->productId);
+        $productId = $rec->productId ?? null;
+        if ($productId && ($Driver = cat_Products::getDriver($productId))) {
+            $fhArr += $Driver->getLinkedFiles($productId);
+        }
+
+        // Спецификацията показва артикула от заданието, а productId е производственият етап.
+        $originId = $rec->originId ?? null;
+        if ($originId) {
+            $jobProductId = planning_Jobs::fetchField(array("#containerId = '[#1#]'", $originId), 'productId');
+            $JobDriver = $jobProductId ? cat_Products::getDriver($jobProductId) : null;
+            if ($JobDriver && cls::existsMethod($JobDriver, 'getTaskSpecificationFiles')) {
+                $fhArr += $JobDriver->getTaskSpecificationFiles($jobProductId);
+            }
         }
 
         return $fhArr;
