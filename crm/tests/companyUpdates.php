@@ -8,7 +8,7 @@ require dirname(__DIR__, 2) . '/email/Rfc822Addr.class.php';
 class core_Manager {
     public static $rows = array();
     public static function save(&$row, $fields = null, $mode = null) {
-        if (empty($row->id)) { $row->id = count(self::$rows) + 1; $row->state = 'pending'; }
+        if (empty($row->id)) { $row->id = self::$rows ? max(array_keys(self::$rows)) + 1 : 1; $row->state = 'pending'; }
         self::$rows[$row->id] = clone $row;
         return $row->id;
     }
@@ -21,15 +21,20 @@ class core_Manager {
     }
     public static function haveRightFor($action, $rec, $user = null) { return true; }
     public static function getQuery() { return new FakeQuery(self::$rows); }
+    public static function delete($cond) {
+        if (!isset(self::$rows[$cond[1]]) || self::$rows[$cond[1]]->state !== 'pending') return 0;
+        unset(self::$rows[$cond[1]]);
+        return 1;
+    }
 }
 class FakeQuery {
-    private $rows, $companyId;
+    private $rows, $companyId, $state;
     public function __construct($rows) { $this->rows = $rows; }
-    public function where($cond) { $this->companyId = $cond[1]; }
+    public function where($cond) { $this->companyId = $cond[1]; preg_match("/#state = '(\\w+)'/", $cond[0], $m); $this->state = $m[1]; }
     public function show($fields) {}
     public function fetch() {
         while ($row = array_shift($this->rows)) {
-            if ($row->companyId == $this->companyId && $row->source === 'registry' && $row->state === 'declined') return clone $row;
+            if ($row->companyId == $this->companyId && $row->source === 'registry' && $row->state === $this->state) return clone $row;
         }
         return null;
     }
@@ -90,7 +95,11 @@ class crm_Persons {
 }
 class dt { public static function now() { return '2026-11-29 10:00:00'; } public static function today() { return '2026-11-29'; } }
 class core_Cache { public static function get(...$args) { return false; } public static function set(...$args) {} }
-class drdata_VatRegister { public static function isActual() { return false; } }
+class drdata_VatRegister {
+    public static $vat;
+    public static function isActual() { return (bool) self::$vat; }
+    public static function fetch($cond) { return self::$vat; }
+}
 class drdata_Countries { public static function getIdByName($name) { return 1; } }
 class drdata_Vats {
     public static function isBulstat($id) { return true; }
@@ -98,7 +107,11 @@ class drdata_Vats {
     public static function getFromBrra($id, $timeout) { return self::$brra ?: (object) array('name' => 'Example AD', 'address' => 'New street 4'); }
 }
 class type_Emails { public static function toArray($v) { return array($v); } }
-class bgerp_Notifications { public static function add(...$args) {} }
+class bgerp_Notifications {
+    public static $added = array(), $cleared = array();
+    public static function add($msg, $url, ...$args) { self::$added[] = $url[2]; }
+    public static function clear($url, $user = null) { self::$cleared[] = $url[2]; }
+}
 
 function verify($ok, $message) {
     if (!$ok) throw new RuntimeException($message);
@@ -189,6 +202,52 @@ drdata_Vats::$brra->name = 'ППОК "Изгрев-95"';
 crm_Companies::$company->registryCheck = 'no';
 crm_CompanyUpdates::callback_checkCompany(50);
 verify(count($registryRows()) === 2, 'Companies opted out of the registry check get no proposals');
+
+// Само изписване или няколко букви в името не стига до отговорника; друго име или правна форма стига
+foreach (array(array('Пример - 93 ООД', 'ПРИМЕР-93 ООД'), array('Пример О.О.Д.', 'ПРИМЕР ООД'), array("Пример ''Плюс'' ЕООД", 'ПРИМЕР ПЛЮС ЕООД'),
+    array('Пример', 'ПРИМЕР ЕООД'), array('Пример Дружество с ограничена отговорност', 'ПРИМЕР ООД'), array('Пример EOOD', 'ПРИМЕР ЕООД'),
+    array('ЕТ "Иван Петров - Пешо"', 'ЕТ ИВАН ПЕТРОВ-ПЕШО'), array('Примерр ООД', 'ПРИМЕР ООД'), array('Екопак ЕООД', 'ЕКОПАН ЕООД')) as $pair) {
+    verify(crm_CompanyRegistry::minorNameChange($pair[0], $pair[1]), "Minor name change: {$pair[0]} -> {$pair[1]}");
+}
+foreach (array(array('Пример ООД', 'ПРИМЕР ЕООД'), array('Пример ЕАД', 'ПРИМЕР АД'), array('Пример ООД', 'НОВО ИМЕ ООД'),
+    array('Мегапак Трейд ООД', 'МЕГАПАК ТРЕЙДИНГ ООД'), array('АБВ ООД', 'АБГ ООД'), array('Extrapack AD', 'ЕКСТРАПАК АД'),
+    array('ППОК "Изгрев-93"', 'ПРОИЗВОДСТВЕНА ПОТРЕБИТЕЛНА ОБСЛУЖВАЩА КООПЕРАЦИЯ "ИЗГРЕВ-93"')) as $pair) {
+    verify(!crm_CompanyRegistry::minorNameChange($pair[0], $pair[1]), "Substantial name change: {$pair[0]} -> {$pair[1]}");
+}
+$check = function ($id, $name, $address, $registryName) {
+    drdata_Vats::$brra = (object) array('name' => $registryName, 'address' => 'ул. Първа 3');
+    $company = clone $GLOBALS['original'];
+    $company->id = $id;
+    $company->name = $name;
+    $company->address = $address;
+    crm_Companies::$company = $company;
+    crm_CompanyUpdates::callback_checkCompany($id);
+};
+$pendingFor = function ($id) { return array_values(array_filter(core_Manager::$rows, function ($row) use ($id) { return $row->companyId == $id && $row->state === 'pending'; })); };
+$stale = (object) array('companyId' => 60, 'source' => 'registry', 'sourceKey' => 'before-quiet-names', 'beforeData' => array('name' => 'Пример - 93'),
+    'proposal' => array('name' => 'ПРИМЕР-93 ООД'), 'note' => '', 'notifiedOn' => '2026-11-20 10:00:00');
+core_Manager::save($stale);
+$added = count(bgerp_Notifications::$added);
+$check(60, 'Пример - 93 ООД', 'ул. Първа 3', 'ПРИМЕР-93 ООД');
+verify(crm_Companies::$company->name === 'ПРИМЕР-93 ООД' && count(bgerp_Notifications::$added) === $added, 'A spelling difference is written without a notification');
+verify(!isset(core_Manager::$rows[$stale->id]) && in_array($stale->id, bgerp_Notifications::$cleared) && !$pendingFor(60), 'An older notification about it is closed');
+$check(61, 'Пример О.О.Д.', 'ул. Стара 1', 'ПРИМЕР ООД');
+$open = $pendingFor(61);
+verify(crm_Companies::$company->name === 'ПРИМЕР ООД' && count($open) === 1 && $open[0]->proposal === array('address' => 'ул. Първа 3')
+    && count(bgerp_Notifications::$added) === $added + 1, 'Only the real change of the address goes to review');
+$check(62, 'Пример ООД', 'ул. Първа 3', 'ПРИМЕР ЕООД');
+$open = $pendingFor(62);
+verify(crm_Companies::$company->name === 'Пример ООД' && count($open) === 1 && $open[0]->proposal === array('name' => 'ПРИМЕР ЕООД')
+    && count(bgerp_Notifications::$added) === $added + 2, 'A new legal form goes to review');
+drdata_VatRegister::$vat = (object) array('vatNo' => 'BG123456786', 'name' => 'Пример', 'state' => 'registered', 'regDate' => '2026-10-01', 'deregDate' => null);
+$original->vatId = '';
+$check(63, 'Пример ООД', 'ул. Първа 3', 'ПРИМЕР ООД');
+$note = $pendingFor(63);
+$check(63, 'Пример ООД', 'ул. Първа 3', 'ПРИМЕРР ООД');
+verify(crm_Companies::$company->name === 'ПРИМЕРР ООД' && count($note) === 1 && $pendingFor(63) == $note
+    && count(bgerp_Notifications::$added) === $added + 3, 'The VAT note is not repeated after a quiet name fix');
+drdata_VatRegister::$vat = null;
+$original->vatId = 'BG123456786';
 drdata_Vats::$brra = null;
 
-echo "OK: CRM registry, sender, review, dates, replay, stale proposals and confirmation delivery\n";
+echo "OK: CRM registry, sender, review, dates, replay, stale proposals, quiet name fixes and confirmation delivery\n";
