@@ -668,7 +668,9 @@ class cat_products_Packagings extends core_Detail
                 }
 
                 if ($checkIfPackIsUsed) {
-                    if (!self::canEditOrDeletePack($rec->productId, $rec->packagingId)) {
+                    // При обновяване на формата опаковката може да липсва - проверява се записаната
+                    $packagingId = $rec->packagingId ?? $mvc->fetchField($rec->id, 'packagingId');
+                    if (!empty($packagingId) && !self::canEditOrDeletePack($rec->productId, $packagingId)) {
                         $form->setReadOnly('packagingId');
                         $form->setReadOnly('quantity');
                     }
