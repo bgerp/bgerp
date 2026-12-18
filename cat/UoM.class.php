@@ -190,7 +190,10 @@ class cat_UoM extends core_Manager
             $mvc->currentTab = 'Мерки->Основни';
         }
         
-        $data->query->where(array("#type = '[#1#]'", $type));
+        // Без тип (напр. списък за AI) се показват и мерките, и опаковките
+        if (!empty($type)) {
+            $data->query->where(array("#type = '[#1#]'", $type));
+        }
     }
     
     
