@@ -846,12 +846,14 @@ class bank_OwnAccounts extends core_Master
      * @param int|stdClass $id  - ид или запис на наша банкова сметка
      * @param string|null $date - към коя дата, null за сега
      * @param bool $returnCode  - дали да се върне кода или ид-то на валутата
-     * @return string|int       - коя е валутата (ид или трибуквен код)
+     * @return string|int|null  - коя е валутата (ид или трибуквен код), null при липсваща сметка
      */
     public static function getDefaultCurrency($id, $date = null, $returnCode = false)
     {
         $date = $date ?? dt::today();
         $rec = self::fetchRec($id);
+        if (!is_object($rec)) return null;
+
         $accCurrencyId = bank_Accounts::fetchField($rec->bankAccountId, 'currencyId');
 
         if($date >= acc_Setup::getEurozoneDate()){
