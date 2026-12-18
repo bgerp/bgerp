@@ -1279,7 +1279,7 @@ class planning_Tasks extends core_Master
         $isNarrow = Mode::is('screenMode', 'narrow') && !Mode::is('printing');
 
         if ($isNarrow) {
-            $res = new ET("<table class='subInfo taskHeaderSections'>");
+            $res = new ET("<tr><td><table class='subInfo taskHeaderSections'>");
             foreach ((array)$headerArr as $value) {
                 $val = new ET("<td class='antetkaCell' style=\"padding-bottom: 7px;\"><b>{$value['val']}</b></td>");
                 $name = new ET("<td class='nowrap' style='width: 1%;border-bottom: 1px solid #ccc; font-weight: bold;'>{$value['name']}</td>");
@@ -1308,7 +1308,7 @@ class planning_Tasks extends core_Master
         }
 
         if ($isNarrow) {
-            $res->append("</table>");
+            $res->append("</table></td></tr>");
         }
     }
 
