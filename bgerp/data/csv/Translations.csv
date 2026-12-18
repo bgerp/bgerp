@@ -16815,6 +16815,7 @@ en,"Неуспешно активиране след одобрение на","F
 en,"Отказано одобрение","Approval rejected"
 en,"Спешна","Urgent"
 en,"Вече има правило със същия праг - добавете одобряващите в него","A rule with the same threshold already exists - add the approvers to it"
+en,"Без праг правилото важи за всеки документ от този вид, независимо от стойността","Without a threshold the rule applies to every document of this type, whatever its value"
 en,"Няма активни одобряващи в правилото за одобрение - обърнете се към администратора","There are no active approvers in the approval rule - contact the administrator"
 en,"Предложенията са изтекли. Презаредете формата","The suggestions have expired. Reload the form"
 en,"Показване на адреса на банката","Bank address display"
