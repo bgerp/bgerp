@@ -9,7 +9,7 @@
  * @package   cat
  *
  * @author    Milen Georgiev <milen@download.bg>
- * @copyright 2006 - 2022 Experta OOD
+ * @copyright 2006 - 2026 Experta EOOD
  * @license   GPL 3
  *
  * @since     v 0.1
@@ -659,9 +659,10 @@ class cat_UoM extends core_Manager
     {
         $form = $data->form;
         $rec = $form->rec;
-        $data->title = ($rec->type == 'uom') ? 'Мерки' : 'Опаковки';
+        $type = $rec->type ?? null;
+        $data->title = ($type == 'uom') ? 'Мерки' : 'Опаковки';
         
-        if ($rec->type == 'packaging') {
+        if ($type == 'packaging') {
             $mvc->currentTab = 'Мерки->Опаковки';
             $form->setField('name', 'caption=Опаковка');
         } else {
@@ -692,7 +693,7 @@ class cat_UoM extends core_Manager
         if (isset($data->form) && ($data->form->cmd === 'save' || is_null($data->form->cmd))) {
             
             // Променяма да сочи към single-a
-            $data->retUrl = toUrl(array('cat_UoM', 'list', 'type' => $data->form->rec->type));
+            $data->retUrl = toUrl(array('cat_UoM', 'list', 'type' => $data->form->rec->type ?? null));
         }
     }
     
