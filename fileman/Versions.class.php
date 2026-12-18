@@ -393,8 +393,17 @@ class fileman_Versions extends core_Manager
     public static function getFileRec($fh, $version)
     {
         $fRec = fileman_Files::fetchByFh($fh);
-        $vRec = $fRec ? self::fetch(array("#fileHnd = '[#1#]' AND #version = '[#2#]'", $fh, $version)) : false;
-        if (!$vRec) {
+        if (!$fRec && !Mode::is('aiToolInvocation')) {
+
+            return false;
+        }
+
+        $vRec = self::fetch(array("#fileHnd = '[#1#]' AND #version = '[#2#]'", $fh, $version));
+        // Прикачената стара версия може да е достъпна при скрито текущо съдържание.
+        if (!$fRec && !empty($vRec->to)) {
+            cls::get('fileman_Files')->invoke('GetHistoricalFileInfo', array(&$fRec, $vRec));
+        }
+        if (!$fRec || !$vRec) {
             
             return false;
         }
@@ -405,11 +414,15 @@ class fileman_Versions extends core_Manager
             return $fRec;
         }
         
+        if (empty($vRec->dataId)) {
+
+            return false;
+        }
         $rec = clone $fRec;
         $rec->fileHnd = $fh . self::HND_SEPARATOR . $version;
         $rec->dataId = $vRec->dataId;
         $rec->fileLen = fileman_Data::fetchField($vRec->dataId, 'fileLen');
-        $rec->modifiedOn = $vRec->editedOn ?? $vRec->from;
+        $rec->modifiedOn = $vRec->editedOn ?? $vRec->from ?? null;
         $rec->_version = $version;
         $rec->_fileHnd = $fh;
         
