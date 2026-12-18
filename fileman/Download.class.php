@@ -416,12 +416,19 @@ class fileman_Download extends core_Manager
      */
     public static function openDownload($file, $allowRisk = false)
     {
-        return self::openDownloadStream($file, null);
+        return self::openDownloadStream($file, null, $allowRisk);
     }
 
 
-    private static function openDownloadStream($file, $publication)
+    /**
+     * Рисков файл може да се свали за проверка само директно, без публично копие.
+     */
+    private static function openDownloadStream($file, $publication, $allowRisk = false)
     {
+        if ($allowRisk) {
+            expect404($allowRisk === true && $publication === null && haveRole('admin, debug'));
+        }
+
         $fh = $file->fileHnd ?? '';
         $name = $file->name ?? '';
         $dataId = (int) ($file->dataId ?? 0);
@@ -574,8 +581,6 @@ class fileman_Download extends core_Manager
         $download = null;
         $link = null;
         if (fileman_FileSafety::isBlocked($fRec)) {
-            // Файл с риск сваля само администратор, за проверка и без публично копие
-            expect404(haveRole('admin, debug'));
             $download = self::openDownload($fRec, true);
         } elseif (core_Users::isPowerUser()) {
             $link = $this->getDownloadUrl($fh, 1);
