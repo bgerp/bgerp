@@ -707,6 +707,7 @@ div.productImage {
 
   .products-table .productPreview,
   .jobTable .productPreview,
+  .operationTable .productPreview,
   .general-product-description .productPreview,
   .sales_SalesDetails .productPreview,
   .purchase_PurchasesDetails .productPreview,
@@ -715,6 +716,7 @@ div.productImage {
     max-height: 320px; }
   .products-table .groupList .small-padding .productGroupInfo,
   .jobTable .groupList .small-padding .productGroupInfo,
+  .operationTable .groupList .small-padding .productGroupInfo,
   .general-product-description .groupList .small-padding .productGroupInfo,
   .sales_SalesDetails .groupList .small-padding .productGroupInfo,
   .purchase_PurchasesDetails .groupList .small-padding .productGroupInfo,
@@ -722,6 +724,7 @@ div.productImage {
     padding-top: 5px !important; }
   .products-table .colorBox,
   .jobTable .colorBox,
+  .operationTable .colorBox,
   .general-product-description .colorBox,
   .sales_SalesDetails .colorBox,
   .purchase_PurchasesDetails .colorBox,

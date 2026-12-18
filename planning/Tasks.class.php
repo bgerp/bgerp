@@ -516,6 +516,7 @@ class planning_Tasks extends core_Master
         }
         $tpl->append('no-border taskHeaderInfo', 'LETTER_HEAD_TABLE_CLASS');
         $tpl->push('planning/tpl/TaskHeader.css', 'CSS');
+        deals_Helper::addProductDescriptionLayout($tpl);
 
         // Субпродуктите са в клетката с информацията, а не в отделен блок
         $subProductArr = planning_ProductionTaskProducts::getSubProductsArr($data->rec->threadId);

@@ -11,10 +11,10 @@
         </tr>
        <tr>
            <td>
-               [#PARAMS#]
+               <div class="dealProductDescription">[#PARAMS#]</div>
                <!--ET_BEGIN ASSET_PARAMS-->
                <hr />
-               <div>
+               <div class="dealProductDescription">
                    [#ASSET_PARAMS#]
                </div>
                <hr />
@@ -36,7 +36,7 @@
                <!--ET_END notes-->
            </td>
            <td class="taskSpecInfo">
-               [#productDescription#]
+               <div class="dealProductDescription">[#productDescription#]</div>
                <small>[#jobProductPackagings#]</small>
            </td>
        </tr>
