@@ -267,7 +267,7 @@ class cat_EanPrefixes extends core_Master
 
 
     /**
-     * Дали номерът вече е зает - в опаковка или в регистъра извън тях
+     * Дали номерът вече е зает - в опаковка, като код на артикул или в регистъра извън тях
      *
      * @param string $code
      *
@@ -276,6 +276,12 @@ class cat_EanPrefixes extends core_Master
     public static function isTaken($code)
     {
         if (cat_products_Packagings::fetchField(array("#eanCode = '[#1#]'", $code), 'id')) {
+
+            return true;
+        }
+
+        // Опаковката отказва номер, който е код на друг артикул
+        if (cat_Products::fetchField(array("#code = '[#1#]'", $code), 'id')) {
 
             return true;
         }

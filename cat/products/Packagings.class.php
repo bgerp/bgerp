@@ -208,6 +208,19 @@ class cat_products_Packagings extends core_Detail
 
 
     /**
+     * Дали автоматичният номер е зает и извън полето на опаковките
+     *
+     * @param string $code
+     *
+     * @return bool
+     */
+    public static function isEanTaken($code)
+    {
+        return cat_EanPrefixes::isTaken($code);
+    }
+
+
+    /**
      * Следващият свободен номер от нашите диапазони
      *
      * @return string|null
