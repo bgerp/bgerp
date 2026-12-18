@@ -425,9 +425,11 @@ class sales_Quotations extends deals_QuotationMaster
                     $row->bankAccountId = ht::createLink($ownAccount->iban, bank_OwnAccounts::getSingleUrlArray($rec->bankAccountId));
                 }
 
-                // Клиент извън ЕС: банката, адресът ѝ и BIC/SWIFT за международния превод
-                if (!empty($rec->contragentCountryId) && !drdata_Countries::isEu($rec->contragentCountryId)) {
-                    $row->bankAccountId .= self::getForeignBankInfo($ownAccount, $rec->tplLang ?? null);
+                // BIC/SWIFT и банката за клиент извън ЕС, а адресът ѝ - по настройките на сметката
+                $countryId = $rec->contragentCountryId ?? null;
+                $bankAddress = bank_OwnAccounts::getBankAddressForDoc($rec->bankAccountId, $mvc, $rec, $countryId, $rec->tplLang ?? null, $ownAccount);
+                if (isset($bankAddress) || (!empty($countryId) && !drdata_Countries::isEu($countryId))) {
+                    $row->bankAccountId .= self::getForeignBankInfo($ownAccount, $rec->tplLang ?? null, $bankAddress);
                 }
             }
 
@@ -465,19 +467,22 @@ class sales_Quotations extends deals_QuotationMaster
     /**
      * BIC/SWIFT до сметката, а на нов ред банката и адресът ѝ - на латиница при шаблон на чужд език
      *
-     * @param stdClass    $ownAccount Сметката от bank_OwnAccounts::getOwnAccountInfo()
-     * @param string|null $lang       Езикът на шаблона
+     * @param stdClass    $ownAccount  Сметката от bank_OwnAccounts::getOwnAccountInfo()
+     * @param string|null $lang        Езикът на шаблона
+     * @param string|null $bankAddress Адресът на банката, ако трябва да излиза
      *
      * @return string
      */
-    private static function getForeignBankInfo($ownAccount, $lang)
+    private static function getForeignBankInfo($ownAccount, $lang, $bankAddress = null)
     {
         $Varchar = core_Type::getByName('varchar');
         $bankParts = array();
-        foreach (array('bank', 'bankAddress') as $fld) {
-            $value = $ownAccount->{$fld} ?? '';
-            if ($value === '') continue;
-            $bankParts[] = $Varchar->toVerbal(($lang && $lang != 'bg') ? transliterate($value) : $value);
+        $bank = $ownAccount->bank ?? '';
+        if ($bank !== '') {
+            $bankParts[] = $Varchar->toVerbal(($lang && $lang != 'bg') ? transliterate($bank) : $bank);
+        }
+        if (!empty($bankAddress)) {
+            $bankParts[] = $bankAddress;
         }
 
         $res = '';

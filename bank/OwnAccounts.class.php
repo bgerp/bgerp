@@ -193,6 +193,8 @@ class bank_OwnAccounts extends core_Master
         $this->FLD('comment', 'richtext(bucket=Notes,rows=6)', 'caption=Бележки');
         $this->FLD('operators', 'userList(roles=bank|ceo,showClosedUsers=no)', 'caption=Контиране на документи->Потребители');
         $this->FLD('autoShare', 'enum(yes=Да,no=Не)', 'caption=Споделяне на сделките с другите отговорници->Избор,notNull,default=yes,maxRadio=2');
+        $this->FLD('bankAddressCountries', 'enum(none=Никъде,nonEu=Извън ЕС,foreign=Всички чужди държави,all=Всички)', 'caption=Показване на адреса на банката->При контрагенти,notNull,default=none,maxRadio=2');
+        $this->FLD('bankAddressDocs', 'set(sales_Quotations=Изходяща оферта,sales_Sales=Договор за продажба,sales_Proformas=Проформа,sales_Invoices=Фактура)', 'caption=Показване на адреса на банката->В документи');
         
         $this->setDbUnique('title');
     }
@@ -289,6 +291,9 @@ class bank_OwnAccounts extends core_Master
 
             $row->bank = bank_Accounts::getVerbal($ownAccounts, 'bank');
             $row->bankAddress = bank_Accounts::getVerbal($ownAccounts, 'bankAddress');
+            if (empty($rec->bankAddressDocs)) {
+                unset($row->bankAddressCountries);
+            }
             $row->bic = bank_Accounts::getVerbal($ownAccounts, 'bic');
             $row->conditionSaleBg = bank_Accounts::getVerbal($ownAccounts, 'conditionSaleBg');
             $row->conditionSaleEn = bank_Accounts::getVerbal($ownAccounts, 'conditionSaleEn');
@@ -380,6 +385,8 @@ class bank_OwnAccounts extends core_Master
         $form->FNC('bic', 'varchar(12)', 'caption=BIC,after=currencyId,input');
         $form->FNC('bank', 'varchar(64)', 'caption=Банка,after=bic,input');
         $form->FNC('bankAddress', 'varchar(255)', 'caption=Адрес,after=bank,input');
+        $form->setField('bankAddressCountries', 'mustOrder,after=bankAddress');
+        $form->setField('bankAddressDocs', 'mustOrder,after=bankAddressCountries');
         $form->FNC('conditionSaleBg', 'richtext(rows=2)', 'caption=Допълнителни условия към Продажба->BG,autohide,input,after=comment');
         $form->FNC('conditionSaleEn', 'richtext(rows=2)', 'caption=Допълнителни условия към Продажба->EN,autohide,input,after=conditionSaleBg');
         $form->FNC('fromOurCompany', 'int', 'input=hidden');
@@ -445,6 +452,66 @@ class bank_OwnAccounts extends core_Master
     }
     
     
+    /**
+     * Дали адресът на банката да излиза в документа според настройките на нашата сметка
+     *
+     * @param int      $id        - ид на нашата сметка
+     * @param core_Mvc $mvc       - мениджър на документа
+     * @param stdClass $rec       - запис на документа
+     * @param int|null $countryId - държава на контрагента
+     *
+     * @return bool
+     */
+    public static function showBankAddressIn($id, $mvc, $rec, $countryId)
+    {
+        if (empty($id)) return false;
+
+        $ownRec = static::fetch($id, 'bankAddressDocs,bankAddressCountries');
+        if (!is_object($ownRec) || !type_Set::isIn($mvc->className, $ownRec->bankAddressDocs ?? '')) return false;
+
+        $countries = $ownRec->bankAddressCountries ?? 'none';
+        if ($countries == 'none') return false;
+        if ($countries == 'all') return true;
+        if (empty($countryId)) return false;
+
+        if ($countries == 'foreign') {
+
+            // При холдинг се сравнява с държавата на фирмата издател
+            $ownCompanyField = $mvc->ownCompanyFieldName ?? null;
+            $ownCompanyId = $ownCompanyField ? ($rec->{$ownCompanyField} ?? null) : null;
+            $ourCountryId = crm_Companies::fetchOurCompany('*', $ownCompanyId)->country ?? null;
+
+            return $countryId != $ourCountryId;
+        }
+
+        return !drdata_Countries::isEu($countryId);
+    }
+
+
+    /**
+     * Адресът на банката за документа, ако според настройките на сметката трябва да излиза
+     *
+     * @param int           $id          - ид на нашата сметка
+     * @param core_Mvc      $mvc         - мениджър на документа
+     * @param stdClass      $rec         - запис на документа
+     * @param int|null      $countryId   - държава на контрагента
+     * @param string|null   $lang        - език на шаблона
+     * @param stdClass|null $accountInfo - вече извлечената сметка от getOwnAccountInfo()
+     *
+     * @return string|null
+     */
+    public static function getBankAddressForDoc($id, $mvc, $rec, $countryId, $lang = null, $accountInfo = null)
+    {
+        if (!static::showBankAddressIn($id, $mvc, $rec, $countryId)) return null;
+
+        $accountInfo = $accountInfo ?? static::getOwnAccountInfo($id);
+        $address = $accountInfo->bankAddress ?? '';
+        if ($address === '') return null;
+
+        return core_Type::getByName('varchar')->toVerbal(($lang && $lang != 'bg') ? transliterate($address) : $address);
+    }
+
+
     /**
      * Извличане на цялата информация за сметката която е активна
      *
