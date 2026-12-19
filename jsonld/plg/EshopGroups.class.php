@@ -210,7 +210,7 @@ class jsonld_plg_EshopGroups extends core_Plugin
         return array_merge(
             array(array(
                 'name' => cms_Content::getVerbal($groupRec->menuId, 'menu'),
-                'url' => cms_Content::getContentUrl($groupRec->menuId),
+                'url' => cms_Content::getPublicCanonicalUrl(cms_Content::getContentUrl($groupRec->menuId)),
             )),
             $groups
         );
@@ -313,7 +313,7 @@ class jsonld_plg_EshopGroups extends core_Plugin
 
         return array(
             'name' => $name,
-            'url' => toUrl(cls::get('eshop_Groups')->getUrlByMenuId($menuId), 'absolute'),
+            'url' => cms_Content::getCanonicalUrl(toUrl(cls::get('eshop_Groups')->getUrlByMenuId($menuId), 'absolute')),
         );
     }
 

@@ -889,6 +889,67 @@ class cms_Content extends core_Master
 
 
     /**
+     * Каноничният адрес на страница от домейна - началната при хост с един език е коренът на сайта
+     *
+     * @param array|string $url
+     * @param int|null     $domainId - по подразбиране текущият публичен домейн
+     *
+     * @return string|null
+     */
+    public static function getPublicCanonicalUrl($url, $domainId = null)
+    {
+        if (is_array($url)) {
+            // Отметката за служител не е част от адреса
+            unset($url['PU']);
+            $url = countR($url) ? toUrl($url, 'absolute') : null;
+        }
+
+        if (!is_string($url) || !strlen($url)) {
+
+            return null;
+        }
+
+        $homeKey = self::getHostHomeUrlKey($domainId ?? cms_Domains::getPublicDomain('id'));
+
+        return (isset($homeKey) && self::getUrlKey($url) === $homeKey) ? self::getRootUrl() : $url;
+    }
+
+
+    /**
+     * Ключът на адреса на първото меню, ако хостът на домейна е на един език - иначе коренът показва езика на посетителя
+     *
+     * @param int|null $domainId
+     *
+     * @return string|null
+     */
+    protected static function getHostHomeUrlKey($domainId)
+    {
+        static $cache = array();
+
+        $domainId = (int) $domainId;
+        if (!array_key_exists($domainId, $cache)) {
+            $cache[$domainId] = null;
+            $host = $domainId ? cms_Domains::fetchField($domainId, 'domain') : null;
+            if ($host) {
+                $langDomainIds = array();
+                $query = cms_Domains::getQuery();
+                $query->where(array("#domain = '[#1#]' AND #state = 'active'", $host));
+                $query->show('id,lang');
+                while ($dRec = $query->fetch()) {
+                    $langDomainIds[$dRec->lang] = $dRec->id;
+                }
+
+                if (countR($langDomainIds) == 1 && ($homeRec = self::getHomeMenuRec(reset($langDomainIds)))) {
+                    $cache[$domainId] = self::getHomeUrlKey($homeRec);
+                }
+            }
+        }
+
+        return $cache[$domainId];
+    }
+
+
+    /**
      * Връща футера на страницата
      */
     public static function getFooter()
@@ -1535,12 +1596,9 @@ class cms_Content extends core_Master
     public static function getSitemapXml($dRec)
     {
         $dQuery = cms_Domains::getQuery();
-        $dIds = $langDomainIds = array();
+        $dIds = array();
         while ($d = $dQuery->fetch(array("#domain = '[#1#]'", $dRec->domain ?? null))) {
             $dIds[] = $d->id;
-            if ($d->state == 'active') {
-                $langDomainIds[$d->lang] = $d->id;
-            }
         }
 
         $dIds = implode(',', $dIds);
@@ -1554,10 +1612,7 @@ class cms_Content extends core_Master
         }
         
         // При един език коренът показва първото меню и е неговият каноничен адрес
-        $homeKey = null;
-        if (countR($langDomainIds) == 1 && ($homeRec = self::getHomeMenuRec(reset($langDomainIds)))) {
-            $homeKey = self::getHomeUrlKey($homeRec);
-        }
+        $homeKey = self::getHostHomeUrlKey($dRec->id ?? null);
 
         $res = '<?xml version="1.0" encoding="UTF-8"?>';
         $res .= "\n<urlset xmlns=\"http://www.sitemaps.org/schemas/sitemap/0.9\">";
