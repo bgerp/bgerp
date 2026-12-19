@@ -49,6 +49,9 @@ class fileman_webdrv_Webpage extends fileman_webdrv_Generic
 
         // Вземаме съдържанието на таба за HTML
         $htmlPart = static::getHtmlTabTpl($htmlPartArr['url'], $htmlPartArr['path']);
+        
+        // HTML-ът вече е прочетен, копието не е нужно
+        fileman::deleteTempPath($htmlPartArr['path']);
 
         // Подготвяме стрелките
         $resArray = self::getArrows($fRec);

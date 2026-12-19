@@ -725,7 +725,9 @@ class fileman_Download extends core_Manager
             header($name . ': ' . $value);
         }
 
-        readfile(fileman::extract($fRec->fileHnd ?? null));
+        $path = fileman::extract($fRec->fileHnd ?? null);
+        readfile($path);
+        fileman::deleteTempPath($path);
 
         fileman::logRead('Сваляне', $fRec->id ?? null);
 

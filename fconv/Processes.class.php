@@ -163,6 +163,25 @@ class fconv_Processes extends core_Manager
     {
         $before = dt::subtractSecs(86400);
         
+        // Папката на процеса си отива със записа, а не след общия срок на временните файлове
+        $tempPath = realpath(fconv_Setup::get('TEMP_PATH'));
+        $query = $this->getQuery();
+        $query->where(array("#createdOn <= '[#1#]'", $before));
+        $query->show('script');
+        while ($tempPath && ($rec = $query->fetch())) {
+            $script = @unserialize($rec->script ?? '');
+            $tempDir = is_object($script) ? rtrim((string) ($script->tempDir ?? ''), '/\\') : '';
+            if ($tempDir === '') {
+                continue;
+            }
+            foreach (array($tempDir, $tempDir . '.magick') as $dir) {
+                $realDir = realpath($dir);
+                if ($realDir && strpos($realDir, $tempPath . DIRECTORY_SEPARATOR) === 0) {
+                    core_Os::deleteDir($realDir);
+                }
+            }
+        }
+        
         $delCnt = $this->delete(array("#createdOn <= '[#1#]'", $before));
         
         $this->logNotice('Изтрити записи - ' . $delCnt);

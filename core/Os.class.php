@@ -31,6 +31,35 @@ class core_Os
 
 
     /**
+     * Срок за работните копия на fileman и fconv: нужни са до края на заявката или процеса
+     */
+    const TEMP_WORK_MAX_AGE = 86400;
+
+
+    /**
+     * Свободно място, което големите записи оставят за базата и останалите процеси
+     */
+    const TEMP_FREE_RESERVE = 104857600;
+
+
+    /**
+     * Дали в папката има място за още $bytes, без да се изяде резервът
+     * Когато мястото не може да се разбере, записът не се спира
+     *
+     * @param string $path
+     * @param float  $bytes
+     *
+     * @return bool
+     */
+    public static function hasFreeSpace($path, $bytes = 0)
+    {
+        $free = @disk_free_space($path);
+
+        return $free === false || $free - $bytes >= self::TEMP_FREE_RESERVE;
+    }
+
+
+    /**
      * Връща TRUE ако операционната система е Windows
      */
     public static function isWindows()
@@ -335,10 +364,15 @@ class core_Os
     {
         // Конфигурацията на пакета core
         $conf = core_Packs::getConfig('core');
-        $maxAge = $conf->CORE_TEMP_PATH_MAX_AGE ?? 864000;
+        $maxAge = $conf->CORE_TEMP_PATH_MAX_AGE;
         
         // Резултат във вербален вид
         $resText = '';
+        $report = function ($delCnt, $path) use (&$resText) {
+            if ($delCnt > 0) {
+                $resText .= ($resText ? "\n" : '') . ($delCnt > 1 ? 'Бяха изтрити' : 'Беше изтрит') . " {$delCnt} " . ($delCnt > 1 ? 'файла' : 'файл') . ' от ' . htmlspecialchars($path, ENT_QUOTES, 'UTF-8');
+            }
+        };
 
         // SBF има собствени изключения, дори когато е вложен във временна папка.
         $sbfPath = defined('EF_SBF_PATH') ? self::getCleanupPath(EF_SBF_PATH) : false;
@@ -356,6 +390,17 @@ class core_Os
         }
         $tempExclude = $tempExcludes ? '#^(?:' . implode('|', $tempExcludes) . ')#' : null;
         
+        // Работните копия се чистят по-рано, но не и цялата временна папка, ако настройката съвпада с нея
+        $workAge = min($maxAge, self::TEMP_WORK_MAX_AGE);
+        foreach (array('FILEMAN_TEMP_PATH', 'FCONV_TEMP_PATH') as $name) {
+            $workPath = defined($name) ? self::getCleanupPath(constant($name)) : false;
+            if ($workPath === false || ($mainTempPath !== false &&
+                strpos($mainTempPath . DIRECTORY_SEPARATOR, $workPath . DIRECTORY_SEPARATOR) === 0)) {
+                continue;
+            }
+            $report(self::deleteOldFiles($workPath, $workAge, $tempExclude), $workPath);
+        }
+        
         // Пакетите може да използват временни папки извън общата EF_TEMP_PATH.
         $cleanedPaths = array();
         foreach (array('EF_TEMP_PATH', 'FILEMAN_TEMP_PATH', 'FCONV_TEMP_PATH') as $name) {
@@ -372,11 +417,8 @@ class core_Os
             if ($sbfPath !== false && strpos($tempPath, $sbfPath . DIRECTORY_SEPARATOR) === 0) {
                 $pathExclude = $setupMarkerPattern === null ? null : '#^' . $setupMarkerPattern . '#';
             }
-            $delCnt = self::deleteOldFiles($tempPath, $maxAge, $pathExclude);
+            $report(self::deleteOldFiles($tempPath, $maxAge, $pathExclude), $tempPath);
             $cleanedPaths[] = $tempPath;
-            if ($delCnt > 0) {
-                $resText .= ($resText ? "\n" : '') . ($delCnt > 1 ? 'Бяха изтрити' : 'Беше изтрит') . " {$delCnt} " . ($delCnt > 1 ? 'файла' : 'файл') . ' от ' . htmlspecialchars($tempPath, ENT_QUOTES, 'UTF-8');
-            }
         }
         
         // Изтриваме всички стари файлове в поддиректории на sbf които не започват със символа '_'
@@ -393,9 +435,7 @@ class core_Os
                 }
                 closedir($handle);
             }
-            if ($delCnt > 0) {
-                $resText .= ($resText ? "\n" : '') . ($delCnt > 1 ? 'Бяха изтрити' : 'Беше изтрит') . " {$delCnt} " . ($delCnt > 1 ? 'файла' : 'файл') . ' от ' . htmlspecialchars($sbfPath, ENT_QUOTES, 'UTF-8');
-            }
+            $report($delCnt, $sbfPath);
         }
         
         return $resText;

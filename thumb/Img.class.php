@@ -370,6 +370,7 @@ class thumb_Img
                         $fName = $this->thumbName ? $this->thumbName : 'webp.webp';
                         $webpFile = fileman::addStrToFile($asString, $fName);
                         $this->gdRes = @imagecreatefromwebp($webpFile);
+                        fileman::deleteTempPath($webpFile);
                     } else {
                         $this->gdRes = @imagecreatefromstring($asString);
                     }
@@ -413,6 +414,7 @@ class thumb_Img
                         $fName = $this->thumbName ? $this->thumbName : 'webp.webp';
                         $webpFile = fileman::addStrToFile($this->source, $fName);
                         $this->gdRes = @imagecreatefromwebp($webpFile);
+                        fileman::deleteTempPath($webpFile);
                     } else {
                         $this->gdRes = @imagecreatefromstring($this->source);
                     }
