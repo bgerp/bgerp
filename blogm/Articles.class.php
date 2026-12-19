@@ -742,7 +742,7 @@ class blogm_Articles extends core_Master
 
         // Каноничният адрес е нужен и на бутоните за споделяне в статията
         $url = toUrl(self::getUrl($data->rec, true), 'absolute');
-        cms_Content::addCanonicalUrl($url, $layout);
+        cms_Content::addCanonicalUrl($url, $layout, true);
 
         // Рендираме статията във вид за публично разглеждане
         $tpl = $this->renderArticle($data, $layout);

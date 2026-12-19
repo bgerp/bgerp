@@ -29,15 +29,12 @@ class sens2_MockupDrv extends sens2_ProtoDriver
     public $interfaces = 'sens2_ControllerIntf';
     
     
-    public function getInputPorts($config = null)
-    {
-        return array(
-            'Temp1' => (object) array('caption' => 'Температура|* 1', 'uom' => 'ºC'),
-            'Memory' => (object) array('caption' => 'Свободна памет', 'uom' => 'B')
-        );
-    }
-    
-    
+    public $inputs = array(
+        'Temp1' => array('caption' => 'Температура|* 1', 'uom' => 'ºC'),
+        'Memory' => array('caption' => 'Свободна памет', 'uom' => 'B')
+    );
+
+
     public function getOutputPorts()
     {
         return array('D1' => (object) array('caption' => 'Цифров изход|* 1', 'uom' => ''));
