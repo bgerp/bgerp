@@ -161,29 +161,28 @@ class fconv_Processes extends core_Manager
      */
     function cron_DeleteOldProcesses()
     {
-        $before = dt::subtractSecs(86400);
-        
-        // Папката на процеса си отива със записа, а не след общия срок на временните файлове
-        $tempPath = realpath(fconv_Setup::get('TEMP_PATH'));
+        $cutoff = time() - core_Os::TEMP_WORK_MAX_AGE;
+        $before = dt::timestamp2Mysql($cutoff);
+
+        // Only expire metadata here. The filesystem sweep rechecks every entry before removal.
+        $tempPath = fconv_Setup::get('TEMP_PATH');
         $query = $this->getQuery();
         $query->where(array("#createdOn <= '[#1#]'", $before));
-        $query->show('script');
-        while ($tempPath && ($rec = $query->fetch())) {
-            $script = @unserialize($rec->script ?? '');
-            $tempDir = is_object($script) ? rtrim((string) ($script->tempDir ?? ''), '/\\') : '';
-            if ($tempDir === '') {
+        $query->show('id,processId');
+        $expired = array();
+        while ($rec = $query->fetch()) {
+            if (preg_match('/^[a-zA-Z0-9]+$/D', $rec->processId) &&
+                core_Os::conversionIsActive($tempPath . '/' . $rec->processId, $cutoff)) {
                 continue;
             }
-            foreach (array($tempDir, $tempDir . '.magick') as $dir) {
-                $realDir = realpath($dir);
-                if ($realDir && strpos($realDir, $tempPath . DIRECTORY_SEPARATOR) === 0) {
-                    core_Os::deleteDir($realDir);
-                }
-            }
+            $expired[] = (int) $rec->id;
         }
-        
-        $delCnt = $this->delete(array("#createdOn <= '[#1#]'", $before));
-        
+
+        $delCnt = 0;
+        foreach (array_chunk($expired, 500) as $ids) {
+            $delCnt += $this->delete('#id IN (' . implode(',', $ids) . ')');
+        }
+
         $this->logNotice('Изтрити записи - ' . $delCnt);
     }
 }

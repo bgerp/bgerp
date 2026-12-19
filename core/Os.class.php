@@ -133,15 +133,10 @@ class core_Os
     public static function deleteDir($dir)
     {
         expect($dir && (strlen($dir) > 1));
-        foreach (glob(rtrim($dir, '/') . '/*') as $file) {
-            if (is_dir($file)) {
-                self::deleteDir($file);
-            } else {
-                @unlink($file);
-            }
+        if (!is_dir($dir) && !is_link($dir)) {
+            return false;
         }
-        
-        return @rmdir($dir);
+        return self::deleteDirectory($dir);
     }
     
     
@@ -184,6 +179,8 @@ class core_Os
 
         $delCnt = 0;
         $before = time() - $maxAge;
+        $conversionRoot = defined('FCONV_TEMP_PATH') ? realpath(FCONV_TEMP_PATH)
+            : (defined('EF_TEMP_PATH') ? realpath(EF_TEMP_PATH . '/fconv') : false);
         try {
             while (false !== ($entry = readdir($handle))) {
                 // Правилата на уеб сървъра не са временни файлове.
@@ -201,6 +198,10 @@ class core_Os
                 // lstat() използва времената на самата връзка, включително при липсваща цел.
                 $type = $stat['mode'] & 0170000;
                 if ($type === 0040000) {
+                    // Keep all inputs of an active conversion, including its scratch directory.
+                    if ($dir === $conversionRoot && self::conversionIsActive(preg_replace('/\.magick$/', '', $path), $before)) {
+                        continue;
+                    }
                     $delCnt += self::deleteOldFiles($path, $maxAge, $negativePattern, $positivePattern, $allowedRoot);
 
                     // Обхождането променя atime, а изтриването на децата - mtime.
@@ -238,6 +239,44 @@ class core_Os
         }
         
         return $delCnt;
+    }
+
+
+    public static function conversionIsActive($path, $before)
+    {
+        foreach (array($path, $path . '.magick') as $dir) {
+            clearstatcache(true, $dir);
+            if (self::isFilesystemLink($dir) || (file_exists($dir) && self::hasRecentEntry($dir, $before))) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+
+    // Fail closed on unreadable entries. Directory access times change during the scan itself.
+    private static function hasRecentEntry($path, $before)
+    {
+        clearstatcache(true, $path);
+        $stat = @lstat($path);
+        if (!$stat || $stat['mtime'] >= $before) {
+            return true;
+        }
+        if (($stat['mode'] & 0170000) !== 0040000) {
+            return $stat['atime'] >= $before;
+        }
+        $entries = @scandir($path);
+        if ($entries === false) {
+            return true;
+        }
+        foreach ($entries as $entry) {
+            if ($entry !== '.' && $entry !== '..' && self::hasRecentEntry($path . DIRECTORY_SEPARATOR . $entry, $before)) {
+                return true;
+            }
+        }
+
+        return false;
     }
 
 
@@ -324,7 +363,7 @@ class core_Os
         }
 
         for ($part = rtrim($dir, DIRECTORY_SEPARATOR === '\\' ? '/\\' : '/'); ; $part = $parent) {
-            if (is_link($part)) {
+            if (self::isFilesystemLink($part)) {
                 return false;
             }
             $parent = dirname($part);
@@ -966,11 +1005,31 @@ class core_Os
     }
 
 
+    // PHP on Windows may report a directory junction as mode 0 instead of a symlink.
+    private static function isFilesystemLink($path)
+    {
+        return is_link($path) || (DIRECTORY_SEPARATOR === '\\' && (@lstat($path)['mode'] ?? null) === 0);
+    }
+
+
     /**
      * Изтриване на директория
      */
     public static function deleteDirectory($dir, $onlyEmpty = false)
     {
+        $dir = rtrim($dir, DIRECTORY_SEPARATOR === '\\' ? '/\\' : '/');
+        clearstatcache(true, $dir);
+        if ($dir === '' || dirname($dir) === $dir || in_array(basename($dir), array('.', '..'), true)) {
+            return false;
+        }
+        for ($parent = dirname($dir); $parent !== dirname($parent); $parent = dirname($parent)) {
+            if (self::isFilesystemLink($parent)) {
+                return false;
+            }
+        }
+        if (self::isFilesystemLink($dir)) {
+            return !$onlyEmpty && ((DIRECTORY_SEPARATOR === '\\' && @rmdir($dir)) || @unlink($dir));
+        }
         if (!file_exists($dir)) {
             
             return true;
@@ -978,10 +1037,14 @@ class core_Os
         
         if (!is_dir($dir)) {
             
-            return unlink($dir);
+            return @unlink($dir);
         }
         
-        foreach (scandir($dir) as $item) {
+        $items = @scandir($dir);
+        if ($items === false) {
+            return false;
+        }
+        foreach ($items as $item) {
             if ($item == '.' || $item == '..') {
                 continue;
             }
@@ -993,7 +1056,7 @@ class core_Os
         }
 
         if(!$onlyEmpty) {
-            $res = rmdir($dir);
+            $res = @rmdir($dir);
         } else {
             $res = true;
         }
