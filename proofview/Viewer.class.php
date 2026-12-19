@@ -17,6 +17,17 @@ class proofview_Viewer extends core_Manager
         exit;
     }
 
+    /** Докато пирамидата се подготвя отново, разглеждачът повтаря същите плочки след Retry-After. */
+    private static function preparing()
+    {
+        http_response_code(503);
+        header('Retry-After: 30');
+        header('Content-Type: text/plain; charset=utf-8');
+        header('Cache-Control: private, no-store');
+        echo tr('Изгледът се подготвя отново.||The view is being prepared again.');
+        exit;
+    }
+
     public function act_Open()
     {
         self::openLink(Request::get('key', 'varchar'));
@@ -332,19 +343,22 @@ class proofview_Viewer extends core_Manager
         $pageId = Request::get('p', 'int');
         $viewId = Request::get('v', 'int');
         $manifest = $job->status === 'ready' ? self::manifest($job) : null;
+        if (!$manifest && $job->status === 'queued') {
+            self::preparing();
+        }
         $page = $manifest['pages'][$pageId] ?? null;
         $views = $page ? array_column($page['views'], null, 'id') : array();
         if ($viewId === null || !isset($views[$viewId]) || (isset($scope['share']) && !$views[$viewId]['public'])) {
             self::unavailable();
         }
 
-        return (object) array('manifest' => $manifest, 'page' => $page, 'view' => $views[$viewId],
+        return (object) array('job' => $job, 'manifest' => $manifest, 'page' => $page, 'view' => $views[$viewId],
             'directory' => proofview_Jobs::directory($job) . '/' . (int) $pageId . '/' . (int) $viewId,
             'root' => proofview_Jobs::directory($job), 'expiresOn' => $expiresOn,
             'format' => ($manifest['tileFormat'] ?? 'png') === 'webp' ? 'webp' : 'png');
     }
 
-    /** Path of one tile, or null when it is outside the page. */
+    /** Път до плочка; null, ако е извън страницата, false, ако липсва от публикуваната пирамида. */
     private static function tilePath($tiles, $z, $x, $y)
     {
         $page = $tiles->page;
@@ -360,12 +374,22 @@ class proofview_Viewer extends core_Manager
         if (empty($tiles->manifest['sparse']) || $x >= $columns || $y >= ceil($page['height'] / $span)) {
             return null;
         }
+        // Текущите пирамиди описват всяка прозрачна плочка, затова неописаната трябва да съществува.
         if (isset($tiles->view['empty']) && !in_array($y * $columns + $x, $tiles->view['empty'][$z] ?? array(), true)) {
-            return null;
+            return false;
         }
         $path = $tiles->root . '/empty.' . $tiles->format;
 
-        return is_file($path) ? $path : null;
+        return is_file($path) ? $path : false;
+    }
+
+    /** Отговаря с 503, докато повредена пирамида се подготвя отново, иначе с 404. */
+    private static function lostTile($tiles)
+    {
+        if (proofview_Jobs::invalidate($tiles->job)) {
+            self::preparing();
+        }
+        self::unavailable();
     }
 
     /** Sends the cache headers and answers 304 when the browser already has this version. */
@@ -389,6 +413,9 @@ class proofview_Viewer extends core_Manager
     {
         $tiles = self::tileView();
         $path = self::tilePath($tiles, Request::get('z', 'int'), Request::get('x', 'int'), Request::get('y', 'int'));
+        if ($path === false) {
+            self::lostTile($tiles);
+        }
         if (!$path) {
             self::unavailable();
         }
@@ -417,6 +444,9 @@ class proofview_Viewer extends core_Manager
         foreach (explode(',', $list) as $pair) {
             list($x, $y) = explode('.', $pair);
             $path = self::tilePath($tiles, $z, (int) $x, (int) $y);
+            if ($path === false) {
+                self::lostTile($tiles);
+            }
             $paths[] = $path;
             // Tiles are written once per cache directory, so size and time identify the content.
             $stamp .= '|' . ($path ? $path . ':' . filesize($path) . ':' . filemtime($path) : '-');

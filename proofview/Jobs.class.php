@@ -219,7 +219,49 @@ class proofview_Jobs extends core_Manager
 
     public static function directory($job)
     {
-        return rtrim(EF_TEMP_PATH, '/\\') . '/proofview/' . (int) $job->id;
+        return self::cacheRoot() . '/' . (int) $job->id;
+    }
+
+    /** Пирамидите се трият само от cron_Clean, затова са извън EF_TEMP_PATH. */
+    public static function cacheRoot()
+    {
+        static $root;
+        if ($root === null) {
+            $path = trim((string) proofview_Setup::get('CACHE_PATH'));
+            $root = rtrim($path !== '' ? $path : EF_UPLOADS_PATH . '/proofview', '/\\');
+        }
+
+        return $root;
+    }
+
+    /** Подготвя отново готов изглед, от чиято публикувана пирамида липсват файлове. */
+    public static function invalidate($job)
+    {
+        $lock = 'proofview-build-' . (int) $job->id;
+        if (!core_Locks::obtain($lock, 60, 0, 0, false)) {
+            return self::fetchField((int) $job->id, 'status', false) === 'queued';
+        }
+        try {
+            $current = self::fetch((int) $job->id, '*', false);
+            if (!$current || $current->status !== 'ready') {
+                return $current && $current->status === 'queued';
+            }
+            $manifest = self::directory($current) . '/manifest.json';
+            // Грешка в рендера не бива да подготвя същия изглед при всяка заявка.
+            $built = @filemtime($manifest);
+            if ($built !== false && $built > time() - 3600) {
+                return false;
+            }
+            $current->status = 'queued';
+            self::save($current, 'status');
+            // build() подменя пирамида без manifest.json.
+            @unlink($manifest);
+            self::logWarning('Липсващи файлове в готов изглед - нова подготовка', $current->id);
+
+            return true;
+        } finally {
+            core_Locks::release($lock);
+        }
     }
 
     public static function build($id)
@@ -378,6 +420,9 @@ class proofview_Jobs extends core_Manager
             return null;
         }
         if (!$src || !is_readable($src)) {
+            if ($source === 'converted') {
+                self::invalidate($job);
+            }
             throw new RuntimeException('Source file is unavailable.');
         }
         // Bound simultaneous interactive workers independently of the background queue.
@@ -609,11 +654,13 @@ class proofview_Jobs extends core_Manager
     public function cron_Clean()
     {
         proofview_Links::delete(array("#expiresOn <= '[#1#]'", dt::now()));
+        $start = time();
         $q = self::getQuery();
         $q->where(array("#status != 'cold' AND #lastUse < '[#1#]'", dt::addSecs(-30 * 86400)));
         $q->orderBy('lastUse', 'ASC');
-        $q->limit(100);
-        while ($job = $q->fetch()) {
+        $q->limit(1000);
+        // Дневното изпълнение трябва да смогва и при много файлове на ден.
+        while (time() - $start < 80 && $job = $q->fetch()) {
             $lock = 'proofview-build-' . $job->id;
             if (!core_Locks::obtain($lock, 120, 0, 0, false)) {
                 continue;
@@ -645,6 +692,12 @@ class proofview_Jobs extends core_Manager
                 }
             } finally {
                 core_Locks::release($lock);
+            }
+        }
+        // PHP процес, спрян по време на рендера, оставя работната си папка.
+        foreach (glob(self::cacheRoot() . '/*-*', GLOB_ONLYDIR | GLOB_NOSORT) ?: array() as $dir) {
+            if (preg_match('/^[0-9]+-(?:preview-|detail-)?[a-f0-9]{16}$/D', basename($dir)) && @filemtime($dir) < time() - 86400) {
+                core_Os::deleteDir($dir);
             }
         }
     }

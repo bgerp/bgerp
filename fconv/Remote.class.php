@@ -95,7 +95,7 @@ class fconv_Remote extends core_Manager
                 $scriptInst->fileName[$key] = basename($file);
                 $file = fileman_Download::getDownloadUrl($file, '1', 'path');
             } else {
-                $scriptInst->fileName[$key] = fileman_Files::fetchByFh($file, 'name');
+                $scriptInst->fileName[$key] ??= fileman_Files::fetchByFh($file, 'name');
                 $file = toUrl(array('F', 'D', $file), 'absolute');
             }
         }

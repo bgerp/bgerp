@@ -32,6 +32,12 @@ class fconv_Script
      * @param array files - Масив за входните файлове
      */
     public $files = array();
+
+
+    /**
+     * Работно име за конвертори, които избират формата по разширението
+     */
+    public $fileName = array();
     
     
     /**
@@ -666,7 +672,7 @@ class fconv_Script
                     $filePath = $file;
                 } else {
                     $Files = cls::get('fileman_Files');
-                    $fileName = $Files->fetchByFh($file, 'name');
+                    $fileName = $this->fileName[$placeHolder] ?? $Files->fetchByFh($file, 'name');
                     $filePath = $Files->fetchByFh($file, 'path');
                 }
                 

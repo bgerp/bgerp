@@ -178,4 +178,34 @@ $model = proofview_Links::issueProduct($product, 60, null, $fh);
 $context = core_Manager::$saved->viewData ?? core_Manager::$saved;
 check(isset($model['url']) && $fh === 'test9' && $context->productId === 12 &&
     $context->fileId === 9 && $context->modelDataId === 19, 'Model snapshot changed');
+
+// Липсваща плочка от публикувана пирамида се различава от плочка извън страницата.
+$cache = sys_get_temp_dir() . '/proofview-test-' . bin2hex(random_bytes(4));
+mkdir($cache . '/0/0/10', 0700, true);
+touch($cache . '/0/0/10/0_0.webp');
+touch($cache . '/empty.webp');
+$tiles = (object) array('manifest' => array('tileSize' => 256, 'sparse' => true), 'page' => array('maxLevel' => 10, 'width' => 600, 'height' => 300),
+    'view' => json_decode('{"id":0,"empty":{"10":[1]}}', true), 'directory' => $cache . '/0/0', 'root' => $cache, 'format' => 'webp');
+$tilePath = new ReflectionMethod('proofview_Viewer', 'tilePath');
+if (PHP_VERSION_ID < 80100) $tilePath->setAccessible(true);
+try {
+    check($tilePath->invoke(null, $tiles, 10, 0, 0) === $cache . '/0/0/10/0_0.webp', 'Stored tile not served');
+    check($tilePath->invoke(null, $tiles, 10, 3, 0) === null && $tilePath->invoke(null, $tiles, 11, 0, 0) === null, 'Tile outside the page');
+    check($tilePath->invoke(null, $tiles, 10, 1, 0) === $cache . '/empty.webp', 'Transparent tile not shared');
+    check($tilePath->invoke(null, $tiles, 10, 2, 1) === false, 'Lost tile not detected');
+    unset($tiles->view['empty']);
+    check($tilePath->invoke(null, $tiles, 10, 2, 1) === $cache . '/empty.webp', 'Older sparse pyramid changed');
+    unlink($cache . '/empty.webp');
+    check($tilePath->invoke(null, $tiles, 10, 1, 0) === false, 'Lost transparent tile not detected');
+    $tiles->manifest['sparse'] = false;
+    check($tilePath->invoke(null, $tiles, 10, 2, 1) === null, 'Complete pyramid changed');
+} finally {
+    foreach (array('/0/0/10/0_0.webp', '/empty.webp') as $name) {
+        if (is_file($cache . $name)) unlink($cache . $name);
+    }
+    rmdir($cache . '/0/0/10');
+    rmdir($cache . '/0/0');
+    rmdir($cache . '/0');
+    rmdir($cache);
+}
 echo ($legacy ? 'Legacy' : 'Registry') . " publication checks passed.\n";
