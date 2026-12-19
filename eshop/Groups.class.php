@@ -531,7 +531,7 @@ class eshop_Groups extends core_Master
         // Добавя канонично URL
         if($data->groupId > 0){
             $url = toUrl(self::getUrl($data->rec, true), 'absolute');
-            $layout->append("\n<link rel=\"canonical\" href=\"{$url}\"/>", 'HEAD');
+            cms_Content::addCanonicalUrl($url, $layout, true);
         }
         
         // Страницата да се кешира в браузъра

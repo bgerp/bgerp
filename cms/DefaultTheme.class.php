@@ -255,14 +255,14 @@ class cms_DefaultTheme extends cms_ProtoTheme
                 }
                 
                 if (countR($imgs) > 1) {
-                    $conf = core_Packs::getConfig('core');
+                    $siteName = cms_Domains::getSiteIdentity()->name;
                     
                     $banner = '';
                     
                     if (!empty($this->innerForm->interframeImage)) {
                         $img = new thumb_Img(array($this->innerForm->interframeImage, 1600, 460, 'fileman', 'isAbsolute' => true, 'mode' => 'large-no-change'));
                         $imageURL = $img->getUrl('forced');
-                        $hImage = ht::createElement('img', array('src' => $imageURL, 'width' => 1600, 'height' => 460, 'alt' => $conf->EF_APP_TITLE, 'class' => 'headerImg', 'style' => 'position:absolute'));
+                        $hImage = ht::createElement('img', array('src' => $imageURL, 'width' => 1600, 'height' => 460, 'alt' => '', 'class' => 'headerImg', 'style' => 'position:absolute'));
                         $banner .= $hImage;
                     }
                     
@@ -271,7 +271,7 @@ class cms_DefaultTheme extends cms_ProtoTheme
                     foreach ($imgs as $iHash) {
                         $img = new thumb_Img(array($iHash, 1600, 460, 'fileman', 'isAbsolute' => true, 'mode' => 'large-no-change'));
                         $imageURL = $img->getUrl('forced');
-                        $hImage = ht::createElement('img', array('src' => $imageURL, 'width' => 1600, 'height' => 460, 'alt' => $conf->EF_APP_TITLE, 'class' => 'headerImg', 'style' => $style));
+                        $hImage = ht::createElement('img', array('src' => $imageURL, 'width' => 1600, 'height' => 460, 'alt' => $siteName, 'class' => 'headerImg', 'style' => $style));
                         $banner .= "\n{$hImage}";
                         $style = 'display:none;';
                     }
@@ -318,8 +318,7 @@ class cms_DefaultTheme extends cms_ProtoTheme
             $imageURL = sbf($this->getDefaultHeaderImagePath(), '');
         }
         
-        $conf = core_Packs::getConfig('core');
-        $hImage = ht::createElement('img', array('src' => $imageURL, 'alt' => $conf->EF_APP_TITLE, 'class' => 'headerImg'));
+        $hImage = ht::createElement('img', array('src' => $imageURL, 'alt' => cms_Domains::getSiteIdentity()->name, 'class' => 'headerImg'));
         
         return $hImage;
     }

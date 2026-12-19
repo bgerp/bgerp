@@ -208,7 +208,7 @@ class cms_themes_cards_Theme extends cms_FancyTheme
 
         return ht::createElement('img', array(
             'src' => sbf($this->defaultBanner, ''),
-            'alt' => 'bgERP',
+            'alt' => cms_Domains::getSiteIdentity()->name,
             'class' => 'headerImg commerce-default-banner',
         ));
     }

@@ -309,7 +309,7 @@ class cms_Content extends core_Master
     public static function setLang($lang, $force = null)
     {
         if (!isset($force)) {
-            $force = (boolean) !haveRole('user');
+            $force = (bool) !haveRole('user');
         }
         
         core_Lg::set($lang, $force);
@@ -598,12 +598,7 @@ class cms_Content extends core_Master
         }
         
         if (!($cUrl['Ctr'] ?? null)) {
-            $query = self::getQuery();
-            $domainId = cms_Domains::getPublicDomain('id');
-            $query->where("#state = 'active' AND #domainId = {$domainId}");
-            $query->orderBy('#order');
-            
-            $rec = $query->fetch();
+            $rec = self::getHomeMenuRec();
             if ($rec) {
                 $cUrl = self::getContentUrl($rec);
                 
@@ -754,6 +749,146 @@ class cms_Content extends core_Master
     
     
     /**
+     * Първото активно меню на домейна - съдържанието на началната страница
+     *
+     * @param int|null $domainId - по подразбиране текущият публичен домейн
+     *
+     * @return stdClass|false
+     */
+    public static function getHomeMenuRec($domainId = null)
+    {
+        $domainId = $domainId ?? cms_Domains::getPublicDomain('id');
+        if (!$domainId) {
+
+            return false;
+        }
+
+        $query = self::getQuery();
+        $query->where(array("#state = 'active' AND #domainId = '[#1#]'", $domainId));
+        $query->orderBy('#order');
+        $query->limit(1);
+
+        return $query->fetch();
+    }
+
+
+    /**
+     * Дали посетителят е на началната страница - коренът на сайта или входът на първото меню
+     *
+     * @return bool
+     */
+    public static function isHomePage()
+    {
+        if (Mode::is('cmsHomePage')) {
+
+            return true;
+        }
+
+        $menuId = Mode::get('cMenuId');
+        $rec = $menuId ? self::getHomeMenuRec() : false;
+        if (!$rec || $rec->id != $menuId) {
+
+            return false;
+        }
+
+        $homeKey = self::getHomeUrlKey($rec);
+
+        return isset($homeKey) && $homeKey === self::getUrlKey($_SERVER['REQUEST_URI'] ?? '');
+    }
+
+
+    /**
+     * Ключ за сравнение на адреса на първото меню с други адреси
+     *
+     * @param stdClass $rec - първото меню на домейна
+     *
+     * @return string|null
+     */
+    protected static function getHomeUrlKey($rec)
+    {
+        $homeUrl = self::getContentUrl($rec);
+        if (!is_array($homeUrl) || !countR($homeUrl)) {
+
+            return null;
+        }
+
+        return self::getUrlKey(toUrl($homeUrl, 'relative'));
+    }
+
+
+    /**
+     * Ключ за сравнение на адреси - пътят и параметрите, без значение от хоста и главните букви
+     *
+     * @param string $url
+     *
+     * @return string|null
+     */
+    protected static function getUrlKey($url)
+    {
+        $parts = parse_url((string) $url);
+        if (!is_array($parts)) {
+
+            return null;
+        }
+
+        $params = self::getPageParams($parts['query'] ?? '');
+        ksort($params);
+
+        return strtolower(rtrim($parts['path'] ?? '', '/')) . '?' . http_build_query($params);
+    }
+
+
+    /**
+     * Параметрите на адреса без тези от рекламите и отметката за служител - те не правят страницата друга
+     *
+     * @param string $query
+     *
+     * @return array
+     */
+    protected static function getPageParams($query)
+    {
+        parse_str((string) $query, $params);
+        foreach (array_keys($params) as $name) {
+            if (preg_match('/^(utm_|gclid$|fbclid$|msclkid$|_gl$|PU$)/i', $name)) {
+                unset($params[$name]);
+            }
+        }
+
+        return $params;
+    }
+
+
+    /**
+     * Адресът на корена на сайта
+     *
+     * @return string
+     */
+    public static function getRootUrl()
+    {
+        return rtrim(core_App::getBoot(true, false, true), '/') . '/';
+    }
+
+
+    /**
+     * Каноничният адрес на показаното съдържание - за началната страница е коренът на сайта
+     *
+     * @param string $url - абсолютният адрес на съдържанието
+     *
+     * @return string
+     */
+    public static function getCanonicalUrl($url)
+    {
+        // При няколко езика коренът показва езика на посетителя, затова езиковите начални страници остават свои
+        if (Mode::is('cmsHomePage') || (countR(cms_Domains::getCmsLangs()) == 1 && self::isHomePage())) {
+
+            return self::getRootUrl();
+        }
+
+        return $url;
+    }
+
+
+    /**
      * Връща футера на страницата
      */
     public static function getFooter()
@@ -777,11 +912,9 @@ class cms_Content extends core_Master
         $menuId = Request::get('id', 'int');
         
         if (!$menuId) {
-            $query = self::getQuery();
-            $domainId = cms_Domains::getPublicDomain('id');
-            $query->where("#state = 'active' AND #domainId = {$domainId}");
-            $query->orderBy('#order');
-            $rec = $query->fetch();
+            // Коренът на сайта показва първото меню
+            Mode::set('cmsHomePage', true);
+            $rec = self::getHomeMenuRec();
         } else {
             $rec = $this->fetch($menuId);
         }
@@ -901,14 +1034,49 @@ class cms_Content extends core_Master
     
     /**
      * Добавя към шаблона каноничното URL
+     *
+     * @param string  $url    - абсолютният адрес на съдържанието
+     * @param core_ET $tpl
+     * @param bool    $always - и когато страницата е отворена точно на този адрес
      */
-    public static function addCanonicalUrl($url, $tpl)
+    public static function addCanonicalUrl($url, $tpl, $always = false)
     {
+        $url = self::getCanonicalUrl($url);
+
+        // Open Graph посочва същия адрес
+        Mode::set('cmsCanonicalUrl', $url);
+
         $selfUrl = 'http' . (isset($_SERVER['HTTPS']) ? 's' : '') . '://' . rtrim($_SERVER['HTTP_HOST'] ?? '', '/') . '/' . ltrim($_SERVER['REQUEST_URI'] ?? '', '/');
-        
-        if ($url != $selfUrl) {
+
+        if ($always || $url != $selfUrl) {
             $tpl->append("\n<link rel=\"canonical\" href=\"{$url}\">", 'HEAD');
         }
+    }
+
+
+    /**
+     * Адресът на показаната страница - каноничният, ако е зададен, иначе поисканият
+     *
+     * @return string
+     */
+    public static function getPageUrl()
+    {
+        if ($url = Mode::get('cmsCanonicalUrl')) {
+
+            return $url;
+        }
+
+        list($url, $query) = explode('?', core_App::getSelfURL(), 2) + array('', '');
+        if (strlen($query)) {
+            $query = http_build_query(self::getPageParams($query));
+
+            // Параметрите са след "/?" - без тях наклонената черта е излишна, освен в корена
+            if (!strlen($query) && (parse_url($url, PHP_URL_PATH) ?: '/') != '/') {
+                $url = rtrim($url, '/');
+            }
+        }
+
+        return $url . (strlen($query) ? '?' . $query : '');
     }
     
     
@@ -1367,11 +1535,14 @@ class cms_Content extends core_Master
     public static function getSitemapXml($dRec)
     {
         $dQuery = cms_Domains::getQuery();
-        $dIds = array();
+        $dIds = $langDomainIds = array();
         while ($d = $dQuery->fetch(array("#domain = '[#1#]'", $dRec->domain ?? null))) {
             $dIds[] = $d->id;
+            if ($d->state == 'active') {
+                $langDomainIds[$d->lang] = $d->id;
+            }
         }
-        
+
         $dIds = implode(',', $dIds);
         
         $query = self::getQuery();
@@ -1382,9 +1553,15 @@ class cms_Content extends core_Master
             Mode::push('BGERP_CURRENT_DOMAIN', $domainHost);
         }
         
+        // При един език коренът показва първото меню и е неговият каноничен адрес
+        $homeKey = null;
+        if (countR($langDomainIds) == 1 && ($homeRec = self::getHomeMenuRec(reset($langDomainIds)))) {
+            $homeKey = self::getHomeUrlKey($homeRec);
+        }
+
         $res = '<?xml version="1.0" encoding="UTF-8"?>';
         $res .= "\n<urlset xmlns=\"http://www.sitemaps.org/schemas/sitemap/0.9\">";
-        
+
         while ($rec = $query->fetch()) {
             $class = cls::getClassName($rec->source);
             if (!$class) {
@@ -1403,8 +1580,12 @@ class cms_Content extends core_Master
             if (is_array($entries) && countR($entries)) {
                 foreach ($entries as $eRec) {
                     $res .= "\n<url>";
-                    
-                    $res .= "\n<loc>" . str_replace('&', '&amp;', toUrl($eRec->loc, 'absolute')) . '</loc>';
+
+                    $loc = toUrl($eRec->loc, 'absolute');
+                    if (isset($homeKey) && self::getUrlKey($loc) === $homeKey) {
+                        $loc = self::getRootUrl();
+                    }
+                    $res .= "\n<loc>" . str_replace('&', '&amp;', $loc) . '</loc>';
                     $res .= "\n<lastmod>" . $eRec->lastmod . '</lastmod>';
 
                     if (!empty($eRec->changefreq)) {
@@ -1609,7 +1790,7 @@ class cms_Content extends core_Master
     {
         $company = crm_Companies::fetchOwnCompany();
         $companyName = self::getCleanText($company->company ?? null);
-        $title = self::getCleanText($dRec->seoTitle ?? null) ?? $companyName ?? ($dRec->domain ?? '');
+        $title = cms_Domains::getSiteIdentity($dRec)->name;
 
         $lines = array("# {$title}");
 

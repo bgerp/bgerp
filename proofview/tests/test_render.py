@@ -189,6 +189,28 @@ class RenderTest(unittest.TestCase):
         self.assertEqual(self.pixel(0, (735, 20))[3], 0)
         self.assertEqual(self.pixel(2, (735, 20)), (255, 0, 0, 255))
 
+    def test_pdf_group_left_out_of_order_is_not_presented(self):
+        import pikepdf
+        import pymupdf
+        path = self.root / 'unlisted.pdf'
+        with pymupdf.open() as pdf:
+            paper = pdf.add_ocg('Paper', on=True)
+            ink = pdf.add_ocg('Print', on=True)
+            page = pdf.new_page(width=150, height=20)
+            page.draw_rect(page.rect, color=None, fill=(1, 1, 0), oc=paper)
+            page.draw_rect((0, 0, 120, 20), color=None, fill=(0, 1, 0), oc=ink)
+            pdf.save(path)
+        with pikepdf.open(path, allow_overwriting_input=True) as meta:
+            props = meta.Root.OCProperties
+            props.D.Order = pikepdf.Array([group for group in props.OCGs if str(group.Name) == 'Print'])
+            meta.save(path)
+        render.render_pdf(path, self.out)
+        self.assertEqual([v['name'] for v in self.out.pages[0]['views']], ['', 'Print'])
+        # The paper still shows in the composite view.
+        self.assertEqual(self.pixel(0, (735, 20)), (255, 255, 0, 255))
+        with self.assertRaisesRegex(ValueError, 'Unknown layer'):
+            render.render_pdf_detail(path, dict(page=0, layer='Paper', occurrence=0, shared=False, size=[150, 20], box=[0, 0, 10, 10]), self.root)
+
     def test_jpeg_gain_map_and_independent_mpo_frame(self):
         photo = Image.new('RGB', (32, 24), 'white')
         profile = ImageCms.ImageCmsProfile(ImageCms.createProfile('sRGB')).tobytes()

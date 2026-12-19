@@ -9,7 +9,7 @@ class proofview_Jobs extends core_Manager
     public $listFields = 'id,fileId,status,error,lastUse';
     const REVISION = 3;
     const CAD_REVISION = 5;
-    const VECTOR_REVISION = 7;
+    const VECTOR_REVISION = 8;
     const CONVERTED_FORMATS = array('ai', 'eps', 'ps', 'svg', 'svgz', 'emf', 'wmf', 'emz', 'wmz', 'xps', 'oxps');
     const PRESENTATIONS = array('ppt', 'pptx');
     const TIMEOUT = 240;

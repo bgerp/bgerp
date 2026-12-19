@@ -162,7 +162,7 @@ class jsonld_plg_CmsArticles extends core_Plugin
             return null;
         }
 
-        return toUrl($url, 'absolute');
+        return cms_Content::getCanonicalUrl(toUrl($url, 'absolute'));
     }
 
 
