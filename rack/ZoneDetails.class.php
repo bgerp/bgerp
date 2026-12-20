@@ -186,9 +186,11 @@ class rack_ZoneDetails extends core_Detail
      */
     protected static function on_AfterPrepareDetail($mvc, $res, &$data)
     {
-        if(!countR($data->rows)) return;
+        if (!countR($data->rows ?? null)) return;
+        $masterData = $data->masterData ?? null;
+        $zoneRec = $masterData->rec ?? null;
         setPartIfNot($data, 'inlineDetail', false);
-        setIfNot($data->masterData->rec->_isSingle, !$data->inlineDetail);
+        setPartIfNot($zoneRec, '_isSingle', empty($data->inlineDetail));
         $requestedProductId = Request::get('productId', 'int');
         if(Mode::is('printing')){
             $data->filter = 'notClosed';
@@ -196,7 +198,8 @@ class rack_ZoneDetails extends core_Detail
 
         // >>> ПОДМЯНА НА СТАТУСА: лявото число = реално изпълненото (active+closed) за текущия документ
         // Контейнерът (документът), вързан към текущата зона
-        $containerId = rack_Zones::fetchField($data->masterData->rec->id, 'containerId');
+        $containerId = rack_Zones::fetchField($zoneRec->id ?? null, 'containerId');
+        $shortageStock = null;
 
         foreach ($data->rows as $id => &$row){
             $rec = $data->recs[$id];
@@ -204,7 +207,7 @@ class rack_ZoneDetails extends core_Detail
 
             $row->ROW_ATTR['class'] = 'row-added';
             core_Debug::startTimer("GET_MOVEMENTS_PREPARE_INLINE_MOVEMENTS");
-            $movementsHtml = self::getInlineMovements($rec, $data->masterData->rec, $data->filter ?? null);
+            $movementsHtml = self::getInlineMovements($rec, $zoneRec, $data->filter ?? null);
             core_Debug::stopTimer("GET_MOVEMENTS_PREPARE_INLINE_MOVEMENTS");
             if(!empty($movementsHtml)){
                 $row->movementsHtml = $movementsHtml;
@@ -219,8 +222,9 @@ class rack_ZoneDetails extends core_Detail
             core_Debug::startTimer("GET_MOVEMENTS_PREPARE_STATUS_FOR_DOC");
 
             // По подразбиране ползваме нагласеното/заявеното (ver1/ver2)
-            $leftShown  = (float)$rec->movementQuantity;
-            $rightShown = (float)$rec->documentQuantity;
+            $leftShown = (float) ($rec->movementQuantity ?? 0);
+            $rightShown = (float) ($rec->documentQuantity ?? 0);
+            $quantityInPack = (float) ($rec->quantityInPack ?? 0) ?: 1.0;
 
             if ($containerId) {
                 // Сумираме реално изпълненото в БАЗОВА мярка за ТОЗИ документ (states = active+closed)
@@ -244,7 +248,7 @@ class rack_ZoneDetails extends core_Detail
                     $zones = type_Table::toArray($m->zones);
                     if (!is_array($zones)) continue;
                     foreach ($zones as $z) {
-                        if ((int)$z->zone === (int)$data->masterData->rec->id) {
+                        if ((int) ($z->zone ?? 0) === (int) ($zoneRec->id ?? 0)) {
                             // z->quantity е в "брой опаковки" на движението; quantityInPack → базова мярка
                             $doneBase += (float)$z->quantity * (float)$m->quantityInPack;
                         }
@@ -252,9 +256,7 @@ class rack_ZoneDetails extends core_Detail
                 }
 
                 // Превръщаме в МЯРКАТА НА РЕДА (опаковката на заявката)
-                $qip = (float)$rec->quantityInPack;
-                $qip = ($qip != 0.0) ? $qip : 1.0; // пазим се от делене на 0, но НЕ затапваме стойности <1
-                $leftShown = $doneBase / $qip;
+                $leftShown = $doneBase / $quantityInPack;
             }
             core_Debug::stopTimer("GET_MOVEMENTS_PREPARE_STATUS_FOR_DOC");
 
@@ -278,52 +280,22 @@ class rack_ZoneDetails extends core_Detail
             // Подсказка при недостатъчно общо генерирано
             $row->status = new core_ET($row->status);
 
-            // СРАВНЕНИЕ В ОПАКОВКАТА НА ЗАЯВКАТА:
-            // - documentQuantity вече е в опаковката на реда (нормализирана в on_BeforeRecToVerbal).
-            // - _generatedBase е в базова мярка → делим на request qtyInPack, за да минем в опаковката на реда.
-            $genInRequestPack = 0.0;
-            if (!empty($rec->_generatedBase)) {
-                $qip2 = (float)$rec->quantityInPack;
-                $qip2 = ($qip2 != 0.0) ? $qip2 : 1.0; // позволяваме стойности < 1 (напр. 1 бр = 0.001 хил.бр.)
-                $genInRequestPack = (float)$rec->_generatedBase / $qip2;
+            // Заявеното вече е в опаковката на реда, а генерираното е в основна мярка.
+            $roundDigits = max(3, (int) cat_UoM::fetchField($rec->packagingId ?? null, 'round'));
+            $generated = round(($rec->_generatedBase ?? 0) / $quantityInPack, $roundDigits);
+            $requested = round($rightShown, $roundDigits);
+
+            if ($generated < $requested) {
+                if (!Mode::is('printing') && !Mode::is('pdf') && !Mode::is('text', 'xhtml')) {
+                    $shortageStock ??= self::getShortageStock($zoneRec, $data->recs ?? array());
+                    $stock = $shortageStock[$rec->productId ?? null] ?? null;
+                    $hint = self::getMovementShortageHint($rec, $stock, $requested, $generated, $leftShown, $roundDigits);
+                    $row->status = ht::createHint($row->status, $hint, 'warning', false, array('isHtml' => true));
+                    $data->hasMovementShortage = true;
+                }
+                $row->status->prepend("<span class='notEnoughQuantityForZone'>");
+                $row->status->append("</span>");
             }
-
-            $docInRequestPack = (float)$rec->documentQuantity;
-
-            // Прецизност: MAX(3, cat_UoM.round) за мярката на реда
-            $roundDigits = max(3, (int) cat_UoM::fetchField($rec->packagingId, 'round'));
-
-            $genCmp = round($genInRequestPack, $roundDigits);
-            $docCmp = round($docInRequestPack, $roundDigits);
-
-            if ($genCmp < $docCmp) {
-				$Double   = core_Type::getByName("double(decimals={$roundDigits})");
-				$uomShort = cat_UoM::getShortName($rec->packagingId);
-
-				// Вербализация:
-				// - ако количеството е цяло число -> без дробна част
-				// - иначе -> с точността на мярката
-				$eps = pow(10, -$roundDigits);        // граница за "почти цяло"
-				$genDisplayNum = $genInRequestPack;
-
-				if (abs($genDisplayNum - round($genDisplayNum)) < $eps) {
-					// цяло число – без десетични знаци
-					$DoubleInt  = core_Type::getByName("double(decimals=0)");
-					$genDisplay = $DoubleInt->toVerbal($genDisplayNum);
-				} else {
-					// има реална дробна част – оставяме я
-					$genDisplay = $Double->toVerbal($genDisplayNum);
-				}
-
-				$row->status = ht::createHint(
-					$row->status,
-					"Генерираните движения са за по-малко от необходимото (заявеното от документа) количество|*: {$genDisplay} {$uomShort}",
-					'warning',
-					false
-				);
-				$row->status->prepend("<span class='notEnoughQuantityForZone'>");
-				$row->status->append("</span>");
-			}
 			
 			// Бутон за връщане на нагласено количество от зоната (минусче)
 			// (по дизайн се показва само ако изпълненото е повече от заявеното)
@@ -349,6 +321,119 @@ class rack_ZoneDetails extends core_Detail
     }
     
     
+    /**
+     * Наличности и количества за други зони, общо за редовете на зоната.
+     */
+    private static function getShortageStock($zoneRec, $recs)
+    {
+        $zoneId = (int) ($zoneRec->id ?? 0);
+        $storeId = (int) ($zoneRec->storeId ?? rack_Zones::fetchField($zoneId, 'storeId'));
+        $productIds = arr::extractValuesFromArray($recs, 'productId');
+        $stock = $outsideZones = array();
+        $query = rack_Products::getQuery();
+        $query->where("#storeId = {$storeId}");
+        $query->in('productId', $productIds);
+        $query->show('storeId,productId,quantity,quantityOnZones,quantityOnPallets,quantityNotOnPallets');
+        while ($rec = $query->fetch()) {
+            $productId = $rec->productId ?? null;
+            $stock[$productId] = $rec;
+            if (($rec->quantity ?? 0) > ($rec->quantityOnZones ?? 0)) {
+                $outsideZones[$productId] = $productId;
+            }
+        }
+        if (!countR($outsideZones)) return $stock;
+
+        // Започнатите движения вече са отчетени в количеството по зони.
+        $mQuery = rack_Movements::getQuery();
+        $mQuery->where("#storeId = {$storeId} AND #state IN ('pending', 'waiting') AND #zoneList IS NOT NULL");
+        $mQuery->in('productId', $outsideZones);
+        $mQuery->show('productId,batch,zones,quantityInPack');
+        while ($movement = $mQuery->fetch()) {
+            $productId = $movement->productId ?? null;
+            $batch = $movement->batch ?? '';
+            foreach (rack_Movements::getZoneArr($movement) as $zone) {
+                $quantity = (float) ($zone->quantity ?? 0);
+                $targetZoneId = (int) ($zone->zone ?? 0);
+                if (!$targetZoneId || $targetZoneId === $zoneId || $quantity <= 0) continue;
+
+                $stock[$productId]->otherZones[$batch] ??= 0;
+                $stock[$productId]->otherZones[$batch] += $quantity * ($movement->quantityInPack ?? 1);
+            }
+        }
+
+        return $stock;
+    }
+
+
+    /**
+     * Причина за недостига и непокрито количество в опаковката на заявката.
+     */
+    private static function getMovementShortageHint($rec, $stock, $requested, $generated, $done, $roundDigits)
+    {
+        $quantityInPack = (float) ($rec->quantityInPack ?? 0) ?: 1.0;
+        $total = round(($stock->quantity ?? 0) / $quantityInPack, $roundDigits);
+        $inZones = round(($stock->quantityOnZones ?? 0) / $quantityInPack, $roundDigits);
+        $batch = $rec->batch ?? '';
+        $otherZones = round(($stock->otherZones[$batch] ?? 0) / $quantityInPack, $roundDigits);
+
+        // Чакащото за тази зона е още на палетите или на пода. Приспадаме само изпълненото.
+        $toPick = round($requested - $done, $roundDigits);
+        if ($total <= 0) {
+            $reason = 'Няма наличност в склада.||There is no stock in the warehouse.';
+        } elseif ($inZones > $total) {
+            $reason = 'Количеството в зоните ([#inZones#]) надвишава наличното в склада ([#total#]).||Stock in zones ([#inZones#]) exceeds warehouse stock ([#total#]).';
+        } elseif ($total < $requested) {
+            $reason = 'Наличността в склада ([#total#]) е недостатъчна.||There is insufficient stock in the warehouse ([#total#]).';
+        } elseif ($inZones == $total) {
+            $reason = 'Цялото налично количество в склада ([#total#]) вече е в зони.||All stock in the warehouse ([#total#]) is already in zones.';
+        } elseif (round($total - $inZones, $roundDigits) < $toPick) {
+            $reason = 'Количеството по палетместата и на пода не стига. В зони вече има [#inZones#] от [#total#]||There is not enough stock on pallets and on the floor. [#inZones#] of [#total#] is already in zones.';
+        } else {
+            $productId = $rec->productId ?? null;
+            $storeId = $stock->storeId ?? null;
+            $hasBatches = is_object(batch_Defs::getBatchDef($rec->_productRec ?? $productId));
+            $onPallets = 0;
+            if (!empty($stock->quantityOnPallets)) {
+                $pallets = rack_Pallets::getAvailablePallets($productId, $storeId, $hasBatches ? $batch : null);
+                $onPallets = arr::sumValuesArray($pallets, 'quantity') ?? 0;
+            }
+            $floor = $hasBatches ? rack_Products::getFloorQuantity($productId, $batch, $storeId) : ($stock->quantityNotOnPallets ?? 0);
+            $available = round(($onPallets + max(0, $floor)) / $quantityInPack, $roundDigits);
+
+            if ($available < $toPick && $hasBatches) {
+                $reason = $batch !== '' ? 'Няма достатъчно количество от заявената партида.||There is not enough stock from the requested batch.'
+                    : 'Няма достатъчно количество без партида.||There is not enough stock without a batch.';
+            } elseif ($available < $toPick) {
+                $reason = 'Няма достатъчно количество по палетместата и на пода.||There is not enough stock on pallets and on the floor.';
+            } elseif (round($available - $otherZones, $roundDigits) < $toPick) {
+                $reason = 'За други зони вече са заделени [#otherZones#]||[#otherZones#] is already reserved for other zones.';
+            } else {
+                $reason = 'Проверете наличните позиции и движенията за артикула.||Check stock locations and movements for this item.';
+            }
+        }
+
+        if ($generated == 0) {
+            $summary = tr('За заявените [#requested#] няма генерирани движения.||No movements have been generated for the requested [#requested#].');
+        } else {
+            $summary = tr('Генерирани са движения за [#generated#] от [#requested#]||Movements generated for [#generated#] of [#requested#]');
+            $summary .= '<br>' . tr('За още [#missing#] няма движение.||No movement for the remaining [#missing#].');
+        }
+        $hint = new core_ET('<b>' . tr($reason) . '</b><br>' . $summary);
+        $Double = core_Type::getByName("double(smartRound,maxDecimals={$roundDigits})");
+        $unit = '&nbsp;' . cat_UoM::getShortName($rec->packagingId ?? null);
+        $hint->placeArray(array(
+            'total' => $Double->toVerbal($total) . $unit,
+            'inZones' => $Double->toVerbal($inZones) . $unit,
+            'otherZones' => $Double->toVerbal($otherZones) . $unit,
+            'generated' => $Double->toVerbal($generated),
+            'requested' => $Double->toVerbal($requested) . $unit,
+            'missing' => $Double->toVerbal(round($requested - $generated, $roundDigits)) . $unit,
+        ));
+
+        return $hint;
+    }
+
+
     /**
      * Записва движение в зоната
      *
@@ -550,7 +635,9 @@ class rack_ZoneDetails extends core_Detail
         $additional = !empty($additional) ? $additional : 'pendingAndMine';
         $productId = Request::get('productId', 'int');
         $cu = core_Users::getCurrent();
-        $tpl = core_Cache::get("rack_Zones_{$masterRec->id}", "{$cu}|{$additional}|{$productId}");
+        $cacheType = 'rack_Zones_' . ($masterRec->id ?? '');
+        $cacheKey = "{$cu}|{$additional}|{$productId}";
+        $tpl = core_Cache::get($cacheType, $cacheKey);
 
         if(!($tpl instanceof core_ET)) {
             $tpl = new core_ET("");
@@ -573,7 +660,9 @@ class rack_ZoneDetails extends core_Detail
             $tpl->removeBlocks();
             Mode::pop('inlineDetail');
 
-            core_Cache::set("rack_Zones_{$masterRec->id}", "{$cu}|{$additional}|{$productId}", $tpl, 10);
+            // При недостиг причината зависи и от наличностите и движенията в други зони.
+            $cacheMinutes = !empty($dData->hasMovementShortage) ? 1 : 10;
+            core_Cache::set($cacheType, $cacheKey, $tpl, $cacheMinutes);
             core_Debug::log("GET_MOVEMENTS_SET_CACHE {$masterRec->id}");
         } else {
             core_Debug::log("GET_MOVEMENTS_FROM_CACHE++ {$masterRec->id}");
