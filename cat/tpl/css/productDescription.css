@@ -28,28 +28,6 @@ div.dealProductDescription {
     width: revert-layer;
 }
 
-/* При вграждане на стиловете за PDF селекторите с :is() не се разчитат. */
-div.dealProductDescription .colorName,
-:is(.jobTable, .dealProductDescription) .colorName {
-    top: 0;
-}
-
-div.dealProductDescription .groupList .nowrap > .colorBox:nth-child(1),
-div.dealProductDescription .colorName + .colorBox,
-:is(.jobTable, .dealProductDescription) .groupList .nowrap > .colorBox:first-child,
-:is(.jobTable, .dealProductDescription) .colorName + .colorBox {
-    top: 1px;
-    /* Долният ръб е основата на мострата дори когато тя съдържа &nbsp;. */
-    overflow: hidden;
-    vertical-align: baseline;
-}
-
-/* Мострите за мастила в описанието имат вградени vertical-align и margin-bottom. */
-:is(.jobTable, .dealProductDescription) .groupList :is(span, div):empty:not([class])[style*="background-color"][style*="vertical-align"] {
-    margin-bottom: 0 !important;
-    vertical-align: -1px !important;
-}
-
 /* Интервалът след тирето не трябва да образува празен ред. */
 div.dealProductDescription .groupList > .small-padding > tr > td:nth-child(1),
 :is(.jobTable, .dealProductDescription) .groupList > .small-padding > tbody > tr > td:first-child:not([colspan]) {
