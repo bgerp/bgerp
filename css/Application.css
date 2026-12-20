@@ -735,6 +735,23 @@ div.productImage {
     position: relative;
     top: -1px; }
 
+  .jobTable .colorName,
+  .dealProductDescription .colorName {
+    top: 0; }
+  .jobTable .groupList .nowrap > .colorBox:nth-child(1),
+  .jobTable .colorName + .colorBox,
+  .dealProductDescription .groupList .nowrap > .colorBox:nth-child(1),
+  .dealProductDescription .colorName + .colorBox {
+    top: 1px;
+    overflow: hidden;
+    vertical-align: baseline; }
+    .jobTable .groupList span:empty:not([class])[style*="background-color"][style*="vertical-align"],
+    .jobTable .groupList div:empty:not([class])[style*="background-color"][style*="vertical-align"],
+    .dealProductDescription .groupList span:empty:not([class])[style*="background-color"][style*="vertical-align"],
+    .dealProductDescription .groupList div:empty:not([class])[style*="background-color"][style*="vertical-align"] {
+      margin-bottom: 0 !important;
+      vertical-align: -1px !important; }
+
   .productCode:before {
     content: "[";
     color: #888888;
