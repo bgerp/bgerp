@@ -58,10 +58,10 @@ abstract class sens2_ioport_Abstract extends core_BaseClass
             $fieldset->FLD('periods', "table(columns=param|readPeriod|logPeriod,captions=Параметър|Четене|Логване,param_opt={$opt},
                       readPeriod_opt=|{$pOpt},logPeriod_opt=|{$pOpt})", 'caption=Периоди на отчитане->Параметри,mandatory=param');
         } else {
-            if (is_null($ports->uom)) {
-                $p = array_pop($ports);
+            $p = reset($ports) ?: null;
+            if (is_null($p->uom ?? null)) {
                 $fieldset->FLD('uom', 'varchar(16)', 'caption=Единица');
-                if ($p->uomDef) {
+                if (!empty($p->uomDef)) {
                     $fieldset->setField('uom', "placeholder={$p->uomDef}");
                 }
             }

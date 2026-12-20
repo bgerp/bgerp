@@ -147,6 +147,7 @@ class sens2_script_Actions extends core_Detail
         if ($form->isSubmitted() && !empty($form->rec->action)) {
             $action = cls::get($form->rec->action);
             $action->checkActionForm($form);
+            self::checkExpressions($form);
             if (!$form->gotErrors()) {
                 $dataFields = array_keys($form->selectFields("(#input == 'input' || #input == '') && !#notData"));
                 $form->rec->data = new stdClass();
@@ -157,6 +158,22 @@ class sens2_script_Actions extends core_Detail
         }
     }
     
+    /**
+     * Предупреждава за израз, който не се изчислява, защото при изпълнение такъв ред спира
+     */
+    private static function checkExpressions($form)
+    {
+        foreach (array('expr', 'cond') as $field) {
+            if (!$form->getField($field, false)) continue;
+            $expr = trim((string) ($form->rec->{$field} ?? ''));
+            if ($expr === '' || ($field === 'cond' && self::extractButton($expr) !== null)) continue;
+            if (sens2_Scripts::calcExpr($expr, $form->rec->scriptId) === sens2_Scripts::CALC_ERROR) {
+                $form->setWarning($field, 'Изразът не може да се изчисли със сегашните стойности. Ако остане така, при изпълнение редът ще спира с грешка.');
+            }
+        }
+    }
+
+
     /**
      * Посреждане
      */
