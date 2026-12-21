@@ -1,0 +1,188 @@
+<?php
+
+
+/**
+ * Проверки на поставянето през fileman_Upload без база, мрежа и потребителски файлове.
+ *
+ * @category  bgerp
+ * @package   fileman
+ * @author    Stefan Arsov <stefan.arsof@gmail.com> with Codex
+ * @copyright 2006 - 2026 Experta EOOD
+ * @license   GPL 3
+ * @since     v 0.1
+ */
+if (PHP_SAPI !== 'cli') exit("CLI only\n");
+error_reporting(E_ALL);
+set_error_handler(function ($severity, $message, $file, $line) {
+    if (error_reporting() & $severity) throw new ErrorException($message, 0, $severity, $file, $line);
+});
+define('EF_SALT', bin2hex(random_bytes(16)));
+function checkPaste($value, $name) {
+    if (!$value) throw new RuntimeException($name);
+    ++Fixture::$checks;
+}
+class Fixture
+{
+    static $checks = 0, $saves = 0, $received = 0, $result, $file, $path, $url;
+    static $user = 1, $session = 'one', $role = true, $bucket = true, $add = true, $group = true, $active = true;
+    static $time = 100, $name = 'sample.png', $risk = 0, $cms = true;
+}
+class core_exception_Expect extends Exception {}
+function expect($value, $message = '') { if (!$value) throw new core_exception_Expect($message); }
+function reportException($e) { throw $e; }
+function haveRole($role) { return $role === 'user' ? Fixture::$role : Fixture::$bucket; }
+function tr($text) { return $text; }
+function getFullPath($file) { return dirname(__DIR__, 2) . '/' . $file; }
+function toUrl($url) { Fixture::$url = $url; return '/upload'; }
+class Mode { static function getPermanentKey() { return Fixture::$session; } }
+class core_Users { static function getCurrent() { return Fixture::$user; } }
+class core_Packs { static function isInstalled($name) { return $name === 'cms' && Fixture::$cms; } }
+class core_HackDetector { static function check($value, $level) {} }
+class core_Type {
+    public $error;
+    static function getByName($type) { return new self(); }
+    function fromVerbal($value) { return $value; }
+}
+class core_App { static function outputJson($value) { Fixture::$result = $value; } }
+class dt {
+    static function addSecs($s) { return Fixture::$time + $s; }
+    static function now() { return Fixture::$time; }
+}
+class arr {
+    static function make($keys) {
+        $names = array_map('trim', explode(',', $keys));
+        return array_combine($names, $names);
+    }
+}
+class cls { static function get($name) { return new $name(); } }
+class type_Varchar { static function escape($value) { return htmlspecialchars($value); } }
+class ET {
+    public $html = '';
+    function append($text) { $this->html .= (string) $text; }
+    function getContent() { return $this->html; }
+    function __toString() { return $this->html; }
+}
+class core_Mvc {}
+class core_Manager extends core_Mvc
+{
+    static function fetch($id) {
+        $gallery = is_array($id) || $id == 7;
+        return (object) array('id' => $gallery ? 7 : 9, 'name' => $gallery ? 'gallery_Pictures' : 'Comments',
+            'rolesForAdding' => 'upload', 'maxSize' => 100, 'extensions' => $gallery ? 'png,jpg' : '');
+    }
+    static function fetchField($id, $field) { return self::fetch($id)->{$field}; }
+    static function recToVerbal($rec) { return $rec; }
+    static function haveRightFor($action) { return $action === 'add' && Fixture::$add; }
+    static function save($rec) {
+        checkPaste($rec->src === 'file01' && $rec->groupId === 12, 'gallery source');
+        $rec->title = 'demo';
+        return ++Fixture::$saves;
+    }
+}
+class cms_GalleryGroups {
+    static function getDefaultGroupId() { return 12; }
+    static function fetchField() { return Fixture::$active ? 'active' : 'closed'; }
+    static function haveRightFor($action, $id) { return $action === 'usegroup' && $id === 12 && Fixture::$group; }
+}
+class fileman {
+    static function getLinkToSingle() { return 'link'; }
+    static function absorb($path, $bucket, $name) {
+        Fixture::$file = (object) array('name' => 'stored.png', 'bucketId' => $bucket === 'gallery_Pictures' ? 7 : 9,
+            'dataId' => 11, 'id' => 14, 'dangerRate' => Fixture::$risk);
+        return 'file01';
+    }
+}
+class fileman_Files {
+    static function getExt($name) { return strtolower(pathinfo($name, PATHINFO_EXTENSION)); }
+    static function fetchByFh($fh) { return Fixture::$file; }
+    static function fetch() { return false; }
+    static function logWrite() {}
+    static function getMimeTypeFromFilePath($path) { return substr(file_get_contents($path), 1, 3) === 'PNG' ? 'image/png' : 'text/plain'; }
+}
+// Двоичният транспорт има отделни HTTP тестове в raw-upload.mjs.
+class fileman_ChunkedUpload {
+    static function getContentType() { return 'application/octet-stream'; }
+    static function receive($scope, $finish) {
+        ++Fixture::$received;
+        $expected = Request::get('rtKind') === 'image' ? 'richtext|image|7|12' : (Request::get('rtKind') ? 'richtext|file|9|' : 'fileman|9');
+        checkPaste($scope === $expected, 'scope');
+        return $finish(array('name'=>array(Fixture::$name), 'error'=>array(0), 'tmp_name'=>array(Fixture::$path)),
+            array('bucketId'=>Request::get('rtBucketId') ?: Request::get('bucketId'), 'callback'=>Request::get('callback')));
+    }
+}
+require getFullPath('core/Request.class.php');
+class_alias('core_Request', 'Request');
+require getFullPath('core/Os.class.php');
+require getFullPath('fileman/Buckets.class.php');
+require getFullPath('fileman/Mimes.class.php');
+require getFullPath('fileman/FileSafety.class.php');
+require getFullPath('fileman/Upload.class.php');
+require getFullPath('cms/GalleryImages.class.php');
+
+function uploadResult($params, $token = null) {
+    Request::$vars = array('_GET' => array('bucketId'=>9, 'rtBucketId'=>9, 'rtKind'=>'file'), 'protected' => $params);
+    if ($token === null) unset($_SERVER['HTTP_X_RICHTEXT_PASTE']);
+    else $_SERVER['HTTP_X_RICHTEXT_PASTE'] = $token;
+    Fixture::$result = null;
+    (new fileman_Upload())->act_Upload();
+    return Fixture::$result;
+}
+
+$_SERVER['REQUEST_METHOD'] = 'POST';
+Fixture::$path = tempnam(sys_get_temp_dir(), 'rt-');
+try {
+    $png = base64_decode('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=');
+    file_put_contents(Fixture::$path, $png);
+    Fixture::$user = 0;
+    checkPaste(fileman_Upload::getPasteOptions(9) === array(), 'anonymous options');
+    Fixture::$user = 1;
+    $image = cms_GalleryImages::getPasteOptions();
+    $gallery = Fixture::$url;
+    $file = fileman_Upload::getPasteOptions(9);
+    $ordinary = Fixture::$url;
+    checkPaste(!in_array($image['token'], $gallery, true), 'header separate from address');
+    checkPaste(!uploadResult($gallery)['ok'], 'missing header');
+    checkPaste(!uploadResult($gallery, $file['token'])['ok'], 'different purpose');
+    checkPaste(!uploadResult($ordinary, $image['token'])['ok'], 'different bucket');
+    checkPaste(!uploadResult($gallery + array('callback'=>'test'), $image['token'])['ok'], 'callback');
+    foreach (array('user'=>0, 'session'=>'other', 'role'=>false, 'bucket'=>false, 'add'=>false, 'group'=>false,
+        'userChange'=>2, 'active'=>false, 'time'=>3800, 'cms'=>false) as $case=>$value) {
+        $key = $case === 'userChange' ? 'user' : $case;
+        $old = Fixture::${$key};
+        Fixture::${$key} = $value;
+        checkPaste(!uploadResult($gallery, $image['token'])['ok'], $case);
+        Fixture::${$key} = $old;
+    }
+    $_SERVER['REQUEST_METHOD'] = 'GET';
+    checkPaste(!uploadResult($ordinary, $file['token'])['ok'], 'POST only');
+    $_SERVER['REQUEST_METHOD'] = 'POST';
+    checkPaste(Fixture::$received === 0, 'rejected before receiving data');
+    $wrongGallery = fileman_Upload::getPasteOptions(9, 'image');
+    checkPaste(!uploadResult(Fixture::$url, $wrongGallery['token'])['ok'], 'fixed gallery bucket');
+    checkPaste(!uploadResult(array_replace($gallery, array('rtKind'=>'file')), $image['token'])['ok'], 'kind binding');
+    checkPaste(!uploadResult(array_replace($gallery, array('validUntil'=>4000)), $image['token'])['ok'], 'deadline binding');
+    $errors = array();
+    checkPaste(!fileman_Buckets::isValid($errors, 7, 'sample.bmp', null, 50), 'gallery format');
+    $errors = array();
+    checkPaste(!fileman_Buckets::isValid($errors, 7, 'sample.png', null, 101), 'gallery size');
+    Fixture::$name = 'sample.jpg';
+    checkPaste(!uploadResult($gallery, $image['token'])['ok'], 'extension mismatch');
+    Fixture::$name = 'sample.png';
+    file_put_contents(Fixture::$path, 'plain text');
+    checkPaste(!uploadResult($gallery, $image['token'])['ok'], 'not an image');
+    file_put_contents(Fixture::$path, $png);
+    clearstatcache(true, Fixture::$path);
+    Fixture::$risk = 0.01;
+    checkPaste(!uploadResult($gallery, $image['token'])['ok'], 'risk in gallery');
+    checkPaste(!uploadResult($ordinary, $file['token'])['ok'], 'risk in file');
+    checkPaste(Fixture::$saves === 0, 'no gallery writes on refusal');
+    Fixture::$risk = 0;
+    checkPaste(uploadResult($gallery, $image['token']) === array('ok'=>true, 'title'=>'demo'), 'image');
+    checkPaste(uploadResult($ordinary, $file['token']) === array('ok'=>true, 'fh'=>'file01', 'fileName'=>'stored.png'), 'final stored name');
+    $dialog = uploadResult(array('bucketId'=>9, 'validUntil'=>4000, 'callback'=>'placeFile_test'));
+    checkPaste($dialog['fileName'] === 'sample.png' && strpos($dialog['res'], 'placeFile_test') !== false, 'popup');
+    checkPaste(Fixture::$saves === 1, 'one gallery write');
+    echo PHP_VERSION . ' PASS ' . Fixture::$checks . " richtext upload checks\n";
+} finally {
+    unlink(Fixture::$path);
+}

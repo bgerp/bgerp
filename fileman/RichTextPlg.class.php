@@ -69,7 +69,8 @@ class fileman_RichTextPlg extends core_Plugin
                 $btnTitle = 'Прикачи';
             }
             
-            $fileUpload = new ET("<a class=rtbutton title='" . tr('Прикачване на файл') . "' onclick=\"{$js}\">" . tr($btnTitle) . '</a>');
+            $paste = ht::escapeAttr(json_encode(fileman_Upload::getPasteOptions($bucketId)));
+            $fileUpload = new ET("<a class=rtbutton data-paste-file='{$paste}' title='" . tr('Прикачване на файл') . "' onclick=\"{$js}\">" . tr($btnTitle) . '</a>');
             
             $fileUpload->appendOnce($callback, 'SCRIPTS');
 
@@ -78,6 +79,29 @@ class fileman_RichTextPlg extends core_Plugin
             // Добавяне в групата за добавяне на файлове
             $toolbarArr->add($fileUpload, $placeHolder, 1000.345);
         }
+    }
+
+
+    /**
+     * Поставянето на текст и таблици работи и при полета без кофа за файлове.
+     */
+    public function on_AfterRenderInput($mvc, &$tpl)
+    {
+        if (core_Users::getCurrent() <= 0 || !haveRole('user')) {
+            return;
+        }
+
+        $tpl->push('fileman/js/sha256.js', 'JS', true);
+        $tpl->push('fileman/js/chunkedUpload.js', 'JS', true);
+        $tpl->push('fileman/js/richtextPaste.js', 'JS', true);
+        $messages = json_encode(array(
+            'uploading' => tr('Качване'),
+            'error' => tr('Грешка при качване на файл'),
+            'tooLarge' => tr('Файлът е над допустимия размер'),
+            'notAllowed' => tr('Нямате право за качване тук'),
+            'wait' => tr('Изчакайте да приключи качването||Wait for the upload to finish'),
+        ));
+        jquery_Jquery::run($tpl, "bindRichtextPaste({$messages});");
     }
     
     
