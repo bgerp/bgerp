@@ -136,6 +136,7 @@ class drdata_Setup extends core_ProtoSetup
         'drdata_HScode',
         'migrate::fixPhoneCachePartialNumbers2637',
         'migrate::forceSyncVatRegister2647',
+        'migrate::updateHScodeClass2613',
     );
 
 
@@ -171,5 +172,84 @@ class drdata_Setup extends core_ProtoSetup
     {
         $callOn = dt::addSecs(120);
         core_CallOnTime::setOnce('core_Cron', 'forceProcess', 'SyncVatRegisterWithNra', $callOn);
+    }
+    
+
+    /**
+     * Миграция за подмяна на classId (и стринг) на bglocal_HScode и saft_HScode с drdata_HScode
+     */
+    public function updateHScodeClass2613()
+    {
+        $oldClassNames = array('bglocal_HScode', 'saft_HScode');
+        $newClassName = 'drdata_HScode';
+        
+        $Classes = cls::get('core_Classes');
+        $newClassId = core_Classes::getId($newClassName);
+        if (!$newClassId) {
+            return;
+        }
+        
+        // Събираме ID-тата на старите класове от core_Classes
+        $oldClassIds = array();
+        foreach ($oldClassNames as $name) {
+            $id = $Classes->fetchField(array("#name = '[#1#]'", $name), 'id');
+            if ($id) {
+                $oldClassIds[] = (int) $id;
+            }
+        }
+        
+        // Мениджъри на параметри
+        $managers = array('cat_Params', 'cond_Parameters');
+        $keyDriverId = cond_type_Key::getClassId();
+        
+        foreach ($managers as $mvcName) {
+            if (!core_Cls::load($mvcName, true)) {
+                continue;
+            }
+            
+            $Mvc = cls::get($mvcName);
+            $query = $Mvc->getQuery();
+            
+            if ($Mvc->fields['driverClass']) {
+                $query->where(array("#driverClass = [#1#]", $keyDriverId));
+            }
+            
+            while ($rec = $query->fetch()) {
+                $changed = false;
+                
+                // В cond_type_Key полето с класа най-често се казва 'mvc' или 'class'
+                $targetFields = array('mvc', 'class', 'classId');
+                
+                // 1. Проверка ако е директно поле на $rec (напр. при embed_Manager, който го е вкарал в $rec)
+                foreach ($targetFields as $f) {
+                    if (isset($rec->{$f})) {
+                        if (in_array((int)$rec->{$f}, $oldClassIds, true) || in_array($rec->{$f}, $oldClassNames, true)) {
+                            $rec->{$f} = is_numeric($rec->{$f}) ? $newClassId : $newClassName;
+                            $changed = true;
+                        }
+                    }
+                }
+                
+                // 2. Проверка в сериализираното поле (най-често 'params' или 'driverData' в embed_Manager)
+                foreach (array('params', 'options', 'driverData') as $container) {
+                    if (!empty($rec->{$container}) && is_array($rec->{$container})) {
+                        foreach ($targetFields as $f) {
+                            if (isset($rec->{$container}[$f])) {
+                                $val = $rec->{$container}[$f];
+                                if (in_array((int)$val, $oldClassIds, true) || in_array($val, $oldClassNames, true)) {
+                                    $rec->{$container}[$f] = is_numeric($val) ? $newClassId : $newClassName;
+                                    $changed = true;
+                                }
+                            }
+                        }
+                    }
+                }
+                
+                if ($changed) {
+                    // Записваме директно полетата без да минаваме през валидации на драйвера, за да не гърми старият клас
+                    $Mvc->save($rec);
+                }
+            }
+        }
     }
 }
