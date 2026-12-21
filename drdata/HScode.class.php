@@ -323,7 +323,7 @@ class drdata_HScode extends core_Master
             && !$mvc->db->tableExists($saftTable)
             && $mvc->db->tableExists($bgTable)) {
                 
-                $mvc->oldClassName = 'bglocal_HScode';
+                $mvc->oldClassName = 'saft_HScode';
             }
     }
 }

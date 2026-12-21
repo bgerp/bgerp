@@ -91,9 +91,12 @@ class social_Sharings extends core_Master
             return;
         }
         
-        $cUrl = cms_Content::getShortUrl();
-        $cntUrl = toUrl($cUrl, 'absolute');
-        
+        // Споделя се каноничният адрес - същият като в canonical и og:url
+        $cntUrl = cms_Content::getPageUrl();
+
+        // По-старите споделяния са преброени по краткия адрес на страницата
+        $cnts = self::getSharedCnts(array($cntUrl, toUrl(cms_Content::getShortUrl(), 'absolute')));
+
         // Подготвяме кодирани параметри
         $selfUrl     = substr(rawurlencode($cntUrl), 4);
         $selfTitle   = rawurlencode(html_entity_decode(Mode::get('SOC_TITLE') ?? ''));
@@ -134,14 +137,7 @@ class social_Sharings extends core_Master
                 'socSummary' => $selfSummary
             ], 'absolute');
             
-            // Брояч?
-            $socCnt = social_SharingCnts::fetch([
-                "#networkId = '{$socialNetwork->id}'
-             AND LOWER(#url) LIKE '%[#1#]%'",
-             self::getCanonicUrlPart($cntUrl)
-             ]);
-            
-            $socCntP = $socCnt ? $socCnt->cnt : 0;
+            $socCntP = $cnts[$socialNetwork->id] ?? 0;
             $linkContent = cms_ProtoTheme::getCurrent()->getSharingLinkContent($img, $socCntP);
             
             // ✔ ЛИНК БЕЗ onclick и javascript:void(0)
@@ -353,6 +349,52 @@ class social_Sharings extends core_Master
     }
     
     
+    /**
+     * Броят споделяния по мрежи на страница, позната с някой от посочените адреси
+     *
+     * @param array $urls
+     *
+     * @return array networkId => брой
+     */
+    protected static function getSharedCnts($urls)
+    {
+        $pages = array();
+        foreach ($urls as $url) {
+            $pages[self::getCanonicUrlPage($url)] = true;
+        }
+
+        $cnts = array();
+        $query = social_SharingCnts::getQuery();
+        foreach (array_keys($pages) as $page) {
+            $query->orWhere(array("LOWER(#url) LIKE '%[#1#]' OR LOWER(#url) LIKE '%[#1#]/' OR LOWER(#url) LIKE '%[#1#]?%' OR LOWER(#url) LIKE '%[#1#]/?%'", $page));
+        }
+
+        // Пред адреса може да има друг хост - остават само записите на същата страница
+        while ($rec = $query->fetch()) {
+            if (isset($pages[self::getCanonicUrlPage($rec->url)])) {
+                $cnts[$rec->networkId] = ($cnts[$rec->networkId] ?? 0) + $rec->cnt;
+            }
+        }
+
+        return $cnts;
+    }
+
+
+    /**
+     * Страницата от адреса - без схемата, www, параметрите и последната наклонена черта
+     *
+     * @param string $url
+     *
+     * @return string
+     */
+    protected static function getCanonicUrlPage($url)
+    {
+        $page = preg_replace('/\?.*$/', '', self::getCanonicUrlPart(urldecode((string) $url)));
+
+        return rtrim($page, '/');
+    }
+
+
     /**
      * Връща канонична част от URL-to
      */

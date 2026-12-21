@@ -204,6 +204,24 @@ class sales_reports_SalesByContragents extends frame2_driver_TableData
 
 
     /**
+     * Бележка за LLM: продажбите са без ДДС и по вальора на документа за експедиция
+     *
+     * @param stdClass $rec
+     *
+     * @return string
+     */
+    public function getLlmNote($rec)
+    {
+        $note = 'Sales: values without VAT, in base currency, by valior of the delivery documents (shipments, services), not the deal date';
+        if (!empty($rec->dealers) && min(array_keys(keylist::toArray($rec->dealers))) >= 1) {
+            $note .= "; only deals of the listed salespeople";
+        }
+
+        return $note;
+    }
+
+
+    /**
      * Кои записи ще се показват в таблицата
      *
      * @param stdClass $rec

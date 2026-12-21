@@ -381,8 +381,8 @@ class eshop_Groups extends core_Master
             $this->prepareNavigation($data);
             $this->prepareAllGroups($data);
 
-            if(countR($data->links) == 1 && !strlen($q)){
-                redirect($data->links[0]->url);
+            if (!strlen((string) $q) && ($singleLink = $this->getSingleNavigationLink($data))) {
+                redirect($singleLink->url);
             }
 
             $filtersTpl = isset($searchFilterData) ? eshop_ParamFilter::renderNavigation($searchFilterData) : eshop_ParamFilter::renderHint('Изберете група или потърсете в търсачката, за да се покажат филтрите');
@@ -483,7 +483,28 @@ class eshop_Groups extends core_Master
        
         return $showNavigation;
     }
-    
+
+
+    /**
+     * Единствената група в страничната навигация на менюто - каталогът води направо към нея
+     *
+     * @param stdClass $data - с menuId; навигацията се подготвя, ако липсва
+     * @return stdClass|null
+     */
+    public function getSingleNavigationLink($data)
+    {
+        if (!self::mustShowSideNavigation()) {
+            return null;
+        }
+
+        if (!isset($data->links)) {
+            $this->prepareNavigation($data);
+        }
+
+        // Връзката към самото меню (без групи) би пренасочвала към себе си
+        return (countR($data->links) == 1 && !empty($data->links[0]->groupId)) ? $data->links[0] : null;
+    }
+
     
     /**
      * Екшън за единичен изглед на групата във витрината
@@ -531,7 +552,7 @@ class eshop_Groups extends core_Master
         // Добавя канонично URL
         if($data->groupId > 0){
             $url = toUrl(self::getUrl($data->rec, true), 'absolute');
-            $layout->append("\n<link rel=\"canonical\" href=\"{$url}\"/>", 'HEAD');
+            cms_Content::addCanonicalUrl($url, $layout, true);
         }
         
         // Страницата да се кешира в браузъра
@@ -963,6 +984,7 @@ class eshop_Groups extends core_Master
                 $rec->altMenuId = $menuId;
             }
             $l->url = self::getUrl($rec);
+            $l->groupId = $rec->id;
             $l->title = $this->getVerbal($rec, 'name');
             $l->level = $rec->saoLevel;
             if($data->hasRootNavigation){

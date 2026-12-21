@@ -26,7 +26,7 @@ defIfNot('STORAGETIME_CHECK_OFFSET', 0 * 0);
  * @package   docarch
  *
  * @author    Angel Trifonov angel.trifonoff@gmail.com
- * @copyright 2006 - 2019 Experta OOD
+ * @copyright 2006 - 2026 Experta EOOD
  * @license   GPL 3
  *
  * @since     v 0.1
@@ -42,7 +42,7 @@ class docarch_Setup extends core_ProtoSetup
     /**
      * Мениджър - входна точка в пакета
      */
-    public $startCtr = 'docarch_Movement';
+    public $startCtr = 'docarch_Movements';
     
     
     /**

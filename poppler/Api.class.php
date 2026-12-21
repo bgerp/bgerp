@@ -106,6 +106,11 @@ class poppler_Api
                 $err = (string) @file_get_contents($errFilePath);
             }
             log_System::add('poppler_Api', 'Грешка при конвертиране на PDF към JPG: ' . ($err !== '' ? $err : 'Няма изходен файл.'), null, 'err');
+            
+            // Грешката е прочетена, папката на процеса не е нужна
+            if ($Script->tempDir) {
+                core_Os::deleteDir($Script->tempDir);
+            }
             $error = array('error' => 'The PDF could not be rendered. It may be damaged, password-protected or unsupported; technical details are in the conversion log.',
                 'reason' => 'conversion_failed');
             if ($singlePage && preg_match('/first page \(\d+\).*after the last page \((\d+)\)/i', $err, $match) && $page > (int) $match[1]) {

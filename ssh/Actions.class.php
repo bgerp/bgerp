@@ -143,6 +143,7 @@ class ssh_Actions
         }
         
         if (!@ssh2_scp_recv($this->connection, $remoteFileName, $localFileName)) {
+            @unlink($localFileName);
             throw new core_exception_Expect('@Грешка при сваляне на файл от отдалечен хост.');
         }
         $contents = @file_get_contents($localFileName);

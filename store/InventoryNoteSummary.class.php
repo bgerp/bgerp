@@ -898,8 +898,10 @@ class store_InventoryNoteSummary extends doc_Detail
         
         if (empty($data->listFilter->rec->search) && !Mode::is('blank')) {
             $cached = core_Cache::get("{$this->Master->className}_{$data->masterData->rec->id}", $key);
-            $data->recs = $cached->recs;
-            $data->rows = $cached->rows;
+            if (is_object($cached)) {
+                $data->recs = $cached->recs;
+                $data->rows = $cached->rows;
+            }
         }
 
         Mode::setPermanent("InventoryNoteLastSavedRow{$data->masterId}", null);

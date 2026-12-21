@@ -194,9 +194,11 @@ class jsonld_plg_EshopGroups extends core_Plugin
     {
         $groups = array();
         $used = array();
+        $topGroupId = null;
 
         for ($gRec = $groupRec; $gRec && empty($used[$gRec->id]); $gRec = eshop_Groups::fetch($gRec->saoParentId ?? null)) {
             $used[$gRec->id] = true;
+            $topGroupId = $gRec->id;
             array_unshift($groups, array(
                 'name' => eshop_Groups::getVerbal($gRec, 'name'),
                 'url' => eshop_Groups::getUrl($gRec, true),
@@ -207,10 +209,21 @@ class jsonld_plg_EshopGroups extends core_Plugin
             }
         }
 
+        $menuUrl = cms_Content::getContentUrl($groupRec->menuId);
+
+        // Меню с една група пренасочва към нея - ако тя е началото на пътечката, менюто няма своя страница
+        $singleLink = cls::get('eshop_Groups')->getSingleNavigationLink((object) array('menuId' => $groupRec->menuId));
+        if (isset($singleLink)) {
+            if (($singleLink->groupId ?? null) == $topGroupId) {
+                return $groups;
+            }
+            $menuUrl = $singleLink->url;
+        }
+
         return array_merge(
             array(array(
                 'name' => cms_Content::getVerbal($groupRec->menuId, 'menu'),
-                'url' => cms_Content::getContentUrl($groupRec->menuId),
+                'url' => cms_Content::getPublicCanonicalUrl($menuUrl),
             )),
             $groups
         );
@@ -313,7 +326,7 @@ class jsonld_plg_EshopGroups extends core_Plugin
 
         return array(
             'name' => $name,
-            'url' => toUrl(cls::get('eshop_Groups')->getUrlByMenuId($menuId), 'absolute'),
+            'url' => cms_Content::getCanonicalUrl(toUrl(cls::get('eshop_Groups')->getUrlByMenuId($menuId), 'absolute')),
         );
     }
 

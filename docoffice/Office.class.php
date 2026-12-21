@@ -307,15 +307,20 @@ class docoffice_Office
         
         include_once getFullPath('/docoffice/HtmlToDoc.php');
         
-        $c = new HTML_TO_DOC();
-        $b = $c->createDoc($htmlFile, $docFile);
-        
-        expect(is_file($docFile));
-        
-        if (isset($bucket)) {
-            $res = fileman::absorb($docFile, $bucket);
-        } else {
-            $res = @file_get_contents($docFile);
+        // HTML и DOC са в една временна папка, която се трие и при грешка
+        try {
+            $c = new HTML_TO_DOC();
+            $b = $c->createDoc($htmlFile, $docFile);
+            
+            expect(is_file($docFile));
+            
+            if (isset($bucket)) {
+                $res = fileman::absorb($docFile, $bucket);
+            } else {
+                $res = @file_get_contents($docFile);
+            }
+        } finally {
+            fileman::deleteTempPath($htmlFile);
         }
         
         return $res;

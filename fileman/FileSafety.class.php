@@ -88,19 +88,9 @@ class fileman_FileSafety
             return;
         }
 
-        $versions = fileman_Versions::getQuery();
-        $versions->where(array('#dataId = [#1#]', $dataId));
-        $versions->show('fileHnd');
-        $handles = array();
-        while ($version = $versions->fetch()) {
-            $fh = $version->fileHnd ?? '';
-            if ($fh !== '') {
-                $handles[$fh] = $fh;
-            }
-        }
         $files = fileman_Files::getQuery();
         $files->where(array('#dataId = [#1#]', $dataId));
-        $files->in('fileHnd', $handles, false, true);
+        $files->in('fileHnd', self::getHandles($dataId), false, true);
         $files->show('fileHnd,dangerRate');
         while ($file = $files->fetch()) {
             if (($file->dangerRate ?? 0) <= 0) {
@@ -110,6 +100,103 @@ class fileman_FileSafety
             }
             fileman_Download::revokePublicFile((int) ($file->id ?? 0), true);
         }
+    }
+
+
+    /**
+     * Присъда без риск: файловете с тези данни, сега или в историята си, свалят оценката
+     * до най-високия риск в своята история. Рискът от друга версия на файла остава.
+     */
+    public static function recheckData($dataId)
+    {
+        $dataId = (int) $dataId;
+        if ($dataId < 1) {
+
+            return;
+        }
+
+        $files = fileman_Files::getQuery();
+        $files->where(array('#dataId = [#1#]', $dataId));
+        $files->in('fileHnd', self::getHandles($dataId), false, true);
+        $files->where('#dangerRate > 0');
+        $files->show('fileHnd,dataId,dangerRate');
+        while ($file = $files->fetch()) {
+            $risk = self::getHistoryRisk($file);
+            if ($risk < ($file->dangerRate ?? 0)) {
+                $file->dangerRate = $risk;
+                $file->_riskRecheck = true;
+                fileman_Files::save($file, 'dangerRate');
+            }
+        }
+    }
+
+
+    /**
+     * Ръчно отблокиране: присъдите във VirusTotal за данните от историята на файла стават прегледани.
+     * Нови засичания при следваща проверка блокират файла отново.
+     */
+    public static function clearRisk($file)
+    {
+        $dataIds = self::getHistoryDataIds($file);
+        if ($dataIds && core_Packs::isInstalled('vtotal')) {
+            $checks = vtotal_Checks::getQuery();
+            $checks->in('filemanDataId', $dataIds);
+            while ($check = $checks->fetch()) {
+                $rate = (string) ($check->rateByVT ?? '');
+                if (self::vtRate($rate) > 0) {
+                    $check->rateByVT = '!' . $rate;
+                    vtotal_Checks::save($check, 'rateByVT');
+                }
+            }
+        }
+
+        // Рискът може да е и без присъда във VirusTotal (Avast, наследен)
+        foreach ($dataIds as $dataId) {
+            self::recheckData($dataId);
+        }
+    }
+
+
+    /** Файловете, при които данните са стара версия. */
+    private static function getHandles($dataId)
+    {
+        $versions = fileman_Versions::getQuery();
+        $versions->where(array('#dataId = [#1#]', (int) $dataId));
+        $versions->show('fileHnd');
+        $handles = array();
+        while ($version = $versions->fetch()) {
+            $fh = $version->fileHnd ?? '';
+            if ($fh !== '') {
+                $handles[$fh] = $fh;
+            }
+        }
+
+        return $handles;
+    }
+
+
+    /** Данните на файла: текущите и тези на версиите му. */
+    private static function getHistoryDataIds($file)
+    {
+        $ids = array((int) ($file->dataId ?? 0) => (int) ($file->dataId ?? 0));
+        foreach (fileman_Versions::getList($file->_fileHnd ?? $file->fileHnd ?? '') as $version) {
+            $id = (int) ($version->dataId ?? 0);
+            $ids[$id] = $id;
+        }
+        unset($ids[0]);
+
+        return $ids;
+    }
+
+
+    private static function getHistoryRisk($file)
+    {
+        $risk = 0;
+        foreach (self::getHistoryDataIds($file) as $dataId) {
+            $risk = max($risk, self::getVtRisk($dataId));
+        }
+
+        return $risk;
     }
 
 

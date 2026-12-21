@@ -315,11 +315,8 @@ class ograph_Factory extends core_Master
         $domainRec = cms_Domains::getPublicDomain();
         $lang = $domainRec->lang ?? null;
 
-        // Името на сайта е като в заглавието на страницата - SEO заглавието на домейна, а не хостът
-        $siteName = !empty($domainRec->seoTitle) ? $domainRec->seoTitle : core_Setup::get('EF_APP_TITLE', true);
-        if (empty($siteName)) {
-            $siteName = $_SERVER['HTTP_HOST'] ?? (defined('BGERP_ABSOLUTE_HTTP_HOST') ? BGERP_ABSOLUTE_HTTP_HOST : ($domainRec->domain ?? null));
-        }
+        // Същото име като в WebSite на JSON-LD
+        $siteName = cms_Domains::getSiteIdentity($domainRec)->name;
 
         // Ако преглеждаме единична статия зареждаме и нейния Ograph
         $rec->ogp->siteInfo = array('Locale' => ($lang == 'bg') ? 'bg_BG' : 'en_GB',
@@ -327,7 +324,7 @@ class ograph_Factory extends core_Master
             'Title' => $rec->seoTitle,
             'Description' => $rec->seoDescription,
             'Type' => 'article',
-            'Url' => toUrl(getCurrentUrl(), 'absolute'),
+            'Url' => cms_Content::getPageUrl(),
             'Determiner' => 'the',);
 
         // Създаваме Open Graph Article  обект

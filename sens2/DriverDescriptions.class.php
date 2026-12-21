@@ -99,7 +99,9 @@ class sens2_DriverDescriptions extends core_Manager
      */
     public static function getAvailability($name)
     {
-        if (!preg_match('/^[a-z0-9_]+$/iD', $name) || !getFullPath(str_replace('_', '/', $name) . '.class.php')) {
+        // Match the loader's filename casing even on case-sensitive filesystems.
+        if (!preg_match('/^[a-z0-9]+_[a-z0-9_]+$/iD', $name)
+            || !($class = cls::getClassName($name, true)) || !getFullPath(str_replace('_', '/', $class) . '.class.php')) {
 
             return 'missing';
         }

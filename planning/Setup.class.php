@@ -338,13 +338,13 @@ class planning_Setup extends core_ProtoSetup
     /**
      * Мениджър - входна точка в пакета
      */
-    public $startCtr = 'planning_Wrapper';
+    public $startCtr = 'planning_Centers';
 
 
     /**
      * Екшън - входна точка в пакета
      */
-    public $startAct = 'planning_DirectProductionNote';
+    public $startAct = 'dispatch';
 
 
     /**

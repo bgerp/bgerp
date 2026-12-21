@@ -166,9 +166,13 @@ class tnef_Decode extends core_Manager
         $fileHndArr = array();
         
         // Вземаме всички файлове във временната директория
-        $files = scandir($script->outputPath);
+        $files = @scandir($script->outputPath);
         
         if (!$files) {
+            // Без резултат папката на процеса не е нужна
+            if (core_Os::deleteDir($script->tempDir)) {
+                fconv_Processes::delete(array("#processId = '[#1#]'", $script->id));
+            }
             
             return $fileHndArr;
         }

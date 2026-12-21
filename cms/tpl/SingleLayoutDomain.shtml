@@ -66,19 +66,41 @@
             </table>
         </fieldset>
 
+        <fieldset class="detail-info">
+            <legend class="groupTitle">|Име и заглавия|*</legend>
+            <table>
+                <tr>
+                    <td class="gray-title aright" style="padding-right: 5px;">|Име на сайта|*:</td>
+                    <td>[#siteNameInfo#]</td>
+                </tr>
+                <!--ET_BEGIN siteAltNamesInfo-->
+                <tr>
+                    <td class="gray-title aright" style="padding-right: 5px;">|Други имена|*:</td>
+                    <td>[#siteAltNamesInfo#]</td>
+                </tr>
+                <!--ET_END siteAltNamesInfo-->
+                <!--ET_BEGIN seoTitle-->
+                <tr>
+                    <td class="gray-title aright" style="padding-right: 5px;">|Подпис в заглавията|*:</td>
+                    <td>[#seoTitle#]</td>
+                </tr>
+                <!--ET_END seoTitle-->
+                <tr>
+                    <td class="gray-title aright" style="padding-right: 5px;">|Заглавие на началната страница|*:</td>
+                    <td>[#homeTitlePreview#]</td>
+                </tr>
+                <tr>
+                    <td class="gray-title aright" style="padding-right: 5px;">|Заглавие на друга страница|*:</td>
+                    <td>[#pageTitlePreview#]</td>
+                </tr>
+            </table>
+        </fieldset>
+
         <!--ET_BEGIN SEO-->
         [#SEO#]
         <fieldset class="detail-info">
             <legend class="groupTitle">SEO</legend>
             <table>
-                <!--ET_BEGIN seoTitle-->
-                <tr>
-                    <td class="gray-title aright" style="padding-right: 5px;">
-                        Title:
-                    </td>
-                    <td>[#seoTitle#]</td>
-                </tr>
-                <!--ET_BEGIN seoTitle-->
                 <!--ET_BEGIN seoDescription-->
                 <tr>
                     <td class="gray-title aright" style="padding-right: 5px;">

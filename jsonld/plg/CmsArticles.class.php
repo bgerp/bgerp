@@ -114,7 +114,7 @@ class jsonld_plg_CmsArticles extends core_Plugin
     {
         $items = array(array(
             'name' => cms_Content::getVerbal($rec->menuId, 'menu'),
-            'url' => cms_Content::getContentUrl($rec->menuId),
+            'url' => cms_Content::getPublicCanonicalUrl(cms_Content::getContentUrl($rec->menuId)),
         ));
 
         // Нивото е XXXYYYZZZ - родителите са XXX000000 и XXXYYY000
@@ -136,7 +136,7 @@ class jsonld_plg_CmsArticles extends core_Plugin
             if ($parentRec && trim((string) $parentRec->body) !== '') {
                 $items[] = array(
                     'name' => cms_Articles::getVerbal($parentRec, 'title'),
-                    'url' => cms_Articles::getUrl($parentRec, true),
+                    'url' => cms_Content::getPublicCanonicalUrl(cms_Articles::getUrl($parentRec, true)),
                 );
             }
         }
@@ -162,7 +162,7 @@ class jsonld_plg_CmsArticles extends core_Plugin
             return null;
         }
 
-        return toUrl($url, 'absolute');
+        return cms_Content::getCanonicalUrl(toUrl($url, 'absolute'));
     }
 
 

@@ -31,6 +31,35 @@ class core_Os
 
 
     /**
+     * Срок за работните копия на fileman и fconv: нужни са до края на заявката или процеса
+     */
+    const TEMP_WORK_MAX_AGE = 86400;
+
+
+    /**
+     * Свободно място, което големите записи оставят за базата и останалите процеси
+     */
+    const TEMP_FREE_RESERVE = 104857600;
+
+
+    /**
+     * Дали в папката има място за още $bytes, без да се изяде резервът
+     * Когато мястото не може да се разбере, записът не се спира
+     *
+     * @param string $path
+     * @param float  $bytes
+     *
+     * @return bool
+     */
+    public static function hasFreeSpace($path, $bytes = 0)
+    {
+        $free = @disk_free_space($path);
+
+        return $free === false || $free - $bytes >= self::TEMP_FREE_RESERVE;
+    }
+
+
+    /**
      * Връща TRUE ако операционната система е Windows
      */
     public static function isWindows()
@@ -104,15 +133,10 @@ class core_Os
     public static function deleteDir($dir)
     {
         expect($dir && (strlen($dir) > 1));
-        foreach (glob(rtrim($dir, '/') . '/*') as $file) {
-            if (is_dir($file)) {
-                self::deleteDir($file);
-            } else {
-                @unlink($file);
-            }
+        if (!is_dir($dir) && !is_link($dir)) {
+            return false;
         }
-        
-        return @rmdir($dir);
+        return self::deleteDirectory($dir);
     }
     
     
@@ -155,6 +179,8 @@ class core_Os
 
         $delCnt = 0;
         $before = time() - $maxAge;
+        $conversionRoot = defined('FCONV_TEMP_PATH') ? realpath(FCONV_TEMP_PATH)
+            : (defined('EF_TEMP_PATH') ? realpath(EF_TEMP_PATH . '/fconv') : false);
         try {
             while (false !== ($entry = readdir($handle))) {
                 // Правилата на уеб сървъра не са временни файлове.
@@ -172,6 +198,10 @@ class core_Os
                 // lstat() използва времената на самата връзка, включително при липсваща цел.
                 $type = $stat['mode'] & 0170000;
                 if ($type === 0040000) {
+                    // Keep all inputs of an active conversion, including its scratch directory.
+                    if ($dir === $conversionRoot && self::conversionIsActive(preg_replace('/\.magick$/', '', $path), $before)) {
+                        continue;
+                    }
                     $delCnt += self::deleteOldFiles($path, $maxAge, $negativePattern, $positivePattern, $allowedRoot);
 
                     // Обхождането променя atime, а изтриването на децата - mtime.
@@ -209,6 +239,44 @@ class core_Os
         }
         
         return $delCnt;
+    }
+
+
+    public static function conversionIsActive($path, $before)
+    {
+        foreach (array($path, $path . '.magick') as $dir) {
+            clearstatcache(true, $dir);
+            if (self::isFilesystemLink($dir) || (file_exists($dir) && self::hasRecentEntry($dir, $before))) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+
+    // Fail closed on unreadable entries. Directory access times change during the scan itself.
+    private static function hasRecentEntry($path, $before)
+    {
+        clearstatcache(true, $path);
+        $stat = @lstat($path);
+        if (!$stat || $stat['mtime'] >= $before) {
+            return true;
+        }
+        if (($stat['mode'] & 0170000) !== 0040000) {
+            return $stat['atime'] >= $before;
+        }
+        $entries = @scandir($path);
+        if ($entries === false) {
+            return true;
+        }
+        foreach ($entries as $entry) {
+            if ($entry !== '.' && $entry !== '..' && self::hasRecentEntry($path . DIRECTORY_SEPARATOR . $entry, $before)) {
+                return true;
+            }
+        }
+
+        return false;
     }
 
 
@@ -295,7 +363,7 @@ class core_Os
         }
 
         for ($part = rtrim($dir, DIRECTORY_SEPARATOR === '\\' ? '/\\' : '/'); ; $part = $parent) {
-            if (is_link($part)) {
+            if (self::isFilesystemLink($part)) {
                 return false;
             }
             $parent = dirname($part);
@@ -335,10 +403,15 @@ class core_Os
     {
         // Конфигурацията на пакета core
         $conf = core_Packs::getConfig('core');
-        $maxAge = $conf->CORE_TEMP_PATH_MAX_AGE ?? 864000;
+        $maxAge = $conf->CORE_TEMP_PATH_MAX_AGE;
         
         // Резултат във вербален вид
         $resText = '';
+        $report = function ($delCnt, $path) use (&$resText) {
+            if ($delCnt > 0) {
+                $resText .= ($resText ? "\n" : '') . ($delCnt > 1 ? 'Бяха изтрити' : 'Беше изтрит') . " {$delCnt} " . ($delCnt > 1 ? 'файла' : 'файл') . ' от ' . htmlspecialchars($path, ENT_QUOTES, 'UTF-8');
+            }
+        };
 
         // SBF има собствени изключения, дори когато е вложен във временна папка.
         $sbfPath = defined('EF_SBF_PATH') ? self::getCleanupPath(EF_SBF_PATH) : false;
@@ -356,6 +429,17 @@ class core_Os
         }
         $tempExclude = $tempExcludes ? '#^(?:' . implode('|', $tempExcludes) . ')#' : null;
         
+        // Работните копия се чистят по-рано, но не и цялата временна папка, ако настройката съвпада с нея
+        $workAge = min($maxAge, self::TEMP_WORK_MAX_AGE);
+        foreach (array('FILEMAN_TEMP_PATH', 'FCONV_TEMP_PATH') as $name) {
+            $workPath = defined($name) ? self::getCleanupPath(constant($name)) : false;
+            if ($workPath === false || ($mainTempPath !== false &&
+                strpos($mainTempPath . DIRECTORY_SEPARATOR, $workPath . DIRECTORY_SEPARATOR) === 0)) {
+                continue;
+            }
+            $report(self::deleteOldFiles($workPath, $workAge, $tempExclude), $workPath);
+        }
+        
         // Пакетите може да използват временни папки извън общата EF_TEMP_PATH.
         $cleanedPaths = array();
         foreach (array('EF_TEMP_PATH', 'FILEMAN_TEMP_PATH', 'FCONV_TEMP_PATH') as $name) {
@@ -372,11 +456,8 @@ class core_Os
             if ($sbfPath !== false && strpos($tempPath, $sbfPath . DIRECTORY_SEPARATOR) === 0) {
                 $pathExclude = $setupMarkerPattern === null ? null : '#^' . $setupMarkerPattern . '#';
             }
-            $delCnt = self::deleteOldFiles($tempPath, $maxAge, $pathExclude);
+            $report(self::deleteOldFiles($tempPath, $maxAge, $pathExclude), $tempPath);
             $cleanedPaths[] = $tempPath;
-            if ($delCnt > 0) {
-                $resText .= ($resText ? "\n" : '') . ($delCnt > 1 ? 'Бяха изтрити' : 'Беше изтрит') . " {$delCnt} " . ($delCnt > 1 ? 'файла' : 'файл') . ' от ' . htmlspecialchars($tempPath, ENT_QUOTES, 'UTF-8');
-            }
         }
         
         // Изтриваме всички стари файлове в поддиректории на sbf които не започват със символа '_'
@@ -393,9 +474,7 @@ class core_Os
                 }
                 closedir($handle);
             }
-            if ($delCnt > 0) {
-                $resText .= ($resText ? "\n" : '') . ($delCnt > 1 ? 'Бяха изтрити' : 'Беше изтрит') . " {$delCnt} " . ($delCnt > 1 ? 'файла' : 'файл') . ' от ' . htmlspecialchars($sbfPath, ENT_QUOTES, 'UTF-8');
-            }
+            $report($delCnt, $sbfPath);
         }
         
         return $resText;
@@ -926,11 +1005,31 @@ class core_Os
     }
 
 
+    // PHP on Windows may report a directory junction as mode 0 instead of a symlink.
+    private static function isFilesystemLink($path)
+    {
+        return is_link($path) || (DIRECTORY_SEPARATOR === '\\' && (@lstat($path)['mode'] ?? null) === 0);
+    }
+
+
     /**
      * Изтриване на директория
      */
     public static function deleteDirectory($dir, $onlyEmpty = false)
     {
+        $dir = rtrim($dir, DIRECTORY_SEPARATOR === '\\' ? '/\\' : '/');
+        clearstatcache(true, $dir);
+        if ($dir === '' || dirname($dir) === $dir || in_array(basename($dir), array('.', '..'), true)) {
+            return false;
+        }
+        for ($parent = dirname($dir); $parent !== dirname($parent); $parent = dirname($parent)) {
+            if (self::isFilesystemLink($parent)) {
+                return false;
+            }
+        }
+        if (self::isFilesystemLink($dir)) {
+            return !$onlyEmpty && ((DIRECTORY_SEPARATOR === '\\' && @rmdir($dir)) || @unlink($dir));
+        }
         if (!file_exists($dir)) {
             
             return true;
@@ -938,10 +1037,14 @@ class core_Os
         
         if (!is_dir($dir)) {
             
-            return unlink($dir);
+            return @unlink($dir);
         }
         
-        foreach (scandir($dir) as $item) {
+        $items = @scandir($dir);
+        if ($items === false) {
+            return false;
+        }
+        foreach ($items as $item) {
             if ($item == '.' || $item == '..') {
                 continue;
             }
@@ -953,7 +1056,7 @@ class core_Os
         }
 
         if(!$onlyEmpty) {
-            $res = rmdir($dir);
+            $res = @rmdir($dir);
         } else {
             $res = true;
         }

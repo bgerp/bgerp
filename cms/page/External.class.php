@@ -30,10 +30,6 @@ class cms_page_External extends core_page_Active
      */
     public function prepare()
     {
-        // Параметри от конфигурацията
-        $conf = core_Packs::getConfig('core');
-        $this->prepend(cms_Domains::getSeoTitle(), 'PAGE_TITLE');
-
         // Ако е логнат потребител
         if (!core_Users::isContractor()) {
             bgerp_Notifications::subscribeCounter($this);
@@ -282,5 +278,45 @@ class cms_page_External extends core_page_Active
         
         // Добавяне на включвания външен код
         cms_Includes::insert($invoker);
+
+        self::placePageTitle($invoker);
+        self::placeOgUrl($invoker);
+    }
+
+
+    /**
+     * Насочва og:url към каноничния адрес - той се задава след подготовката на Open Graph
+     *
+     * @param core_ET $tpl
+     */
+    protected static function placeOgUrl($tpl)
+    {
+        $url = core_ET::escape(htmlspecialchars(cms_Content::getPageUrl(), ENT_QUOTES, 'UTF-8'));
+        $tpl->content = preg_replace_callback('/(<meta property="og:url" content=")[^"]*(")/', function ($m) use ($url) {
+
+            return $m[1] . $url . $m[2];
+        }, (string) ($tpl->content ?? ''), 1);
+    }
+
+
+    /**
+     * Сглобява заглавието, след като всички части на страницата са добавили темата си
+     *
+     * @param core_ET $tpl
+     */
+    protected static function placePageTitle($tpl)
+    {
+        $place = core_ET::toPlace('PAGE_TITLE');
+        $content = (string) ($tpl->content ?? '');
+        $start = strpos($content, $place);
+        $end = ($start !== false) ? strpos($content, '</title>', $start) : false;
+        if ($end === false) {
+
+            return;
+        }
+
+        $start += strlen($place);
+        $title = cms_Domains::getPageTitle(substr($content, $start, $end - $start), cms_Content::isHomePage());
+        $tpl->content = substr_replace($content, core_ET::escape(htmlspecialchars($title, ENT_QUOTES, 'UTF-8')), $start, $end - $start);
     }
 }

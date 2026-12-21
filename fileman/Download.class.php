@@ -414,18 +414,25 @@ class fileman_Download extends core_Manager
     /**
      * След проверка на достъпа отваряме точно разрешените данни, без публично копие.
      */
-    public static function openDownload($file)
+    public static function openDownload($file, $allowRisk = false)
     {
-        return self::openDownloadStream($file, null);
+        return self::openDownloadStream($file, null, $allowRisk);
     }
 
 
-    private static function openDownloadStream($file, $publication)
+    /**
+     * Рисков файл може да се свали за проверка само директно, без публично копие.
+     */
+    private static function openDownloadStream($file, $publication, $allowRisk = false)
     {
+        if ($allowRisk) {
+            expect404($allowRisk === true && $publication === null && haveRole('admin, debug'));
+        }
+
         $fh = $file->fileHnd ?? '';
         $name = $file->name ?? '';
         $dataId = (int) ($file->dataId ?? 0);
-        expect404($fh && $dataId > 0 && ($file->state ?? '') != 'rejected' && !fileman_FileSafety::isBlocked($file));
+        expect404($fh && $dataId > 0 && ($file->state ?? '') != 'rejected' && ($allowRisk || !fileman_FileSafety::isBlocked($file)));
         expect404($name !== '' && $name !== '.' && $name !== '..' && !preg_match('~[[:cntrl:]/\\\\]~', $name));
 
         $mvc = cls::get(get_called_class());
@@ -573,7 +580,9 @@ class fileman_Download extends core_Manager
         expect404(fileman_Versions::canReadVersion($fRec));
         $download = null;
         $link = null;
-        if (core_Users::isPowerUser()) {
+        if (fileman_FileSafety::isBlocked($fRec)) {
+            $download = self::openDownload($fRec, true);
+        } elseif (core_Users::isPowerUser()) {
             $link = $this->getDownloadUrl($fh, 1);
             expect404($link);
         } else {
@@ -721,7 +730,9 @@ class fileman_Download extends core_Manager
             header($name . ': ' . $value);
         }
 
-        readfile(fileman::extract($fRec->fileHnd ?? null));
+        $path = fileman::extract($fRec->fileHnd ?? null);
+        readfile($path);
+        fileman::deleteTempPath($path);
 
         fileman::logRead('Сваляне', $fRec->id ?? null);
 

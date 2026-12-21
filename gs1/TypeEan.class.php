@@ -137,7 +137,8 @@ class gs1_TypeEan extends type_Varchar
         $maxEan = substr($maxEan, 0, -1);
         $newEan = str::increment($maxEan);
         $newEan = $this->eanCheckDigit($newEan);
-        while ($mvc::fetchField(array("#{$field} = '[#1#]'", $newEan))) {
+        // Моделът може да пази номерата и другаде (напр. като код на артикул)
+        while ($mvc::fetchField(array("#{$field} = '[#1#]'", $newEan)) || (method_exists($mvc, 'isEanTaken') && $mvc::isEanTaken($newEan))) {
             $maxEan = substr($newEan, 0, -1);
             $newEan = str::increment($maxEan);
             $newEan = $this->eanCheckDigit($newEan);

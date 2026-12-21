@@ -662,6 +662,9 @@ class sales_Invoices extends deals_InvoiceMaster
                         $row->place = transliterate($row->place);
                     }
                     core_Lg::pop();
+                    if ($bankAddress = bank_OwnAccounts::getBankAddressForDoc($rec->accountId, $mvc, $rec, $rec->contragentCountryId ?? null, $rec->tplLang ?? null, $ownAcc)) {
+                        $row->bank = (!empty($row->bank) ? $row->bank . ', ' : '') . $bankAddress;
+                    }
                     $row->bic = $Varchar->toVerbal($ownAcc->bic);
 
                     if(!Mode::isReadOnly() && core_Users::isPowerUser()){

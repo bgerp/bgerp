@@ -2840,6 +2840,9 @@ function getSelText() {
         reportErr('JS error', err, {func: 'getSelText'});
     }
 
+    // getSelection() връща null в скрит iframe (Firefox)
+    txt = txt || '';
+
     // Ако има функция за превръщане в стринг
     if (txt.toString) {
 

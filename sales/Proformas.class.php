@@ -9,7 +9,7 @@
  * @package   sales
  *
  * @author    Ivelin Dimov <ivelin_pdimov@abv.bg>
- * @copyright 2006 - 2024 Experta OOD
+ * @copyright 2006 - 2026 Experta EOOD
  * @license   GPL 3
  *
  * @since     v 0.1
@@ -354,6 +354,9 @@ class sales_Proformas extends deals_InvoiceMaster
                 core_Lg::push($rec->tplLang);
                 $row->bank = transliterate(tr($Varchar->toVerbal($ownAcc->bank)));
                 core_Lg::pop();
+                if ($bankAddress = bank_OwnAccounts::getBankAddressForDoc($rec->accountId, $mvc, $rec, $rec->contragentCountryId ?? null, $rec->tplLang ?? null, $ownAcc)) {
+                    $row->bank = (!empty($row->bank) ? $row->bank . ', ' : '') . $bankAddress;
+                }
                 $row->bic = $Varchar->toVerbal($ownAcc->bic);
             }
         }

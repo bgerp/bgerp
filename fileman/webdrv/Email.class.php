@@ -73,6 +73,10 @@ class fileman_webdrv_Email extends fileman_webdrv_Generic
         
         // Вземаме съдържанието на таба за HTML
         $htmlPart = static::getHtmlTabTpl($htmlPartArr['url'] ?? null, $htmlPartArr['path'] ?? null);
+        if (!empty($htmlPartArr['path'])) {
+            // HTML-ът вече е прочетен, копието не е нужно
+            fileman::deleteTempPath($htmlPartArr['path']);
+        }
 
         // Подготвяме стрелките
         $resArray = self::getArrows($fRec);
