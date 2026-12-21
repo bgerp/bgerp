@@ -59,16 +59,26 @@ class core_Manager extends core_BaseClass
         return (object) array('id' => 3, 'ext' => 'pdf', 'status' => 'queued', 'lastUse' => dt::now());
     }
 }
-class core_ProtoSetup { public static function get($name) { return 'test-python'; } }
+class core_ProtoSetup
+{
+    public static $minMegapixels;
+    public static function get($name)
+    {
+        if ($name === 'MIN_IMAGE_MEGAPIXELS') return self::$minMegapixels ?? PROOFVIEW_MIN_IMAGE_MEGAPIXELS;
+        return 'test-python';
+    }
+}
 class core_Packs { public static function isInstalled($name) { return $name === 'proofview'; } }
 class core_Users { public static function isContractor() { return false; } }
 class core_Cache
 {
     public static $ready = 0;
     public static $pdfMode = 'proof';
+    public static $pixels = false;
     public static function get($type, $key)
     {
         if ($type === 'proofviewPdfKind3') return self::$pdfMode;
+        if ($type === 'proofviewPixels') return self::$pixels;
         check($type === 'proofviewRuntime', 'Unexpected cache');
         return self::$ready;
     }
@@ -126,6 +136,32 @@ $product = (object) array('id' => 12, 'name' => 'Box', 'allowed' => true);
 check(isset(proofview_Links::issueProduct($product, 60)['error']), 'A model requires a provider');
 
 core_Cache::$ready = 1;
+$image = clone $file;
+foreach (array('jpg', 'png') as $ext) {
+    $image->name = 'image.' . $ext;
+    foreach (array(
+        array(null, 1000000, false), array(null, 1000001, true),
+        array(0.5, 500000, false), array(0.5, 500001, true),
+        array(0, 1, true), array(0, false, true), array(2, 1500000, false),
+    ) as $case) {
+        list(core_ProtoSetup::$minMegapixels, core_Cache::$pixels, $expected) = $case;
+        check(proofview_Jobs::useForPreviewTab($image) === $expected, 'Incorrect image preview threshold');
+        check(proofview_Links::canShare($image) === $expected, 'Incorrect image link threshold');
+    }
+    check(proofview_Jobs::supports($image, false), 'A higher threshold must preserve issued links');
+}
+core_ProtoSetup::$minMegapixels = 0;
+foreach (array('svg', 'svgz', 'emf', 'cdr') as $ext) {
+    $image->name = 'image.' . $ext;
+    check(proofview_Jobs::useForPreviewTab($image), 'Zero must include small graphics');
+}
+$image->name = 'other.txt';
+check(!proofview_Jobs::useForPreviewTab($image) && !proofview_Links::canShare($image), 'Zero must preserve the format list');
+core_Cache::$ready = 0;
+$image->name = 'image.png';
+check(!proofview_Jobs::useForPreviewTab($image) && !proofview_Links::canShare($image), 'Zero still requires the worker');
+core_Cache::$ready = 1;
+core_ProtoSetup::$minMegapixels = null;
 foreach (array('ppt', 'pptx') as $ext) {
     check(proofview_Jobs::previewMode($ext, $file->dataId) === 'slides', 'Missing presentation mode');
 }

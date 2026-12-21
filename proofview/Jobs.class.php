@@ -13,7 +13,6 @@ class proofview_Jobs extends core_Manager
     const CONVERTED_FORMATS = array('ai', 'eps', 'ps', 'svg', 'svgz', 'emf', 'wmf', 'emz', 'wmz', 'xps', 'oxps');
     const PRESENTATIONS = array('ppt', 'pptx');
     const TIMEOUT = 240;
-    const MIN_IMAGE_PIXELS = 1000000;
 
     public function description()
     {
@@ -30,12 +29,19 @@ class proofview_Jobs extends core_Manager
         $this->setDbIndex('lastUse');
     }
 
-    public static function supports($file)
+    private static function minImagePixels()
     {
-        if (empty($file->dataId) || empty($file->name)) {
+        return round((float) proofview_Setup::get('MIN_IMAGE_MEGAPIXELS') * 1000000);
+    }
+
+    public static function supports($file, $checkImageSize = true)
+    {
+        $dataId = $file->dataId ?? null;
+        $name = $file->name ?? '';
+        if (!$dataId || !$name) {
             return false;
         }
-        return self::supportsSource($file->dataId, fileman_Files::getExt($file->name));
+        return self::supportsSource($dataId, fileman_Files::getExt($name), $checkImageSize);
     }
 
     /** Keep Fileman's preview for inputs the raster viewer cannot handle. */
@@ -44,21 +50,23 @@ class proofview_Jobs extends core_Manager
         if (!self::supports($file) || !self::workerAvailable()) {
             return false;
         }
-        $ext = fileman_Files::getExt($file->name);
+        $ext = fileman_Files::getExt($file->name ?? '');
         if ($ext === 'svg' || $ext === 'svgz') {
-            return !self::isSmallSvg(fileman_Data::fetchField($file->dataId, 'path'), $ext);
+            return !self::minImagePixels() || !self::isSmallSvg(fileman_Data::fetchField($file->dataId ?? null, 'path'), $ext);
         }
         if (in_array($ext, array('emz', 'wmz', 'emf', 'wmf', 'hpgl', 'plt', 'cdr'), true)) {
-            $images = fileman_Indexes::getInfoContentByFh($file->fileHnd, 'jpg');
-            $paths = self::rasterPaths($images, $file->dataId);
+            $minPixels = self::minImagePixels();
+            if (!$minPixels) return true;
+            $images = fileman_Indexes::getInfoContentByFh($file->fileHnd ?? '', 'jpg');
+            $paths = self::rasterPaths($images, $file->dataId ?? null);
             foreach ($paths as $path) {
                 $size = @getimagesize($path);
-                if ($size && ($size[0] * $size[1] > self::MIN_IMAGE_PIXELS || max($size[0], $size[1]) >= 2000)) return true;
+                if ($size && ($size[0] * $size[1] > $minPixels || max($size[0], $size[1]) >= 2000)) return true;
             }
             // Until the first conversion completes, a small Office metafile usually needs only fileman's preview.
             return !$paths && !in_array($ext, array('emz', 'wmz', 'emf', 'wmf'), true);
         }
-        return $ext !== 'pdf' || self::previewMode($ext, $file->dataId) !== 'fileman';
+        return $ext !== 'pdf' || self::previewMode($ext, $file->dataId ?? null) !== 'fileman';
     }
 
     /** Use the source format even if a public link has a different display name. */
@@ -118,7 +126,7 @@ class proofview_Jobs extends core_Manager
         return false;
     }
 
-    private static function supportsSource($dataId, $ext)
+    private static function supportsSource($dataId, $ext, $checkImageSize)
     {
         if (self::isCad($ext)) {
             return (bool) proofview_Cad::program();
@@ -144,6 +152,8 @@ class proofview_Jobs extends core_Manager
         if (!in_array($ext, $images, true)) {
             return false;
         }
+        $minPixels = $checkImageSize ? self::minImagePixels() : 0;
+        if (!$minPixels) return true;
         $pixels = core_Cache::get('proofviewPixels', $dataId);
         if ($pixels === false) {
             $path = fileman_Data::fetchField($dataId, 'path');
@@ -162,7 +172,7 @@ class proofview_Jobs extends core_Manager
             core_Cache::set('proofviewPixels', $dataId, $pixels, 1440);
         }
 
-        return $pixels > self::MIN_IMAGE_PIXELS;
+        return $pixels > $minPixels;
     }
 
     public static function supportsVectorDetail($ext)
@@ -277,7 +287,8 @@ class proofview_Jobs extends core_Manager
             if (!$job || $job->status !== 'queued') {
                 return;
             }
-            if (!self::supportsSource($job->dataId, $job->ext)) {
+            // Промяната на прага не прекъсва вече заявени изгледи.
+            if (!self::supportsSource($job->dataId ?? null, $job->ext ?? '', false)) {
                 $job->status = 'cold';
                 self::save($job, 'status');
                 return;

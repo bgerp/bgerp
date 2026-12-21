@@ -141,8 +141,9 @@ class proofview_Viewer extends core_Manager
             }
             $job = proofview_Jobs::fetch($link->jobId);
             $file = fileman_Files::fetch($link->fileId);
-            if (!$job || !$file || (int) $file->dataId !== (int) $job->dataId || fileman_Files::isDanger($file, 0.00001)
-                || !proofview_Jobs::supports($file) || $job->ext !== fileman_Files::getExt($file->name)) {
+            // Прагът за нови линкове не променя валидността на издадените.
+            if (!$job || !$file || (int) ($file->dataId ?? 0) !== (int) ($job->dataId ?? 0) || fileman_Files::isDanger($file, 0.00001)
+                || !proofview_Jobs::supports($file, false) || ($job->ext ?? '') !== fileman_Files::getExt($file->name ?? '')) {
                 self::unavailable();
             }
 

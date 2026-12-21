@@ -2,6 +2,7 @@
 
 defIfNot('PROOFVIEW_PYTHON', '');
 defIfNot('PROOFVIEW_WORKERS', 8);
+defIfNot('PROOFVIEW_MIN_IMAGE_MEGAPIXELS', 1);
 // Папка за готовите изгледи; празно означава EF_UPLOADS_PATH/proofview.
 defIfNot('PROOFVIEW_CACHE_PATH', '');
 
@@ -15,6 +16,7 @@ class proofview_Setup extends core_ProtoSetup
     public $configDescription = array(
         'PROOFVIEW_PYTHON' => array('varchar', 'caption=Python за растеризация->Изпълним файл'),
         'PROOFVIEW_WORKERS' => array('int(min=1,max=32)', 'caption=Растеризация->Максимален паралелизъм'),
+        'PROOFVIEW_MIN_IMAGE_MEGAPIXELS' => array('double(min=0)', 'caption=Изображения->Праг за преглед,unit=MP,hint=При 0 се показват всички поддържани изображения'),
     );
     public $cronSettings = array(
         array('systemId' => 'proofviewRender', 'description' => 'Подготовка на растерните изгледи', 'controller' => 'proofview_Jobs', 'action' => 'Render', 'period' => 1, 'offset' => 0, 'timeLimit' => 300),
