@@ -454,18 +454,11 @@ class rack_MovementGenerator3 extends core_Manager
 
 				$remaining = self::ffix($zoneQty);
 
-				// Палети, които имат наличност
-				$validPallets = array();
-				foreach ($pArr as $pId => $pQty) {
-					if ($pQty > 0) $validPallets[$pId] = $pQty;
-				}
-
-				// Кандидати за цели палети
+				// Дори без цял палет зоната може да се допълни от непълните.
 				$fullIdx = array();
-				foreach ($validPallets as $pid => $qty) {
+				foreach ($pArr as $pid => $qty) {
 					if ($qty >= $qInPallet) $fullIdx[] = $pid;
 				}
-				if (empty($fullIdx)) continue;
 
 				// 4.2 Подреждане според избраната стратегия
 				$deprioFirstRow = ($strategy !== 'oldest');
@@ -498,18 +491,18 @@ class rack_MovementGenerator3 extends core_Manager
 					$remaining   = self::ffix($remaining - $take);
 
 					// Smart Return при остатък и не-първи ред
-					if ($pArr[$pId] > 0 && !$pallet->_isFirstRow) {
+					if ($remaining <= 0 && $pArr[$pId] > 0 && empty($pallet->_isFirstRow)) {
 						$smart = self::trySmartReturn($pallet, $pArr[$pId], $storeId, $qInPallet);
 						if ($smart) $res[] = $smart;
 					}
 				}
 
-				// Ако има остатък – взимаме частични количества
+				// След вземането на цели палети и на същите позиции може да е останало количество.
 				if ($remaining > 0) {
 
 					$brokenIdx = array();
-					foreach ($validPallets as $pid => $qty) {
-						if ($qty < $qInPallet && $qty > 0) $brokenIdx[] = $pid;
+					foreach ($pArr as $pid => $qty) {
+						if ($qty > 0) $brokenIdx[] = $pid;
 					}
 
 					if (!empty($brokenIdx)) {
@@ -644,16 +637,17 @@ class rack_MovementGenerator3 extends core_Manager
 		// 2) Най-голямото повтарящо се количество
 		$cnt = [];
 		foreach ($pallets as $iRec) {
-			$q = self::ffix($iRec->quantity);
+			$q = self::ffix($iRec->quantity ?? 0);
 			if ($q <= 0) continue;
-			if (!isset($cnt[$q])) $cnt[$q] = 0;
-			$cnt[$q]++;
+			// Числов ключ от тип float би отрязал дробната част на килограмите.
+			$key = sprintf('%.6F', $q);
+			$cnt[$key] = ($cnt[$key] ?? 0) + 1;
 		}
 
 		$bestRepeatQty = 0.0;
 		foreach ($cnt as $q => $n) {
 			if ($n >= 2 && $q > $bestRepeatQty) {
-				$bestRepeatQty = $q;
+				$bestRepeatQty = (float) $q;
 			}
 		}
 		if ($bestRepeatQty > 0) {
