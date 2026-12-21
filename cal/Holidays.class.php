@@ -578,15 +578,15 @@ class cal_Holidays extends core_Master
     public static function on_BeforeImportRec($mvc, &$rec)
     {
         if ((BGERP_GIT_BRANCH == 'dev') || (BGERP_GIT_BRANCH == 'test')) {
-            if ($oRec = $mvc->fetch(array("#key = '[#1#]'", $rec->key))) {
+            $key = $rec->key ?? '';
+            if ($key !== '' && ($oRec = $mvc->fetch(array("#key = '[#1#]'", $key)))) {
                 $info = $rec->info ?? null;
-                if (!$info) {
-                    if (isset($rec->csv_info) && strlen($rec->csv_info) != 0) {
-                        $info = str_replace('\"', '"', $rec->csv_info);
-                    }
+                $csvInfo = $rec->csv_info ?? '';
+                if (!$info && $csvInfo !== '') {
+                    $info = str_replace('\"', '"', $csvInfo);
                 }
                 
-                if ($info != $oRec->info) {
+                if ($info != ($oRec->info ?? null)) {
                     wp($rec, $oRec);
                 }
             }
