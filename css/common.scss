@@ -4394,3 +4394,19 @@ $noticeColor: #1976D2;
 	line-height: 1.4;
 	text-align: left;
 }
+
+// Наличността и движението за деня в касата - таблиците с еднаква ширина
+.cash-in-day {
+    display: inline-block;
+    table {
+        width: 100%;
+        margin-top: 20px;
+    }
+    .cash-day-title {
+        margin-top: 25px;
+        font-weight: bold;
+    }
+    .cash-day-title + table {
+        margin-top: 6px;
+    }
+}

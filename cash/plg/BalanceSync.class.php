@@ -154,8 +154,9 @@ class cash_plg_BalanceSync extends core_Plugin
                 if(!array_key_exists($jRec->docType, $kData->docs)) {
                     $kData->docs[$jRec->docType] = (object)array('quantity' => 0, 'docs' => array());
                 }
-                $kData->docs[$jRec->docType]->quantity += $isCash ? $quantity : $amount;
-                $kData->docs[$jRec->docType]->docs[$jRec->docId] = $jRec->docId;
+                $docQuantity = $isCash ? $quantity : $amount;
+                $kData->docs[$jRec->docType]->quantity += $docQuantity;
+                $kData->docs[$jRec->docType]->docs[$jRec->docId] = ($kData->docs[$jRec->docType]->docs[$jRec->docId] ?? 0) + $docQuantity;
             }
         }
 

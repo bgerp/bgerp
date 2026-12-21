@@ -298,46 +298,63 @@ class cash_Cases extends core_Master
     private function renderDayData($rec)
     {
         $day = is_array($rec->blData) ? ($rec->blData['day'] ?? null) : null;
-        if(!is_object($day) || $day->date != dt::today()) return null;
+        if(!is_object($day) || $day->date != dt::today()) {
+            $day = (object)array('cash' => array(), 'nonCash' => array());
+        }
 
+        // Без движения днес салдото в началото на деня е наличността - показва се, ако има чакащи бележки
+        $posData = is_array($rec->posData) ? $rec->posData : array();
+        foreach ($posData as $currencyId => $pData) {
+            if(!array_key_exists($currencyId, $day->cash)) {
+                $blQuantity = (is_array($rec->blData) && isset($rec->blData[$currencyId])) ? $rec->blData[$currencyId]->quantity : 0;
+                $day->cash[$currencyId] = (object)array('start' => $blQuantity, 'quantity' => 0, 'docs' => array());
+            }
+        }
+
+        // Безналичните (502) са в основната валута
+        $baseCurrencyCode = acc_Periods::getBaseCurrencyCode();
         $rows = array();
         foreach (array('cash', 'nonCash') as $group) {
             foreach ($day->{$group} as $key => $kData) {
                 // Документи с нулево нетно движение (напр. ПКО изцяло с карта в брой) не се показват
                 $docs = array_filter($kData->docs, function($dData) {return round($dData->quantity, 2) != 0;});
-                $waiting = ($group == 'cash' && is_array($rec->posData) && isset($rec->posData[$key])) ? $rec->posData[$key]->quantity : 0;
+                $waiting = ($group == 'cash' && isset($posData[$key])) ? $posData[$key]->quantity : 0;
                 if(!countR($docs) && empty($waiting)) continue;
 
-                $caption = ($group == 'cash') ? currency_Currencies::getCodeById($key) : cond_Payments::getTitleById($key);
+                $currencyCode = ($group == 'cash') ? currency_Currencies::getCodeById($key) : $baseCurrencyCode;
+
+                // Безналичният метод се изписва при движенията, защото колоната е само за валутата
+                $paymentSuffix = ($group == 'nonCash') ? ' (' . tr(cond_Payments::getTitleById($key)) . ')' : '';
                 $groupRows = array();
                 $total = 0;
                 if($group == 'cash') {
                     $total = $kData->start ?? 0;
-                    $groupRows[] = self::getDayRow(tr('Салдо в началото на деня'), $total);
+                    $groupRows[] = self::getDayRow(tr('Салдо в началото на деня'), $total, $currencyCode);
                 }
 
                 foreach ($docs as $docType => $dData) {
                     $Doc = cls::get($docType);
                     $isDocument = cls::haveInterface('doc_DocumentIntf', $Doc);
                     $links = array();
-                    foreach ($dData->docs as $docId) {
+                    foreach ($dData->docs as $docId => $docQuantity) {
+                        if(round($docQuantity, 2) == 0) continue;
                         $links[] = $isDocument ? $Doc->getLink($docId, 0) : "#{$docId}";
                     }
-                    $groupRows[] = self::getDayRow(tr($Doc->singleTitle ?? $Doc->title), $dData->quantity, implode(', ', $links));
+                    $groupRows[] = self::getDayRow(tr($Doc->singleTitle ?? $Doc->title) . $paymentSuffix, $dData->quantity, $currencyCode, implode(', ', $links));
                     $total += $dData->quantity;
                 }
 
                 if($group == 'cash') {
                     if(!empty($waiting)) {
-                        $groupRows[] = self::getDayRow(tr('Чакащи ПОС бележки'), $waiting);
+                        $groupRows[] = self::getDayRow(tr('Чакащи ПОС бележки'), $waiting, $currencyCode);
                         $total += $waiting;
                     }
-                    $groupRows[] = self::getDayRow(tr('Очаквана наличност'), $total, '', true);
+                    $groupRows[] = self::getDayRow(tr('Очаквана наличност'), $total, $currencyCode, '', true);
                 } else {
-                    $groupRows[] = self::getDayRow(tr('Общо за деня'), $total, '', true);
+                    $groupRows[] = self::getDayRow(tr('Общо за деня') . $paymentSuffix, $total, $currencyCode, '', true);
                 }
 
-                $groupRows[0]->key = $caption;
+                $groupRows[0]->key = $currencyCode;
                 $rows = array_merge($rows, $groupRows);
             }
         }
@@ -350,17 +367,23 @@ class cash_Cases extends core_Master
         $fieldset->FLD('quantity', 'double');
         $table = cls::get('core_TableView', array('mvc' => $fieldset));
 
-        return $table->get($rows, 'key=Валута / плащане,title=Движение,docs=Документи,quantity=Сума');
+        return $table->get($rows, 'key=Валута,title=Движение,docs=Документи,quantity=Сума');
     }
 
 
     /**
      * Ред от таблицата с движението за деня
      */
-    private static function getDayRow($title, $quantity, $docs = '', $isTotal = false)
+    private static function getDayRow($title, $quantity, $currencyCode, $docs = '', $isTotal = false)
     {
         $quantityVerbal = core_Type::getByName('double(decimals=2)')->toVerbal($quantity);
-        $quantityVerbal = ht::styleNumber($quantityVerbal, $quantity);
+
+        // Движенията по документи - приходите в зелено и с "+"
+        if($docs !== '' && $quantity > 0) {
+            $quantityVerbal = '+' . $quantityVerbal;
+        }
+        $quantityVerbal = ht::styleNumber($quantityVerbal, $quantity, ($docs !== '') ? 'green' : null);
+        $quantityVerbal = currency_Currencies::decorate($quantityVerbal, $currencyCode, true);
         if($isTotal) {
             $title = "<b>{$title}</b>";
             $quantityVerbal = "<b>{$quantityVerbal}</b>";
