@@ -26,6 +26,12 @@ class speedy_Adapter extends core_BaseClass
 
 
     /**
+     * Кодове на грешки за невалидни данни в заявката (Appendix "Error Codes" в документацията на API-то)
+     */
+    const INVALID_REQUEST_DATA_CODES = array(100, 120, 160, 180, 300, 400, 410, 415, 420, 425, 430, 435, 440, 445, 450, 455, 460, 500, 510, 515, 520, 600, 605, 610, 615, 620, 630, 700, 710, 800, 805, 810);
+
+
+    /**
      * Изпълнение на заявка към API-то на спиди
      *
      * @param string $param           - параметрите на АПИ-то
@@ -87,12 +93,14 @@ class speedy_Adapter extends core_BaseClass
         $response = @json_decode($json);
         if(isset($response->error->message)){
             $errorMsg = $response->error->message;
+            $logType = 'err';
             if($errorMsg == 'bg.error.invalid.credentials'){
                 $errorMsg = 'Невалидно потребителско име и/или парола';
+            } elseif(in_array((int) ($response->error->code ?? 0), self::INVALID_REQUEST_DATA_CODES, true)) {
+                // Невалидни данни в заявката - показват се и във формата
+                $logType = 'warning';
             }
-
-            // Отказите на Спиди са най-често за въведени данни, които се показват и във формата
-            log_System::add(get_called_class(), $errorMsg, null, 'warning');
+            log_System::add(get_called_class(), $errorMsg, null, $logType);
 
             return false;
         }

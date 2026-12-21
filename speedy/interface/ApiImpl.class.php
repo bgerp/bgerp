@@ -495,6 +495,23 @@ class speedy_interface_ApiImpl extends core_BaseClass
                 $form->setError('complexName', 'При избран тип комплекс трябва да е посочен');
             }
 
+            // Спиди приема улица или комплекс с номер или блок, или целия адрес само в уточнението
+            if(empty($rec->receiverSpeedyOffice)){
+                $sameAsComplex = self::isStreetSameAsComplex($rec->receiverAddress ?? null, $rec->receiverAddressNo ?? null, $rec->complexName ?? null);
+                $hasStreet = !$sameAsComplex && !empty($rec->receiverAddress);
+                $hasStreetNo = !$sameAsComplex && !empty($rec->receiverAddressNo);
+                $hasComplex = !empty($rec->complexName);
+                $hasBlock = !empty($rec->receiverBlock);
+
+                if($hasStreet || $hasStreetNo || $hasComplex || $hasBlock){
+                    if(!($hasStreet || $hasComplex) || !($hasStreetNo || $hasBlock)){
+                        $form->setError('receiverAddress,complexName,receiverAddressNo,receiverBlock', 'Посочете улица или комплекс заедно с номер или блок, или оставете тези полета празни и попълнете целия адрес в "Уточнение"');
+                    }
+                } elseif(empty($rec->receiverNotes)){
+                    $form->setError('receiverAddress,receiverNotes', 'Попълнете адреса за доставка');
+                }
+            }
+
             $parcelInfo = type_Table::toArray($rec->parcelInfo ?? null);
             $parcelCount = countR($parcelInfo);
             // Теглото в таблицата е текст като "2,5" - сумира се след разпознаване
