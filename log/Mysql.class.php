@@ -278,6 +278,7 @@ class log_Mysql extends core_Manager {
             $data->toolbar->addBtn('Незиползвани индекси', array($mvc, 'UnusedIndexes', 'ret_url' => true));
             $data->toolbar->addBtn('Системни променливи', array($mvc, 'SystemVariables', 'ret_url' => true));
             $data->toolbar->addBtn('Статистика по таблици', array($mvc, 'TableIoStats', 'ret_url' => true));
+            if (haveRole('debug')) $data->toolbar->addBtn('Процеси', array($mvc, 'Processes'));
             $data->toolbar->addBtn('Кеш на заявките', array($mvc, 'QueryCacheStatus', 'ret_url' => true));
            
         }
@@ -529,6 +530,128 @@ class log_Mysql extends core_Manager {
     }
     
 
+    /** Keep diagnostics on the primary without changing the caller's connection. */
+    private function diagnosticsDb()
+    {
+        $db = clone $this->db;
+        if ($db->dbRole === 'replica') $db->restorePrimary();
+
+        return $db;
+    }
+
+
+    /** Exclude literal values, comments and account management statements from reports. */
+    private static function processSql($sql)
+    {
+        $sql = trim((string) $sql);
+        if ($sql === '') return '';
+        if (!preg_match('/^(SELECT|INSERT|UPDATE|DELETE|REPLACE|ALTER\s+TABLE|CREATE\s+(?:UNIQUE\s+)?INDEX|DROP\s+INDEX|TRUNCATE|OPTIMIZE|ANALYZE|REPAIR|LOCK\s+TABLES|SHOW|WITH|EXPLAIN)\b/i', $sql)) {
+            return '[скрита заявка]';
+        }
+        // Fail closed on incomplete literals, including queries truncated by the server.
+        $sql = preg_replace('~\x27(?:[^\x27\\\\]++|\\\\.|\x27\x27)*+\x27|"(?:[^"\\\\]++|\\\\.|"")*+"|/\*.*?\*/|(?:\#|--\s)[^\r\n]*|\b(?:0x[0-9a-f]+|\d+(?:\.\d+)?(?:e[+-]?\d+)?)\b~is', '?', $sql);
+        if ($sql === null || strpbrk($sql, "'\"") !== false || strpos($sql, '/*') !== false) {
+            return '[скрита заявка]';
+        }
+        $sql = preg_replace('/\s+/', ' ', $sql);
+
+        return mb_strlen($sql) > 2000 ? mb_substr($sql, 0, 2000) . '…' : $sql;
+    }
+
+
+    /** A read-only snapshot, independent of performance_schema. */
+    public function act_Processes()
+    {
+        requireRole('debug');
+        $db = $this->diagnosticsDb();
+        $html = "<div style='padding:0.5em'><h1>Процеси на MySQL</h1>";
+        $all = Request::get('showSleep', 'int') == 1;
+        $html .= ht::createBtn('Обновяване', array($this, 'Processes', 'showSleep' => (int) $all)) . ' ';
+        $html .= ht::createBtn('Статистика по таблици', array($this, 'TableIoStats'));
+        $html .= ' ' . ht::createBtn($all ? 'Само активните' : 'Покажи и спящите', array($this, 'Processes', 'showSleep' => (int) !$all));
+        try {
+            $res = $db->query('SHOW FULL PROCESSLIST');
+        } catch (core_exception_Db | mysqli_sql_exception $e) {
+            return $this->renderWrapping($html . '<p>Неуспешно извличане на процесите. Проверете достъпа на потребителя на MySQL.</p></div>');
+        }
+
+        $ownId = $db->connect()->thread_id;
+        $rows = array();
+        $sleep = $waiting = $alter = 0;
+        while ($r = $db->fetchObject($res)) {
+            if ($r->db !== $db->dbName || $r->Id == $ownId) continue;
+            $idle = $r->Command === 'Sleep';
+            if ($idle) {
+                $sleep++;
+                if (!$all) continue;
+            }
+            $wait = (bool) preg_match('/wait|locked/i', (string) $r->State);
+            $ddl = (bool) preg_match('/^\s*ALTER\s+TABLE\b/i', (string) $r->Info);
+            $waiting += (int) $wait;
+            $alter += (int) $ddl;
+            $rows[] = array('priority' => $ddl ? 0 : ($wait ? 1 : ($idle ? 3 : 2)),
+                'cells' => array($r->Id, $r->Command, (int) $r->Time, $r->State ?? '',
+                    isset($r->Progress) && ($ddl || $r->Progress > 0) ? round($r->Progress, 2) . '%' : '',
+                    self::processSql($r->Info)));
+        }
+        $db->freeResult($res);
+        usort($rows, function ($a, $b) {
+            return ($a['priority'] <=> $b['priority']) ?: ($b['cells'][2] <=> $a['cells'][2]);
+        });
+
+        $escape = function ($s) { return htmlspecialchars((string) $s, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8'); };
+        $active = count($rows) - ($all ? $sleep : 0);
+        $summary = dt::now() . " | Активни $active | ALTER TABLE $alter | Изчакват $waiting | Спящи $sleep";
+        $html .= '<p><b>' . $summary . '</b></p><p>База ' . $escape($db->dbName)
+            . '. Без право PROCESS се виждат само връзките на текущия MySQL потребител. Времето е в текущото състояние.</p>';
+        $headers = array('ID', 'Команда', 'Секунди', 'Състояние', 'Напредък', 'SQL без стойности');
+        $report = array($summary, implode("\t", $headers));
+        if (!$rows) $html .= '<p>Няма други видими процеси за този изглед.</p>';
+        $html .= "<div style='overflow:auto'><table class='listTable'><tr><th>" . implode('</th><th>', $headers) . '</th></tr>';
+        foreach ($rows as $item) {
+            $cells = $item['cells'];
+            $report[] = implode("\t", $cells);
+            $style = $item['priority'] <= 1 ? " style='font-weight:bold'" : '';
+            $html .= "<tr{$style}><td>" . implode('</td><td>', array_map($escape, array_slice($cells, 0, 5)))
+                . "</td><td style='max-width:65em;white-space:normal;overflow-wrap:anywhere'><code>" . $escape($cells[5]) . '</code></td></tr>';
+        }
+        $html .= "</table></div><details><summary>Текст за копиране без потребители и адреси</summary>"
+            . "<textarea readonly rows='10' style='width:100%' onclick='this.select()'>" . $escape(implode("\n", $report)) . '</textarea></details></div>';
+
+        return $this->renderWrapping($html);
+    }
+
+    /** Read storage estimates only on demand; never count rows in production tables. */
+    public function act_TableSizes()
+    {
+        requireRole('debug');
+        $db = $this->diagnosticsDb();
+        $html = "<div style='padding:0.5em'><h1>Размери на таблиците</h1>";
+        $html .= ht::createBtn('Процеси', array($this, 'Processes')) . ' ';
+        $html .= ht::createBtn('Статистика по таблици', array($this, 'TableIoStats'));
+        try {
+            $res = $db->query("SELECT TABLE_NAME, TABLE_ROWS, DATA_LENGTH, INDEX_LENGTH
+                FROM information_schema.TABLES WHERE TABLE_SCHEMA = DATABASE() AND TABLE_TYPE = 'BASE TABLE'
+                ORDER BY DATA_LENGTH + INDEX_LENGTH DESC, TABLE_NAME");
+        } catch (core_exception_Db | mysqli_sql_exception $e) {
+            return $this->renderWrapping($html . '<p>Неуспешно четене на размерите от information_schema.</p></div>');
+        }
+        $html .= "<p>Приблизителни стойности от MySQL за текущата база. Първо са най-големите таблици.</p>
+            <div style='overflow:auto'><table class='listTable'><tr><th>Таблица</th><th>Редове ≈</th><th>Данни (MiB)</th><th>Индекси (MiB)</th><th>Общо (MiB)</th></tr>";
+        while ($r = $db->fetchObject($res)) {
+            $html .= '<tr><td>' . core_Type::escape($r->TABLE_NAME) . '</td>';
+            $html .= "<td style='text-align:right'>" . (isset($r->TABLE_ROWS) ? number_format($r->TABLE_ROWS, 0, '.', ' ') : '—') . '</td>';
+            foreach (array($r->DATA_LENGTH, $r->INDEX_LENGTH, $r->DATA_LENGTH + $r->INDEX_LENGTH) as $bytes) {
+                $html .= "<td style='text-align:right'>" . number_format($bytes / 1048576, 2, '.', ' ') . '</td>';
+            }
+            $html .= '</tr>';
+        }
+        $db->freeResult($res);
+
+        return $this->renderWrapping($html . '</table></div></div>');
+    }
+
+
     public function act_TableIoStats()
     {
         requireRole('debug');
@@ -538,12 +661,24 @@ class log_Mysql extends core_Manager {
                     ps.COUNT_READ AS count_read,
                     ps.COUNT_WRITE AS count_write
                   FROM performance_schema.table_io_waits_summary_by_table AS ps
-                  WHERE ps.OBJECT_SCHEMA = '{$this->db->dbName}'
+                  WHERE ps.OBJECT_SCHEMA = DATABASE()
                   ORDER BY ps.OBJECT_NAME;";
 
-        $dbRes = $this->db->query($query);
-
         $html = "<div style='padding:0.5em'><h1>Статистика на таблиците</h1>";
+        $html .= ht::createBtn('Процеси', array($this, 'Processes')) . ' ';
+        $html .= ht::createBtn('Размери на таблиците', array($this, 'TableSizes'));
+        $db = $this->diagnosticsDb();
+        try {
+            $status = $db->query("SHOW VARIABLES LIKE 'performance_schema'");
+            $variable = $db->fetchObject($status);
+            $db->freeResult($status);
+            if (!$variable || $variable->Value === 'OFF') {
+                return $this->renderWrapping($html . '<p>performance_schema е изключена или липсва. Бутонът „Процеси“ работи независимо от нея.</p></div>');
+            }
+            $dbRes = $db->query($query);
+        } catch (core_exception_Db | mysqli_sql_exception $e) {
+            return $this->renderWrapping($html . '<p>Неуспешно четене на performance_schema. Проверете наличността и правата за достъп.</p></div>');
+        }
 
         if ($dbRes && $this->db->numRows($dbRes)) {
             $html .= "<table class='listTable' style='margin-top:1em'>
@@ -552,23 +687,21 @@ class log_Mysql extends core_Manager {
                             <th><strong>Брой четения</strong></th>
                             <th><strong>Брой записвания</strong></th>
                           </tr>";
-            while ($rec = $this->db->fetchObject($dbRes)) {
+            while ($rec = $db->fetchObject($dbRes)) {
+                $tableName = core_Type::escape($rec->object_name);
                 $html .= "<tr>
-                            <td>{$rec->object_name}</td>
+                            <td>{$tableName}</td>
                             <td>{$rec->count_read}</td>
                             <td>{$rec->count_write}</td>
                           </tr>";
             }
             $html .= '</table>';
         } else {
-            $html .= '<div>Няма резултати</div>';
+            $html .= '<p>Няма събрани данни за четене и запис в тази база. Размерите и процесите се проверяват отделно.</p>';
         }
+        $db->freeResult($dbRes);
 
-        $html .= '</div>';
-
-        $html = $this->renderWrapping($html);
-
-        return $html;
+        return $this->renderWrapping($html . '</div>');
     }
 
     public function act_QueryCacheStatus()

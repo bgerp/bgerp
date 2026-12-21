@@ -59,16 +59,26 @@ class core_Manager extends core_BaseClass
         return (object) array('id' => 3, 'ext' => 'pdf', 'status' => 'queued', 'lastUse' => dt::now());
     }
 }
-class core_ProtoSetup { public static function get($name) { return 'test-python'; } }
+class core_ProtoSetup
+{
+    public static $minMegapixels;
+    public static function get($name)
+    {
+        if ($name === 'MIN_IMAGE_MEGAPIXELS') return self::$minMegapixels ?? PROOFVIEW_MIN_IMAGE_MEGAPIXELS;
+        return 'test-python';
+    }
+}
 class core_Packs { public static function isInstalled($name) { return $name === 'proofview'; } }
 class core_Users { public static function isContractor() { return false; } }
 class core_Cache
 {
     public static $ready = 0;
     public static $pdfMode = 'proof';
+    public static $pixels = false;
     public static function get($type, $key)
     {
         if ($type === 'proofviewPdfKind3') return self::$pdfMode;
+        if ($type === 'proofviewPixels') return self::$pixels;
         check($type === 'proofviewRuntime', 'Unexpected cache');
         return self::$ready;
     }
@@ -126,6 +136,32 @@ $product = (object) array('id' => 12, 'name' => 'Box', 'allowed' => true);
 check(isset(proofview_Links::issueProduct($product, 60)['error']), 'A model requires a provider');
 
 core_Cache::$ready = 1;
+$image = clone $file;
+foreach (array('jpg', 'png') as $ext) {
+    $image->name = 'image.' . $ext;
+    foreach (array(
+        array(null, 1000000, false), array(null, 1000001, true),
+        array(0.5, 500000, false), array(0.5, 500001, true),
+        array(0, 1, true), array(0, false, true), array(2, 1500000, false),
+    ) as $case) {
+        list(core_ProtoSetup::$minMegapixels, core_Cache::$pixels, $expected) = $case;
+        check(proofview_Jobs::useForPreviewTab($image) === $expected, 'Incorrect image preview threshold');
+        check(proofview_Links::canShare($image) === $expected, 'Incorrect image link threshold');
+    }
+    check(proofview_Jobs::supports($image, false), 'A higher threshold must preserve issued links');
+}
+core_ProtoSetup::$minMegapixels = 0;
+foreach (array('svg', 'svgz', 'emf', 'cdr') as $ext) {
+    $image->name = 'image.' . $ext;
+    check(proofview_Jobs::useForPreviewTab($image), 'Zero must include small graphics');
+}
+$image->name = 'other.txt';
+check(!proofview_Jobs::useForPreviewTab($image) && !proofview_Links::canShare($image), 'Zero must preserve the format list');
+core_Cache::$ready = 0;
+$image->name = 'image.png';
+check(!proofview_Jobs::useForPreviewTab($image) && !proofview_Links::canShare($image), 'Zero still requires the worker');
+core_Cache::$ready = 1;
+core_ProtoSetup::$minMegapixels = null;
 foreach (array('ppt', 'pptx') as $ext) {
     check(proofview_Jobs::previewMode($ext, $file->dataId) === 'slides', 'Missing presentation mode');
 }
@@ -178,4 +214,34 @@ $model = proofview_Links::issueProduct($product, 60, null, $fh);
 $context = core_Manager::$saved->viewData ?? core_Manager::$saved;
 check(isset($model['url']) && $fh === 'test9' && $context->productId === 12 &&
     $context->fileId === 9 && $context->modelDataId === 19, 'Model snapshot changed');
+
+// Липсваща плочка от публикувана пирамида се различава от плочка извън страницата.
+$cache = sys_get_temp_dir() . '/proofview-test-' . bin2hex(random_bytes(4));
+mkdir($cache . '/0/0/10', 0700, true);
+touch($cache . '/0/0/10/0_0.webp');
+touch($cache . '/empty.webp');
+$tiles = (object) array('manifest' => array('tileSize' => 256, 'sparse' => true), 'page' => array('maxLevel' => 10, 'width' => 600, 'height' => 300),
+    'view' => json_decode('{"id":0,"empty":{"10":[1]}}', true), 'directory' => $cache . '/0/0', 'root' => $cache, 'format' => 'webp');
+$tilePath = new ReflectionMethod('proofview_Viewer', 'tilePath');
+if (PHP_VERSION_ID < 80100) $tilePath->setAccessible(true);
+try {
+    check($tilePath->invoke(null, $tiles, 10, 0, 0) === $cache . '/0/0/10/0_0.webp', 'Stored tile not served');
+    check($tilePath->invoke(null, $tiles, 10, 3, 0) === null && $tilePath->invoke(null, $tiles, 11, 0, 0) === null, 'Tile outside the page');
+    check($tilePath->invoke(null, $tiles, 10, 1, 0) === $cache . '/empty.webp', 'Transparent tile not shared');
+    check($tilePath->invoke(null, $tiles, 10, 2, 1) === false, 'Lost tile not detected');
+    unset($tiles->view['empty']);
+    check($tilePath->invoke(null, $tiles, 10, 2, 1) === $cache . '/empty.webp', 'Older sparse pyramid changed');
+    unlink($cache . '/empty.webp');
+    check($tilePath->invoke(null, $tiles, 10, 1, 0) === false, 'Lost transparent tile not detected');
+    $tiles->manifest['sparse'] = false;
+    check($tilePath->invoke(null, $tiles, 10, 2, 1) === null, 'Complete pyramid changed');
+} finally {
+    foreach (array('/0/0/10/0_0.webp', '/empty.webp') as $name) {
+        if (is_file($cache . $name)) unlink($cache . $name);
+    }
+    rmdir($cache . '/0/0/10');
+    rmdir($cache . '/0/0');
+    rmdir($cache . '/0');
+    rmdir($cache);
+}
 echo ($legacy ? 'Legacy' : 'Registry') . " publication checks passed.\n";

@@ -181,8 +181,13 @@ abstract class deals_DealMaster extends deals_DealBase
                 // Ако крайния им срок е в миналото и има НЕПЛАТЕНО
                 if(strtotime($dueDate) < $todayTimestamp){
                     $explained .= " e по-малко от сега<br />";
-                    $diff = round(($invRec->amount - $invRec->payout) * $invRec->rate, 2);
-                    $diff = deals_Helper::getSmartBaseCurrency($diff, $invRec->date, $rec->valior);
+                    // Във валутата на сделката - по нейния курс, иначе при друг курс на фактурата просрочието не съвпада с неплатеното
+                    if (($invRec->currencyId ?? null) == $rec->currencyId && !empty($rec->currencyRate)) {
+                        $diff = round(($invRec->amount - $invRec->payout) * $rec->currencyRate, 2);
+                    } else {
+                        $diff = round(($invRec->amount - $invRec->payout) * $invRec->rate, 2);
+                        $diff = deals_Helper::getSmartBaseCurrency($diff, $invRec->date, $rec->valior);
+                    }
                     $explained .= " Неплатено({$invRec->containerId}) :{$diff} {$baseCurrencyCode} (сметнато от " . round($invRec->amount * $invRec->rate, 2) . " минус " . round($invRec->payout * $invRec->rate, 2) ." {$invRec->currencyId})<br />";
                     if(round($diff, 2) > 0){
                         $explained .= " е над нула<br />";

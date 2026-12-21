@@ -9,7 +9,7 @@
  * @package   sens2
  *
  * @author    Milen Georgiev <milen@experta.bg>
- * @copyright 2006 - 2014 Experta OOD
+ * @copyright 2006 - 2026 Experta EOOD
  * @license   GPL 3
  *
  * @since     v 0.1
@@ -147,16 +147,33 @@ class sens2_script_Actions extends core_Detail
         if ($form->isSubmitted() && !empty($form->rec->action)) {
             $action = cls::get($form->rec->action);
             $action->checkActionForm($form);
+            self::checkExpressions($form);
             if (!$form->gotErrors()) {
                 $dataFields = array_keys($form->selectFields("(#input == 'input' || #input == '') && !#notData"));
                 $form->rec->data = new stdClass();
                 foreach ($dataFields as $field) {
-                    $form->rec->data->{$field} = $form->rec->{$field};
+                    $form->rec->data->{$field} = $form->rec->{$field} ?? null;
                 }
             }
         }
     }
     
+    /**
+     * Предупреждава за израз, който не се изчислява, защото при изпълнение такъв ред спира
+     */
+    private static function checkExpressions($form)
+    {
+        foreach (array('expr', 'cond') as $field) {
+            if (!$form->getField($field, false)) continue;
+            $expr = trim((string) ($form->rec->{$field} ?? ''));
+            if ($expr === '' || ($field === 'cond' && self::extractButton($expr) !== null)) continue;
+            if (sens2_Scripts::calcExpr($expr, $form->rec->scriptId) === sens2_Scripts::CALC_ERROR) {
+                $form->setWarning($field, 'Изразът не може да се изчисли със сегашните стойности. Ако остане така, при изпълнение редът ще спира с грешка.');
+            }
+        }
+    }
+
+
     /**
      * Посреждане
      */
@@ -208,59 +225,112 @@ class sens2_script_Actions extends core_Detail
             return null;
         }
 
-        sens2_script_Logs::add('run', $scriptId, null, null, null);
+        try {
+            sens2_script_Logs::add('run', $scriptId, null, null, null);
 
-        $query = self::getQuery();
-        $query->orderBy('#order', 'ASC');
-        if($startId = Request::get('startId', 'int')) {
-            $query->where("#order = {$startId}");
-        } else {
-            $startId = -1000;
+            $query = self::getQuery();
+            $query->orderBy('#order', 'ASC');
+            if($startId = Request::get('startId', 'int')) {
+                $query->where("#order = {$startId}");
+            } else {
+                $startId = -1000;
+            }
+            while ($rec = $query->fetch("#scriptId = {$scriptId}")) {
+                self::executeRow($rec, $startId == $rec->order);
+            }
+        } finally {
+            core_Locks::release($lockKey);
         }
-        while ($rec = $query->fetch("#scriptId = {$scriptId}")) {
-            
-            if (!cls::load($rec->action, TRUE)) {
-                
-                self::logWarning('Грешка с данните на екшъна', $rec->id);
-                
-                continue; 
-            }
-            
-            $action = cls::get($rec->action);
-            $rec->data->scriptId = $rec->scriptId;
-            $exState = $rec->state;
-            // Ако изпълняваме точно този ред
-            if($startId == $rec->order && isset($rec->data->cond)) {
-                $rec->data->cond = '1 == 1';
-            }
-            if(isset($rec->data->cond) && self::extractButton($rec->data->cond) !== null) {
-                $rec->data->cond = '1 != 1';
-            }
-            $rec->data->id = $rec->id;
-            try {
-                $rec->state = $action->run($rec->data);
-            } catch (core_exception_Expect $e) {
-                reportException($e);
-                self::logWarning('Грешка при изпъление на скрипт: ' . $e->getMessage());
-            } catch (core_exception_Redirect $e) {
-                throw $e;
-            } catch (Exception $e) {
-                reportException($e);
-                self::logWarning('Грешка при изпъление на скрипт: ' . $e->getMessage());
-            } catch (Error $e) {
-                reportException($e);
-                self::logWarning('Грешка при изпъление на скрипт: ' . $e->getMessage());
-            } catch (Throwable $t) {
-                reportException($t);
-                self::logWarning('Грешка при изпъление на скрипт: ' . $t->getMessage());
-            }
+    }
 
-            if ($rec->state != $exState) {
-                self::save($rec, 'state');
+
+    /**
+     * Ignore runtime state changes when checking the reviewed button definition.
+     */
+    public static function buttonVersion($rec)
+    {
+        return hash('sha256', serialize(array($rec->id, $rec->scriptId, $rec->order, $rec->action, $rec->comment, $rec->data)));
+    }
+
+
+    /**
+     * Run exactly one reviewed manual action under the same lock as the scheduler.
+     */
+    public static function runButton($scriptId, $rowId, $version)
+    {
+        $denied = array('reason' => 'no_rights', 'error' => 'No access to this script or action.');
+        if (!sens2_Scripts::haveRightFor('list') || !self::haveRightFor('list')) return $denied;
+
+        $lockKey = 'RUN_SCRIPT_' . (int) $scriptId;
+        if (!core_Locks::obtain($lockKey, 60, 1, 1)) {
+            return array('reason' => 'busy', 'error' => 'Script is busy. Button was not pressed.');
+        }
+        try {
+            $script = sens2_Scripts::fetch((int) $scriptId, '*', false);
+            $row = self::fetch((int) $rowId, '*', false);
+            if (!$script || !$row || $row->scriptId != $script->id) {
+                return array('reason' => 'missing_record', 'error' => 'Action not found in this script.');
             }
+            if (!sens2_Scripts::haveRightFor('single', $script) || !self::haveRightFor('single', $row)) return $denied;
+            $label = self::extractButton($row->data->cond ?? '');
+            if (!$label || trim($label) === '') {
+                return array('reason' => 'not_button', 'error' => 'Only a manual button can be pressed.');
+            }
+            if (self::buttonVersion($row) !== $version) {
+                return array('reason' => 'stale_button', 'error' => 'Button changed. Review the script again.');
+            }
+            $logId = sens2_script_Logs::add('run', $script->id, $row->id, 'Button', null);
+            if (!$logId) return array('reason' => 'audit_failed', 'error' => 'Cannot log the button press. Action cancelled.');
+            $state = self::executeRow($row, true);
+            $result = array('scriptId' => (int) $script->id, 'rowId' => (int) $row->id, 'label' => $label,
+                'logId' => (int) $logId, 'state' => $state);
+            if ($state === 'active') return $result + array('result' => 'processed');
+            if ($state === 'closed') return $result + array('result' => 'skipped');
+
+            return $result + array('reason' => 'action_failed', 'error' => 'Action failed or result unknown. Check the log before any further press.');
+        } finally {
+            core_Locks::release($lockKey);
+        }
+    }
+
+
+    private static function executeRow($rec, $manual)
+    {
+        if (!cls::load($rec->action, TRUE)) {
+
+            self::logWarning('Грешка с данните на екшъна', $rec->id);
+
+            return null;
         }
 
-        core_Locks::release($lockKey);
+        $action = cls::get($rec->action);
+        $rec->data = clone $rec->data;
+        $rec->data->scriptId = $rec->scriptId;
+        $exState = $rec->state;
+        // Ако изпълняваме точно този ред
+        if ($manual && isset($rec->data->cond)) {
+            $rec->data->cond = '1 == 1';
+        }
+        if(isset($rec->data->cond) && self::extractButton($rec->data->cond) !== null) {
+            $rec->data->cond = '1 != 1';
+        }
+        $rec->data->id = $rec->id;
+        try {
+            $rec->state = $action->run($rec->data);
+        } catch (core_exception_Redirect $e) {
+            throw $e;
+        } catch (Throwable $e) {
+            reportException($e);
+            self::logWarning('Script action failed: ' . $e->getMessage(), $rec->id);
+
+            return null;
+        }
+
+        if ($rec->state != $exState) {
+            self::save($rec, 'state');
+        }
+
+        return $rec->state;
     }
 
 

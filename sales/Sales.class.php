@@ -1365,6 +1365,13 @@ class sales_Sales extends deals_DealMaster
             if ($bank = bank_Accounts::getVerbal($rec->bankAccountId, 'bank')) {
                 $row->bank = tr($bank);
             }
+
+            // Адресът на банката - по настройките на нашата сметка
+            $ownAccountId = bank_OwnAccounts::fetchField(array("#bankAccountId = '[#1#]'", $rec->bankAccountId), 'id');
+            $countryId = cls::get($rec->contragentClassId)->getContragentData($rec->contragentId)->countryId ?? null;
+            if ($bankAddress = bank_OwnAccounts::getBankAddressForDoc($ownAccountId, $mvc, $rec, $countryId, $tplLang)) {
+                $row->bank = (!empty($row->bank) ? $row->bank . ', ' : '') . $bankAddress;
+            }
         }
         
         if ($rec->chargeVat != 'yes' && $rec->chargeVat != 'separate') {

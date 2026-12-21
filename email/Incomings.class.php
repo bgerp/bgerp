@@ -1335,6 +1335,9 @@ class email_Incomings extends core_Master
                             array('webdrvTabBody' => 'webdrvTabBodySingle',
                                 'webdrvFieldset' => 'webdrvFieldsetSingle',
                                 'webdrvIframe' => 'webdrvIframeSingle webdrvIframe autoHeight'));
+                        
+                        // HTML-ът вече е прочетен, копието не е нужно
+                        fileman::deleteTempPath($htmlPartArr['path']);
                         $htmlPart = "<script>function sendHeight() { 
                                       if (!document.body) return;
                                       const height = document.body.scrollHeight;

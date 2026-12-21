@@ -806,7 +806,7 @@ div.productImage {
 	}
 }
 
-.products-table,  .jobTable, .general-product-description, .sales_SalesDetails, .purchase_PurchasesDetails, .store_ShipmentOrderDetails {
+.products-table,  .jobTable, .operationTable, .general-product-description, .sales_SalesDetails, .purchase_PurchasesDetails, .store_ShipmentOrderDetails {
 	.productPreview {
 		max-width: 320px;
 		max-height: 320px;
@@ -820,6 +820,29 @@ div.productImage {
 	   margin-bottom: 0;
 	   position: relative;
 	   top: -1px;
+	}
+}
+
+// Печатният шаблон зарежда Application.css и след вграждането на стиловете за PDF.
+.jobTable, .dealProductDescription {
+	.colorName {
+		top: 0;
+	}
+
+	.groupList .nowrap > .colorBox:nth-child(1),
+	.colorName + .colorBox {
+		top: 1px;
+		// Долният ръб е основата на мострата дори когато тя съдържа &nbsp;.
+		overflow: hidden;
+		vertical-align: baseline;
+	}
+
+	// Мострите за мастила имат собствено подравняване в запазеното описание.
+	.groupList span, .groupList div {
+		&:empty:not([class])[style*="background-color"][style*="vertical-align"] {
+			margin-bottom: 0 !important;
+			vertical-align: -1px !important;
+		}
 	}
 }
 

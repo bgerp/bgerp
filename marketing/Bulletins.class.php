@@ -944,6 +944,7 @@ class marketing_Bulletins extends core_Master
                             $contentType = 'image/png';
                         break;
                 }
+                fileman::deleteTempPath($path);
             } else {
                 $imgSource = imagecreatefrompng(getFullPath('img/thanks.png'));
                 $contentType = 'image/png';

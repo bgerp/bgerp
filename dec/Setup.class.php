@@ -65,6 +65,7 @@ class dec_Setup extends core_ProtoSetup
      */
     public $managers = array(
         'dec_Declarations',
+        'migrate::fixDuplicateStatementTitles2651',
         'dec_Statements',
         'dec_Materials',
         'dec_Tds',
@@ -121,39 +122,65 @@ class dec_Setup extends core_ProtoSetup
 
 
     /**
-     * Поправка на имената на тврърденията, за да може да са еднакви
+     * Съвместимост с инсталациите, които още не са изпълнили старата миграция
      */
     public static function fixDuplicateTitle2116()
     {
-        $query = dec_Statements::getQuery();
-        $query->orderBy('id', 'ASC');
-        $dArr = array();
-        while ($rec = $query->fetch()) {
-            if (isset($dArr[$rec->title])) {
-                $n = 1000;
-                $i = 1;
-                while (true) {
-                    $newTitle = $rec->title . '_' . $i++;
-                    if (!dec_Statements::fetch(array("#title = '[#1#]'", $newTitle))) {
+        return self::fixDuplicateStatementTitles2651();
+    }
 
-                        $rec->title = $newTitle;
 
-                        dec_Statements::save($rec, 'title');
+    /**
+     * Преименува дублираните твърдения преди създаването на уникалния индекс
+     */
+    public static function fixDuplicateStatementTitles2651()
+    {
+        $Statements = cls::get('dec_Statements');
+        $db = $Statements->db;
+        $table = $Statements->dbTableName;
+        if (!$db->tableExists($table)) {
 
-                        break;
-                    }
-
-                    if (!$n--) {
-
-                        break;
-                    }
-                }
-            }
-
-            $dArr[$rec->title] = $rec->id;
+            return;
         }
 
-        return cls::get('dec_Statements')->setupMvc();
+        foreach ($db->getIndexes($table) as $index) {
+            if (isset($index['UNIQUE']['title']) && countR($index['UNIQUE']) == 1) {
+
+                return "<li class='debug-info'>Пропуснато преименуване на твърденията - заглавията вече имат уникален индекс</li>";
+            }
+        }
+
+        $field = $db->getFieldAttr($table, 'title');
+        if (!$field) {
+
+            return;
+        }
+
+        // Преди setupMVC колоната може още да е със стария размер.
+        $maxLen = (int) $Statements->getFieldType('title')->getDbFieldSize();
+        $maxLen = min($maxLen, (int) ($field->size ?? $maxLen));
+        $titleExpr = "LEFT(#title, {$maxLen})";
+
+        // Групираме по колацията на колоната и запазваме заглавието на записа с най-малко id.
+        $query = $Statements->getQuery();
+        $query->show('id,title');
+        $query->where('#title IS NOT NULL');
+        $query->where("#id NOT IN (SELECT MIN(#id) FROM `{$table}` GROUP BY {$titleExpr})");
+        $query->orderBy('id', 'ASC');
+
+        $nextSuffix = array();
+        while ($rec = $query->fetch()) {
+            $base = rtrim($rec->title ?? '', ' ');
+            $i = $nextSuffix[$base] ?? 1;
+            do {
+                $suffix = '_' . $i++;
+                $newTitle = mb_substr($base, 0, $maxLen - strlen($suffix)) . $suffix;
+            } while ($Statements->fetch(array("{$titleExpr} = '[#1#]'", $newTitle), 'id', false));
+
+            $nextSuffix[$base] = $i;
+            $rec->title = $newTitle;
+            $Statements->save_($rec, 'title');
+        }
     }
 
 

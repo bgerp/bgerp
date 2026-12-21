@@ -1186,7 +1186,7 @@ class eshop_Products extends core_Master
         
         // Добавя канонично URL
         $url = toUrl(self::getUrl($data->rec, true), 'absolute');
-        cms_Content::addCanonicalUrl($url, $tpl);
+        cms_Content::addCanonicalUrl($url, $tpl, true);
         
         // Страницата да се кешира в браузъра
         $conf = core_Packs::getConfig('eshop');

@@ -201,10 +201,12 @@ class fileman_RichTextPlg extends core_Plugin
      */
     public static function getLlmTag($fh, $name, $fileLen = null, $fRec = null)
     {
+        $current = null;
         $time = Mode::get('fileVersionTime');
         if ($time) {
             $seen = fileman_Versions::getHnd($fh, $time);
             if ($seen !== $fh) {
+                $current = $fh;
                 $fh = $seen;
                 $fRec = fileman_Files::fetchByFh($fh);
                 $fileLen = $fRec->fileLen ?? null;
@@ -217,11 +219,20 @@ class fileman_RichTextPlg extends core_Plugin
         }
         $res = "[file={$fh}]{$name}[/file]";
 
+        $notes = array();
         if (isset($fileLen)) {
             Mode::push('text', 'plain');
-            $size = cls::get('fileman_FileSize')->toVerbal($fileLen);
+            $notes[] = cls::get('fileman_FileSize')->toVerbal($fileLen);
             Mode::pop('text');
-            $res .= " ({$size})";
+        }
+
+        // Старата версия е само за четене: промените отиват в текущия файл
+        if ($current !== null) {
+            $version = fileman_Versions::parseHnd($fh)[1] ?? '';
+            $notes[] = "version {$version} in this document; current file: {$current}";
+        }
+        if ($notes) {
+            $res .= ' (' . implode('; ', $notes) . ')';
         }
 
         return $res;

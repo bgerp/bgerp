@@ -1,0 +1,30 @@
+# Търкала за CPython 3.13, manylinux_2_28 x86_64 и aarch64, за изтегления Python.
+# Версиите са в границите от requirements.txt, заедно със зависимостите numpy и packaging.
+fonttools==4.69.1 \
+    --hash=sha256:845682da756e7d04f194778a9bdde667f34ab12da9d51068fbc752043d125150 \
+    --hash=sha256:eecfdfc4ebd28fdc8938536516c50ebc241b5520ac4adede6fdd498defe1a829
+imagecodecs==2026.11.11 \
+    --hash=sha256:5d0869fa162667dbebc38e240dc488d23dd2d59ac2007fa0b002adf658b8fa04 \
+    --hash=sha256:6966462215f90ea649d3809eb1d0ebf096511320ddb2ca6f7a108102f1da96e3
+lxml==6.2.1 \
+    --hash=sha256:733a303e951317f7219a790ee840b5dc944113ebc099712fb4ca8a1205c66c08 \
+    --hash=sha256:e4f933b8cd9364790f72a2492e67d3b72eb41ec551d2833ba08b3d6473b28f71
+numpy==2.5.5 \
+    --hash=sha256:824025655df929268bfe6b47ed91a00d14209a6f760847cf150be446829e1ce4 \
+    --hash=sha256:ae2b8285d0b4eed24739c3ca9ec0fa424a0247489c01e1d5fe2815a599e11d33
+packaging==26.4 \
+    --hash=sha256:81383611a09c1bc0b08b76e0fd5829d7c6824c65b27a6aee339da133f4233ea2
+pikepdf==10.18.5 \
+    --hash=sha256:849332d426a60d36a610535cf5e65a9abee19bae4934aa4c03e11ba755423c8d \
+    --hash=sha256:8c29fbae883f883e2d1e97550296a8108a525c3477f8930b252a50defdc01de7
+pillow==12.3.0 \
+    --hash=sha256:0847a763afefb695bc912d7c131e7e0632d4edc1d8698f58ddabec8e46b8b6d3 \
+    --hash=sha256:f7401aebd7f581d7f83a439d87d474999317ee099218e5ad25d125290990ba65
+pillow-heif==1.8.1 \
+    --hash=sha256:1ac80def387aaee029733c4292bab551b397128da5abd889fe13c0626a1cc1ce \
+    --hash=sha256:cf1f60ee05d1280f98c00a052829963e57790dce0ca8203828658b14f8c0cf7b
+psdtags==2026.11.1 \
+    --hash=sha256:5740ff0b6adffb57d20b2366fa65654a3d8b6e0552acba09b946df093590129a
+pymupdf==1.28.2 \
+    --hash=sha256:3050a233dde1211efe89ada74e2add6238436434159f46097a1423aad2842545 \
+    --hash=sha256:397d6715c1f0df7548a92d0afd8ce370fc48fa47aeefac16be2bc04a16a8227f

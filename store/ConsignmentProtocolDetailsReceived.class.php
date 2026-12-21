@@ -10,7 +10,7 @@
  * @package   store
  *
  * @author    Ivelin Dimov <ivelin_pdimov@abv.com>
- * @copyright 2006 - 2015 Experta OOD
+ * @copyright 2006 - 2026 Experta EOOD
  * @license   GPL 3
  *
  * @since     v 0.1
@@ -183,7 +183,7 @@ class store_ConsignmentProtocolDetailsReceived extends store_InternalDocumentDet
                         $res[$rec->productId] = array();
                     }
                     if(!array_key_exists($rec->packagingId, $res[$rec->productId])){
-                        $res[$rec->productId][$rec->packagingId] = array('batches' => array(), 'productId' => $rec->productId, 'packagingId' => $rec->packagingId, 'quantityInPack' => $rec->quantityInPack);
+                        $res[$rec->productId][$rec->packagingId] = array('batches' => array(), 'productId' => $rec->productId, 'packagingId' => $rec->packagingId, 'quantityInPack' => $rec->quantityInPack, 'totalQuantity' => 0);
                     }
                     $res[$rec->productId][$rec->packagingId]['totalQuantity'] += $rec->quantityInPack * $rec->packQuantity;
 
@@ -197,7 +197,9 @@ class store_ConsignmentProtocolDetailsReceived extends store_InternalDocumentDet
                                 $perBatch = $bRec->quantity / countR($bArr);
                                 foreach ($bArr as $b){
                                     $bKey = md5($b);
-                                    $res[$rec->productId][$rec->packagingId]['batches'][$bKey]['batch'] = $b;
+                                    if (!isset($res[$rec->productId][$rec->packagingId]['batches'][$bKey])) {
+                                        $res[$rec->productId][$rec->packagingId]['batches'][$bKey] = array('batch' => $b, 'quantity' => 0);
+                                    }
                                     $res[$rec->productId][$rec->packagingId]['batches'][$bKey]['quantity'] += $perBatch;
                                 }
                             }

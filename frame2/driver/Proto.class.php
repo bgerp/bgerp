@@ -9,7 +9,7 @@
  * @package   frame2
  *
  * @author    Ivelin Dimov <ivelin_pdimov@abv.bg>
- * @copyright 2006 - 2020 Experta OOD
+ * @copyright 2006 - 2026 Experta EOOD
  * @license   GPL 3
  *
  * @since     v 0.1
@@ -375,5 +375,17 @@ abstract class frame2_driver_Proto extends core_BaseClass
     public function getSeriesForExport($rec){
         
         return array();
+    }
+
+
+    /**
+     * Бележка към LLM изгледа: какво смята справката (ДДС, дата, обхват), когато не личи от таблицата
+     *
+     * @param stdClass $rec
+     * @return string|null
+     */
+    public function getLlmNote($rec)
+    {
+        return null;
     }
 }

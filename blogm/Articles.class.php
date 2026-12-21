@@ -739,7 +739,11 @@ class blogm_Articles extends core_Master
         // Подготвяме SEO данните
         $rec = clone($data->rec);
         cms_Content::prepareSeo($rec, array('seoTitle' => $rec->title, 'seoDescription' => $rec->body));
-        
+
+        // Каноничният адрес е нужен и на бутоните за споделяне в статията
+        $url = toUrl(self::getUrl($data->rec, true), 'absolute');
+        cms_Content::addCanonicalUrl($url, $layout, true);
+
         // Рендираме статията във вид за публично разглеждане
         $tpl = $this->renderArticle($data, $layout);
         
@@ -752,13 +756,7 @@ class blogm_Articles extends core_Master
         if (core_Packs::fetch("#name = 'vislog'")) {
             vislog_History::add($data->row->title);
         }
-        
-        // Добавя канонично URL
-        $url = self::getUrl($data->rec, true);
-        $url = toUrl($url, 'absolute');
-        
-        cms_Content::addCanonicalUrl($url, $tpl);
-        
+
         return $tpl;
     }
     

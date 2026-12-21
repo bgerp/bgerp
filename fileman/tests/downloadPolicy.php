@@ -48,14 +48,15 @@ class core_Manager extends core_BaseClass
     public static function fetch($condition)
     {
         self::$fetchCalls++;
-        expect(preg_match('/^#(fileId|prefix) = \'([^\']*)\'$/D', $condition, $match), 'Native fetch condition');
-        foreach (self::$records as $rec) if ((string) $rec->{$match[1]} === $match[2]) return clone $rec;
+        expect(is_array($condition) && $condition[0] === "#prefix = '[#1#]'", 'Look up the requested prefix');
+        foreach (self::$records as $rec) if (($rec->prefix ?? '') === $condition[1]) return clone $rec;
 
         return false;
     }
     public static function save($rec)
     {
-        if (empty($rec->id)) $rec->id = count(self::$records) + 1;
+        if (empty($rec->id)) $rec->id = self::$records ? max(array_keys(self::$records)) + 1 : 1;
+        $rec->createdOn ??= dt::timestamp2Mysql(time());
         self::$records[$rec->id] = clone $rec;
         if (self::$markOnSave) fileman_Files::$blockedId = 11;
 
@@ -79,10 +80,22 @@ class DownloadQuery
     public function __construct() { foreach (core_Manager::$records as $rec) $this->rows[] = clone $rec; }
     public function where($condition)
     {
-        expect(is_array($condition) && $condition[0] === "#fileId = '[#1#]'", 'Revocation filters the canonical file identity');
+        if ($condition[0] === "#expireOn > '[#1#]'") {
+            $this->rows = array_values(array_filter($this->rows, function ($rec) use ($condition) {
+                return ($rec->expireOn ?? '') > $condition[1];
+            }));
+
+            return;
+        }
+        expect(is_array($condition) && $condition[0] === "#fileId = '[#1#]'", 'Filter the canonical file identity');
         $this->rows = array_values(array_filter($this->rows, function ($rec) use ($condition) {
             return (string) $rec->fileId === $condition[1];
         }));
+    }
+    public function orderBy($field, $direction)
+    {
+        expect($field === 'id' && $direction === 'ASC');
+        usort($this->rows, function ($a, $b) { return ($a->id ?? 0) <=> ($b->id ?? 0); });
     }
     public function orWhere($condition)
     {
@@ -115,6 +128,13 @@ class fileman_Files
     public static function fetch($condition, $fields, $cache)
     {
         expect(!$cache, 'Read the current risk');
+        if (is_int($condition)) {
+            foreach (self::$records as $file) {
+                if (($file->id ?? 0) === $condition && empty($file->_version)) return clone $file;
+            }
+
+            return false;
+        }
 
         return self::$blockedId && self::$blockedId == ($condition[1] ?? null) ? (object) array('dangerRate' => 0.000001) : false;
     }
@@ -142,10 +162,17 @@ class DownloadVersions extends fileman_Versions
 class core_Users
 {
     const SYSTEM_USER = -1;
+    public static $role = 'partner';
     public static function getCurrent() { return 2; }
     public static function isPowerUser($userId = null) { return ($userId ?? self::getCurrent()) === 1; }
 }
-function haveRole($role, $userId) { return $role === 'partner' && $userId === 2; }
+
+/** Проверява ролята на тестовия потребител и при списък от допустими роли. */
+function haveRole($roles, $userId = null)
+{
+    return ($userId ?? core_Users::getCurrent()) === core_Users::getCurrent()
+        && in_array(core_Users::$role, array_map('trim', explode(',', $roles)), true);
+}
 class doc_Files
 {
     public static function getDocsTimes($fh) { return array(10 => '2025-01-02', 20 => '2025-01-04'); }
@@ -213,8 +240,10 @@ function removeDownloadFixture($path)
 try {
     $original = $fixtureRoot . '/source.txt';
     file_put_contents($original, 'Synthetic report content');
+    fileman_Data::$records[101] = (object) array('path' => $original, 'fileLen' => filesize($original), 'md5' => md5_file($original));
     fileman_Files::$records['synthetic-handler'] = (object) array('id' => 11, 'fileHnd' => 'synthetic-handler',
-        'name' => 'report.txt', 'path' => $original, 'fileLen' => filesize($original), 'dataId' => 101);
+        'name' => 'report.txt', 'path' => $original, 'fileLen' => filesize($original), 'dataId' => 101, 'state' => 'active',
+        'modifiedOn' => '2025-01-01 00:00:00');
     cls::$instance = new fileman_Download();
     verifyDownload(fileman_Download::getDownloadUrl('https://example.invalid/plain', 1, 'url') === 'https://example.invalid/plain',
         'A URL source remains unchanged without a plugin');
@@ -225,11 +254,75 @@ try {
         && file_get_contents($publicPath) === file_get_contents($original), 'Unmodified native publication retains its URL and byte content');
     verifyDownload(fileman_Download::getDownloadUrl('synthetic-handler', 3) === $url && count(core_Manager::$records) === 1,
         'Existing public copies are still reused');
+    $expires = core_Manager::$records[1]->expireOn ?? null;
+    unlink($publicPath);
+    rmdir(dirname($publicPath));
+    verifyDownload(fileman_Download::getDownloadUrl('synthetic-handler') === $url
+        && count(core_Manager::$records) === 1 && (core_Manager::$records[1]->expireOn ?? null) === $expires
+        && file_get_contents($publicPath) === file_get_contents($original), 'Restore the original prefix, lifetime and data');
+    $relative = ($first->prefix ?? '') . '/report.txt';
+    $publication = clone core_Manager::$records[1];
+    unlink($publicPath);
+    foreach (array('X00009/report.txt', '../report.txt', $relative . '.zip', $relative . '/extra', $relative . '%2Fextra') as $bad) {
+        verifyDownload(!fileman_Download::openPublicDownload($bad) && !file_exists($publicPath), 'Require the exact published path');
+    }
+    core_Manager::$records[1]->expireOn = dt::timestamp2Mysql(time() - 1);
+    verifyDownload(!fileman_Download::openPublicDownload($relative) && !file_exists($publicPath), 'Expired link stays missing');
+    core_Manager::$records[1] = clone $publication;
+    core_Manager::$records[1]->createdOn = '2026-01-02 00:00:00';
+    fileman_Files::$records['synthetic-handler']->modifiedOn = '2026-01-03 00:00:00';
+    $current = (object) array('version' => 1, 'dataId' => 101, 'from' => '2026-01-01 00:00:00');
+    DownloadVersions::setVersions(array());
+    verifyDownload(!fileman_Download::openPublicDownload($relative) && !file_exists($publicPath), 'Do not guess a changed source without history');
+    DownloadVersions::setVersions(array(1 => $current));
+    fileman_Files::$records['synthetic-handler']->dataId = 102;
+    verifyDownload(!fileman_Download::openPublicDownload($relative) && !file_exists($publicPath), 'Never restore different data for the same handle');
+    fileman_Files::$records['synthetic-handler']->dataId = 101;
+    $current->editedOn = '2026-01-03 00:00:00';
+    verifyDownload(!fileman_Download::openPublicDownload($relative) && !file_exists($publicPath), 'Reject an in-place edit after publication');
+    $current->editedOn = '2026-01-01 00:00:00';
+    $rows = serialize(core_Manager::$records);
+    $restored = fileman_Download::openPublicDownload($relative);
+    verifyDownload(stream_get_contents($restored['stream']) === file_get_contents($original)
+        && file_get_contents($publicPath) === file_get_contents($original) && $rows === serialize(core_Manager::$records),
+        'A metadata change alone does not prevent restoration of the original address');
+    fclose($restored['stream']);
+    DownloadVersions::setVersions(array());
+    fileman_Files::$records['synthetic-handler']->modifiedOn = '2026-01-01 00:00:00';
+    core_Manager::$records[1] = $publication;
+    unlink($publicPath);
+    fileman_Files::$blockedId = 11;
+    failedDownloadOperation(function () use ($relative) { fileman_Download::openPublicDownload($relative); }, 'Deny blocked restoration');
+    core_Users::$role = 'admin';
+    failedDownloadOperation(function () use ($relative) { fileman_Download::openPublicDownload($relative); }, 'Deny blocked restoration even for an administrator');
+    verifyDownload(!file_exists($publicPath), 'No public copy of a blocked file');
+    core_Users::$role = 'partner';
+    fileman_Files::$blockedId = 0;
+    rename($original, $fixtureRoot . '/away.txt');
+    verifyDownload(!fileman_Download::getDownloadUrl('synthetic-handler') && !file_exists($publicPath)
+        && count(core_Manager::$records) === 1, 'Keep a valid address when the original is temporarily missing');
+    rename($fixtureRoot . '/away.txt', $original);
+    symlink($original, $publicPath);
+    verifyDownload(!fileman_Download::getDownloadUrl('synthetic-handler') && is_link($publicPath)
+        && count(core_Manager::$records) === 1, 'Never follow a symlink during restoration');
+    unlink($publicPath);
+    fileman_Data::$records[101]->md5 = md5('other');
+    verifyDownload(!fileman_Download::getDownloadUrl('synthetic-handler') && !file_exists($publicPath)
+        && count(core_Manager::$records) === 1, 'Do not republish damaged source bytes');
+    fileman_Data::$records[101]->md5 = md5_file($original);
+    verifyDownload(fileman_Download::getDownloadUrl('synthetic-handler', 5) === $url && count(core_Manager::$records) === 1
+        && (core_Manager::$records[1]->expireOn ?? '') > $expires, 'Explicit renewal after restoration extends only the existing record');
     $pathUrl = fileman_Download::getDownloadUrl($original, 1, 'path');
     $pathCopy = core_Manager::$records[2];
     verifyDownload($pathCopy->fileId === md5($original . filemtime($original))
         && $pathUrl === 'https://example.invalid/sbf/_dl_/' . $pathCopy->prefix . '/source.txt',
         'Native path publication retains its identity and URL');
+    $nativePath = ($pathCopy->prefix ?? '') . '/source.txt';
+    unlink(EF_DOWNLOAD_DIR . '/' . $nativePath);
+    verifyDownload(!fileman_Download::openPublicDownload($nativePath) && !file_exists(EF_DOWNLOAD_DIR . '/' . $nativePath),
+        'A path hash alone cannot identify a source file');
+    verifyDownload(fileman_Download::getDownloadUrl($original, 1, 'path') === $pathUrl
+        && count(core_Manager::$records) === 2 && is_file(EF_DOWNLOAD_DIR . '/' . $nativePath), 'The original path and mtime can restore their copy');
     verifyDownload(fileman_Download::revokePublicFile($pathCopy->fileId) === 1 && is_file($original)
         && !file_exists(EF_DOWNLOAD_DIR . '/' . $pathCopy->prefix . '/source.txt'),
         'Revocation also removes a native path publication without touching its source');
@@ -258,7 +351,11 @@ try {
         'Replacement creates no file metadata and performs no public-source lookup');
     DownloadPolicy::$result = false;
     verifyDownload(fileman_Download::getDownloadUrl('synthetic-handler') === false, 'A hook may explicitly decline publication');
+    unlink($publicPath);
+    failedDownloadOperation(function () use ($relative) { fileman_Download::openPublicDownload($relative); }, 'Policy also applies to an existing address');
+    verifyDownload(!file_exists($publicPath), 'A denied request has no public side effect');
     DownloadPolicy::$override = false;
+    fileman_Download::getDownloadUrl('synthetic-handler');
     Request::$values = array('fh' => 'synthetic-handler');
     $versions = array(
         1 => (object) array('version' => 1, 'dataId' => 101, 'from' => '2025-01-01'),
@@ -319,7 +416,7 @@ try {
     // Външното сваляне използва разрешения dataId, дори манипулаторът вече да сочи други данни.
     $snapshot = $fixtureRoot . '/old.txt';
     file_put_contents($snapshot, 'Shared revision');
-    fileman_Data::$records[101] = (object) array('path' => $snapshot, 'fileLen' => filesize($snapshot));
+    fileman_Data::$records[101] = (object) array('path' => $snapshot, 'fileLen' => filesize($snapshot), 'md5' => md5_file($snapshot));
     $old->fileHnd = 'synthetic-handler-1';
     $old->_fileHnd = 'synthetic-handler';
     $rows = serialize(core_Manager::$records);
@@ -384,10 +481,32 @@ try {
     }
 
     fileman_Files::$blockedId = 11;
+    $before = count(fileman::$extracted);
     failedDownloadOperation(function () use ($old) { fileman_Download::openDownload($old); }, 'Late verdict on a shared revision');
     failedDownloadOperation(function () { cls::$instance->act_Serve(); }, 'Late verdict on inline content');
     failedDownloadOperation(function () { cls::$instance->act_Download(); }, 'Late verdict on direct download');
     verifyDownload(!fileman_Download::getDownloadUrl('synthetic-handler'), 'A blocked file cannot renew an existing publication');
+    failedDownloadOperation(function () use ($old) { fileman_Download::openDownload($old, true); }, 'A partner cannot request risk review');
+    $rows = serialize(core_Manager::$records);
+    foreach (array('admin', 'debug') as $role) {
+        core_Users::$role = $role;
+        failedDownloadOperation(function () { cls::$instance->act_Serve(); }, 'Risk review does not permit inline content: ' . $role);
+        verifyDownload(count(fileman::$extracted) === $before, 'Blocked content was not extracted: ' . $role);
+        failedDownloadOperation(function () use ($old) { fileman_Download::openDownload($old); }, 'Review must be explicit: ' . $role);
+        $download = fileman_Download::openDownload($old, true);
+        verifyDownload(stream_get_contents($download['stream']) === 'Shared revision'
+            && $download['headers']['Cache-Control'] === 'private, no-store' && !isset($download['headers']['Location'])
+            && $rows === serialize(core_Manager::$records) && file_get_contents($publicPath) === 'Synthetic report content',
+            'Risk review streams only the requested revision without publishing it: ' . $role);
+        fclose($download['stream']);
+    }
+    $rejected = clone $old;
+    $rejected->state = 'rejected';
+    failedDownloadOperation(function () use ($rejected) { fileman_Download::openDownload($rejected, true); }, 'Review excludes rejected files');
+    DownloadPolicy::$deny = true;
+    failedDownloadOperation(function () use ($old) { fileman_Download::openDownload($old, true); }, 'Review respects the serving policy');
+    DownloadPolicy::$deny = false;
+    core_Users::$role = 'partner';
     fileman_Files::$blockedId = 0;
 
     $duplicate = (object) array('id' => 2, 'fileId' => 11, 'prefix' => 'B00002', 'fileName' => 'copy.txt');
@@ -480,6 +599,20 @@ try {
     verifyDownload(fileman_Download::revokePublicContent($original) === 1 && !file_exists($alias),
         'A retry succeeds after invalid metadata is repaired');
     verifyDownload(file_get_contents($original) === 'Synthetic report content', 'All checks leave the source bytes unchanged');
+
+    $historyUrl = fileman_Download::getDownloadUrl('synthetic-handler-1');
+    $history = end(core_Manager::$records);
+    $historyPath = EF_DOWNLOAD_DIR . '/' . ($history->prefix ?? '') . '/report.txt';
+    unlink($historyPath);
+    verifyDownload(($history->fileId ?? '') === '11v1' && fileman_Download::getDownloadUrl('synthetic-handler-1') === $historyUrl
+        && file_get_contents($historyPath) === 'Shared revision', 'Only the requested historical revision restores its own address');
+    unlink($historyPath);
+    $history->expireOn = dt::timestamp2Mysql(time() - 1);
+    verifyDownload(fileman_Download::getDownloadUrl('synthetic-handler-1') !== $historyUrl && !file_exists($historyPath),
+        'An expired prefix is never reissued');
+    $count = count(core_Manager::$records);
+    $renewed = fileman_Download::getDownloadUrl('synthetic-handler-1');
+    verifyDownload(count(core_Manager::$records) === $count && $renewed !== $historyUrl, 'Skip expired duplicates on later requests');
 } finally {
     removeDownloadFixture($fixtureRoot);
 }

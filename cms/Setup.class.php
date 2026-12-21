@@ -233,6 +233,8 @@ class cms_Setup extends core_ProtoSetup
         $html .= core_Classes::add('cms_themes_editorial_Theme');
         //$html .= core_Classes::add('cms_themes_christmas_Theme');
 
+        $html .= cls::get('cms_Domains')->restoreMissingFiles();
+
         return $html;
     }
     

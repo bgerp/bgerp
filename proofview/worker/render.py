@@ -525,7 +525,7 @@ def render_pdf_detail(path, request, directory):
             if not clean[num]:
                 raise ValueError('Layer cannot be isolated.')
             occurrence = request['occurrence']
-            matches = [(group, public) for group, (name, public) in zip(ids, layers) if name == request['layer']]
+            matches = [(group, public) for group, (name, public, shown) in zip(ids, layers) if shown and name == request['layer']]
             for selected, public in matches:
                 solo = pdf_variant(source, ids, [selected])
                 if len(matches) == 1 or pdf_has_paint(solo, num):
@@ -587,6 +587,19 @@ def prepare_pdf_layers(path, meta, groups, page_numbers, scratch, directory):
     off = {g.objgen[0] for g in config.get('/OFF', [])}
     on = {g.objgen[0] for g in config.get('/ON', [])}
     base_on = str(config.get('/BaseState', '/ON')) != '/OFF'
+    # As in Acrobat and pdf.js, a group the /Order array leaves out is not presented (e.g. the paper under a working file).
+    order = config.get('/Order')
+    listed = None
+    if isinstance(order, pikepdf.Array):
+        listed = set()
+
+        def collect(items, depth=0):
+            for item in items:
+                if isinstance(item, pikepdf.Array) and depth < 32:
+                    collect(item, depth + 1)
+                elif isinstance(item, pikepdf.Dictionary) and item.is_indirect:
+                    listed.add(item.objgen[0])
+        collect(order)
     ids = [g.objgen[0] for g in groups]
     solo_path, solo_ids = path, ids
     # Conditional OFF predicates may expose hidden material when another group is toggled.
@@ -644,7 +657,7 @@ def prepare_pdf_layers(path, meta, groups, page_numbers, scratch, directory):
         visible = (xref in on or (base_on and xref not in off))
         view_state = str(g.get('/Usage', {}).get('/View', {}).get('/ViewState', ''))
         public = visible and view_state != '/OFF' and not conditional
-        layers.append((str(g.get('/Name', 'Layer'))[:180], public))
+        layers.append((str(g.get('/Name', 'Layer'))[:180], public, listed is None or xref in listed))
     return solo_path, solo_ids, clean, layers
 
 
@@ -693,7 +706,9 @@ def render_pdf(path, out):
         for i in clean:
             if not clean[i]:
                 pages[i]['note'] = 'mixed'
-        for selected, (name, public) in zip(solo_ids, layers):
+        for selected, (name, public, shown) in zip(solo_ids, layers):
+            if not shown:
+                continue
             with pdf_variant(solo_path, solo_ids, [selected]) as solo:
                 for i, info in enumerate(pages):
                     if clean[i] and pdf_has_paint(solo, i):

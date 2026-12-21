@@ -181,6 +181,9 @@ class archive_Adapter
         // Ако няма размер
         expect($size, 'Не е файл');
         
+        // Разархивирането не трябва да запълва временната папка
+        expect(core_Os::hasFreeSpace($this->dir ? $this->dir : ARCHIVE_TEMP_PATH, $size), 'Няма достатъчно свободно място за разархивиране на файла');
+        
         try {
             // Вземаме пътя до файла в архива
             $path = $entry->getPath();

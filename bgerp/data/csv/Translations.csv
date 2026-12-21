@@ -514,11 +514,11 @@ en,Добавяне на картинка,Add a picture
 en,Добавяне на ко_1ce3b,Add a comment to document
 en,Добавяне на прогрес към задачата,Add a progress to the task
 en,Добавяне на прогрес към задача,Add a progress to task
-en,Добавяне на но_877ab,Adding new document to this thread
+en,Добавяне на но_877ab,Add new document to this thread
 en,Добавяне на но_972cc,Add a new location
 en,Добавяне на но_a245f,Add new Reminder
 en,Добавяне на но_b0da9,Add a new bank account
-en,Добавяне на но_ef55d,Adding a New Task
+en,Добавяне на но_ef55d,Add a new task
 en,Добавяне на оп_42af5,Add packaging for 
 en,Добавяне на файл(ове),Add file(s)
 en,Добавяне на файлове/документи,Add files/documents
@@ -5686,7 +5686,7 @@ en,Влагане ОТ,Issue from
 en,Влагане на несертифициран артикул в производството на FSC такъв!,Input of a non-certified item into the production of an FSC one!
 en,Влагане на отнесен разход,Input of allocated expense
 en,Влагане на предходен,Input of previous
-en,Влагане на резервната част към сигнала,Adding the spare part to the alert
+en,Влагане на резервната част към сигнала,Add the spare part to the alert
 en,Влагане услуги,Input services
 en,Влагане: Действия,Input: Actions
 en,Влагане: Материали,Input: Materials
@@ -6300,7 +6300,7 @@ en,Да скрием ли събитието от посетителите на 
 en,"Да, в нов разговор","Yes, in a new conversation"
 en,Да/Не,Yes/No
 en,Да/не,Yes/No
-en,Дабавяне на,Adding
+en,Дабавяне на,Add
 en,Дава грешка,Gives an error
 en,Даване на достъп за присвояване на количка,Granting access to assign a cart
 en,Дадена,Given
@@ -6641,111 +6641,111 @@ en,Добавка към публична статия,Addendum to public articl
 en,Добавка при копиране,Copy suffix
 en,Добавя изскачащ календар в полетата за въвеждане на дата,Adds a pop-up calendar to date input fields
 en,Добавя само липсващи видове и размери,Adds only missing types and sizes
-en,Добавяне в Е-маг след клониране,Adding to e-shop after cloning
-en,Добавяне в протокол за влагане към активен сигнал,Adding to a consumption protocol for an active signal
-en,Добавяне валути в група,Adding currencies to a group
-en,Добавяне към борса,Adding to exchange
-en,Добавяне към количеството,Adding to quantity
-en,Добавяне към проверка,Adding to verification
-en,Добавяне на артикул без партида,Adding an item without batch
-en,Добавяне на артикул за влагане,Adding an item for consumption
-en,Добавяне на артикул към количката,Adding item to cart
-en,Добавяне на артикул към офертата,Adding an item to the quote
-en,Добавяне на артикули от група,Adding items from a group
-en,Добавяне на артикули от списък,Adding items from a list
-en,Добавяне на артикули чрез сканиране на тегловен баркод,Adding items by scanning a weighted barcode
-en,Добавяне на артикулите към фактурата,Adding the items to the invoice
-en,Добавяне на бърз прогрес за оставащото в листа на ПО,Adding quick progress for the remainder in the production operation sheet
-en,Добавяне на вложен артикул,Adding a component item
-en,Добавяне на вложим артикул,Adding an input item
-en,Добавяне на време за излизане,Adding exit time
-en,Добавяне на вътрешен номер,Adding an internal number
-en,Добавяне на група от букмарки,Adding a bookmark group
-en,Добавяне на ден за столуване,Adding a dining day
-en,Добавяне на допълнителен транспорт,Adding additional transport
-en,Добавяне на етап,Adding a stage
-en,Добавяне на зависимост между задачите,Adding a dependency between tasks
-en,"Добавяне на запис в ""Детайли на поръчка"" за служител","Adding a record in ""Order Details"" for an employee"
-en,Добавяне на заявка,Adding a request
-en,Добавяне на заявка за изпразване,Adding an emptying request
-en,Добавяне на заявка за пълнене,Adding a filling request
-en,Добавяне на индивидуална тренировка,Adding an individual training session
-en,Добавяне на информация за влагане,Adding consumption information
-en,Добавяне на коментар в,Adding a comment in
-en,Добавяне на метод за тест,Adding a test method
-en,Добавяне на нов,Adding new
-en,Добавяне на нов артикул за листване,Adding a new item for listing
-en,Добавяне на нов е-артикул,Adding a new e-item
-en,Добавяне на нов епат в производството в центъра на дейност,Adding a new e-path in production at the activity center
-en,Добавяне на нов етикет,Adding a new label
-en,Добавяне на нов материал,Adding a new material
-en,Добавяне на нов параметър,Adding a new parameter
-en,Добавяне на нов потребител,Adding a new user
-en,Добавяне на нов проект към контрагента,Adding a new project to the counterparty
-en,Добавяне на нов търговски обект,Adding a new commercial site
-en,Добавяне на нов център към департамента,Adding a new center to the department
-en,Добавяне на нова,Adding new
-en,Добавяне на нова бележка,Adding a new note
-en,Добавяне на нова длъжност,Adding a new position
-en,Добавяне на нова клиентска карта,Adding a new customer card
-en,Добавяне на нова мениджърска себестойност,Adding a new management cost
-en,Добавяне на нова моментна технологична рецепта,Adding a new instant production recipe
-en,Добавяне на нова наша банкова сметка,Adding a new own bank account
-en,Добавяне на нова норма,Adding a new norm
-en,Добавяне на нова опаковка/мярка,Adding a new package/unit
-en,Добавяне на нова партидност,Adding new batch tracking
-en,Добавяне на нова подзадача на,Adding a new subtask to
-en,Добавяне на нова продуктова връзка,Adding a new product link
-en,Добавяне на нова резервна част на оборудването,Adding a new spare part for the equipment
-en,Добавяне на нова рецепта за разпад,Adding a new decomposition recipe
-en,Добавяне на нова точка за производство,Adding a new production point
-en,Добавяне на нова търговска технологична рецепта,Adding a new commercial production recipe
-en,Добавяне на нова цена в каталога,Adding a new price to the catalogue
-en,Добавяне на ново задание за производство,Adding a new production job
-en,Добавяне на ново задание за разпад,Adding a new decomposition job
-en,Добавяне на ново оборудване към вида,Adding new equipment to the type
-en,Добавяне на ново ограничение на перото,Adding a new account item restriction
-en,Добавяне на ново подниво на,Adding a new sublevel to
-en,Добавяне на ново търговско условие,Adding a new commercial term
-en,Добавяне на номера към съществуващ контрагент,Adding numbers to an existing counterparty
-en,Добавяне на номера към фирма или лице,Adding numbers to a company or person
-en,Добавяне на оборудване към,Adding equipment to
-en,Добавяне на операция за влагане,Adding a consumption operation
-en,Добавяне на операция за връщане,Adding a return operation
-en,Добавяне на операция за ревизия,Adding an inventory operation
-en,Добавяне на опционален артикул,Adding an optional item
-en,Добавяне на опционален артикул към офертата,Adding an optional item to the quote
-en,Добавяне на опция,Adding an option
-en,Добавяне на оставащия прогрес,Adding the remaining progress
-en,Добавяне на отпаден артикул,Adding a scrap item
-en,Добавяне на отпадък,Adding waste
-en,Добавяне на оферта за,Adding a quote for
-en,Добавяне на парола за отключване на файла,Adding a password to unlock the file
-en,Добавяне на партидност,Adding batch tracking
-en,Добавяне на пасаж,Adding a clause
-en,Добавяне на пасажи,Adding clauses
-en,Добавяне на пера към номенклатура,Adding account items to the nomenclature
-en,Добавяне на подсказки (tooltips) в потребителския интерфейс,Adding tooltips in the user interface
-en,Добавяне на потребител,Adding a user
-en,Добавяне на потребители към група в зависимост от направените продажби и отговорници,Adding users to a group depending on sales made and responsible persons
-en,Добавяне на превод,Adding a translation
-en,Добавяне на представител,Adding a representative
-en,Добавяне на прогрес за субпродукт,Adding progress for a subproduct
-en,Добавяне на прогрес по операцията,Adding progress on the operation
-en,"Добавяне на прозвеждане, от потребител","Adding production, by user"
-en,Добавяне на производим артикул,Adding a manufactured item
-en,Добавяне на ред,Adding a row
-en,Добавяне на служебни данни,Adding service data
-en,Добавяне на субпродукт,Adding a by-product
-en,Добавяне на таг,Adding a tag
-en,Добавяне на таг към документ,Adding a tag to a document
-en,Добавяне на чакащите за инкасиране плащания,Adding the payments pending collection
-en,Добавяне от външната част,Adding from the external part
-en,Добавяне папки на контрагенти,Adding counterparty folders
-en,Добавяне по баркод в,Adding by barcode in
-en,Добавяне предложение на фирма,Adding a company quote
+en,Добавяне в Е-маг след клониране,Add to e-shop after cloning
+en,Добавяне в протокол за влагане към активен сигнал,Add to a consumption protocol for an active signal
+en,Добавяне валути в група,Add currencies to a group
+en,Добавяне към борса,Add to exchange
+en,Добавяне към количеството,Add to quantity
+en,Добавяне към проверка,Add to verification
+en,Добавяне на артикул без партида,Add an item without batch
+en,Добавяне на артикул за влагане,Add an item for consumption
+en,Добавяне на артикул към количката,Add item to cart
+en,Добавяне на артикул към офертата,Add an item to the quote
+en,Добавяне на артикули от група,Add items from a group
+en,Добавяне на артикули от списък,Add items from a list
+en,Добавяне на артикули чрез сканиране на тегловен баркод,Add items by scanning a weighted barcode
+en,Добавяне на артикулите към фактурата,Add the items to the invoice
+en,Добавяне на бърз прогрес за оставащото в листа на ПО,Add quick progress for the remainder in the production operation sheet
+en,Добавяне на вложен артикул,Add a component item
+en,Добавяне на вложим артикул,Add an input item
+en,Добавяне на време за излизане,Add exit time
+en,Добавяне на вътрешен номер,Add an internal number
+en,Добавяне на група от букмарки,Add a bookmark group
+en,Добавяне на ден за столуване,Add a dining day
+en,Добавяне на допълнителен транспорт,Add additional transport
+en,Добавяне на етап,Add a stage
+en,Добавяне на зависимост между задачите,Add a dependency between tasks
+en,"Добавяне на запис в ""Детайли на поръчка"" за служител","Add a record in ""Order Details"" for an employee"
+en,Добавяне на заявка,Add a request
+en,Добавяне на заявка за изпразване,Add an emptying request
+en,Добавяне на заявка за пълнене,Add a filling request
+en,Добавяне на индивидуална тренировка,Add an individual training session
+en,Добавяне на информация за влагане,Add consumption information
+en,Добавяне на коментар в,Add a comment in
+en,Добавяне на метод за тест,Add a test method
+en,Добавяне на нов,Add new
+en,Добавяне на нов артикул за листване,Add a new item for listing
+en,Добавяне на нов е-артикул,Add a new e-item
+en,Добавяне на нов епат в производството в центъра на дейност,Add a new e-path in production at the activity center
+en,Добавяне на нов етикет,Add a new label
+en,Добавяне на нов материал,Add a new material
+en,Добавяне на нов параметър,Add a new parameter
+en,Добавяне на нов потребител,Add a new user
+en,Добавяне на нов проект към контрагента,Add a new project to the counterparty
+en,Добавяне на нов търговски обект,Add a new commercial site
+en,Добавяне на нов център към департамента,Add a new center to the department
+en,Добавяне на нова,Add new
+en,Добавяне на нова бележка,Add a new note
+en,Добавяне на нова длъжност,Add a new position
+en,Добавяне на нова клиентска карта,Add a new customer card
+en,Добавяне на нова мениджърска себестойност,Add a new management cost
+en,Добавяне на нова моментна технологична рецепта,Add a new instant production recipe
+en,Добавяне на нова наша банкова сметка,Add a new own bank account
+en,Добавяне на нова норма,Add a new norm
+en,Добавяне на нова опаковка/мярка,Add a new package/unit
+en,Добавяне на нова партидност,Add new batch tracking
+en,Добавяне на нова подзадача на,Add a new subtask to
+en,Добавяне на нова продуктова връзка,Add a new product link
+en,Добавяне на нова резервна част на оборудването,Add a new spare part for the equipment
+en,Добавяне на нова рецепта за разпад,Add a new decomposition recipe
+en,Добавяне на нова точка за производство,Add a new production point
+en,Добавяне на нова търговска технологична рецепта,Add a new commercial production recipe
+en,Добавяне на нова цена в каталога,Add a new price to the catalogue
+en,Добавяне на ново задание за производство,Add a new production job
+en,Добавяне на ново задание за разпад,Add a new decomposition job
+en,Добавяне на ново оборудване към вида,Add new equipment to the type
+en,Добавяне на ново ограничение на перото,Add a new account item restriction
+en,Добавяне на ново подниво на,Add a new sublevel to
+en,Добавяне на ново търговско условие,Add a new commercial term
+en,Добавяне на номера към съществуващ контрагент,Add numbers to an existing counterparty
+en,Добавяне на номера към фирма или лице,Add numbers to a company or person
+en,Добавяне на оборудване към,Add equipment to
+en,Добавяне на операция за влагане,Add a consumption operation
+en,Добавяне на операция за връщане,Add a return operation
+en,Добавяне на операция за ревизия,Add an inventory operation
+en,Добавяне на опционален артикул,Add an optional item
+en,Добавяне на опционален артикул към офертата,Add an optional item to the quote
+en,Добавяне на опция,Add an option
+en,Добавяне на оставащия прогрес,Add the remaining progress
+en,Добавяне на отпаден артикул,Add a scrap item
+en,Добавяне на отпадък,Add waste
+en,Добавяне на оферта за,Add a quote for
+en,Добавяне на парола за отключване на файла,Add a password to unlock the file
+en,Добавяне на партидност,Add batch tracking
+en,Добавяне на пасаж,Add a clause
+en,Добавяне на пасажи,Add clauses
+en,Добавяне на пера към номенклатура,Add account items to the nomenclature
+en,Добавяне на подсказки (tooltips) в потребителския интерфейс,Add tooltips in the user interface
+en,Добавяне на потребител,Add a user
+en,Добавяне на потребители към група в зависимост от направените продажби и отговорници,Add users to a group depending on sales made and responsible persons
+en,Добавяне на превод,Add a translation
+en,Добавяне на представител,Add a representative
+en,Добавяне на прогрес за субпродукт,Add progress for a subproduct
+en,Добавяне на прогрес по операцията,Add progress on the operation
+en,"Добавяне на прозвеждане, от потребител","Add production, by user"
+en,Добавяне на производим артикул,Add a manufactured item
+en,Добавяне на ред,Add a row
+en,Добавяне на служебни данни,Add service data
+en,Добавяне на субпродукт,Add a by-product
+en,Добавяне на таг,Add a tag
+en,Добавяне на таг към документ,Add a tag to a document
+en,Добавяне на чакащите за инкасиране плащания,Add the payments pending collection
+en,Добавяне от външната част,Add from the external part
+en,Добавяне папки на контрагенти,Add counterparty folders
+en,Добавяне по баркод в,Add by barcode in
+en,Добавяне предложение на фирма,Add a company quote
 en,Добавят се към агента при зареждане на умението,They are added to the agent when the skill is loaded
-en,Добяване на текст към артикула,Adding text to the item
+en,Добяване на текст към артикула,Add text to the item
 en,Доверен source URL,Trusted source URL
 en,Доверени reverse proxy IP/CIDR,Trusted reverse proxy IP/CIDR
 en,Довереник,Trustee
@@ -16815,5 +16815,13 @@ en,"Неуспешно активиране след одобрение на","F
 en,"Отказано одобрение","Approval rejected"
 en,"Спешна","Urgent"
 en,"Вече има правило със същия праг - добавете одобряващите в него","A rule with the same threshold already exists - add the approvers to it"
+en,"Без праг правилото важи за всеки документ от този вид, независимо от стойността","Without a threshold the rule applies to every document of this type, whatever its value"
 en,"Няма активни одобряващи в правилото за одобрение - обърнете се към администратора","There are no active approvers in the approval rule - contact the administrator"
 en,"Предложенията са изтекли. Презаредете формата","The suggestions have expired. Reload the form"
+en,"Показване на адреса на банката","Bank address display"
+en,"В документи","In documents"
+en,"При контрагенти","For counterparties"
+en,"при контрагенти","for counterparties"
+en,"Извън ЕС","Outside the EU"
+en,"Всички чужди държави","All foreign countries"
+en,"Адрес на банката в","Bank address in"

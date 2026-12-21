@@ -436,6 +436,19 @@ try {
     }
     cleanupCheck(core_Os::cron_clearOldFiles() === '', 'A second run does not count earlier package deletions');
 
+    $twoDays = time() - 2 * 86400;
+    foreach (array(FILEMAN_TEMP_PATH, FCONV_TEMP_PATH) as $path) {
+        cleanupFile($path . '/work-copy', $twoDays, $twoDays);
+    }
+    cleanupFile(EF_TEMP_PATH . '/two-days', $twoDays, $twoDays);
+    $report = core_Os::cron_clearOldFiles();
+    foreach (array(FILEMAN_TEMP_PATH, FCONV_TEMP_PATH) as $path) {
+        cleanupCheck(!file_exists($path . '/work-copy'), 'Working copies older than a day are removed');
+        cleanupCheck(strpos($report, '1 файл от ' . htmlspecialchars($path, ENT_QUOTES, 'UTF-8')) !== false, 'Report working copies once per root');
+    }
+    cleanupCheck(file_exists(EF_TEMP_PATH . '/two-days'), 'The common temp root keeps the configured lifetime');
+    unlink(EF_TEMP_PATH . '/two-days');
+
     $remoteRoot = FCONV_TEMP_PATH . '/remoteDownloadedFiles';
     mkdir($remoteRoot);
     mkdir($remoteRoot . '/fresh');

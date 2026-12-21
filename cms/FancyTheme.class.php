@@ -289,7 +289,7 @@ class cms_FancyTheme extends cms_ProtoTheme
             }
 
             if (countR($imgs) >= 1) {
-                $conf = core_Packs::getConfig('core');
+                $siteName = cms_Domains::getSiteIdentity()->name;
 
                 $banner = '';
 
@@ -298,7 +298,7 @@ class cms_FancyTheme extends cms_ProtoTheme
                 foreach ($imgs as $iHash) {
                     $img = new thumb_Img(array($iHash, 1400, 220, 'fileman', 'isAbsolute' => true, 'mode' => 'large-no-change'));
                     $imageURL = $img->getUrl('forced');
-                    $hImage = ht::createElement('img', array('src' => $imageURL, 'width' => 1400, 'height' => 220, 'alt' => $conf->EF_APP_TITLE, 'class' => 'headerImg', 'style' => $style));
+                    $hImage = ht::createElement('img', array('src' => $imageURL, 'width' => 1400, 'height' => 220, 'alt' => $siteName, 'class' => 'headerImg', 'style' => $style));
                     $banner .= "\n{$hImage}";
                     $style = 'display:none;';
                 }
@@ -347,10 +347,7 @@ class cms_FancyTheme extends cms_ProtoTheme
             $imageURL = sbf("cms/img/bgerp_fancy.png", "");
         }
 
-        $conf = core_Packs::getConfig('core');
-
-
-        $hImage = ht::createElement('img', array('src' => $imageURL, 'alt' => $conf->EF_APP_TITLE, 'class' => 'headerImg'));
+        $hImage = ht::createElement('img', array('src' => $imageURL, 'alt' => cms_Domains::getSiteIdentity()->name, 'class' => 'headerImg'));
 
         return $hImage;
     }

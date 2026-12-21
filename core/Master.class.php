@@ -42,6 +42,12 @@ class core_Master extends core_Manager
     
     
     /**
+     * Записи, чието показване чака края на shutdown на мастъра
+     */
+    protected $lockedUntilShutdown = array();
+    
+    
+    /**
      * Клас на горния таб
      */
     public $tabTopClass;
@@ -1040,8 +1046,28 @@ class core_Master extends core_Manager
                 core_Locks::obtain("{$mvc->className}_UpdateMaster_" . $id, 5, 0, 0, false);
                 $mvc->updateMaster($id);
                 core_Locks::release("{$mvc->className}_UpdateMaster_" . $id);
+                unset($mvc->lockedUntilShutdown[$id]);
             }
         }
+        
+        // Записите са довършени - показването им не чака shutdown на другите модели
+        foreach ($mvc->lockedUntilShutdown as $id) {
+            core_Locks::release("{$mvc->className}_UpdateMaster_" . $id);
+        }
+        $mvc->lockedUntilShutdown = array();
+    }
+    
+    
+    /**
+     * Показването на записа чака, докато мастърът го довърши на shutdown
+     *
+     * @param int $id
+     * @param int $lockDuration - най-много толкова секунди
+     */
+    public function lockUntilShutdown($id, $lockDuration = 4)
+    {
+        core_Locks::obtain("{$this->className}_UpdateMaster_" . $id, $lockDuration, 0, 0, true);
+        $this->lockedUntilShutdown[$id] = $id;
     }
     
     

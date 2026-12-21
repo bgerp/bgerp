@@ -516,6 +516,7 @@ class planning_Tasks extends core_Master
         }
         $tpl->append('no-border taskHeaderInfo', 'LETTER_HEAD_TABLE_CLASS');
         $tpl->push('planning/tpl/TaskHeader.css', 'CSS');
+        deals_Helper::addProductDescriptionLayout($tpl);
 
         // Субпродуктите са в клетката с информацията, а не в отделен блок
         $subProductArr = planning_ProductionTaskProducts::getSubProductsArr($data->rec->threadId);
@@ -1278,7 +1279,7 @@ class planning_Tasks extends core_Master
         $isNarrow = Mode::is('screenMode', 'narrow') && !Mode::is('printing');
 
         if ($isNarrow) {
-            $res = new ET("<table class='subInfo taskHeaderSections'>");
+            $res = new ET("<tr><td><table class='subInfo taskHeaderSections'>");
             foreach ((array)$headerArr as $value) {
                 $val = new ET("<td class='antetkaCell' style=\"padding-bottom: 7px;\"><b>{$value['val']}</b></td>");
                 $name = new ET("<td class='nowrap' style='width: 1%;border-bottom: 1px solid #ccc; font-weight: bold;'>{$value['name']}</td>");
@@ -1307,7 +1308,7 @@ class planning_Tasks extends core_Master
         }
 
         if ($isNarrow) {
-            $res->append("</table>");
+            $res->append("</table></td></tr>");
         }
     }
 
@@ -4397,8 +4398,19 @@ JS
             $fhArr += fileman_RichTextPlg::getFiles($rec->description);
         }
 
-        if($Driver = cat_Products::getDriver($rec->productId)){
-            $fhArr += $Driver->getLinkedFiles($rec->productId);
+        $productId = $rec->productId ?? null;
+        if ($productId && ($Driver = cat_Products::getDriver($productId))) {
+            $fhArr += $Driver->getLinkedFiles($productId);
+        }
+
+        // Спецификацията показва артикула от заданието, а productId е производственият етап.
+        $originId = $rec->originId ?? null;
+        if ($originId) {
+            $jobProductId = planning_Jobs::fetchField(array("#containerId = '[#1#]'", $originId), 'productId');
+            $JobDriver = $jobProductId ? cat_Products::getDriver($jobProductId) : null;
+            if ($JobDriver && cls::existsMethod($JobDriver, 'getTaskSpecificationFiles')) {
+                $fhArr += $JobDriver->getTaskSpecificationFiles($jobProductId);
+            }
         }
 
         return $fhArr;

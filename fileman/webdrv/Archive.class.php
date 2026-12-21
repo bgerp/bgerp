@@ -114,11 +114,12 @@ class fileman_webdrv_Archive extends fileman_webdrv_Generic
         // URL' то където да сочат файловете
         $url = array('fileman_webdrv_Archive', 'absorbFileInArchive', $fRec->fileHnd, 'index' => 1);
         
-        // Създаваме дървото
-        $tree = $inst->tree($url);
-        
-        // Изтриваме временните файлове
-        $inst->deleteTempPath();
+        // Създаваме дървото; временните файлове се трият и при грешна парола
+        try {
+            $tree = $inst->tree($url);
+        } finally {
+            $inst->deleteTempPath();
+        }
         
         // Връщаме дървото
         return $tree;
@@ -144,8 +145,14 @@ class fileman_webdrv_Archive extends fileman_webdrv_Generic
             $inst->setPassword($password);
         }
         
-        // Качваме съответния файл
-        $fh = $inst->getFile($index);
+        // Качваме съответния файл; временните файлове се трият и при грешна парола
+        try {
+            $fh = $inst->getFile($index);
+        } catch (Throwable $e) {
+            $inst->deleteTempPath();
+            
+            throw $e;
+        }
         
         $fileNavArr = core_Cache::get('doc_Files', 'fileNavArr|' . core_Users::getCurrent());
         

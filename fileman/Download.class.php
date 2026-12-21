@@ -120,6 +120,7 @@ class fileman_Download extends core_Manager
             return $res;
         }
         
+        $fRec = $data = null;
         // Ако типа е URL
         if ($type == 'url') {
             
@@ -131,19 +132,20 @@ class fileman_Download extends core_Manager
             // Намираме записа на файла
             $fRec = fileman_Files::fetchByFh($src);
             
-            if (!$fRec || fileman_FileSafety::isBlocked($fRec)) {
+            if (empty($fRec->id) || ($fRec->state ?? '') !== 'active' || fileman_FileSafety::isBlocked($fRec)) {
                 
                 return false;
             }
             
             // Името на файла
-            $name = $fRec->name;
+            $name = $fRec->name ?? '';
             
             // id' то на файла; старата версия има свой линк
-            $fileId = $fRec->id . (!empty($fRec->_version) ? 'v' . $fRec->_version : '');
+            $fileId = self::getFileIdentity($fRec);
             
-            // Пътя до файла
-            $originalPath = fileman_Files::fetchByFh($fRec->fileHnd, 'path');
+            // Същите данни, дори ако междувременно манипулаторът е променен.
+            $data = fileman_Data::fetch((int) ($fRec->dataId ?? 0));
+            $originalPath = $data ? fileman_Data::getGoodFilePath($data, false) : null;
         } else {
             // Ако е път до файл
             
@@ -174,31 +176,31 @@ class fileman_Download extends core_Manager
             $name = basename($originalPath);
         }
         
-        // Генерираме времето на изтриване
-        $time = dt::timestamp2Mysql(time() + $lifeTime * 3600);
-        
-        // Записите за файла
-        $dRec = static::fetch("#fileId = '{$fileId}'");
-        
-        // Ако имаме линк към файла, тогава използваме същия линк
-        if ($dRec) {
-            if (@file_exists(EF_DOWNLOAD_DIR . '/' . $dRec->prefix . '/' . $dRec->fileName)) {
-                // Ако времето, за което е активен линка е по малко от времето, което искаме да зададем
-                if ($dRec->expireOn < $time) {
-
-                    // Променяме времето
-                    $dRec->expireOn = $time;
-                }
-
-                // Вземаме URL
-                $link = static::getSbfDownloadUrl($dRec, $isAbsolute);
-
-                // Записваме
-                static::save($dRec);
-
-                // Връщаме URL' то
-                return $link;
+        $now = time();
+        $time = dt::timestamp2Mysql($now + $lifeTime * 3600);
+        $query = static::getQuery();
+        $query->where(array("#fileId = '[#1#]'", $fileId));
+        $query->where(array("#expireOn > '[#1#]'", dt::timestamp2Mysql($now)));
+        $query->orderBy('id', 'ASC');
+        while ($dRec = $query->fetch()) {
+            if (!self::matchesSource($dRec, $fRec, $name)) {
+                continue;
             }
+
+            if (!self::ensurePublicCopy($dRec, $originalPath, $name, $fRec, $data)) {
+                return false;
+            }
+
+            if (($dRec->expireOn ?? '') < $time) {
+                $dRec->expireOn = $time;
+                static::save($dRec, 'expireOn');
+            }
+
+            return static::getSbfDownloadUrl($dRec, $isAbsolute);
+        }
+
+        if ($name === '' || !$originalPath || !is_file($originalPath) || !is_readable($originalPath)) {
+            return false;
         }
 
         // Обект
@@ -208,7 +210,8 @@ class fileman_Download extends core_Manager
         // Докато не се генерира уникално име в модела
         do {
             $rec->prefix = str::getRand(EF_DOWNLOAD_PREFIX_PTR);
-        } while (static::fetch("#prefix = '{$rec->prefix}'"));
+        } while (file_exists(EF_DOWNLOAD_DIR . '/' . $rec->prefix) || is_link(EF_DOWNLOAD_DIR . '/' . $rec->prefix)
+            || static::fetch(array("#prefix = '[#1#]'", $rec->prefix)));
         
         // Задаваме името на файла за сваляне - същото, каквото файла има в момента
         $rec->fileName = $name;
@@ -241,6 +244,83 @@ class fileman_Download extends core_Manager
     }
 
 
+    private static function getFileIdentity($file)
+    {
+        return (string) ($file->id ?? '') . (!empty($file->_version) ? 'v' . $file->_version : '');
+    }
+
+
+    /**
+     * При източник по път fileId вече включва пътя и времето на промяна.
+     */
+    private static function matchesSource($rec, $file, $name)
+    {
+        if ($name === '' || ($rec->fileName ?? '') !== ($name . (self::needsArchive($name) ? '.zip' : ''))) {
+            return false;
+        }
+        if (!$file) {
+            return true;
+        }
+
+        if ((string) ($rec->fileId ?? '') !== self::getFileIdentity($file)) {
+            return false;
+        }
+
+        // Затворената версия има собствен fileId. При редакция saveData() отменя текущата публикация.
+        $published = $rec->createdOn ?? '';
+        if (!empty($file->_version) || (!empty($file->modifiedOn) && $file->modifiedOn <= $published)) {
+            return true;
+        }
+
+        // По-късна промяна може да е само по метаданните. Изискваме потвърждение от историята.
+        $versions = fileman_Versions::getList($file->fileHnd ?? '');
+        $version = fileman_Versions::getSeen($versions, $published);
+        $edited = $version->editedOn ?? $version->from ?? '';
+
+        return $version && empty($version->to) && $edited && $edited <= $published
+            && (int) ($version->dataId ?? 0) === (int) ($file->dataId ?? 0);
+    }
+
+
+    /**
+     * Възстановява само избраната публикация. При отказ не издаваме друг адрес.
+     */
+    private static function ensurePublicCopy($rec, $originalPath, $name, $file, $data)
+    {
+        $path = self::getPublicCopyPath($rec);
+        if ($path !== null && (file_exists($path) || is_link($path))) {
+            return !is_link($path) && is_file($path) ? $path : false;
+        }
+        if (!$originalPath || !is_file($originalPath) || !is_readable($originalPath)) {
+            return false;
+        }
+        if ($file && (filesize($originalPath) !== (int) ($data->fileLen ?? -1)
+            || md5_file($originalPath) !== ($data->md5 ?? ''))) {
+            return false;
+        }
+
+        $prefix = $rec->prefix ?? '';
+        core_Os::requireDir(EF_DOWNLOAD_DIR . '/' . $prefix);
+        $path = self::getPublicCopyPath($rec);
+        self::copyFile($originalPath, $prefix, $name);
+
+        // Публикацията може да е изтекла или отменена по време на копирането.
+        $current = static::fetch(array("#prefix = '[#1#]'", $prefix), '*', false);
+        if (!$current || ($current->id ?? null) != ($rec->id ?? null)
+            || ($current->fileId ?? null) !== ($rec->fileId ?? null) || ($current->fileName ?? '') !== $name
+            || ($current->expireOn ?? '') <= dt::timestamp2Mysql(time())
+            || ($file && fileman_FileSafety::isBlocked($file))) {
+            if ($path && is_file($path)) {
+                @unlink($path);
+            }
+
+            return false;
+        }
+
+        return $path;
+    }
+
+
     /**
      * Помощна функция за копиране на файловете
      * Ако файлът не съществува в `white-list` тогава ще се архивира и ще се сервира архива
@@ -252,14 +332,22 @@ class fileman_Download extends core_Manager
      */
     protected static function copyFile($originalPath, $prefix, &$fileName, $aExt = 'zip')
     {
-        // Път до публичното копие
-        $downloadPath = EF_DOWNLOAD_DIR . '/' . $prefix . '/' . $fileName;
-
-        if (self::needsArchive($fileName)) {
-            self::archiveFile($originalPath, $fileName, $downloadPath . '.' . $aExt);
-            $fileName .= '.' . $aExt;
-        } elseif (!@copy($originalPath, $downloadPath)) {
-            error('@Не може да бъде копиран файла', $originalPath, $downloadPath);
+        // Адресът може вече да е изпратен. Показваме само готовото копие.
+        $dir = EF_DOWNLOAD_DIR . '/' . $prefix;
+        $tmp = $dir . '/.' . bin2hex(random_bytes(12)) . '.tmp';
+        try {
+            if (self::needsArchive($fileName)) {
+                self::archiveFile($originalPath, $fileName, $tmp);
+                $fileName .= '.' . $aExt;
+            } elseif (!@copy($originalPath, $tmp)) {
+                error('@Не може да бъде копиран файла', $originalPath, $tmp);
+            }
+            $path = $dir . '/' . $fileName;
+            expect(!is_link($path) && (is_file($path) || @rename($tmp, $path)), 'Неуспешно публикуване на файла');
+        } finally {
+            if (is_file($tmp)) {
+                @unlink($tmp);
+            }
         }
     }
 
@@ -292,14 +380,59 @@ class fileman_Download extends core_Manager
 
 
     /**
+     * Директна заявка до липсващ адрес в _dl_. Не удължава срока на връзката.
+     */
+    public static function openPublicDownload($relativePath)
+    {
+        list($prefix, $name) = explode('/', $relativePath ?? '', 2) + array(1 => '');
+        $name = rawurldecode($name);
+        if (!preg_match('/^[a-zA-Z0-9]+$/D', $prefix) || strlen($prefix) !== strlen(EF_DOWNLOAD_PREFIX_PTR)
+            || $name === '' || preg_match('~[[:cntrl:]/\\\\]~', $name)) {
+            return false;
+        }
+
+        $rec = static::fetch(array("#prefix = '[#1#]'", $prefix), '*', false);
+        // За публикация от произволен път разполагаме само с хеш, без изходен файл.
+        if (!$rec || ($rec->prefix ?? '') !== $prefix || ($rec->fileName ?? '') !== $name
+            || ($rec->expireOn ?? '') <= dt::timestamp2Mysql(time())
+            || !preg_match('/^([1-9][0-9]*)(?:v([1-9][0-9]*))?$/D', $rec->fileId ?? '', $match)) {
+            return false;
+        }
+
+        $file = fileman_Files::fetch((int) $match[1], '*', false);
+        if ($file && isset($match[2])) {
+            $file = fileman_Versions::getFileRec($file->fileHnd ?? '', (int) $match[2]);
+        }
+        if (!$file || ($file->state ?? '') !== 'active' || !self::matchesSource($rec, $file, $file->name ?? '')) {
+            return false;
+        }
+
+        return self::openDownloadStream($file, $rec);
+    }
+
+
+    /**
      * След проверка на достъпа отваряме точно разрешените данни, без публично копие.
      */
-    public static function openDownload($file)
+    public static function openDownload($file, $allowRisk = false)
     {
+        return self::openDownloadStream($file, null, $allowRisk);
+    }
+
+
+    /**
+     * Рисков файл може да се свали за проверка само директно, без публично копие.
+     */
+    private static function openDownloadStream($file, $publication, $allowRisk = false)
+    {
+        if ($allowRisk) {
+            expect404($allowRisk === true && $publication === null && haveRole('admin, debug'));
+        }
+
         $fh = $file->fileHnd ?? '';
         $name = $file->name ?? '';
         $dataId = (int) ($file->dataId ?? 0);
-        expect404($fh && $dataId > 0 && ($file->state ?? '') != 'rejected' && !fileman_FileSafety::isBlocked($file));
+        expect404($fh && $dataId > 0 && ($file->state ?? '') != 'rejected' && ($allowRisk || !fileman_FileSafety::isBlocked($file)));
         expect404($name !== '' && $name !== '.' && $name !== '..' && !preg_match('~[[:cntrl:]/\\\\]~', $name));
 
         $mvc = cls::get(get_called_class());
@@ -331,7 +464,11 @@ class fileman_Download extends core_Manager
         expect404($data);
         $path = fileman_Data::getGoodFilePath($data, false);
         expect404(is_file($path) && is_readable($path) && filesize($path) === (int) ($data->fileLen ?? -1));
-        if ($archive) {
+        if ($publication) {
+            $path = self::ensurePublicCopy($publication, $path, $name, $file, $data);
+            expect404($path);
+        }
+        if ($archive && !$publication) {
             $dir = fileman::getTempPath();
             try {
                 $zip = $dir . '/download.zip';
@@ -443,7 +580,9 @@ class fileman_Download extends core_Manager
         expect404(fileman_Versions::canReadVersion($fRec));
         $download = null;
         $link = null;
-        if (core_Users::isPowerUser()) {
+        if (fileman_FileSafety::isBlocked($fRec)) {
+            $download = self::openDownload($fRec, true);
+        } elseif (core_Users::isPowerUser()) {
             $link = $this->getDownloadUrl($fh, 1);
             expect404($link);
         } else {
@@ -591,7 +730,9 @@ class fileman_Download extends core_Manager
             header($name . ': ' . $value);
         }
 
-        readfile(fileman::extract($fRec->fileHnd ?? null));
+        $path = fileman::extract($fRec->fileHnd ?? null);
+        readfile($path);
+        fileman::deleteTempPath($path);
 
         fileman::logRead('Сваляне', $fRec->id ?? null);
 
