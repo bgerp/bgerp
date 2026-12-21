@@ -4,6 +4,12 @@
         <div class="inner-folder">
             <div class="block_title [#STATE_CLASS#] special-title">[#SingleIcon#] |Каса|* <b style="color:green;">[#name#]:</b> <b>[#totalBlAmount#]</b> [#hint#]</div>
             <div class="no-border-holder"> [#inCashData#]</div>
+            <!--ET_BEGIN dayData-->
+            <fieldset class="detail-info">
+                <legend class="groupTitle">|Движение за деня|*</legend>
+                <div class="no-border-holder">[#dayData#]</div>
+            </fieldset>
+            <!--ET_END dayData-->
 
             <!--ET_END SELECT_FIELD-->
             [#deals/tpl/AdditionalConditionsBlock.shtml#]

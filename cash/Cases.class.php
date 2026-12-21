@@ -220,6 +220,12 @@ class cash_Cases extends core_Master
                 $blAmountInWaitingReceipts = $mvc->getFieldType('blAmountInWaitingReceipts')->toVerbal($rec->blAmountInWaitingReceipts);
                 $row->totalBlAmount = ht::createHint($row->totalBlAmount, "Включено от чакащи ПОС бележки|*: {$blAmountInWaitingReceipts}", 'notice', false);
             }
+
+            $day = is_array($rec->blData) ? ($rec->blData['day'] ?? null) : null;
+            if(is_object($day) && $day->date == dt::today()){
+                $dayAmount = $mvc->getFieldType('blAmount')->toVerbal($day->amount);
+                $row->totalBlAmount = ht::createHint($row->totalBlAmount, "Движение днес|*: {$dayAmount}", 'notice', false);
+            }
         }
 
         if (isset($fields['-single'])) {
@@ -253,6 +259,7 @@ class cash_Cases extends core_Master
             $d = $rec->{$varName};
             if(is_array($d)){
                 foreach ($d as $cId => $cData){
+                    if($cId === 'day') continue;
                     if(!array_key_exists($cId, $inCashRecs)){
                         $inCashRecs[$cId] = (object)array('currencyId' => $cId, 'blQuantity' => 0, 'posQuantity' => 0, 'total' => 0);
                     }
@@ -281,6 +288,85 @@ class cash_Cases extends core_Master
         $table = cls::get('core_TableView', array('mvc' => $fieldset));
         $tableHtml = $table->get($inCashRows, 'currencyId=Валута,total=Наличност,blQuantity=Осчетоводени,posQuantity=От ПОС (чакащи)');
         $row->inCashData = $tableHtml;
+        $row->dayData = $mvc->renderDayData($rec);
+    }
+
+
+    /**
+     * Таблица с движението по касата за днес
+     */
+    private function renderDayData($rec)
+    {
+        $day = is_array($rec->blData) ? ($rec->blData['day'] ?? null) : null;
+        if(!is_object($day) || $day->date != dt::today()) return null;
+
+        $rows = array();
+        foreach (array('cash', 'nonCash') as $group) {
+            foreach ($day->{$group} as $key => $kData) {
+                // Документи с нулево нетно движение (напр. ПКО изцяло с карта в брой) не се показват
+                $docs = array_filter($kData->docs, function($dData) {return round($dData->quantity, 2) != 0;});
+                $waiting = ($group == 'cash' && is_array($rec->posData) && isset($rec->posData[$key])) ? $rec->posData[$key]->quantity : 0;
+                if(!countR($docs) && empty($waiting)) continue;
+
+                $caption = ($group == 'cash') ? currency_Currencies::getCodeById($key) : cond_Payments::getTitleById($key);
+                $groupRows = array();
+                $total = 0;
+                if($group == 'cash') {
+                    $total = $kData->start ?? 0;
+                    $groupRows[] = self::getDayRow(tr('Салдо в началото на деня'), $total);
+                }
+
+                foreach ($docs as $docType => $dData) {
+                    $Doc = cls::get($docType);
+                    $isDocument = cls::haveInterface('doc_DocumentIntf', $Doc);
+                    $links = array();
+                    foreach ($dData->docs as $docId) {
+                        $links[] = $isDocument ? $Doc->getLink($docId, 0) : "#{$docId}";
+                    }
+                    $groupRows[] = self::getDayRow(tr($Doc->singleTitle ?? $Doc->title), $dData->quantity, implode(', ', $links));
+                    $total += $dData->quantity;
+                }
+
+                if($group == 'cash') {
+                    if(!empty($waiting)) {
+                        $groupRows[] = self::getDayRow(tr('Чакащи ПОС бележки'), $waiting);
+                        $total += $waiting;
+                    }
+                    $groupRows[] = self::getDayRow(tr('Очаквана наличност'), $total, '', true);
+                } else {
+                    $groupRows[] = self::getDayRow(tr('Общо за деня'), $total, '', true);
+                }
+
+                $groupRows[0]->key = $caption;
+                $rows = array_merge($rows, $groupRows);
+            }
+        }
+        if(!countR($rows)) return null;
+
+        $fieldset = new core_FieldSet();
+        $fieldset->FLD('key', 'varchar', 'smartCenter');
+        $fieldset->FLD('title', 'varchar');
+        $fieldset->FLD('docs', 'varchar');
+        $fieldset->FLD('quantity', 'double');
+        $table = cls::get('core_TableView', array('mvc' => $fieldset));
+
+        return $table->get($rows, 'key=Валута / плащане,title=Движение,docs=Документи,quantity=Сума');
+    }
+
+
+    /**
+     * Ред от таблицата с движението за деня
+     */
+    private static function getDayRow($title, $quantity, $docs = '', $isTotal = false)
+    {
+        $quantityVerbal = core_Type::getByName('double(decimals=2)')->toVerbal($quantity);
+        $quantityVerbal = ht::styleNumber($quantityVerbal, $quantity);
+        if($isTotal) {
+            $title = "<b>{$title}</b>";
+            $quantityVerbal = "<b>{$quantityVerbal}</b>";
+        }
+
+        return (object)array('key' => '', 'title' => $title, 'docs' => $docs, 'quantity' => $quantityVerbal);
     }
 
 
@@ -438,6 +524,11 @@ class cash_Cases extends core_Master
             if(array_key_exists($rec->id, $arr)){
                 $rec->blAmount = arr::sumValuesArray($arr[$rec->id]->currencies, 'amount');
                 $rec->blData = $arr[$rec->id]->currencies;
+
+                // Движението за деня е в същия блоб, за да не е нужна нова колона
+                if(isset($arr[$rec->id]->day)){
+                    $rec->blData['day'] = $arr[$rec->id]->day;
+                }
             }
             cash_Cases::save($rec, 'blAmount,blData');
         }
