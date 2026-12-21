@@ -66,48 +66,17 @@ class ztm_SensRegisters extends sens2_ProtoDriver
     {
         $resArr = array();
 
-        $dRec = ztm_Devices::fetchRec($config->ztmDevice);
+        $device = $this->activeDevice($config);
+        if (!$device) return $resArr;
 
-        $dArr = $this->discovery();
+        foreach ($this->mappedPorts('read') as $name => $port) {
+            if (!in_array((string) $name, $inputs, true) && !in_array($name, $inputs, true)) continue;
+            $rec = self::registerValue($device->id, $port);
+            if (!$rec) continue;
 
-        foreach ($inputs as $input) {
-            foreach ($dArr as $d) {
-                if ($d->name == $input) {
-                    $path = $d->slot;
-                    list($regId, $oParams) = explode('|', $path, 2);
-
-                    $rRec = ztm_RegisterValues::fetch(array("#deviceId = '[#1#]' AND #registerId = [#2#]", $dRec->id, $regId));
-                    if ($rRec) {
-                        $profileValue = ztm_LongValues::getValueByHash($rRec->value);
-
-                        if ($oParams && isset($profileValue)) {
-                            $profileValue = @json_decode($profileValue);
-                            while (true) {
-                                if (!isset($oParams)) {
-
-                                    break;
-                                }
-
-                                list($cParam, $oParams) = explode('|', $oParams, 2);
-                                if (is_array($profileValue)) {
-                                    $profileValue = $profileValue[$cParam];
-                                } elseif (is_object($profileValue)) {
-                                    $profileValue = $profileValue->{$cParam};
-                                } else {
-                                    $profileValue = null;
-                                    break;
-                                }
-                            }
-
-                            if (isset($oParams)) {
-                                $profileValue = null;
-                            }
-                        }
-
-                        $resArr[$input] = $profileValue;
-                    }
-                }
-            }
+            $value = ztm_LongValues::getValueByHash($rec->value);
+            if (isset($port->path) && !self::jsonPath($value, $port->path)) $value = null;
+            $resArr[$name] = $value;
         }
 
         return $resArr;
@@ -127,65 +96,93 @@ class ztm_SensRegisters extends sens2_ProtoDriver
     {
         $resArr = array();
 
-        $dRec = ztm_Devices::fetchRec($config->ztmDevice);
+        $device = $this->activeDevice($config);
+        if (!$device) return $resArr;
 
-        $dArr = $this->discovery();
+        $ports = $this->mappedPorts('write');
+        foreach ($outputs as $name => $output) {
+            if (!isset($ports[$name]) || !is_scalar($output)) continue;
+            $port = $ports[$name];
+            $rec = self::registerValue($device->id, $port);
+            if (!$rec) continue;
 
-        foreach ($outputs as $oKey => $oVal) {
-            foreach ($dArr as $d) {
-                if ($d->name == $oKey) {
-                    $path = $d->slot;
-                    list($regId, $oParams) = explode('|', $path, 2);
-
-                    $rRec = ztm_RegisterValues::fetch(array("#deviceId = '[#1#]' AND #registerId = [#2#]", $dRec->id, $regId));
-                    if ($rRec) {
-                        $profileValue = ztm_LongValues::getValueByHash($rRec->value);
-                        if ($oParams) {
-                            if (isset($profileValue)) {
-                                $oParamsArr = explode('|', $oParams);
-                                $profileValue = @json_decode($profileValue);
-
-                                $temp = &$profileValue;
-                                foreach ($oParamsArr as $key) {
-                                    if (is_array($temp)) {
-                                        if (!isset($temp[$key])) {
-                                            $oVal = null;
-
-                                            break;
-                                        }
-
-                                        $temp = &$temp[$key];
-                                    }
-                                    if (is_object($temp)) {
-                                        if (!isset($temp->{$key})) {
-                                            $oVal = null;
-
-                                            break;
-                                        }
-
-                                        $temp = &$temp->{$key};
-                                    }
-                                }
-
-                                $temp = $oVal;
-
-                                unset($temp);
-                            } else {
-                                $oVal = null;
-                            }
-                        } else {
-                            $profileValue = $oVal;
-                        }
-
-                        ztm_RegisterValues::forceSync($regId, $profileValue, $dRec->id);
-
-                        $resArr[$oKey] = $oVal;
-                    }
+            $value = $output;
+            if (isset($port->path)) {
+                $value = ztm_LongValues::getValueByHash($rec->value);
+                if (!self::jsonPath($value, $port->path, $output)) {
+                    ztm_RegisterValues::logWarning('Невалиден JSON или път за запис', $rec->id);
+                    continue;
                 }
             }
+
+            ztm_RegisterValues::forceSync($port->registerId, $value, $device->id);
+            $resArr[$name] = $output;
         }
 
         return $resArr;
+    }
+
+
+    private function activeDevice($config)
+    {
+        $id = filter_var($config->ztmDevice ?? null, FILTER_VALIDATE_INT);
+        if (!$id || $id < 1) return null;
+        $device = ztm_Devices::fetch($id, 'id,state', false);
+
+        return !empty($device->id) && $device->state === 'active' ? $device : null;
+    }
+
+
+    // Never use a read mapping for a write, even if the two names coincide.
+    private function mappedPorts($direction)
+    {
+        $flag = $direction === 'read' ? 'readable' : 'writable';
+        $ports = array();
+        foreach ($this->discovery() as $port) {
+            if (empty($port->{$flag})) continue;
+            $ports[$port->name] = array_key_exists($port->name, $ports) ? null : $port;
+        }
+
+        return array_filter($ports);
+    }
+
+
+    private static function registerValue($deviceId, $port)
+    {
+        if (empty($port->registerId)) return null;
+
+        return ztm_RegisterValues::fetch(array("#deviceId = [#1#] AND #registerId = [#2#]", $deviceId, $port->registerId), '*', false);
+    }
+
+
+    // Walk exactly one existing key per step. Only publish a complete update.
+    private static function jsonPath(&$value, $path, $output = null)
+    {
+        if (!is_string($value)) return false;
+        $root = json_decode($value);
+        $cursor = &$root;
+        foreach (explode('|', $path) as $key) {
+            if ($key === '') return false;
+            if (is_array($cursor) && isset($cursor[$key])) {
+                $cursor = &$cursor[$key];
+            } elseif (is_object($cursor) && isset($cursor->{$key})) {
+                $cursor = &$cursor->{$key};
+            } else {
+                return false;
+            }
+        }
+
+        if ($output === null) {
+            $value = $cursor;
+        } else {
+            if (!is_scalar($cursor)) return false;
+            $cursor = $output;
+            $encoded = json_encode($root, JSON_PRESERVE_ZERO_FRACTION);
+            if ($encoded === false) return false;
+            $value = $encoded;
+        }
+
+        return true;
     }
 
 
@@ -207,7 +204,7 @@ class ztm_SensRegisters extends sens2_ProtoDriver
     {
         $res = array();
         foreach (array('read', 'write') as $field) {
-            $arr = type_Table::toArray($this->driverRec->config->{$field});
+            $arr = type_Table::toArray($this->driverRec->config->{$field} ?? null);
             foreach ($arr as $v) {
                 if (!$v) {
 
@@ -216,17 +213,17 @@ class ztm_SensRegisters extends sens2_ProtoDriver
 
                 $rObj = new stdClass();
                 $rObj->name = $v->name;
-                if ($v->path) {
+                $rObj->registerId = filter_var($v->register ?? null, FILTER_VALIDATE_INT);
+                if (!$rObj->registerId || $rObj->registerId < 1) continue;
+                $rObj->slot = $rObj->registerId;
+                if (isset($v->path) && $v->path !== '') {
                     $rObj->path = $v->path;
-                }
-                $rObj->slot = $v->register;
-                if ($v->path) {
                     $rObj->slot .= '|' . $v->path;
                 }
-                if ($v->uom) {
+                if (!empty($v->uom)) {
                     $rObj->uom = $v->uom;
                 }
-                if (!$v->period) {
+                if (empty($v->period)) {
                     $v->period = 3600;
                 }
                 if ($field == 'read') {

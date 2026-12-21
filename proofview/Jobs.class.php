@@ -9,11 +9,10 @@ class proofview_Jobs extends core_Manager
     public $listFields = 'id,fileId,status,error,lastUse';
     const REVISION = 3;
     const CAD_REVISION = 5;
-    const VECTOR_REVISION = 7;
+    const VECTOR_REVISION = 8;
     const CONVERTED_FORMATS = array('ai', 'eps', 'ps', 'svg', 'svgz', 'emf', 'wmf', 'emz', 'wmz', 'xps', 'oxps');
     const PRESENTATIONS = array('ppt', 'pptx');
     const TIMEOUT = 240;
-    const MIN_IMAGE_PIXELS = 1000000;
 
     public function description()
     {
@@ -30,12 +29,19 @@ class proofview_Jobs extends core_Manager
         $this->setDbIndex('lastUse');
     }
 
-    public static function supports($file)
+    private static function minImagePixels()
     {
-        if (empty($file->dataId) || empty($file->name)) {
+        return round((float) proofview_Setup::get('MIN_IMAGE_MEGAPIXELS') * 1000000);
+    }
+
+    public static function supports($file, $checkImageSize = true)
+    {
+        $dataId = $file->dataId ?? null;
+        $name = $file->name ?? '';
+        if (!$dataId || !$name) {
             return false;
         }
-        return self::supportsSource($file->dataId, fileman_Files::getExt($file->name));
+        return self::supportsSource($dataId, fileman_Files::getExt($name), $checkImageSize);
     }
 
     /** Keep Fileman's preview for inputs the raster viewer cannot handle. */
@@ -44,21 +50,23 @@ class proofview_Jobs extends core_Manager
         if (!self::supports($file) || !self::workerAvailable()) {
             return false;
         }
-        $ext = fileman_Files::getExt($file->name);
+        $ext = fileman_Files::getExt($file->name ?? '');
         if ($ext === 'svg' || $ext === 'svgz') {
-            return !self::isSmallSvg(fileman_Data::fetchField($file->dataId, 'path'), $ext);
+            return !self::minImagePixels() || !self::isSmallSvg(fileman_Data::fetchField($file->dataId ?? null, 'path'), $ext);
         }
         if (in_array($ext, array('emz', 'wmz', 'emf', 'wmf', 'hpgl', 'plt', 'cdr'), true)) {
-            $images = fileman_Indexes::getInfoContentByFh($file->fileHnd, 'jpg');
-            $paths = self::rasterPaths($images, $file->dataId);
+            $minPixels = self::minImagePixels();
+            if (!$minPixels) return true;
+            $images = fileman_Indexes::getInfoContentByFh($file->fileHnd ?? '', 'jpg');
+            $paths = self::rasterPaths($images, $file->dataId ?? null);
             foreach ($paths as $path) {
                 $size = @getimagesize($path);
-                if ($size && ($size[0] * $size[1] > self::MIN_IMAGE_PIXELS || max($size[0], $size[1]) >= 2000)) return true;
+                if ($size && ($size[0] * $size[1] > $minPixels || max($size[0], $size[1]) >= 2000)) return true;
             }
             // Until the first conversion completes, a small Office metafile usually needs only fileman's preview.
             return !$paths && !in_array($ext, array('emz', 'wmz', 'emf', 'wmf'), true);
         }
-        return $ext !== 'pdf' || self::previewMode($ext, $file->dataId) !== 'fileman';
+        return $ext !== 'pdf' || self::previewMode($ext, $file->dataId ?? null) !== 'fileman';
     }
 
     /** Use the source format even if a public link has a different display name. */
@@ -118,7 +126,7 @@ class proofview_Jobs extends core_Manager
         return false;
     }
 
-    private static function supportsSource($dataId, $ext)
+    private static function supportsSource($dataId, $ext, $checkImageSize)
     {
         if (self::isCad($ext)) {
             return (bool) proofview_Cad::program();
@@ -144,6 +152,8 @@ class proofview_Jobs extends core_Manager
         if (!in_array($ext, $images, true)) {
             return false;
         }
+        $minPixels = $checkImageSize ? self::minImagePixels() : 0;
+        if (!$minPixels) return true;
         $pixels = core_Cache::get('proofviewPixels', $dataId);
         if ($pixels === false) {
             $path = fileman_Data::fetchField($dataId, 'path');
@@ -162,7 +172,7 @@ class proofview_Jobs extends core_Manager
             core_Cache::set('proofviewPixels', $dataId, $pixels, 1440);
         }
 
-        return $pixels > self::MIN_IMAGE_PIXELS;
+        return $pixels > $minPixels;
     }
 
     public static function supportsVectorDetail($ext)
@@ -219,7 +229,49 @@ class proofview_Jobs extends core_Manager
 
     public static function directory($job)
     {
-        return rtrim(EF_TEMP_PATH, '/\\') . '/proofview/' . (int) $job->id;
+        return self::cacheRoot() . '/' . (int) $job->id;
+    }
+
+    /** Пирамидите се трият само от cron_Clean, затова са извън EF_TEMP_PATH. */
+    public static function cacheRoot()
+    {
+        static $root;
+        if ($root === null) {
+            $path = trim((string) proofview_Setup::get('CACHE_PATH'));
+            $root = rtrim($path !== '' ? $path : EF_UPLOADS_PATH . '/proofview', '/\\');
+        }
+
+        return $root;
+    }
+
+    /** Подготвя отново готов изглед, от чиято публикувана пирамида липсват файлове. */
+    public static function invalidate($job)
+    {
+        $lock = 'proofview-build-' . (int) $job->id;
+        if (!core_Locks::obtain($lock, 60, 0, 0, false)) {
+            return self::fetchField((int) $job->id, 'status', false) === 'queued';
+        }
+        try {
+            $current = self::fetch((int) $job->id, '*', false);
+            if (!$current || $current->status !== 'ready') {
+                return $current && $current->status === 'queued';
+            }
+            $manifest = self::directory($current) . '/manifest.json';
+            // Грешка в рендера не бива да подготвя същия изглед при всяка заявка.
+            $built = @filemtime($manifest);
+            if ($built !== false && $built > time() - 3600) {
+                return false;
+            }
+            $current->status = 'queued';
+            self::save($current, 'status');
+            // build() подменя пирамида без manifest.json.
+            @unlink($manifest);
+            self::logWarning('Липсващи файлове в готов изглед - нова подготовка', $current->id);
+
+            return true;
+        } finally {
+            core_Locks::release($lock);
+        }
     }
 
     public static function build($id)
@@ -235,7 +287,8 @@ class proofview_Jobs extends core_Manager
             if (!$job || $job->status !== 'queued') {
                 return;
             }
-            if (!self::supportsSource($job->dataId, $job->ext)) {
+            // Промяната на прага не прекъсва вече заявени изгледи.
+            if (!self::supportsSource($job->dataId ?? null, $job->ext ?? '', false)) {
                 $job->status = 'cold';
                 self::save($job, 'status');
                 return;
@@ -378,6 +431,9 @@ class proofview_Jobs extends core_Manager
             return null;
         }
         if (!$src || !is_readable($src)) {
+            if ($source === 'converted') {
+                self::invalidate($job);
+            }
             throw new RuntimeException('Source file is unavailable.');
         }
         // Bound simultaneous interactive workers independently of the background queue.
@@ -609,11 +665,13 @@ class proofview_Jobs extends core_Manager
     public function cron_Clean()
     {
         proofview_Links::delete(array("#expiresOn <= '[#1#]'", dt::now()));
+        $start = time();
         $q = self::getQuery();
         $q->where(array("#status != 'cold' AND #lastUse < '[#1#]'", dt::addSecs(-30 * 86400)));
         $q->orderBy('lastUse', 'ASC');
-        $q->limit(100);
-        while ($job = $q->fetch()) {
+        $q->limit(1000);
+        // Дневното изпълнение трябва да смогва и при много файлове на ден.
+        while (time() - $start < 80 && $job = $q->fetch()) {
             $lock = 'proofview-build-' . $job->id;
             if (!core_Locks::obtain($lock, 120, 0, 0, false)) {
                 continue;
@@ -645,6 +703,12 @@ class proofview_Jobs extends core_Manager
                 }
             } finally {
                 core_Locks::release($lock);
+            }
+        }
+        // PHP процес, спрян по време на рендера, оставя работната си папка.
+        foreach (glob(self::cacheRoot() . '/*-*', GLOB_ONLYDIR | GLOB_NOSORT) ?: array() as $dir) {
+            if (preg_match('/^[0-9]+-(?:preview-|detail-)?[a-f0-9]{16}$/D', basename($dir)) && @filemtime($dir) < time() - 86400) {
+                core_Os::deleteDir($dir);
             }
         }
     }

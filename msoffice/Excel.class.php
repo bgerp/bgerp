@@ -25,10 +25,17 @@ class msoffice_Excel extends core_BaseClass {
             expect(in_array($fromType, array('fileman', 'path')), $fromType);
         }
 
-        $xlsx = $reader::parse($path);
-        expect($xlsx, 'Грешка при четене на XLSX: ' . $reader::parseError());
-        expect($xlsx->worksheet(0) !== false, 'Първият XLSX лист не може да бъде прочетен');
-        $rows = $xlsx->rows();
+        try {
+            $xlsx = $reader::parse($path);
+            expect($xlsx, 'Грешка при четене на XLSX: ' . $reader::parseError());
+            expect($xlsx->worksheet(0) !== false, 'Първият XLSX лист не може да бъде прочетен');
+            $rows = $xlsx->rows();
+        } finally {
+            // Извлеченото копие не трябва да остава
+            if ($fromType == 'fileman') {
+                fileman::deleteTempPath($path);
+            }
+        }
         expect(is_array($rows), 'Първият XLSX лист не може да бъде прочетен');
 
         // Параметърът $trim е запазен; досегашният адаптер винаги тримва матрицата.

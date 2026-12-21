@@ -114,7 +114,7 @@ class cat_products_Usage extends core_Manager
         $tpl = new core_ET('');
         $tpl->append($this->renderJobs($data->jobData));
         
-        if ($data->isPublic === false) {
+        if ($data->isPublic === false && !empty($data->saleData)) {
             $renderEvenIfEmpty = (($data->jobData->notManifacturable ?? null) === true);
             $tpl->append($this->renderDocuments($data->saleData, $renderEvenIfEmpty));
             $tpl->append($this->renderDocuments($data->purData));

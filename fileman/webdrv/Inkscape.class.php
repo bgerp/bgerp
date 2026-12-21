@@ -8,7 +8,7 @@
  * @package   fileman
  *
  * @author    Yusein Yuseinov <yyuseinov@gmail.com>
- * @copyright 2006 - 2026 Experta OOD
+ * @copyright 2006 - 2026 Experta EOOD
  * @license   GPL 3
  *
  * @since     v 0.1
@@ -388,9 +388,16 @@ class fileman_webdrv_Inkscape extends fileman_webdrv_ImageT
 
     protected static function addPngPreviewCommand($Script, $fRec, $errFilePath)
     {
+        self::addInkscapePngCommand($Script, $errFilePath);
+    }
+
+
+    protected static function addInkscapePngCommand($Script, $errFilePath, $byWidth = false)
+    {
         $Script->setProgram('inkscape', fileman_Setup::get('INKSCAPE_PATH'));
         $Script->setCheckProgramsArr('inkscape');
-        $Script->lineExec('inkscape [#INPUTF#] ' . self::getExportOption('png') . ' --export-area-drawing --export-height=' . static::$pngExportHeight, array('errFilePath' => $errFilePath));
+        $size = $byWidth ? '--export-width=' : '--export-height=';
+        $Script->lineExec('inkscape [#INPUTF#] ' . self::getExportOption('png') . ' --export-area-drawing ' . $size . static::$pngExportHeight, array('errFilePath' => $errFilePath));
     }
     
     

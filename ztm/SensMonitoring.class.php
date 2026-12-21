@@ -66,20 +66,39 @@ class ztm_SensMonitoring extends sens2_ProtoDriver
 
 
     /**
+     * A missing device ID would turn forceSync into a broadcast.
+     * Ignore retired tablets with the same name and reject ambiguous matches.
+     */
+    private function activeDevice()
+    {
+        $name = $this->driverRec->name ?? '';
+        if (trim($name) === '') return null;
+
+        $query = ztm_Devices::getQuery();
+        $query->where(array("#name = '[#1#]' AND #state = 'active'", $name));
+        $query->show('id,lastSync');
+        $query->limit(2);
+        $device = $query->fetch();
+        if (empty($device->id) || $query->fetch()) {
+            ztm_Devices::logNotice("Няма еднозначно активно устройство с име {$name}");
+
+            return null;
+        }
+
+        return $device;
+    }
+
+
+    /**
      * Прочитане на входовете
      */
     public function readInputs($inputs, $config, &$persistentState)
     {
         $res = array();
 
-        $dName = $this->driverRec->name;
-        $dId = ztm_Devices::fetchField(array("#name = '[#1#]'", $dName));
-        if (!$dId) {
-
-            ztm_Devices::logNotice("Няма регистрирано устройство с име {$dName}");
-
-            return $res;
-        }
+        $device = $this->activeDevice();
+        if (!$device) return $res;
+        $dId = $device->id;
 
         foreach ($this->inputRegistryMaps as $iVal => $registry) {
 
@@ -140,16 +159,9 @@ class ztm_SensMonitoring extends sens2_ProtoDriver
             }
         }
 
-        $query = ztm_RegisterValues::getQuery();
-        $query->orderBy("updatedOn", 'DESC');
-        $query->limit(1);
-        $query->show('updatedOn');
-        if ($rec = $query->fetch()) {
-            $res['timeSinceLastConnection'] = time() - strtotime($rec->updatedOn);
-            if ($res['timeSinceLastConnection'] < 0) {
-                $res['timeSinceLastConnection'] = null;
-            }
-        }
+        $lastSync = !empty($device->lastSync) ? strtotime($device->lastSync) : false;
+        $now = time();
+        $res['timeSinceLastConnection'] = $lastSync !== false && $lastSync > 0 && $lastSync <= $now ? $now - $lastSync : null;
 
         return $res;
     }
@@ -167,34 +179,23 @@ class ztm_SensMonitoring extends sens2_ProtoDriver
     public function writeOutputs($outputs, $config, &$persistentState)
     {
         $resArr = array();
+        $device = $this->activeDevice();
+        if (!$device) return $resArr;
+
+        $registers = array(
+            'goalBuildingTemp' => 'hvac.goal_building_temp',
+            'floorMode' => 'glob.floor.mode',
+            'convMode' => 'glob.conv.mode',
+            'illuminationEast' => 'glob.illumination.east',
+            'illuminationWest' => 'glob.illumination.west',
+        );
         foreach ($outputs as $oKey => $oVal) {
-            $rKey = null;
-            if ($oKey == 'goalBuildingTemp') {
-                $rKey = 'hvac.goal_building_temp';
-            }
-            if ($oKey == 'floorMode') {
-                $rKey = 'glob.floor.mode';
-            }
-            if ($oKey == 'convMode') {
-                $rKey = 'glob.conv.mode';
-            }
-            if ($oKey == 'illuminationEast') {
-                $rKey = 'glob.illumination.east';
-            }
-            if ($oKey == 'illuminationWest') {
-                $rKey = 'glob.illumination.west';
-            }
-            expect($rKey);
+            if (!isset($registers[$oKey])) continue;
+            $regId = ztm_Registers::fetchField(array("#name = '[#1#]' AND #state = 'active'", $registers[$oKey]));
+            if (!$regId || !ztm_RegisterValues::fetch(array("#deviceId = [#1#] AND #registerId = [#2#]", $device->id, $regId), 'id', false)) continue;
 
-            $dName = $this->driverRec->name;
-            $dId = ztm_Devices::fetchField(array("#name = '[#1#]'", $dName));
-
-            $regId = ztm_Registers::fetchField(array("#name = '[#1#]'", $rKey));
-            if ($regId) {
-                ztm_RegisterValues::forceSync($regId, $oVal, $dId);
-
-                $resArr[$rKey] = $oVal;
-            }
+            ztm_RegisterValues::forceSync($regId, $oVal, $device->id);
+            $resArr[$oKey] = $oVal;
         }
 
         return $resArr;

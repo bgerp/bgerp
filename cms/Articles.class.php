@@ -406,7 +406,7 @@ class cms_Articles extends core_Master
             // Добавя канонично URL
             $url = self::getUrl($rec, true);
             $url = toUrl($url, 'absolute');
-            cms_Content::addCanonicalUrl($url, $content);
+            cms_Content::addCanonicalUrl($url, $content, true);
 
             // Подава действително показаната статия, вкл. избраната по менюто
             $this->invoke('AfterPrepareArticle', array($rec));

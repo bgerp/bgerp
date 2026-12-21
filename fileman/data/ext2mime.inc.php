@@ -636,6 +636,7 @@ $ext2mime = array(
     "plc" => "application/vnd.mobius.plc",
     "plf" => "application/vnd.pocketlearn",
     "pls" => "application/pls+xml",
+    "plt" => "application/vnd.hp-hpgl",
     "plx" => "application/x-pixclscript",
     "pm" => "text/x-script.perl-module",
     "pm4" => "application/x-pagemaker",

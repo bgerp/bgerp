@@ -87,18 +87,19 @@ class backup_Start extends core_Manager
         
         // Заключваме цялата система
         core_SystemLock::block('Процес на архивиране на данните', 1800); // 30 мин.
-        exec('mysqldump -h' . EF_DB_HOST . ' --max_allowed_packet=512M --lock-tables --delete-master-logs -u'
-            . self::$conf->BACKUP_MYSQL_USER_NAME . ' -p' . self::$conf->BACKUP_MYSQL_USER_PASS . ' ' . EF_DB_NAME
-            . ' >' . EF_TEMP_PATH . '/' . self::$backupFileName . ' 2>&1', $output, $returnVar);
-        
-        // Освобождаваме системата
-        core_SystemLock::remove();
-        
-        // Архивираме файла
-        exec('gzip -1 ' . EF_TEMP_PATH . '/' . self::$backupFileName);
-        
-        if ($returnVar !== 0) {
-            self::logErr('Грешка при FullBackup: errNo: ' . $returnVar . " " . implode("|", $output));
+        try {
+            self::dumpGzip(array('mysqldump', '-h' . EF_DB_HOST, '--max_allowed_packet=512M',
+                '--lock-tables', '--delete-master-logs', '-u' . self::$conf->BACKUP_MYSQL_USER_NAME,
+                '-p' . self::$conf->BACKUP_MYSQL_USER_PASS, EF_DB_NAME),
+                EF_TEMP_PATH . '/' . self::$backupFileName . '.gz');
+        } catch (Throwable $e) {
+            $failure = $e;
+        } finally {
+            core_SystemLock::remove();
+        }
+
+        if (isset($failure)) {
+            self::logErr('Грешка при FullBackup: ' . $failure->getMessage());
             self::unLock();
             
             shutdown();
@@ -168,6 +169,64 @@ class backup_Start extends core_Manager
     }
     
     
+    // Stream SQL without a shell or a second, uncompressed copy. Publish only a complete dump.
+    private static function dumpGzip($command, $path)
+    {
+        $tmp = $path . '.part';
+        $out = fopen($tmp, 'xb');
+        if (!$out) {
+            throw new RuntimeException('Cannot create temporary archive');
+        }
+        try {
+            $gzip = deflate_init(ZLIB_ENCODING_GZIP, array('level' => 1));
+            $errors = tmpfile();
+            if (!$gzip || !$errors) {
+                throw new RuntimeException('Cannot initialize compression or error log');
+            }
+            $process = proc_open($command, array(0 => array('pipe', 'r'), 1 => array('pipe', 'w'), 2 => $errors), $pipes);
+            if (!$process) {
+                throw new RuntimeException('Cannot start mysqldump');
+            }
+            fclose($pipes[0]);
+            $size = 0;
+            do {
+                $data = fread($pipes[1], 1048576);
+                if ($data === false || ($data === '' && !feof($pipes[1]))) {
+                    throw new RuntimeException('Cannot read mysqldump output');
+                }
+                $size += strlen($data);
+                $last = feof($pipes[1]);
+                $chunk = deflate_add($gzip, $data, $last ? ZLIB_FINISH : ZLIB_NO_FLUSH);
+                if ($chunk === false || fwrite($out, $chunk) !== strlen($chunk)) {
+                    throw new RuntimeException('Cannot write compressed dump');
+                }
+            } while (!$last);
+            fclose($pipes[1]);
+            $status = proc_close($process);
+            if ($status !== 0 || !$size) {
+                rewind($errors);
+                throw new RuntimeException("mysqldump ($status): " . fread($errors, 2048));
+            }
+            if (!fflush($out) || !fclose($out) || !rename($tmp, $path)) {
+                throw new RuntimeException('Cannot finalize compressed dump');
+            }
+        } finally {
+            if (isset($process) && is_resource($process)) {
+                proc_terminate($process);
+                fclose($pipes[1]);
+                proc_close($process);
+            }
+            if (is_resource($out)) {
+                fclose($out);
+            }
+            if (isset($errors) && is_resource($errors)) {
+                fclose($errors);
+            }
+            @unlink($tmp);
+        }
+    }
+
+
     /**
      * Взимане на МЕТА данните
      *

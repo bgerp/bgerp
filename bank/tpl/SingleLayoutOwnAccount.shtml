@@ -52,6 +52,12 @@
                                 <td>[#countries#]</td>
                             </tr>
                             <!--ET_END countries-->
+                            <!--ET_BEGIN bankAddressDocs-->
+                            <tr>
+                                <td class='dt'>|Адрес на банката в|*:</td>
+                                <td>[#bankAddressDocs#]<!--ET_BEGIN bankAddressCountries--> (|при контрагенти|*: [#bankAddressCountries#])<!--ET_END bankAddressCountries--></td>
+                            </tr>
+                            <!--ET_END bankAddressDocs-->
                             <!--ET_BEGIN comment-->
                             <tr>
                             	<td class='dt'>|Бележки|*:</td>

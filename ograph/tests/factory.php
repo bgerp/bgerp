@@ -84,9 +84,12 @@ class cms_Setup
 class cms_Domains
 {
     public static function getPublicDomain() { return (object) array('lang' => 'bg', 'seoTitle' => 'Test'); }
+    public static function getSiteIdentity($rec = null) { return (object) array('name' => 'Test'); }
 }
-function getCurrentUrl() { return 'https://example.invalid/page'; }
-function toUrl($url, $mode) { return $url; }
+class cms_Content
+{
+    public static function getPageUrl() { return 'https://example.invalid/page'; }
+}
 require getFullPath('fileman/Mimes.class.php');
 
 $rec = (object) array('seoTitle' => 'Test', 'seoDescription' => 'Preview');
@@ -103,6 +106,7 @@ foreach (array(
     check($info['url'] === thumb_Img::$url && ($info['type'] ?? null) === $expectedType, 'Thumbnail metadata for ' . $path);
 }
 check(thumb_Img::$source === 'sharedImage', 'Uses the configured image when the page has none');
+check($rec->ogp->siteInfo['Url'] === 'https://example.invalid/page', 'og:url is the page address');
 $rec->seoThumb = 'pageImage';
 ograph_Factory::prepareOgraph($rec);
 check(thumb_Img::$source === 'pageImage', 'Prefers the page image');

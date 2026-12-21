@@ -420,8 +420,42 @@ class crm_CompanyUpdates extends core_Manager
         $data = crm_CompanyRegistry::lookup($company);
         $vatReview = (string) ($data['vatReview'] ?? '');
         $changes = self::withoutDeclined($company, crm_CompanyRegistry::changes($company, $data['values']), $vatReview);
-        if ($changes) self::notifyReviewer(self::record('registry', $company, $changes), $company);
-        if ($vatReview !== '') self::notifyReviewer(self::record('registry', $company, array(), null, $vatReview), $company);
+        // Само изписване или няколко букви: името се записва като в регистъра без преглед
+        if (isset($changes['name']) && crm_CompanyRegistry::minorNameChange($company->name ?? '', $changes['name'])) {
+            $rec = self::record('registry', $company, array('name' => $changes['name']));
+            if (self::apply($rec) == 'applied') {
+                if (!empty($rec->notifiedOn)) bgerp_Notifications::clear(array(__CLASS__, 'review', $rec->id), '*');
+                $company = crm_Companies::fetch($company->id, '*', false);
+            }
+            unset($changes['name']);
+        }
+
+        $pending = array();
+        $q = self::getQuery();
+        $q->where(array("#companyId = [#1#] AND #source = 'registry' AND #state = 'pending'", $company->id));
+        while ($rec = $q->fetch()) $pending[$rec->id] = $rec;
+        $open = array();
+        if ($changes) $open[] = self::record('registry', $company, $changes);
+        if ($vatReview !== '') {
+            // Бележката за ДДС не зависи от визитката: висящата остава, без ново известие
+            $note = null;
+            foreach ($pending as $rec) {
+                if (empty($rec->proposal) && ($rec->note ?? null) === $vatReview) $note = $rec;
+            }
+            $open[] = $note ?: self::record('registry', $company, array(), null, $vatReview);
+        }
+        foreach ($open as $rec) {
+            self::notifyReviewer($rec, $company);
+            unset($pending[$rec->id]);
+        }
+
+        // Висящо предложение за полетата, заменено от тази проверка, се маха заедно с известието си
+        if (($data['status'] ?? '') != 'verified') return;
+        foreach ($pending as $rec) {
+            if (!empty($rec->proposal) && self::delete(array("#id = [#1#] AND #state = 'pending'", $rec->id)) && !empty($rec->notifiedOn)) {
+                bgerp_Notifications::clear(array(__CLASS__, 'review', $rec->id), '*');
+            }
+        }
     }
 
 

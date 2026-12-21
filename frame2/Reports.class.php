@@ -1198,6 +1198,13 @@ class frame2_Reports extends embed_Manager
         if (empty($driverName)) return;
 
         $text .= "\n\n" . doc_plg_LlmExportable::systemNote("Report driver: {$driverName}");
+
+        // Какво точно смята справката (ДДС, дата, обхват), когато не личи от таблицата
+        $Driver = $mvc->getDriver($rec);
+        $note = is_object($Driver) ? $Driver->getLlmNote($rec) : null;
+        if (!empty($note)) {
+            $text .= "\n" . doc_plg_LlmExportable::systemNote($note);
+        }
     }
 
 

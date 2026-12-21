@@ -208,25 +208,13 @@ class jsonld_Helper
 
         $url = rtrim(getBoot(true, false, true), '/') . '/';
         $organization = self::getOrganization();
-        $name = self::getCleanText($domainRec->seoTitle ?? null);
 
-        if ($name === null && isset($organization)) {
-            $name = $organization->toArray()['name'] ?? null;
-        }
+        // Същото име като в заглавията и og:site_name; другите имена са само изрично въведените
+        $identity = cms_Domains::getSiteIdentity($domainRec);
+        $properties = array('url' => $url, 'name' => $identity->name);
 
-        $properties = array('url' => $url);
-
-        if ($name !== null) {
-            $properties['name'] = $name;
-        }
-
-        // Домейнът е другото име, с което сайтът е познат
-        $host = preg_replace('/^www\./i', '', (string) parse_url($url, PHP_URL_HOST));
-
-        $isRealDomain = (strpos($host, '.') !== false) && !filter_var($host, FILTER_VALIDATE_IP);
-
-        if ($isRealDomain && mb_strtolower($host) !== mb_strtolower((string) $name)) {
-            $properties['alternateName'] = $host;
+        if (countR($identity->altNames)) {
+            $properties['alternateName'] = $identity->altNames;
         }
 
         $language = self::getCleanText($domainRec->lang ?? null);

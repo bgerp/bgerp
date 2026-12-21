@@ -2,6 +2,9 @@
 
 defIfNot('PROOFVIEW_PYTHON', '');
 defIfNot('PROOFVIEW_WORKERS', 8);
+defIfNot('PROOFVIEW_MIN_IMAGE_MEGAPIXELS', 1);
+// Папка за готовите изгледи; празно означава EF_UPLOADS_PATH/proofview.
+defIfNot('PROOFVIEW_CACHE_PATH', '');
 
 /** Optional raster proof viewer for fileman. */
 class proofview_Setup extends core_ProtoSetup
@@ -9,10 +12,11 @@ class proofview_Setup extends core_ProtoSetup
     public $version = '0.3';
     public $info = 'Разглеждане и споделяне на PDF и изображения като растер';
     public $startCtr = 'proofview_Links';
-    public $managers = array('proofview_Jobs', 'proofview_Links');
+    public $managers = array('proofview_Jobs', 'proofview_Links', 'migrate::moveCache2651');
     public $configDescription = array(
         'PROOFVIEW_PYTHON' => array('varchar', 'caption=Python за растеризация->Изпълним файл'),
         'PROOFVIEW_WORKERS' => array('int(min=1,max=32)', 'caption=Растеризация->Максимален паралелизъм'),
+        'PROOFVIEW_MIN_IMAGE_MEGAPIXELS' => array('double(min=0)', 'caption=Изображения->Праг за преглед,unit=MP,hint=При 0 се показват всички поддържани изображения'),
     );
     public $cronSettings = array(
         array('systemId' => 'proofviewRender', 'description' => 'Подготовка на растерните изгледи', 'controller' => 'proofview_Jobs', 'action' => 'Render', 'period' => 1, 'offset' => 0, 'timeLimit' => 300),
@@ -30,7 +34,8 @@ class proofview_Setup extends core_ProtoSetup
             try {
                 $status = proofview_Jobs::installWorker();
                 if ($status !== 0 || !proofview_Jobs::workerAvailable(true)) {
-                    $res .= "<li class='debug-error'>Неуспешна подготовка на Python за ProofView (код {$status}). Проверете python3, venv и достъпа до пакетите.</li>";
+                    $log = htmlspecialchars(rtrim(EF_VENDOR_PATH, '/\\') . '/proofview-install.log', ENT_QUOTES, 'UTF-8');
+                    $res .= "<li class='debug-error'>Неуспешна подготовка на Python за ProofView (код {$status}). Подробности има в {$log}.</li>";
                 }
             } catch (Throwable $e) {
                 $res .= "<li class='debug-error'>Неуспешно стартиране на инсталатора на ProofView.</li>";
@@ -61,6 +66,24 @@ class proofview_Setup extends core_ProtoSetup
         if (!proofview_Jobs::workerAvailable($refresh)) {
             return 'Липсва работещ Python за ProofView. Проверете proc_open, пътя до Python и worker/requirements.txt. Fileman запазва стандартния изглед.';
         }
+        // Почистването на временните файлове на всеки час трие неотваряните скоро плочки.
+        $root = str_replace('\\', '/', proofview_Jobs::cacheRoot()) . '/';
+        $temp = str_replace('\\', '/', rtrim(EF_TEMP_PATH, '/\\')) . '/';
+        if (strpos($root, $temp) === 0) {
+            return 'PROOFVIEW_CACHE_PATH е в EF_TEMP_PATH. Почистването на временните файлове трие части от готовите изгледи и те се подготвят отново. Задайте папка извън временните файлове.';
+        }
+    }
+
+    /** Запазва изгледите от EF_TEMP_PATH, когато двата пътя са на една файлова система. */
+    public function moveCache2651()
+    {
+        $old = rtrim(EF_TEMP_PATH, '/\\') . '/proofview';
+        $new = proofview_Jobs::cacheRoot();
+        if ($old === $new || !is_dir($old) || file_exists($new) || (!is_dir(dirname($new)) && !@mkdir(dirname($new), 0700, true))) {
+            return;
+        }
+        // Между файлови системи изгледите се подготвят отново при отваряне; старото копие се трие с временните файлове.
+        @rename($old, $new);
     }
 
     public function deinstall()

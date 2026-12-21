@@ -162,10 +162,17 @@ class DownloadVersions extends fileman_Versions
 class core_Users
 {
     const SYSTEM_USER = -1;
+    public static $role = 'partner';
     public static function getCurrent() { return 2; }
     public static function isPowerUser($userId = null) { return ($userId ?? self::getCurrent()) === 1; }
 }
-function haveRole($role, $userId) { return $role === 'partner' && $userId === 2; }
+
+/** Проверява ролята на тестовия потребител и при списък от допустими роли. */
+function haveRole($roles, $userId = null)
+{
+    return ($userId ?? core_Users::getCurrent()) === core_Users::getCurrent()
+        && in_array(core_Users::$role, array_map('trim', explode(',', $roles)), true);
+}
 class doc_Files
 {
     public static function getDocsTimes($fh) { return array(10 => '2025-01-02', 20 => '2025-01-04'); }
@@ -286,6 +293,10 @@ try {
     unlink($publicPath);
     fileman_Files::$blockedId = 11;
     failedDownloadOperation(function () use ($relative) { fileman_Download::openPublicDownload($relative); }, 'Deny blocked restoration');
+    core_Users::$role = 'admin';
+    failedDownloadOperation(function () use ($relative) { fileman_Download::openPublicDownload($relative); }, 'Deny blocked restoration even for an administrator');
+    verifyDownload(!file_exists($publicPath), 'No public copy of a blocked file');
+    core_Users::$role = 'partner';
     fileman_Files::$blockedId = 0;
     rename($original, $fixtureRoot . '/away.txt');
     verifyDownload(!fileman_Download::getDownloadUrl('synthetic-handler') && !file_exists($publicPath)
@@ -470,10 +481,32 @@ try {
     }
 
     fileman_Files::$blockedId = 11;
+    $before = count(fileman::$extracted);
     failedDownloadOperation(function () use ($old) { fileman_Download::openDownload($old); }, 'Late verdict on a shared revision');
     failedDownloadOperation(function () { cls::$instance->act_Serve(); }, 'Late verdict on inline content');
     failedDownloadOperation(function () { cls::$instance->act_Download(); }, 'Late verdict on direct download');
     verifyDownload(!fileman_Download::getDownloadUrl('synthetic-handler'), 'A blocked file cannot renew an existing publication');
+    failedDownloadOperation(function () use ($old) { fileman_Download::openDownload($old, true); }, 'A partner cannot request risk review');
+    $rows = serialize(core_Manager::$records);
+    foreach (array('admin', 'debug') as $role) {
+        core_Users::$role = $role;
+        failedDownloadOperation(function () { cls::$instance->act_Serve(); }, 'Risk review does not permit inline content: ' . $role);
+        verifyDownload(count(fileman::$extracted) === $before, 'Blocked content was not extracted: ' . $role);
+        failedDownloadOperation(function () use ($old) { fileman_Download::openDownload($old); }, 'Review must be explicit: ' . $role);
+        $download = fileman_Download::openDownload($old, true);
+        verifyDownload(stream_get_contents($download['stream']) === 'Shared revision'
+            && $download['headers']['Cache-Control'] === 'private, no-store' && !isset($download['headers']['Location'])
+            && $rows === serialize(core_Manager::$records) && file_get_contents($publicPath) === 'Synthetic report content',
+            'Risk review streams only the requested revision without publishing it: ' . $role);
+        fclose($download['stream']);
+    }
+    $rejected = clone $old;
+    $rejected->state = 'rejected';
+    failedDownloadOperation(function () use ($rejected) { fileman_Download::openDownload($rejected, true); }, 'Review excludes rejected files');
+    DownloadPolicy::$deny = true;
+    failedDownloadOperation(function () use ($old) { fileman_Download::openDownload($old, true); }, 'Review respects the serving policy');
+    DownloadPolicy::$deny = false;
+    core_Users::$role = 'partner';
     fileman_Files::$blockedId = 0;
 
     $duplicate = (object) array('id' => 2, 'fileId' => 11, 'prefix' => 'B00002', 'fileName' => 'copy.txt');

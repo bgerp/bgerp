@@ -57,6 +57,7 @@ class cms_Domains extends core_Master {
     public static $settings = array();
     public static $requestedDomain;
     public static function getReal($d) { return $d; }
+    public static function getSiteIdentity($rec) { return (object) array('name' => 'Example site'); }
     public static function getSettings($id = null) { self::$requestedDomain = $id; return (object) (self::$settings[$id] ?? array()); }
 }
 class Mode {

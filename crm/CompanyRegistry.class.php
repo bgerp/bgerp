@@ -9,6 +9,14 @@ class crm_CompanyRegistry
     const FIELDS = array('name' => 'Фирма', 'pCode' => 'Пощенски код', 'place' => 'Населено място', 'address' => 'Адрес');
     const LIMITS = array('name' => 255, 'pCode' => 16, 'place' => 64, 'address' => 255);
 
+    /** Правни форми в началото или края на името; по-дългото изписване е преди това, което се съдържа в него */
+    const LEGAL_FORMS = array(
+        'еднолично дружество с ограничена отговорност' => 'еоод', 'дружество с ограничена отговорност' => 'оод',
+        'еднолично акционерно дружество' => 'еад', 'акционерно дружество' => 'ад', 'командитно дружество с акции' => 'кда',
+        'командитно дружество' => 'кд', 'събирателно дружество' => 'сд', 'едноличен търговец' => 'ет',
+        'еоод' => 'еоод', 'оод' => 'оод', 'еад' => 'еад', 'ад' => 'ад', 'кда' => 'кда', 'кд' => 'кд', 'сд' => 'сд', 'ет' => 'ет',
+        'eood' => 'еоод', 'ood' => 'оод', 'ead' => 'еад', 'ad' => 'ад');
+
 
     public static function eligible($company)
     {
@@ -36,6 +44,64 @@ class crm_CompanyRegistry
         };
 
         return $normalize($left) === $normalize($right);
+    }
+
+
+    /**
+     * Името се различава само по изписване или с до 2 букви (най-много една пета от името), без друга правна форма.
+     * ЕИК е същият, затова такава разлика е поправка на името, а не нова фирма.
+     */
+    public static function minorNameChange($from, $to)
+    {
+        list($fromCore, $fromForm) = self::nameParts($from);
+        list($toCore, $toForm) = self::nameParts($to);
+        if ($fromForm !== '' && $fromForm !== $toForm) return false;
+        if ($fromCore === $toCore) return true;
+        $length = max(mb_strlen($fromCore), mb_strlen($toCore));
+        if (abs(mb_strlen($fromCore) - mb_strlen($toCore)) > 2) return false;
+
+        // levenshtein() брои байтове, затова всяка буква става един байт
+        $letters = array();
+        $bytes = function ($text) use (&$letters) {
+            $result = '';
+            foreach (preg_split('//u', $text, -1, PREG_SPLIT_NO_EMPTY) as $letter) {
+                if (!isset($letters[$letter])) $letters[$letter] = chr(count($letters));
+                $result .= $letters[$letter];
+            }
+
+            return $result;
+        };
+        $distance = levenshtein($bytes($fromCore), $bytes($toCore));
+
+        return $distance >= 0 && $distance <= 2 && $distance * 5 <= $length;
+    }
+
+
+    /** Основата на името без кавички, пунктуация и интервали, и правната му форма */
+    private static function nameParts($name)
+    {
+        // Латинските букви, които изглеждат като кирилски, се четат като кирилски
+        $lookalike = array('a' => 'а', 'b' => 'в', 'c' => 'с', 'e' => 'е', 'h' => 'н', 'k' => 'к', 'm' => 'м', 'o' => 'о', 'p' => 'р', 't' => 'т', 'x' => 'х', 'y' => 'у');
+        $value = strtr(mb_strtolower(trim((string) $name)), $lookalike);
+        $value = trim((string) preg_replace('/[^\p{L}\p{N}]+/u', ' ', $value));
+        // "О.О.Д." и "О О Д" стават "оод"
+        $value = (string) preg_replace('/(?<![\p{L}\p{N}])(\p{L}) (?=\p{L}(?![\p{L}\p{N}]))/u', '$1', $value);
+        $form = '';
+        foreach (self::LEGAL_FORMS as $text => $code) {
+            $text = strtr($text, $lookalike);
+            $length = strlen($text) + 1;
+            if (substr($value, -$length) === ' ' . $text) {
+                $value = substr($value, 0, -$length);
+            } elseif (substr($value, 0, $length) === $text . ' ') {
+                $value = substr($value, $length);
+            } else {
+                continue;
+            }
+            $form = $code;
+            break;
+        }
+
+        return array(str_replace(' ', '', $value), $form);
     }
 
 

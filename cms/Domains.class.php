@@ -40,7 +40,26 @@ class cms_Domains extends core_Embedder
 
 
     const EDIT_FAVICON_HEADERS = 'Cache-Control: public, max-age=31536000, immutable';
-    
+
+
+    /**
+     * Разделител между темата на страницата и името на сайта в заглавието
+     */
+    const TITLE_SEPARATOR = ' – ';
+
+
+    /**
+     * Полетата с името на сайта, които не влизат в автоматичните заявки
+     */
+    protected static $siteNameFields = array('siteName', 'siteAltNames', 'homeTitle');
+
+
+    /**
+     * Заредените в хита полета с името на сайта по домейн; null - полетата още ги няма в БД
+     */
+    protected static $siteNameCache = array();
+
+
     
     /**
      * Необходими плъгини
@@ -165,6 +184,10 @@ class cms_Domains extends core_Embedder
     /** Избраната палитра се съхранява във вградените настройки на темата. */
     public static function on_AfterRecToVerbal($mvc, $row, $rec, $fields = array())
     {
+        if (isset($fields['-single'])) {
+            self::prepareSiteNameRows($row, $rec);
+        }
+
         if (!isset($fields['-list'])) {
             return;
         }
@@ -208,7 +231,7 @@ class cms_Domains extends core_Embedder
         // Singleton клас - източник на данните
         $this->FLD('theme', 'class(interface=cms_ThemeIntf, allowEmpty, select=title)', 'caption=Кожа,silent,mandatory,notFilter,refreshForm');
         
-        $this->FNC('themePalette', 'varchar', 'caption=Цветова палитра,input=none,single=none');
+        $this->FNC('themePalette', 'varchar', 'caption=Цветова палитра,input=none,single=none,dependFromFields=form');
 
         $this->FLD('navigationPosition', 'enum(left=Лява лента,right=Дясна лента,top=Над съдържанието,dropdown=Падащи менюта под основното меню,none=Без навигация — разгърнат списък с подгрупи)', 'caption=Оформление->Положение на навигацията,allowEmpty');
         $this->FLD('searchPosition', 'enum(content=В съдържанието,menu=В основното меню)', 'caption=Оформление->Позиция на търсачката,value=content');
@@ -227,9 +250,13 @@ class cms_Domains extends core_Embedder
         // Съгласие с ОУ
         $this->FLD('mandatoryAgreeText', 'richtext(rows=1)', 'caption=Задължителен текст за съгласие->Текст,autohide');
         
-        // SEO Заглавие
-        $this->FLD('seoTitle', 'varchar(15)', 'caption=SEO->Title,autohide');
-        
+        // Името и другите имена са общи за езиковите версии на домейна. Полетата се зареждат изрично,
+        // за да работи сайтът и преди инициализацията на пакета.
+        $this->FLD('siteName', 'varchar(128)', 'caption=Име и заглавия->Име на сайта,dbAutoselectExcluded', array('hint' => 'Кратко публично име на сайта – обикновено марката, а не юридическото име на фирмата. Например „Extrapack“, а не „Екстрапак АД“. Google го показва над адреса в резултатите, а CMS го добавя в края на заглавията на страниците. Общо е за всички езикови версии на домейна. Отделен магазин или каталог може да има свое име, например „Екстрапак Магазин“. Добре е същото име да се вижда и в шапката на сайта.'));
+        $this->FLD('siteAltNames', 'text(rows=2)', 'caption=Име и заглавия->Други имена,dbAutoselectExcluded', array('hint' => 'Незадължително. Други изписвания, по които хората познават сайта – по едно на ред. Например „Екстрапак“ за „Extrapack“. Домейнът не е нужно да се пише. Общо е за всички езикови версии на домейна.'));
+        $this->FLD('homeTitle', 'varchar(128)', 'caption=Име и заглавия->Заглавие на началната страница,dbAutoselectExcluded', array('hint' => 'Какво предлага сайтът – на езика на тази версия. Например „Чанти и опаковки по поръчка“. Името на сайта се добавя автоматично след тире. Ако е празно, се използва заглавието на първото меню.'));
+        $this->FLD('seoTitle', 'varchar(128)', 'caption=Име и заглавия->Подпис в заглавията,autohide', array('hint' => 'Текстът след тирето в заглавието на всяка страница, например „Хартиени пликове – Extrapack“. Ако е празно, се използва името на сайта. Попълнете само ако на този език е нужна друга или по-кратка форма.'));
+
         // SEO Описание
         $this->FLD('seoDescription', 'text(255,rows=3)', 'caption=SEO->Description,autohide');
         
@@ -673,6 +700,122 @@ class cms_Domains extends core_Embedder
             if (!core_Url::isValiddomainName($form->rec->domain)) {
                 $form->setError('domain', 'Невалидно име на домейн');
             }
+
+            // Без собствено име Google показва името на системата или домейна
+            $siteNameField = $form->fields['siteName'] ?? null;
+            if (is_object($siteNameField) && ($siteNameField->input ?? null) != 'none' && !$form->gotErrors()) {
+                $identity = self::getSiteIdentity($form->rec);
+                if (in_array($identity->source, array('appTitle', 'domain'))) {
+                    $form->setWarning('siteName', 'Сайтът ще се показва в Google като|* „' . type_Varchar::escape($identity->name) . '“. |Попълнете името, с което клиентите познават сайта.');
+                }
+            }
+        }
+    }
+
+
+    /**
+     * Новата езикова версия наследява общото име на домейна
+     */
+    public static function on_BeforeSave($mvc, &$id, $rec, $fields = null, $mode = null)
+    {
+        if (!empty($rec->id) || empty($rec->domain) || !property_exists($rec, 'siteName')) {
+
+            return;
+        }
+
+        if (trim($rec->siteName ?? '') !== '' || trim($rec->siteAltNames ?? '') !== '') {
+
+            return;
+        }
+
+        $sibling = self::fetch(array("#domain = '[#1#]'", $rec->domain));
+        if ($sibling) {
+            $shared = self::fetchSiteNameFields($sibling->id);
+            $rec->siteName = $shared->siteName ?? null;
+            $rec->siteAltNames = $shared->siteAltNames ?? null;
+        }
+    }
+
+
+    /**
+     * Разнася общото име до другите езикови версии на домейна
+     *
+     * @param core_Mvc     $mvc
+     * @param stdClass     $rec
+     * @param string|array|null $fields - записаните полета
+     */
+    protected static function shareSiteName($mvc, $rec, $fields)
+    {
+        self::$siteNameCache = array();
+        $fields = isset($fields) ? arr::make($fields, true) : null;
+        $shared = array();
+        foreach (array('siteName', 'siteAltNames') as $name) {
+            if (property_exists($rec, $name) && (!$fields || isset($fields[$name]))) {
+                $shared[$name] = $rec->{$name};
+            }
+        }
+
+        if (!countR($shared) || empty($rec->domain) || empty($rec->id)) {
+
+            return;
+        }
+
+        $query = self::getQuery();
+        $query->where(array("#domain = '[#1#]' AND #id != '[#2#]'", $rec->domain, $rec->id));
+        while ($sibling = $query->fetch()) {
+            foreach ($shared as $name => $value) {
+                $sibling->{$name} = $value;
+            }
+
+            // Без hook-овете - статичните файлове на хоста не се променят
+            $mvc->save_($sibling, implode(',', array_keys($shared)));
+        }
+    }
+
+
+    /**
+     * Зарежда името и заглавията във формата и показва какво ще се използва при празни полета
+     */
+    protected static function prepareSiteNameFields(core_Form $form)
+    {
+        $rec = $form->rec;
+        $isAvailable = true;
+        $domainId = $rec->id ?? self::getPublicDomain('id');
+        $stored = $domainId ? self::fetchSiteNameFields($domainId, $isAvailable) : new stdClass();
+        if (!$isAvailable) {
+            $form->setField(implode(',', self::$siteNameFields), 'input=none');
+
+            return;
+        }
+
+        if (!empty($rec->id)) {
+            foreach (self::$siteNameFields as $name) {
+                $form->setDefault($name, $stored->{$name} ?? null);
+            }
+        }
+
+        // Сивият текст показва какво ще се използва при празно поле
+        $withoutName = clone $rec;
+        $withoutName->siteName = '';
+        $form->setField('siteName', array('placeholder' => self::getSiteIdentity($withoutName)->name));
+        $form->setField('seoTitle', array('placeholder' => self::getSiteIdentity($rec)->name));
+
+        // Кои езикови версии засяга общото име
+        if (!empty($rec->domain)) {
+            $langs = array();
+            $query = self::getQuery();
+            $query->where(array("#domain = '[#1#]'", $rec->domain));
+            $query->show('lang');
+            while ($lRec = $query->fetch()) {
+                $langs[$lRec->lang] = $lRec->lang;
+            }
+
+            if (countR($langs) > 1) {
+                $note = ' |Езикови версии|*: ' . type_Varchar::escape(implode(', ', $langs)) . '.';
+                foreach (array('siteName', 'siteAltNames') as $name) {
+                    $form->setField($name, array('hint' => ($form->getField($name)->hint ?? '') . $note));
+                }
+            }
         }
     }
     
@@ -737,6 +880,8 @@ class cms_Domains extends core_Embedder
                 $data->form->setField('editFavicon', 'input=none');
             }
         }
+
+        self::prepareSiteNameFields($data->form);
     }
     
     
@@ -744,14 +889,14 @@ class cms_Domains extends core_Embedder
     public static function on_AfterPrepareEmbeddedForm($mvc, &$form)
     {
         $fieldOrder = array(
-            'domain', 'lang', 'theme',
+            'domain', 'lang', 'theme', 'siteName', 'siteAltNames', 'homeTitle', 'seoTitle',
             'navigationPosition', 'searchPosition', 'menuPosition', 'colorPalette', 'bannerBgColor',
             'headerColor', 'baseColor', 'activeColor', 'bgColor',
             'buttonEffect', 'productHoverEffect', 'imageRevealEffect', 'productRevealEffect',
             'wImg1', 'wImg2', 'wImg3', 'wImg4', 'wImg5', 'wImg6', 'wImg7', 'wImg8',
             'interframeImage', 'colabImg', 'fadeDelay', 'fadeTransition', 'nImg',
             'title', 'subtitle', 'titleColor', 'innerColor',
-            'mandatoryAgreeText', 'seoTitle', 'seoDescription', 'seoKeywords',
+            'mandatoryAgreeText', 'seoDescription', 'seoKeywords',
             'sitemap', 'llmsTxt', 'favicon', 'editFavicon', 'wrFiles', 'shared',
         );
         $orderedFields = array();
@@ -937,7 +1082,8 @@ class cms_Domains extends core_Embedder
     {
         // Инвалидираме сесийния кеш за текущия домейн
         Mode::setPermanent(self::CMS_CURRENT_DOMAIN_REC, null);
-        
+        self::shareSiteName($mvc, $rec, $fields);
+
         if (isset($rec->toRemove) && is_array($rec->toRemove) && countR($rec->toRemove)) {
             foreach($rec->toRemove as $filename) {
                 core_Webroot::remove($filename, $id);
@@ -1023,8 +1169,10 @@ class cms_Domains extends core_Embedder
 
         // Персонална икона за формите за въвеждане. При липса браузърът
         // добавя индикатор върху основната икона на домейна.
-        if (!empty($rec->editFavicon)) {
-            $editIconContent = fileman_Files::getContent($rec->editFavicon);
+        // Записите извън формата я нямат, защото полето не се зарежда автоматично.
+        $editFavicon = property_exists($rec, 'editFavicon') ? $rec->editFavicon : self::fetchEditFavicon($id);
+        if (!empty($editFavicon)) {
+            $editIconContent = fileman_Files::getContent($editFavicon);
             core_Webroot::register($editIconContent, self::EDIT_FAVICON_HEADERS, 'favicon-edit.ico', $id);
             $rec->toRemove['favicon-edit.ico'] = 'favicon-edit.ico';
         }
@@ -1287,18 +1435,162 @@ class cms_Domains extends core_Embedder
     
     
     /**
-     * Връща SEO заглавието за текущия домейн
+     * Връща подписа в заглавията на текущия домейн
      */
     public static function getSeoTitle()
     {
-        $rec = self::getPublicDomain();
-        if (is_object($rec) && !empty($rec->seoTitle)) {
-            $res = self::getVerbal($rec, 'seoTitle');
-        } else {
-            $res = core_Setup::get('EF_APP_TITLE', true);
+        return type_Varchar::escape(self::getSiteIdentity()->suffix);
+    }
+
+
+    /**
+     * Името на сайта и подписът в заглавията - едни и същи за HTML, JSON-LD, Open Graph и llms.txt
+     *
+     * @param stdClass|int|null $domainRec - по подразбиране текущият публичен домейн
+     *
+     * @return stdClass name, altNames, homeTitle, suffix и source - откъде е взето името
+     */
+    public static function getSiteIdentity($domainRec = null)
+    {
+        $rec = isset($domainRec) ? self::fetchRec($domainRec) : self::getPublicDomain();
+        $rec = is_object($rec) ? clone $rec : new stdClass();
+        if (!empty($rec->id) && !property_exists($rec, 'siteName')) {
+            $stored = self::fetchSiteNameFields($rec->id);
+            foreach (self::$siteNameFields as $name) {
+                $rec->{$name} = $stored->{$name} ?? null;
+            }
         }
-        
+
+        // Старото SEO заглавие остава име, докато не се попълни „Име на сайта“
+        $candidates = array(
+            'siteName' => fn() => $rec->siteName ?? null,
+            'seoTitle' => fn() => $rec->seoTitle ?? null,
+            'appTitle' => fn() => core_Setup::get('EF_APP_TITLE', true),
+            'domain' => fn() => preg_replace('/^www\./i', '', self::getReal($rec->domain ?? '')),
+        );
+        $res = (object) array('name' => '', 'source' => null);
+        foreach ($candidates as $source => $getName) {
+            $name = cms_Content::getCleanText($getName());
+            if ($name !== null) {
+                $res->name = $name;
+                $res->source = $source;
+                break;
+            }
+        }
+
+        $res->suffix = cms_Content::getCleanText($rec->seoTitle ?? null) ?? $res->name;
+        $res->homeTitle = cms_Content::getCleanText($rec->homeTitle ?? null) ?? '';
+
+        $altNames = array();
+        foreach (preg_split('/\R/u', (string) ($rec->siteAltNames ?? '')) as $name) {
+            $name = cms_Content::getCleanText($name);
+            if ($name !== null && mb_strtolower($name) !== mb_strtolower($res->name)) {
+                $altNames[mb_strtolower($name)] = $name;
+            }
+        }
+        $res->altNames = array_values($altNames);
+
         return $res;
+    }
+
+
+    /**
+     * Сглобява заглавието на публична страница - тема и подпис на сайта
+     *
+     * @param string|null       $topic      - чист текст; частите, слепени с » или «, се разделят
+     * @param bool              $isHomePage - началната страница взема заглавието от домейна
+     * @param stdClass|int|null $domainRec  - по подразбиране текущият публичен домейн
+     *
+     * @return string чист текст
+     */
+    public static function getPageTitle($topic, $isHomePage = false, $domainRec = null)
+    {
+        $identity = self::getSiteIdentity($domainRec);
+        if ($isHomePage && $identity->homeTitle !== '') {
+            $topic = $identity->homeTitle;
+        }
+
+        $parts = array();
+        foreach (preg_split('/[»«]/u', (string) $topic) as $part) {
+            $part = cms_Content::getCleanText($part);
+            if ($part !== null) {
+                $parts[mb_strtolower($part)] = $part;
+            }
+        }
+        $topic = implode(self::TITLE_SEPARATOR, $parts);
+
+        if ($topic === '') {
+
+            return $identity->suffix;
+        }
+
+        // Тема, в която вече има името или подписа, не се повтаря
+        foreach (array($identity->suffix, $identity->name) as $phrase) {
+            if ($phrase !== '' && preg_match('/(?<![\p{L}\p{N}])' . preg_quote($phrase, '/') . '(?![\p{L}\p{N}])/iu', $topic)) {
+
+                return $topic;
+            }
+        }
+
+        return ($identity->suffix !== '') ? $topic . self::TITLE_SEPARATOR . $identity->suffix : $topic;
+    }
+
+
+
+    /**
+     * Зарежда полетата с името на сайта, които не влизат в автоматичните заявки
+     *
+     * @param int  $domainId
+     * @param bool $isAvailable Дали полетата вече съществуват в БД
+     *
+     * @return stdClass
+     */
+    protected static function fetchSiteNameFields($domainId, &$isAvailable = null)
+    {
+        $domainId = (int) $domainId;
+        if (!array_key_exists($domainId, self::$siteNameCache)) {
+            try {
+                $rec = self::fetch($domainId, implode(',', self::$siteNameFields), false);
+                self::$siteNameCache[$domainId] = $rec ?: new stdClass();
+            } catch (core_exception_Db $e) {
+                if (!$e->isNotInitializedDB()) {
+                    throw $e;
+                }
+
+                self::$siteNameCache[$domainId] = null;
+            }
+        }
+
+        $isAvailable = (self::$siteNameCache[$domainId] !== null);
+
+        return clone (self::$siteNameCache[$domainId] ?? new stdClass());
+    }
+
+
+    /**
+     * Показва в единичния изглед как ще изглеждат името и заглавията
+     */
+    protected static function prepareSiteNameRows($row, $rec)
+    {
+        $identity = self::getSiteIdentity($rec);
+        $notes = array(
+            'seoTitle' => 'от „Подпис в заглавията“',
+            'appTitle' => 'името на системата – попълнете „Име на сайта“',
+            'domain' => 'домейнът – попълнете „Име на сайта“',
+        );
+        $row->siteNameInfo = type_Varchar::escape($identity->name);
+        if (isset($notes[$identity->source])) {
+            $class = ($identity->source == 'seoTitle') ? '' : " class='red'";
+            $row->siteNameInfo .= " <span{$class}>(" . tr($notes[$identity->source]) . ')</span>';
+        }
+
+        if (countR($identity->altNames)) {
+            $row->siteAltNamesInfo = type_Varchar::escape(implode(', ', $identity->altNames));
+        }
+
+        $homeMenu = cms_Content::getHomeMenuRec($rec->id ?? null);
+        $row->homeTitlePreview = type_Varchar::escape(self::getPageTitle($homeMenu->menu ?? '', true, $rec));
+        $row->pageTitlePreview = type_Varchar::escape(self::getPageTitle(tr('Тема на страницата'), false, $rec));
     }
     
     
