@@ -11,7 +11,7 @@
  * @package   speedy
  *
  * @author    Ivelin Dimov <ivelin_pdimov@abv.bg>
- * @copyright 2006 - 2022 Experta OOD
+ * @copyright 2006 - 2026 Experta EOOD
  * @license   GPL 3
  * @docVersion 1.49
  *
@@ -86,12 +86,13 @@ class speedy_Adapter extends core_BaseClass
 
         $response = @json_decode($json);
         if(isset($response->error->message)){
-            if($response->error->message == 'bg.error.invalid.credentials'){
+            $errorMsg = $response->error->message;
+            if($errorMsg == 'bg.error.invalid.credentials'){
                 $errorMsg = 'Невалидно потребителско име и/или парола';
             }
 
-            $errorMsg = $response->error->message;
-            log_Data::logErr($errorMsg);
+            // Отказите на Спиди са най-често за въведени данни, които се показват и във формата
+            log_System::add(get_called_class(), $errorMsg, null, 'warning');
 
             return false;
         }
