@@ -201,6 +201,30 @@ class sales_Quotations extends deals_QuotationMaster
     
     
     /**
+     * Инициаторът е споделен в офертата, за да вижда нишката ѝ и когато не я е започнал той
+     */
+    protected static function on_AfterGetShared($mvc, &$shared, $id)
+    {
+        if ($requestedBy = sales_QuotationRequesters::getUserId($id)) {
+            $shared = keylist::addKey($shared, $requestedBy);
+        }
+    }
+
+
+    /**
+     * Офертата се намира и по ника на инициатора
+     */
+    protected static function on_AfterGetSearchKeywords($mvc, &$res, $rec)
+    {
+        // При създаване инициаторът още не е записан в отделния модел
+        $requestedBy = $rec->requestedBy ?? sales_QuotationRequesters::getUserId($rec->id ?? null);
+        if ($requestedBy) {
+            $res .= ' ' . plg_Search::normalizeText(core_Users::fetchField($requestedBy, 'nick'));
+        }
+    }
+
+
+    /**
      * Преди показване на форма за добавяне/промяна.
      */
     protected static function on_AfterPrepareEditForm($mvc, &$data)
@@ -291,6 +315,10 @@ class sales_Quotations extends deals_QuotationMaster
      */
     protected static function on_AfterCreate($mvc, $rec)
     {
+        if (!empty($rec->requestedBy)) {
+            sales_QuotationRequesters::add($rec->id, $rec->requestedBy);
+        }
+
         if (isset($rec->originId)) {
             
             // Намиране на ориджина
@@ -355,6 +383,10 @@ class sales_Quotations extends deals_QuotationMaster
                 if(!Mode::isReadOnly()){
                     $row->clonedFromId = ht::createLink($row->clonedFromId, self::getSingleUrlArray($rec->clonedFromId));
                 }
+            }
+
+            if ($requestedBy = sales_QuotationRequesters::getUserId($rec->id)) {
+                $row->requestedBy = crm_Profiles::createLink($requestedBy);
             }
 
             // Ценовата политика е само за вътрешна информация
@@ -446,13 +478,19 @@ class sales_Quotations extends deals_QuotationMaster
 
 
     /**
-     * Добавя ценовата политика и транспорта към LLM експорта
+     * Добавя инициатора, ценовата политика и транспорта към LLM експорта
      */
     public static function on_AfterAfterGetLlmExport($mvc, &$text, $rec, $params)
     {
         if (empty($text)) return;
 
-        $notes = array(price_Lists::getLlmNote($rec, $rec->date ?? null));
+        $notes = array();
+
+        // Клетката с номера, референцията и инициатора не влиза в този текст
+        if ($requestedBy = sales_QuotationRequesters::getUserId($rec->id)) {
+            $notes[] = doc_plg_LlmExportable::systemNote('Requested by: ' . core_Users::getNick($requestedBy));
+        }
+        $notes[] = price_Lists::getLlmNote($rec, $rec->date ?? null);
         if (sales_TransportValues::haveLlmNote($rec)) {
             $notes[] = sales_TransportValues::getLlmNote($mvc, $rec, $mvc->getExpectedTransportCost($rec), $mvc->getVisibleTransportCost($rec), $mvc->getDeliveryCodeAndCountry($rec)['countryId'] ?? null);
         }

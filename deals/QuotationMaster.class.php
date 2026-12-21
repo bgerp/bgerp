@@ -747,6 +747,7 @@ abstract class deals_QuotationMaster extends core_Master
      *   o $fields['place']                 - град
      *   o $fields['address']               - адрес
      *   o $fields['deliveryAdress']        - адрес за доставка
+     *   o $fields['requestedBy']           - ид на партньора, поискал офертата (само за изходящи оферти)
      *
      * @return mixed - ид на запис или FALSE
      */
@@ -846,6 +847,11 @@ abstract class deals_QuotationMaster extends core_Master
 
         if(!empty($fields['others'])){
             $newRec->others = $fields['others'];
+        }
+
+        if (!empty($fields['requestedBy'])) {
+            expect(core_Users::fetch($fields['requestedBy']), 'Невалиден инициатор');
+            $newRec->requestedBy = $fields['requestedBy'];
         }
 
         if(isset($newRec->deliveryTermId)){
@@ -1032,6 +1038,9 @@ abstract class deals_QuotationMaster extends core_Master
         $folderId = cls::get($rec->contragentClassId)->forceCoverAndFolder($rec->contragentId);
         if($DealClass instanceof sales_Sales){
             $fields['dealerId'] = $DealClass::getDefaultDealerId($folderId, $fields['deliveryLocationId']);
+            if ($requestedBy = sales_QuotationRequesters::getUserId($rec->id)) {
+                $fields['initiatorId'] = $requestedBy;
+            }
             if(!empty($rec->bankAccountId)){
                 $fields['bankAccountId'] = bank_OwnAccounts::fetchField($rec->bankAccountId, 'bankAccountId');
             }

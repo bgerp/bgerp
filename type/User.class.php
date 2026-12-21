@@ -24,6 +24,12 @@
 class type_User extends type_Key
 {
     /**
+     * Допълнителни групи с потребители извън екипите: масив от обекти с title и userIds
+     */
+    public $userOtherGroup = array();
+
+
+    /**
      * Инициализиране на обекта
      */
     public function init($params = array())
@@ -192,6 +198,8 @@ class type_User extends type_Key
                     $this->options = $cuRecArr + $this->options;
                 }
             }
+
+            $this->addOtherGroups();
         }
         
         $this->options = parent::prepareOptions();
@@ -204,6 +212,31 @@ class type_User extends type_Key
     }
     
     
+    /**
+     * Добавя към опциите потребителите от допълнителните групи
+     */
+    private function addOtherGroups()
+    {
+        foreach ($this->userOtherGroup as $groupKey => $otherGroup) {
+            $options = array();
+            foreach ($otherGroup->userIds as $userId) {
+                if (!$uRec = core_Users::fetch($userId, 'nick,names')) continue;
+
+                // Ключът е този, с който renderInput() търси избрания потребител
+                $keys = self::getUserFromTeams($userId);
+                $title = type_Nick::normalize($uRec->nick) . ' (' . $uRec->names . ')';
+                $options[reset($keys)] = (object) array('title' => $title, 'value' => $userId);
+            }
+
+            if (countR($options)) {
+                $group = (object) array('title' => tr($otherGroup->title), 'attr' => array('class' => 'team'), 'group' => true);
+                $this->options[$groupKey . ' group'] = $group;
+                $this->options += $options;
+            }
+        }
+    }
+
+
     /**
      *
      *

@@ -475,6 +475,7 @@ class sales_Setup extends core_ProtoSetup
         'sales_Routes',
         'sales_Quotations',
         'sales_QuotationsDetails',
+        'sales_QuotationRequesters',
         'sales_ClosedDeals',
         'sales_Services',
         'sales_ServicesDetails',

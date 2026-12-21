@@ -19,6 +19,10 @@
                         <div class='quiet-small'>|Ваш реф. №|*</div>
                         <div><b>[#reff#]</b></div>
                         <!--ET_END reff-->
+                        <!--ET_BEGIN requestedBy-->
+                        <div class='quiet-small'>|Инициатор|*</div>
+                        <div><b>[#requestedBy#]</b></div>
+                        <!--ET_END requestedBy-->
                     </td>
                 </tr>
                 <tr>
