@@ -9,7 +9,7 @@
  * @package   sens2
  *
  * @author    Milen Georgiev <milen@experta.bg>
- * @copyright 2006 - 2014 Experta OOD
+ * @copyright 2006 - 2026 Experta EOOD
  * @license   GPL 3
  *
  * @since     v 0.1
@@ -152,7 +152,7 @@ class sens2_script_Actions extends core_Detail
                 $dataFields = array_keys($form->selectFields("(#input == 'input' || #input == '') && !#notData"));
                 $form->rec->data = new stdClass();
                 foreach ($dataFields as $field) {
-                    $form->rec->data->{$field} = $form->rec->{$field};
+                    $form->rec->data->{$field} = $form->rec->{$field} ?? null;
                 }
             }
         }
