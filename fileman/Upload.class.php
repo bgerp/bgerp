@@ -30,6 +30,18 @@ class fileman_Upload extends core_Manager
     
     public $canAdd = 'every_one';
 
+    // Опашката в редактора и новите качвания за потребител в рамките на минута.
+    const PASTE_MAX_FILES = 20;
+    const PASTE_MAX_BYTES = 1073741824;
+    const PASTE_TOTAL_FILES = 200;
+    const PASTE_TOTAL_BYTES = 10737418240;
+
+
+    private static function canUpload($bucketId)
+    {
+        return $bucketId && self::haveRightFor('add') && fileman_Buckets::canAddFileToBucket($bucketId);
+    }
+
 
     /**
      * @todo Чака за документация...
@@ -55,7 +67,7 @@ class fileman_Upload extends core_Manager
         // Вземаме id' то на кофата
         $bucketId = Request::get('bucketId', 'int');
         expect404($bucketId && fileman_Buckets::fetch($bucketId));
-        if (!fileman_Buckets::canAddFileToBucket($bucketId)) {
+        if (!self::canUpload($bucketId)) {
             $tpl = new ET('<div class="red">' . tr('Нямате право за качване тук|*. |Обновете предишната страница и опитайте пак') . '</div>');
 
             return $this->renderDialog($tpl);
@@ -107,7 +119,7 @@ class fileman_Upload extends core_Manager
      */
     public static function getPasteOptions($bucketId, $kind = 'file')
     {
-        if (!$bucketId || core_Users::getCurrent() <= 0 || !haveRole('user') || !fileman_Buckets::canAddFileToBucket($bucketId)) {
+        if (core_Users::getCurrent() <= 0 || !haveRole('user') || !self::canUpload($bucketId)) {
             return array();
         }
 
@@ -129,6 +141,65 @@ class fileman_Upload extends core_Manager
 
 
     /**
+     * Броим само началото на файл. Повторена част не изразходва още една квота.
+     * Заключваме заедно броячите за потребителя и за цялата инсталация.
+     */
+    private static function reservePaste($size)
+    {
+        $key = 'filemanRichtextPaste';
+        $userId = (int) core_Users::getCurrent();
+        $now = time();
+        if (!core_Locks::obtain($key, 5, 2, 0.1)) {
+            return false;
+        }
+
+        try {
+            $recent = array();
+            $count = 0;
+            $bytes = $total = $size;
+            foreach ((array) core_Permanent::get($key) as $entry) {
+                if ($entry[0] <= $now - 60) {
+                    continue;
+                }
+                $recent[] = $entry;
+                $total += $entry[2];
+                if ($entry[1] === $userId) {
+                    $count++;
+                    $bytes += $entry[2];
+                }
+            }
+            if ($count >= self::PASTE_MAX_FILES || $bytes > self::PASTE_MAX_BYTES ||
+                count($recent) >= self::PASTE_TOTAL_FILES || $total > self::PASTE_TOTAL_BYTES) {
+                return false;
+            }
+            $recent[] = array($now, $userId, $size);
+
+            return (bool) core_Permanent::set($key, $recent, 2);
+        } finally {
+            core_Locks::release($key);
+        }
+    }
+
+
+    /**
+     * Ограничаваме едновременната обработка на части, без да задържаме
+     * заключване между заявките на бавен или прекъснал клиент.
+     */
+    private static function lockPasteSlot($scope, $limit)
+    {
+        $start = random_int(0, $limit - 1);
+        for ($i = 0; $i < $limit; $i++) {
+            $key = 'rtPaste|' . $scope . '|' . (($start + $i) % $limit);
+            if (core_Locks::obtain($key, 120, 0)) {
+                return $key;
+            }
+        }
+
+        return null;
+    }
+
+
+    /**
      * Качване на файлове чрез AJAX
      */
     public function act_Upload()
@@ -138,6 +209,7 @@ class fileman_Upload extends core_Manager
         $bucketId = Request::get($kind ? 'rtBucketId' : 'bucketId', 'int');
         $callback = Request::get('callback', 'identifier');
         $errors = array();
+        $userSlot = $globalSlot = null;
         try {
             expect(($_SERVER['REQUEST_METHOD'] ?? '') === 'POST', 'Очаква се POST');
             $groupId = null;
@@ -148,18 +220,41 @@ class fileman_Upload extends core_Manager
                 if ($kind === 'image') {
                     expect(core_Packs::isInstalled('cms'));
                     expect($groupId = cms_GalleryImages::getPasteGroupId($bucketId));
+                    if (cms_GalleryImages::isSharedPasteGroup($groupId)) {
+                        expect(($_SERVER['HTTP_X_RICHTEXT_SHARED'] ?? '') === (string) $groupId);
+                    }
                 }
             }
-            expect($bucketId && fileman_Buckets::canAddFileToBucket($bucketId), 'Нямате право за качване тук');
-            expect(!self::checkLinkValidity(Request::get('validUntil', 'datetime')), 'Връзката за качване е изтекла');
+            expect(self::canUpload($bucketId), 'Нямате право за качване тук');
+            if (self::checkLinkValidity(Request::get('validUntil', 'datetime'))) {
+                if ($kind) {
+                    $errors[] = 'Връзката за качване е изтекла. Запазете текста и обновете формата.||Upload link expired. Save your text and refresh the form.';
+                }
+                expect(false, 'Връзката за качване е изтекла');
+            }
             $scope = $kind ? "richtext|{$kind}|{$bucketId}|{$groupId}" : 'fileman|' . $bucketId;
             if (fileman_ChunkedUpload::getContentType() === 'application/json') {
                 $data = fileman_ChunkedUpload::readJson();
                 expect(!empty($data['init']), 'Невалидно начало на качване');
                 $files = fileman_ChunkedUpload::validateFiles(array($data), $bucketId, $errors);
+                if ($kind && !self::reservePaste($files[0]['size'])) {
+                    log_System::add('core_Users', 'Достигнат лимит за директно качване в ричтекст', core_Users::getCurrent(), 'notice', 3, 60);
+                    $errors[] = 'Достигнат е лимитът за директно качване. Опитайте след минута.||Direct upload limit reached. Try again in a minute.';
+                    expect(false, 'Лимит за директно качване');
+                }
                 $result = fileman_ChunkedUpload::begin($files, array('bucketId' => $bucketId, 'callback' => $callback), $scope);
                 $result['fileHash'] = $files[0]['sha256'];
             } else {
+                if ($kind) {
+                    $userSlot = self::lockPasteSlot(core_Users::getCurrent(), 3);
+                    if ($userSlot) {
+                        $globalSlot = self::lockPasteSlot('all', 24);
+                    }
+                    if (!$globalSlot) {
+                        $errors[] = 'Има много едновременни качвания. Опитайте отново.||Too many simultaneous uploads. Please retry.';
+                        expect(false, 'Заето качване');
+                    }
+                }
                 $result = fileman_ChunkedUpload::receive($scope, function ($files, $context) use ($kind, $groupId) {
                     if ($kind) {
                         return self::finishPaste($files, $context['bucketId'], $groupId);
@@ -183,6 +278,13 @@ class fileman_Upload extends core_Manager
         } catch (Throwable $e) {
             reportException($e);
             $result = array('ok' => false, 'error' => tr('Грешка при качване на файл'));
+        } finally {
+            if ($globalSlot) {
+                core_Locks::release($globalSlot);
+            }
+            if ($userSlot) {
+                core_Locks::release($userSlot);
+            }
         }
         core_App::outputJson($result);
     }
