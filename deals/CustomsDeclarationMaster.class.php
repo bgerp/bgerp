@@ -121,7 +121,7 @@ abstract class deals_CustomsDeclarationMaster extends core_Master
         $mvc->FLD('date', 'date', 'caption=Декларация->Дата');
         $mvc->FLD('lrn', 'varchar(22)', 'caption=Декларация->LRN');
         $mvc->FLD('customsOffice', 'varchar(8)', 'caption=Декларация->Митн. учреждение');
-        $mvc->FLD('procedure', 'varchar(4)', 'caption=Декларация->Режим');
+        $mvc->FLD('procedure', 'varchar(4)', 'caption=Декларация->Режим,hint=Код от кл. 37 - 4 цифри без интервал (напр. 4000)');
         $mvc->FLD('fileHnd', 'fileman_FileType(bucket=Documents)', 'caption=Декларация->Файл');
 
         $mvc->FLD('partnerName', 'varchar', 'caption=Контрагент->Име,mandatory');
@@ -145,7 +145,7 @@ abstract class deals_CustomsDeclarationMaster extends core_Master
         $mvc->FLD('currencyId', 'customKey(mvc=currency_Currencies,key=code,select=code,allowEmpty,maxRadio=0)', 'caption=Фактура->Валута');
         $mvc->FLD('invoiceAmount', 'double(decimals=2)', 'caption=Фактура->Обща стойност');
         $mvc->FLD('rate', 'double(decimals=6)', 'caption=Фактура->Курс на митницата');
-        $mvc->FLD('transactionNature', 'varchar(2)', 'caption=Фактура->Вид сделка');
+        $mvc->FLD('transactionNature', 'varchar(2)', 'caption=Фактура->Вид сделка,hint=Код от кл. 24 - 2 цифри без интервал (напр. 11)');
 
         $mvc->FLD('documents', 'text(rows=2)', 'caption=Допълнително->Представени документи');
         $mvc->FLD('notes', 'richtext(rows=3,bucket=Notes)', 'caption=Допълнително->Бележки');
@@ -428,7 +428,12 @@ abstract class deals_CustomsDeclarationMaster extends core_Master
         if (!preg_match('/^[0-9]{2}[A-Z]{2}[A-Z0-9]{14}$/', $rec->mrn)) {
             $form->setError('mrn', 'MRN трябва да е от 18 знака - година, код на държава и 14 букви или цифри|*!');
         } elseif ($exRec = $mvc->fetchNotRejected('mrn', $rec->mrn, $rec->id ?? null)) {
-            $form->setError('mrn', '|Вече има декларация с този MRN|*: #' . $mvc->getHandle($exRec->id) . '!');
+            // При чернова потребителят трябва да продължи с нея или да я оттегли
+            if ($exRec->state == 'draft') {
+                $form->setError('mrn', '|Вече има чернова на декларация с този MRN|*: #' . $mvc->getHandle($exRec->id) . ' - |продължете с нея или я оттеглете|*!');
+            } else {
+                $form->setError('mrn', '|Вече има декларация с този MRN|*: #' . $mvc->getHandle($exRec->id) . '!');
+            }
         }
 
         if ($rec->representationType != 'none' && empty($rec->representativeName)) {

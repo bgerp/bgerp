@@ -16927,3 +16927,7 @@ en,"влиза само в основата за ДДС","included only in the V
 en,"Суми","Amounts"
 en,"Протоколи за ВОП за","IC acquisition protocols for"
 en,"не се генерират - месецът е преди началната дата в настройките на покупките","are not generated - the month is before the start date in the purchase settings"
+en,"Код от кл. 37 - 4 цифри без интервал (напр. 4000)","Code from box 37 - 4 digits without a space (e.g. 4000)"
+en,"Код от кл. 24 - 2 цифри без интервал (напр. 11)","Code from box 24 - 2 digits without a space (e.g. 11)"
+en,"Вече има чернова на декларация с този MRN","There is already a draft declaration with this MRN"
+en,"продължете с нея или я оттеглете","continue with it or reject it"
