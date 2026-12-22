@@ -91,7 +91,7 @@ abstract class deals_CustomsDeclarationDetails extends doc_Detail
      */
     protected static function setDetailFields($mvc)
     {
-        $mvc->FLD('productId', 'key2(mvc=cat_Products,select=name,selectSourceArr=cat_Products::getProductOptions,allowEmpty,maxSuggestions=100,forceAjax)', 'class=w100,caption=Артикул,silent,removeAndRefreshForm=tariffCode|originCountryId|description|measureId');
+        $mvc->FLD('productId', 'key2(mvc=cat_Products,select=name,selectSourceArr=cat_Products::getProductOptions,allowEmpty,hasProperties=canStore,maxSuggestions=100,forceAjax)', 'class=w100,caption=Артикул,silent,removeAndRefreshForm=tariffCode|originCountryId|description|measureId');
         $mvc->FLD('description', 'text(rows=2,viewrows=8)', 'caption=Описание,mandatory,tdClass=productCell leftCol wrap customsDescriptionCell');
         $mvc->FLD('tariffCode', 'varchar', 'caption=Код по КН/TARIC,smartCenter');
         $mvc->FLD('originCountryId', 'key(mvc=drdata_Countries,select=letterCode2,allowEmpty)', 'caption=Произход,smartCenter');

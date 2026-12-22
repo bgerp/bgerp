@@ -262,6 +262,21 @@ abstract class deals_CustomsDeclarationMaster extends core_Master
 
 
     /**
+     * Митническият курс на валутата към основната валута на декларацията
+     *
+     * Основната валута е по датата на декларацията, а не на курса - иначе при смяна на валутата (BGN -> EUR) курсът е към старата
+     *
+     * @param string|null $date - дата на декларацията
+     * @param string $currencyCode - код на валутата
+     * @return float|null
+     */
+    public static function getCustomsRate($date, $currencyCode)
+    {
+        return currency_CurrencyRates::getRate(self::getCustomsRateDate($date), $currencyCode, acc_Periods::getBaseCurrencyCode($date));
+    }
+
+
+    /**
      * Валутата на документа източник
      *
      * @param int|null $originId - контейнер на източника
@@ -345,7 +360,7 @@ abstract class deals_CustomsDeclarationMaster extends core_Master
         if (isset($sourceCurrencyId)) {
             $form->setReadOnly('currencyId', $sourceCurrencyId);
             if (empty($rec->id)) {
-                $form->setDefault('rate', currency_CurrencyRates::getRate(self::getCustomsRateDate($rec->date ?? null), $sourceCurrencyId, null));
+                $form->setDefault('rate', self::getCustomsRate($rec->date ?? null, $sourceCurrencyId));
             }
         }
 
@@ -427,7 +442,7 @@ abstract class deals_CustomsDeclarationMaster extends core_Master
 
         // Без въведен курс се взима митническият
         if (empty($rec->rate) && !empty($rec->currencyId)) {
-            $rec->rate = currency_CurrencyRates::getRate(self::getCustomsRateDate($rec->date ?? null), $rec->currencyId, null);
+            $rec->rate = self::getCustomsRate($rec->date ?? null, $rec->currencyId);
         }
 
         // Сумите от формата са във валутата - обръщат се при запис (@see on_BeforeSave)
