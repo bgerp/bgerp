@@ -84,22 +84,40 @@ class zxcvbn_Plugin extends core_Plugin
                         return !weak;
                     }
 
-                    el.addEventListener('input', function() { checkPass(); });
-                    el.addEventListener('change', function() { checkPass(true); });
+                    function beforeSubmit(event) {
+                        var valid = checkPass(true);
+                        if (!valid && blockWeak) {
+                            event.preventDefault();
+                            event.stopImmediatePropagation();
+                            el.focus();
+                        }
+                    }
 
-                    // colorByLen променя фона след input и при излизане от полето.
-                    el.addEventListener('keyup', showColor);
-                    el.addEventListener('blur', showColor);
+                    // При режим само с предупреждение изчакваме опита за вход.
+                    if (blockWeak) {
+                        el.addEventListener('input', function() { checkPass(); });
+                        el.addEventListener('change', function() { checkPass(true); });
 
-                    if (blockWeak && form) {
+                        // colorByLen променя фона след input и при излизане от полето.
+                        el.addEventListener('keyup', showColor);
+                        el.addEventListener('blur', showColor);
+                    }
+
+                    if (form) {
                         // Преди onsubmit да хешира паролата и да изчисти полетата.
-                        form.addEventListener('submit', function(event) {
-                            if (!checkPass(true)) {
-                                event.preventDefault();
-                                event.stopImmediatePropagation();
-                                el.focus();
-                            }
-                        }, true);
+                        form.addEventListener('submit', beforeSubmit, true);
+
+                        // Директното form.submit() при вход не предизвиква събитие submit.
+                        form.querySelectorAll('.checkPassDisable[type=button]').forEach(function(button) {
+                            button.addEventListener('click', beforeSubmit, true);
+                        });
+                        if (el.onkeypress) {
+                            el.addEventListener('keypress', function(event) {
+                                if (event.key === 'Enter' || event.keyCode === 13) {
+                                    beforeSubmit(event);
+                                }
+                            }, true);
+                        }
                     }
                 });";
 
