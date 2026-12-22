@@ -282,6 +282,64 @@ class cms_GalleryImages extends core_Manager
     
     
     /**
+     * Директното поставяне използва същата група като нова картинка от диалога.
+     */
+    public static function getPasteGroupId($bucketId)
+    {
+        if (!$bucketId || $bucketId != fileman_Buckets::fetchByName('gallery_Pictures') || !self::haveRightFor('add')) {
+            return;
+        }
+
+        $id = cms_GalleryGroups::getDefaultGroupId();
+        if ($id && cms_GalleryGroups::fetchField($id, 'state') == 'active' && cms_GalleryGroups::haveRightFor('usegroup', $id)) {
+            return $id;
+        }
+    }
+
+
+    /**
+     * Допустимите разширения се определят от текущите настройки на галерията.
+     */
+    public static function getPasteOptions()
+    {
+        $bucket = fileman_Buckets::fetchByName('gallery_Pictures', '*');
+        $options = array('extensions' => array_values(fileman_Buckets::getAllowedExtensionArr($bucket->extensions ?? '')));
+        if (self::getPasteGroupId($bucket->id ?? null)) {
+            $options += fileman_Upload::getPasteOptions($bucket->id ?? null, 'image');
+        }
+
+        return $options;
+    }
+
+
+    /**
+     * Типът на съдържанието трябва да съответства на разширението, разрешено от кофата.
+     */
+    public static function checkPasteImage($name, $path)
+    {
+        $ext = fileman_Files::getExt($name);
+        $mime = function_exists('mime_content_type') ? @mime_content_type($path) : fileman_Files::getMimeTypeFromFilePath($path);
+        // PHP 7.4 и 8.2 не разпознават HEIC чрез getimagesize().
+        if ($ext === 'heic') {
+            expect(in_array($mime, array('image/heic', 'image/heif'), true));
+
+            return;
+        }
+
+        if ($ext === 'ico' && in_array($mime, array('image/x-icon', 'image/x-ico'), true)) {
+            $mime = 'image/vnd.microsoft.icon';
+        }
+        expect($mime && $mime === fileman_Mimes::getMimeByExt($ext));
+        $info = @getimagesize($path);
+        expect(($info['mime'] ?? '') === $mime && $info[0] > 0 && $info[1] > 0);
+
+        // Оставяме място за оригинала и работно копие при създаване на миниатюра.
+        $limit = core_Os::getBytesFromMemoryLimit();
+        expect($limit <= 0 || $info[0] * $info[1] * 8 <= $limit - memory_get_usage(true));
+    }
+
+
+    /**
      * Екшън за редирект към необходимия екшън за добавяне на изображение в ричтекст поле
      */
     public function act_AddImg()

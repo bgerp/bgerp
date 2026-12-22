@@ -103,19 +103,56 @@ class fileman_Upload extends core_Manager
 
 
     /**
+     * Адресът за поставяне не е валиден за диалога. Сесийното потвърждение не влиза в URL-а.
+     */
+    public static function getPasteOptions($bucketId, $kind = 'file')
+    {
+        if (!$bucketId || core_Users::getCurrent() <= 0 || !haveRole('user') || !fileman_Buckets::canAddFileToBucket($bucketId)) {
+            return array();
+        }
+
+        Request::setProtected('rtBucketId,rtKind,validUntil');
+        $until = dt::addSecs(3600);
+        $url = array('fileman_Upload', 'upload', 'rtBucketId' => $bucketId, 'rtKind' => $kind, 'validUntil' => $until, 'ajax_mode' => 1);
+
+        return array('url' => toUrl($url), 'token' => self::pasteToken($kind, $bucketId, $until),
+            'maxSize' => (int) fileman_Buckets::fetchField($bucketId, 'maxSize'));
+    }
+
+
+    private static function pasteToken($kind, $bucketId, $until)
+    {
+        $context = 'richtext|' . core_Users::getCurrent() . '|' . $kind . '|' . (int) $bucketId . '|' . $until;
+
+        return hash_hmac('sha256', $context, EF_SALT . Mode::getPermanentKey());
+    }
+
+
+    /**
      * Качване на файлове чрез AJAX
      */
     public function act_Upload()
     {
-        Request::setProtected('callback, bucketId, validUntil');
-        $bucketId = Request::get('bucketId', 'int');
+        Request::setProtected('callback, bucketId, validUntil, rtBucketId, rtKind');
+        $kind = Request::get('rtKind');
+        $bucketId = Request::get($kind ? 'rtBucketId' : 'bucketId', 'int');
         $callback = Request::get('callback', 'identifier');
         $errors = array();
         try {
             expect(($_SERVER['REQUEST_METHOD'] ?? '') === 'POST', 'Очаква се POST');
+            $groupId = null;
+            if ($kind || isset($_SERVER['HTTP_X_RICHTEXT_PASTE'])) {
+                expect(core_Users::getCurrent() > 0 && haveRole('user') && !$callback);
+                expect(in_array($kind, array('file', 'image'), true) && $bucketId);
+                expect(hash_equals(self::pasteToken($kind, $bucketId, Request::get('validUntil')), $_SERVER['HTTP_X_RICHTEXT_PASTE'] ?? ''));
+                if ($kind === 'image') {
+                    expect(core_Packs::isInstalled('cms'));
+                    expect($groupId = cms_GalleryImages::getPasteGroupId($bucketId));
+                }
+            }
             expect($bucketId && fileman_Buckets::canAddFileToBucket($bucketId), 'Нямате право за качване тук');
             expect(!self::checkLinkValidity(Request::get('validUntil', 'datetime')), 'Връзката за качване е изтекла');
-            $scope = 'fileman|' . $bucketId;
+            $scope = $kind ? "richtext|{$kind}|{$bucketId}|{$groupId}" : 'fileman|' . $bucketId;
             if (fileman_ChunkedUpload::getContentType() === 'application/json') {
                 $data = fileman_ChunkedUpload::readJson();
                 expect(!empty($data['init']), 'Невалидно начало на качване');
@@ -123,7 +160,11 @@ class fileman_Upload extends core_Manager
                 $result = fileman_ChunkedUpload::begin($files, array('bucketId' => $bucketId, 'callback' => $callback), $scope);
                 $result['fileHash'] = $files[0]['sha256'];
             } else {
-                $result = fileman_ChunkedUpload::receive($scope, function ($files, $context) {
+                $result = fileman_ChunkedUpload::receive($scope, function ($files, $context) use ($kind, $groupId) {
+                    if ($kind) {
+                        return self::finishPaste($files, $context['bucketId'], $groupId);
+                    }
+
                     $resEt = new ET();
                     $success = false;
                     $handles = self::makeUpload(array('ulfile' => $files), $context['bucketId'], $resEt, $context['callback'], $success);
@@ -138,12 +179,36 @@ class fileman_Upload extends core_Manager
         } catch (core_exception_Expect $e) {
             // Отказът на кофата (разширение, размер) се показва както при старото качване
             $error = $errors ? implode('<br>', array_map('tr', $errors)) : tr('Неуспешно качване. Проверете файла и валидността на връзката.');
-            $result = array('ok' => false, 'error' => $error);
+            $result = array('ok' => false, 'error' => $kind ? strip_tags($error) : $error);
         } catch (Throwable $e) {
             reportException($e);
             $result = array('ok' => false, 'error' => tr('Грешка при качване на файл'));
         }
         core_App::outputJson($result);
+    }
+
+
+    /**
+     * Използваме само файла от завършеното качване. Повторена част връща същия резултат.
+     */
+    private static function finishPaste($files, $bucketId, $groupId)
+    {
+        if ($groupId) {
+            cms_GalleryImages::checkPasteImage($files['name'][0], $files['tmp_name'][0]);
+        }
+
+        $handles = self::makeUpload(array('ulfile' => $files), $bucketId);
+        expect($fh = reset($handles));
+        $file = fileman_Files::fetchByFh($fh);
+        expect(($file->bucketId ?? null) == $bucketId && fileman_FileSafety::canProcess($file));
+        if ($groupId) {
+            $rec = (object) array('groupId' => $groupId, 'src' => $fh, 'title' => '');
+            expect(cms_GalleryImages::save($rec) && !empty($rec->title));
+
+            return array('ok' => true, 'title' => $rec->title ?? '');
+        }
+
+        return array('ok' => true, 'fh' => $fh, 'fileName' => $file->name ?? '');
     }
 
 
@@ -319,6 +384,7 @@ class fileman_Upload extends core_Manager
         $tpl->appendOnce("const CHUNK_SIZE_DEFAULT = " . fileman_Setup::get('CHUNK_SIZE') . ';', 'SCRIPTS');
 
         $tpl->push('fileman/js/sha256.js', 'JS');
+        $tpl->push('fileman/js/chunkedUpload.js', 'JS');
         $tpl->push('fileman/js/upload.js', 'JS');
 
         $tpl->appendOnce("window.addEventListener('paste', e => {

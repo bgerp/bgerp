@@ -3943,3 +3943,14 @@ td.leftColImportant {
   line-height: 1.4;
   text-align: left; }
 
+.cash-in-day {
+  display: inline-block; }
+  .cash-in-day table {
+    width: 100%;
+    margin-top: 20px; }
+  .cash-in-day .cash-day-title {
+    margin-top: 25px;
+    font-weight: bold; }
+  .cash-in-day .cash-day-title + table {
+    margin-top: 6px; }
+
