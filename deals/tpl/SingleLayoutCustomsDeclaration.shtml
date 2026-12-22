@@ -7,9 +7,8 @@
                     <td class="cell centered" style='width:30%' rowspan='2'>
                         <div class="document-title">[#singleTitle#]</div>
                         <div style="padding-top:5px;">
-                            MRN <span class="bigData">[#mrn#]</span>
-                            <div><span class="bigData">[#date#]</span></div>
-                            <!--ET_BEGIN declarationType--><div><small>[#declarationType#]</small></div><!--ET_END declarationType-->
+                            <div class="bigData">[#mrn#]</div>
+                            <div>|от|* [#date#]</div>
                         </div>
                         <!--ET_BEGIN state-->
                         <div class="state [#STATE_CLASS#]" style='margin: 5px 0;'>[#state#]</div>
@@ -53,6 +52,7 @@
                 <tr>
                     <td class="topCell first vtop" style='width:50%;line-height: 140%;'>
                         <div class='custom-bg-block'><b>|Митница|*</b></div>
+                        <!--ET_BEGIN declarationType--><div><span class='quiet'>|Вид|*:</span> [#declarationType#]</div><!--ET_END declarationType-->
                         <!--ET_BEGIN originId--><div><span class='quiet'>|Фактура|*:</span> [#originId#]</div><!--ET_END originId-->
                         <!--ET_BEGIN invoiceAmount--><div><span class='quiet'>|Фактурна стойност|*:</span> [#invoiceAmount#] [#currencyId#]<!--ET_BEGIN rate-->, |курс|* [#rate#]<!--ET_END rate--></div><!--ET_END invoiceAmount-->
                         <!--ET_BEGIN lrn--><div><span class='quiet'>LRN:</span> [#lrn#]</div><!--ET_END lrn-->
