@@ -112,9 +112,9 @@ class purchase_CustomsDeclarationDetails extends deals_CustomsDeclarationDetails
     {
         $form = &$data->form;
 
-        // Празната ставка е "без ДДС", затова се предлага само на нов ред
+        // Празната ставка е "без ДДС", затова се предлага само на нов ред или при смяна на артикула
         $form->setField('vatRate', array('placeholder' => tr('Без ДДС')));
-        if (empty($form->rec->id)) {
+        if (empty($form->rec->id) || ($form->cmd ?? null) == 'refresh') {
             $form->setDefault('vatRate', self::getDefaultVatRate($form->rec->productId ?? null, $data->masterRec->date));
         }
     }
