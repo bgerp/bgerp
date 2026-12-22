@@ -769,6 +769,10 @@ abstract class deals_CustomsDeclarationMaster extends core_Master
         }
 
         if (isset($fields['-single'])) {
+            if (isset($rec->rate)) {
+                $row->rate = core_Type::getByName('double(smartRound)')->toVerbal($rec->rate);
+            }
+
             // Сумите в мастъра - във валутата на декларацията, с 0 ако няма въведени
             $currencyCode = !empty($rec->currencyId) ? $rec->currencyId : acc_Periods::getBaseCurrencyCode($rec->date);
             foreach (arr::make($mvc->totalFields) as $fld) {

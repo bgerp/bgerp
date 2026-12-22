@@ -3976,3 +3976,12 @@ td.leftColImportant {
   .customsAmounts .customsAmountsTax td {
     padding-top: 4px !important; }
 
+.customsInfo {
+  border-collapse: collapse; }
+  .customsInfo td {
+    padding: 1px 0;
+    vertical-align: top; }
+  .customsInfo td.quiet {
+    padding-right: 10px;
+    white-space: nowrap; }
+

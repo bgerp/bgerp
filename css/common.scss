@@ -4444,3 +4444,17 @@ $noticeColor: #1976D2;
         padding-top: 4px !important;
     }
 }
+
+.customsInfo {
+    border-collapse: collapse;
+
+    td {
+        padding: 1px 0;
+        vertical-align: top;
+    }
+
+    td.quiet {
+        padding-right: 10px;
+        white-space: nowrap;
+    }
+}

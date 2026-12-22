@@ -52,25 +52,29 @@
                 <tr>
                     <td class="topCell first vtop" style='width:50%;line-height: 140%;'>
                         <div class='custom-bg-block'><b>|Митница|*</b></div>
-                        <!--ET_BEGIN declarationType--><div><span class='quiet'>|Вид|*:</span> [#declarationType#]</div><!--ET_END declarationType-->
-                        <!--ET_BEGIN originId--><div><span class='quiet'>|Фактура|*:</span> [#originId#]</div><!--ET_END originId-->
-                        <!--ET_BEGIN invoiceAmount--><div><span class='quiet'>|Фактурна стойност|*:</span> [#invoiceAmount#] [#currencyId#]<!--ET_BEGIN rate-->, |курс|* [#rate#]<!--ET_END rate--></div><!--ET_END invoiceAmount-->
-                        <!--ET_BEGIN lrn--><div><span class='quiet'>LRN:</span> [#lrn#]</div><!--ET_END lrn-->
-                        <!--ET_BEGIN customsOffice--><div><span class='quiet'>|Митн. учреждение|*:</span> [#customsOffice#]</div><!--ET_END customsOffice-->
-                        <!--ET_BEGIN procedure--><div><span class='quiet'>|Режим|*:</span> [#procedure#]</div><!--ET_END procedure-->
-                        <!--ET_BEGIN transactionNature--><div><span class='quiet'>|Вид сделка|*:</span> [#transactionNature#]</div><!--ET_END transactionNature-->
-                        <!--ET_BEGIN journalDate--><div><span class='quiet'>|Данъчен период|*:</span> [#journalDate#]</div><!--ET_END journalDate-->
-                        <!--ET_BEGIN exitDate--><div><span class='quiet'>|Дата на излизане|*:</span> [#exitDate#]</div><!--ET_END exitDate-->
-                        <!--ET_BEGIN fileHnd--><div><span class='quiet'>|Файл|*:</span> [#fileHnd#]</div><!--ET_END fileHnd-->
+                        <table class='customsInfo'>
+                            <!--ET_BEGIN declarationType--><tr><td class='quiet'>|Вид|*:</td><td>[#declarationType#]</td></tr><!--ET_END declarationType-->
+                            <!--ET_BEGIN procedure--><tr><td class='quiet'>|Режим|*:</td><td>[#procedure#]</td></tr><!--ET_END procedure-->
+                            <!--ET_BEGIN transactionNature--><tr><td class='quiet'>|Вид сделка|*:</td><td>[#transactionNature#]</td></tr><!--ET_END transactionNature-->
+                            <!--ET_BEGIN customsOffice--><tr><td class='quiet'>|Митн. учреждение|*:</td><td>[#customsOffice#]</td></tr><!--ET_END customsOffice-->
+                            <!--ET_BEGIN lrn--><tr><td class='quiet'>LRN:</td><td>[#lrn#]</td></tr><!--ET_END lrn-->
+                            <!--ET_BEGIN journalDate--><tr><td class='quiet'>|Данъчен период|*:</td><td>[#journalDate#]</td></tr><!--ET_END journalDate-->
+                            <!--ET_BEGIN exitDate--><tr><td class='quiet'>|Дата на излизане|*:</td><td>[#exitDate#]</td></tr><!--ET_END exitDate-->
+                            <!--ET_BEGIN originId--><tr><td class='quiet'>|Фактура|*:</td><td>[#originId#]</td></tr><!--ET_END originId-->
+                            <!--ET_BEGIN invoiceAmount--><tr><td class='quiet'>|Фактурна стойност|*:</td><td>[#invoiceAmount#] [#currencyId#]<!--ET_BEGIN rate--> <span class='quiet'>(|курс|* [#rate#])</span><!--ET_END rate--></td></tr><!--ET_END invoiceAmount-->
+                            <!--ET_BEGIN fileHnd--><tr><td class='quiet'>|Файл|*:</td><td>[#fileHnd#]</td></tr><!--ET_END fileHnd-->
+                        </table>
                         <hr class='printVisible'>
                         <div class='custom-bg-block'><b>|Доставка|*</b></div>
-                        <!--ET_BEGIN dispatchCountryId--><div><span class='quiet'>|Държава на изпращане|*:</span> [#dispatchCountryId#]</div><!--ET_END dispatchCountryId-->
-                        <!--ET_BEGIN destinationCountryId--><div><span class='quiet'>|Държава на получаване|*:</span> [#destinationCountryId#]</div><!--ET_END destinationCountryId-->
-                        <!--ET_BEGIN deliveryTermId--><div><span class='quiet'>|Условие на доставка|*:</span> [#deliveryTermId#] [#deliveryPlace#]</div><!--ET_END deliveryTermId-->
-                        <!--ET_BEGIN transportMode--><div><span class='quiet'>|Вид транспорт|*:</span> [#transportMode#]</div><!--ET_END transportMode-->
-                        <!--ET_BEGIN packagesCount--><div><span class='quiet'>|Колети|*:</span> [#packagesCount#]</div><!--ET_END packagesCount-->
-                        <!--ET_BEGIN totalWeight--><div><span class='quiet'>|Бруто тегло|*:</span> [#totalWeight#]</div><!--ET_END totalWeight-->
-                        <!--ET_BEGIN totalNetWeight--><div><span class='quiet'>|Нето тегло|*:</span> [#totalNetWeight#]</div><!--ET_END totalNetWeight-->
+                        <table class='customsInfo'>
+                            <!--ET_BEGIN dispatchCountryId--><tr><td class='quiet'>|Държава на изпращане|*:</td><td>[#dispatchCountryId#]</td></tr><!--ET_END dispatchCountryId-->
+                            <!--ET_BEGIN destinationCountryId--><tr><td class='quiet'>|Държава на получаване|*:</td><td>[#destinationCountryId#]</td></tr><!--ET_END destinationCountryId-->
+                            <!--ET_BEGIN deliveryTermId--><tr><td class='quiet'>|Условие на доставка|*:</td><td>[#deliveryTermId#] [#deliveryPlace#]</td></tr><!--ET_END deliveryTermId-->
+                            <!--ET_BEGIN transportMode--><tr><td class='quiet'>|Вид транспорт|*:</td><td>[#transportMode#]</td></tr><!--ET_END transportMode-->
+                            <!--ET_BEGIN packagesCount--><tr><td class='quiet'>|Колети|*:</td><td>[#packagesCount#]</td></tr><!--ET_END packagesCount-->
+                            <!--ET_BEGIN totalWeight--><tr><td class='quiet'>|Бруто тегло|*:</td><td>[#totalWeight#]</td></tr><!--ET_END totalWeight-->
+                            <!--ET_BEGIN totalNetWeight--><tr><td class='quiet'>|Нето тегло|*:</td><td>[#totalNetWeight#]</td></tr><!--ET_END totalNetWeight-->
+                        </table>
                         <!--ET_BEGIN documents--><hr><div><span class='quiet'>|Представени документи|*:</span> [#documents#]</div><!--ET_END documents-->
                         <!--ET_BEGIN notes--><hr>[#notes#]<!--ET_END notes-->
                     </td>
