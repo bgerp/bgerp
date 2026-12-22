@@ -1,0 +1,97 @@
+[#/doc/tpl/DocumentsSingleLayoutHeader.shtml#]
+    <div class='scrolling-holder'>
+        <table class="innerTable paddingCells" style='width:100%'>
+            <tbody>
+                <tr>
+                    <td class="cell custom-header-bg" style='width:35%'><b>|Декларатор|*</b></td>
+                    <td class="cell centered" style='width:30%' rowspan='2'>
+                        <div class="document-title">[#singleTitle#]</div>
+                        <div style="padding-top:5px;">
+                            MRN <span class="bigData">[#mrn#]</span>
+                            <div><span class="bigData">[#date#]</span></div>
+                            <!--ET_BEGIN declarationType--><div><small>[#declarationType#]</small></div><!--ET_END declarationType-->
+                        </div>
+                        <!--ET_BEGIN state-->
+                        <div class="state [#STATE_CLASS#]" style='margin: 5px 0;'>[#state#]</div>
+                        <!--ET_END state-->
+                    </td>
+                    <td class="cell custom-header-bg" style='width:35%'><b>[#partnerCaption#]</b></td>
+                </tr>
+                <tr>
+                    <td class="cell">
+                        <b>[#MyCompany#]</b>
+                        <!--ET_BEGIN MyVatNo--><div>|ДДС №|*: [#MyVatNo#]</div><!--ET_END MyVatNo-->
+                        <!--ET_BEGIN MyEori--><div>EORI: [#MyEori#]</div><!--ET_END MyEori-->
+                        <!--ET_BEGIN representativeName-->
+                        <hr>
+                        <div>|Представител|*: <b>[#representativeName#]</b> <!--ET_BEGIN representationType-->([#representationType#])<!--ET_END representationType--></div>
+                        <!--ET_BEGIN representativeVatNo--><div>|ТИН|*: [#representativeVatNo#]</div><!--ET_END representativeVatNo-->
+                        <!--ET_END representativeName-->
+                    </td>
+                    <td class="cell">
+                        <b>[#partnerName#]</b>
+                        <div class='address-block'>
+                            [#partnerCountryId#]
+                            <!--ET_BEGIN partnerAddress--><br>[#partnerAddress#]<!--ET_END partnerAddress-->
+                        </div>
+                        <!--ET_BEGIN partnerVatNo--><div>|ДДС/EORI №|*: [#partnerVatNo#]</div><!--ET_END partnerVatNo-->
+                    </td>
+                </tr>
+            </tbody>
+        </table>
+    </div>
+    <div class="lines"></div>
+    <div class="scrolling-holder overflow-scroll">
+        <div class="details">
+            [#purchase_CustomsDeclarationDetails#][#sales_CustomsDeclarationDetails#]
+        </div>
+    </div>
+    <div class="lines"></div>
+    <div class="scrolling-holder">
+        <table class="innerTable footer-notes paddingCells" style='width:100%'>
+            <tbody>
+                <tr>
+                    <td class="topCell first vtop" style='width:50%;line-height: 140%;'>
+                        <div class='custom-bg-block'><b>|Митница|*</b></div>
+                        <!--ET_BEGIN originId--><div><span class='quiet'>|Фактура|*:</span> [#originId#]</div><!--ET_END originId-->
+                        <!--ET_BEGIN invoiceAmount--><div><span class='quiet'>|Фактурна стойност|*:</span> [#invoiceAmount#] [#currencyId#]<!--ET_BEGIN rate-->, |курс|* [#rate#]<!--ET_END rate--></div><!--ET_END invoiceAmount-->
+                        <!--ET_BEGIN lrn--><div><span class='quiet'>LRN:</span> [#lrn#]</div><!--ET_END lrn-->
+                        <!--ET_BEGIN customsOffice--><div><span class='quiet'>|Митн. учреждение|*:</span> [#customsOffice#]</div><!--ET_END customsOffice-->
+                        <!--ET_BEGIN procedure--><div><span class='quiet'>|Режим|*:</span> [#procedure#]</div><!--ET_END procedure-->
+                        <!--ET_BEGIN transactionNature--><div><span class='quiet'>|Вид сделка|*:</span> [#transactionNature#]</div><!--ET_END transactionNature-->
+                        <!--ET_BEGIN journalDate--><div><span class='quiet'>|Данъчен период|*:</span> [#journalDate#]</div><!--ET_END journalDate-->
+                        <!--ET_BEGIN exitDate--><div><span class='quiet'>|Дата на излизане|*:</span> [#exitDate#]</div><!--ET_END exitDate-->
+                        <!--ET_BEGIN fileHnd--><div><span class='quiet'>|Файл|*:</span> [#fileHnd#]</div><!--ET_END fileHnd-->
+                        <hr class='printVisible'>
+                        <div class='custom-bg-block'><b>|Доставка|*</b></div>
+                        <!--ET_BEGIN dispatchCountryId--><div><span class='quiet'>|Държава на изпращане|*:</span> [#dispatchCountryId#]</div><!--ET_END dispatchCountryId-->
+                        <!--ET_BEGIN destinationCountryId--><div><span class='quiet'>|Държава на получаване|*:</span> [#destinationCountryId#]</div><!--ET_END destinationCountryId-->
+                        <!--ET_BEGIN deliveryTermId--><div><span class='quiet'>|Условие на доставка|*:</span> [#deliveryTermId#] [#deliveryPlace#]</div><!--ET_END deliveryTermId-->
+                        <!--ET_BEGIN transportMode--><div><span class='quiet'>|Вид транспорт|*:</span> [#transportMode#]</div><!--ET_END transportMode-->
+                        <!--ET_BEGIN packagesCount--><div><span class='quiet'>|Колети|*:</span> [#packagesCount#]</div><!--ET_END packagesCount-->
+                        <!--ET_BEGIN totalWeight--><div><span class='quiet'>|Бруто тегло|*:</span> [#totalWeight#]</div><!--ET_END totalWeight-->
+                        <!--ET_BEGIN totalNetWeight--><div><span class='quiet'>|Нето тегло|*:</span> [#totalNetWeight#]</div><!--ET_END totalNetWeight-->
+                        <!--ET_BEGIN documents--><hr><div><span class='quiet'>|Представени документи|*:</span> [#documents#]</div><!--ET_END documents-->
+                        <!--ET_BEGIN notes--><hr>[#notes#]<!--ET_END notes-->
+                    </td>
+                    <td class="topCell vtop aright">
+                        <table class='no-border paddingCells business-doc-summary-table' style='width:100%'>
+                            <!--ET_BEGIN customsValue--><tr class='nowrap'><td class='aright'>|Митническа стойност|*:</td><td class='info-right' style='width:1%'><span class='cCode'>[#customsValueCurrencyId#]</span></td><td class='aright' style='width:1%'><b class="lighterBold">[#customsValue#]</b></td></tr><!--ET_END customsValue-->
+                            <!--ET_BEGIN statisticalValue--><tr class='nowrap'><td class='aright'>|Статистическа стойност|*:</td><td class='info-right'><span class='cCode'>[#statisticalValueCurrencyId#]</span></td><td class='aright'><b class="lighterBold">[#statisticalValue#]</b></td></tr><!--ET_END statisticalValue-->
+                            <!--ET_BEGIN dutyAmount--><tr class='nowrap'><td class='aright'>|Мито|*:</td><td class='info-right'><span class='cCode'>[#dutyAmountCurrencyId#]</span></td><td class='aright'><b class="lighterBold">[#dutyAmount#]</b></td></tr><!--ET_END dutyAmount-->
+                            <!--ET_BEGIN vatBase--><tr class='nowrap'><td class='aright'>|Данъчна основа|*:</td><td class='info-right'><span class='cCode'>[#vatBaseCurrencyId#]</span></td><td class='aright'><b class="lighterBold">[#vatBase#]</b></td></tr><!--ET_END vatBase-->
+                            <!--ET_BEGIN vatAmount--><tr class='nowrap'><td class='aright'>|ДДС|*:</td><td class='info-right'><span class='cCode'>[#vatAmountCurrencyId#]</span></td><td class='aright'><b class="lighterBold">[#vatAmount#]</b></td></tr><!--ET_END vatAmount-->
+                            <!--ET_BEGIN totalAmount--><tr><td colspan='3' style='padding:0px'><hr></td></tr>
+                            <tr class='nowrap'><td class='aright'>|Общо мито и ДДС|*:</td><td class='info-right'><span class='cCode'>[#totalAmountCurrencyId#]</span></td><td class='aright' style="font-size: 1.15em;"><b>[#totalAmount#]</b></td></tr><!--ET_END totalAmount-->
+                        </table>
+                    </td>
+                </tr>
+                <tr class='footerDocInfo'>
+                    <td colspan="2">
+                        [#/doc/tpl/Copyright.shtml#]
+                    </td>
+                </tr>
+            </tbody>
+        </table>
+    </div>
+[#/doc/tpl/DocumentsSingleLayoutFooter.shtml#]

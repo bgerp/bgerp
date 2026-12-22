@@ -1,0 +1,400 @@
+<?php
+
+
+/**
+ * Абстрактен клас за редовете (стоките) на митническите декларации
+ *
+ *
+ * @category  bgerp
+ * @package   deals
+ *
+ * @author    Ivelin Dimov <ivelin_pdimov@abv.bg>
+ * @copyright 2006 - 2026 Experta EOOD
+ * @license   GPL 3
+ *
+ * @since     v 0.1
+ */
+abstract class deals_CustomsDeclarationDetails extends doc_Detail
+{
+    /**
+     * Ключ към мастъра
+     */
+    public $masterKey = 'declarationId';
+
+
+    /**
+     * Кой може да го разглежда?
+     */
+    public $canList = 'no_one';
+
+
+    /**
+     * Полето за инструментите на реда
+     */
+    public $rowToolsField = 'RowNumb';
+
+
+    /**
+     * Поле за мярката - теглата се смятат от store_plg_TransportDataDetail
+     */
+    public $packagingFld = 'measureId';
+
+
+    /**
+     * Сумите на реда - пазят се в основна валута, а се въвеждат и показват във валутата на декларацията
+     */
+    public $amountFields = 'invoiceAmount,additions,customsValue,statisticalValue';
+
+
+    /**
+     * Сумите, на които ставката е подсказка (сума => ставка)
+     */
+    public $amountRateHints = array();
+
+
+    /**
+     * Полета, които трябва да са попълнени (може и 0) преди активиране
+     */
+    public $mandatoryOnActivation = array();
+
+
+    /**
+     * Сумите, показвани една под друга в обща колона (колона => поле => надпис)
+     */
+    public $amountColumns = array('values' => array('invoiceAmount' => 'Фактурна', 'additions' => 'Добавки', 'customsValue' => 'Митническа'));
+
+
+    /**
+     * Копие на реда със сумите във валутата на декларацията
+     *
+     * @param stdClass $rec
+     * @return stdClass
+     */
+    public function getRecInCurrency($rec)
+    {
+        $res = clone $rec;
+        $rate = deals_CustomsDeclarationMaster::getAmountRate($this->Master->fetch($rec->{$this->masterKey}));
+        foreach (arr::make($this->amountFields) as $fld) {
+            if (isset($res->{$fld})) {
+                $res->{$fld} = round($res->{$fld} / $rate, 2);
+            }
+        }
+
+        return $res;
+    }
+
+
+    /**
+     * Полетата на модела
+     *
+     * @param core_Mvc $mvc
+     */
+    protected static function setDetailFields($mvc)
+    {
+        $mvc->FLD('productId', 'key2(mvc=cat_Products,select=name,selectSourceArr=cat_Products::getProductOptions,allowEmpty,maxSuggestions=100,forceAjax)', 'class=w100,caption=Артикул,silent,removeAndRefreshForm=tariffCode|originCountryId|description|measureId');
+        $mvc->FLD('description', 'text(rows=2,viewrows=8)', 'caption=Описание,mandatory,tdClass=productCell leftCol wrap customsDescriptionCell');
+        $mvc->FLD('tariffCode', 'varchar', 'caption=Код по КН/TARIC,smartCenter');
+        $mvc->FLD('originCountryId', 'key(mvc=drdata_Countries,select=letterCode2,allowEmpty)', 'caption=Произход,smartCenter');
+        $mvc->FLD('quantity', 'double(smartRound,min=0)', 'caption=Количество->К-во');
+        $mvc->FLD('measureId', 'key(mvc=cat_UoM,select=shortName,allowEmpty)', 'caption=Количество->Мярка,smartCenter');
+        $mvc->FLD('invoiceAmount', 'double(decimals=2)', 'caption=Стойност->Фактурна');
+        $mvc->FLD('additions', 'double(decimals=2)', 'caption=Стойност->Добавки,hint=Добавяния/приспадания - транспорт|*, |застраховка и др|*.');
+        $mvc->FLD('customsValue', 'double(decimals=2,min=0)', 'caption=Стойност->Митническа,mandatory');
+        $mvc->FLD('statisticalValue', 'double(decimals=2,min=0)', 'caption=Стойност->Статистическа');
+    }
+
+
+    /**
+     * Извиква се след подготовката на формата
+     */
+    protected static function on_AfterPrepareEditForm($mvc, &$data)
+    {
+        $form = &$data->form;
+        $masterRec = $data->masterRec;
+
+        $currencyCode = !empty($masterRec->currencyId) ? $masterRec->currencyId : acc_Periods::getBaseCurrencyCode($masterRec->date);
+        foreach (arr::make($mvc->amountFields) as $fld) {
+            $form->setField($fld, "unit={$currencyCode}");
+        }
+
+        // Сумите са в основна валута, а се въвеждат във валутата (@see on_BeforeSave)
+        if (!empty($form->rec->id)) {
+            $form->rec = $mvc->getRecInCurrency($form->rec);
+        }
+
+        // Без въведена митническата стойност се смята от фактурната и добавките (@see on_AfterInputEditForm)
+        $form->setField('customsValue', array('mandatory' => null, 'placeholder' => tr('Фактурна по курса + добавки')));
+
+        // Празните код и произход се взимат от артикула при активиране
+        if (!empty($form->rec->productId)) {
+            $form->setDefault('description', cat_Products::getTitleById($form->rec->productId, false));
+            $form->setDefault('measureId', cat_Products::fetchField($form->rec->productId, 'measureId'));
+
+            $tariffCode = cat_Products::getParams($form->rec->productId, 'customsTariffNumber');
+            if (!empty($tariffCode)) {
+                $form->setField('tariffCode', array('placeholder' => $tariffCode));
+            }
+
+            $originCountryId = cat_Products::getParams($form->rec->productId, 'originCountry');
+            if (!empty($originCountryId)) {
+                $form->setField('originCountryId', array('placeholder' => drdata_Countries::getCountryName($originCountryId)));
+            }
+        }
+    }
+
+
+    /**
+     * Извиква се след въвеждането на данните от Request във формата ($form->rec)
+     */
+    protected static function on_AfterInputEditForm($mvc, &$form)
+    {
+        if (!$form->isSubmitted()) {
+
+            return;
+        }
+
+        $rec = $form->rec;
+        $rec->tariffCode = trim($rec->tariffCode ?? '');
+        if ($rec->tariffCode === '') {
+            $rec->tariffCode = null;
+            if (empty($rec->productId) || empty(cat_Products::getParams($rec->productId, 'customsTariffNumber'))) {
+                // Кодът се изисква при активиране (@see deals_CustomsDeclarationMaster::areDetailsComplete)
+                $form->setWarning('tariffCode', 'Липсва код по КН, а артикулът няма митнически код|*!');
+            }
+        }
+
+        static::setCustomsValueFromInvoice($mvc, $form);
+
+        if (isset($rec->customsValue) && !isset($rec->statisticalValue)) {
+            $rec->statisticalValue = $rec->customsValue;
+        }
+
+        $rec->_amountsInCurrency = true;
+    }
+
+
+    /**
+     * Преди запис - фактурната стойност от формата се обръща в основна валута
+     */
+    protected static function on_BeforeSave($mvc, &$id, $rec, &$fields = null, $mode = null)
+    {
+        if (!empty($rec->_amountsInCurrency)) {
+            $rate = deals_CustomsDeclarationMaster::getAmountRate($mvc->Master->fetch($rec->{$mvc->masterKey}));
+            $oldRec = !empty($rec->id) ? $mvc->fetch($rec->id) : null;
+            $oldCurrencyRec = is_object($oldRec) ? $mvc->getRecInCurrency($oldRec) : null;
+            foreach (arr::make($mvc->amountFields) as $fld) {
+                if (!isset($rec->{$fld})) {
+                    continue;
+                }
+
+                // Непроменената сума остава същата, без грешка от закръглянето във валутата
+                if (is_object($oldCurrencyRec) && isset($oldRec->{$fld}) && $rec->{$fld} == $oldCurrencyRec->{$fld}) {
+                    $rec->{$fld} = $oldRec->{$fld};
+                } else {
+                    $rec->{$fld} = $rec->{$fld} * $rate;
+                }
+            }
+        }
+        unset($rec->_amountsInCurrency);
+
+        // Когато не се въвежда, статистическата стойност е митническата
+        if (($mvc->getField('statisticalValue')->input ?? null) == 'none') {
+            $rec->statisticalValue = $rec->customsValue ?? null;
+        }
+    }
+
+
+    /**
+     * Празната митническа стойност = фактурната + добавките (във валутата от формата)
+     * Вика се и от наследниците, преди да смятат сумите от нея
+     *
+     * @param core_Mvc $mvc
+     * @param core_Form $form
+     * @return void
+     */
+    protected static function setCustomsValueFromInvoice($mvc, $form)
+    {
+        $rec = $form->rec;
+        if (isset($rec->customsValue)) {
+
+            return;
+        }
+
+        if (isset($rec->invoiceAmount)) {
+            $rec->customsValue = round($rec->invoiceAmount + ($rec->additions ?? 0), 2);
+        } else {
+            $form->setError('customsValue,invoiceAmount', 'Въведете митническата стойност или фактурната|*!');
+        }
+    }
+
+
+    /**
+     * След преобразуване на записа в четим за хора вид
+     */
+    protected static function on_AfterRecToVerbal($mvc, &$row, $rec, $fields = array())
+    {
+        // Сумите се показват във валутата, а ставките са подсказки (за Аида - бележки)
+        if (!empty($rec->{$mvc->masterKey})) {
+            $currencyRec = $mvc->getRecInCurrency($rec);
+            foreach (arr::make($mvc->amountFields) as $fld) {
+                if (!isset($rec->{$fld})) {
+                    continue;
+                }
+                $row->{$fld} = $mvc->getFieldType($fld)->toVerbal($currencyRec->{$fld});
+            }
+        }
+        foreach ($mvc->amountRateHints as $fld => $rateFld) {
+            if (isset($rec->{$fld}, $rec->{$rateFld})) {
+                $amountVerbal = $row->{$fld} ?? $mvc->getVerbal($rec, $fld);
+                $rateVerbal = strip_tags((string) $mvc->getVerbal($rec, $rateFld));
+                $aiCaption = ($rateFld == 'vatRate') ? 'VAT rate' : 'Duty rate';
+                $row->{$fld} = ht::createHint($amountVerbal, "|Ставка|*: {$rateVerbal}", 'notice', false, array('aiHint' => "{$aiCaption} {$rateVerbal}"));
+            }
+        }
+
+        if (!empty($rec->productId) && !Mode::isReadOnly()) {
+            $row->productId = cat_Products::getHyperlink($rec->productId, true);
+
+            // Описанието е с кратък линк към артикула (@see core_Master::getShortHyperlink)
+            $productUrl = cat_Products::getSingleUrlArray($rec->productId);
+            if (countR($productUrl) && isset($row->description)) {
+                $row->description = ht::createLinkRef($row->description, $productUrl);
+            }
+        }
+
+        // Докато е чернова, празните код и произход се показват от артикула
+        if (!empty($rec->productId)) {
+            $masterState = $mvc->Master->fetchField($rec->{$mvc->masterKey}, 'state');
+            if (in_array($masterState, array('draft', 'pending'))) {
+                $liveValues = array('tariffCode' => cat_Products::getParams($rec->productId, 'customsTariffNumber'), 'originCountryId' => cat_Products::getParams($rec->productId, 'originCountry'));
+                foreach ($liveValues as $fld => $liveValue) {
+                    if (empty($rec->{$fld}) && !empty($liveValue)) {
+                        $row->{$fld} = $mvc->getFieldType($fld)->toVerbal($liveValue);
+                        if (!Mode::isReadOnly()) {
+                            $row->{$fld} = ht::createHint("<span class='blueText'>{$row->{$fld}}</span>", 'Текущата стойност ще се запише към момента на активиране', 'notice', false);
+                        }
+                    }
+                }
+            }
+        }
+
+        // Празните задължителни полета се открояват
+        $mandatoryFields = array('tariffCode', 'originCountryId', 'customsValue');
+        foreach ($mandatoryFields as $fld) {
+            if (!empty($row->{$fld})) {
+                continue;
+            }
+            if (empty($rec->{$fld}) && !Mode::isReadOnly()) {
+                $row->{$fld} = "<span class='red nowrap'>N/A</span>";
+            }
+        }
+
+        // Кодът по КН и произходът са под описанието, като във фактурата за митница
+        if (isset($row->description)) {
+            $captions = array('tariffCode' => 'Код по КН/TARIC', 'originCountryId' => 'Произход');
+            foreach ($captions as $fld => $caption) {
+                if (empty($row->{$fld}) && !empty($rec->{$fld})) {
+                    $row->{$fld} = $mvc->getVerbal($rec, $fld);
+                }
+                if (empty($row->{$fld})) {
+                    continue;
+                }
+                $fieldVerbal = "<div class='nowrap'><span class='quiet small'>" . tr($caption) . "</span> {$row->{$fld}}</div>";
+                if ($row->description instanceof core_ET) {
+                    $row->description->append($fieldVerbal);
+                } else {
+                    $row->description .= $fieldVerbal;
+                }
+            }
+        }
+
+        // Сумите в общите колони - една под друга, без валутата (тя е на документа)
+        // Митническата е сборът на горните, а след нея са данъците
+        foreach ($mvc->amountColumns as $column => $captions) {
+            $values = '';
+            $afterTotal = false;
+            foreach ($captions as $fld => $caption) {
+                if (empty($row->{$fld}) && isset($rec->{$fld})) {
+                    $row->{$fld} = $mvc->getVerbal($rec, $fld);
+                }
+                if (empty($row->{$fld})) {
+                    continue;
+                }
+                $class = ($fld == 'customsValue') ? 'customsAmountsTotal' : ($afterTotal ? 'customsAmountsTax' : '');
+                $afterTotal = ($fld == 'customsValue');
+                $values .= "<tr class='{$class}'><td class='customsAmountsCaption'>" . tr($caption) . "</td><td>{$row->{$fld}}</td></tr>";
+            }
+            $row->{$column} = !empty($values) ? "<table class='customsAmounts'>{$values}</table>" : '';
+        }
+    }
+
+
+    /**
+     * Изпълнява се след подготовката на ролите, които могат да изпълняват това действие
+     */
+    public static function on_AfterGetRequiredRoles($mvc, &$requiredRoles, $action, $rec = null, $userId = null)
+    {
+        if (in_array($action, array('add', 'edit', 'delete')) && isset($rec->{$mvc->masterKey})) {
+            $state = $mvc->Master->fetchField($rec->{$mvc->masterKey}, 'state');
+            if ($state != 'draft') {
+                $requiredRoles = 'no_one';
+            }
+        }
+
+        // Импортът от фактурата е като добавяне, но само ако декларацията е създадена от фактура
+        if ($action == 'importfromsource') {
+            $requiredRoles = $mvc->getRequiredRoles('add', $rec, $userId);
+            if ($requiredRoles != 'no_one' && isset($rec->{$mvc->masterKey})) {
+                $originId = $mvc->Master->fetchField($rec->{$mvc->masterKey}, 'originId');
+                if (empty($originId)) {
+                    $requiredRoles = 'no_one';
+                }
+            }
+        }
+    }
+
+
+    /**
+     * След подготовка на лист тулбара
+     */
+    protected static function on_AfterPrepareListToolbar($mvc, &$data)
+    {
+        if ($mvc->haveRightFor('importfromsource', (object) array($mvc->masterKey => $data->masterId))) {
+            $data->toolbar->addBtn(
+                'От фактурата',
+                array($mvc, 'importfromsource', $mvc->masterKey => $data->masterId, 'ret_url' => true),
+                'id=btnImportFromSource,order=10,title=Импортиране на артикулите от фактурата',
+                array('warning' => 'Редовете на декларацията ще копират точно тези от фактурата|*!', 'ef_icon' => 'img/16/shopping.png')
+            );
+        }
+    }
+
+
+    /**
+     * Импортиране на артикулите от фактурата в декларацията
+     */
+    public function act_Importfromsource()
+    {
+        $this->requireRightFor('importfromsource');
+        expect($id = Request::get($this->masterKey, 'int'));
+        expect($masterRec = $this->Master->fetch($id));
+        $this->requireRightFor('importfromsource', (object) array($this->masterKey => $id));
+
+        $this->Master->importFromSource($masterRec);
+        $this->Master->logWrite('Импортиране на артикулите от фактурата', $id);
+
+        followRetUrl(array($this->Master, 'single', $id));
+    }
+
+
+    /**
+     * Допълва реда, налят от фактурата, преди запис
+     *
+     * @param stdClass $dRec - ред на декларацията
+     * @param stdClass $masterRec - декларацията
+     * @return void
+     */
+    public function prepareImportedRec($dRec, $masterRec)
+    {
+    }
+}

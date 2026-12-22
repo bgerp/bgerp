@@ -184,6 +184,9 @@ abstract class deals_InvoiceMaster extends core_Master
         $mvc->FLD('deliveryPlaceId', 'key2(mvc=crm_Locations,select=title,selectSource=crm_Locations::getSelectOptions,forceAjax,allowEmpty)', 'caption=Доставка->Място,class=w50,hint=Избор измежду въведените обекти на контрагента');
         $mvc->FLD('vatReason', 'varchar(255)', 'caption=Данъчни параметри->Основание,recently,Основание за размера на ДДС');
         $mvc->FLD('vatDate', 'date(format=d.m.Y)', 'caption=Данъчни параметри->Дата на ДС,hint=Дата на възникване на данъчното събитие');
+        if (!empty($mvc->customsDeclarationClass)) {
+            $mvc->FLD('customsDeclarationMrn', 'varchar(18)', 'caption=Данъчни параметри->MRN на МД,input=none');
+        }
         $mvc->FLD('vatRate', 'enum(separate=Отделен ред за ДДС, yes=Включено ДДС в цените, exempt=Освободено от ДДС, no=Без начисляване на ДДС)', 'caption=Данъчни параметри->ДДС,input=hidden');
         $mvc->FLD('additionalInfo', 'richtext(bucket=Notes, rows=6, passage)', 'caption=Допълнително->Бележки');
         $mvc->FLD('issuerId', 'user(roles=ceo|salesMaster,allowEmpty)', 'caption=Допълнително->Съставил,removeAndRefreshForm=username');
@@ -433,6 +436,12 @@ abstract class deals_InvoiceMaster extends core_Master
     
     
     /**
+     * Клас на митническите декларации, създавани от фактурата
+     */
+    public $customsDeclarationClass;
+
+
+    /**
      * След подготовка на тулбара на единичен изглед.
      */
     public static function on_AfterPrepareSingleToolbar($mvc, &$data)
@@ -442,6 +451,19 @@ abstract class deals_InvoiceMaster extends core_Master
         if (($rec->type ?? null) == 'invoice' && ($rec->state ?? null) == 'active') {
             if ($mvc->haveRightFor('add', (object) array('type' => 'dc_note','threadId' => $rec->threadId)) && $mvc->canAddToThread($rec->threadId)) {
                 $data->toolbar->addBtn('Известие||D/C note', array($mvc, 'add', 'originId' => $rec->containerId, 'type' => 'dc_note', 'ret_url' => true), 'ef_icon=img/16/layout_join_vertical.png,title=Дебитно или кредитно известие към документа,rows=2');
+            }
+
+            // Ако вече има декларация към фактурата - линк към нея, иначе бутон за създаване
+            if (!empty($mvc->customsDeclarationClass)) {
+                $Declarations = cls::get($mvc->customsDeclarationClass);
+                if ($dRec = $Declarations->fetchNotRejected('originId', $rec->containerId)) {
+                    if ($Declarations->haveRightFor('single', $dRec)) {
+                        $arrow = html_entity_decode('&#9660;', ENT_COMPAT | ENT_HTML401, 'UTF-8');
+                        $data->toolbar->addBtn("МД|* {$arrow}", array($Declarations, 'single', $dRec->id, 'ret_url' => true), "ef_icon={$Declarations->singleIcon},title=Отваряне на митническата декларация към фактурата");
+                    }
+                } elseif ($Declarations->haveRightFor('add', (object) array('originId' => $rec->containerId))) {
+                    $data->toolbar->addBtn('МД', array($Declarations, 'add', 'originId' => $rec->containerId, 'threadId' => $rec->threadId, 'ret_url' => true), "ef_icon={$Declarations->singleIcon},title=Създаване на митническа декларация към фактурата");
+                }
             }
         }
 
@@ -1278,7 +1300,7 @@ abstract class deals_InvoiceMaster extends core_Master
                     $changeAmount = $rec->changeAmount;
                     if(isset($rec->_recalcBaseCurrency)) {
                         if (!empty($rec->changeAmount)) {
-                            $changeAmount = deals_Helper::getSmartBaseCurrency($changeAmount, $rec->_oldValior, $rec->date);
+                            $changeAmount = deals_Helper::getSmartBaseCurrency($changeAmount, $rec->_oldValior ?? null, $rec->date);
                         }
                     }
 
@@ -1382,11 +1404,11 @@ abstract class deals_InvoiceMaster extends core_Master
     {
         if(isset($rec->_recalcBaseCurrency)){
             if(isset($rec->changeAmount)){
-                $rec->changeAmount = deals_Helper::getSmartBaseCurrency($rec->changeAmount, $rec->_oldValior, $rec->date);
+                $rec->changeAmount = deals_Helper::getSmartBaseCurrency($rec->changeAmount, $rec->_oldValior ?? null, $rec->date);
             }
 
             if(isset($rec->dpAmount)){
-                $rec->dpAmount = deals_Helper::getSmartBaseCurrency($rec->dpAmount, $rec->_oldValior, $rec->date);
+                $rec->dpAmount = deals_Helper::getSmartBaseCurrency($rec->dpAmount, $rec->_oldValior ?? null, $rec->date);
             }
             $rec->currencyId = acc_Periods::getBaseCurrencyCode($rec->date);
         }
@@ -1650,6 +1672,14 @@ abstract class deals_InvoiceMaster extends core_Master
             // Ако не е въведена дата на даначно събитие, приема се, че е текущата
             if (empty($rec->vatDate)) {
                 $row->vatDate = $mvc->getFieldType('vatDate')->toVerbal($rec->date);
+            }
+
+            // MRN-ът води към митническата декларация
+            if (!empty($rec->customsDeclarationMrn) && !Mode::isReadOnly()) {
+                $dRec = cls::get($mvc->customsDeclarationClass)->fetchNotRejected('originId', $rec->containerId);
+                if (is_object($dRec)) {
+                    $row->customsDeclarationMrn = ht::createLink($row->customsDeclarationMrn ?? $rec->customsDeclarationMrn, cls::get($mvc->customsDeclarationClass)->getSingleUrlArray($dRec->id));
+                }
             }
             
             foreach (array('contragentPlace', 'contragentAddress') as $cfld) {
@@ -2130,6 +2160,140 @@ abstract class deals_InvoiceMaster extends core_Master
         }
 
         return static::getOrigin($rec);
+    }
+
+
+    /**
+     * Данни за мастъра на митническа декларация - само от контирана фактура с контрагент извън ЕС
+     * @see deals_CustomsDeclarationSourceIntf
+     *
+     * @param int|stdClass $id
+     * @return array|null
+     */
+    public function getCustomsDeclarationData($id)
+    {
+        if (empty($this->customsDeclarationClass)) {
+
+            return null;
+        }
+
+        $rec = $this->fetchRec($id);
+        if ($rec->state != 'active' || ($rec->type ?? null) != 'invoice' || drdata_Countries::isEu($rec->contragentCountryId)) {
+
+            return null;
+        }
+
+        $address = trim(implode(' ', array_filter(array($rec->contragentPCode ?? '', $rec->contragentPlace ?? '', $rec->contragentAddress ?? ''))));
+
+        return array(
+            'direction' => cls::get($this->customsDeclarationClass)->direction,
+            'partnerName' => $rec->contragentName,
+            'partnerCountryId' => $rec->contragentCountryId,
+            'partnerVatNo' => !empty($rec->contragentEori) ? $rec->contragentEori : ($rec->contragentVatNo ?? null),
+            'partnerAddress' => $address,
+            'deliveryTermId' => $rec->deliveryId ?? null,
+            'currencyId' => $rec->currencyId,
+        );
+    }
+
+
+    /**
+     * Стоките за митническа декларация - складируемите артикули, сумите във валутата на фактурата
+     * @see deals_CustomsDeclarationSourceIntf
+     *
+     * @param int|stdClass $id
+     * @return array
+     */
+    public function getCustomsDeclarationGoods($id)
+    {
+        $rec = $this->fetchRec($id);
+        $rate = !empty($rec->rate) ? $rec->rate : 1;
+
+        // Услугите не са стоки в декларацията - разпределят се в добавките
+        $Detail = cls::get($this->mainDetail);
+        $dQuery = $this->getCustomsDeclarationDetailQuery($rec, 'yes');
+        $dQuery->orderBy('id', 'ASC');
+
+        // Подредбата е като във фактурата (@see cat_plg_ShowCodes)
+        $orderBy = cat_plg_ShowCodes::getDetailOrderBy($Detail, $rec);
+        $listId = ($orderBy == 'reff') ? cat_plg_ShowCodes::getReffListId($Detail, $rec->contragentClassId, $rec->contragentId, $rec->threadId) : null;
+
+        $res = array();
+        while ($dRec = $dQuery->fetch()) {
+            $amount = self::getCustomsDeclarationRowAmount($dRec);
+            $quantity = $dRec->quantity * (!empty($dRec->quantityInPack) ? $dRec->quantityInPack : 1);
+            $gRec = (object) array('productId' => $dRec->productId, 'quantity' => $quantity, 'invoiceAmount' => round($amount / $rate, 2), 'baseAmount' => round($amount, 2));
+            if ($orderBy == 'code') {
+                $gRec->_sort = (string) cat_Products::getVerbal($dRec->productId, 'code');
+            } elseif (isset($listId)) {
+                $gRec->_sort = (string) cat_Listings::getReffByProductId($listId, $dRec->productId, $dRec->packagingId);
+            }
+            $res[] = $gRec;
+        }
+
+        if ($orderBy == 'code' || isset($listId)) {
+            arr::sortObjects($res, '_sort', 'ASC', 'natural');
+            array_walk($res, function ($gRec) {
+                unset($gRec->_sort);
+            });
+        }
+
+        return array_values($res);
+    }
+
+
+    /**
+     * Стойността на услугите в основна валута
+     * @see deals_CustomsDeclarationSourceIntf
+     *
+     * @param int|stdClass $id
+     * @return float
+     */
+    public function getCustomsDeclarationServicesAmount($id)
+    {
+        $rec = $this->fetchRec($id);
+        $dQuery = $this->getCustomsDeclarationDetailQuery($rec, 'no');
+
+        $amount = 0;
+        while ($dRec = $dQuery->fetch()) {
+            $amount += self::getCustomsDeclarationRowAmount($dRec);
+        }
+
+        return round($amount, 2);
+    }
+
+
+    /**
+     * Заявка към редовете на фактурата със складируеми или нескладируеми артикули
+     *
+     * @param stdClass $rec
+     * @param string $canStore - yes/no
+     * @return core_Query
+     */
+    protected function getCustomsDeclarationDetailQuery($rec, $canStore)
+    {
+        $Detail = cls::get($this->mainDetail);
+        $dQuery = $Detail->getQuery();
+        $dQuery->where(array("#{$Detail->masterKey} = [#1#]", $rec->id));
+        $dQuery->EXT('canStore', 'cat_Products', 'externalName=canStore,externalKey=productId');
+        $dQuery->where(array("#canStore = '[#1#]'", $canStore));
+
+        return $dQuery;
+    }
+
+
+    /**
+     * Стойността на ред от фактурата в основна валута, без ДДС
+     *
+     * @param stdClass $dRec
+     * @return float
+     */
+    protected static function getCustomsDeclarationRowAmount($dRec)
+    {
+        // Количеството е в опаковки, а цената - за основната мярка (@see deals_InvoiceDetail::on_CalcAmount)
+        $quantityInPack = !empty($dRec->quantityInPack) ? $dRec->quantityInPack : 1;
+
+        return $dRec->price * $quantityInPack * $dRec->quantity * (1 - ($dRec->discount ?? 0));
     }
 
 

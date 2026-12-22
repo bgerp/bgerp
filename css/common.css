@@ -3954,3 +3954,25 @@ td.leftColImportant {
   .cash-in-day .cash-day-title + table {
     margin-top: 6px; }
 
+.customsDescriptionCell {
+  min-width: 200px; }
+  .customsDescriptionCell .clamp-body {
+    padding-bottom: 2px; }
+
+.customsAmounts {
+  border-collapse: collapse;
+  margin-left: auto; }
+  .customsAmounts td {
+    padding: 1px 0 1px 8px !important;
+    border: none !important;
+    white-space: nowrap;
+    text-align: right; }
+  .customsAmounts .customsAmountsCaption {
+    color: #888888;
+    font-size: 0.85em; }
+  .customsAmounts .customsAmountsTotal td {
+    border-top: 1px solid #cccccc !important;
+    font-weight: bold; }
+  .customsAmounts .customsAmountsTax td {
+    padding-top: 4px !important; }
+
