@@ -318,27 +318,22 @@ test('Различно съдържание под едно име се запа
     assert.match(second.status.textContent, /full/);
 });
 
-test('Споделената галерия изисква потвърждение преди заявка, отказът не променя текста', async () => {
-    for (const answer of [false, true]) {
-        const {context, paste, options, field, uploads} = editor('пази');
-        const image = options['[data-paste-image]'].dataset;
-        image.pasteImage = JSON.stringify({...JSON.parse(image.pasteImage), sharedGroup:12});
-        let prompts = 0, group;
-        context.efConfirm = async () => {
-            assert.equal(uploads.length, 0);
-            ++prompts;
-            return answer;
-        };
-        const client = context.filemanUploadClient;
-        context.filemanUploadClient = (...args) => { group = args[3].sharedGroup; return client(...args); };
-        paste('', [{name:'a.png',size:1},{name:'b.jpg',size:2}]);
-        await settle();
-        assert.equal(prompts, 1);
-        assert.equal(uploads.length, answer ? 2 : 0);
-        if (answer) assert.equal(group, 12);
-        else assert.equal(field.value, 'пази');
-        assert.equal(field.form.deferRichtextRefresh, undefined);
-    }
+test('Картинките се поставят без диалог и всяко качване посочва споделената група', async () => {
+    const {context, paste, options, field, uploads} = editor('текст');
+    const image = options['[data-paste-image]'].dataset;
+    image.pasteImage = JSON.stringify({...JSON.parse(image.pasteImage), sharedGroup:12});
+    let prompts = 0;
+    context.efConfirm = context.confirm = () => { ++prompts; return false; };
+    const client = context.filemanUploadClient;
+    const groups = [];
+    context.filemanUploadClient = (...args) => { groups.push(args[3].sharedGroup); return client(...args); };
+    paste('', [{name:'a.png',size:1},{name:'b.jpg',size:2}]);
+    await settle();
+    assert.equal(prompts, 0);
+    assert.deepEqual(groups, [12, 12]);
+    assert.deepEqual(uploads, [['gallery','a.png'], ['gallery','b.jpg']]);
+    assert.equal(field.value, 'текст\n\n[img=#photo]\n\n[img=#photo]\n\n');
+    assert.equal(field.form.deferRichtextRefresh, undefined);
 });
 
 test('При обновяване на форма се изчаква последната част и се запазват готовите маркери', async () => {

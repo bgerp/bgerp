@@ -97,7 +97,6 @@ class fileman_RichTextPlg extends core_Plugin
         $messages = json_encode(array(
             'maxFiles' => fileman_Upload::PASTE_MAX_FILES,
             'maxBytes' => fileman_Upload::PASTE_MAX_BYTES,
-            'shared' => tr('Снимките ще се запишат в споделената галерия. Други потребители могат да ги видят дори ако не запишете документа. Да ги кача ли?||The images will be saved to the shared gallery. Other users may see them even if you discard the document. Upload them?'),
             'prepare' => tr('Подготовка на файл||Preparing file'),
             'uploading' => tr('Качване'),
             'processing' => tr('Обработка на сървъра||Processing on the server'),

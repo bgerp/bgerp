@@ -256,11 +256,10 @@ function bindRichtextPaste(messages) {
             if (client) client.cancel();
         });
         const retry = button(messages.retry, () => {
-            const batch = {};
             for (const [key, failed] of errors) {
                 if (!failed.file) continue;
                 errors.delete(key);
-                queue.push({...failed, batch});
+                queue.push(failed);
             }
             if (queue.length) run();
         });
@@ -324,7 +323,6 @@ function bindRichtextPaste(messages) {
         function add(files, fileOptions, imageOptions) {
             const start = field.selectionStart, end = field.selectionEnd;
             const pos = [...positions].find(p => p.start === start && p.end === end) || {start, end, hashes: new Set()};
-            const batch = {};
             for (const file of files) {
                 let name = file.name || 'clipboard';
                 if (!name.includes('.') && /^image\/[a-z0-9]+$/i.test(file.type)) name += '.' + file.type.slice(6);
@@ -350,7 +348,7 @@ function bindRichtextPaste(messages) {
                 } else {
                     positions.add(pos);
                     bytes += size;
-                    queue.push({file, name, image, options, pos, batch});
+                    queue.push({file, name, image, options, pos});
                 }
             }
             if (job.busy) show();
@@ -364,7 +362,7 @@ function bindRichtextPaste(messages) {
             try {
                 for (const [index, item] of queue.entries()) {
                     if (cancelled()) break;
-                    const {file, name, image, options, pos, batch} = item;
+                    const {file, name, image, options, pos} = item;
                     const label = () => (index + 1) + '/' + queue.length + ' ' + name;
                     let reason = messages.error;
                     let key = name + '|' + (file.size || 0);
@@ -379,12 +377,6 @@ function bindRichtextPaste(messages) {
                             continue;
                         }
                         pos.hashes.add(key);
-                        if (image && options.sharedGroup) {
-                            if (batch.confirmed === undefined) {
-                                batch.confirmed = await efConfirm(messages.shared, {severity: 'warning'});
-                            }
-                            if (!batch.confirmed || cancelled()) continue;
-                        }
                         client = filemanUploadClient(options.url, messages.error, options.token, {
                             sharedGroup: image && options.sharedGroup,
                             timeoutText: messages.timeout,

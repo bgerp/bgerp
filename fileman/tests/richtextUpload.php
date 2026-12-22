@@ -170,9 +170,9 @@ try {
     Fixture::$sharedTo = '';
     Fixture::$roles = '|3|';
     checkPaste(cms_GalleryImages::getPasteOptions()['sharedGroup'] === 12, 'shared roles');
-    checkPaste(!uploadResult($gallery, $image['token'])['ok'], 'shared group needs confirmation');
+    checkPaste(!uploadResult($gallery, $image['token'])['ok'], 'missing shared group id');
     $_SERVER['HTTP_X_RICHTEXT_SHARED'] = '13';
-    checkPaste(!uploadResult($gallery, $image['token'])['ok'], 'different group confirmed');
+    checkPaste(!uploadResult($gallery, $image['token'])['ok'], 'shared group id mismatch');
     $_SERVER['HTTP_X_RICHTEXT_SHARED'] = '12';
     Fixture::$canUpload = false;
     checkPaste(!fileman_Upload::getPasteOptions(9) && empty(cms_GalleryImages::getPasteOptions()['token']), 'upload tab denied');
