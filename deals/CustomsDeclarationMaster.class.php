@@ -143,7 +143,8 @@ abstract class deals_CustomsDeclarationMaster extends core_Master
         $mvc->FLD('netWeight', 'cat_type_Weight', 'caption=Доставка->Нето тегло,input=none');
 
         $mvc->FLD('currencyId', 'customKey(mvc=currency_Currencies,key=code,select=code,allowEmpty,maxRadio=0)', 'caption=Фактура->Валута');
-        $mvc->FLD('invoiceAmount', 'double(decimals=2)', 'caption=Фактура->Обща стойност');
+        $mvc->FLD('invoiceAmount', 'double(decimals=2)', 'caption=Фактура->Обща стойност,input=none');
+        $mvc->FNC('invoiceAmountInCurrency', 'double(decimals=2)', 'caption=Фактура->Обща стойност,input');
         $mvc->FLD('rate', 'double(decimals=6)', 'caption=Фактура->Курс на митницата');
         $mvc->FLD('transactionNature', 'varchar(2)', 'caption=Фактура->Вид сделка,hint=Код от кл. 24 - 2 цифри без интервал (напр. 11)');
 
@@ -364,9 +365,9 @@ abstract class deals_CustomsDeclarationMaster extends core_Master
             }
         }
 
-        // Фактурната стойност е в основна валута, а се въвежда във валутата
+        // Фактурната стойност е в основна валута, а се въвежда във валутата (@see on_AfterInputEditForm)
         if (!empty($rec->id) && isset($rec->invoiceAmount)) {
-            $rec->invoiceAmount = round($rec->invoiceAmount / self::getAmountRate($rec), 2);
+            $rec->invoiceAmountInCurrency = round($rec->invoiceAmount / self::getAmountRate($rec), 2);
         }
 
         if (!empty($rec->id) || empty($rec->originId)) {
@@ -398,7 +399,7 @@ abstract class deals_CustomsDeclarationMaster extends core_Master
         // Фактурната стойност е само на стоките
         $Source = doc_Containers::getDocument($originId);
         $goods = $Source->getCustomsDeclarationGoods($Source->that);
-        $res['invoiceAmount'] = countR($goods) ? round(array_sum(array_column($goods, 'invoiceAmount')), 2) : null;
+        $res['invoiceAmountInCurrency'] = countR($goods) ? round(array_sum(array_column($goods, 'invoiceAmount')), 2) : null;
 
         $ownCountryId = crm_Companies::fetchOwnCompany()->countryId ?? null;
         if ($this->direction == 'import') {
@@ -450,8 +451,8 @@ abstract class deals_CustomsDeclarationMaster extends core_Master
             $rec->rate = self::getCustomsRate($rec->date ?? null, $rec->currencyId);
         }
 
-        // Сумите от формата са във валутата - обръщат се при запис (@see on_BeforeSave)
-        $rec->_amountsInCurrency = true;
+        // Фактурната стойност се въвежда във валутата, а се пази в основна
+        $rec->invoiceAmount = isset($rec->invoiceAmountInCurrency) ? $rec->invoiceAmountInCurrency * self::getAmountRate($rec) : null;
         if (!empty($rec->id)) {
             $rec->_oldRate = self::getAmountRate($mvc->fetch($rec->id));
         }
@@ -497,18 +498,6 @@ abstract class deals_CustomsDeclarationMaster extends core_Master
 
             return false;
         }
-    }
-
-
-    /**
-     * Преди запис - фактурната стойност от формата се обръща в основна валута
-     */
-    protected static function on_BeforeSave($mvc, &$id, $rec, &$fields = null, $mode = null)
-    {
-        if (!empty($rec->_amountsInCurrency) && isset($rec->invoiceAmount)) {
-            $rec->invoiceAmount = $rec->invoiceAmount * self::getAmountRate($rec);
-        }
-        unset($rec->_amountsInCurrency);
     }
 
 
