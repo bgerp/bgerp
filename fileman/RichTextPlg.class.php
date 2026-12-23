@@ -69,7 +69,8 @@ class fileman_RichTextPlg extends core_Plugin
                 $btnTitle = 'Прикачи';
             }
             
-            $fileUpload = new ET("<a class=rtbutton title='" . tr('Прикачване на файл') . "' onclick=\"{$js}\">" . tr($btnTitle) . '</a>');
+            $paste = ht::escapeAttr(json_encode(fileman_Upload::getPasteOptions($bucketId)));
+            $fileUpload = new ET("<a class=rtbutton data-paste-file='{$paste}' title='" . tr('Прикачване на файл') . "' onclick=\"{$js}\">" . tr($btnTitle) . '</a>');
             
             $fileUpload->appendOnce($callback, 'SCRIPTS');
 
@@ -78,6 +79,43 @@ class fileman_RichTextPlg extends core_Plugin
             // Добавяне в групата за добавяне на файлове
             $toolbarArr->add($fileUpload, $placeHolder, 1000.345);
         }
+    }
+
+
+    /**
+     * Поставянето на текст и таблици работи и при полета без кофа за файлове.
+     */
+    public function on_AfterRenderInput($mvc, &$tpl)
+    {
+        if (core_Users::getCurrent() <= 0 || !haveRole('user')) {
+            return;
+        }
+
+        $tpl->push('fileman/js/sha256.js', 'JS', true);
+        $tpl->push('fileman/js/chunkedUpload.js', 'JS', true);
+        $tpl->push('fileman/js/richtextPaste.js', 'JS', true);
+        $messages = json_encode(array(
+            'maxFiles' => fileman_Upload::PASTE_MAX_FILES,
+            'maxBytes' => fileman_Upload::PASTE_MAX_BYTES,
+            'prepare' => tr('Подготовка на файл||Preparing file'),
+            'uploading' => tr('Качване'),
+            'processing' => tr('Обработка на сървъра||Processing on the server'),
+            'retrying' => tr('Повторен опит||Retrying'),
+            'cancel' => tr('Откажи качването||Cancel upload'),
+            'retry' => tr('Опитай отново||Retry'),
+            'skip' => tr('Продължи без липсващите файлове||Continue without missing files'),
+            'incomplete' => tr('Има некачени файлове. Да продължа ли без тях?||Some files were not uploaded. Continue without them?'),
+            'duplicate' => tr('Файлът вече е добавен за качване||File already queued for upload'),
+            'queueFull' => tr('Достигнат е лимитът за брой или общ размер на файловете||File count or total size limit reached'),
+            'uploaded' => tr('Качени файлове||Uploaded files'),
+            'timeout' => tr('Времето за качване изтече. Проверете връзката.||Upload timed out. Check your connection.'),
+            'error' => tr('Грешка при качване на файл'),
+            'tooLarge' => tr('Файлът е над допустимия размер'),
+            'limit' => tr('Допустим размер||Maximum size'),
+            'notAllowed' => tr('Нямате право за качване тук'),
+            'wait' => tr('Изчакайте да приключи качването||Wait for the upload to finish'),
+        ));
+        jquery_Jquery::run($tpl, "bindRichtextPaste({$messages});");
     }
     
     

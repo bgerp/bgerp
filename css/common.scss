@@ -4394,3 +4394,67 @@ $noticeColor: #1976D2;
 	line-height: 1.4;
 	text-align: left;
 }
+
+// Наличността и движението за деня в касата - таблиците с еднаква ширина
+.cash-in-day {
+    display: inline-block;
+    table {
+        width: 100%;
+        margin-top: 20px;
+    }
+    .cash-day-title {
+        margin-top: 25px;
+        font-weight: bold;
+    }
+    .cash-day-title + table {
+        margin-top: 6px;
+    }
+}
+
+// Описанието в митническата декларация - таблицата има много колони и иначе се свива
+.customsDescriptionCell {
+    min-width: 200px;
+
+    // Иконката на подсказката стърчи 1-2px и свиването на клетката я брои за скрит текст
+    .clamp-body {
+        padding-bottom: 2px;
+    }
+}
+
+// Сумите на реда в митническата декларация - надпис и сума, митническата е сбор на горните
+.customsAmounts {
+    border-collapse: collapse;
+    margin-left: auto;
+
+    td {
+        padding: 1px 0 1px 8px !important;
+        border: none !important;
+        white-space: nowrap;
+        text-align: right;
+    }
+    .customsAmountsCaption {
+        color: #888;
+        font-size: 0.85em;
+    }
+    .customsAmountsTotal td {
+        border-top: 1px solid #ccc !important;
+        font-weight: bold;
+    }
+    .customsAmountsTax td {
+        padding-top: 4px !important;
+    }
+}
+
+.customsInfo {
+    border-collapse: collapse;
+
+    td {
+        padding: 1px 0;
+        vertical-align: top;
+    }
+
+    td.quiet {
+        padding-right: 10px;
+        white-space: nowrap;
+    }
+}

@@ -1680,9 +1680,10 @@ class rack_Zones extends core_Master
             // 3.2) Ако сумата по палетите не стига – добавяме наличното на „Под“
             $quantityOnPallets = arr::sumValuesArray($pallets, 'quantity');
             if ($quantityOnPallets < $requiredQuantityOnZones) {
-                $floorQuantity        = rack_Products::getFloorQuantity($pRec->productId, $batch, $storeId);
-                $floorWaitingQuantity = rack_Pallets::getSumInZoneMovements($pRec->productId, $batch, null, 'waiting');
-                $floorPendingQuantity = rack_Pallets::getSumInZoneMovements($pRec->productId, $batch, null, 'pending');
+                $productId            = $pRec->productId ?? null;
+                $floorQuantity        = rack_Products::getFloorQuantity($productId, $batch, $storeId);
+                $floorWaitingQuantity = rack_Pallets::getSumInZoneMovements($productId, $batch, null, 'waiting', $storeId);
+                $floorPendingQuantity = rack_Pallets::getSumInZoneMovements($productId, $batch, null, 'pending', $storeId);
                 $floorQuantity       -= $floorWaitingQuantity;
                 $floorQuantity       -= $floorPendingQuantity;
                 if ($floorQuantity > 0) {

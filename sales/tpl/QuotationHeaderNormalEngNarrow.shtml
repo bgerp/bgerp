@@ -19,6 +19,10 @@
                         <div class='quiet-small'>Your ref</div>
                         <div><b>[#reff#]</b></div>
                         <!--ET_END reff-->
+                        <!--ET_BEGIN requestedBy-->
+                        <div class='quiet-small'>Requested by</div>
+                        <div><b>[#requestedBy#]</b></div>
+                        <!--ET_END requestedBy-->
                     </td>
 
                 </tr>

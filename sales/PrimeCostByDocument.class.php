@@ -267,7 +267,8 @@ class sales_PrimeCostByDocument extends core_Manager
                 $dealerId = $firstDocRec->dealerId;
             }
             
-            if (isset($firstDocRec->initiatorId)) {
+            // Партньорът като инициатор не получава делта
+            if (isset($firstDocRec->initiatorId) && !core_Users::haveRole('partner', $firstDocRec->initiatorId)) {
                 $initiatorId = $firstDocRec->initiatorId;
             }
             

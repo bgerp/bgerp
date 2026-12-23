@@ -15,7 +15,7 @@
  * @package   doc
  *
  * @author    Ivelin Dimov <ivelin_pdimov@abv.com>
- * @copyright 2006 - 2015 Experta OOD
+ * @copyright 2006 - 2026 Experta EOOD
  * @license   GPL 3
  *
  * @since     v 0.1
@@ -100,9 +100,9 @@ class doc_plg_HidePrices extends core_Plugin
                 }
             }
         } elseif(is_null($rec)){
-            if($mvc instanceof sales_Sales || $mvc instanceof store_ShipmentOrders || $mvc instanceof sales_Proformas || $mvc instanceof sales_Invoices || $mvc instanceof sales_Services){
+            if($mvc instanceof sales_Sales || $mvc instanceof store_ShipmentOrders || $mvc instanceof sales_Proformas || $mvc instanceof sales_Invoices || $mvc instanceof sales_Services || $mvc instanceof sales_CustomsDeclarations){
                 if(haveRole('ceo,seePrice')) return true;
-            } elseif($mvc instanceof purchase_Purchases || $mvc instanceof purchase_Invoices || $mvc instanceof store_Receipts || $mvc instanceof purchase_Services){
+            } elseif($mvc instanceof purchase_Purchases || $mvc instanceof purchase_Invoices || $mvc instanceof store_Receipts || $mvc instanceof purchase_Services || $mvc instanceof purchase_CustomsDeclarations){
                 if(haveRole('ceo,seePricePurchase')) return true;
             }
         }

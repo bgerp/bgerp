@@ -149,16 +149,17 @@ class rack_Pallets extends core_Manager
 
 
     /**
-     * Връща к-то от палета в движения оставящи по зони
+     * Връща количеството за зони от конкретен палет или от „Под“ в посочения склад
      *
      * @param int $productId
      * @param mixed $batch
      * @param int|null $id
      * @param string $state
+     * @param int|null $storeId - при вземане от „Под“ по подразбиране се използва текущият склад
      *
      * @return double $sum
      */
-    public static function getSumInZoneMovements($productId, $batch, $id, $state)
+    public static function getSumInZoneMovements($productId, $batch, $id, $state, $storeId = null)
     {
         $sum = 0;
         $mQuery = rack_Movements::getQuery();
@@ -167,7 +168,9 @@ class rack_Pallets extends core_Manager
         if(isset($id)){
             $mQuery->where("#palletId = {$id}");
         } else {
+            $storeId = (int) ($storeId ?? store_Stores::getCurrent());
             $floorPosition = rack_PositionType::FLOOR;
+            $mQuery->where("#storeId = {$storeId}");
             $mQuery->where("#productId = {$productId} AND #palletId IS NULL AND #position = '{$floorPosition}'");
             if(!is_null($batch)){
                 $mQuery->where(array("#batch = '[#1#]'", $batch));

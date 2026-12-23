@@ -452,6 +452,33 @@ class sales_Sales extends deals_DealMaster
     
     
     /**
+     * Позволява за инициатор да се избира и партньор, на когото е споделена папката
+     */
+    private function addPartnersToInitiator($form)
+    {
+        if (!core_Packs::isInstalled('colab') || !$form->getField('initiatorId', false)) return;
+
+        $rec = $form->rec;
+        $partnerIds = colab_FolderToPartners::getContractorsInFolder($rec->folderId);
+
+        // Записаният партньор остава за избор и когато вече няма достъп до папката
+        if (!empty($rec->initiatorId) && core_Users::haveRole('partner', $rec->initiatorId)) {
+            $partnerIds[$rec->initiatorId] = $rec->initiatorId;
+        }
+
+        if (countR($partnerIds)) {
+
+            // Типът е общ за всички форми в хита, а партньорите са само за тази папка
+            $type = clone $form->getFieldType('initiatorId');
+            $type->options = array();
+            $type->handler = null;
+            $type->userOtherGroup = array('partners' => (object) array('title' => 'Партньори', 'userIds' => $partnerIds));
+            $form->fields['initiatorId']->type = $type;
+        }
+    }
+
+
+    /**
      * Преди показване на форма за добавяне/промяна.
      *
      * @param sales_Sales $mvc
@@ -522,6 +549,7 @@ class sales_Sales extends deals_DealMaster
         
         $form->setDefault('contragentClassId', doc_Folders::fetchCoverClassId($rec->folderId));
         $form->setDefault('contragentId', doc_Folders::fetchCoverId($rec->folderId));
+        $mvc->addPartnersToInitiator($form);
         
         $hideRate = core_Packs::getConfigValue('sales', 'SALES_USE_RATE_IN_CONTRACTS');
         if ($hideRate == 'yes' && !haveRole('partner')) {

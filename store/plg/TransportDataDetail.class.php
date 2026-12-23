@@ -88,6 +88,7 @@ class store_plg_TransportDataDetail extends core_Plugin
      */
     public static function on_AfterRecToVerbal($mvc, &$row, $rec, $fields = array())
     {
+        if (empty($rec->{$mvc->productFld})) return;
         $canStore = cat_Products::fetchField($rec->{$mvc->productFld}, 'canStore');
         if($canStore != 'yes') return;
 
@@ -160,6 +161,7 @@ class store_plg_TransportDataDetail extends core_Plugin
         // За всеки запис
         $units = array();
         while ($rec = $query->fetch()) {
+            if (empty($rec->{$mvc->productFld})) continue;
             $canStore = cat_Products::fetchField($rec->{$mvc->productFld}, 'canStore');
             if($canStore != 'yes') continue;
             $storableCount++;
