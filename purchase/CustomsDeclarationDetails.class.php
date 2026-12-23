@@ -115,23 +115,25 @@ class purchase_CustomsDeclarationDetails extends deals_CustomsDeclarationDetails
         // Празната ставка е "без ДДС", затова се предлага само на нов ред или при смяна на артикула
         $form->setField('vatRate', array('placeholder' => tr('Без ДДС')));
         if (empty($form->rec->id) || ($form->cmd ?? null) == 'refresh') {
-            $form->setDefault('vatRate', self::getDefaultVatRate($form->rec->productId ?? null, $data->masterRec->date));
+            $form->setDefault('vatRate', self::getDefaultVatRate($form->rec->productId ?? null, $data->masterRec));
         }
     }
 
 
     /**
-     * ДДС ставката по подразбиране - на артикула, а без артикул - на периода
+     * ДДС ставката по подразбиране - на артикула (с ДДС изключението на сделката), а без артикул - на периода
      *
      * @param int|null $productId
-     * @param string|null $date
+     * @param stdClass $masterRec - декларацията
      * @return float|null
      */
-    protected static function getDefaultVatRate($productId, $date)
+    protected static function getDefaultVatRate($productId, $masterRec)
     {
+        $date = $masterRec->date ?? null;
         if (!empty($productId)) {
+            $vatExceptionId = !empty($masterRec->threadId) ? cond_VatExceptions::getFromThreadId($masterRec->threadId) : null;
 
-            return cat_Products::getVat($productId, $date);
+            return cat_Products::getVat($productId, $date, $vatExceptionId);
         }
 
         return acc_Periods::fetchByDate($date)->vatRate ?? null;
@@ -157,7 +159,7 @@ class purchase_CustomsDeclarationDetails extends deals_CustomsDeclarationDetails
      */
     public function prepareImportedRec($dRec, $masterRec)
     {
-        $dRec->vatRate = self::getDefaultVatRate($dRec->productId ?? null, $masterRec->date ?? null);
+        $dRec->vatRate = self::getDefaultVatRate($dRec->productId ?? null, $masterRec);
         foreach (array('dutyAmount', 'vatBase', 'vatAmount') as $fld) {
             $dRec->{$fld} = self::calcAmount($dRec, $fld);
         }
