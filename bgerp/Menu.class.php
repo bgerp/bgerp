@@ -112,7 +112,7 @@ class bgerp_Menu extends core_Manager
 
         // Ако няма нито един запис в Менюто, но имаме права за администратор,
         // и текущия контролер не е core_*, редирекваме към core_Packs
-        if (!countR($menuObj) && (strpos(Request::get('Ctr'), 'core_') === false)) {
+        if (!countR($menuObj) && (strpos(Request::get('Ctr') ?? '', 'core_') === false)) {
             redirect(array('core_Packs'));
         }
         
