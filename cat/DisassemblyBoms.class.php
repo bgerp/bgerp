@@ -610,7 +610,12 @@ class cat_DisassemblyBoms extends core_Master
 
         $rec->allProductsAreInTheSameUomId = cat_Products::areProductsInTheSameUom($productIds) ? 'yes' : 'no';
 
-        return $this->save_($rec, 'lastUpdatedDetailOn,lastUpdatedDetailBy,allProductsAreInTheSameUomId,modifiedOn,modifiedBy,searchKeywords');
+        $id = $this->save_($rec, 'lastUpdatedDetailOn,lastUpdatedDetailBy,allProductsAreInTheSameUomId,modifiedOn,modifiedBy');
+
+        // Ключовите думи не са в заредения запис - генерират се наново, заедно с контейнера
+        plg_Search::forceUpdateKeywords($this, $rec, true);
+
+        return $id;
     }
 
 

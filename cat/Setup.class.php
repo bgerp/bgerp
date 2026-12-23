@@ -254,6 +254,7 @@ class cat_Setup extends core_ProtoSetup
         'migrate::deleteProductUsedMeasures2643',
         'migrate::fillBaseMeasureUsages2643',
         'migrate::fillEmptyExpand36Field2646',
+        'migrate::repairBomSearchKeywords2652',
     );
     
     
@@ -667,5 +668,19 @@ class cat_Setup extends core_ProtoSetup
         cls::get('cat_products_ParamIndex')->setupMvc();
         cls::get('cat_products_ParamIndexState')->setupMvc();
         cat_products_ParamIndexState::markMissing();
+    }
+
+
+    /**
+     * Регенериране на ключовите думи на рецептите, изтрити при обновяване на мастъра
+     */
+    public function repairBomSearchKeywords2652()
+    {
+        $secs = 120;
+        foreach (array('cat_Boms', 'cat_DisassemblyBoms') as $clsName) {
+            core_Permanent::remove($clsName . '|repairSearchKeywords');
+            core_CallOnTime::setCall('plg_Search', 'repairSearchKeywords', $clsName, dt::addSecs($secs));
+            $secs += 60;
+        }
     }
 }

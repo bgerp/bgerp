@@ -535,7 +535,12 @@ class cat_Boms extends core_Master
         $rec->lastUpdatedDetailOn = dt::now();
         $rec->lastUpdatedDetailBy = core_Users::getCurrent();
 
-        return $this->save_($rec, 'lastUpdatedDetailOn,lastUpdatedDetailBy,modifiedOn,modifiedBy,searchKeywords');
+        $id = $this->save_($rec, 'lastUpdatedDetailOn,lastUpdatedDetailBy,modifiedOn,modifiedBy');
+
+        // Ключовите думи не са в заредения запис - генерират се наново, заедно с контейнера
+        plg_Search::forceUpdateKeywords($this, $rec, true);
+
+        return $id;
     }
     
     
