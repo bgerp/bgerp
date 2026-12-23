@@ -41,15 +41,16 @@ abstract class deals_CustomsDeclarationDetails extends doc_Detail
 
 
     /**
-     * Сумите на реда - пазят се в основна валута, а се въвеждат и показват във валутата на декларацията
+     * Сумите на реда - пазят се в основна валута
      */
     public $amountFields = 'invoiceAmount,additions,customsValue,statisticalValue';
 
 
     /**
-     * Въвежданите суми - във формата са FNC полета "{поле}InCurrency" (@see setAmountsFromInput)
+     * Сумите във валутата на декларацията - във формата са FNC полета "{поле}InCurrency" (@see setAmountsFromInput)
+     * Останалите са в основна валута, както са в митническата декларация
      */
-    public $inputAmountFields = 'invoiceAmount,additions,customsValue,statisticalValue';
+    public $currencyAmountFields = 'invoiceAmount';
 
 
     /**
@@ -71,7 +72,7 @@ abstract class deals_CustomsDeclarationDetails extends doc_Detail
 
 
     /**
-     * Копие на реда със сумите във валутата на декларацията
+     * Копие на реда със сумите във валутата на декларацията (@see $currencyAmountFields)
      *
      * @param stdClass $rec
      * @return stdClass
@@ -80,7 +81,7 @@ abstract class deals_CustomsDeclarationDetails extends doc_Detail
     {
         $res = clone $rec;
         $rate = deals_CustomsDeclarationMaster::getAmountRate($this->Master->fetch($rec->{$this->masterKey}));
-        foreach (arr::make($this->amountFields) as $fld) {
+        foreach (arr::make($this->currencyAmountFields) as $fld) {
             if (isset($res->{$fld})) {
                 $res->{$fld} = round($res->{$fld} / $rate, 2);
             }
@@ -104,15 +105,12 @@ abstract class deals_CustomsDeclarationDetails extends doc_Detail
         $mvc->FLD('quantity', 'double(smartRound,min=0)', 'caption=Количество->К-во');
         $mvc->FLD('measureId', 'key(mvc=cat_UoM,select=shortName,allowEmpty)', 'caption=Количество->Мярка,smartCenter');
         $mvc->FLD('invoiceAmount', 'double(decimals=2)', 'caption=Стойност->Фактурна,input=none');
-        $mvc->FLD('additions', 'double(decimals=2)', 'caption=Стойност->Добавки,input=none');
-        $mvc->FLD('customsValue', 'double(decimals=2,min=0)', 'caption=Стойност->Митническа,input=none');
-        $mvc->FLD('statisticalValue', 'double(decimals=2,min=0)', 'caption=Стойност->Статистическа,input=none');
+        $mvc->FLD('additions', 'double(decimals=2)', 'caption=Стойност->Добавки,hint=Добавяния/приспадания - транспорт|*, |застраховка и др|*.');
+        $mvc->FLD('customsValue', 'double(decimals=2,min=0)', 'caption=Стойност->Митническа');
+        $mvc->FLD('statisticalValue', 'double(decimals=2,min=0)', 'caption=Стойност->Статистическа');
 
-        // Сумите се пазят в основна валута, а във формата са във валутата на декларацията
-        $mvc->FNC('invoiceAmountInCurrency', 'double(decimals=2)', 'caption=Стойност->Фактурна,input');
-        $mvc->FNC('additionsInCurrency', 'double(decimals=2)', 'caption=Стойност->Добавки,input,hint=Добавяния/приспадания - транспорт|*, |застраховка и др|*.');
-        $mvc->FNC('customsValueInCurrency', 'double(decimals=2,min=0)', 'caption=Стойност->Митническа,input');
-        $mvc->FNC('statisticalValueInCurrency', 'double(decimals=2,min=0)', 'caption=Стойност->Статистическа,input');
+        // Фактурната стойност се пази в основна валута, а във формата е във валутата на декларацията
+        $mvc->FNC('invoiceAmountInCurrency', 'double(decimals=2)', 'caption=Стойност->Фактурна,input,before=additions');
     }
 
 
@@ -124,9 +122,15 @@ abstract class deals_CustomsDeclarationDetails extends doc_Detail
         $form = &$data->form;
         $masterRec = $data->masterRec;
 
-        $currencyCode = !empty($masterRec->currencyId) ? $masterRec->currencyId : acc_Periods::getBaseCurrencyCode($masterRec->date);
+        $baseCurrencyCode = acc_Periods::getBaseCurrencyCode($masterRec->date);
+        $currencyCode = !empty($masterRec->currencyId) ? $masterRec->currencyId : $baseCurrencyCode;
         $currencyRec = !empty($form->rec->id) ? $mvc->getRecInCurrency($form->rec) : null;
-        foreach (arr::make($mvc->inputAmountFields) as $fld) {
+        $currencyFields = arr::make($mvc->currencyAmountFields, true);
+        foreach (arr::make($mvc->amountFields) as $fld) {
+            if (!isset($currencyFields[$fld])) {
+                $form->setField($fld, "unit={$baseCurrencyCode}");
+                continue;
+            }
             $form->setField("{$fld}InCurrency", "unit={$currencyCode}");
             if (is_object($currencyRec)) {
                 $form->rec->{"{$fld}InCurrency"} = $currencyRec->{$fld} ?? null;
@@ -134,7 +138,7 @@ abstract class deals_CustomsDeclarationDetails extends doc_Detail
         }
 
         // Без въведена митническата стойност се смята от фактурната и добавките (@see setCustomsValueFromInvoice)
-        $form->setField('customsValueInCurrency', array('placeholder' => tr('Фактурна по курса + добавки')));
+        $form->setField('customsValue', array('placeholder' => tr('Фактурна по курса + добавки')));
 
         // Празните код и произход се взимат от артикула при активиране
         if (!empty($form->rec->productId)) {
@@ -183,14 +187,14 @@ abstract class deals_CustomsDeclarationDetails extends doc_Detail
      */
     protected static function on_BeforeSave($mvc, &$id, $rec, &$fields = null, $mode = null)
     {
-        if (($mvc->getField('statisticalValueInCurrency')->input ?? null) == 'none') {
+        if (($mvc->getField('statisticalValue')->input ?? null) == 'none') {
             $rec->statisticalValue = $rec->customsValue ?? null;
         }
     }
 
 
     /**
-     * Сумите от формата (във валутата) се обръщат в основна валута в полетата на модела
+     * Сумите от формата във валутата се обръщат в основна валута в полетата на модела
      * Вика се и от наследниците, преди да смятат сумите от тях
      *
      * @param core_Mvc $mvc
@@ -199,17 +203,11 @@ abstract class deals_CustomsDeclarationDetails extends doc_Detail
      */
     protected static function setAmountsFromInput($mvc, $form)
     {
-        static::setCustomsValueFromInvoice($mvc, $form);
-
         $rec = $form->rec;
-        if (isset($rec->customsValueInCurrency) && !isset($rec->statisticalValueInCurrency)) {
-            $rec->statisticalValueInCurrency = $rec->customsValueInCurrency;
-        }
-
         $rate = deals_CustomsDeclarationMaster::getAmountRate($mvc->Master->fetch($rec->{$mvc->masterKey}));
         $oldRec = !empty($rec->id) ? $mvc->fetch($rec->id) : null;
         $oldCurrencyRec = is_object($oldRec) ? $mvc->getRecInCurrency($oldRec) : null;
-        foreach (arr::make($mvc->inputAmountFields) as $fld) {
+        foreach (arr::make($mvc->currencyAmountFields) as $fld) {
             $value = $rec->{"{$fld}InCurrency"} ?? null;
             if (!isset($value)) {
                 $rec->{$fld} = null;
@@ -223,11 +221,16 @@ abstract class deals_CustomsDeclarationDetails extends doc_Detail
                 $rec->{$fld} = $value * $rate;
             }
         }
+
+        static::setCustomsValueFromInvoice($mvc, $form);
+        if (isset($rec->customsValue) && !isset($rec->statisticalValue)) {
+            $rec->statisticalValue = $rec->customsValue;
+        }
     }
 
 
     /**
-     * Празната митническа стойност = фактурната + добавките (във валутата от формата)
+     * Празната митническа стойност = фактурната по курса + добавките (в основна валута)
      *
      * @param core_Mvc $mvc
      * @param core_Form $form
@@ -236,16 +239,28 @@ abstract class deals_CustomsDeclarationDetails extends doc_Detail
     protected static function setCustomsValueFromInvoice($mvc, $form)
     {
         $rec = $form->rec;
-        if (isset($rec->customsValueInCurrency)) {
+        if (isset($rec->customsValue)) {
 
             return;
         }
 
-        if (isset($rec->invoiceAmountInCurrency)) {
-            $rec->customsValueInCurrency = round($rec->invoiceAmountInCurrency + ($rec->additionsInCurrency ?? 0), 2);
+        if (isset($rec->invoiceAmount)) {
+            $rec->customsValue = self::calcCustomsValue($rec);
         } else {
-            $form->setError('customsValueInCurrency,invoiceAmountInCurrency', 'Въведете митническата стойност или фактурната|*!');
+            $form->setError('customsValue,invoiceAmountInCurrency', 'Въведете митническата стойност или фактурната|*!');
         }
+    }
+
+
+    /**
+     * Митническата стойност от фактурната и добавките - както я смята митницата
+     *
+     * @param stdClass $rec - ред на декларацията
+     * @return float
+     */
+    public static function calcCustomsValue($rec)
+    {
+        return round(round($rec->invoiceAmount ?? 0, 2) + ($rec->additions ?? 0), 2);
     }
 
 
@@ -254,14 +269,20 @@ abstract class deals_CustomsDeclarationDetails extends doc_Detail
      */
     protected static function on_AfterRecToVerbal($mvc, &$row, $rec, $fields = array())
     {
-        // Сумите се показват във валутата, а ставките са подсказки (за Аида - бележки)
+        // Фактурната стойност е във валутата (с кода, ако не е основната), а ставките са подсказки (за Аида - бележки)
         if (!empty($rec->{$mvc->masterKey})) {
             $currencyRec = $mvc->getRecInCurrency($rec);
-            foreach (arr::make($mvc->amountFields) as $fld) {
+            $masterRec = $mvc->Master->fetch($rec->{$mvc->masterKey});
+            $currencyCode = $masterRec->currencyId ?? null;
+            $showCode = !empty($currencyCode) && $currencyCode != acc_Periods::getBaseCurrencyCode($masterRec->date ?? null);
+            foreach (arr::make($mvc->currencyAmountFields) as $fld) {
                 if (!isset($rec->{$fld})) {
                     continue;
                 }
                 $row->{$fld} = $mvc->getFieldType($fld)->toVerbal($currencyRec->{$fld});
+                if ($showCode) {
+                    $row->{$fld} .= " <span class='cCode'>{$currencyCode}</span>";
+                }
             }
         }
         foreach ($mvc->amountRateHints as $fld => $rateFld) {
@@ -329,7 +350,7 @@ abstract class deals_CustomsDeclarationDetails extends doc_Detail
             }
         }
 
-        // Сумите в общите колони - една под друга, без валутата (тя е на документа)
+        // Сумите в общите колони - една под друга, в основна валута (без фактурната)
         // Митническата е сборът на горните, а след нея са данъците
         foreach ($mvc->amountColumns as $column => $captions) {
             $values = '';
@@ -416,6 +437,17 @@ abstract class deals_CustomsDeclarationDetails extends doc_Detail
      * @return void
      */
     public function prepareImportedRec($dRec, $masterRec)
+    {
+    }
+
+
+    /**
+     * Преизчислява сумите на реда, които зависят от другите (след смяна на курса)
+     *
+     * @param stdClass $dRec - ред на декларацията
+     * @return void
+     */
+    public function recalcAmounts($dRec)
     {
     }
 }

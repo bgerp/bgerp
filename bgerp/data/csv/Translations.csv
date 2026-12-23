@@ -16916,6 +16916,7 @@ en,"Редовете на декларацията ще копират точн�
 en,От фактурата,From the invoice
 en,MRN на МД,Customs declaration MRN
 en,"Фактурна по курса + добавки","Invoice value at the rate + additions"
+en,"Митническият курс за датата","Customs rate for the date"
 en,"Въведете митническата стойност или фактурната","Enter the customs value or the invoice value"
 en,МД,MRN
 en,"Не е въведено мито","Duty not entered"

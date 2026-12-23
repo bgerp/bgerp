@@ -59,15 +59,9 @@ class purchase_CustomsDeclarationDetails extends deals_CustomsDeclarationDetails
 
 
     /**
-     * Сумите на реда - пазят се в основна валута, а се въвеждат и показват във валутата на декларацията
+     * Сумите на реда - пазят се в основна валута
      */
     public $amountFields = 'invoiceAmount,additions,customsValue,statisticalValue,postEntryCosts,dutyAmount,vatBase,vatAmount';
-
-
-    /**
-     * Въвежданите суми - във формата са FNC полета "{поле}InCurrency" (@see setAmountsFromInput)
-     */
-    public $inputAmountFields = 'invoiceAmount,additions,customsValue,statisticalValue,postEntryCosts';
 
 
     /**
@@ -98,11 +92,10 @@ class purchase_CustomsDeclarationDetails extends deals_CustomsDeclarationDetails
         $this->setField('productId', 'removeAndRefreshForm=tariffCode|originCountryId|description|measureId|vatRate');
 
         // При внос статистическата стойност е митническата
-        $this->setField('statisticalValueInCurrency', 'input=none');
+        $this->setField('statisticalValue', 'input=none');
 
         // Транспортът след въвеждане в ЕС (BA) не е в митническата стойност, но е в основата за ДДС (чл. 55 ЗДДС)
-        $this->FLD('postEntryCosts', 'double(decimals=2,min=0)', 'caption=Стойност->След въвеждане,input=none');
-        $this->FNC('postEntryCostsInCurrency', 'double(decimals=2,min=0)', 'caption=Стойност->След въвеждане,input,after=customsValueInCurrency,hint=Добавка BA - транспорт след въвеждане в ЕС|*, |влиза само в основата за ДДС');
+        $this->FLD('postEntryCosts', 'double(decimals=2,min=0)', 'caption=Стойност->След въвеждане,after=customsValue,hint=Добавка BA - транспорт след въвеждане в ЕС|*, |влиза само в основата за ДДС');
 
         $this->FLD('dutyRate', 'percent(min=0)', 'caption=Данъци->Мито');
         $this->FLD('dutyAmount', 'double(decimals=2,min=0)', 'caption=Мито->Сума,input=none');
@@ -167,6 +160,17 @@ class purchase_CustomsDeclarationDetails extends deals_CustomsDeclarationDetails
     public function prepareImportedRec($dRec, $masterRec)
     {
         $dRec->vatRate = self::getDefaultVatRate($dRec->productId ?? null, $masterRec);
+        foreach (array('dutyAmount', 'vatBase', 'vatAmount') as $fld) {
+            $dRec->{$fld} = self::calcAmount($dRec, $fld);
+        }
+    }
+
+
+    /**
+     * Митото, основата и ДДС-то се смятат наново от ставките, а не се мащабират с курса
+     */
+    public function recalcAmounts($dRec)
+    {
         foreach (array('dutyAmount', 'vatBase', 'vatAmount') as $fld) {
             $dRec->{$fld} = self::calcAmount($dRec, $fld);
         }
