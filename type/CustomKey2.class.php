@@ -61,6 +61,11 @@ class type_CustomKey2 extends type_Key2
             $mvc = $this->params['mvc'];
             $this->params['selectSourceArr'] = cls::existsMethod($mvc, 'getSelectArrByKey') ? array($mvc, 'getSelectArrByKey') : array(get_class($this), 'getSelectArrByKey');
         }
+
+        // Изборът винаги търси по ajax - моделът може да е голям, а опциите да зависят от търсенето
+        if (!isset($this->params['forceAjax'])) {
+            $this->params['forceAjax'] = 'forceAjax';
+        }
     }
 
 
@@ -148,7 +153,7 @@ class type_CustomKey2 extends type_Key2
      * @param string $key
      * @return bool
      */
-    protected function isInModel($key)
+    public function isInModel($key)
     {
         $options = parent::getOptions(1, '', $key, true);
 

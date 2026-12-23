@@ -163,8 +163,27 @@ class cond_type_Varchar extends cond_type_abstract_Proto
             if($this->driverRec->translate == 'yes' || (strpos($value, '||') != false)){
                 $value = tr($value);
             }
-            
-            return $Type->toVerbal($value);
+
+            $verbal = $Type->toVerbal($value);
+
+            // При избор от модел пълното заглавие от модела се вижда в хинт, а Аида го получава като бележка
+            if (!empty($rec->selectClass) && $value !== '' && !Mode::is('readOnly') && (!Mode::is('text', 'plain') || Mode::is('renderForLlm'))) {
+                $SelectType = $this->getType($rec, $domainClass, $domainId, $value);
+                if ($SelectType instanceof type_CustomKey2) {
+                    if (!$SelectType->isInModel($value)) {
+                        $verbal = ht::createHint($verbal, 'Стойността я няма в списъка за избор|*!', 'warning', true, array('aiHint' => 'Not in the selection list'));
+                    } else {
+                        $options = $SelectType->getOptions(1, '', $value, true);
+                        $title = is_array($options) ? ($options[$value] ?? null) : null;
+                        $title = is_object($title) ? ($title->title ?? null) : $title;
+                        if (!empty($title) && (string) $title !== $value) {
+                            $verbal = ht::createHint($verbal, '|*' . $title, 'notice', true, array('aiHint' => (string) $title));
+                        }
+                    }
+                }
+            }
+
+            return $verbal;
         }
         
         return false;
