@@ -515,6 +515,32 @@ class cat_Params extends bgerp_ProtoParam
     
     
     /**
+     * Ако параметърът е избор от модел, полето във формата получава неговия тип за артикула
+     * (@see cond_type_Varchar::getType); иначе полето остава както е
+     *
+     * @param core_Form $form      - формата
+     * @param string    $field     - полето
+     * @param string    $sysId     - системно ид на параметъра
+     * @param int       $productId - артикул
+     *
+     * @return void
+     */
+    public static function setFieldTypeFromParam($form, $field, $sysId, $productId)
+    {
+        $paramId = self::fetchIdBySysId($sysId);
+        if (empty($paramId) || empty($productId)) {
+
+            return;
+        }
+
+        $Type = self::getTypeInstance($paramId, cat_Products::getClassId(), $productId, $form->rec->{$field} ?? null);
+        if ($Type instanceof type_CustomKey2) {
+            $form->setFieldType($field, $Type);
+        }
+    }
+
+
+    /**
      * Форсира параметър (ако има такъв го връща, ако няма създава)
      *
      * @param string      $sysId       - систем ид на параметър

@@ -70,6 +70,19 @@ class type_CustomKey2 extends type_Key2
 
 
     /**
+     * Опциите идват от търсенето и при рендиране не се знае колко са дълги - полето е широко, ако не е зададено друго
+     */
+    public function setFieldWidth(&$attr, $size = null, $options = null)
+    {
+        if (!preg_match('/(w25|w50|w75|w100)/', ($attr['class'] ?? ''))) {
+            $attr['class'] = trim(($attr['class'] ?? '') . ' w100');
+        }
+
+        parent::setFieldWidth($attr, $size, $options);
+    }
+
+
+    /**
      * Всяка непразна стойност е ключ - ключът е текст
      */
     protected function isKeyValue($value)

@@ -145,6 +145,7 @@ abstract class deals_CustomsDeclarationDetails extends doc_Detail
             $form->setDefault('description', cat_Products::getTitleById($form->rec->productId, false));
             $form->setDefault('measureId', cat_Products::fetchField($form->rec->productId, 'measureId'));
 
+            cat_Params::setFieldTypeFromParam($form, 'tariffCode', 'customsTariffNumber', $form->rec->productId);
             $tariffCode = cat_Products::getParams($form->rec->productId, 'customsTariffNumber');
             if (!empty($tariffCode)) {
                 $form->setField('tariffCode', array('placeholder' => $tariffCode));
@@ -265,6 +266,35 @@ abstract class deals_CustomsDeclarationDetails extends doc_Detail
 
 
     /**
+     * Кодът с хинта на митническия код на артикула отпред - описанието или предупреждение (@see cond_type_Varchar::getSelectHint)
+     *
+     * @param int    $productId - артикул
+     * @param string $code      - код
+     * @param mixed  $verbal    - показваната стойност
+     *
+     * @return core_ET|false - false, ако няма хинт
+     */
+    protected static function getTariffCodeVerbal($productId, $code, $verbal)
+    {
+        $tariffParamId = cat_Params::fetchIdBySysId('customsTariffNumber');
+        $paramRec = !empty($tariffParamId) ? cat_Params::fetch($tariffParamId) : null;
+        $Driver = $paramRec ? cat_Params::getDriver($paramRec) : null;
+        if (!$Driver || !cls::existsMethod($Driver, 'getSelectHint')) {
+
+            return false;
+        }
+
+        $hint = $Driver->getSelectHint($paramRec, cat_Products::getClassId(), $productId, $code);
+        if (!$hint) {
+
+            return false;
+        }
+
+        return ht::createHint($verbal, $hint['hint'], $hint['type'], false, array('aiHint' => $hint['aiHint']));
+    }
+
+
+    /**
      * След преобразуване на записа в четим за хора вид
      */
     protected static function on_AfterRecToVerbal($mvc, &$row, $rec, $fields = array())
@@ -313,10 +343,22 @@ abstract class deals_CustomsDeclarationDetails extends doc_Detail
                     if (empty($rec->{$fld}) && !empty($liveValue)) {
                         $row->{$fld} = $mvc->getFieldType($fld)->toVerbal($liveValue);
                         if (!Mode::isReadOnly()) {
-                            $row->{$fld} = ht::createHint("<span class='blueText'>{$row->{$fld}}</span>", 'Текущата стойност ще се запише към момента на активиране', 'notice', false);
+                            // Описанието на кода е в хинт до този за активирането
+                            $verbal = ($fld == 'tariffCode') ? static::getTariffCodeVerbal($rec->productId, $liveValue, "<span class='blueText'>{$row->{$fld}}</span>") : null;
+                            $verbal = !empty($verbal) ? $verbal : "<span class='blueText'>{$row->{$fld}}</span>";
+                            $verbal = ($verbal instanceof core_ET) ? $verbal->getContent() : $verbal;
+                            $row->{$fld} = ht::createHint($verbal, 'Текущата стойност ще се запише към момента на активиране', 'notice', false);
                         }
                     }
                 }
+            }
+        }
+
+        // Записаният код - като в артикула, с пълното заглавие или предупреждение
+        if (!empty($rec->tariffCode) && !empty($rec->productId) && !Mode::isReadOnly()) {
+            $tariffVerbal = static::getTariffCodeVerbal($rec->productId, $rec->tariffCode, $row->tariffCode ?? $mvc->getVerbal($rec, 'tariffCode'));
+            if (!empty($tariffVerbal)) {
+                $row->tariffCode = $tariffVerbal;
             }
         }
 

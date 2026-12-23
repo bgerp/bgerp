@@ -209,6 +209,7 @@ class store_ShipmentOrderDetails extends deals_DeliveryDocumentDetail
             if($canStore == 'yes'){
 
                 // Поле за въвеждане на МТК на артикула
+                cat_Params::setFieldTypeFromParam($form, 'tariffCode', 'customsTariffNumber', $rec->productId);
                 $tariffCode = cat_Products::getParams($rec->productId, 'customsTariffNumber');
                 $form->setField('tariffCode', "input,placeholder={$tariffCode}");
 

@@ -165,28 +165,57 @@ class cond_type_Varchar extends cond_type_abstract_Proto
             }
 
             $verbal = $Type->toVerbal($value);
-
-            // При избор от модел пълното заглавие от модела се вижда в хинт, а Аида го получава като бележка
-            if (!empty($rec->selectClass) && $value !== '' && !Mode::is('readOnly') && (!Mode::is('text', 'plain') || Mode::is('renderForLlm'))) {
-                $SelectType = $this->getType($rec, $domainClass, $domainId, $value);
-                if ($SelectType instanceof type_CustomKey2) {
-                    if (!$SelectType->isInModel($value)) {
-                        $verbal = ht::createHint($verbal, 'Стойността я няма в списъка за избор|*!', 'warning', true, array('aiHint' => 'Not in the selection list'));
-                    } else {
-                        $options = $SelectType->getOptions(1, '', $value, true);
-                        $title = is_array($options) ? ($options[$value] ?? null) : null;
-                        $title = is_object($title) ? ($title->title ?? null) : $title;
-                        if (!empty($title) && (string) $title !== $value) {
-                            $verbal = ht::createHint($verbal, '|*' . $title, 'notice', true, array('aiHint' => (string) $title));
-                        }
-                    }
-                }
+            $hint = $this->getSelectHint($rec, $domainClass, $domainId, $value);
+            if ($hint) {
+                $verbal = ht::createHint($verbal, $hint['hint'], $hint['type'], true, array('aiHint' => $hint['aiHint']));
             }
 
             return $verbal;
         }
         
         return false;
+    }
+
+
+    /**
+     * Хинтът към стойност от избор от модел: пълното заглавие (върху стойността) или предупреждение, че я няма в модела
+     * Аида го получава като бележка; в режим само за четене и в чист текст няма хинт
+     *
+     * @param stdClass $rec         - запис на параметъра
+     * @param mixed    $domainClass - клас на домейна
+     * @param mixed    $domainId    - ид на домейна
+     * @param string   $value       - стойност
+     *
+     * @return array|null - array('hint' => ..., 'type' => noicon|warning, 'aiHint' => ...)
+     */
+    public function getSelectHint($rec, $domainClass, $domainId, $value)
+    {
+        $value = trim((string) $value);
+        if (empty($rec->selectClass) || $value === '' || Mode::is('readOnly') || (Mode::is('text', 'plain') && !Mode::is('renderForLlm'))) {
+
+            return null;
+        }
+
+        $SelectType = $this->getType($rec, $domainClass, $domainId, $value);
+        if (!($SelectType instanceof type_CustomKey2)) {
+
+            return null;
+        }
+
+        if (!$SelectType->isInModel($value)) {
+
+            return array('hint' => 'Стойността я няма в списъка за избор|*!', 'type' => 'warning', 'aiHint' => 'Not in the selection list');
+        }
+
+        $options = $SelectType->getOptions(1, '', $value, true);
+        $title = is_array($options) ? ($options[$value] ?? null) : null;
+        $title = is_object($title) ? ($title->title ?? null) : $title;
+        if (empty($title) || (string) $title === $value) {
+
+            return null;
+        }
+
+        return array('hint' => '|*' . $title, 'type' => 'noicon', 'aiHint' => (string) $title);
     }
 
 
