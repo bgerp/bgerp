@@ -1383,7 +1383,7 @@ class core_Form extends core_FieldSet
     public function renderAttr_()
     {
         $this->formAttr['method'] = $this->getMethod();
-        $this->formAttr['action'] = $this->action ?? null;
+        $this->formAttr['action'] = !empty($this->action) ? toUrl($this->action) : null;
         
         $attrStr = '';
 
