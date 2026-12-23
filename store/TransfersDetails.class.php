@@ -10,7 +10,7 @@
  * @package   store
  *
  * @author    Ivelin Dimov <ivelin_pdimov@abv.com>
- * @copyright 2006 - 2026 Experta OOD
+ * @copyright 2006 - 2026 Experta EOOD
  * @license   GPL 3
  *
  * @since     v 0.1
@@ -293,7 +293,7 @@ class store_TransfersDetails extends doc_Detail
                 $allowedStates = array('draft' => 'draft');
             }
 
-            if (!in_array($mvc->Master->fetchField($rec->transferId, 'state'), $allowedStates)) {
+            if (empty($rec->transferId) || !in_array($mvc->Master->fetchField($rec->transferId, 'state'), $allowedStates)) {
                 $requiredRoles = 'no_one';
             }
         }
