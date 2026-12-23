@@ -55,10 +55,16 @@ class type_Richtext extends type_Blob
     const ONE_LINE_CODE_LENGTH = 120;
     
     
-    /**
-     * Шаблон за намиране на линкове в текст
-     */
-    const URL_PATTERN = "/(((http(s?)|ftp(s?)):\/\/)|(www\.))([^<>\x{A0}\s\"\']+[a-z0-9_\/\#\%\+\*\$\@\-\=\\\\:])/i";
+    private const URL_PREFIX = "(((http(s?)|ftp(s?)):\/\/)|(www\.))";
+    private const URL_BODY = "[^<>\x{A0}\s\"\']+";
+    private const URL_END = "[a-z0-9_\/\#\%\+\*\$\@\-\=\\\\:]";
+
+    // Запазваме съвпаденията и групите за извличане на адреси извън ричтекста.
+    const URL_PATTERN = '/' . self::URL_PREFIX . '(' . self::URL_BODY . self::URL_END . ')/i';
+
+    // При показване допускаме и Unicode в края. Скобите се балансират в _catchUrls().
+    private const RICHTEXT_URL_PATTERN = '/' . self::URL_PREFIX . self::URL_BODY
+        . '(?:' . self::URL_END . '|[\p{L}\p{M}\p{N}~]|\(\))(?<closing>\)*)/iu';
     
     
     /**
@@ -438,7 +444,7 @@ class type_Richtext extends type_Blob
         // $html = str_replace($from, $to, $html);
         
         // Обработваме хипервръзките, зададени в явен вид
-        $html = preg_replace_callback(self::URL_PATTERN, array($this, '_catchUrls'), $html);
+        $html = preg_replace_callback(self::RICHTEXT_URL_PATTERN, array($this, '_catchUrls'), $html) ?? $html;
         $tdlPtr = core_Url::getTldPtr();
         
         // Обработваме имейлите, зададени в явен вид
@@ -1296,13 +1302,15 @@ class type_Richtext extends type_Blob
      */
     public function _catchUrls($html)
     {
-        $html[0] = str_replace('&amp;', '&', $html[0]);
-        
-        $url = $html[0];
-        
+        $url = str_replace('&amp;', '&', $html[0]);
         $trim = '';
-        if ($tLen = (strlen($html[0]) - strlen($url))) {
-            $trim = substr($html[0], 0 - $tLen);
+        if (!empty($html['closing'])) {
+            // При (https://example.org/Name_(city)) само последната скоба е извън адреса.
+            $extra = min(strlen($html['closing']), substr_count($url, ')') - substr_count($url, '('));
+            if ($extra > 0) {
+                $trim = substr($url, -$extra);
+                $url = substr($url, 0, -$extra);
+            }
         }
         
         if (!stripos($url, '://') && (stripos($url, 'www.') === 0)) {

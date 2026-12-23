@@ -663,6 +663,11 @@ class cat_BomDetails extends doc_Detail
                 $packs = cat_Products::getPacks($rec->productId, $rec->packagingId ?? null);
                 $form->setOptions('packagingId', $packs);
                 $form->setDefault('packagingId', key($packs));
+
+                // Мярка, която артикулът няма (напр. пренесена от "Запис и нов"), се сменя с неговата основна
+                if (!array_key_exists($rec->packagingId, $packs)) {
+                    $rec->packagingId = key($packs);
+                }
             } else {
                 $form->rec->packagingId = $pInfo->productRec->measureId;
             }

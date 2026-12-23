@@ -187,3 +187,16 @@ Composer:
 Production конфигурации НЕ се засягат.
 
 ============================================================
+
+PHP 8.5
+-------
+Паралелна среда на http://localhost:8085/ (само локален достъп):
+
+  docker compose up -d --build php85
+  docker compose exec php85 php -v
+  docker compose stop php85
+
+PORT_PHP85 в .env променя порта (по подразбиране 8085).
+Използва същия код, база и файлове като PHP 8.2.
+Настройките на Apache/PHP и entrypoint се споделят от php82/.
+IMAP се инсталира от PECL, тъй като вече не е включен в PHP.

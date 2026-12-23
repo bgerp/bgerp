@@ -9,7 +9,7 @@
  * @package   wtime
  *
  * @author    Ivelin Dimov <ivelin_pdimov@abv.bg>
- * @copyright 2006 - 2025 Experta OOD
+ * @copyright 2006 - 2026 Experta EOOD
  * @license   GPL 3
  *
  * @since     v 0.1
@@ -89,6 +89,7 @@ class wtime_OnSiteEntries extends core_Manager
         $this->FLD('sourceClassId', 'class(select=title)', 'caption=Източник,input=none');
 
         $this->setDbIndex('time');
+        $this->setDbIndex('createdOn');
         $this->setDbIndex('personId');
         $this->setDbIndex('time,personId');
     }
@@ -301,28 +302,34 @@ class wtime_OnSiteEntries extends core_Manager
      * Връща записите групирани по лице
      *
      * @param datetime|null $from - от коя дата
-     * @param int|null $personId  - ид на лице
+     * @param int|array|null $personId - лице или списък от лица
      * @param string $type        -
+     * @param datetime|null $to   - до кога включително
      * @return array
      */
-    public static function getPersonEntries($from = null, $personId = null, $type = null)
+    public static function getPersonEntries($from = null, $personId = null, $type = null, $to = null)
     {
         $query = static::getQuery();
         $query->orderBy('time', 'ASC');
         if(isset($from)){
             $query->where(array("#time >= '[#1#]'", $from));
         }
+        if(isset($to)){
+            $query->where(array("#time <= '[#1#]'", $to));
+        }
         if(isset($personId)){
-            $query->where("#personId = {$personId}");
+            $ids = arr::makeIds((array) $personId);
+            if (!$ids) return array();
+            $query->in('personId', $ids);
         }
 
         if(isset($type)){
-            $query->where("#type = '{$type}'");
+            $query->where(array("#type = '[#1#]'", $type));
         }
 
         $onSiteTimes = array();
         while($rec = $query->fetch()){
-            $onSiteTimes[$rec->personId][$rec->time] = $rec;
+            $onSiteTimes[$rec->personId ?? 0][$rec->time ?? ''] = $rec;
         }
 
         return $onSiteTimes;
@@ -333,18 +340,20 @@ class wtime_OnSiteEntries extends core_Manager
      * Преизчисляване на прекараното време на място.
      *
      * @param null|string $from  - от, null за всички
-     * @param null|int $personId - за кое лице
+     * @param null|int|array $personId - за кои лица
+     * @param null|string $throughDate - последен ден за запис
      * @return void
      */
-    public static function calcOnSiteTime($from = null, $personId = null)
+    public static function calcOnSiteTime($from = null, $personId = null, $throughDate = null)
     {
-        // Вземаме всички записи
-        $onSiteTimes  = self::getPersonEntries($from, $personId);
+        // За нощните смени четем и следващия ден, без да променяме неговите входове.
+        $readTo = isset($throughDate) ? dt::addDays(1, $throughDate, false) . ' 23:59:59' : null;
+        $onSiteTimes  = self::getPersonEntries($from, $personId, null, $readTo);
         $toSave       = [];
         $nowTs        = time();
 
         // Граници за графика
-        $scheduleTo   = dt::today() . ' 23:59:59';
+        $scheduleTo   = $readTo ?? (dt::today() . ' 23:59:59');
         $scheduleFrom = dt::addDays(-1, $from, false) . ' 00:00:00';
 
         foreach ($onSiteTimes as $personId => &$events) {
@@ -450,10 +459,17 @@ class wtime_OnSiteEntries extends core_Manager
             }
         }
 
-        // Запис на пррекараното време на място
+        if (isset($throughDate)) {
+            $end = $throughDate . ' 23:59:59';
+            $toSave = array_filter($toSave, function ($rec) use ($end) {
+                return ($rec->time ?? '') <= $end;
+            });
+        }
+
+        // Запис на прекараното време на място
         if(countR($toSave)){
             $me = cls::get(get_called_class());
-            $me->saveArray($toSave, 'id,onSiteTime');
+            expect($me->saveArray($toSave, 'id,onSiteTime'));
         }
     }
 

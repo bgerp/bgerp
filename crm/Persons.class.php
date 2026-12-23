@@ -1964,7 +1964,12 @@ class crm_Persons extends core_Master
 
         if (empty($form->rec->id)) {
             $defaultGroupId = Request::get('groupId', 'int');
-            $form->setDefault('groupListInput', keylist::addKey('', $defaultGroupId));
+            if ($defaultGroupId) {
+                $form->action['groupId'] = $defaultGroupId;
+            }
+            if (empty($form->cmd)) {
+                $form->setDefault('groupListInput', keylist::addKey('', $defaultGroupId));
+            }
 
             // Слагаме Default за поле 'country'
             $Countries = cls::get('drdata_Countries');
@@ -1978,7 +1983,8 @@ class crm_Persons extends core_Master
             $data->form->setField($mvc->expandInputFieldName, array('maxColumns' => 2));
         }
 
-        if (empty($form->rec->id) && !empty($form->rec->buzCompanyId) && isset($_GET['buzCompanyId'])) {
+        if (empty($form->rec->id) && !empty($form->rec->buzCompanyId) && isset(Request::getParams('_GET')['buzCompanyId'])) {
+            $form->action['buzCompanyId'] = $form->rec->buzCompanyId;
             $form->setReadOnly('buzCompanyId');
         }
 

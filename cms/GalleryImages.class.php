@@ -265,6 +265,24 @@ class cms_GalleryImages extends core_Manager
     
     
     /**
+     * Редакторът изчаква резултата от стандартното изтриване без пренасочване.
+     */
+    public function act_Delete()
+    {
+        if (!Request::get('ajax_mode') || !Request::get('rtPaste')) {
+            return parent::act_Delete();
+        }
+
+        expect(($_SERVER['REQUEST_METHOD'] ?? '') === 'POST');
+        parent::act_Delete();
+
+        // Плъгин може да спре изтриването. Проверяваме записа извън кеша.
+        $id = Request::get('id', 'int');
+        core_App::outputJson(array('ok' => !$this->fetch($id, 'id', false)));
+    }
+
+
+    /**
      * Връща URL за добавяне на документи
      *
      * @param core_Mvc $mvc

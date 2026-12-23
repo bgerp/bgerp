@@ -1801,13 +1801,19 @@ class doc_Threads extends core_Manager
      *
      * @param int $id key(mvc=doc_Threads)
      *
-     * @return int key(mvc=doc_Containers)
+     * @return int|null key(mvc=doc_Containers), null ако нишката няма контейнери
      */
     public static function getFirstContainerId($id)
     {
+        $id = (int) $id;
+        if (!$id) {
+
+            return null;
+        }
+
+        // Нишката може да липсва (изтрита), а контейнерите ѝ да са останали
         $rec = self::fetch($id);
-        
-        if ($rec->firstContainerId) {
+        if (is_object($rec) && !empty($rec->firstContainerId)) {
             
             return $rec->firstContainerId;
         }
@@ -1820,7 +1826,7 @@ class doc_Threads extends core_Manager
         $query->show('id');
         $r = $query->fetch();
         
-        return $r->id;
+        return $r->id ?? null;
     }
     
     

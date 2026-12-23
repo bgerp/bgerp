@@ -198,6 +198,24 @@
                 <td>[#default#]</td>
             </tr>
             <!--ET_END default-->
+            <!--ET_BEGIN selectClass-->
+            <tr>
+                <td class="title-style">|Избор от модел|*</td>
+                <td>[#selectClass#]</td>
+            </tr>
+            <!--ET_END selectClass-->
+            <!--ET_BEGIN selectKey-->
+            <tr>
+                <td class="title-style">|Поле за стойност|*</td>
+                <td>[#selectKey#]</td>
+            </tr>
+            <!--ET_END selectKey-->
+            <!--ET_BEGIN selectTitle-->
+            <tr>
+                <td class="title-style">|Поле за показване|*</td>
+                <td>[#selectTitle#]</td>
+            </tr>
+            <!--ET_END selectTitle-->
             <tr>
                 <th colspan="2" style='padding-top: 20px;'>|Допълнително|*</th>
             </tr>

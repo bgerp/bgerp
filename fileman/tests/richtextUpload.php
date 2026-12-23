@@ -26,7 +26,7 @@ class Fixture
     static $checks = 0, $saves = 0, $received = 0, $result, $file, $path, $url;
     static $user = 1, $session = 'one', $role = true, $bucket = true, $add = true, $group = true, $active = true;
     static $time = 100, $name = 'sample.png', $risk = 0, $cms = true;
-    static $canUpload = true, $sharedTo = '', $roles = '', $initSize = null;
+    static $canUpload = true, $canDelete = false, $sharedTo = '', $roles = '', $initSize = null;
 }
 class core_Permanent {
     static $data;
@@ -51,7 +51,7 @@ function reportException($e) { throw $e; }
 function haveRole($role) { return $role === 'user' ? Fixture::$role : Fixture::$bucket; }
 function tr($text) { return $text; }
 function getFullPath($file) { return dirname(__DIR__, 2) . '/' . $file; }
-function toUrl($url) { Fixture::$url = $url; return '/upload'; }
+function toUrl($url) { Fixture::$url = $url; return ($url[1] ?? '') === 'delete' ? '/gallery/delete' : '/upload'; }
 class Mode { static function getPermanentKey() { return Fixture::$session; } }
 class core_Users { static function getCurrent() { return Fixture::$user; } }
 class core_Packs { static function isInstalled($name) { return $name === 'cms' && Fixture::$cms; } }
@@ -81,6 +81,8 @@ class ET {
     function __toString() { return $this->html; }
 }
 class core_Mvc {}
+class core_Plugin {}
+require getFullPath('plg/RowTools2.class.php');
 class core_Manager extends core_Mvc
 {
     static function fetch($id) {
@@ -90,13 +92,20 @@ class core_Manager extends core_Mvc
     }
     static function fetchField($id, $field) { return self::fetch($id)->{$field}; }
     static function recToVerbal($rec) { return $rec; }
-    static function haveRightFor($action) {
+    static function haveRightFor($action, $rec = null) {
+        if ($action === 'delete') return Fixture::$canDelete && static::class === 'cms_GalleryImages' && !empty($rec->id);
         return $action === 'add' && (static::class === 'fileman_Upload' ? Fixture::$canUpload : Fixture::$add);
+    }
+    function getDeleteUrl($rec) {
+        $url = null;
+        plg_RowTools2::on_BeforeGetDeleteUrl($this, $url, $rec);
+        return $url;
     }
     static function save($rec) {
         checkPaste($rec->src === 'file01' && $rec->groupId === 12, 'gallery source');
         $rec->title = 'demo';
-        return ++Fixture::$saves;
+        $rec->id = ++Fixture::$saves;
+        return $rec->id;
     }
 }
 class cms_GalleryGroups {
@@ -221,11 +230,22 @@ try {
     checkPaste(!uploadResult($ordinary, $file['token'])['ok'], 'risk in file');
     checkPaste(Fixture::$saves === 0, 'no gallery writes on refusal');
     Fixture::$risk = 0;
-    checkPaste(uploadResult($gallery, $image['token']) === array('ok'=>true, 'title'=>'demo'), 'image');
+    checkPaste(uploadResult($gallery, $image['token']) === array('ok'=>true, 'title'=>'demo'), 'no delete link without list rights');
+    Fixture::$canDelete = true;
+    $result = uploadResult($gallery, $image['token']);
+    $delete = Fixture::$url;
+    checkPaste(($result['deleteUrl'] ?? null) === '/gallery/delete' && ($delete[0] ?? null) instanceof cms_GalleryImages
+        && ($delete[1] ?? null) === 'delete' && ($delete['id'] ?? null) === 2 && !empty($delete['ajax_mode'])
+        && !isset($delete['ret_url']), 'list delete URL for the new gallery record');
+    Request::$vars = array('_GET' => array('Act'=>$delete[1], 'id'=>$delete['id'], 'Cf'=>$delete['Cf']));
+    checkPaste(Request::isConfirmed(), 'standard delete confirmation');
+    Fixture::$session = 'other';
+    checkPaste(!Request::isConfirmed(), 'other session cannot confirm deletion');
+    Fixture::$session = 'one';
     checkPaste(uploadResult($ordinary, $file['token']) === array('ok'=>true, 'fh'=>'file01', 'fileName'=>'stored.png'), 'final stored name');
     $dialog = uploadResult(array('bucketId'=>9, 'validUntil'=>4000, 'callback'=>'placeFile_test'));
     checkPaste($dialog['fileName'] === 'sample.png' && strpos($dialog['res'], 'placeFile_test') !== false, 'popup');
-    checkPaste(Fixture::$saves === 1, 'one gallery write');
+    checkPaste(Fixture::$saves === 2, 'one gallery write per image');
     checkPaste(!core_Locks::$locks, 'slots released');
     core_Locks::$locks = array_fill_keys(array('rtPaste|1|0','rtPaste|1|1','rtPaste|1|2'), true);
     checkPaste(!uploadResult($ordinary, $file['token'])['ok'], 'simultaneous uploads');

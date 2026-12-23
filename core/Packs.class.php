@@ -1218,6 +1218,18 @@ class core_Packs extends core_Manager
         $form->input();
         $setup->inputConfigDescriptionForm($form);
 
+        // След обработката от пакета NULL означава непроменена парола, а '' - изрично изчистване.
+        foreach ($description as $field => $params) {
+            if (!isset($form->rec->{$field}) && $form->getFieldType($field, false) instanceof type_Password) {
+                unset($description[$field], $data[$field]);
+
+                // При грешка в друго поле запазваме маската и за следващия опит.
+                if (Request::get($field, false) === type_Password::EF_PASS_NO_CHANGE) {
+                    $form->setDefault($field, type_Password::EF_PASS_NO_CHANGE);
+                }
+            }
+        }
+
         $retUrl = getRetUrl();
         
         if (!$retUrl) {

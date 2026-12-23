@@ -540,6 +540,10 @@ class rack_Movements extends rack_MovementAbstract
         $form = $data->form;
         $rec = &$form->rec;
         
+        if (!empty($rec->id) && ($currentZoneId = Request::get('currentZoneId', 'int'))) {
+            $form->setHidden('currentZoneId', $currentZoneId);
+        }
+
         // Нормализиране на движението за редакция във вер.3 –
         // мярката/опаковката да е тази от заявката/документа,
         // а количествата да са конвертирани към нея

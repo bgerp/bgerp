@@ -40,11 +40,16 @@ class fileman_webdrv_Heic extends fileman_webdrv_ImageT
     public static function startConvertingToJpg($fRec, $params)
     {
         $libheif = defined('LIBHEIF_PATH') ? LIBHEIF_PATH : '';
-        if (!$libheif && TIFIG_PATH === 'tifig') {
+        if (!$libheif) {
+            // PHP-FPM може да изчисти PATH
+            $path = (string) getenv('PATH');
+            if ($path === '') {
+                $path = '/usr/local/bin:/usr/bin:/bin';
+            }
             // Current libheif uses heif-dec; older releases ship heif-convert.
             foreach (array('heif-dec', 'heif-convert') as $program) {
                 $binary = PHP_OS_FAMILY === 'Windows' ? $program . '.exe' : $program;
-                foreach (explode(PATH_SEPARATOR, (string) getenv('PATH')) as $dir) {
+                foreach (explode(PATH_SEPARATOR, $path) as $dir) {
                     if ($dir !== '' && is_executable(trim($dir, '"') . DIRECTORY_SEPARATOR . $binary)) {
                         $libheif = $program;
                         break 2;

@@ -252,6 +252,38 @@ class type_tests_Richtext extends unit_Class
     }
     
     
+    public function test_AutomaticUrlBoundaries()
+    {
+        $rt = core_Type::getByName('richtext(oembed=none)');
+        $cases = array(
+            'https://пример.бг' => '.',
+            'https://example.test/София' => ', след',
+            'https://example.test/?q=София' => '!',
+            'https://example.test/#Данни' => '…',
+            'https://example.test/wiki/Name_(city)' => ').',
+            'https://example.test/wiki/А_(Б_(В))' => ')).',
+            'https://example.test/~' => ';',
+            'https://example.test/path' => '),',
+            'https://example.test/a%28b%29' => ')',
+            'https://example.test/?a=1&b=2' => '"',
+            'ftp://example.test/file.zip' => "\xC2\xA0след",
+        );
+        foreach (array('html', 'xhtml') as $mode) {
+            Mode::push('text', $mode);
+            try {
+                foreach ($cases as $url => $suffix) {
+                    $html = (string) $rt->toHtml('(' . $url . $suffix);
+                    preg_match('/href="([^"]*)"/', $html, $match);
+                    UT::expectEqual(html_entity_decode($match[1] ?? '', ENT_QUOTES, 'UTF-8'), $url);
+                    UT::expectEqual(strpos(html_entity_decode($html, ENT_QUOTES, 'UTF-8'), '</a>' . $suffix) !== false, true);
+                }
+            } finally {
+                Mode::pop('text');
+            }
+        }
+    }
+
+
     /**
      * Тест за парсира вътрешното URL
      */
