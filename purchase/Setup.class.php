@@ -294,6 +294,27 @@ class purchase_Setup extends core_ProtoSetup
 
 
     /**
+     * Зареждане на данни - след тези на cat, където е системният артикул "ДДС по внос"
+     */
+    public function loadSetupData($itr = '')
+    {
+        $res = parent::loadSetupData($itr);
+
+        // Системният артикул "ДДС по внос" по подразбиране за митническите декларации
+        $config = core_Packs::getConfig('purchase');
+        if (empty($config->PURCHASE_IMPORT_VAT_PRODUCT_ID)) {
+            $importVatId = cat_Products::fetchField("#code = 'importVat'", 'id');
+            if ($importVatId) {
+                core_Packs::setConfig('purchase', array('PURCHASE_IMPORT_VAT_PRODUCT_ID' => $importVatId));
+                $res .= "<li style='color:green'>Зададен е артикул \"ДДС по внос\" за митническите декларации</li>";
+            }
+        }
+
+        return $res;
+    }
+
+
+    /**
      * Поправка на входящите фактури без сч. дата
      */
     public function fixInvoices2824()
