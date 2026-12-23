@@ -365,6 +365,17 @@ class batch_plg_DocumentMovementDetail extends core_Plugin
     
     
     /**
+     * Изчиства кеша на обновения ред преди разпределянето на партидите в AfterSave.
+     */
+    public static function on_AfterUpdate(core_Mvc $mvc, $rec)
+    {
+        if (isset($rec->id)) {
+            unset($mvc->rowInfo[$rec->id]);
+        }
+    }
+
+
+    /**
      * Извиква се след успешен запис в модела
      *
      * @param core_Mvc $mvc
