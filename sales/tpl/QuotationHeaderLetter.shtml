@@ -20,6 +20,11 @@
                 |Ваш реф. №|*: &nbsp;<b><span id='reff'>[#reff#]</span></b>
             </p>
             <!--ET_END reff-->
+            <!--ET_BEGIN requestedBy-->
+            <p class='title-info'>
+                |Инициатор|*: &nbsp;<b>[#requestedBy#]</b>
+            </p>
+            <!--ET_END requestedBy-->
         </div>
         <div class='receiver-block'>
             <p class='title-info receiver'>|Получател|*:</p>

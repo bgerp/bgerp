@@ -77,6 +77,7 @@
                                         <!--ET_BEGIN vatDate-->  
                                         <span class='quiet'>|Данъчно събитие|*:</span> [#vatDate#] &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;
                                         <!--ET_END vatDate-->  
+<!--ET_BEGIN customsDeclarationMrn--><div><span class='quiet'>|МД|*:</span> [#customsDeclarationMrn#]</div><!--ET_END customsDeclarationMrn-->
                                         <!--ET_BEGIN rate--> 
                                         <span class='quiet'>|Курс|*:</span>  [#rate#]
                                         <!--ET_END rate-->  

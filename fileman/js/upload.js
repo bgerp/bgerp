@@ -1,6 +1,3 @@
-// ==== Конфигурация ====
-const MAX_RETRIES        = 5;
-const BACKOFF_BASE_MS    = 400;                 // експоненциална база за backoff
 // Брояч на бутона, който е добавен
 var btnCntId = 0;
 // Масив с премахнатите файлове от multiple поле
@@ -282,6 +279,7 @@ $(document).ready(function() {
         const preparation = $('#uploadPreparation');
         const preparationTimer = setTimeout(() => preparation.prop('hidden', false), 1000);
         const metas = [];
+        const client = filemanUploadClient(uploadUrl, uploadErrStr);
         const shaArr = [];
         var stopUploadHash = [];
 
@@ -322,7 +320,7 @@ $(document).ready(function() {
                 }
                 shaArr[sha] = true;
 
-                var initOnServer = await initUploadOnServer(meta);
+                var initOnServer = await client.init(meta);
 
                 if (!initOnServer.ok) {
                     showUploadError(initOnServer.error, file.name);
@@ -400,7 +398,7 @@ $(document).ready(function() {
                     // }, 2000);
                 }
 
-                metas.push({ file:file, done:false, server:initOnServer});
+                metas.push({file, server: initOnServer});
             }
         };
 
@@ -408,82 +406,25 @@ $(document).ready(function() {
         preparation.prop('hidden', true);
         $('#uploadsTitle').toggle(metas.length > 0);
 
-        let totalBytes = metas.reduce((s,m)=> s + m.file.size, 0);
-        let uploadedBytes = 0;
-
-        for(const m of metas){
-            if(m.done){ uploadedBytes += m.file.size; continue; } // „вече качен“
-
-            const { file, row, server } = m;
-            const chunkSize = server.chunkSize || CHUNK_SIZE_DEFAULT;
-
-            const totalChunks = Math.max(1, Math.ceil(file.size / chunkSize));
-            let nextIndex = server.nextChunkIndex || 0;
-
-            while(nextIndex < totalChunks) {
-                const start = nextIndex * chunkSize;
-                const end   = Math.min(file.size, start+chunkSize);
-
-                if (stopUploadHash[server.fileHash]) {
-
-                    break;
+        for (const {file, server} of metas) {
+            server.chunkSize = server.chunkSize || CHUNK_SIZE_DEFAULT;
+            const result = await client.send(file, server, progress => {
+                if (progress >= 10) {
+                    $('div.progressBarBlock[data-sha="' + server.fileHash + '"]').width(progress + '%');
                 }
+                $('span.percent[data-sha="' + server.fileHash + '"]').text(Math.round(progress) + '%');
+            }, () => stopUploadHash[server.fileHash]);
 
-                // локален прогрес на този chunk
-                let lastLoaded = 0;
-                var chunkResp = await uploadChunk({
-                    uploadId: server.uploadId,
-                    file,
-                    start,
-                    end,
-                    index: nextIndex
-                }, (loaded, total)=> {
-
-                    // onprogress се вика за този chunk; превръщаме го в прогрес на целия файл
-                    // const chunkPct = loaded/ (end-start);
-                    const progress = Math.min(99, file.size ? ((start + loaded) / file.size) * 100 : 99); // до 99% докато не финализираме
-
-                    // След като прогреса нарастне над
-                    if (progress >= 10) {
-                        // Намираме div.progressBarBlock със съответния data-sha
-                        var progressBar = $('div.progressBarBlock[data-sha="' + server.fileHash + '"]');
-                        if (progressBar.length) {
-                            progressBar.width(progress + '%');
-                        }
-                    }
-
-                    var progressBarPercent = $('span.percent[data-sha="' + server.fileHash + '"]');
-                    if (progressBarPercent.length) {
-                        progressBarPercent.html(Math.round(progress) + '%');
-                    }
-                    uploadedBytes += Math.max(0, loaded - lastLoaded);
-                    lastLoaded = loaded;
-                    // const globalPct = Math.min(99, (uploadedBytes/totalBytes)*100);
-                    // setGlobalProgress(globalPct, `${globalPct.toFixed(1)}%`);
-                });
-
-                if (!chunkResp.ok) {
-                    $("table[data-sha='" + server.fileHash + "']").remove();
-
-                    showUploadError(chunkResp.error, file.name);
-
-                    break;
-                }
-
-                // Показваме информация за качения файл
-                if (chunkResp && chunkResp.ok && chunkResp.res) {
-                    $('#add-success-info').append(chunkResp.res);
-
-                    $("table[data-sha='" + server.fileHash + "']").remove();
-
-                    $('#add-file-info').animate({
-                        scrollTop: $("#add-file-info").prop('scrollHeight')
-                    }, 2000);
-
-                    succShaArr[server.fileHash] = server.fileHash;
-                }
-
-                nextIndex++;
+            if (!result) continue;
+            $("table[data-sha='" + server.fileHash + "']").remove();
+            if (!result.ok) {
+                showUploadError(result.error, file.name);
+            } else if (result.res) {
+                $('#add-success-info').append(result.res);
+                $('#add-file-info').animate({
+                    scrollTop: $("#add-file-info").prop('scrollHeight')
+                }, 2000);
+                succShaArr[server.fileHash] = server.fileHash;
             }
         }
 
@@ -491,79 +432,6 @@ $(document).ready(function() {
         this.disabled = false;
     });
 });
-
-
-// ==== Инициализация при сървъра (preflight) ====
-async function initUploadOnServer(meta){
-    return uploadRequest({
-        method: 'POST',
-        url: uploadUrl,
-        headers: {'Content-Type': 'application/json'},
-        body: JSON.stringify({...meta, init: 1})
-    });
-
-}
-
-
-async function uploadRequest(options) {
-    try {
-        const response = await xhrWithRetry(options);
-        return JSON.parse(response.responseText);
-    } catch (error) {
-        return {ok: false, error: uploadErrStr};
-    }
-}
-
-
-function sleep(ms){ return new Promise(r=>setTimeout(r,ms)); }
-
-
-// ==== HTTP с retry/backoff ====
-async function xhrWithRetry({method, url, headers={}, body=null, onProgress=null}, attempt=0){
-    try{
-        const xhr = new XMLHttpRequest();
-        xhr.open(method, url, true);
-        for(const [k,v] of Object.entries(headers)){ xhr.setRequestHeader(k, v); }
-        if(onProgress){
-            xhr.upload.onprogress = (e)=>{ if(e.lengthComputable) onProgress(e.loaded, e.total); };
-        }
-        const res = await new Promise((resolve, reject)=>{
-            xhr.onreadystatechange = ()=>{ if(xhr.readyState===4){ resolve(xhr); } };
-            xhr.onerror = ()=>reject(new Error('XHR network error'));
-            xhr.send(body);
-        });
-        if(res.status>=200 && res.status<300) return res;
-        // 5xx/429 -> retry
-        if([0,429,500,502,503,504].includes(res.status)) throw new Error(`Retryable status ${res.status}`);
-        // non-retryable
-        const err = new Error(`HTTP ${res.status}`);
-        err.responseText = res.responseText;
-        err.retryable = false;
-        throw err;
-    }catch(err){
-        if(err.retryable !== false && attempt<MAX_RETRIES-1){
-            const backoff = BACKOFF_BASE_MS * Math.pow(2, attempt);
-            await sleep(backoff);
-            return xhrWithRetry({method,url,headers,body,onProgress}, attempt+1);
-        }
-        throw err;
-    }
-}
-
-
-async function uploadChunk({uploadId, file, start, end, index}, onProgress){
-    return uploadRequest({
-        method: 'POST',
-        url: uploadUrl,
-        headers: {
-            'Content-Type': 'application/octet-stream',
-            'X-Upload-Id': uploadId,
-            'X-Chunk-Index': String(index)
-        },
-        body: file.slice(start, end),
-        onProgress
-    });
-}
 
 
 /**

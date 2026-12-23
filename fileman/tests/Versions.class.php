@@ -314,6 +314,12 @@ class fileman_tests_Versions extends unit_Class
      */
     public static function test_documentHandles($mvc)
     {
+        self::withPowerUser(array(self::class, 'checkDocumentHandles'));
+    }
+
+
+    private static function checkDocumentHandles()
+    {
         list($fh, $before) = self::fileWithOldVersion();
         $notes = cls::get('doc_Notes');
         $files = cls::get('fileman_Files');
@@ -368,38 +374,47 @@ class fileman_tests_Versions extends unit_Class
      */
     public static function test_docLabel($mvc)
     {
+        self::withPowerUser(array(self::class, 'checkDocLabel'));
+    }
+
+
+    private static function checkDocLabel()
+    {
         list($fh, $before) = self::fileWithOldVersion();
         $fRec = fileman_Files::fetch(array("#fileHnd = '[#1#]'", $fh), '*', false);
         $v = tr('в.||v.');
         self::check(fileman_Versions::getDocLabel($fRec) === '', 'outside a document - no label');
         
-        $label = function ($note) use ($fRec) {
-            Mode::push('saveObjectsToCid', $note->containerId);
-            $res = strip_tags(fileman_Versions::getDocLabel($fRec));
-            Mode::pop('saveObjectsToCid');
-            
-            return $res;
+        $label = function ($note, $file) {
+            Mode::push('saveObjectsToCid', $note->containerId ?? null);
+            try {
+                return fileman_Versions::getDocLabel($file);
+            } finally {
+                Mode::pop('saveObjectsToCid');
+            }
         };
         
         $note = self::newNote($fh);
         self::setNote($note, array('state' => 'active', 'activatedOn' => $before));
-        $text = $label($note);
+        $text = strip_tags($label($note, $fRec));
         self::check(strpos($text, "{$v}1") !== false && strpos($text, "{$v}2") !== false, 'old document: its version and the latest');
-        self::check(trim($label(self::newNote($fh))) == "{$v}2", 'draft: the latest only');
+        self::check(trim(strip_tags($label(self::newNote($fh), $fRec))) == "{$v}2", 'draft: the latest only');
         
         // Файл с една версия - без етикет и без заявка
         $one = fileman_Files::fetchByFh(self::newFile());
-        Mode::push('saveObjectsToCid', $note->containerId);
-        self::check(fileman_Versions::getDocLabel($one) === '', 'single version - no label');
-        Mode::pop('saveObjectsToCid');
+        self::check($label($note, $one) === '', 'single version - no label');
         
         // Разделът „Версии“ с връзка към старата версия
         $data = (object) array('rec' => $fRec, 'tabs' => array('info' => new stdClass()));
         Request::push(array('currentTab' => 'versions'));
-        fileman_Versions::prepareFileTab($data);
-        Request::pop();
-        $html = isset($data->tabs['versions']) ? $data->tabs['versions']->html->getContent() : '';
-        $handle = doc_Containers::getDocument($note->containerId)->getHandle();
+        try {
+            fileman_Versions::prepareFileTab($data);
+        } finally {
+            Request::pop();
+        }
+        $tab = $data->tabs['versions'] ?? null;
+        $html = isset($tab->html) ? $tab->html->getContent() : '';
+        $handle = doc_Containers::getDocument($note->containerId ?? null)->getHandle();
         self::check(strpos($html, "{$fh}-1") !== false && strpos($html, $handle) !== false, 'versions tab with the old version and its document');
         
         $data = (object) array('rec' => $one, 'tabs' => array('info' => new stdClass()));
@@ -412,6 +427,12 @@ class fileman_tests_Versions extends unit_Class
      * Без вход манипулаторът дава само текущите данни, без историята.
      */
     public static function test_versionAccess($mvc)
+    {
+        self::withPowerUser(array(self::class, 'checkVersionAccess'));
+    }
+
+
+    private static function checkVersionAccess()
     {
         list($fh, $before) = self::fileWithOldVersion();
         $note = self::newNote($fh);
@@ -472,14 +493,23 @@ class fileman_tests_Versions extends unit_Class
      */
     public static function test_restore($mvc)
     {
+        self::withPowerUser(array(self::class, 'checkRestore'));
+    }
+
+
+    private static function checkRestore()
+    {
         list($fh, $before, $old, $new, $oldData) = self::fileWithOldVersion();
         
         Request::push(array('fh' => $fh, 'version' => 1));
-        cls::get('fileman_Versions')->act_Restore();
-        Request::pop();
+        try {
+            cls::get('fileman_Versions')->act_Restore();
+        } finally {
+            Request::pop();
+        }
         
         $versions = self::versions($fh);
-        self::check(array_keys($versions) == array(1, 2, 3) && $versions[3]->dataId == $oldData && !$versions[3]->to, 'restored as version 3');
+        self::check(array_keys($versions) == array(1, 2, 3) && ($versions[3]->dataId ?? null) == $oldData && empty($versions[3]->to), 'restored as version 3');
         self::check(fileman_Files::extractStr($fh) == $old && fileman_Files::extractStr($fh . '-2') == $new, 'current content is the old one, version 2 kept');
     }
     
@@ -514,13 +544,20 @@ class fileman_tests_Versions extends unit_Class
     public static function test_versionNotes($mvc)
     {
         expect(fileman_VersionNotes::storageReady(), 'Липсва таблицата за бележки към версии. Инициализирайте fileman.');
+        self::withPowerUser(array(self::class, 'checkVersionNotes'));
+    }
 
+
+    /**
+     * CLI няма сесия, а тестовата база може да е инициализирана с друг ник.
+     */
+    private static function withPowerUser(callable $test)
+    {
         if (PHP_SAPI !== 'cli') {
 
-            return self::checkVersionNotes();
+            return $test();
         }
 
-        // CLI няма потребителска сесия. Показването на бележките не трябва да създава такава.
         $mute = core_Session::$mute;
         $sudo = null;
         try {
@@ -528,11 +565,14 @@ class fileman_tests_Versions extends unit_Class
             if (core_Users::getCurrent() <= 0) {
                 $user = core_Users::isActiveUser(unit_Setup::get('DEFAULT_USER'));
                 $userId = (int) ($user->id ?? 0);
-                expect($userId > 0 && core_Users::isPowerUser($user), 'UNIT_DEFAULT_USER трябва да е активен потребител с роля powerUser');
+                if (!$userId || !core_Users::isPowerUser($user)) {
+                    $userId = (int) array_key_first(core_Users::getByRole('powerUser'));
+                }
+                expect($userId > 0, 'За тестовете на версиите е необходим активен потребител с роля powerUser');
                 $sudo = core_Users::sudo($userId);
             }
 
-            self::checkVersionNotes();
+            $test();
         } finally {
             core_Session::$mute = $mute;
             core_Users::exitSudo($sudo);
@@ -851,6 +891,7 @@ class fileman_tests_Versions extends unit_Class
     
     private static function check($condition, $message)
     {
-        ut::expectEqual($condition ? 'OK' : $message, 'OK');
+        // Двата тестови контролера прихващат expect(), но имат отделни дневници за грешките.
+        expect($condition, $message);
     }
 }

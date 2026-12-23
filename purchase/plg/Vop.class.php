@@ -387,12 +387,19 @@ class purchase_plg_Vop extends core_Plugin
         $form->setOptions('month', $options);
 
         // Месецът може да дойде от линк (напр. от експорт), иначе е предходният
-        $form->input('month', 'silent');
-        if (isset($form->rec->month) && !isset($options[$form->rec->month])) {
-            unset($form->rec->month);
-        }
         $keys = array_keys($options);
-        $form->setDefault('month', $keys[1] ?? $keys[0]);
+        $default = $keys[1] ?? $keys[0];
+        $month = Request::get('month', 'varchar');
+        if (!empty($month) && !isset($options[$month])) {
+            // Невъзможният месец се заменя и в заявката - иначе формата пак го чете и дава грешка
+            Request::push(array('month' => $default));
+            if (preg_match('/^\d{4}-\d{2}$/', $month)) {
+                $monthVerbal = dt::mysql2verbal("{$month}-01", 'm.Y');
+                core_Statuses::newStatus("|Протоколи за ВОП за|* {$monthVerbal} |не се генерират - месецът е преди началната дата в настройките на покупките|*!", 'warning');
+            }
+        }
+        $form->input('month', 'silent');
+        $form->setDefault('month', $default);
     }
 
 

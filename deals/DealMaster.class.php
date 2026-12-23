@@ -1527,7 +1527,11 @@ abstract class deals_DealMaster extends deals_DealBase
         if (!empty($fields['-single'])) {
             if (core_Users::haveRole('partner')) {
                 unset($row->closedDocuments);
-                unset($row->initiatorId);
+
+                // Партньорите виждат само инициатор партньор, не и наш служител
+                if (empty($rec->initiatorId) || !core_Users::haveRole('partner', $rec->initiatorId)) {
+                    unset($row->initiatorId);
+                }
                 unset($row->dealerId);
             }
             

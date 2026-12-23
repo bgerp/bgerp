@@ -78,6 +78,7 @@
                                         <!--ET_BEGIN vatDate-->  
                                         <span class='quiet'>|Данъчно събитие|* / <i>Taxable event</i>:</span> [#vatDate#] &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;
                                         <!--ET_END vatDate-->
+<!--ET_BEGIN customsDeclarationMrn--><div><span class='quiet'>|МД|*:</span> [#customsDeclarationMrn#]</div><!--ET_END customsDeclarationMrn-->
                                         <!--ET_BEGIN dueDate-->
                                         <div><span class='quiet'>|Плащане до|*:</span> [#dueDate#]</div>
                                         <!--ET_END dueDate--> 
