@@ -1,0 +1,3603 @@
+/*
+ * Вътрешна тема v2 - нов лейаут и осъвременен бизнес изглед.
+ *
+ * Зарежда се след common.css и Application.css от core_page_InternalV2.
+ * Лейаут: постоянен сгъваем ляв панел (.v2-sidebar: лого, навигация, отметки),
+ * горна лента (.v2-topbar: меню, търсене, известия, потребител) и съдържание
+ * (.v2-content) в бяла карта върху светъл фон.
+ *
+ * Състоянията (.state-*) запазват цветовете си като значение, но вместо фон
+ * на целия ред се показват като лента отляво на реда и като цветен етикет
+ * с рамка за надписите.
+ *
+ * Бележка: компилира се и с PHPSass, затова имената на CSS променливите
+ * са без цифри, а не се ползват invert()/grayscale() като филтри.
+ */
+
+$ui-canvas: #f4f5f7;
+$ui-border: #e4e7ec;
+$ui-border-strong: #cfd4dc;
+$ui-bg-soft: #f8f9fb;
+$ui-bg-muted: #eef0f3;
+$ui-bg-hover: #f3f4f6;
+$ui-text: #1f2937;
+$ui-text-soft: #4b5563;
+$ui-text-muted: #6b7280;
+$ui-link: #0b5cad;
+$ui-link-hover: #083f78;
+$ui-radius: 8px;
+$ui-radius-sm: 6px;
+$ui-radius-lg: 12px;
+$ui-shadow: 0 1px 2px rgba(16, 24, 40, 0.05), 0 1px 3px rgba(16, 24, 40, 0.06);
+$ui-shadow-lg: 0 12px 32px rgba(16, 24, 40, 0.16), 0 2px 6px rgba(16, 24, 40, 0.08);
+
+$sidebar-width: 256px;
+$topbar-height: 54px;
+
+/* Цветове на състоянията (значението е запазено, вече като рамка/текст) */
+$st-draft: #0891b2;
+$st-active: #ea7a12;
+$st-opened: #16a34a;
+$st-pending: #9333ea;
+$st-closed: #6b7280;
+$st-stopped: #c98a00;
+$st-rejected: #dc2626;
+$st-waiting: #65a30d;
+$st-wakeup: #15803d;
+$st-free: #0284c7;
+$st-template: #4f46e5;
+$st-hidden: #b58900;
+$st-revert: #a16207;
+$st-created: #be185d;
+$st-restore: #0369a1;
+$st-edited: #0f61a0;
+$st-debit: #16a34a;
+$st-credit: #dc2626;
+$st-late: #dc2626;
+
+/* Стойности по подразбиране. core_page_InternalV2 ги презаписва в :root според цвета на домейна */
+html {
+    --theme-color: #2a6db0;
+    --ui-accent: #2a6db0;
+    --ui-accent-strong: #2a6db0;
+    --ui-accent-dark: #22578d;
+    --ui-accent-soft: #e8f0fa;
+    --ui-accent-ring: rgba(42, 109, 176, 0.25);
+}
+
+@supports (color: color-mix(in srgb, red, blue)) {
+    html {
+        --ui-accent-soft: color-mix(in srgb, var(--ui-accent-strong) 10%, #fff);
+        --ui-accent-ring: color-mix(in srgb, var(--ui-accent-strong) 28%, transparent);
+    }
+}
+
+@mixin shadow($sh-top, $sh-left, $sh-dist, $sh-col) {
+    box-shadow: $sh-top $sh-left $sh-dist $sh-col;
+}
+
+/* ред в таблица със състояние: лента отляво вместо фон */
+@mixin v2-row($c) {
+    background-color: transparent !important;
+    > td:first-child {
+        box-shadow: inset 4px 0 0 $c;
+    }
+}
+
+/* надпис/етикет със състояние: цветен текст и тънка рамка */
+@mixin v2-label($c) {
+    background-color: transparent !important;
+    color: $c;
+    box-shadow: inset 0 0 0 1px rgba($c, 0.45);
+    border-radius: 5px;
+    padding: 0 5px;
+}
+
+/* линк със състояние: малка точка в цвета на състоянието след текста */
+@mixin v2-dot($c) {
+    background-color: transparent !important;
+    &:after {
+        content: "";
+        display: inline-block;
+        width: 7px;
+        height: 7px;
+        border-radius: 50%;
+        background: $c;
+        margin-left: 6px;
+        vertical-align: middle;
+    }
+}
+
+/* Плоски заместители на старите градиенти (ползват се чрез @extend) */
+.gradient-light {
+    background: $ui-bg-muted;
+    border: 1px solid $ui-border-strong !important;
+}
+
+.gradient-dark {
+    background: var(--ui-accent);
+}
+
+
+/* =========================================================================
+   Основа: фон, шрифт, линкове, скролбар
+   ========================================================================= */
+body {
+    background: $ui-canvas;
+    color: $ui-text;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+}
+
+body.wide {
+    font-size: 15px;
+}
+
+a {
+    &:link, &:visited {
+        color: $ui-link;
+    }
+    &:hover {
+        color: $ui-link-hover;
+    }
+    &.out {
+        color: #1a66d6;
+        &:visited {
+            color: #6633cc;
+        }
+    }
+}
+
+h1, h2, h3 {
+    color: #111827;
+    letter-spacing: -0.01em;
+}
+
+.listTitle {
+    font-weight: 600;
+}
+
+.wide ::-webkit-scrollbar {
+    width: 10px;
+    height: 10px;
+}
+
+.wide ::-webkit-scrollbar-track {
+    background: transparent;
+}
+
+.wide ::-webkit-scrollbar-thumb {
+    background: #c5cad3;
+    border-radius: 8px;
+    border: 2px solid $ui-canvas;
+    &:hover {
+        background: #aeb5c0;
+    }
+}
+
+// цвят при highlight: при търсене и при селектиране в "с избраните"
+.highlight, .highlight-row {
+    background-color: #ffffbb;
+}
+
+// цвят на селектирания ред в autocomplete
+.dropdown-menu > .active > a,
+.dropdown-menu > .active > a:hover,
+.dropdown-menu > .active > a:focus,
+.dropdown-menu > li > a:hover,
+.dropdown-menu > li > a:focus {
+    background: var(--ui-accent-strong);
+    color: #fff;
+}
+
+.hidden {
+    display: none;
+}
+
+.debug_block {
+    display: block;
+}
+
+
+/* =========================================================================
+   Лейаут: панел + главна колона
+   ========================================================================= */
+.v2-app {
+    display: block;
+    min-height: 100vh;
+}
+
+.v2-sidebar {
+    position: fixed;
+    top: 0;
+    left: 0;
+    bottom: 0;
+    width: $sidebar-width;
+    box-sizing: border-box;
+    background: #fff;
+    border-right: 1px solid $ui-border;
+    overflow-y: auto;
+    overflow-x: hidden;
+    z-index: 1000;
+    display: flex;
+    flex-direction: column;
+}
+
+.v2-main {
+    margin-left: $sidebar-width;
+    min-width: 0;
+    min-height: 100vh;
+}
+
+.v2-ready .v2-sidebar, .v2-ready .v2-main {
+    transition: transform 0.2s ease, margin-left 0.2s ease;
+}
+
+/* сгънат панел (десктоп) */
+.v2-sidebar-collapsed .v2-sidebar {
+    transform: translateX(-100%);
+}
+
+.v2-sidebar-collapsed .v2-main {
+    margin-left: 0;
+}
+
+.v2-backdrop {
+    display: none;
+    position: fixed;
+    top: 0;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    background: rgba(16, 24, 40, 0.4);
+    z-index: 999;
+}
+
+/* тесен екран: панелът е скрит и се показва над съдържанието */
+.narrow .v2-sidebar {
+    transform: translateX(-100%);
+    width: 280px;
+    max-width: 85vw;
+    box-shadow: none;
+}
+
+.narrow .v2-main {
+    margin-left: 0;
+}
+
+.narrow .v2-sidebar-open .v2-sidebar {
+    transform: none;
+    box-shadow: $ui-shadow-lg;
+}
+
+.narrow .v2-sidebar-open .v2-backdrop {
+    display: block;
+}
+
+.narrow .v2-sidebar-collapsed .v2-sidebar {
+    transform: translateX(-100%);
+}
+
+.narrow .v2-sidebar-open.v2-sidebar-collapsed .v2-sidebar {
+    transform: none;
+}
+
+@media screen and (max-width: 900px) {
+    .wide .v2-sidebar {
+        transform: translateX(-100%);
+    }
+    .wide .v2-main {
+        margin-left: 0;
+    }
+    .wide .v2-sidebar-open .v2-sidebar {
+        transform: none;
+        box-shadow: $ui-shadow-lg;
+    }
+    .wide .v2-sidebar-open .v2-backdrop {
+        display: block;
+    }
+}
+
+
+/* =========================================================================
+   Панел: лого
+   ========================================================================= */
+/* блокът с името на системата е в цвета на инсталацията - така се различават
+   локални и реални системи от пръв поглед (при светъл цвят се ползва потъмненият) */
+.v2-brand {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    height: $topbar-height;
+    box-sizing: border-box;
+    padding: 0 10px 0 18px;
+    background: var(--ui-accent-strong);
+    border-bottom: 1px solid rgba(0, 0, 0, 0.08);
+    flex: 0 0 auto;
+    .v2-icon-btn {
+        color: #fff;
+        img {
+            filter: unquote("brightness(0) invert(1)");
+        }
+        &:hover {
+            background: rgba(255, 255, 255, 0.18);
+        }
+    }
+}
+
+.logoText {
+    font-weight: 700;
+    font-size: 19px;
+    letter-spacing: -0.01em;
+    display: inline-flex;
+    align-items: center;
+    white-space: nowrap;
+    min-width: 0;
+    &:before {
+        content: "";
+        display: inline-block;
+        width: 14px;
+        height: 14px;
+        border-radius: 4px;
+        background: rgba(255, 255, 255, 0.92);
+        margin-right: 9px;
+        flex: 0 0 auto;
+    }
+    a {
+        color: #fff !important;
+        overflow: hidden;
+        text-overflow: ellipsis;
+    }
+}
+
+/* иконни бутони (меню, известия) */
+.v2-icon-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 36px;
+    height: 36px;
+    border-radius: $ui-radius;
+    cursor: pointer;
+    position: relative;
+    flex: 0 0 auto;
+    transition: background-color 0.15s ease;
+    img {
+        width: 18px;
+        height: 18px;
+        opacity: 0.6;
+        transition: opacity 0.15s ease;
+    }
+    &:hover {
+        background: $ui-bg-hover;
+        img {
+            opacity: 0.95;
+        }
+    }
+}
+
+.v2-sidebar-close {
+    display: none;
+}
+
+.narrow .v2-sidebar-close {
+    display: inline-flex;
+}
+
+@media screen and (max-width: 900px) {
+    .wide .v2-sidebar-close {
+        display: inline-flex;
+    }
+}
+
+
+/* =========================================================================
+   Панел: навигация
+   ========================================================================= */
+.v2-nav {
+    flex: 1 0 auto;
+    padding: 10px 10px 6px;
+}
+
+#nav-panel ul, #nav-panel ul li {
+    margin: 0;
+    padding: 0;
+    display: block;
+    list-style: none;
+}
+
+#nav-panel > .v2-nav > ul > li {
+    margin-bottom: 2px;
+}
+
+/* заглавие на група */
+#nav-panel li > div {
+    display: flex;
+    align-items: center;
+    cursor: pointer;
+    font-size: 0.86em;
+    font-weight: 600;
+    color: $ui-text-soft;
+    padding: 7px 8px 7px 6px;
+    border-radius: $ui-radius-sm;
+    letter-spacing: 0.01em;
+    transition: color 0.15s ease, background-color 0.15s ease;
+    &:hover {
+        color: #111827;
+        background: $ui-bg-hover;
+    }
+}
+
+#nav-panel li.selected > div, #nav-panel li.open > div {
+    color: #111827;
+}
+
+/* елемент от подменюто */
+#nav-panel li a {
+    display: block;
+    color: $ui-text-soft;
+    padding: 6px 10px 6px 32px;
+    margin: 1px 0;
+    font-size: 0.9em;
+    font-weight: 500;
+    border-radius: $ui-radius-sm;
+    transition: color 0.15s ease, background-color 0.15s ease;
+    &:hover {
+        color: #111827;
+        background: $ui-bg-hover;
+    }
+}
+
+#nav-panel li.selected > a {
+    background: var(--ui-accent-soft);
+    color: var(--ui-accent-dark);
+    font-weight: 600;
+}
+
+#nav-panel .submenuBlock {
+    padding-bottom: 4px;
+}
+
+/* стрелка на групата: CSS шеврон вместо картинка */
+#nav-panel .arrow {
+    width: 20px;
+    height: 14px;
+    display: inline-block;
+    position: relative;
+    flex: 0 0 auto;
+    background: none !important;
+    &:before {
+        content: "";
+        position: absolute;
+        left: 5px;
+        top: 3px;
+        width: 5px;
+        height: 5px;
+        border-right: 2px solid $ui-text-muted;
+        border-bottom: 2px solid $ui-text-muted;
+        transform: rotate(-45deg);
+        transition: transform 0.15s ease;
+    }
+}
+
+#nav-panel .open .arrow {
+    background: none !important;
+    &:before {
+        top: 1px;
+        transform: rotate(45deg);
+    }
+}
+
+#nav-panel .open .submenuBlock {
+    display: block;
+}
+
+
+/* =========================================================================
+   Панел: отметки
+   ========================================================================= */
+.v2-bookmarks {
+    flex: 0 0 auto;
+    padding: 10px 10px 16px;
+    border-top: 1px solid $ui-border;
+}
+
+.sideBarTitle {
+    color: $ui-text-muted;
+    font-weight: 600;
+    font-size: 0.78em;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    padding: 4px 6px;
+    position: relative;
+}
+
+.bookmarkLink {
+    display: inline-block;
+    float: right;
+    margin-left: 10px;
+    opacity: 0.55;
+    transition: opacity 0.3s;
+    img {
+        width: 16px;
+        height: 16px;
+        border-radius: 0;
+        vertical-align: middle;
+    }
+    &:hover {
+        opacity: 1;
+    }
+}
+
+.bookmarkText {
+    margin-right: 5px;
+    font-size: 1em;
+}
+
+.bookmark-links {
+    font-size: 0.9em;
+    margin-top: 6px;
+    ul {
+        padding-left: 0;
+    }
+    li {
+        display: block;
+    }
+    a, span {
+        background: url("../img/12/star-yellow.png") 8px center no-repeat;
+        margin-left: 0px;
+        padding-left: 28px;
+        outline: none;
+        color: $ui-text-soft;
+        display: block;
+        font-size: 0.97em;
+        border-bottom: none;
+        border-radius: $ui-radius-sm;
+        padding-top: 6px;
+        padding-bottom: 6px;
+        transition: background-color 0.15s ease;
+        &.bookmark-external-url.out {
+            color: $ui-text-soft;
+            &:visited {
+                color: #6633cc;
+            }
+        }
+        &:hover {
+            background-color: $ui-bg-hover;
+            color: #111827;
+        }
+        &.out {
+            background: url("../img/12/star-out.png") 8px center no-repeat;
+            &:hover {
+                background-color: $ui-bg-hover;
+            }
+        }
+        /* текущата страница (инлайн фонът от bgerp_Bookmark се заменя) */
+        &.active {
+            background-color: var(--ui-accent-soft) !important;
+            color: var(--ui-accent-dark) !important;
+            font-weight: 600;
+        }
+    }
+    .ul-group {
+        margin: 0;
+        .bookmark-group {
+            border-bottom: none;
+            padding-top: 6px;
+            padding-bottom: 6px;
+            display: block;
+            font-weight: 600;
+        }
+        &:hover {
+            cursor: pointer;
+        }
+        &.open .bookmark-group {
+            background: url("../img/12/minus-border.png") 7px center no-repeat;
+        }
+        &:not(.open) .bookmark-group {
+            background: url("../img/12/plus-border.png") 7px center no-repeat;
+        }
+        .bookmark-group {
+            padding-left: 28px;
+            color: $ui-text-soft;
+        }
+        a {
+            padding-left: 36px;
+            background-position: 16px center;
+            margin-left: 0px;
+        }
+    }
+}
+
+.bookmark-wrong-url {
+    color: #dc2626;
+}
+
+
+/* =========================================================================
+   Горна лента
+   ========================================================================= */
+#framecontentTop.v2-topbar {
+    position: sticky;
+    top: 0;
+    z-index: 900;
+    display: flex;
+    overflow: visible;
+    width: auto;
+    color: inherit;
+    align-items: center;
+    gap: 10px;
+    height: $topbar-height;
+    box-sizing: border-box;
+    padding: 0 20px;
+    background: #fff;
+    border-bottom: 1px solid $ui-border;
+    /* по-дебела лента в цвета на инсталацията, продължение на блока с името в панела */
+    box-shadow: inset 0 4px 0 var(--ui-accent-strong);
+}
+
+.v2-topbar-spacer {
+    flex: 1 1 auto;
+}
+
+/* името на системата се показва и в горната лента, когато панелът е скрит (сгънат или тесен екран) */
+.v2-topbar-brand {
+    display: none;
+    flex: 0 0 auto;
+    box-sizing: border-box;
+    font-size: 15px;
+    padding: 3px 11px 3px 9px;
+    border-radius: 999px;
+    background: var(--ui-accent-strong);
+    max-width: 34vw;
+    &:before {
+        width: 10px;
+        height: 10px;
+        margin-right: 7px;
+    }
+}
+.v2-sidebar-collapsed .v2-topbar-brand, .narrow .v2-topbar-brand {
+    display: inline-flex;
+}
+@media screen and (max-width: 900px) {
+    .wide .v2-topbar-brand {
+        display: inline-flex;
+    }
+}
+
+/* търсене: видимо поле, видовете търсене се показват при фокус */
+.v2-search {
+    position: relative;
+    display: flex;
+    align-items: center;
+    flex: 0 1 420px;
+    min-width: 160px;
+    height: 36px;
+    box-sizing: border-box;
+    background: $ui-bg-soft;
+    border: 1px solid $ui-border;
+    border-radius: $ui-radius;
+    padding: 0 8px 0 10px;
+    transition: border-color 0.15s ease, box-shadow 0.15s ease, background-color 0.15s ease;
+    .v2-search-icon {
+        display: inline-flex;
+        flex: 0 0 auto;
+        img {
+            opacity: 0.5;
+        }
+    }
+    input.search-input-modern {
+        flex: 1 1 auto;
+        min-width: 0;
+        border: none !important;
+        background: transparent !important;
+        box-shadow: none !important;
+        padding: 4px 8px;
+        font-size: 0.95em;
+        height: auto;
+        margin: 0;
+        color: $ui-text;
+        outline: none;
+    }
+    &.open, &:focus-within {
+        background: #fff;
+        border-color: var(--ui-accent-strong);
+        box-shadow: 0 0 0 3px var(--ui-accent-ring);
+    }
+    .v2-search-types {
+        display: none;
+        position: absolute;
+        top: 40px;
+        left: 0;
+        width: 300px;
+        max-width: 100%;
+        box-sizing: border-box;
+        background: #fff;
+        border: 1px solid $ui-border;
+        border-radius: $ui-radius-lg;
+        box-shadow: $ui-shadow-lg;
+        padding: 6px;
+        z-index: 1000;
+        table {
+            width: 100%;
+        }
+        td {
+            display: flex;
+            flex-direction: column;
+            gap: 1px;
+        }
+        a {
+            display: block;
+            padding: 6px 10px 6px 34px !important;
+            line-height: 20px;
+            border-radius: $ui-radius-sm;
+            color: $ui-text !important;
+            font-size: 0.95em;
+            background-position: 10px center !important;
+            &:hover {
+                background-color: $ui-bg-hover;
+            }
+        }
+    }
+    &.open .v2-search-types {
+        display: block;
+    }
+    /* последни търсения (от datalist-а на старата тема) */
+    .v2-search-recent {
+        margin-top: 6px;
+        padding-top: 6px;
+        border-top: 1px solid $ui-border;
+        .v2-search-recent-title {
+            padding: 4px 10px 2px;
+            font-size: 0.72em;
+            font-weight: 600;
+            text-transform: uppercase;
+            letter-spacing: 0.05em;
+            color: $ui-text-muted;
+        }
+        a {
+            padding-left: 34px !important;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            white-space: nowrap;
+            color: $ui-text-muted !important;
+            background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%239ca3af' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M12 8l0 4l2 2'/%3E%3Cpath d='M3.05 11a9 9 0 1 1 .5 4m-.5 5v-5h5'/%3E%3C/svg%3E") no-repeat 10px center;
+            &:hover {
+                background-color: $ui-bg-hover;
+            }
+        }
+    }
+}
+
+// махната стрелка в полето за търсене
+.search-input-modern::-webkit-calendar-picker-indicator, .search-input-modern::-webkit-list-button {
+    display: none !important;
+    opacity: 0 !important;
+}
+
+/* известия: един линк (#nCntLink) - камбанка като фон и броят до нея;
+   при неразгледани известия пилът е червен, иначе е само камбанка */
+$v2-bell: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='18' height='18' viewBox='0 0 24 24' fill='none' stroke='%234b5563' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M10 5a2 2 0 1 1 4 0a7 7 0 0 1 4 6v3a4 4 0 0 0 2 3h-16a4 4 0 0 0 2 -3v-3a7 7 0 0 1 4 -6'/%3E%3Cpath d='M9 17v1a3 3 0 0 0 6 0v-1'/%3E%3C/svg%3E");
+$v2-bell-red: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='18' height='18' viewBox='0 0 24 24' fill='none' stroke='%23dc2626' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M10 5a2 2 0 1 1 4 0a7 7 0 0 1 4 6v3a4 4 0 0 0 2 3h-16a4 4 0 0 0 2 -3v-3a7 7 0 0 1 4 -6'/%3E%3Cpath d='M9 17v1a3 3 0 0 0 6 0v-1'/%3E%3C/svg%3E");
+
+.v2-notify {
+    display: inline-flex;
+    flex: 0 0 auto;
+    a {
+        display: inline-flex;
+        align-items: center;
+        height: 36px;
+        box-sizing: border-box;
+        padding: 0 9px 0 34px;
+        border-radius: 999px;
+        border: 1px solid transparent;
+        background: $v2-bell no-repeat 9px center;
+        color: $ui-text !important;
+        font-size: 0.85em;
+        font-weight: 600 !important;
+        line-height: 34px;
+        text-decoration: none !important;
+        transition: background-color 0.15s ease;
+        &:hover {
+            background-color: $ui-bg-hover;
+        }
+        /* няма неразгледани: само камбанката, без число */
+        &.noNtf {
+            width: 36px;
+            padding: 0;
+            font-size: 0;
+            background-position: center;
+        }
+        /* има неразгледани: червен пил с броя */
+        &.haveNtf {
+            background-image: $v2-bell-red;
+            background-color: #fef2f2;
+            border-color: #fecaca;
+            color: #b91c1c !important;
+            &:hover {
+                background-color: #fee2e2;
+            }
+        }
+    }
+}
+
+/* падащо меню (потребител) */
+.v2-dropdown {
+    position: relative;
+    flex: 0 0 auto;
+    .v2-dropdown-toggle {
+        display: inline-flex;
+        align-items: center;
+        cursor: pointer;
+        padding: 2px 20px 2px 2px;
+        border-radius: 20px;
+        background: transparent url('../img/16/arrow_down3.png') right 3px center no-repeat;
+        transition: background-color 0.15s ease;
+        img {
+            width: 32px;
+            height: 32px;
+            border-radius: 50%;
+            display: block;
+        }
+        &:hover {
+            background-color: $ui-bg-hover;
+        }
+    }
+    .v2-dropdown-menu {
+        display: none;
+        position: absolute;
+        top: 44px;
+        right: 0;
+        min-width: 190px;
+        padding: 6px;
+        background: #fff;
+        border: 1px solid $ui-border;
+        border-radius: $ui-radius-lg;
+        box-shadow: $ui-shadow-lg;
+        z-index: 1000;
+        a {
+            display: block;
+            padding: 8px 20px 8px 32px;
+            clear: both;
+            font-weight: normal;
+            font-size: 0.95em;
+            white-space: nowrap;
+            border-radius: $ui-radius-sm;
+            background-position: 9px center !important;
+            &:not(.profile) {
+                color: $ui-text !important;
+            }
+            &:hover {
+                background-color: $ui-bg-hover;
+            }
+        }
+    }
+    &.open .v2-dropdown-menu {
+        display: block;
+    }
+}
+
+.menuDivider {
+    height: 1px;
+    margin: 5px 4px;
+    overflow: hidden;
+    background-color: $ui-border;
+}
+
+
+/* =========================================================================
+   Съдържание
+   ========================================================================= */
+.v2-content {
+    padding: 16px 20px 32px;
+}
+
+#statuses {
+    padding: 0 20px;
+}
+
+#navBar {
+    padding: 0 20px;
+}
+
+/* табове на пакета: подчертан ред над картата */
+.v2-content > .tab-control > .tab-row {
+    display: flex;
+    align-items: flex-end;
+    border-bottom: 1px solid $ui-border;
+    margin: 0 0 18px;
+    padding: 0;
+    position: static;
+    overflow: visible;
+    background: transparent;
+    .row-holder {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 2px;
+        width: auto;
+        /* core_Tabs слага табовете в допълнителен div (#head-packWrapper) */
+        > div {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 2px;
+        }
+    }
+    .tab {
+        display: block;
+        float: none;
+        margin: 0;
+        padding: 9px 14px 10px !important;
+        font-size: 0.93em;
+        white-space: nowrap;
+        position: relative;
+        top: 0;
+        line-height: normal;
+        border: none !important;
+        border-radius: $ui-radius-sm $ui-radius-sm 0 0;
+        background: transparent !important;
+        box-shadow: inset 0 -2px 0 transparent;
+        transition: color 0.15s ease, box-shadow 0.15s ease, background-color 0.15s ease;
+        a, span {
+            color: $ui-text-soft;
+            font-weight: 500;
+        }
+        &:hover {
+            background: rgba(255, 255, 255, 0.7) !important;
+            a {
+                color: #111827;
+            }
+        }
+        &.selected {
+            box-shadow: inset 0 -2px 0 var(--ui-accent-strong);
+            a, span {
+                color: var(--ui-accent-dark) !important;
+                font-weight: 600;
+            }
+        }
+    }
+    > .tooltip-button {
+        position: relative;
+        top: 0 !important;
+        margin: 0 0 8px 10px !important;
+    }
+}
+
+/* работната карта */
+.v2-content > .tab-control > .tab-page {
+    position: static;
+    top: 0;
+    margin: 0;
+    padding: 20px 20px 24px;
+    background: #fff;
+    border: 1px solid $ui-border;
+    border-radius: $ui-radius-lg;
+    box-shadow: $ui-shadow;
+}
+
+/* порталът е от карти - там картата-обвивка е прозрачна */
+.v2-content > .tab-control > .tab-page:has(> .defaultPortal),
+.v2-content > .tab-control > .tab-page:has(> .narrowPortalBlocks) {
+    background: transparent;
+    border: none;
+    box-shadow: none;
+    padding: 0;
+}
+
+.narrow {
+    .v2-content {
+        padding: 10px 10px 24px;
+    }
+    #statuses, #navBar {
+        padding: 0 10px;
+    }
+    .v2-content > .tab-control > .tab-row {
+        flex-wrap: nowrap;
+        overflow-x: auto;
+        -webkit-overflow-scrolling: touch;
+        margin-bottom: 10px;
+        .row-holder, .row-holder > div {
+            flex-wrap: nowrap;
+        }
+        .tab {
+            padding: 8px 10px 9px !important;
+            font-size: 0.9em;
+        }
+    }
+    .v2-content > .tab-control > .tab-page {
+        padding: 12px 10px 14px;
+        border-radius: $ui-radius;
+    }
+    #framecontentTop.v2-topbar {
+        padding: 0 10px;
+        gap: 6px;
+    }
+    .v2-search {
+        flex: 1 1 auto;
+        min-width: 90px;
+    }
+    .v2-topbar-brand {
+        max-width: 24vw;
+        font-size: 14px;
+        padding: 2px 9px 2px 8px;
+    }
+    /* на тесен екран падащото меню на търсенето е на цялата ширина под лентата */
+    .v2-search .v2-search-types {
+        position: fixed;
+        top: $topbar-height + 4px;
+        left: 10px;
+        right: 10px;
+        width: auto;
+        max-width: none;
+    }
+}
+
+.narrow .tab-title {
+    display: inline-block !important;
+}
+
+select.tab-control, select.tab-control option {
+    font-size: 0.9em;
+    padding-top: 0;
+}
+
+
+/* =========================================================================
+   Състояния: цветът е в рамката и текста, не във фона
+   ========================================================================= */
+tr.state-draft { @include v2-row($st-draft); }
+tr.state-active { @include v2-row($st-active); }
+tr.state-opened { @include v2-row($st-opened); }
+tr.state-pending { @include v2-row($st-pending); }
+tr.state-closed { @include v2-row($st-closed); }
+tr.state-stopped, tr.state-blocked { @include v2-row($st-stopped); }
+tr.state-rejected { @include v2-row($st-rejected); }
+tr.state-waiting { @include v2-row($st-waiting); }
+tr.state-wakeup { @include v2-row($st-wakeup); }
+tr.state-free { @include v2-row($st-free); }
+tr.state-template { @include v2-row($st-template); }
+tr.state-hidden { @include v2-row($st-hidden); }
+tr.state-revert { @include v2-row($st-revert); }
+tr.state-created { @include v2-row($st-created); }
+tr.state-restore { @include v2-row($st-restore); }
+tr.state-edited { @include v2-row($st-edited); }
+tr.state-debit { @include v2-row($st-debit); }
+tr.state-credit { @include v2-row($st-credit); }
+tr.state-removed { @include v2-row($st-closed); }
+
+/* извън редовете на таблици: без фон; етикетите (span, номер на документ) са с рамка, линковете - с точка */
+.state-draft:not(tr):not(td):not(th):not(option), .state-active:not(tr):not(td):not(th):not(option), .state-opened:not(tr):not(td):not(th):not(option), .state-pending:not(tr):not(td):not(th):not(option), .state-closed:not(tr):not(td):not(th):not(option), .state-rejected:not(tr):not(td):not(th):not(option), .state-waiting:not(tr):not(td):not(th):not(option), .state-wakeup:not(tr):not(td):not(th):not(option), .state-free:not(tr):not(td):not(th):not(option), .state-template:not(tr):not(td):not(th):not(option), .state-hidden:not(tr):not(td):not(th):not(option), .state-revert:not(tr):not(td):not(th):not(option), .state-created:not(tr):not(td):not(th):not(option), .state-restore:not(tr):not(td):not(th):not(option), .state-edited:not(tr):not(td):not(th):not(option), .state-debit:not(tr):not(td):not(th):not(option), .state-credit:not(tr):not(td):not(th):not(option), .state-blocked:not(tr):not(td):not(th):not(option), .state-removed:not(tr):not(td):not(th):not(option) {
+    background-color: transparent !important;
+}
+
+span.state-draft, .document-handler.state-draft { @include v2-label($st-draft); }
+span.state-active, .document-handler.state-active { @include v2-label($st-active); }
+span.state-opened, .document-handler.state-opened { @include v2-label($st-opened); }
+span.state-pending, .document-handler.state-pending { @include v2-label($st-pending); }
+span.state-closed, .document-handler.state-closed { @include v2-label($st-closed); }
+span.state-rejected, .document-handler.state-rejected { @include v2-label($st-rejected); }
+span.state-waiting, .document-handler.state-waiting { @include v2-label($st-waiting); }
+span.state-wakeup, .document-handler.state-wakeup { @include v2-label($st-wakeup); }
+span.state-free, .document-handler.state-free { @include v2-label($st-free); }
+span.state-template, .document-handler.state-template { @include v2-label($st-template); }
+span.state-hidden, .document-handler.state-hidden { @include v2-label($st-hidden); }
+span.state-revert, .document-handler.state-revert { @include v2-label($st-revert); }
+span.state-created, .document-handler.state-created { @include v2-label($st-created); }
+span.state-restore, .document-handler.state-restore { @include v2-label($st-restore); }
+span.state-edited, .document-handler.state-edited { @include v2-label($st-edited); }
+span.state-debit, .document-handler.state-debit { @include v2-label($st-debit); }
+span.state-credit, .document-handler.state-credit { @include v2-label($st-credit); }
+span.state-blocked, .document-handler.state-blocked { @include v2-label($st-stopped); }
+span.state-stopped, .document-handler.state-stopped { @include v2-label($st-stopped); }
+span.state-removed, .document-handler.state-removed { @include v2-label($st-closed); }
+
+a.state-draft { @include v2-dot($st-draft); }
+a.state-active { @include v2-dot($st-active); }
+a.state-opened { @include v2-dot($st-opened); }
+a.state-pending { @include v2-dot($st-pending); }
+a.state-closed { @include v2-dot($st-closed); }
+a.state-rejected { @include v2-dot($st-rejected); }
+a.state-waiting { @include v2-dot($st-waiting); }
+a.state-wakeup { @include v2-dot($st-wakeup); }
+a.state-free { @include v2-dot($st-free); }
+a.state-template { @include v2-dot($st-template); }
+a.state-hidden { @include v2-dot($st-hidden); }
+a.state-revert { @include v2-dot($st-revert); }
+a.state-created { @include v2-dot($st-created); }
+a.state-restore { @include v2-dot($st-restore); }
+a.state-edited { @include v2-dot($st-edited); }
+a.state-debit { @include v2-dot($st-debit); }
+a.state-credit { @include v2-dot($st-credit); }
+a.state-blocked, a.state-stopped { @include v2-dot($st-stopped); }
+a.state-removed { @include v2-dot($st-closed); }
+
+/* опции в селект */
+option.state-draft { color: $st-draft; background: transparent; }
+option.state-active { color: $st-active; background: transparent; }
+option.state-opened { color: $st-opened; background: transparent; }
+option.state-pending { color: $st-pending; background: transparent; }
+option.state-closed { color: $st-closed; background: transparent; }
+option.state-stopped, option.state-blocked { color: $st-stopped; background: transparent; }
+option.state-rejected { color: $st-rejected; background: transparent; }
+option.state-waiting { color: $st-waiting; background: transparent; }
+option.state-wakeup { color: $st-wakeup; background: transparent; }
+option.state-free { color: $st-free; background: transparent; }
+option.state-template { color: $st-template; background: transparent; }
+option.state-hidden { color: $st-hidden; background: transparent; }
+
+/* линкове със състояние (портал, задачи) */
+.state-opened-link > a, .state-pending-link > a, .state-closed-link > a, .state-stopped-link > a,
+.state-late-link > a, .state-rejected-link > a, .state-waiting-link > a {
+    background-color: transparent;
+    box-shadow: none;
+    padding-right: 0;
+    font-weight: 500;
+}
+.state-opened-link > a { color: $st-opened; }
+.state-pending-link > a { color: $st-pending; }
+.state-closed-link > a { color: $st-closed; }
+.state-stopped-link > a { color: $st-stopped; }
+.state-late-link > a { color: $st-late; }
+.state-rejected-link > a { color: $st-rejected; }
+.state-waiting-link > a { color: $st-waiting; }
+
+/* индикатор-точка */
+.stateIndicator {
+    border-color: $ui-border-strong;
+    &.state-draft { background: $st-draft !important; }
+    &.state-active { background: $st-active !important; }
+    &.state-opened { background: $st-opened !important; }
+    &.state-pending { background: $st-pending !important; }
+    &.state-closed { background: $st-closed !important; }
+    &.state-stopped { background: $st-stopped !important; }
+    &.state-wakeup { background: $st-wakeup !important; }
+}
+
+/* етикетът "оттеглени" в заглавията е текст, не точка */
+span.stateIndicator.state-rejected {
+    background: transparent !important;
+    border: none;
+    height: auto;
+    width: auto;
+    font-size: 0.75em;
+    font-weight: 500;
+    vertical-align: middle;
+}
+
+/* ховър на редовете: неутрален, състоянието остава в лентата отляво */
+table.listTable:not(.noHoverTable) > tbody > tr:hover, table.listTable:not(.noHoverTable) > tbody.rowBlock:hover > tr {
+    background-color: $ui-bg-soft !important;
+}
+
+/* оттеглените документи остават зачертани, но без червен фон */
+.state-rejected .document img, .state-rejected .anchor-arrow {
+    opacity: 0.5;
+}
+
+.soft-rejected {
+    background-color: transparent;
+    box-shadow: inset 0 0 0 1px rgba($st-rejected, 0.45);
+    color: $st-rejected;
+}
+
+.sale-with-active-job {
+    background-color: transparent;
+    box-shadow: inset 0 0 0 1px rgba($st-opened, 0.5);
+    padding: 1px 4px !important;
+}
+
+.sale-with-closed-job {
+    background-color: transparent;
+    box-shadow: inset 0 0 0 1px rgba($st-closed, 0.5);
+    padding: 1px 4px !important;
+}
+
+.row-negative {
+    color: $st-credit;
+}
+
+.core-pack-state-active { background: #fff !important; box-shadow: inset 0 3px 0 $st-active; }
+.core-pack-state-draft { background: #fff !important; box-shadow: inset 0 3px 0 $st-draft; }
+.core-pack-state-closed { background: #fff !important; box-shadow: inset 0 3px 0 $st-closed; }
+.core-pack-state-hidden { background: #fff !important; box-shadow: inset 0 3px 0 $st-hidden; }
+.core-pack-missing { background: #fff !important; box-shadow: inset 0 3px 0 $st-rejected; }
+
+
+/* =========================================================================
+   Портали (карти): цветът на блока е в заглавието и горната рамка
+   ========================================================================= */
+.portal {
+    margin-top: 0;
+    margin-bottom: 18px;
+    border: 1px solid $ui-border;
+    border-radius: $ui-radius-lg;
+    box-shadow: $ui-shadow;
+    background-color: #fff;
+    transition: transform 300ms ease-in-out, opacity 300ms;
+    padding: 0px 16px 16px;
+    &.detail-info {
+        border-radius: $ui-radius;
+    }
+    .legend {
+        margin-left: -16px;
+        margin-right: -16px;
+        padding: 12px 16px;
+        border: none;
+        border-bottom: 1px solid $ui-border;
+        background: #fff;
+        position: relative;
+        top: 0;
+        border-radius: $ui-radius-lg $ui-radius-lg 0 0 !important;
+        margin-bottom: 14px;
+        font-weight: 600;
+        font-size: 1.02em;
+        color: $ui-text;
+        z-index: 1 !important;
+    }
+    .pages a {
+        background-color: #fff;
+        border-color: $ui-border-strong;
+    }
+}
+
+.defaultPortal {
+    .tab-link {
+        background: transparent;
+        border-radius: $ui-radius-sm;
+        &.activeTab, &:hover {
+            color: #000;
+            background: #fff;
+        }
+    }
+    .portal {
+        box-shadow: $ui-shadow;
+        border: 1px solid $ui-border;
+        .legend {
+            background-color: #fff;
+        }
+    }
+}
+
+@mixin v2-portal-color($c) {
+    .portal {
+        background-color: #fff;
+        border-top: 3px solid $c;
+    }
+    .legend {
+        background: #fff;
+        color: $c;
+        a {
+            color: $c;
+        }
+    }
+}
+
+.color-lightgray .portal { border-top: 1px solid $ui-border; }
+.color-lightgray .legend { color: $ui-text; }
+.color-darkgray { @include v2-portal-color(#333); }
+.color-lightgreen { @include v2-portal-color(#5fa83f); }
+.color-darkgreen { @include v2-portal-color(#375d26); }
+.color-darkblue { @include v2-portal-color(#261e75); }
+.color-lightblue { @include v2-portal-color(#2085ca); }
+.color-lightred { @include v2-portal-color(#ea5757); }
+.color-darkred { @include v2-portal-color(#6b1e1e); }
+.color-purple { @include v2-portal-color(#6d417b); }
+.color-pink { @include v2-portal-color(#c147aa); }
+.color-yellow { @include v2-portal-color(#c9b400); }
+.color-orange { @include v2-portal-color(#E48027); }
+
+span.color-lightgray, li.color-lightgray { background: #eef0f3; color: #000; }
+span.color-darkgray, li.color-darkgray { background-color: #333; color: #eee; }
+span.color-lightgreen, li.color-lightgreen { background-color: #7ac15b; color: #222; }
+span.color-darkgreen, li.color-darkgreen { background-color: #375d26; color: #eee; }
+span.color-darkblue, li.color-darkblue { background-color: #261e75; color: #fff; }
+span.color-lightblue, li.color-lightblue { background-color: #2085ca; color: #fff; }
+span.color-lightred, li.color-lightred { background-color: #ea5757; color: #fff; }
+span.color-darkred, li.color-darkred { background-color: #6b1e1e; color: #fff; }
+span.color-purple, li.color-purple { background-color: #6d417b; color: #fff; }
+span.color-pink, li.color-pink { background-color: #c147aa; color: #fff; }
+span.color-yellow, li.color-yellow { background-color: #eaea6b; color: #333; }
+span.color-orange, li.color-orange { background-color: #E48027; color: #fff; }
+
+/* списъци в порталните блокове: редове с тънки разделители, дати като заглавия на групи */
+.wide table.top-table.large-spacing {
+    border-spacing: 12px 0;
+}
+
+.portal table.listTable {
+    > tbody.rowBlock > tr > td {
+        border-top: 1px solid $ui-border !important;
+        padding: 7px 6px 6px;
+    }
+    > tbody > tr.group-by-date-row > td {
+        padding: 14px 0 4px !important;
+        border-top: none !important;
+        div {
+            font-style: normal !important;
+            font-size: 0.78em;
+            font-weight: 600;
+            text-transform: uppercase;
+            letter-spacing: 0.05em;
+        }
+    }
+    > tbody > tr.group-by-date-row:hover {
+        background-color: transparent !important;
+    }
+    td.centerCol span, td.portal-date {
+        font-variant-numeric: tabular-nums;
+        font-size: 0.92em;
+    }
+}
+
+.portal .legend .portal-filter .button {
+    top: -2px !important;
+}
+
+.narrow .portal {
+    .legend {
+        border: none;
+        border-bottom: 1px solid $ui-border;
+        box-shadow: none;
+    }
+    .portal-filter {
+        margin-bottom: 3px;
+        margin-left: -6px;
+    }
+    .hFormField {
+        border-color: $ui-border;
+    }
+    input {
+        padding: 2px 5px;
+        height: auto !important;
+        box-shadow: none;
+    }
+    .SearchBtnPortal {
+        margin-right: 5px !important;
+    }
+}
+
+.portal.acc-summary {
+    background: none !important;
+    box-shadow: none;
+}
+
+.document .portal {
+    box-shadow: none;
+    background: transparent !important;
+    .legend {
+        margin-bottom: 10px;
+        padding: 7px 15px !important;
+    }
+}
+
+.jobTaskDetails.portal {
+    border: none;
+    margin-bottom: 0;
+}
+
+.planning.portal, .jobTaskDetails.portal {
+    padding: 0;
+    border: none;
+    box-shadow: none;
+    .tab-control.alphabet {
+        border: none;
+    }
+    .legend {
+        margin: 0;
+    }
+    .listTable {
+        border: 1px solid $ui-border;
+    }
+    td {
+        padding-top: 5px;
+        padding-bottom: 5px;
+    }
+    .rowtools-column {
+        padding-left: 15px;
+    }
+    .overflow-scroll {
+        margin: 0;
+    }
+    .listToolbar {
+        border: none;
+    }
+}
+
+.narrow .portal {
+    margin-top: -10px;
+    margin-left: 2px;
+    margin-right: 2px;
+    margin-bottom: 2px;
+    &.portal {
+        margin-top: 10px;
+        border-radius: $ui-radius;
+    }
+}
+
+.detail-info {
+    border-color: $ui-border;
+    border-radius: $ui-radius;
+}
+
+
+/* =========================================================================
+   Бутони
+   ========================================================================= */
+a.button, input[type="button"], input[type="submit"], button {
+    background-position: 6px center !important;
+    padding: 0.45em 10px 0.45em 10px !important;
+    background-repeat: no-repeat !important;
+    background-color: #fff;
+    border: 1px solid $ui-border-strong !important;
+    border-radius: $ui-radius !important;
+    color: $ui-text;
+    font-weight: 600;
+    text-decoration: none;
+    box-shadow: 0 1px 1px rgba(16, 24, 40, 0.04);
+    text-shadow: none;
+    transition: background-color 0.15s ease, border-color 0.15s ease, box-shadow 0.15s ease;
+    &:hover {
+        background-color: $ui-bg-hover;
+        border-color: #b8bfc9 !important;
+        &.btn-disabled {
+            background-color: #fff;
+            border-color: $ui-border-strong !important;
+        }
+    }
+    &:active {
+        background-color: $ui-bg-muted;
+        box-shadow: none;
+    }
+}
+
+.narrow a.button, .narrow input[type="button"], .narrow input[type="submit"], .narrow button {
+    padding-left: 8px !important;
+    padding-right: 8px !important;
+}
+
+.narrow .dimension input.button {
+    border: none !important;
+}
+
+input.linkWithIcon {
+    padding-left: 28px !important;
+}
+
+a.linkWithIcon {
+    padding-left: 26px !important;
+}
+
+/* в мобилен режим иконата да не припокрива текста на бутона */
+.narrow input.linkWithIcon, .narrow a.linkWithIcon {
+    padding-left: 26px !important;
+}
+
+/* линк с икона в компактна клетка: може да е на няколко реда, без да застъпва следващия ред */
+.small .linkWithIcon {
+    height: auto !important;
+    min-height: 16px;
+    line-height: 1.3;
+    display: inline-block;
+}
+
+.listTable.smallerText .small .linkWithIcon {
+    height: auto !important;
+}
+
+.portal-filter .button, .portal-filter .button:focus {
+    border: none !important;
+    outline: none !important;
+    background-color: transparent !important;
+    box-shadow: none;
+}
+
+/* основният (submit) бутон във формите е в цвета на темата */
+form[method="post"] input[type="submit"] {
+    background-color: var(--ui-accent-strong);
+    border-color: var(--ui-accent-strong) !important;
+    text-shadow: none;
+    color: #fff;
+    &:hover {
+        background-color: var(--ui-accent-dark);
+        border-color: var(--ui-accent-dark) !important;
+        &.btn-disabled {
+            background-color: var(--ui-accent-strong);
+        }
+    }
+    &.btn-disabled {
+        background-color: #fff;
+        border-color: $ui-border-strong !important;
+    }
+}
+
+.inner-form form[method="post"] input[type="submit"] {
+    background-color: #fff;
+    border-color: $ui-border-strong !important;
+    color: $ui-text;
+    &:hover {
+        background-color: $ui-bg-hover;
+    }
+}
+
+.toolbar {
+    form[method=post] input[type=button], form[method=post] a.button {
+        background-color: #fff;
+        border: 1px solid $ui-border-strong !important;
+        text-shadow: none;
+        color: $ui-text;
+        &:hover {
+            background-color: $ui-bg-hover;
+        }
+    }
+}
+
+.btn-disabled {
+    color: #9ca3af !important;
+    background-color: #fafafa;
+}
+
+input[type="button"].more-btn {
+    padding-right: 0.1em !important;
+}
+
+/* менюто "Нов документ" (doc/tpl/style.css): групите са карти със заглавен ред,
+   бутоните са в две колони в широк режим */
+.accordian {
+    /* doc/tpl/style.css го прави inline-block и ширината му скача при смяна на групата */
+    display: block !important;
+    width: 100%;
+    min-width: 0;
+    max-width: 720px;
+    box-sizing: border-box;
+    margin-top: 12px;
+    li.btns-title {
+        background: $ui-bg-soft !important;
+        border: 1px solid $ui-border !important;
+        border-radius: $ui-radius-sm !important;
+        margin-top: 8px;
+        padding: 8px 12px;
+        font-size: 0.8em;
+        font-weight: 600;
+        text-transform: uppercase;
+        letter-spacing: 0.05em;
+        color: $ui-text-muted;
+        text-shadow: none;
+        filter: none;
+        &:first-child {
+            margin-top: 0;
+        }
+        &.active {
+            color: $ui-text;
+            border-bottom: none !important;
+            border-radius: $ui-radius-sm $ui-radius-sm 0 0 !important;
+        }
+        &:hover {
+            background: $ui-bg-hover !important;
+        }
+        .btns-icon {
+            margin: 0 4px 0 0;
+            top: -1px;
+            vertical-align: middle;
+            opacity: 0.6;
+        }
+    }
+    li.dimension {
+        background: #fff;
+        border: 1px solid $ui-border;
+        border-top: none;
+        border-radius: 0 0 $ui-radius-sm $ui-radius-sm;
+        padding: 10px 10px 4px;
+        font-size: 0;
+        .btn-group {
+            display: inline-block;
+            width: unquote("calc(50% - 4px)");
+            box-sizing: border-box;
+            vertical-align: top;
+            margin: 0 0 6px;
+            font-size: 14px;
+            &:nth-child(odd) {
+                margin-right: 8px;
+            }
+            .button {
+                width: 100% !important;
+                margin: 0;
+                text-align: left;
+            }
+        }
+    }
+}
+
+.narrow .accordian {
+    max-width: none;
+    li.btns-title {
+        font-size: 0.78em;
+    }
+    li.dimension {
+        padding: 4px 0;
+        .btn-group {
+            width: 100%;
+            margin: 0;
+            border-top: 1px solid $ui-border !important;
+            &:first-child {
+                border-top: none !important;
+            }
+            &:hover {
+                background-color: $ui-bg-hover !important;
+            }
+            /* на тесен екран ядрото не праща икони за тези бутони */
+            .button {
+                padding: 9px 12px !important;
+                border-radius: 0 !important;
+                box-shadow: none;
+            }
+        }
+    }
+}
+
+
+/* =========================================================================
+   Полета за въвеждане
+   ========================================================================= */
+select, input, textarea, .chzn-container-single .chzn-single, .chzn-container-active .chzn-single, .chzn-container-active .chzn-single-with-drop, .staticFormView .formFieldValue {
+    border: solid 1px $ui-border-strong;
+    border-radius: $ui-radius-sm !important;
+    box-shadow: none;
+    background-color: #fff;
+    color: $ui-text;
+    transition: border-color 0.15s ease, box-shadow 0.15s ease;
+}
+
+input[type="checkbox"], input[type="radio"] {
+    accent-color: var(--ui-accent-strong);
+}
+
+.chzn-container .chzn-drop {
+    border: solid 1px $ui-border-strong;
+    border-top: none;
+    border-radius: 0 0 $ui-radius-sm $ui-radius-sm;
+    box-shadow: $ui-shadow-lg;
+}
+
+.formFields input:focus, textarea:focus, select:focus, input:focus[type=submit], input:focus[type=button] {
+    outline: none;
+    border-color: var(--ui-accent-strong);
+    box-shadow: 0 0 0 3px var(--ui-accent-ring);
+}
+
+div.richEdit div.richedit-toolbar {
+    background: $ui-bg-soft;
+    border: solid 1px $ui-border-strong;
+    border-top: none;
+}
+
+td.keylist-group > div {
+    background-color: $ui-bg-soft;
+    border: 1px solid $ui-border;
+    color: $ui-text-soft;
+    border-radius: $ui-radius-sm;
+}
+
+
+/* =========================================================================
+   Форми
+   ========================================================================= */
+.wide .vertical .formTable {
+    border-radius: $ui-radius-lg;
+    box-shadow: $ui-shadow;
+    border: 1px solid $ui-border;
+    overflow: hidden;
+}
+
+.narrow .vertical .formTable {
+    border: 1px solid $ui-border;
+    border-radius: $ui-radius;
+    overflow: hidden;
+}
+
+.formTitle, .vertical .formTitle, .narrow .vertical .formTitle {
+    background: $ui-bg-soft !important;
+    color: $ui-text !important;
+    font-weight: 600;
+    font-size: 1.1em;
+    font-family: inherit;
+    padding: 13px 18px;
+    border-bottom: 1px solid $ui-border;
+    box-shadow: none;
+    border-radius: 0;
+}
+
+.formTitle a, .vertical .formTitle a {
+    color: $ui-text !important;
+}
+
+.vertical .formSection {
+    background-image: none;
+    background-color: #fff;
+    border-left: none;
+    border-right: none;
+    padding: 18px 18px 0;
+    color: $ui-text;
+}
+
+.narrow .vertical .formSection {
+    padding: 6px;
+}
+
+.formGroup, .vertical .formGroup {
+    background: transparent !important;
+    color: var(--ui-accent-dark) !important;
+    font-weight: 600;
+    font-size: 0.82em;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    padding: 6px 0 4px;
+    margin: 14px 0 6px;
+    border: none;
+    border-bottom: 1px solid $ui-border;
+    border-radius: 0;
+}
+
+.formGroup a {
+    color: var(--ui-accent-dark) !important;
+}
+
+.formMiddleCaption {
+    background: $ui-bg-soft !important;
+    border: 1px solid $ui-border;
+    border-radius: $ui-radius-sm;
+}
+
+.vertical .formToolbar {
+    padding: 12px 18px;
+    border: none;
+    border-top: 1px solid $ui-border;
+    border-radius: 0 0 $ui-radius-lg $ui-radius-lg;
+    background: #fff;
+}
+
+.narrow .vertical .formToolbar {
+    background-image: none;
+    border: none;
+    border-top: 1px solid $ui-border;
+    padding: 8px !important;
+    background-color: #fff;
+    input {
+        margin-right: 5px;
+    }
+    .toolbar {
+        margin: 0 0 3px 0;
+    }
+}
+
+.vertical .formAll {
+    background-color: var(--ui-accent-strong);
+    color: #fff;
+}
+
+.simpleForm .vertical .formTable {
+    box-shadow: none;
+    border: none;
+}
+
+
+/* =========================================================================
+   Таблици: без вертикални линии, светло заглавие
+   ========================================================================= */
+table.listTable {
+    border: 1px solid $ui-border;
+    border-radius: $ui-radius;
+    border-collapse: separate;
+    border-spacing: 0;
+    overflow: hidden;
+    > thead > tr > th {
+        border: none;
+        border-bottom: 1px solid $ui-border;
+        background-color: $ui-bg-soft;
+        color: $ui-text-soft;
+        font-weight: 600;
+        font-size: 0.88em;
+        line-height: 1.25;
+        padding: 7px 8px 6px;
+    }
+    > tbody > tr > td {
+        border: none;
+        border-bottom: 1px solid $ui-border;
+        padding: 6px 8px 5px;
+        line-height: 1.3;
+    }
+    > tbody > tr:last-child > td {
+        border-bottom: none;
+    }
+}
+
+/* в документите таблиците остават с пълна мрежа, но по-светла */
+.document table.listTable, .listTable .listTable {
+    border-radius: 0;
+    border-collapse: collapse;
+    > thead > tr > th {
+        border: 1px solid $ui-border;
+        text-transform: none;
+        letter-spacing: 0;
+        font-size: inherit;
+        padding: 5px 6px 4px;
+    }
+    > tbody > tr > td {
+        border: 1px solid $ui-border;
+        padding: 5px 6px 4px;
+    }
+}
+
+
+/* =========================================================================
+   Странициране: отделни бутончета
+   ========================================================================= */
+.pages {
+    margin: 12px 0px 8px 0px;
+    &:after {
+        content: " ";
+        display: block;
+        height: 0;
+        clear: both;
+        visibility: hidden;
+    }
+}
+
+.top-pager .pages {
+    margin: 2px 0px 18px 0px;
+}
+
+.pages a {
+    border: 1px solid $ui-border-strong;
+    text-align: center;
+    padding: 4px 7px;
+    margin: 0 4px 0 0;
+    font-weight: 600;
+    min-width: 18px;
+    border-radius: $ui-radius-sm;
+    float: left;
+    color: $ui-text-soft;
+    background-color: #fff;
+    display: table-cell;
+    font-size: 0.85em;
+    transition: background-color 0.15s ease, border-color 0.15s ease;
+    &:hover {
+        border: 1px solid #b8bfc9;
+        border-radius: $ui-radius-sm !important;
+        padding: 4px 7px;
+        color: #111;
+        &.pager {
+            background-color: $ui-bg-hover !important;
+        }
+    }
+    &.pagerSelected {
+        border: 1px solid var(--ui-accent-strong);
+        border-radius: $ui-radius-sm !important;
+        padding: 4px 7px;
+        color: #fff;
+        &.pager {
+            background-color: var(--ui-accent-strong) !important;
+        }
+    }
+    &:first-child {
+        border-left: 1px solid $ui-border-strong !important;
+        border-radius: $ui-radius-sm !important;
+    }
+    &:last-child {
+        border-radius: $ui-radius-sm !important;
+    }
+}
+
+.narrow .pages a {
+    margin: 0 4px 0 0;
+    font-size: 0.9em;
+}
+
+
+/* =========================================================================
+   Табове в съдържанието (alphabet и стандартни)
+   ========================================================================= */
+div.tab-control div.tab-page {
+    border: 1px solid $ui-border;
+    background: #fff;
+    border-radius: 0 $ui-radius $ui-radius $ui-radius;
+}
+
+div.alphabet div.tab-page {
+    border: none;
+    background: transparent;
+    border-radius: 0;
+}
+
+/* alphabet табове като сегментен контрол */
+div.tab-control.alphabet div.tab-row .tab {
+    background: transparent;
+    font-size: 0.8em;
+    padding: 5px 11px !important;
+    min-width: 12px;
+    border: 1px solid transparent !important;
+    border-radius: $ui-radius-sm;
+    margin: 0 4px 4px 0;
+    text-shadow: none;
+    box-shadow: none;
+    display: block;
+    transition: background-color 0.15s ease, border-color 0.15s ease;
+    a {
+        color: $ui-text-soft;
+    }
+    &:hover {
+        margin-top: 0;
+        margin-bottom: 4px;
+        background-color: $ui-bg-hover !important;
+    }
+    &:hover a {
+        color: #111827 !important;
+    }
+    &.selected {
+        box-shadow: $ui-shadow !important;
+        border: 1px solid $ui-border-strong !important;
+        top: 0px !important;
+        margin: 0 4px 4px 0;
+        padding: 5px 11px !important;
+        background: #fff !important;
+        a {
+            color: #111827 !important;
+            font-weight: 600;
+        }
+    }
+    img {
+        width: 10px !important;
+        height: 10px !important;
+    }
+}
+
+div.tab-control.deal-history-tab .tab-row .tab {
+    margin: 0 3px 0 0 !important;
+    top: 0 !important;
+    padding: 5px !important;
+}
+
+.narrow div.tab-control.alphabet div.tab-row .tab {
+    padding: 4px 8px !important;
+    &.selected {
+        top: 0;
+        padding: 4px 8px !important;
+    }
+}
+
+div.tab-control.alphabet div.tab-row .ef-drag-scroll .tab.selected {
+    box-shadow: $ui-shadow !important;
+}
+
+// swipe на табовете в мобилен
+.swipe-tab-content .portal table.listTable {
+    transform: translate3d(0, 0, 0);
+}
+
+.sub-header {
+    height: 44px;
+}
+.swipe-tab-content {
+    display: block;
+    z-index: 100;
+}
+.swipe-tab {
+    display: none;
+}
+.swipe-tabs-container, .swipe-tab-content {
+    outline: none !important;
+}
+$swipe-tab-color: #6b7280;
+$swipe-active-tab-color: #111827;
+.slick-initialized {
+    .swipe-tab-content {
+        position: relative;
+        min-height: 365px;
+
+        @media screen and (min-width: 767px) {
+            min-height: 500px;
+        }
+    }
+    .portal {
+        margin-top: 0 !important;
+        box-shadow: none;
+        border: none !important;
+        border-radius: 0 !important;
+    }
+    .swipe-tab {
+        outline: none;
+        display: flex !important;
+        align-items: center;
+        justify-content: center;
+        height: 42px;
+        vertical-align: baseline;
+        overflow-y: hidden;
+        background: none;
+        border: 0;
+        color: $swipe-tab-color;
+        cursor: pointer;
+        text-align: center;
+        border-bottom: 2px solid rgba($swipe-active-tab-color, 0);
+        transition: all 0.5s;
+        text-overflow: ellipsis;
+
+        &:hover {
+            color: $swipe-active-tab-color;
+        }
+
+        &.active-tab {
+            border-bottom-color: var(--ui-accent-strong);
+            color: $swipe-active-tab-color;
+            font-weight: bold;
+        }
+    }
+}
+
+
+/* =========================================================================
+   Съобщения за статус: бял фон, цветът е в рамката, иконата и текста
+   ========================================================================= */
+div.statuses-message {
+    margin: 16px auto 0px;
+    font-family: inherit;
+    font-size: 1em;
+    background-color: #fff !important;
+    border: 1px solid;
+    border-left-width: 4px;
+    border-radius: $ui-radius;
+    padding: 10px 16px 10px 50px;
+    background-position: 14px center;
+    box-shadow: $ui-shadow;
+}
+
+div.statuses-warning {
+    border-color: rgba(#9F6000, 0.4);
+    border-left-color: #9F6000;
+}
+
+div.statuses-success {
+    border-color: rgba(#4F8A10, 0.4);
+    border-left-color: #4F8A10;
+}
+
+div.statuses-notice {
+    border-color: rgba(#00529B, 0.4);
+    border-left-color: #00529B;
+}
+
+div.statuses-error {
+    border-color: rgba(#D8000C, 0.4);
+    border-left-color: #D8000C;
+}
+
+.narrow div.statuses-message {
+    margin: 5px 0;
+    padding: 6px 8px 6px 46px;
+    font-size: 1em;
+    border-radius: $ui-radius-sm;
+}
+
+
+/* =========================================================================
+   Разни
+   ========================================================================= */
+.narrow .tooltip-text {
+    top: -3px !important;
+}
+.tooltip-button img {
+    width: 13px !important;
+    height: 13px !important;
+}
+
+
+/* =========================================================================
+   Контроли с еднаква височина и заобляне (десктоп): инпути, селекти, бутони
+   ========================================================================= */
+$ui-control-height: 32px;
+
+.wide {
+    input[type="text"], input[type="search"], input[type="password"], input[type="number"],
+    input[type="email"], input[type="tel"], input[type="url"], input[type="date"], input[type="time"],
+    select:not(.select2-hidden-accessible) {
+        box-sizing: border-box;
+        height: $ui-control-height;
+        padding: 4px 10px;
+        font-size: 0.95em;
+        line-height: 22px;
+    }
+
+    textarea {
+        padding: 6px 10px;
+        font-size: 0.95em;
+        box-sizing: border-box;
+    }
+
+    /* в таблици и в заглавията на порталите контролите остават компактни */
+    .listTable input[type="text"], .listTable input[type="number"], .listTable select:not(.select2-hidden-accessible),
+    .portal-filter input {
+        height: 26px;
+        padding: 2px 6px;
+        line-height: 18px;
+    }
+
+    /* select2 */
+    .select2-container .select2-selection--single {
+        height: $ui-control-height;
+        border: 1px solid $ui-border-strong;
+        border-radius: $ui-radius-sm;
+        background: #fff;
+        .select2-selection__rendered {
+            line-height: 30px;
+            padding-left: 10px;
+            color: $ui-text;
+            font-size: 0.95em;
+        }
+        .select2-selection__arrow {
+            height: 30px;
+        }
+    }
+    .select2-container .select2-selection--multiple {
+        min-height: $ui-control-height;
+        border: 1px solid $ui-border-strong;
+        border-radius: $ui-radius-sm;
+        background: #fff;
+        .select2-selection__choice {
+            border-radius: 4px;
+            border: 1px solid $ui-border;
+            background: $ui-bg-muted;
+            margin-top: 4px;
+        }
+    }
+    .select2-container--default.select2-container--focus .select2-selection--single,
+    .select2-container--default.select2-container--focus .select2-selection--multiple,
+    .select2-container--default.select2-container--open .select2-selection--single,
+    .select2-container--default.select2-container--open .select2-selection--multiple {
+        border-color: var(--ui-accent-strong);
+        box-shadow: 0 0 0 3px var(--ui-accent-ring);
+    }
+    .select2-container--default .select2-selection--single .select2-selection__placeholder {
+        color: $ui-text-muted;
+    }
+    .select2-dropdown {
+        border: 1px solid $ui-border;
+        border-radius: $ui-radius;
+        box-shadow: $ui-shadow-lg;
+        overflow: hidden;
+    }
+    .select2-container--default .select2-results__option--highlighted[aria-selected] {
+        background: var(--ui-accent-strong);
+    }
+    .select2-container--default .select2-search--dropdown .select2-search__field {
+        border: 1px solid $ui-border-strong;
+        border-radius: $ui-radius-sm;
+        padding: 5px 8px;
+    }
+    .select2-container .select2-selection--single.inputError, .select2-container .select2-selection--multiple.inputError {
+        border-color: #dc2626;
+    }
+
+    /* бутони */
+    a.button, input[type="button"], input[type="submit"], button {
+        height: $ui-control-height;
+        box-sizing: border-box;
+        line-height: 22px;
+        padding: 4px 12px !important;
+        font-size: 0.85em;
+        vertical-align: middle;
+    }
+    a.linkWithIcon.button, input.linkWithIcon {
+        padding-left: 30px !important;
+        background-position: 9px center !important;
+    }
+    .listTable a.button, .listTable input[type="button"], .listTable input[type="submit"], .listTable button {
+        height: 26px;
+        line-height: 16px;
+        padding: 4px 8px !important;
+        &.linkWithIcon {
+            padding-left: 26px !important;
+            background-position: 6px center !important;
+        }
+    }
+    input.more-btn, .toolbar-first input.onlyIcon {
+        width: $ui-control-height;
+        height: $ui-control-height;
+        padding: 0 !important;
+        background-position: center !important;
+    }
+    .portal-filter .button {
+        height: 20px !important;
+        width: 16px;
+        padding: 0 !important;
+        line-height: normal;
+    }
+}
+
+
+/* =========================================================================
+   Листов изглед: филтър като панел, по-четлива таблица
+   ========================================================================= */
+.wide .listBlock {
+    .listTitle {
+        margin: 0 0 14px;
+        h2, h1 {
+            margin: 0;
+            font-size: 1.35em;
+            font-weight: 600;
+        }
+    }
+    > .listTopContainer {
+        background: $ui-bg-soft;
+        border: 1px solid $ui-border;
+        border-radius: $ui-radius;
+        padding: 12px 16px 8px;
+        margin-bottom: 14px;
+        box-sizing: border-box;
+        min-width: 0; /* базовият стил има min-width: 760px и панелът излизаше от картата при по-тесен екран */
+        max-width: 100%;
+        .listSummary {
+            padding: 0 0 6px;
+            table {
+                background: #fff;
+                border: 1px solid $ui-border;
+                border-radius: $ui-radius;
+                td {
+                    padding: 3px 8px;
+                }
+            }
+        }
+    }
+    .vFormField .formFieldCaption, .hFormField .formFieldCaption {
+        color: $ui-text-muted;
+        font-size: 0.92em;
+        padding-right: 10px;
+    }
+    .listRows > table.listTable {
+        font-size: 0.95em;
+        > thead > tr > th {
+            padding: 8px 8px 7px;
+            vertical-align: middle;
+            .sortBtn {
+                opacity: 0.4;
+                width: 12px;
+                height: 12px;
+            }
+            .rowtools .l {
+                padding-right: 2px;
+            }
+        }
+        > tbody > tr > td {
+            padding: 7px 8px 6px;
+        }
+    }
+    .top-pager .pages {
+        margin-bottom: 14px;
+    }
+    .listToolbar {
+        margin-top: 16px;
+    }
+}
+
+
+/* =========================================================================
+   Документ: заглавието носи цвета на състоянието, печатът на състояние е етикет
+   ========================================================================= */
+@mixin v2-doc-header($c) {
+    background: rgba($c, 0.08) !important;
+    box-shadow: inset 4px 0 0 $c;
+    color: darken($c, 12%);
+    a, span {
+        color: darken($c, 12%);
+    }
+}
+
+.document .header {
+    border-radius: $ui-radius-sm;
+    padding: 7px 10px;
+    font-weight: 500;
+    &.state-draft { @include v2-doc-header($st-draft); }
+    &.state-active { @include v2-doc-header($st-active); }
+    &.state-opened { @include v2-doc-header($st-opened); }
+    &.state-pending { @include v2-doc-header($st-pending); }
+    &.state-closed { @include v2-doc-header($st-closed); }
+    &.state-stopped, &.state-blocked { @include v2-doc-header($st-stopped); }
+    &.state-rejected { @include v2-doc-header($st-rejected); }
+    &.state-waiting { @include v2-doc-header($st-waiting); }
+    &.state-wakeup { @include v2-doc-header($st-wakeup); }
+    &.state-free { @include v2-doc-header($st-free); }
+    &.state-template { @include v2-doc-header($st-template); }
+    &.state-hidden { @include v2-doc-header($st-hidden); }
+}
+
+.document .state.state-draft { @include v2-label($st-draft); }
+.document .state.state-active { @include v2-label($st-active); }
+.document .state.state-opened { @include v2-label($st-opened); }
+.document .state.state-pending { @include v2-label($st-pending); }
+.document .state.state-closed { @include v2-label($st-closed); }
+.document .state.state-stopped { @include v2-label($st-stopped); }
+.document .state.state-rejected { @include v2-label($st-rejected); }
+.document .state.state-template { @include v2-label($st-template); }
+.document .state {
+    display: inline-block;
+    font-size: 0.9em;
+    font-weight: 500;
+}
+
+/* обобщение вдясно от филтъра (продажби, покупки и др.) */
+.wide .summary-block, .narrow .summary-block {
+    background: #fff;
+    border: 1px solid $ui-border;
+    border-radius: $ui-radius;
+    padding: 8px 12px;
+    margin: 0 0 8px;
+    color: $ui-text-soft;
+    b {
+        color: $ui-text;
+    }
+}
+
+/* отворена нишка: зеленото е в заглавието на таблицата, не във фона на редовете */
+.doc_Containers > .thread-opened > .listRows > table.listTable > tbody > tr,
+.doc_Containers > .thread-opened > .listRows > table.listTable > tbody > tr:hover {
+    background-color: #fff;
+}
+
+.thread-opened > div > table.listTable > tbody > tr > td {
+    border-color: $ui-border;
+}
+
+/* вътрешните таблици в документите на отворена нишка са неутрални */
+.thread-opened table.listTable > thead > tr > th {
+    border-color: $ui-border;
+    background-color: $ui-bg-soft;
+}
+
+.thread-opened div.attachments .aHeader {
+    background-color: $ui-bg-soft;
+}
+
+/* Select2 в десктоп: select2-custom.css се зарежда след темата, затова тук
+   селекторите са с по-висока специфичност, а размерите с !important */
+.wide.modern-v2 {
+    .select2-container--default .select2-selection--single,
+    .select2-container--default .select2-selection--multiple,
+    .select2-container--default.select2-container--focus .select2-selection--multiple,
+    .select2-dropdown {
+        border: 1px solid $ui-border-strong;
+        border-radius: $ui-radius-sm;
+    }
+    .select2-dropdown {
+        border-radius: $ui-radius;
+    }
+    .select2-container .select2-selection--multiple {
+        min-height: $ui-control-height !important;
+        box-sizing: border-box;
+        padding: 2px 30px 2px 4px;
+        background-position: right 10px center !important;
+        .select2-selection__rendered {
+            top: 0;
+            padding: 0;
+            display: block;
+            overflow: hidden;
+            line-height: normal;
+        }
+        .select2-selection__choice {
+            height: 24px;
+            line-height: 22px;
+            box-sizing: border-box;
+            margin: 1px 4px 1px 0 !important;
+            top: 0;
+            padding: 0 20px 0 7px;
+            font-size: 0.85em;
+            border-radius: 4px;
+            border: 1px solid $ui-border;
+            background: $ui-bg-muted;
+            color: $ui-text;
+        }
+        .select2-search--inline {
+            top: 0;
+            margin: 1px 0;
+            .select2-search__field {
+                height: 24px;
+                line-height: 24px;
+                margin: 0 !important;
+                padding: 0 4px;
+                font-size: 0.95em;
+            }
+        }
+        input {
+            height: 24px;
+        }
+    }
+    .select2-container--default .select2-selection--multiple .select2-selection__clear {
+        margin: 0 !important;
+        top: 50%;
+        transform: translateY(-50%);
+        right: 0;
+    }
+    .select2-container--default .select2-selection--multiple .select2-selection__rendered > .select2-selection__clear {
+        right: -26px;
+    }
+    .select2-container--default.select2-container--focus .select2-selection--single,
+    .select2-container--default.select2-container--focus .select2-selection--multiple,
+    .select2-container--default.select2-container--open .select2-selection--single,
+    .select2-container--default.select2-container--open .select2-selection--multiple,
+    .select2-selection:focus {
+        border-color: var(--ui-accent-strong) !important;
+        box-shadow: 0 0 0 3px var(--ui-accent-ring) !important;
+    }
+    .select2-selection {
+        box-shadow: none !important;
+    }
+    .select2-container--default .select2-results__option--highlighted[aria-selected],
+    .select2-container--default .select2-results__option--highlighted[aria-selected] span:not(.expand-collapse, .non-leaf) {
+        background-color: var(--ui-accent-strong) !important;
+    }
+    .select2-results__group, span.team, .select2-results__option span.group {
+        background-color: $ui-bg-muted;
+        color: $ui-text-soft;
+        font-size: 0.85em;
+        text-transform: uppercase;
+        letter-spacing: 0.03em;
+    }
+}
+
+/* търсене в заглавието на портален блок (лупичката): полето е кутия с височината на реда */
+.wide .portal .legend .portal-filter {
+    height: 28px;
+    margin-top: -4px;
+    .hFormField {
+        box-sizing: border-box;
+        height: 28px;
+        width: 12em;
+        margin: 0 0 0 8px;
+        padding: 0 24px 0 4px;
+        border: 1px solid $ui-border-strong;
+        border-radius: $ui-radius-sm;
+        background: #fff;
+        input {
+            box-sizing: border-box;
+            height: 24px;
+            line-height: 24px;
+            top: 0;
+            padding: 0 4px;
+            font-size: 0.9em;
+            width: 100% !important;
+            background: transparent;
+        }
+    }
+    .button {
+        height: 28px !important;
+        width: 22px;
+        top: 0 !important;
+        right: 0 !important;
+        background-position: center !important;
+    }
+}
+
+/* нишка с документи: без решетка, документите са разделени с тънки линии,
+   заглавието на отворена нишка е зелен текст и зелена линия, не зелен фон */
+.doc_Containers > .single-thread > .listRows > table.listTable {
+    border: none;
+    border-radius: 0;
+    background: transparent;
+    > thead > tr > th {
+        background: transparent;
+        border: none;
+        border-bottom: 2px solid $ui-border;
+        box-shadow: none;
+        color: $ui-text-muted;
+        padding: 6px 10px;
+        text-align: left;
+    }
+    > tbody > tr > td {
+        border: none;
+        border-bottom: 1px solid $ui-border;
+        padding: 14px 10px;
+        box-shadow: none;
+    }
+    > tbody > tr:last-child > td {
+        border-bottom: none;
+    }
+}
+
+.doc_Containers > .thread-opened > .listRows > table.listTable > thead > tr > th {
+    border-bottom-color: $st-opened;
+    color: $st-opened;
+}
+
+.thread-opened div.alphabet .tab.selected {
+    background: #fff !important;
+}
+
+/* празен контейнер за филтър/обобщение не се показва */
+.listBlock > .listTopContainer:not(:has(*)) {
+    display: none;
+}
+
+/* =========================================================================
+   Пакети (core_Packs): карти като в магазин за приложения
+   ========================================================================= */
+.listBlock.core_Packs > div:has(> .elem-holder) {
+    display: grid;
+    grid-template-columns: unquote("repeat(auto-fill, minmax(300px, 1fr))"); /* unquote: PHPSass губи единицата fr */
+    gap: 18px;
+    margin-bottom: 18px;
+}
+
+.elem-holder {
+    position: relative;
+    float: none;
+    width: auto;
+    margin: 0;
+    padding: 18px 18px 16px;
+    box-sizing: border-box;
+    background: #fff !important;
+    border: 1px solid $ui-border;
+    border-radius: 14px;
+    box-shadow: none;
+    transition: box-shadow 0.18s ease, transform 0.18s ease, border-color 0.18s ease;
+    &:hover {
+        box-shadow: 0 10px 24px rgba(16, 24, 40, 0.1);
+        border-color: $ui-border-strong;
+        transform: translateY(-2px);
+        .deinstall-pack {
+            opacity: 0.7;
+        }
+    }
+
+    > div:first-child {
+        display: grid;
+        grid-template-columns: unquote("52px 1fr");
+        grid-template-rows: auto auto auto;
+        column-gap: 14px;
+        row-gap: 2px;
+    }
+    .elem-img {
+        float: none;
+        width: 52px;
+        height: 52px;
+        margin: 0;
+        grid-column-start: 1;
+        grid-row-start: 1;
+        grid-row-end: 3;
+        border-radius: 12px;
+        background: $ui-bg-muted;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        overflow: hidden;
+        a {
+            display: flex;
+        }
+        img {
+            width: 40px;
+            height: 40px;
+            object-fit: contain;
+        }
+    }
+    b {
+        margin: 2px 0 0;
+        font-size: 1.05em;
+        font-weight: 600;
+        color: $ui-text;
+        line-height: 1.3;
+        display: inline-flex;
+        align-items: center;
+        &:before {
+            content: "";
+            display: inline-block;
+            width: 8px;
+            height: 8px;
+            border-radius: 50%;
+            margin-right: 8px;
+            background: $ui-border-strong;
+            flex: 0 0 auto;
+        }
+    }
+    .pack-title {
+        margin: 0;
+        grid-column-start: 2;
+        padding-right: 24px;
+        &:hover, &:hover b {
+            text-decoration: none;
+            color: var(--ui-accent-dark);
+        }
+    }
+    > div:first-child > b {
+        grid-column-start: 2;
+        padding-right: 24px;
+    }
+    &.core-pack-state-active b:before { background: $st-opened; }
+    &.core-pack-state-draft b:before { background: $ui-border-strong; }
+    &.core-pack-state-closed b:before { background: $st-closed; }
+    &.core-pack-state-hidden b:before { background: $st-hidden; }
+    &.core-pack-missing b:before { background: $st-rejected; }
+
+    .pack-info {
+        height: auto;
+        min-height: 2.7em;
+        margin: 0;
+        font-size: 0.9em;
+        line-height: 1.4em;
+        color: $ui-text-muted;
+        grid-column-start: 2;
+        display: -webkit-box;
+        -webkit-line-clamp: 3;
+        -webkit-box-orient: vertical;
+        overflow: hidden;
+    }
+    .btns {
+        float: none;
+        grid-column-start: 1;
+        grid-column-end: 3;
+        margin-top: 14px;
+        padding-top: 12px;
+        border-top: 1px solid $ui-border;
+        min-height: 0;
+        font-size: 0;
+        color: transparent;
+        display: flex;
+        justify-content: flex-end;
+        gap: 6px;
+        a {
+            font-size: 13px;
+            font-weight: 500;
+            margin: 0;
+            padding: 5px 12px;
+            border: 1px solid $ui-border-strong;
+            border-radius: $ui-radius-sm;
+            background: #fff;
+            color: $ui-text !important;
+            line-height: 18px;
+            transition: background-color 0.15s ease, border-color 0.15s ease;
+            &:hover {
+                text-decoration: none;
+                background: $ui-bg-hover;
+                border-color: #b8bfc9;
+            }
+        }
+    }
+    /* неинсталиран пакет: единственото действие е "Инсталиране" - основен бутон */
+    &.core-pack-state-draft .btns a {
+        background: var(--ui-accent-strong);
+        border-color: var(--ui-accent-strong);
+        color: #fff !important;
+        &:hover {
+            background: var(--ui-accent-dark);
+            border-color: var(--ui-accent-dark);
+        }
+    }
+    .deinstall-pack {
+        right: 12px;
+        top: 14px;
+        opacity: 0;
+        transition: opacity 0.15s ease;
+        &:hover {
+            opacity: 1 !important;
+        }
+    }
+    /* подсказката "не може да се деинсталира" стои горе вдясно */
+    > div:first-child > span {
+        position: absolute;
+        top: 16px;
+        right: 14px;
+        float: none !important;
+        opacity: 0.6;
+    }
+}
+
+.narrow .elem-holder {
+    width: auto;
+    padding: 14px;
+    .elem-img {
+        width: 44px;
+        height: 44px;
+        margin-top: 0;
+        img {
+            width: 34px;
+            height: 34px;
+        }
+    }
+    > div:first-child {
+        grid-template-columns: unquote("44px 1fr");
+    }
+    b {
+        font-size: 1em;
+    }
+    .pack-info {
+        font-size: 0.85em;
+        height: auto;
+    }
+    .btns a {
+        padding: 4px 10px;
+        margin: 0;
+    }
+    .deinstall-pack {
+        opacity: 0.6;
+    }
+}
+
+
+/* преглед на файл: рамката и iframe-ът не излизат от картата */
+.wide .webdrvFieldset, .wide .tab-page .webdrvFieldset {
+    min-width: 0;
+    max-width: 100% !important;
+    box-sizing: border-box;
+    border-color: $ui-border;
+    border-radius: $ui-radius;
+}
+
+.wide .webdrvIframe, .wide .tab-page .webdrvIframe {
+    min-width: 0;
+    max-width: 100%;
+}
+
+/* списъчният блок заема цялата карта (JS на старата тема го правеше display:table) */
+.wide .listBlock {
+    display: block;
+}
+
+/* линк в компактна колона (напр. "Задание" в операциите): пренася се, но колоната е най-много ~260px */
+.wide .listBlock .listRows > table.listTable > tbody > tr > td.small > a {
+    display: inline-block;
+    max-width: 260px;
+    white-space: normal;
+    vertical-align: top;
+}
+
+
+/* =========================================================================
+   Панел с Аида (отваря се от потребителското меню)
+   ========================================================================= */
+$aida-width: 460px;
+
+.v2-aida {
+    position: fixed;
+    top: 0;
+    right: 0;
+    bottom: 0;
+    width: $aida-width;
+    max-width: 100vw;
+    box-sizing: border-box;
+    background: #fff;
+    border-left: 1px solid $ui-border;
+    box-shadow: -8px 0 24px rgba(16, 24, 40, 0.08);
+    z-index: 960;
+    display: flex;
+    flex-direction: column;
+    transform: translateX(105%);
+    visibility: hidden;
+}
+
+.v2-ready .v2-aida {
+    transition: transform 0.2s ease, visibility 0.2s;
+}
+
+.v2-aida-open .v2-aida {
+    transform: none;
+    visibility: visible;
+}
+
+/* на широк екран панелът избутва съдържанието, на по-тесен стои отгоре */
+@media screen and (min-width: 1300px) {
+    .wide .v2-aida-open .v2-main {
+        margin-right: $aida-width;
+    }
+    .wide .v2-ready .v2-main {
+        transition: margin-left 0.2s ease, margin-right 0.2s ease;
+    }
+}
+
+.v2-aida-head {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    height: $topbar-height;
+    box-sizing: border-box;
+    padding: 0 8px 0 16px;
+    border-bottom: 1px solid $ui-border;
+    box-shadow: inset 0 3px 0 var(--ui-accent);
+    flex: 0 0 auto;
+    .v2-aida-title {
+        flex: 1 1 auto;
+        font-weight: 600;
+        font-size: 1.05em;
+        color: $ui-text;
+        display: inline-flex;
+        align-items: center;
+        &:before {
+            content: "";
+            display: inline-block;
+            width: 10px;
+            height: 10px;
+            border-radius: 50%;
+            background: var(--ui-accent);
+            margin-right: 8px;
+        }
+    }
+    .v2-icon-btn {
+        width: 32px;
+        height: 32px;
+        color: $ui-text-muted;
+        font-size: 15px;
+        text-decoration: none;
+        &:hover {
+            color: $ui-text;
+        }
+    }
+}
+
+.v2-aida-frame {
+    flex: 1 1 auto;
+    width: 100%;
+    border: none;
+    background: #fff;
+}
+
+.narrow .v2-aida {
+    width: 100vw;
+    border-left: none;
+}
+
+
+/* =========================================================================
+   Вграден режим: страница на bgERP в панела с Аида (iframe) - без панели и карта
+   ========================================================================= */
+html.v2-embed {
+    body {
+        background: #fff;
+    }
+    .v2-sidebar, .v2-backdrop, #framecontentTop.v2-topbar, .v2-aida,
+    .v2-content > .tab-control > .tab-row {
+        display: none !important;
+    }
+    .v2-main {
+        margin: 0 !important;
+        min-height: 0;
+    }
+    .v2-content {
+        padding: 10px 12px 16px;
+    }
+    #statuses, #navBar {
+        padding: 0 12px;
+    }
+    .v2-content > .tab-control > .tab-page {
+        margin: 0;
+        padding: 0;
+        border: none;
+        border-radius: 0;
+        box-shadow: none;
+        background: transparent;
+    }
+    .listBlock > .listTopContainer {
+        padding: 10px 12px 6px;
+    }
+}
+
+/* "Пред." в операциите: етикетите с проценти се пренасят, за да не е колоната широка */
+.wide .listBlock .listRows > table.listTable > tbody > tr > td.dependantProgress {
+    white-space: normal !important;
+    min-width: 96px;
+    max-width: 130px;
+    line-height: 1.7;
+}
+
+/* чатът с Аида в панела: като месинджър - балончета, полето за писане е долу */
+html.v2-embed {
+    .aiChat, form.aiChat-newDialog .aiChat-start {
+        max-width: none;
+        margin-top: 0;
+    }
+    /* лентата с действия на разговора остава за цял прозорец; в панела е скрита */
+    .singleView > .toolbar:has(+ .aiChat), .singleView > br, .aiChat-meta, .aiChat h2, #navBar {
+        display: none !important;
+    }
+    /* в Application.scss .singleView е inline-block и се свива до съдържанието - тогава
+       балончето с въпроса не стои вдясно, докато няма отговор */
+    .singleView {
+        display: block;
+        min-width: 0;
+        width: auto;
+        max-width: 100%;
+        box-sizing: border-box;
+    }
+    .v2-content {
+        overflow-x: hidden;
+    }
+    .aiChat-context {
+        margin: 0 0 8px;
+    }
+    .aiChat-turns {
+        gap: 10px;
+        margin-top: 6px;
+    }
+    .aiChat-msg {
+        max-width: 92%;
+        padding: 8px 12px;
+        border-radius: 14px;
+        box-shadow: none;
+        font-size: 0.95em;
+    }
+    .aiChat-user {
+        background: var(--ui-accent-soft);
+        border-color: transparent;
+        border-bottom-right-radius: 4px;
+    }
+    .aiChat-aida {
+        background: $ui-bg-muted;
+        border-color: transparent;
+        border-bottom-left-radius: 4px;
+    }
+    .aiChat-head {
+        font-size: 0.8em;
+    }
+    /* полето за писане стои най-долу в панела */
+    .aiChat-ask, form.aiChat-newDialog .aiChat-composer {
+        position: sticky;
+        bottom: 0;
+        margin: 14px -12px -16px;
+        padding: 10px 12px 12px;
+        background: #fff;
+        border: none !important;
+        border-top: 1px solid $ui-border !important;
+        border-radius: 0 !important;
+        box-shadow: none !important;
+        z-index: 5;
+    }
+    /* в отворен разговор кутията е .aiChat-ask > .aiChat-composer (chat.css ѝ слага рамка и сянка) */
+    .aiChat-ask .aiChat-composer {
+        border: none !important;
+        border-radius: 0 !important;
+        box-shadow: none !important;
+        padding: 0 !important;
+        background: transparent !important;
+    }
+    .aiChat-askLabel {
+        display: none !important;
+    }
+    /* полето за писане е без рамка - сива заоблена кутия, лентата на редактора е част от нея */
+    .aiChat .aiChat-askFields div.richEdit textarea,
+    form.aiChat-newDialog div.richEdit textarea {
+        min-height: 56px !important;
+        padding: 10px 12px !important;
+        border: none !important;
+        border-radius: 12px 12px 0 0 !important;
+        background: $ui-bg-soft !important;
+        box-shadow: none !important;
+        &:focus {
+            background: $ui-bg-muted !important;
+        }
+    }
+    .aiChat .aiChat-askFields div.richEdit div.richedit-toolbar,
+    form.aiChat-newDialog div.richEdit div.richedit-toolbar {
+        border: none !important;
+        border-radius: 0 0 12px 12px !important;
+        background: $ui-bg-soft !important;
+        padding: 4px 8px 8px !important;
+        a.rtbutton {
+            background: transparent;
+            &:hover {
+                background: #fff;
+            }
+        }
+    }
+    .aiChat-askToolbar {
+        margin-top: 6px;
+    }
+    /* приветствието в нов разговор - компактно */
+    .aiChat-startCaption {
+        display: none;
+    }
+    .aiChat-welcome {
+        padding: 14px 16px;
+        margin: 0 0 10px;
+        box-shadow: none;
+        background: $ui-bg-muted;
+        border-color: transparent;
+    }
+    .aiChat-welcomeAvatar {
+        width: 40px;
+        height: 40px;
+        flex-basis: 40px;
+        font-size: 1.1em;
+    }
+    .aiChat-welcomeTitle {
+        font-size: 1.05em;
+    }
+    .aiChat-welcomeFeatures {
+        font-size: 0.92em;
+    }
+}
+
+/* Иконките на бутоните и линковете са плоски SVG (Tabler) - виж css/modern-v2-icons.css и _docs/theme-v2/gen_icons.py */
+
+
+/* =========================================================================
+   Нишка с документи (вариант C): класическите две колони, осъвременени.
+   Една карта със заглавен ред; всеки документ е ред: лява колона с аватар,
+   автор, дата и броячи, дясна - действия и документ; редовете са с разделители.
+   ========================================================================= */
+.doc_Containers > .single-thread > .listRows > table.listTable {
+    display: block;
+    width: auto;
+    /* документите са най-много 855px (.wide .document) - картата на нишката не е по-широка от тях */
+    max-width: 1050px;
+    border: 1px solid $ui-border;
+    border-radius: $ui-radius-lg;
+    box-shadow: $ui-shadow;
+    background: #fff;
+    overflow: hidden;
+    /* заглавен ред на нишката */
+    > thead {
+        display: block;
+        > tr {
+            display: grid;
+            grid-template-columns: unquote("150px minmax(0, 1fr)");
+            > th {
+                display: flex;
+                align-items: center;
+                border: none;
+                border-bottom: 1px solid $ui-border;
+                background: $ui-bg-soft;
+                padding: 8px 16px;
+                font-size: 0.8em;
+                font-weight: 600;
+                text-transform: uppercase;
+                letter-spacing: 0.05em;
+                color: $ui-text-muted;
+                text-align: left;
+            }
+        }
+    }
+    > tbody {
+        display: block;
+    }
+    > tbody > tr {
+        display: grid;
+        grid-template-columns: unquote("150px minmax(0, 1fr)");
+        border-bottom: 1px solid $ui-border;
+        background: #fff !important;
+        &:last-child {
+            border-bottom: none;
+        }
+    }
+    > tbody > tr > td {
+        border: none !important;
+        padding: 0;
+        max-width: none !important;
+        width: auto !important;
+        min-width: 0;
+    }
+    /* лява колона: аватар, автор, дата, броячи */
+    > tbody > tr > td:first-child {
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        gap: 4px;
+        padding: 16px 12px;
+        background: $ui-bg-soft;
+        border-right: 1px solid $ui-border !important;
+        text-align: center;
+        .wide-profile-info, .wide-profile-info > tbody, .wide-profile-info > tbody > tr, .wide-profile-info > tbody > tr > td {
+            display: contents;
+        }
+        .gravatar-box img {
+            order: -1;
+            width: 52px !important;
+            height: 52px !important;
+            min-height: 0 !important;
+            border-radius: 50%;
+            object-fit: cover;
+            display: block;
+            margin-bottom: 6px;
+            box-shadow: 0 0 0 2px #fff, 0 1px 3px rgba(16, 24, 40, 0.15);
+        }
+        .gravatar-box img[src*="/img/1x1"] {
+            display: none;
+        }
+        .name-box {
+            font-weight: 600;
+            overflow-wrap: anywhere;
+        }
+        .date-box {
+            color: $ui-text-muted;
+            font-size: 0.88em;
+        }
+        ul.history.summary {
+            display: flex;
+            flex-wrap: wrap;
+            justify-content: center;
+            gap: 4px 10px;
+            margin: 8px 0 0;
+            padding: 0;
+            font-size: 0.85em;
+            li {
+                display: inline-block;
+                margin: 0;
+                padding: 0;
+                a {
+                    color: $ui-text-muted;
+                    b {
+                        color: $ui-text;
+                        margin-right: 3px;
+                    }
+                }
+            }
+        }
+    }
+    /* дясна колона: действия и документ - равни отстъпи от 10px между
+       заглавния ред, лентата с действия, заглавието на документа и тялото му */
+    > tbody > tr > td:nth-child(2) {
+        padding: 10px 16px 16px;
+        > .toolbar {
+            /* заедно с долния отстъп на бутоните и 2px на .document = 10px */
+            margin: 0 0 6px;
+            > div:first-child {
+                margin-bottom: 0;
+            }
+            input.button, a.button, button {
+                height: 28px;
+                line-height: 18px;
+                padding: 4px 10px !important;
+                font-size: 0.82em;
+                margin: 0 4px 4px 0;
+                &.linkWithIcon {
+                    padding-left: 28px !important;
+                    background-position: 8px center !important;
+                }
+            }
+            input.more-btn {
+                width: 28px;
+                height: 28px;
+                padding: 0 !important;
+            }
+        }
+        .document .header {
+            margin-bottom: 10px;
+        }
+    }
+}
+
+/* отворена нишка: зелена рамка на картата, зелени разделители и точка пред заглавието,
+   за да се вижда състоянието по цялата дължина на нишката */
+.doc_Containers > .thread-opened > .listRows > table.listTable {
+    border-color: $st-opened;
+    box-shadow: inset 0 3px 0 $st-opened, 0 1px 2px rgba(21, 128, 61, 0.12), 0 1px 3px rgba(16, 24, 40, 0.06);
+    > thead > tr > th {
+        border-bottom-color: rgba($st-opened, 0.45);
+    }
+    > tbody > tr {
+        border-bottom-color: rgba($st-opened, 0.45);
+    }
+    > tbody > tr > td:first-child {
+        border-right-color: rgba($st-opened, 0.45) !important;
+    }
+    > thead > tr > th:first-child:before {
+        content: "";
+        display: inline-block;
+        width: 8px;
+        height: 8px;
+        border-radius: 50%;
+        background: $st-opened;
+        margin-right: 8px;
+    }
+}
+
+/* редът "видяно от" под документите */
+.doc_Containers .single-thread > .listRows > div {
+    color: $ui-text-muted;
+    font-size: 0.9em;
+    padding: 8px 4px;
+    max-width: 1050px;
+    box-sizing: border-box;
+}
+
+/* страницата на нишката: външната карта също не е по-широка от нишката */
+.wide .v2-content > .tab-control > .tab-page:has(.listBlock.doc_Containers > .single-thread) {
+    max-width: 1050px;
+}
+
+/* лентата на нишката - подравнена с картата */
+.doc_Containers > .single-thread + .listToolbar, .doc_Containers > .thread-opened + .listToolbar, .doc_Containers .listToolbar {
+    max-width: 1050px;
+}
+
+/* тесен екран: лявата колона става ред над документа */
+.narrow .doc_Containers > .single-thread > .listRows > table.listTable {
+    border-radius: $ui-radius;
+    > thead {
+        display: none;
+    }
+    > tbody > tr {
+        grid-template-columns: unquote("minmax(0, 1fr)");
+    }
+    > tbody > tr > td:first-child {
+        flex-direction: row;
+        flex-wrap: wrap;
+        justify-content: flex-start;
+        gap: 4px 10px;
+        padding: 8px 10px;
+        border-right: none !important;
+        border-bottom: 1px solid $ui-border !important;
+        text-align: left;
+        .gravatar-box img {
+            width: 32px !important;
+            height: 32px !important;
+            margin: 0;
+        }
+        ul.history.summary {
+            margin: 0;
+        }
+    }
+    > tbody > tr > td:nth-child(2) {
+        padding: 10px 10px 14px;
+    }
+}
+
+.narrow .doc_Containers > .thread-opened > .listRows > table.listTable > tbody > tr > td:first-child {
+    border-bottom-color: rgba($st-opened, 0.45) !important;
+}
+
+/* бутонът "Изпращане" в чата на Аида е без икона (chat.css го оформя като цветен пил) */
+.modern-v2 form .aiChat-askToolbar input.button[type="submit"][style*="/img/16/"],
+.modern-v2 form .formToolbar input.button[type="submit"][style*="/img/16/chat"] {
+    background-image: none !important;
+}
+
+/* календарът при полетата за дата: плоска икона в кутийка до полето вместо стария gif */
+.wide img[src*="/calendarpicker/img"] {
+    box-sizing: border-box;
+    width: 32px;
+    height: 32px !important;
+    min-height: 0 !important;
+    padding: 7px;
+    margin-left: 4px;
+    border: 1px solid $ui-border-strong;
+    border-radius: $ui-radius-sm;
+    background: $ui-bg-soft;
+    cursor: pointer;
+    content: url("data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 width=%2716%27 height=%2716%27 viewBox=%270 0 24 24%27 fill=%27none%27 stroke=%27%234b5563%27 stroke-width=%272%27 stroke-linecap=%27round%27 stroke-linejoin=%27round%27%3E%3Cpath d=%27M4 7a2 2 0 0 1 2 -2h12a2 2 0 0 1 2 2v12a2 2 0 0 1 -2 2h-12a2 2 0 0 1 -2 -2z%27/%3E%3Cpath d=%27M16 3v4%27/%3E%3Cpath d=%27M8 3v4%27/%3E%3Cpath d=%27M4 11h16%27/%3E%3Cpath d=%27M11 15h1%27/%3E%3Cpath d=%27M12 15v3%27/%3E%3C/svg%3E");
+    &:hover {
+        background: $ui-bg-hover;
+    }
+}
+
+/* иконата на календара (в линк след полето) е "залепена" за полето: обща рамка, без междина */
+.wide input[type="text"] + a > img[src*="/calendarpicker/img"],
+.wide input[type="text"] + img[src*="/calendarpicker/img"] {
+    margin-left: -1px;
+    border-top-left-radius: 0;
+    border-bottom-left-radius: 0;
+    vertical-align: top;
+}
+.wide input[type="text"]:has(+ a > img[src*="/calendarpicker/img"]),
+.wide input[type="text"]:has(+ img[src*="/calendarpicker/img"]) {
+    border-top-right-radius: 0;
+    border-bottom-right-radius: 0;
+}
+
+
+/* =========================================================================
+   Еднакво големи селекти и инпути
+   ========================================================================= */
+
+/* Във формите select2 следва широчината на класа си (w25/w50/w75) както инпутите,
+   а не минимум в проценти от клетката (Application.scss) */
+.wide.modern-v2 form select.w100 + .select2,
+.wide.modern-v2 form select.w75 + .select2,
+.wide.modern-v2 form select.w50 + .select2 {
+    min-width: 0;
+}
+
+/* Двуколонен филтър: JS измерва полетата на всяка колона поотделно (twoColsFilter.js);
+   тук двете колони получават общата по-голяма широчина, а колоните на решетката се
+   разширяват със същата разлика */
+/* Бележка: minify_Css маха интервала след ")" в calc(), затова операндите завършват с "*1",
+   за да останат операторите "-" и "+" оградени с интервали */
+$v2-filter-left: unquote("calc(var(--two-cols-filter-left-width, 0px)*1 - var(--two-cols-filter-left-field-width, 0px)*1 + max(var(--two-cols-filter-left-field-width, 400px), var(--two-cols-filter-right-field-width, 400px)))");
+$v2-filter-right: unquote("calc(var(--two-cols-filter-right-width, 0px)*1 - var(--two-cols-filter-right-field-width, 0px)*1 + max(var(--two-cols-filter-left-field-width, 400px), var(--two-cols-filter-right-field-width, 400px)))");
+$v2-filter-width: unquote("calc(var(--two-cols-filter-width, 0px)*1 - var(--two-cols-filter-left-field-width, 0px)*1 - var(--two-cols-filter-right-field-width, 0px)*1 + 2*max(var(--two-cols-filter-left-field-width, 400px), var(--two-cols-filter-right-field-width, 400px)))");
+
+.wide.modern-v2 .twoColsFilter.twoColsFilterActive {
+    .twoColsFilterLeftRow,
+    .twoColsFilterRightRow {
+        /* PHPSass смята max() за Sass функция при интерполация, затова стойността е директно с unquote */
+        --two-cols-filter-field-width: unquote("max(var(--two-cols-filter-left-field-width, 400px), var(--two-cols-filter-right-field-width, 400px))");
+    }
+    .listFilter {
+        flex-basis: $v2-filter-width;
+        min-width: $v2-filter-width;
+        .vFormField {
+            width: $v2-filter-width;
+            min-width: $v2-filter-width;
+            > tbody {
+                grid-template-columns: $v2-filter-left $v2-filter-right;
+            }
+        }
+    }
+}
+
+/* компактният мултиселект (напр. "Етикет") е с височината на останалите контроли */
+.wide.modern-v2 select.twoColsFilterCompactSelect + .select2-container {
+    height: $ui-control-height;
+    .select2-selection--multiple {
+        height: $ui-control-height;
+        min-height: $ui-control-height !important;
+    }
+}
+
+/* отметките в страничния панел: плоски Tabler иконки вместо жълтите img/32/*-bg.png */
+.modern-v2 img[src*="/img/32/star-bg_"], .modern-v2 img[src*="/img/32/star-bg.png"] {
+    content: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%234b5563' stroke-width='2' stroke-linecap='round' stroke-linejoin='round' %3E%3Cpath d='M12 17.75l-6.172 3.245l1.179 -6.873l-5 -4.867l6.9 -1l3.086 -6.253l3.086 6.253l6.9 1l-5 4.867l1.179 6.873l-6.158 -3.245' /%3E%3C/svg%3E");
+}
+.modern-v2 img[src*="/img/32/edit-fav2_"], .modern-v2 img[src*="/img/32/edit-fav2.png"] {
+    content: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%234b5563' stroke-width='2' stroke-linecap='round' stroke-linejoin='round' %3E%3Cpath d='M17.5 10.5l1 -1a2.828 2.828 0 1 0 -4 -4l-10.5 10.5v4h4l2 -2' /%3E%3Cpath d='M13.5 6.5l4 4' /%3E%3Cpath d='M17.8 20.817l-2.172 1.138a.392 .392 0 0 1 -.568 -.41l.415 -2.411l-1.757 -1.707a.389 .389 0 0 1 .217 -.665l2.428 -.352l1.086 -2.193a.392 .392 0 0 1 .702 0l1.086 2.193l2.428 .352a.39 .39 0 0 1 .217 .665l-1.757 1.707l.414 2.41a.39 .39 0 0 1 -.567 .411l-2.172 -1.138' /%3E%3C/svg%3E");
+}
+.modern-v2 img[src*="/img/32/delete-bg_"], .modern-v2 img[src*="/img/32/delete-bg.png"] {
+    content: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%234b5563' stroke-width='2' stroke-linecap='round' stroke-linejoin='round' %3E%3Cpath d='M4 7l16 0' /%3E%3Cpath d='M10 11l0 6' /%3E%3Cpath d='M14 11l0 6' /%3E%3Cpath d='M5 7l1 12a2 2 0 0 0 2 2h8a2 2 0 0 0 2 -2l1 -12' /%3E%3Cpath d='M9 7v-3a1 1 0 0 1 1 -1h4a1 1 0 0 1 1 1v3' /%3E%3C/svg%3E");
+}
+.modern-v2 img[src*="/img/32/table-bg_"], .modern-v2 img[src*="/img/32/table-bg.png"] {
+    content: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%234b5563' stroke-width='2' stroke-linecap='round' stroke-linejoin='round' %3E%3Cpath d='M9 6l11 0' /%3E%3Cpath d='M9 12l11 0' /%3E%3Cpath d='M9 18l11 0' /%3E%3Cpath d='M5 6l0 .01' /%3E%3Cpath d='M5 12l0 .01' /%3E%3Cpath d='M5 18l0 .01' /%3E%3C/svg%3E");
+}
+
+
+/* =========================================================================
+   Визитки (корици на папки: фирми, лица, локации, складове, каси, проекти...)
+   бяла карта без текстура; цветът на състоянието е в заглавието и в горния кант
+   ========================================================================= */
+@mixin v2-cover-state($c) {
+    box-shadow: inset 0 3px 0 $c, $ui-shadow;
+    > .inner-folder > .block_title {
+        color: darken($c, 12%);
+        box-shadow: inset 4px 0 0 $c;
+    }
+}
+
+div.folder-cover {
+    background: #fff !important;
+    border: 1px solid $ui-border;
+    border-radius: $ui-radius-lg;
+    box-shadow: $ui-shadow;
+    padding: 18px 22px 10px;
+    margin-top: 0;
+    line-height: 1.45;
+    &.state-draft { @include v2-cover-state($st-draft); }
+    &.state-active { @include v2-cover-state($st-active); }
+    &.state-opened { @include v2-cover-state($st-opened); }
+    &.state-pending { @include v2-cover-state($st-pending); }
+    &.state-closed { @include v2-cover-state($st-closed); }
+    &.state-stopped, &.state-blocked { @include v2-cover-state($st-stopped); }
+    &.state-rejected { @include v2-cover-state($st-rejected); }
+    &.state-waiting { @include v2-cover-state($st-waiting); }
+    &.state-wakeup { @include v2-cover-state($st-wakeup); }
+    &.state-free { @include v2-cover-state($st-free); }
+    &.state-template { @include v2-cover-state($st-template); }
+    &.state-hidden { @include v2-cover-state($st-hidden); }
+
+    /* заглавие: без фон и сянка, цветна лява черта в цвета на състоянието */
+    .block_title {
+        background: none !important;
+        border: none;
+        border-bottom: 1px solid $ui-border;
+        border-radius: 0;
+        box-shadow: inset 4px 0 0 $ui-border-strong;
+        padding: 4px 0 12px 14px !important;
+        margin-bottom: 16px;
+        font-size: 1.35em;
+        line-height: 1.3;
+        font-weight: 600;
+        color: $ui-text;
+        text-shadow: none;
+        img {
+            vertical-align: middle;
+            margin-right: 6px;
+            position: relative;
+            top: -2px;
+        }
+        .number-block, .folder-handle, .versionBlock {
+            display: inline-block;
+            vertical-align: middle;
+            margin: 0 0 0 6px;
+            padding: 1px 9px;
+            border: 1px solid $ui-border;
+            border-radius: 999px;
+            background: $ui-bg-soft;
+            box-shadow: none;
+            font-size: 0.6em;
+            font-weight: 500;
+            line-height: 1.6;
+            color: $ui-text-muted;
+            text-shadow: none;
+        }
+        .folder-handle:hover {
+            background: #fff;
+            color: $ui-text;
+        }
+    }
+    &.ownCompany .block_title {
+        background: none !important;
+    }
+
+    /* снимка/лого */
+    .crmImage {
+        padding: 0 0 12px 20px;
+        img {
+            border: 1px solid $ui-border;
+            border-radius: $ui-radius;
+            padding: 4px;
+            background: #fff;
+            box-sizing: content-box;
+        }
+    }
+
+    /* секциите са със заглавие-ред вместо рамка */
+    > fieldset.detail-info, > .inner-folder > fieldset.detail-info {
+        border: none;
+        border-radius: 0;
+        margin: 0 0 14px;
+        padding: 0;
+        background: none;
+        min-width: 0;
+        > legend.groupTitle {
+            display: block;
+            width: 100%;
+            box-sizing: border-box;
+            padding: 0 0 5px;
+            margin: 0 0 8px;
+            border-bottom: 1px solid $ui-border;
+            border-radius: 0;
+            font-size: 0.78em;
+            font-weight: 600;
+            text-transform: uppercase;
+            letter-spacing: 0.05em;
+            color: $ui-text-muted;
+            white-space: normal;
+            a.linkWithIcon {
+                vertical-align: middle;
+                text-transform: none;
+                letter-spacing: 0;
+            }
+        }
+    }
+    .groupList {
+        font-size: 0.95em;
+        line-height: 1.5;
+    }
+
+    /* етикети на групите */
+    a.group-link {
+        background: $ui-bg-soft;
+        border: 1px solid $ui-border;
+        border-radius: 999px;
+        padding: 2px 9px;
+        margin: 2px 4px 2px 0;
+        font-size: 0.85em;
+        line-height: 1.4;
+        color: $ui-text !important;
+        &:hover {
+            background: $ui-bg-muted;
+        }
+    }
+
+    /* статистика по контрагента: просрочие с цветна рамка и текст вместо червен фон */
+    .contragentStatisticBlock {
+        margin: 6px 0;
+        padding: 6px 12px;
+        border-radius: $ui-radius-sm;
+        border: 1px solid $ui-border;
+        font-family: inherit;
+        font-size: 0.95em;
+        line-height: 1.6;
+        &.overdue {
+            background: rgba($st-rejected, 0.05);
+            border-color: rgba($st-rejected, 0.5);
+            color: darken($st-rejected, 10%);
+            box-shadow: none;
+            a, b {
+                color: darken($st-rejected, 10%);
+            }
+        }
+    }
+
+    .docStatistic {
+        margin-top: 8px;
+    }
+}
+
+.narrow div.folder-cover {
+    border-radius: $ui-radius;
+    padding: 12px 12px 6px !important;
+    .block_title {
+        font-size: 1.2em;
+        padding-left: 12px !important;
+    }
+    .crmImage {
+        padding: 0 0 10px;
+    }
+}
+
+
+/* =========================================================================
+   Съдържание на табовете в документи и визитки (fieldset.top-tab-content):
+   без жълт фон и рамка; счетоводните справки са карти със заглавен ред
+   ========================================================================= */
+fieldset.top-tab-content {
+    background: none !important;
+    border: none;
+    border-radius: 0;
+    padding: 0 !important;
+    margin: 0;
+    > legend.groupTitle {
+        display: block;
+        width: 100%;
+        box-sizing: border-box;
+        padding: 0 0 5px;
+        margin: 0 0 8px;
+        border-bottom: 1px solid $ui-border;
+        font-size: 0.78em;
+        font-weight: 600;
+        text-transform: uppercase;
+        letter-spacing: 0.05em;
+        color: $ui-text-muted;
+        white-space: normal;
+        a, input.button {
+            text-transform: none;
+            letter-spacing: 0;
+        }
+    }
+}
+/* PHPSass не поддържа вложен "+" селектор, затова е отделно */
+fieldset.top-tab-content + fieldset.top-tab-content {
+    margin-top: 16px !important;
+}
+
+.portal.acc-summary, .top-tab-content .detail-info {
+    .summary-group {
+        border: 1px solid $ui-border;
+        border-radius: $ui-radius;
+        overflow: hidden;
+        margin-top: 12px;
+        background: #fff;
+        &:first-child {
+            margin-top: 8px;
+        }
+    }
+    .accTitle, .table-title {
+        display: block;
+        margin: 0;
+        padding: 7px 12px;
+        background: $ui-bg-soft;
+        border-bottom: 1px solid $ui-border;
+        font-size: 1em;
+        font-weight: 600;
+        a {
+            color: $ui-text;
+        }
+    }
+    table.listTable {
+        border: none;
+        border-radius: 0;
+        box-shadow: none;
+        width: 100%;
+        th, tr:first-child th {
+            background: #fff !important;
+            color: $ui-text-muted;
+            font-size: 0.85em;
+            font-weight: 500;
+            border-bottom: 1px solid $ui-border !important;
+            padding: 6px 8px;
+        }
+        td {
+            border-top: 1px solid $ui-border;
+        }
+        tbody tr:first-child td {
+            border-top: none;
+        }
+    }
+}
+/* редът "Общо" е с th клетки; специфичността надвива "tr:first-child th" от Application.scss */
+.detail-info.portal.acc-summary table.listTable tbody th {
+    background: $ui-bg-soft !important;
+    color: $ui-text;
+    font-weight: 600;
+    border-top: 1px solid $ui-border !important;
+    border-bottom: none !important;
+}

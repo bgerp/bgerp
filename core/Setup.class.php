@@ -258,6 +258,12 @@ defIfNot('CORE_FONTS', 'roboto');
 
 
 /**
+ * Вътрешна тема на интерфейса: v2 (осъвременена) или modern (класическата)
+ */
+defIfNot('CORE_INTERNAL_THEME', 'modern');
+
+
+/**
  * Включена ли е бекъп функционалността?
  */
 defIfNot('CORE_BACKUP_MAX_CNT', 2);
@@ -400,6 +406,8 @@ class core_Setup extends core_ProtoSetup
         'CORE_FIRST_ADMIN' => array('user(roles=admin, rolesForTeams=admin, rolesForAll=admin, allowEmpty)', 'caption=Главен администратор на системата->Потребител'),
 
         'CORE_FONTS' =>  array('enum(arial=Arial, roboto=Roboto, sofiaSans=Sofia Sans, openSans=Open Sans)', 'caption=Вътрешен изглед->Шрифт, customizeBy=powerUser, placeholder=Arial'),
+        
+        'CORE_INTERNAL_THEME' => array('enum(modern=Класическа, v2=Съвременна (v2))', 'caption=Вътрешен изглед->Тема, customizeBy=powerUser'),
         
         'CORE_LOGIN_INFO' => array('varchar', 'caption=Информация във формата за логване->Текст, customizeBy=admin'),
         
@@ -724,6 +732,7 @@ class core_Setup extends core_ProtoSetup
         
         $html .= core_Classes::add('core_page_Internal');
         $html .= core_Classes::add('core_page_InternalModern');
+        $html .= core_Classes::add('core_page_InternalV2');
         
         $html .= static::addCronToDelOldTempFiles();
          

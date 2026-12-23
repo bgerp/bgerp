@@ -35,7 +35,7 @@ class page_Wrapper extends core_BaseClass
         
         // Определяне на темите, в случаите, когато се изисква външната или вътрешната обвивка
         if ($tplName == 'core_page_Internal') {
-            $tplName = 'core_page_InternalModern';
+            $tplName = core_page_Wrapper::getInternalTheme();
         } else {
             $cmsConf = core_Packs::getConfig('cms');
             if ($tplName == 'cms_page_External' && $cmsConf->CMS_PAGE_WRAPPER) {

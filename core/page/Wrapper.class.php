@@ -35,7 +35,7 @@ class core_page_Wrapper extends core_BaseClass
         
         // Определяне на темите, в случаите, когато се изисква външната или вътрешната обвивка
         if ($tplName == 'core_page_Internal') {
-            $tplName = 'core_page_InternalModern';
+            $tplName = self::getInternalTheme();
         }
         
         // Избираме edit иконата само ако в крайното съдържание действително е
@@ -59,6 +59,25 @@ class core_page_Wrapper extends core_BaseClass
         $wrapperTpl->replace($content, 'PAGE_CONTENT');
         
         $wrapperTpl->output();
+    }
+    
+    
+    /**
+     * Връща класа на избраната вътрешна тема (настройка "Вътрешен изглед -> Тема")
+     *
+     * @return string
+     */
+    public static function getInternalTheme()
+    {
+        // По подразбиране е класическата тема; новата (v2) се включва само с изричен избор
+        $theme = core_Setup::get('INTERNAL_THEME');
+        $tplName = ($theme == 'v2') ? 'core_page_InternalV2' : 'core_page_InternalModern';
+        
+        if (!cls::load($tplName, true)) {
+            $tplName = 'core_page_InternalModern';
+        }
+        
+        return $tplName;
     }
     
     

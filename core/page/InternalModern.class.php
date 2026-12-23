@@ -23,6 +23,81 @@ class core_page_InternalModern extends core_page_Active
     
     
     /**
+     * Цвят на темата по подразбиране, когато домейнът няма зададен цвят
+     */
+    protected $defaultThemeColor = '#777';
+    
+    
+    /**
+     * CSS клас(ове), които се добавят към body
+     */
+    protected $bodyClass = 'modern-theme';
+    
+    
+    /**
+     * Добавя CSS файловете на темата
+     */
+    protected function pushThemeStyles()
+    {
+        $this->push('css/default-theme.css', 'CSS');
+        $this->push('css/new-design.css', 'CSS');
+    }
+    
+    
+    /**
+     * Връща цвета на темата според настройките на текущия домейн
+     *
+     * @return string
+     */
+    protected function getThemeColor()
+    {
+        $dId = cms_Domains::getCurrent('id', false);
+        $dRec = false;
+        if ($dId) {
+            $dRec = cms_Domains::fetch($dId);
+        }
+        
+        if ($dRec && isset($dRec->form->innerColor)) {
+            $themeColor = $dRec->form->innerColor;
+        } elseif (isset($dRec->form->headerColor)) {
+            $themeColor = $dRec->form->headerColor;
+        } else {
+            $themeColor = $this->defaultThemeColor;
+        }
+        
+        return $themeColor;
+    }
+    
+    
+    /**
+     * Връща инлайн стиловете, които зависят от цвета на темата
+     *
+     * @param string $themeColor
+     *
+     * @return string
+     */
+    protected function getThemeStyles($themeColor)
+    {
+        $themeColorD30 = '#' . phpcolor_Adapter::changeColor($themeColor, 'darken', 5);
+        $themeColorD100 = '#' . phpcolor_Adapter::changeColor($themeColor, 'darken', 15);
+        
+        $css = "\n #main-container > .tab-control > .tab-row  {   background: linear-gradient(to bottom,  {$themeColor} 0%, {$themeColorD30}  30%, {$themeColorD100} 100%) !important; }";
+        $css .= "\n .inner-framecontentTop { background-color: {$themeColor} !important; }";
+        $css .= "\n :root {--theme-color: {$themeColor};}";
+        
+        if (phpcolor_Adapter::checkColor($themeColor)) {
+            $css .= "\n .logoText a,  #main-container>div.tab-control>div.tab-row>.row-holder .tab a { color: #444 !important;} ";
+        }
+        
+        if (phpcolor_Adapter::checkColor(phpcolor_Adapter::changeColor($themeColor, 'darken', 80, "#666"))) {
+            $css .= "\n .formTitle, .formGroup { color: #444 !important; border-color: #aaa !important} ";
+        }
+        
+        return $css;
+    }
+    
+    
+    /**
      * Подготовка на шаблона за вътрешна страница
      * Тази страница използва internal layout, header и footer за да
      * покаже една обща обвивка за съдържанието за вътрешни потребители
@@ -32,8 +107,7 @@ class core_page_InternalModern extends core_page_Active
         bgerp_Notifications::subscribeCounter($this);
         
         // Стилове за темата
-        $this->push('css/default-theme.css', 'CSS');
-        $this->push('css/new-design.css', 'CSS');
+        $this->pushThemeStyles();
         
         // Добавяне на стил само за дефоултния андроидски браузър
         $browserInfo = (string) Mode::get('getUserAgent');
@@ -63,43 +137,15 @@ class core_page_InternalModern extends core_page_Active
         $this->prepend("\n<meta name=\"format-detection\" content=\"telephone=no\">", 'HEAD');
         $this->prepend("\n<meta name=\"google\" content=\"notranslate\">", 'HEAD');
 
-        $dId = cms_Domains::getCurrent('id', false);
-        $dRec = false;
-        if ($dId) {
-            $dRec = cms_Domains::fetch($dId);
-        }
-
-        if($dRec && isset($dRec->form->innerColor)) {
-            $themeColor = $dRec->form->innerColor;
-        } elseif (isset($dRec->form->headerColor)) {
-            $themeColor = $dRec->form->headerColor;
-        } else {
-            $themeColor = '#777';
-        }
-
+        // Цвят на темата и зависещите от него стилове
+        $themeColor = $this->getThemeColor();
         $this->appendOnce("\n<meta  name=\"theme-color\" content=\"{$themeColor}\">", 'HEAD');
- 
-        $themeColorD30 = '#' . phpcolor_Adapter::changeColor($themeColor, 'darken', 5);
-        $themeColorD100 = '#' . phpcolor_Adapter::changeColor( $themeColor , 'darken', 15);
-
-        $css = "\n #main-container > .tab-control > .tab-row  {   background: linear-gradient(to bottom,  {$themeColor} 0%, {$themeColorD30}  30%, {$themeColorD100} 100%) !important; }";
-        $css .= "\n .inner-framecontentTop { background-color: {$themeColor} !important; }";
-        $css .= "\n :root {--theme-color: {$themeColor};}";
-
-        if(phpcolor_Adapter::checkColor($themeColor)) {
-            $css .= "\n .logoText a,  #main-container>div.tab-control>div.tab-row>.row-holder .tab a { color: #444 !important;} ";
-        }
-
-        if(phpcolor_Adapter::checkColor(phpcolor_Adapter::changeColor($themeColor, 'darken', 80, "#666"))) {
-             $css .= "\n .formTitle, .formGroup { color: #444 !important; border-color: #aaa !important} ";
-        }
-
-        $this->append($css, 'STYLES');
+        $this->append($this->getThemeStyles($themeColor), 'STYLES');
 
         // Добавяне на титлата на страницата
         $conf = core_Packs::getConfig('core');
         $this->prepend($conf->EF_APP_TITLE, 'PAGE_TITLE');
-        $this->prepend(' modern-theme', 'BODY_CLASS_NAME');
+        $this->prepend(' ' . $this->bodyClass, 'BODY_CLASS_NAME');
         
         // Забраняваме мащабирането
         if (Mode::is('screenMode', 'narrow')) {
@@ -107,7 +153,7 @@ class core_page_InternalModern extends core_page_Active
         }
         
         // Вкарваме съдържанието
-        $this->replace(self::getTemplate(), 'PAGE_CONTENT');
+        $this->replace(static::getTemplate(), 'PAGE_CONTENT');
         
         jquery_Jquery::run($this, 'slidebars();');
         jquery_Jquery::run($this, 'scrollToHash();');
