@@ -104,6 +104,12 @@ defIfNot('BGERP_USE_FULLTEXT_GROUP_SEARCH', 'no');
 
 
 /**
+ * Клавишна комбинация за отваряне на бързото меню
+ */
+defIfNot('BGERP_QUICK_MENU_KEY', 'Ctrl+K');
+
+
+/**
  * Клавиши за бързо избиране на бутони
  */
 defIfNot(
@@ -188,6 +194,7 @@ class bgerp_Setup extends core_ProtoSetup
         'BGERP_START_OF_WORKING_DAY' => array('enum(08:00,09:00,10:00,11:00,12:00)', 'caption=Начало на работния ден->Час'),
 
         'BGERP_ACCESS_KEYS' => array('text(rows=6)', 'caption=Клавиши за бързо избиране на бутони->Дефиниции, customizeBy=powerUser'),
+        'BGERP_QUICK_MENU_KEY' => array('bgerp_type_Hotkey', 'caption=Клавиши за бързо избиране на бутони->Бързо меню, customizeBy=powerUser'),
         'BGERP_ENABLE_DOUBLE_CLICK_ON_LINK' => array('enum(no=Изключено,yes=Включено)', 'caption=Изпълняване на заложени действия при дабъл клик върху линк с икона->Избор, customizeBy=powerUser'),
         'BGERP_VERTICAL_FORM_DEFAULT_MAX_RADIO_LENGTH' => array('int(min=1)', 'caption=Максимална обща дължина на опциите за да се показват като радио бутони->Брой символи, unit=(в това число 3 символа за бутона на всяка опция), customizeBy=user'),
 

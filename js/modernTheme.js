@@ -354,11 +354,12 @@ function sidebarBookmarkActions() {
 
 
 /**
- * Бързо меню с Ctrl+K: дърво от лявото меню и табовете под него
+ * Бързо меню (по подразбиране с Ctrl+K): дърво от лявото меню и табовете под него
  */
 function quickMenuActions() {
 	var texts = $('#quick-menu-texts');
-	if (!texts.length || !window.HTMLDialogElement) return;
+	var key = texts.attr('data-key');
+	if (!key || key == 'none' || !window.HTMLDialogElement) return;
 
 	var dialog, input, list, tabs, loading, moved;
 
@@ -515,8 +516,7 @@ function quickMenuActions() {
 	}
 
 	$(document).off('keydown.quickMenu').on('keydown.quickMenu', function(e) {
-		// Физическият клавиш, за да работи и на кирилица
-		if (e.originalEvent.code != 'KeyK' || !(e.ctrlKey || e.metaKey) || e.altKey || e.shiftKey) return;
+		if (getHotkey(e.originalEvent) != key) return;
 		// В текстовите редактори комбинацията има друго значение
 		if ($(e.target).is('textarea') || e.target.isContentEditable) return;
 
