@@ -2,7 +2,7 @@ FROM php:8.2-apache-bookworm
 
 # --- Linux tools  ---
 RUN apt-get update && apt-get install -y --no-install-recommends \
-    git curl wget file unzip zip inkscape imagemagick librsvg2-bin \
+    git curl wget file unzip zip inkscape imagemagick librsvg2-bin libheif-examples \
     libzip-dev \
     libicu-dev \
     libxml2-dev \
@@ -10,6 +10,7 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
     libpng-dev libjpeg62-turbo-dev libfreetype6-dev libwebp-dev \
     libkrb5-dev libc-client2007e-dev \
     libcurl4-openssl-dev \
+    && ln -s /usr/bin/heif-convert /usr/local/bin/heif-convert \
     && rm -rf /var/lib/apt/lists/*
 
 # --- Apache modules ---
