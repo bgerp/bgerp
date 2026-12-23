@@ -164,28 +164,32 @@ class batch_BatchesInDocuments extends core_Manager
     public static function on_AfterGetRequiredRoles($mvc, &$requiredRoles, $action, $rec = null, $userId = null)
     {
         if (in_array($action, array('modify', 'splitbatches')) && isset($rec)) {
+            if (empty($rec->detailClassId) || empty($rec->detailRecId)) {
+                $requiredRoles = 'no_one';
+
+                return;
+            }
+
             $Detail = cls::get($rec->detailClassId);
+            $detailRec = $Detail->fetchRec($rec->detailRecId);
+            if (!$detailRec || !$Detail->haveRightFor('edit', $detailRec)) {
+                $requiredRoles = 'no_one';
+
+                return;
+            }
+
             if($action == 'modify'){
                 $requiredRoles = $Detail->getRolesToModifyBatches($rec->detailRecId);
             } else {
                 $requiredRoles = $Detail->canSplitbatches;
             }
 
-            if (!isset($rec->detailClassId) || !isset($rec->detailRecId)) {
+            $recInfo = $Detail->getRowInfo($rec->detailRecId);
+            static::$cachedRows["{$rec->detailClassId}|{$rec->detailRecId}"] = $recInfo;
+            if (cat_Products::fetchField($recInfo->productId, 'canStore') != 'yes') {
                 $requiredRoles = 'no_one';
-            } else {
-                if(!$Detail->haveRightFor('edit', $Detail->fetchRec($rec->detailRecId))){
-                    $requiredRoles = 'no_one';
-
-                }
-
-                static::$cachedRows["{$rec->detailClassId}|{$rec->detailRecId}"] = cls::get($rec->detailClassId)->getRowInfo($rec->detailRecId);
-                $recInfo = cls::get($rec->detailClassId)->getRowInfo($rec->detailRecId);
-                if (cat_Products::fetchField($recInfo->productId, 'canStore') != 'yes') {
-                    $requiredRoles = 'no_one';
-                } elseif (!batch_Defs::getBatchDef($recInfo->productId)) {
-                    $requiredRoles = 'no_one';
-                }
+            } elseif (!batch_Defs::getBatchDef($recInfo->productId)) {
+                $requiredRoles = 'no_one';
             }
         }
 

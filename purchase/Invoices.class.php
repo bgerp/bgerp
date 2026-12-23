@@ -19,7 +19,7 @@ class purchase_Invoices extends deals_InvoiceMaster
     /**
      * Поддържани интерфейси
      */
-    public $interfaces = 'doc_DocumentIntf, email_DocumentIntf, acc_TransactionSourceIntf=purchase_transaction_Invoice, bgerp_DealIntf, deals_InvoiceSourceIntf, fileman_FileActionsIntf';
+    public $interfaces = 'doc_DocumentIntf, email_DocumentIntf, acc_TransactionSourceIntf=purchase_transaction_Invoice, bgerp_DealIntf, deals_InvoiceSourceIntf, fileman_FileActionsIntf, deals_CustomsDeclarationSourceIntf';
     
     
     /**
@@ -111,7 +111,7 @@ class purchase_Invoices extends deals_InvoiceMaster
     /**
      * Полета от които се генерират ключови думи за търсене (@see plg_Search)
      */
-    public $searchFields = 'number, folderId, contragentName, dcReason, reason, additionalInfo';
+    public $searchFields = 'number, folderId, contragentName, dcReason, reason, additionalInfo, customsDeclarationMrn';
     
     
     /**
@@ -146,6 +146,12 @@ class purchase_Invoices extends deals_InvoiceMaster
     public $canChangerec = 'acc, ceo';
     
     
+    /**
+     * Клас на митническите декларации, създавани от фактурата
+     */
+    public $customsDeclarationClass = 'purchase_CustomsDeclarations';
+
+
     /**
      * Кой е основния детайл
      */

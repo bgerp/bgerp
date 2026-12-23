@@ -11,7 +11,7 @@
  * @package   speedy
  *
  * @author    Ivelin Dimov <ivelin_pdimov@abv.bg>
- * @copyright 2006 - 2022 Experta OOD
+ * @copyright 2006 - 2026 Experta EOOD
  * @license   GPL 3
  * @docVersion 1.49
  *
@@ -23,6 +23,12 @@ class speedy_Adapter extends core_BaseClass
      * Тип на изключението, когато API-то не е отговорило
      */
     const NO_RESPONSE_TYPE = 'Без отговор';
+
+
+    /**
+     * Кодове на грешки за невалидни данни в заявката (Appendix "Error Codes" в документацията на API-то)
+     */
+    const INVALID_REQUEST_DATA_CODES = array(100, 120, 160, 180, 300, 400, 410, 415, 420, 425, 430, 435, 440, 445, 450, 455, 460, 500, 510, 515, 520, 600, 605, 610, 615, 620, 630, 700, 710, 800, 805, 810);
 
 
     /**
@@ -86,12 +92,15 @@ class speedy_Adapter extends core_BaseClass
 
         $response = @json_decode($json);
         if(isset($response->error->message)){
-            if($response->error->message == 'bg.error.invalid.credentials'){
-                $errorMsg = 'Невалидно потребителско име и/или парола';
-            }
-
             $errorMsg = $response->error->message;
-            log_Data::logErr($errorMsg);
+            $logType = 'err';
+            if($errorMsg == 'bg.error.invalid.credentials'){
+                $errorMsg = 'Невалидно потребителско име и/или парола';
+            } elseif(in_array((int) ($response->error->code ?? 0), self::INVALID_REQUEST_DATA_CODES, true)) {
+                // Невалидни данни в заявката - показват се и във формата
+                $logType = 'warning';
+            }
+            log_System::add(get_called_class(), $errorMsg, null, $logType);
 
             return false;
         }

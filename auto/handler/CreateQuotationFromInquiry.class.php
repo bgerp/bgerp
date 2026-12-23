@@ -91,6 +91,7 @@ class auto_handler_CreateQuotationFromInquiry
             $fields = array('originId' => cat_Products::fetchField($productId, 'containerId'));
             
             if (haveRole('partner', $marketingRec->createdBy)) {
+                $fields['requestedBy'] = $marketingRec->createdBy;
                 $profileRec = crm_Profiles::getProfile($marketingRec->createdBy);
                 if (!empty($profileRec->buzEmail)) {
                     $emails = type_Emails::toArray($profileRec->buzEmail);

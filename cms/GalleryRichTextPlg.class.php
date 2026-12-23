@@ -241,8 +241,8 @@ class cms_GalleryRichTextPlg extends core_Plugin
             
             openWindow(url, '{$windowName}', '{$args}'); return false;";
             
-            // Бутон за отвяряне на прозореца
-            $documentUpload = new ET("<a class=rtbutton title='" . tr('Добавяне на картинка') . "' onclick=\"{$js}\">" . tr('Картинка') . '</a>');
+            $paste = ht::escapeAttr(json_encode(cms_GalleryImages::getPasteOptions()));
+            $documentUpload = new ET("<a class=rtbutton data-paste-image='{$paste}' title='" . tr('Добавяне на картинка') . "' onclick=\"{$js}\">" . tr('Картинка') . '</a>');
             
             // JS функцията
             $callback = "function {$callbackName}(title) {

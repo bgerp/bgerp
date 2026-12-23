@@ -205,8 +205,11 @@ class log_Debug extends core_Manager
         $fPathStr = $this->getDebugFilePath($debugFileName, false);
         
         if ($debugFile && !file_exists($fPathStr) && strpos($debugFile, 'x') === false) {
+            // Кодът на грешка от лога (без "_") не е име на дебъг файл
             $dFileNameArr = explode('_', $debugFile, 2);
-            $debugFileName = 'x_' . $dFileNameArr[1] . '_x.debug';
+            if (isset($dFileNameArr[1])) {
+                $debugFileName = 'x_' . $dFileNameArr[1] . '_x.debug';
+            }
         }
         
         $sArr = $data->debugSearch ?? array();
