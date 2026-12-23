@@ -263,17 +263,18 @@ class email_AddressesInfo extends core_Manager
      */
     protected static function on_AfterPrepareEditForm($mvc, &$data)
     {
+        $form = $data->form;
         $eSugg = Request::get('eSugg');
         if (isset($eSugg)) {
             $eSuggArr = type_Emails::toArray($eSugg);
             if (!empty($eSuggArr)) {
                 array_unshift($eSuggArr , '');
                 $eSuggArr = arr::make($eSuggArr, true);
-                $data->form->setSuggestions('redirection', $eSuggArr);
+                $form->setSuggestions('redirection', $eSuggArr);
+                $form->setHidden('eSugg', $eSugg);
             }
         }
 
-        $form = $data->form;
         if ($form->isSubmitted()) {
             if (!isset($form->rec->id) && isset($form->rec->email)) {
                 $oRec = $mvc->fetch(array("#email = '[#1#]'", $form->rec->email));

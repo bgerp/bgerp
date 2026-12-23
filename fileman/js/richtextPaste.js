@@ -32,19 +32,18 @@ function bindRichtextPaste(messages) {
 
         const text = data.getData('text/plain') || data.getData('text/tab-separated-values');
         const html = data.getData('text/html');
-        const start = this.selectionStart, end = this.selectionEnd;
-        const before = this.value.slice(0, start).toLowerCase();
+        const before = this.value.slice(0, this.selectionStart).toLowerCase();
         if (['code', 'html'].some(tag => before.lastIndexOf('[' + tag) > before.lastIndexOf('[/' + tag + ']'))) return;
         // Excel може да подава едни и същи клетки и като снимка.
         if (text || /<table\b/i.test(html)) {
             // При много големи копирания запазваме обичайното поставяне като текст.
             if (text.length > 1024 * 1024 || (!text && html.length > 2 * 1024 * 1024)) return;
             const table = clipboardTable(text, html);
-            const link = !table && clipboardLink(text, this.value, start, end);
+            const link = !table && clipboardLink(text, this);
             if (table || link) {
                 handled.add(this);
                 event.preventDefault();
-                insertText(this, start, end, table || link, !!link);
+                insertText(this, this.selectionStart, this.selectionEnd, table || link, !!link);
             }
             return;
         }
@@ -128,23 +127,52 @@ function bindRichtextPaste(messages) {
         ).join('|') + '|').join('\n');
     }
 
-    function clipboardLink(text, value, start, end) {
-        const url = text.trim();
-        if (!/^(?:https?:\/\/|ftps?:\/\/|www\.)[^\s<>"'\[\]]+$/i.test(url)) return;
+    function isWebUrl(url) {
+        if (!/^(?:https?:\/\/|ftps?:\/\/|www\.)[^\s<>"']+$/i.test(url)) return false;
         try {
-            const parsed = new URL(/^www\./i.test(url) ? 'http://' + url : url);
-            if (!parsed.hostname) return;
-            // Без избрано заглавие bgERP разпознава сам адресите на папки, теми и документи.
-            if (start === end && parsed.hostname.replace(/^www\./, '') === location.hostname.replace(/^www\./, '') && /^https?:/i.test(url)) return;
+            return !!new URL(/^www\./i.test(url) ? 'http://' + url : url).hostname;
         } catch (error) {
-            return;
+            return false;
         }
+    }
 
-        // При поправка на готов маркер адресът трябва да остане обикновен текст.
+    function isUrlCaption(title) {
+        return isWebUrl(title.replace(/\[\/?(?:b|i|u|s|small)\]/gi, '').trim());
+    }
+
+    function clipboardLink(text, field) {
+        const {value, selectionStart: start, selectionEnd: end} = field;
+        if (start === end) return;
+        const url = text.trim();
+        const title = value.slice(start, end);
+        if (!title.trim() || /[\[\]]/.test(url) || !isWebUrl(url)) return;
+
         const before = value.slice(0, start);
         const tag = before.slice(before.lastIndexOf('['));
-        if (/^\[[^\]\n]*$/.test(tag) || /^\[(?:link|code|html|img(?!=#))(?:=[^\]]*)?\]/i.test(tag)) return;
-        return '[link=' + url + ']' + value.slice(start, end) + '[/link]';
+        const selectedUrl = isUrlCaption(title);
+        const editingUrl = selectedUrl && /^\[link=$/i.test(tag) && value[end] === ']';
+        if (!editingUrl && /^\[[^\]\n]*$/.test(tag)) return;
+        if (/^\[(?:code|html|img(?!=#))(?:=[^\]]*)?\]/i.test(tag)) return;
+
+        // При избран цял линк оставяме браузъра да го замени. В надпис сменяме само адреса.
+        let open;
+        for (const marker of value.matchAll(/\[link(?:=[^\]]*)?\]|\[\/link\]/gi)) {
+            const closing = marker[0][1] === '/';
+            if (marker.index < end) {
+                if (marker.index + marker[0].length > start && !editingUrl) return;
+                open = closing ? null : marker;
+                continue;
+            }
+            if (!open || !closing) break;
+            const caption = value.slice(open.index + open[0].length, marker.index);
+            // Не оставяме стария адрес като надпис на новия.
+            const urlCaption = isUrlCaption(caption);
+            if (editingUrl && !urlCaption) return;
+            field.setSelectionRange(open.index, marker.index + marker[0].length);
+            return urlCaption ? url : '[link=' + url + ']' + caption + '[/link]';
+        }
+        if (open || selectedUrl) return;
+        return '[link=' + url + ']' + title + '[/link]';
     }
 
     function insertText(field, start, end, block, inline = false, following = false) {

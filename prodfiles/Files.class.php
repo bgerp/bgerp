@@ -1249,16 +1249,17 @@ class prodfiles_Files extends core_Manager
     public static function on_AfterPrepareEditForm($mvc, &$data)
     {
         $form = $data->form;
+        $sourceFileId = null;
+        $sourceNote = '';
         $linkedId = Request::get('linkedId', 'int');
         if ($linkedId && empty($form->rec->id)) {
             $lRec = doc_Linked::fetch($linkedId);
             $containerId = prodfiles_Linked::getContainerId($form->rec->classId ?? 0, $form->rec->objectId ?? 0);
             $fileId = ($lRec && $lRec->state != 'rejected' && $containerId && doc_Linked::haveRightFor('viewlist')) ? prodfiles_Linked::getFileId($lRec, $containerId) : null;
             if ($fileId && fileman_Files::fetch($fileId)) {
-                $form->setDefault('files', keylist::fromArray(array($fileId => $fileId)));
-                if (trim((string) $lRec->comment) !== '') {
-                    $form->setDefault('note', trim((string) $lRec->comment));
-                }
+                $form->action['linkedId'] = $linkedId;
+                $sourceFileId = $fileId;
+                $sourceNote = trim((string) ($lRec->comment ?? ''));
             }
         }
         $distroFileId = Request::get('distroFileId', 'int');
@@ -1267,8 +1268,23 @@ class prodfiles_Files extends core_Manager
             $gRec = !empty($dRec->groupId) ? distro_Group::fetch($dRec->groupId) : null;
             $fileId = (!empty($dRec->sourceFh) && $gRec && distro_Group::haveRightFor('single', $gRec)) ? fileman_Files::fetchByFh($dRec->sourceFh, 'id') : null;
             if ($fileId) {
-                $form->setDefault('files', keylist::fromArray(array($fileId => $fileId)));
-                $form->setDefault('note', prodfiles_Distro::getPlaceNote($dRec));
+                $form->action['distroFileId'] = $distroFileId;
+                $sourceFileId ??= $fileId;
+                if ($sourceNote === '') {
+                    $sourceNote = prodfiles_Distro::getPlaceNote($dRec);
+                }
+            }
+        }
+        if ($sourceFileId) {
+            $form->action['classId'] = $form->rec->classId ?? null;
+            $form->action['objectId'] = $form->rec->objectId ?? null;
+
+            // При опресняване запазваме и изрично изчистените полета.
+            if (empty($form->cmd)) {
+                $form->setDefault('files', keylist::fromArray(array($sourceFileId => $sourceFileId)));
+                if ($sourceNote !== '') {
+                    $form->setDefault('note', $sourceNote);
+                }
             }
         }
         $form->setSuggestions('typeName', prodfiles_FileTypes::getTypeNames());

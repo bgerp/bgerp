@@ -37,7 +37,7 @@ function editor(value = '', start = value.length, end = start) {
         value, selectionStart: start, selectionEnd: end, isConnected: true, form: new EventTarget(),
         closest: () => ({appendChild() {}, querySelector: key => options[key]}),
         setRangeText(text, from, to) { this.value = this.value.slice(0, from) + text + this.value.slice(to); },
-        setSelectionRange(pos) { this.selectionStart = this.selectionEnd = pos; }
+        setSelectionRange(from, to) { this.selectionStart = from; this.selectionEnd = to; }
     });
     let handler, keydown;
     const context = {
@@ -96,6 +96,45 @@ test('Excel със снимка, кавички, нов ред в клетка �
     const one = editor();
     one.paste('42\r\n0\r\n', [], '<table><tr><td>42</td></tr><tr><td>0</td></tr></table>');
     assert.equal(one.field.value, '\n|42|\n|0|\n\n');
+});
+
+test('Без маркиран текст външният адрес се поставя от браузъра', () => {
+    const url = 'https://example.com/report/42';
+    assert.equal(editor().paste(url), false);
+    assert.equal(editor('Виж тук', 4).paste(url), false);
+    assert.equal(editor('Виж тук', 3, 4).paste(url), false);
+});
+
+test('Браузърът заменя маркиран URL или цял линк, без да ги превръща в надпис', () => {
+    const url = 'https://new.example/София';
+    for (const old of ['https://old.example/path?a=1&b=2', 'https://old.example/?id[]=1', ' www.old.example ', 'ftp://old.example/a',
+        '[b]https://old.example[/b]', '[link=https://old.example]Тук[/link]', '[LINK=https://old.example][/LINK]',
+        'Виж [link=https://old.example]тук[/link] и там']) {
+        const {paste} = editor('преди ' + old + ' след', 6, 6 + old.length);
+        assert.equal(paste(url), false, old);
+    }
+    const tag = '[link=https://old.example]Тук[/link]';
+    assert.equal(editor(tag, 6, tag.indexOf(']')).paste(url), false);
+});
+
+test('Поставянето върху надпис на готов линк сменя адреса без вложени линкове', () => {
+    const url = 'https://new.example/view';
+    for (const title of ['Тук', '[b]Тук[/b]']) {
+        const text = 'Виж [link=https://old.example]' + title + '[/link].';
+        const start = text.indexOf('Тук');
+        const {field, paste} = editor(text, start, start + 3);
+        assert.ok(paste(url));
+        assert.equal(field.value, 'Виж [link=' + url + ']' + title + '[/link].');
+    }
+    const old = 'https://old.example';
+    for (const title of [old, '[b]' + old + '[/b]']) {
+        const text = '[link=' + old + ']' + title + '[/link]';
+        for (const start of [text.indexOf(old), text.lastIndexOf(old)]) {
+            const {field, paste} = editor(text, start, start + old.length);
+            assert.ok(paste(url));
+            assert.equal(field.value, url);
+        }
+    }
 });
 
 test('Линкът запазва маркираното заглавие и околните интервали и редове', () => {

@@ -271,7 +271,7 @@ class plg_UserReg extends core_Plugin
         } elseif ($act == 'activate' || $act == 'changepass') {
             $form = cls::get('core_Form');
             
-            $form->setAction(array('core_Users', 'changePass'));
+            $form->setAction(array('core_Users', $act));
             
             //Ако е активирано да се използват имейлите, като никове тогава полето имейл го правим от тип имейл, в противен случай от тип ник
             if (EF_USSERS_EMAIL_AS_NICK) {
