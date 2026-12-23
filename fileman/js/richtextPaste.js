@@ -9,15 +9,32 @@
  * @since     v 0.1
  */
 function bindRichtextPaste(messages) {
-    const uploads = new WeakMap();
+    const uploads = bindRichtextPaste.uploads || (bindRichtextPaste.uploads = new WeakMap());
+    const selector = '.richEdit > textarea';
+    const handled = new WeakSet();
+    const plainText = new WeakSet();
+    $(document).off('keydown.filemanRichtext').on('keydown.filemanRichtext', selector, function (event) {
+        const key = event.originalEvent;
+        if (!key || !(key.ctrlKey || key.metaKey) || key.code !== 'KeyV') return;
+        if (key.shiftKey) {
+            plainText.add(this);
+            setTimeout(() => plainText.delete(this), 0);
+            return;
+        }
+        if (!key.repeat) handled.delete(this);
+        else if (handled.has(this)) event.preventDefault();
+    });
     // При обновяване на формата по AJAX полетата и адресите за качване може да са нови.
-    $(document).off('paste.filemanRichtext').on('paste.filemanRichtext', '.richEdit > textarea', function (event) {
+    $(document).off('paste.filemanRichtext').on('paste.filemanRichtext', selector, function (event) {
         const data = event.originalEvent && event.originalEvent.clipboardData;
-        if (!data || this !== document.activeElement || !this.isConnected || this.readOnly || this.disabled || event.isDefaultPrevented()) return;
+        if (!data || plainText.delete(this) || this !== document.activeElement || !this.isConnected ||
+            this.readOnly || this.disabled || this.form?.inert || event.isDefaultPrevented()) return;
 
         const text = data.getData('text/plain') || data.getData('text/tab-separated-values');
         const html = data.getData('text/html');
         const start = this.selectionStart, end = this.selectionEnd;
+        const before = this.value.slice(0, start).toLowerCase();
+        if (['code', 'html'].some(tag => before.lastIndexOf('[' + tag) > before.lastIndexOf('[/' + tag + ']'))) return;
         // Excel може да подава едни и същи клетки и като снимка.
         if (text || /<table\b/i.test(html)) {
             // При много големи копирания запазваме обичайното поставяне като текст.
@@ -25,8 +42,9 @@ function bindRichtextPaste(messages) {
             const table = clipboardTable(text, html);
             const link = !table && clipboardLink(text, this.value, start, end);
             if (table || link) {
+                handled.add(this);
                 event.preventDefault();
-                insertBlock(this, start, end, table || link);
+                insertText(this, start, end, table || link, !!link);
             }
             return;
         }
@@ -45,15 +63,11 @@ function bindRichtextPaste(messages) {
         if (!fileButton && !imageButton) return;
 
         event.preventDefault();
-        // Повторно поставяне на същото място продължава започнатата поредица.
-        const pending = uploads.get(this);
-        if (pending && pending.start === start && pending.end === end) {
-            pending.files.push(...files);
-            return;
-        }
+        handled.add(this);
         const fileOptions = fileButton && readOptions(fileButton.dataset.pasteFile);
         const imageOptions = imageButton && readOptions(imageButton.dataset.pasteImage);
-        pasteFiles(this, files, fileOptions, imageOptions);
+        const pending = uploads.get(this) || createUpload(this);
+        pending.add(files, fileOptions, imageOptions);
     });
 
     function readOptions(json) {
@@ -77,7 +91,15 @@ function bindRichtextPaste(messages) {
         if (!hasTable && !text.includes('\t')) return;
 
         let rows;
-        if (text) {
+        if (hasTable && !text.includes('\t') && html.length <= 2 * 1024 * 1024) {
+            // Някои приложения подават всички клетки в една колона в text/plain.
+            const template = document.createElement('template');
+            template.innerHTML = html;
+            const table = template.content.querySelector('table');
+            if (!table || table.rows.length < 1 || table.querySelector('table')) return;
+            rows = Array.from(table.rows, row => Array.from(row.cells, cell => cell.textContent));
+            if (rows.some(row => row.length > 1) && table.querySelector('[rowspan], [colspan]')) return;
+        } else if (text) {
             // Последният нов ред на Excel не е допълнителен ред от таблицата.
             const tsv = text.replace(/\r\n?/g, '\n').replace(/\n$/, '');
             rows = [[]];
@@ -91,19 +113,14 @@ function bindRichtextPaste(messages) {
                 i = cell.lastIndex;
                 if (tsv[i] === '\n') rows.push([]);
             }
-        } else {
-            // Шаблонът не зарежда ресурси от клипборда. Вземаме само текста на клетките.
-            const template = document.createElement('template');
-            template.innerHTML = html;
-            const table = template.content.querySelector('table');
-            if (!table) return;
-            rows = Array.from(table.rows, row => Array.from(row.cells, cell => cell.textContent));
-        }
+        } else return;
 
         const width = rows.length && rows[0].length;
-        if (width * rows.length < 2 || rows.some(row => row.length !== width)) return;
+        if (width * rows.length < 2 || width * rows.length > 50000 || rows.some(row => row.length !== width)) return;
         if (!hasTable && (width < 2 || rows.every(row => !row[0].trim()))) return;
         if (width === 1 && !/<tr\b[^>]*>[\s\S]*<tr\b/i.test(html)) return;
+        // Запазваме обикновения текст, ако ричтекстът би скрил втория ред като Markdown разделител.
+        if (rows[1] && rows[1].every(cell => /^\s*:?-{3,}:?\s*$/.test(cell))) return;
 
         // Интервалът пази крайните празни клетки при trim('|') в type_Richtext.
         return rows.map(row => '|' + row.map(value =>
@@ -115,7 +132,10 @@ function bindRichtextPaste(messages) {
         const url = text.trim();
         if (!/^(?:https?:\/\/|ftps?:\/\/|www\.)[^\s<>"'\[\]]+$/i.test(url)) return;
         try {
-            if (!new URL(/^www\./i.test(url) ? 'http://' + url : url).hostname) return;
+            const parsed = new URL(/^www\./i.test(url) ? 'http://' + url : url);
+            if (!parsed.hostname) return;
+            // Без избрано заглавие bgERP разпознава сам адресите на папки, теми и документи.
+            if (start === end && parsed.hostname.replace(/^www\./, '') === location.hostname.replace(/^www\./, '') && /^https?:/i.test(url)) return;
         } catch (error) {
             return;
         }
@@ -127,10 +147,18 @@ function bindRichtextPaste(messages) {
         return '[link=' + url + ']' + value.slice(start, end) + '[/link]';
     }
 
-    function insertBlock(field, start, end, block) {
+    function insertText(field, start, end, block, inline = false, following = false) {
+        // При поредица оставяме оригиналния разделител след последния маркер.
+        if (following) {
+            const gap = field.value.slice(0, start).match(/\n[ \t]+\n$/);
+            if (gap) {
+                if (field.selectionStart === start && field.selectionEnd === end) field.setSelectionRange(start - gap[0].length, start - gap[0].length);
+                start = end = start - gap[0].length;
+            }
+        }
         const before = field.value.slice(0, start), after = field.value.slice(end);
-        const prefix = /(?:^|\n)[ \t]*\n$/.test(before) ? '' : (/(?:^|\n)[ \t]*$/.test(before) ? '\n' : '\n\n');
-        const suffix = /^\n[ \t]*\n/.test(after) ? '' : (/^[ \t]*\n/.test(after) ? '\n' : '\n\n');
+        const prefix = inline || /(?:^|\n)[ \t]*\n$/.test(before) ? '' : (/(?:^|\n)[ \t]*$/.test(before) ? '\n' : '\n\n');
+        const suffix = inline || /^\n[ \t]*\n/.test(after) ? '' : (/^[ \t]*\n/.test(after) ? '\n' : '\n\n');
         const text = prefix + block + suffix;
         const current = start === field.selectionStart && end === field.selectionEnd;
         // Запазваме възможността за Отмяна в браузърите, които поддържат insertText.
@@ -138,105 +166,266 @@ function bindRichtextPaste(messages) {
             field.setRangeText(text, start, end, current ? 'end' : 'preserve');
             field.dispatchEvent(new Event('input', {bubbles: true}));
         }
-        if (current) {
-            const pos = start + prefix.length + block.length + (suffix + after).match(/^\n[ \t]*\n/)[0].length;
-            field.setSelectionRange(pos, pos);
-        }
+        const pos = start + prefix.length + block.length + (inline ? 0 : (suffix + after).match(/^\n[ \t]*\n/)[0].length);
+        if (current) field.setSelectionRange(pos, pos);
+        return pos;
     }
 
-    async function pasteFiles(field, files, fileOptions, imageOptions) {
-        let start = field.selectionStart, end = field.selectionEnd, previous = field.value;
-        const pending = {start, end, files};
-        uploads.set(field, pending);
+    // Всички редактори в една форма изчакват една обща заявка за обновяване.
+    function guardForm(form, job) {
+        if (!form) return () => {};
+        if (!form.deferRichtextRefresh) {
+            const jobs = new Set(), removed = new Set();
+            let refresh = false;
+            const defer = fields => {
+                refresh = true;
+                for (const name of fields || []) removed.add(name);
+                for (const current of jobs) current.wait();
+            };
+            function submit(event) {
+                if (![...jobs].some(current => current.busy) && confirm(messages.incomplete)) {
+                    for (const current of jobs) current.skip();
+                    if (!refresh) return;
+                }
+                event.preventDefault();
+                event.stopImmediatePropagation();
+                for (const current of jobs) current.wait();
+            }
+            function leaving(event) {
+                event.preventDefault();
+                event.returnValue = '';
+            }
+            form.addEventListener('submit', submit, {capture: true});
+            window.addEventListener('beforeunload', leaving);
+            form.deferRichtextRefresh = defer;
+            defer.jobs = jobs;
+            defer.finish = current => {
+                jobs.delete(current);
+                if (jobs.size) return;
+                form.removeEventListener('submit', submit, {capture: true});
+                window.removeEventListener('beforeunload', leaving);
+                delete form.deferRichtextRefresh;
+                if (refresh && form.isConnected) refreshForm(form, Array.from(removed));
+            };
+        }
+        const guard = form.deferRichtextRefresh;
+        guard.jobs.add(job);
+        return () => guard.finish(job);
+    }
+
+    function sizeText(bytes) {
+        // Закръглянето може да покаже еднакви размери при превишаване с един байт.
+        if (bytes >= 1048576 && bytes % 1048576 === 0) return bytes / 1048576 + ' MiB';
+        if (bytes >= 1024 && bytes % 1024 === 0) return bytes / 1024 + ' KiB';
+        return bytes.toLocaleString() + ' B';
+    }
+
+    function createUpload(field) {
+        const form = field.form;
         const status = document.createElement('div');
         status.setAttribute('role', 'status');
+        status.style.cssText = 'overflow-wrap:anywhere;white-space:normal;position:sticky;bottom:0;z-index:2;background:Canvas;max-height:40vh;overflow:auto';
         field.closest('.richEdit').appendChild(status);
-        const form = field.form;
-        const markers = [], errors = [];
-        const cancelled = () => !field.isConnected || field.readOnly || field.disabled || field.form !== form;
+        // Мобилната клавиатура може да намали само видимата част на страницата.
+        const viewport = window.visualViewport;
+        function fitStatus() {
+            status.style.bottom = Math.max(0, window.innerHeight - viewport.height - viewport.offsetTop) + 'px';
+        }
+        if (viewport) {
+            fitStatus();
+            viewport.addEventListener('resize', fitStatus);
+            viewport.addEventListener('scroll', fitStatus);
+        }
 
-        // Ако междувременно се пише, пазим мястото на поставяне и новия текст.
+        const queue = [], errors = new Map(), positions = new Set();
+        let previous = field.value, client, stopped = false, uploaded = 0, bytes = 0;
+        let progress = '', duplicate = false;
+        const cancelled = () => stopped || !field.isConnected || field.readOnly || field.disabled || field.form !== form;
+        const job = {
+            add, busy: false,
+            wait() { if (job.busy) show(messages.wait); },
+            skip() { errors.clear(); finish(); }
+        };
+        uploads.set(field, job);
+        const release = guardForm(form, job);
+        field.addEventListener('input', trackPosition);
+        const line = document.createElement('span');
+        status.appendChild(line);
+        const cancel = button(messages.cancel, () => {
+            stopped = true;
+            if (client) client.cancel();
+        });
+        const retry = button(messages.retry, () => {
+            for (const [key, failed] of errors) {
+                if (!failed.file) continue;
+                errors.delete(key);
+                queue.push(failed);
+            }
+            if (queue.length) run();
+        });
+        const skip = button(messages.skip, job.skip);
+
+        // Докато потребителят пише, всяко място на поставяне следва промените в текста.
         function trackPosition() {
             const value = field.value;
-            if (!value.startsWith(previous.slice(0, end))) {
-                if (value.endsWith(previous.slice(start))) {
-                    start += value.length - previous.length;
-                    end += value.length - previous.length;
+            for (const pos of positions) {
+                if (value.startsWith(previous.slice(0, pos.end))) continue;
+                if (value.endsWith(previous.slice(pos.start))) {
+                    pos.start += value.length - previous.length;
+                    pos.end += value.length - previous.length;
                 } else {
-                    start = end = Math.min(start, field.selectionStart);
+                    pos.start = pos.end = Math.min(pos.start, field.selectionStart);
                 }
             }
-            pending.start = start;
-            pending.end = end;
             previous = value;
         }
 
-        function waitForUpload(event) {
-            event.preventDefault();
-            event.stopImmediatePropagation();
-            status.textContent = messages.wait;
+        function button(label, action) {
+            const btn = document.createElement('button');
+            btn.type = 'button';
+            btn.textContent = label;
+            btn.onclick = action;
+            btn.hidden = true;
+            status.appendChild(btn);
+            return btn;
         }
 
-        field.addEventListener('input', trackPosition);
-        if (form) form.addEventListener('submit', waitForUpload, {capture: true});
-        try {
+        function show(text = progress) {
+            progress = text;
+            status.className = errors.size ? 'red' : '';
+            const failed = [...errors.values()];
+            const lines = failed.map(item => item.error);
+            if (uploaded && errors.size && !job.busy && !errors.has('limit')) lines.unshift(messages.uploaded + ' ' + uploaded + '/' + (uploaded + errors.size));
+            if (duplicate) lines.push(messages.duplicate);
+            if (text) lines.unshift(text);
+            line.textContent = lines.join(' · ') + ' ';
+            cancel.hidden = !job.busy;
+            retry.hidden = job.busy || !failed.some(item => item.file);
+            skip.hidden = job.busy || !errors.size;
+        }
+
+        function finish() {
+            if (job.busy) return;
+            if (errors.size && field.isConnected && field.form === form) {
+                show('');
+                return;
+            }
+            uploads.delete(field);
+            field.removeEventListener('input', trackPosition);
+            if (viewport) {
+                viewport.removeEventListener('resize', fitStatus);
+                viewport.removeEventListener('scroll', fitStatus);
+            }
+            status.remove();
+            release();
+        }
+
+        function add(files, fileOptions, imageOptions) {
+            const start = field.selectionStart, end = field.selectionEnd;
+            const pos = [...positions].find(p => p.start === start && p.end === end) || {start, end, hashes: new Set()};
             for (const file of files) {
-                if (cancelled()) break;
                 let name = file.name || 'clipboard';
                 if (!name.includes('.') && /^image\/[a-z0-9]+$/i.test(file.type)) name += '.' + file.type.slice(6);
                 const ext = name.includes('.') ? name.split('.').pop().toLowerCase() : '';
                 const image = imageOptions && Array.isArray(imageOptions.extensions) && imageOptions.extensions.includes(ext);
                 const options = image ? imageOptions : fileOptions;
-                if (!options || !options.url) {
-                    errors.push(name + ' — ' + messages.notAllowed);
-                    continue;
-                }
-                if (options.maxSize && file.size > options.maxSize) {
-                    errors.push(name + ' — ' + messages.tooLarge);
-                    continue;
-                }
-
-                // image/jpeg включва и .jpe, а при запис кофата проверява буквалното разширение.
                 if (image && ext === 'jpe' && options.extensions.includes('jpg')) name = name.slice(0, -3) + 'jpg';
-                const label = messages.uploading + ' ' + name;
-                status.textContent = label;
-                try {
-                    const client = filemanUploadClient(options.url, messages.error, options.token);
-                    const sha256 = await sha256File(file);
-                    if (cancelled()) break;
-                    const server = await client.init({name, size: file.size, sha256});
-                    const result = server.ok ? await client.send(file, server, progress => {
-                        status.textContent = label + ' ' + Math.round(progress) + '%';
-                    }, cancelled) : server;
-                    if (cancelled()) break;
-                    const id = image ? result.title : result.fh;
-                    if (!result.ok || typeof id !== 'string' || !id || /[\[\]\r\n]/.test(id)) {
-                        errors.push(name + ' — ' + (result.error || messages.error));
-                    } else if (image) {
-                        markers.push('[img=#' + result.title + ']');
-                    } else {
-                        const title = (result.fileName || name).replace(/\[/g, '(').replace(/\]/g, ')').replace(/[\r\n]/g, ' ');
-                        markers.push('[file=' + result.fh + ']' + title + '[/file]');
-                    }
-                } catch (error) {
-                    errors.push(name + ' — ' + messages.error);
+                const size = file.size || 0, key = name + '|' + size;
+                if (queue.some(item => item.pos === pos && item.file === file)) {
+                    duplicate = true;
+                    continue;
+                }
+                const tooLarge = options && options.maxSize && size > options.maxSize;
+                if (queue.length >= messages.maxFiles || (errors.size >= messages.maxFiles && !errors.has(key)) ||
+                    (!tooLarge && bytes + size > messages.maxBytes)) {
+                    errors.set('limit', {error: messages.queueFull + ' (' + messages.maxFiles + ', ' + sizeText(messages.maxBytes) + ')'});
+                    break;
+                }
+                if (!options || !options.url) {
+                    errors.set(key, {error: name + ' - ' + messages.notAllowed});
+                } else if (tooLarge) {
+                    errors.set(key, {error: name + ' - ' + messages.tooLarge + ' (' + sizeText(size) + ', ' + messages.limit + ' ' + sizeText(options.maxSize) + ')'});
+                } else {
+                    positions.add(pos);
+                    bytes += size;
+                    queue.push({file, name, image, options, pos});
                 }
             }
-        } finally {
-            if (uploads.get(field) === pending) uploads.delete(field);
-            field.removeEventListener('input', trackPosition);
-            if (form) form.removeEventListener('submit', waitForUpload, {capture: true});
-            if (errors.length) {
-                status.className = 'red';
-                status.textContent = errors.join(' · ');
-            } else {
-                status.remove();
-            }
+            if (job.busy) show();
+            else if (queue.length) run();
+            else finish();
         }
 
-        if (!cancelled() && markers.length) {
-            trackPosition();
-            insertBlock(field, start, end, markers.join('\n\n'));
+        async function run() {
+            job.busy = true;
+            stopped = false;
+            try {
+                for (const [index, item] of queue.entries()) {
+                    if (cancelled()) break;
+                    const {file, name, image, options, pos} = item;
+                    const label = () => (index + 1) + '/' + queue.length + ' ' + name;
+                    let reason = messages.error;
+                    let key = name + '|' + (file.size || 0);
+                    try {
+                        show(messages.prepare + ' ' + label());
+                        const sha256 = item.sha256 || await sha256File(file, cancelled);
+                        if (cancelled()) break;
+                        item.sha256 = sha256;
+                        key = name + '|' + sha256;
+                        if (pos.hashes.has(key)) {
+                            duplicate = true;
+                            continue;
+                        }
+                        pos.hashes.add(key);
+                        client = filemanUploadClient(options.url, messages.error, options.token, {
+                            sharedGroup: image && options.sharedGroup,
+                            timeoutText: messages.timeout,
+                            onRetry: n => show(messages.retrying + ' ' + n + ' - ' + label())
+                        });
+                        show(messages.uploading + ' ' + label());
+                        const server = item.resume || await client.init({name, size: file.size, sha256});
+                        if (cancelled()) break;
+                        let percent = 0;
+                        const result = server.ok ? await client.send(file, server, value => {
+                            percent = Math.max(percent, Math.round(value));
+                            show((percent === 99 ? messages.processing : messages.uploading) + ' ' + label() + ' ' + percent + '%');
+                        }, cancelled) : server;
+                        if (cancelled()) break;
+                        const id = image ? result.title : result.fh;
+                        if (!result.ok || typeof id !== 'string' || !id || /[\[\]\r\n]/.test(id)) {
+                            item.resume = result.resume;
+                            reason = result.error || messages.error;
+                            throw new Error(reason);
+                        }
+                        const title = (result.fileName || name).replace(/\[/g, '(').replace(/\]/g, ')').replace(/[\r\n]/g, ' ');
+                        const marker = image ? '[img=#' + id + ']' : '[file=' + id + ']' + title + '[/file]';
+                        trackPosition();
+                        pos.start = pos.end = insertText(field, pos.start, pos.end, marker, false, pos.inserted);
+                        pos.inserted = true;
+                        errors.delete(key);
+                        uploaded++;
+                    } catch (error) {
+                        if (cancelled()) break;
+                        errors.set(key, {...item, error: name + ' - ' + reason});
+                        show('');
+                    } finally {
+                        client = null;
+                    }
+                }
+            } finally {
+                queue.length = bytes = 0;
+                positions.clear();
+                for (const failed of errors.values()) {
+                    if (failed.file) {
+                        failed.pos.hashes.clear();
+                        positions.add(failed.pos);
+                        bytes += failed.file.size || 0;
+                    }
+                }
+                duplicate = job.busy = false;
+                finish();
+            }
         }
+        return job;
     }
 }

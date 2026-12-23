@@ -31,6 +31,7 @@ class sales_Wrapper extends plg_ProtoWrapper
         $this->TAB('dec_Tds', 'Декларации->TDS', 'ceo,dec');
         $this->TAB('dec_Statements', 'Декларации->Твърдения', 'ceo,dec');
         $this->TAB('dec_Materials', 'Декларации->Материали', 'ceo,dec');
+        $this->TAB('sales_CustomsDeclarations', 'Декларации->Митнически', 'ceo,sales,acc');
         $this->TAB('sales_ClosedDeals', 'Приключвания', 'ceo,sales');
         $this->TAB('sales_Routes', 'Маршрути', 'ceo,sales');
 

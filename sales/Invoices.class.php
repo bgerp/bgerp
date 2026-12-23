@@ -19,7 +19,7 @@ class sales_Invoices extends deals_InvoiceMaster
     /**
      * Поддържани интерфейси
      */
-    public $interfaces = 'doc_DocumentIntf, email_DocumentIntf, acc_TransactionSourceIntf=sales_transaction_Invoice, bgerp_DealIntf, deals_InvoiceSourceIntf,dec_SourceIntf';
+    public $interfaces = 'doc_DocumentIntf, email_DocumentIntf, acc_TransactionSourceIntf=sales_transaction_Invoice, bgerp_DealIntf, deals_InvoiceSourceIntf,dec_SourceIntf,deals_CustomsDeclarationSourceIntf';
     
     
     /**
@@ -123,7 +123,7 @@ class sales_Invoices extends deals_InvoiceMaster
     /**
      * Полета от които се генерират ключови думи за търсене (@see plg_Search)
      */
-    public $searchFields = 'number, folderId, contragentName, dcReason, reason, additionalInfo';
+    public $searchFields = 'number, folderId, contragentName, dcReason, reason, additionalInfo, customsDeclarationMrn';
 
 
     /**
@@ -136,6 +136,12 @@ class sales_Invoices extends deals_InvoiceMaster
      * Групиране на документите
      */
     public $newBtnGroup = '3.3|Търговия';
+
+
+    /**
+     * Клас на митническите декларации, създавани от фактурата
+     */
+    public $customsDeclarationClass = 'sales_CustomsDeclarations';
 
 
     /**

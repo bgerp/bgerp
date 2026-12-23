@@ -1,8 +1,10 @@
+// @copyright 2006 - 2026 Experta EOOD
 // ==== SHA-256 на целия файл (изчислява се преди качване) ====
-async function sha256File(file){
+async function sha256File(file, cancelled){
     // crypto.subtle липсва извън защитен контекст (http, който не е localhost).
     // Той иска целия файл в паметта - по-големите се хешират на части (PWA на телефон).
-    if (self.crypto && self.crypto.subtle && file.size <= 268435456) {
+    const narrow = cancelled && typeof matchMedia === 'function' && matchMedia('(max-width: 768px)').matches;
+    if (self.crypto && self.crypto.subtle && file.size <= (narrow ? 16777216 : 268435456)) {
         try {
             const digest = await self.crypto.subtle.digest('SHA-256', await readBlobBuffer(file));
             return [...new Uint8Array(digest)].map(b => b.toString(16).padStart(2, '0')).join('');
@@ -11,7 +13,7 @@ async function sha256File(file){
         }
     }
 
-    return sha256Blob(file);
+    return sha256Blob(file, cancelled);
 }
 
 
@@ -30,7 +32,7 @@ function readBlobBuffer(blob){
 
 // SHA-256 на JS, когато crypto.subtle не е наличен. Четенето на части от 1MB
 // пази паметта и оставя страницата отзивчива при големи файлове.
-async function sha256Blob(blob){
+async function sha256Blob(blob, cancelled){
     const K = new Uint32Array([
         0x428a2f98,0x71374491,0xb5c0fbcf,0xe9b5dba5,0x3956c25b,0x59f111f1,0x923f82a4,0xab1c5ed5,
         0xd807aa98,0x12835b01,0x243185be,0x550c7dc3,0x72be5d74,0x80deb1fe,0x9bdc06a7,0xc19bf174,
@@ -64,6 +66,7 @@ async function sha256Blob(blob){
     const len = blob.size, sliceSize = 1048576;
     let rest = new Uint8Array(0);
     for (let start = 0; start < len; start += sliceSize) {
+        if (cancelled && cancelled()) return null;
         const bytes = new Uint8Array(await readBlobBuffer(blob.slice(start, start + sliceSize)));
         if (bytes.length !== Math.min(sliceSize, len - start)) throw new Error('Unexpected file read size');
         const full = bytes.length - (bytes.length % 64);

@@ -8,7 +8,7 @@
  * @package   bgerp
  *
  * @author    Ivelin Dimov <ivelin_pdimov@abv.bg>
- * @copyright 2006 - 2017 Experta OOD
+ * @copyright 2006 - 2026 Experta EOOD
  * @license   GPL 3
  *
  * @since     v 0.1
@@ -52,6 +52,30 @@ class cat_plg_ShowCodes extends core_Plugin
 
 
     /**
+     * Подредбата на детайла според мастъра - "Автоматично" се заменя с настройката по подразбиране
+     *
+     * @param core_Detail $mvc       - детайлът
+     * @param stdClass    $masterRec - записът на мастъра
+     * @return string|null
+     */
+    public static function getDetailOrderBy($mvc, $masterRec)
+    {
+        if (!isset($mvc->Master->detailOrderByField)) {
+
+            return null;
+        }
+
+        $detailOrderBy = $masterRec->{$mvc->Master->detailOrderByField} ?? null;
+        if ($detailOrderBy == 'auto') {
+            $const = ($mvc instanceof deals_InvoiceDetail) ? 'ORDER_BY_DEFAULT_INVOICE_DOCS' : (($mvc instanceof deals_DealDetail) ? 'ORDER_BY_DEFAULT_DEAL_DOCS' : 'ORDER_BY_DEFAULT_STORE_DOCS');
+            $detailOrderBy = doc_Setup::get($const);
+        }
+
+        return $detailOrderBy;
+    }
+
+
+    /**
      * Преди подготовка на полетата за показване в списъчния изглед
      */
     public static function on_AfterPrepareListRows($mvc, $data)
@@ -80,11 +104,7 @@ class cat_plg_ShowCodes extends core_Plugin
             // Ако все пак се сортира по артикула от стрелките да се игнорира зададеното сортиране
             if(!empty($sortRequest) && in_array($sortRequest, array("{$mvc->productFld}|up", "{$mvc->productFld}|down"))) return;
 
-            $detailOrderBy = $data->masterData->rec->{$mvc->Master->detailOrderByField};
-            if($detailOrderBy == 'auto'){
-                $const = ($mvc instanceof deals_InvoiceDetail) ? 'ORDER_BY_DEFAULT_INVOICE_DOCS' : (($mvc instanceof deals_DealDetail) ? 'ORDER_BY_DEFAULT_DEAL_DOCS' : 'ORDER_BY_DEFAULT_STORE_DOCS');
-                $detailOrderBy = doc_Setup::get($const);
-            }
+            $detailOrderBy = self::getDetailOrderBy($mvc, $data->masterData->rec);
 
             if($detailOrderBy == 'code'){
                 arr::sortObjects($data->rows, 'code', 'ASC', 'natural');

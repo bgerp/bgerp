@@ -80,6 +80,18 @@ defIfNot('PURCHASE_SET_DEFAULT_DEALER_ID', 'yes');
 
 
 /**
+ * Артикул "ДДС по внос" за митническите декларации
+ */
+defIfNot('PURCHASE_IMPORT_VAT_PRODUCT_ID', '');
+
+
+/**
+ * Митницата в контировката на митническите декларации
+ */
+defIfNot('PURCHASE_CUSTOMS_COMPANY_ID', '');
+
+
+/**
  * Показване на кода на артикула в покупките в отделна колонка
  */
 defIfNot('PURCHASE_SHOW_CODE_IN_SEPARATE_COLUMN', 'no');
@@ -177,6 +189,8 @@ class purchase_Setup extends core_ProtoSetup
         'purchase_SparePartsProtocols',
         'purchase_SparePartsProtocolDetails',
         'purchase_SparePartsProtocolReturnedDetails',
+        'purchase_CustomsDeclarations',
+        'purchase_CustomsDeclarationDetails',
         'migrate::fixInvoices2824',
         'migrate::forceIsPurchaseOverdue2451',
         'migrate::clearMergedPurchasesOverdue2650',
@@ -221,6 +235,8 @@ class purchase_Setup extends core_ProtoSetup
         'PURCHASE_VOP_VAT_REASON_GOODS' => array('varchar', 'caption=Протоколи за ВОП->Основание за ДДС (стоки)'),
         'PURCHASE_VOP_VAT_REASON_SERVICES' => array('varchar', 'caption=Протоколи за ВОП->Основание за ДДС (услуги)'),
         'PURCHASE_VOP_START_DATE' => array('date', 'caption=Протоколи за ВОП->Генериране от дата,hint=Фактури с по-ранна дата на протокола не получават протокол'),
+        'PURCHASE_IMPORT_VAT_PRODUCT_ID' => array('key(mvc=cat_Products,select=name,allowEmpty)', 'caption=Митнически декларации за внос->Артикул "ДДС по внос",optionsFunc=sales_Setup::getPossibleTransportProducts'),
+        'PURCHASE_CUSTOMS_COMPANY_ID' => array('key2(mvc=crm_Companies,select=name,allowEmpty)', 'caption=Митнически декларации за внос->Митница'),
     );
     
     
@@ -274,6 +290,27 @@ class purchase_Setup extends core_ProtoSetup
         $html .= $Bucket->createBucket('purQuoteFiles', 'Прикачени файлове в офертите от доставчици', null, '104857600', 'user', 'user');
 
         return $html;
+    }
+
+
+    /**
+     * Зареждане на данни - след тези на cat, където е системният артикул "ДДС по внос"
+     */
+    public function loadSetupData($itr = '')
+    {
+        $res = parent::loadSetupData($itr);
+
+        // Системният артикул "ДДС по внос" по подразбиране за митническите декларации
+        $config = core_Packs::getConfig('purchase');
+        if (empty($config->PURCHASE_IMPORT_VAT_PRODUCT_ID)) {
+            $importVatId = cat_Products::fetchField("#code = 'importVat'", 'id');
+            if ($importVatId) {
+                core_Packs::setConfig('purchase', array('PURCHASE_IMPORT_VAT_PRODUCT_ID' => $importVatId));
+                $res .= "<li style='color:green'>Зададен е артикул \"ДДС по внос\" за митническите декларации</li>";
+            }
+        }
+
+        return $res;
     }
 
 

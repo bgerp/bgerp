@@ -304,11 +304,31 @@ class cms_GalleryImages extends core_Manager
     {
         $bucket = fileman_Buckets::fetchByName('gallery_Pictures', '*');
         $options = array('extensions' => array_values(fileman_Buckets::getAllowedExtensionArr($bucket->extensions ?? '')));
-        if (self::getPasteGroupId($bucket->id ?? null)) {
+        $groupId = self::getPasteGroupId($bucket->id ?? null);
+        if ($groupId) {
             $options += fileman_Upload::getPasteOptions($bucket->id ?? null, 'image');
+            if (!empty($options['token']) && self::isSharedPasteGroup($groupId)) {
+                $options['sharedGroup'] = (int) $groupId;
+            }
         }
 
         return $options;
+    }
+
+
+    /**
+     * За споделена галерия при качване сверяваме групата с тази от формата.
+     * Снимката е видима за групата веднага, дори документът да не бъде записан.
+     */
+    public static function isSharedPasteGroup($groupId)
+    {
+        $group = cms_GalleryGroups::fetch($groupId);
+        $userId = core_Users::getCurrent();
+        $others = type_Keylist::toArray($group->sharedTo ?? '');
+        unset($others[$userId]);
+
+        return !empty($group->roles) || !empty($others) ||
+            (($group->createdBy ?? 0) > 0 && ($group->createdBy ?? 0) != $userId);
     }
 
 

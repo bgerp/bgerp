@@ -3074,6 +3074,12 @@ function getType(val) {
  */
 function refreshForm(form, removeFields) {
 
+    // Преди сериализацията изчакваме прикачването само в засегнатата форма.
+    if (typeof form.deferRichtextRefresh === 'function') {
+        form.deferRichtextRefresh(removeFields);
+        return;
+    }
+
     // Добавяме команда за рефрешване на формата
     addCmdRefresh(form);
 

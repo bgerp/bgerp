@@ -386,7 +386,9 @@ class cat_Products extends embed_Manager
         $this->FLD('isPublic', 'enum(no=Частен,yes=Публичен)', 'input=none');
         $this->FLD('isBaseMeasureUsed', 'enum(no=Не,yes=Да)', 'input=none,single=none,column=none,notNull,value=no');
         $this->FNC('quantity', 'double(decimals=2)', 'input=none,caption=Наличност,smartCenter');
-        $this->FNC('price', 'double(minDecimals=2,maxDecimals=6)', 'input=none,caption=Цена,smartCenter');
+        $this->FNC('price', 'double(minDecimals=2,maxDecimals=6)', 'input=none,caption=Цена,smartCenter', array(
+            'thAttr' => array('title' => 'С включено ДДС||VAT included', 'data-cell-hint' => 'text'),
+        ));
         
         $this->FLD('canSell', 'enum(yes=Да,no=Не)', 'input=none');
         $this->FLD('canBuy', 'enum(yes=Да,no=Не)', 'input=none');

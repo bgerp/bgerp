@@ -10,3 +10,4 @@
 "Други ДА (LTA)",fixedAssets,брой,fixedAssets,fixedAssets,
 "Транспорт",transport,брой,services,services,"canBuy,canSell"
 "Надценка",surcharge,брой,surcharge,surcharge,"canBuy,canSell"
+"ДДС по внос",importVat,брой,services,services,"canBuy"

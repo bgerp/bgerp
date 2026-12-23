@@ -26,8 +26,26 @@ class Fixture
     static $checks = 0, $saves = 0, $received = 0, $result, $file, $path, $url;
     static $user = 1, $session = 'one', $role = true, $bucket = true, $add = true, $group = true, $active = true;
     static $time = 100, $name = 'sample.png', $risk = 0, $cms = true;
+    static $canUpload = true, $sharedTo = '', $roles = '', $initSize = null;
+}
+class core_Permanent {
+    static $data;
+    static function get($key) { return self::$data; }
+    static function set($key, $data, $ttl) { self::$data = $data; return 1; }
+}
+class core_Locks {
+    static $locks = array();
+    static function obtain($key) {
+        if (isset(self::$locks[$key])) return false;
+        return self::$locks[$key] = true;
+    }
+    static function release($key) { unset(self::$locks[$key]); }
+}
+class type_Keylist {
+    static function toArray($list) { return array_flip(array_filter(explode('|', $list))); }
 }
 class core_exception_Expect extends Exception {}
+class log_System { static function add() {} }
 function expect($value, $message = '') { if (!$value) throw new core_exception_Expect($message); }
 function reportException($e) { throw $e; }
 function haveRole($role) { return $role === 'user' ? Fixture::$role : Fixture::$bucket; }
@@ -72,7 +90,9 @@ class core_Manager extends core_Mvc
     }
     static function fetchField($id, $field) { return self::fetch($id)->{$field}; }
     static function recToVerbal($rec) { return $rec; }
-    static function haveRightFor($action) { return $action === 'add' && Fixture::$add; }
+    static function haveRightFor($action) {
+        return $action === 'add' && (static::class === 'fileman_Upload' ? Fixture::$canUpload : Fixture::$add);
+    }
     static function save($rec) {
         checkPaste($rec->src === 'file01' && $rec->groupId === 12, 'gallery source');
         $rec->title = 'demo';
@@ -80,6 +100,7 @@ class core_Manager extends core_Mvc
     }
 }
 class cms_GalleryGroups {
+    static function fetch($id) { return (object) array('roles'=>Fixture::$roles, 'sharedTo'=>Fixture::$sharedTo, 'createdBy'=>1); }
     static function getDefaultGroupId() { return 12; }
     static function fetchField() { return Fixture::$active ? 'active' : 'closed'; }
     static function haveRightFor($action, $id) { return $action === 'usegroup' && $id === 12 && Fixture::$group; }
@@ -101,7 +122,10 @@ class fileman_Files {
 }
 // Двоичният транспорт има отделни HTTP тестове в raw-upload.mjs.
 class fileman_ChunkedUpload {
-    static function getContentType() { return 'application/octet-stream'; }
+    static function getContentType() { return Fixture::$initSize === null ? 'application/octet-stream' : 'application/json'; }
+    static function readJson() { return array('init'=>1, 'size'=>Fixture::$initSize, 'sha256'=>'test'); }
+    static function validateFiles($files) { return $files; }
+    static function begin($files, $context, $scope) { return array('ok'=>true); }
     static function receive($scope, $finish) {
         ++Fixture::$received;
         $expected = Request::get('rtKind') === 'image' ? 'richtext|image|7|12' : (Request::get('rtKind') ? 'richtext|file|9|' : 'fileman|9');
@@ -140,6 +164,26 @@ try {
     $gallery = Fixture::$url;
     $file = fileman_Upload::getPasteOptions(9);
     $ordinary = Fixture::$url;
+    checkPaste(empty($image['sharedGroup']), 'private gallery');
+    Fixture::$sharedTo = '|1|2|';
+    checkPaste(cms_GalleryImages::getPasteOptions()['sharedGroup'] === 12, 'shared users');
+    Fixture::$sharedTo = '';
+    Fixture::$roles = '|3|';
+    checkPaste(cms_GalleryImages::getPasteOptions()['sharedGroup'] === 12, 'shared roles');
+    checkPaste(!uploadResult($gallery, $image['token'])['ok'], 'missing shared group id');
+    $_SERVER['HTTP_X_RICHTEXT_SHARED'] = '13';
+    checkPaste(!uploadResult($gallery, $image['token'])['ok'], 'shared group id mismatch');
+    $_SERVER['HTTP_X_RICHTEXT_SHARED'] = '12';
+    Fixture::$canUpload = false;
+    checkPaste(!fileman_Upload::getPasteOptions(9) && empty(cms_GalleryImages::getPasteOptions()['token']), 'upload tab denied');
+    checkPaste(!uploadResult($ordinary, $file['token'])['ok'] && !uploadResult($gallery, $image['token'])['ok'], 'upload tab revoked');
+    Fixture::$canUpload = true;
+    foreach (array('user'=>0, 'bucket'=>false, 'session'=>'other', 'role'=>false, 'time'=>3800) as $key=>$value) {
+        $old = Fixture::${$key};
+        Fixture::${$key} = $value;
+        checkPaste(!uploadResult($ordinary, $file['token'])['ok'], 'ordinary ' . $key);
+        Fixture::${$key} = $old;
+    }
     checkPaste(!in_array($image['token'], $gallery, true), 'header separate from address');
     checkPaste(!uploadResult($gallery)['ok'], 'missing header');
     checkPaste(!uploadResult($gallery, $file['token'])['ok'], 'different purpose');
@@ -182,6 +226,25 @@ try {
     $dialog = uploadResult(array('bucketId'=>9, 'validUntil'=>4000, 'callback'=>'placeFile_test'));
     checkPaste($dialog['fileName'] === 'sample.png' && strpos($dialog['res'], 'placeFile_test') !== false, 'popup');
     checkPaste(Fixture::$saves === 1, 'one gallery write');
+    checkPaste(!core_Locks::$locks, 'slots released');
+    core_Locks::$locks = array_fill_keys(array('rtPaste|1|0','rtPaste|1|1','rtPaste|1|2'), true);
+    checkPaste(!uploadResult($ordinary, $file['token'])['ok'], 'simultaneous uploads');
+    core_Locks::$locks = array();
+    Fixture::$initSize = 1;
+    for ($i = 0; $i < fileman_Upload::PASTE_MAX_FILES; ++$i) {
+        checkPaste(uploadResult($ordinary, $file['token'])['ok'], 'allowed upload');
+    }
+    checkPaste(!uploadResult($gallery, $image['token'])['ok'], 'shared user limit across buckets');
+    checkPaste(uploadResult(array('bucketId'=>9, 'validUntil'=>4000))['ok'], 'dialog independent');
+    Fixture::$initSize = null;
+    checkPaste(uploadResult($ordinary, $file['token'])['ok'], 'existing transfer unaffected');
+    core_Permanent::$data = array(array(time() - 61, 1, fileman_Upload::PASTE_MAX_BYTES));
+    Fixture::$initSize = fileman_Upload::PASTE_MAX_BYTES;
+    checkPaste(uploadResult($ordinary, $file['token'])['ok'], 'exact size and expired entries');
+    Fixture::$initSize = 1;
+    checkPaste(!uploadResult($ordinary, $file['token'])['ok'], 'cumulative size');
+    core_Permanent::$data = array_fill(0, 10, array(time(), 2, fileman_Upload::PASTE_MAX_BYTES));
+    checkPaste(!uploadResult($ordinary, $file['token'])['ok'] && !core_Locks::$locks, 'installation limit');
     echo PHP_VERSION . ' PASS ' . Fixture::$checks . " richtext upload checks\n";
 } finally {
     unlink(Fixture::$path);

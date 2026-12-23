@@ -16,7 +16,19 @@ import {runInNewContext} from 'node:vm';
 const script = name => readFileSync(new URL('../js/' + name + '.js', import.meta.url), 'utf8');
 
 function editor(value = '', start = value.length, end = start) {
-    const uploads = [], status = {setAttribute() {}, remove() { this.removed = true; }};
+    const uploads = [], status = {
+        style: {}, buttons: {}, setAttribute() {}, remove() { this.removed = true; },
+        appendChild(el) { if (el.type === 'button') this.buttons[el.textContent] = el; else this.line = el; },
+        get textContent() { return this.line.textContent; }
+    };
+    const template = {
+        set innerHTML(html) {
+            const rows = [...html.matchAll(/<tr>(.*?)<\/tr>/g)].map(row => ({
+                cells: [...row[1].matchAll(/<td>(.*?)<\/td>/g)].map(cell => ({textContent: cell[1]}))
+            }));
+            this.content = {querySelector: () => ({rows, querySelector: () => null})};
+        }
+    };
     const options = {
         '[data-paste-file]': {dataset: {pasteFile: '{"url":"files","token":"test-file","maxSize":300}'}},
         '[data-paste-image]': {dataset: {pasteImage: '{"url":"gallery","token":"test-image","maxSize":20,"extensions":["png","jpg","jpe","webp"]}'}}
@@ -27,10 +39,14 @@ function editor(value = '', start = value.length, end = start) {
         setRangeText(text, from, to) { this.value = this.value.slice(0, from) + text + this.value.slice(to); },
         setSelectionRange(pos) { this.selectionStart = this.selectionEnd = pos; }
     });
-    let handler;
+    let handler, keydown;
     const context = {
-        URL, Event, location: new URL('https://example.test/'), document: {activeElement: field, createElement: () => status},
-        $: () => ({off() { return this; }, on(event, selector, fn) { handler = fn; }}),
+        URL, Event, setTimeout, location: new URL('https://example.test/'), window: new EventTarget(), confirm: () => true,
+        document: {activeElement: field, createElement: tag => tag === 'template' ? template : tag === 'div' ? status : {}},
+        $: () => ({off() { return this; }, on(event, selector, fn) {
+            if (event.startsWith('keydown')) keydown = fn;
+            else handler = fn;
+        }}),
         sha256File: async () => 'hash',
         filemanUploadClient: (url, error, token) => ({
             init: async ({name}) => {
@@ -42,7 +58,8 @@ function editor(value = '', start = value.length, end = start) {
         })
     };
     runInNewContext(script('richtextPaste'), context);
-    context.bindRichtextPaste({tooLarge: 'size', notAllowed: 'access'});
+    context.bindRichtextPaste({tooLarge: 'size', notAllowed: 'access', maxFiles: 20, maxBytes: 500,
+        cancel: 'cancel', retry: 'retry', skip: 'skip', limit: 'limit', queueFull: 'full', uploaded: 'uploaded'});
     function paste(text, files = [], html = '') {
         const clipboardData = {files, getData: type => ({'text/plain': text, 'text/html': html})[type] || ''};
         let prevented = false;
@@ -50,7 +67,13 @@ function editor(value = '', start = value.length, end = start) {
         return prevented;
     }
 
-    return {field, paste, uploads, status, options, context};
+    function pressV(repeat, shiftKey = false) {
+        let prevented = false;
+        keydown.call(field, {originalEvent: {code: 'KeyV', ctrlKey: true, repeat, shiftKey}, preventDefault() { prevented = true; }});
+        return prevented;
+    }
+
+    return {field, paste, uploads, status, options, context, pressV};
 }
 
 test('Обикновен текст, една клетка, неравни редове и готови маркери остават за браузъра', () => {
@@ -75,13 +98,13 @@ test('Excel със снимка, кавички, нов ред в клетка �
     assert.equal(one.field.value, '\n|42|\n|0|\n\n');
 });
 
-test('Линкът запазва маркираното заглавие и попълва само липсващите празни редове', () => {
+test('Линкът запазва маркираното заглавие и околните интервали и редове', () => {
     for (const left of ['', '\n', '\n\n', '\n\n\n']) {
         for (const right of ['', '\n', '\n\n', '\n\n\n']) {
             const before = '[img=#photo]' + left;
             const {field, paste} = editor(before + 'тук' + right + 'край', before.length, before.length + 3);
             paste('https://example.com/?a=1&b=2');
-            assert.equal(field.value, '[img=#photo]' + left.padEnd(2, '\n') + '[link=https://example.com/?a=1&b=2]тук[/link]' + right.padEnd(2, '\n') + 'край');
+            assert.equal(field.value, before + '[link=https://example.com/?a=1&b=2]тук[/link]' + right + 'край');
         }
     }
 });
@@ -254,4 +277,185 @@ test('Общото качване повтаря само прекъснатат
     assert.ok((await client.send(file, server)).ok);
     assert.equal(await client.send(file, server, null, () => true), null);
     assert.deepEqual(requests, [[undefined,'{"name":"a.txt","init":1}'], ['0','ab'], ['0','ab'], ['1','c']]);
+});
+
+const settle = () => new Promise(resolve => setImmediate(resolve));
+
+test('Задържан клавиш и повторни събития за един файл не добавят копия', async () => {
+    const {paste, pressV, uploads, field, context} = editor();
+    const file = {name: 'образец.pdf', size: 7};
+    let hashes = 0;
+    context.sha256File = async () => { hashes++; return 'content'; };
+    assert.equal(pressV(false), false);
+    for (let i = 0; i < 100; ++i) {
+        paste('', [file]);
+        assert.equal(pressV(true), true);
+    }
+    await settle();
+    assert.equal(hashes, 1);
+    assert.equal(uploads.length, 1);
+    assert.equal(pressV(false), false);
+    paste('', [{...file}, {...file}]);
+    await settle();
+    assert.equal(uploads.length, 2);
+    assert.equal((field.value.match(/\[file=/g) || []).length, 2);
+    assert.equal(pressV(false), false);
+    assert.equal(paste('текст'), false);
+    assert.equal(pressV(true), false);
+});
+
+test('Различно съдържание под едно име се запазва, опашката ограничава брой и обем', async () => {
+    const {context, paste, uploads, status} = editor();
+    context.sha256File = async file => file.content;
+    paste('', Array.from({length: 21}, (_, n) => ({name:'a.pdf', size:1, content:String(n)})));
+    await settle();
+    assert.equal(uploads.length, 20);
+    assert.match(status.textContent, /full/);
+    const second = editor();
+    second.paste('', [{name:'a.pdf',size:300},{name:'b.pdf',size:201}]);
+    await settle();
+    assert.equal(second.uploads.length, 1);
+    assert.match(second.status.textContent, /full/);
+});
+
+test('Картинките се поставят без диалог и всяко качване посочва споделената група', async () => {
+    const {context, paste, options, field, uploads} = editor('текст');
+    const image = options['[data-paste-image]'].dataset;
+    image.pasteImage = JSON.stringify({...JSON.parse(image.pasteImage), sharedGroup:12});
+    let prompts = 0;
+    context.efConfirm = context.confirm = () => { ++prompts; return false; };
+    const client = context.filemanUploadClient;
+    const groups = [];
+    context.filemanUploadClient = (...args) => { groups.push(args[3].sharedGroup); return client(...args); };
+    paste('', [{name:'a.png',size:1},{name:'b.jpg',size:2}]);
+    await settle();
+    assert.equal(prompts, 0);
+    assert.deepEqual(groups, [12, 12]);
+    assert.deepEqual(uploads, [['gallery','a.png'], ['gallery','b.jpg']]);
+    assert.equal(field.value, 'текст\n\n[img=#photo]\n\n[img=#photo]\n\n');
+    assert.equal(field.form.deferRichtextRefresh, undefined);
+});
+
+test('При обновяване на форма се изчаква последната част и се запазват готовите маркери', async () => {
+    const {context, field, paste} = editor('начало');
+    field.form.isConnected = true;
+    const refreshed = [];
+    context.refreshForm = (form, fields) => refreshed.push([form, [...fields], field.value]);
+    let done;
+    context.filemanUploadClient = () => ({
+        init:async () => ({ok:true}), send: () => new Promise(resolve => {done = resolve;})
+    });
+    paste('', [{name:'a.pdf'}, {name:'b.pdf'}]);
+    await settle();
+    done({ok:true,fh:'first'});
+    await settle();
+    assert.match(field.value, /first/);
+    field.form.deferRichtextRefresh(['a','b']);
+    field.form.deferRichtextRefresh(['b','c']);
+    assert.equal(refreshed.length, 0);
+    done({ok:true,fh:'second'});
+    await settle();
+    assert.match(field.value, /first.*second/s);
+    assert.deepEqual(refreshed, [[field.form,['a','b','c'],field.value]]);
+});
+
+test('Грешките позволяват повторен опит или изричен избор за продължаване', async () => {
+    const {context, field, paste, status} = editor('начало');
+    context.confirm = () => false;
+    const original = context.filemanUploadClient;
+    context.filemanUploadClient = () => ({init:async () => ({ok:false,error:'network'})});
+    paste('', [{name:'retry.pdf',size:8}]);
+    await settle();
+    assert.equal(field.form.dispatchEvent(new Event('submit',{cancelable:true})), false);
+    assert.match(status.textContent,/network/);
+    context.filemanUploadClient = original;
+    status.buttons.retry.onclick();
+    await settle();
+    assert.match(field.value,/retry.pdf/);
+    assert.ok(status.removed);
+    assert.equal(field.form.dispatchEvent(new Event('submit',{cancelable:true})), true);
+    for (let i=0;i<100;i++) paste('', [{name:'big.png', size:21}]);
+    assert.match(status.textContent,/21 B.*limit 20 B/);
+    assert.equal(status.textContent.split('big.png').length, 2);
+    assert.equal(field.form.dispatchEvent(new Event('submit',{cancelable:true})),false);
+    status.buttons.skip.onclick();
+    assert.equal(field.form.dispatchEvent(new Event('submit',{cancelable:true})),true);
+});
+
+test('Отказът спира активната заявка и опашката без да променя текста', async () => {
+    const {context, field, status, paste} = editor('начало');
+    let done, requests = 0;
+    context.filemanUploadClient = () => ({
+        init() {requests++; return new Promise(resolve => {done = resolve;});},
+        cancel() {done({ok:false});}
+    });
+    paste('', [{name:'a.pdf'}, {name:'b.pdf'}]);
+    await settle();
+    status.buttons.cancel.onclick();
+    await settle();
+    assert.equal(requests, 1);
+    assert.equal(field.value, 'начало');
+    assert.equal(field.form.deferRichtextRefresh, undefined);
+});
+
+test('Вътрешен адрес без заглавие, таблица с HTML колони и обикновен текст в код', () => {
+    const plain = editor();
+    plain.pressV(false, true);
+    assert.equal(plain.paste('a\tb\nc\td'),false);
+    assert.equal(plain.paste('a\tb\nc\td'),true);
+    assert.equal(editor().paste('https://example.test/doc_Threads/list/?folderId=17'),false);
+    assert.equal(editor('[code]тук[/code]',6).paste('a\tb\nc\td'),false);
+    assert.equal(editor().paste('a\tb\n---\t---\n1\t2'),false);
+    const {paste,field} = editor();
+    paste('A\nB\nC\nD', [], '<table><tr><td>A</td><td>B</td></tr><tr><td>C</td><td>D</td></tr></table>');
+    assert.equal(field.value,'\n|A|B|\n|C|D|\n\n');
+});
+
+test('Потвърждението придружава всяка част, а повторният опит продължава от прекъсването', async () => {
+    const requests = [];
+    class Xhr {
+        constructor() { this.headers = {}; this.upload = {}; }
+        open() {}
+        setRequestHeader(k, v) { this.headers[k] = v; }
+        send() {
+            requests.push(this.headers);
+            if (requests.length === 3) {
+                this.status = 0;
+                this.ontimeout();
+            } else {
+                this.status = 200;
+                this.responseText = '{"ok":true,"chunkSize":2,"uploadId":"sample"}';
+            }
+            this.onloadend();
+        }
+    }
+    const context = {XMLHttpRequest:Xhr};
+    runInNewContext(script('chunkedUpload'), context);
+    const client = context.filemanUploadClient('upload','error','token',{sharedGroup:12, timeoutText:'timeout'});
+    const file = {size:3, slice:(start,end)=>'abc'.slice(start,end)};
+    const server = await client.init({name:'a.jpg'});
+    const result = await client.send(file, server, () => {});
+    assert.equal(result.error, 'timeout');
+    assert.equal(result.resume.nextChunkIndex, 1);
+    assert.ok((await client.send(file,result.resume)).ok);
+    assert.deepEqual(requests.map(h => h['X-Chunk-Index']), [undefined,'0','1','1']);
+    assert.ok(requests.every(h=>h['X-Richtext-Shared']==='12'));
+});
+
+test('Отказът прекратява и заявката за начало на качването', async () => {
+    let calls = 0, aborted = 0;
+    class Xhr {
+        open() {}
+        setRequestHeader() {}
+        send() { calls++; }
+        abort() { aborted++; this.status = 0; this.onloadend(); }
+    }
+    const context = {XMLHttpRequest:Xhr, setTimeout:fn=>fn()};
+    runInNewContext(script('chunkedUpload'), context);
+    const client = context.filemanUploadClient('upload','error','token');
+    const pending = client.init({name:'a.pdf'});
+    client.cancel();
+    assert.equal((await pending).ok,false);
+    assert.equal(aborted,1);
+    assert.equal(calls,1);
 });
