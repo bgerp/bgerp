@@ -17,6 +17,12 @@
 class bgerp_Menu extends core_Manager
 {
     /**
+     * Наставка в ключа на кеша за табовете под менютата
+     */
+    const TABS_CACHE_SUFFIX = '_tabs';
+
+
+    /**
      * Дали да се изтриват неинсталираните менюта в текущия хит
      */
     public $deleteNotInstalledMenu = false;
@@ -121,17 +127,71 @@ class bgerp_Menu extends core_Manager
     
     
     /**
+     * Връща табовете под всяко меню, достъпни за текущия потребител
+     *
+     * @return array - URL на менюто => масив с обекти (title, url)
+     */
+    public static function getTabs()
+    {
+        $cacheKey = core_Lg::getCurrent() . core_Users::getCurrent() . self::TABS_CACHE_SUFFIX;
+        $res = core_Cache::get('menuObj', $cacheKey);
+        if (is_array($res)) {
+
+            return $res;
+        }
+
+        $res = $usedWrappers = array();
+        foreach (self::getMenuObject() as $rec) {
+            if (!cls::load($rec->ctr, true)) continue;
+
+            $manager = cls::get($rec->ctr);
+            foreach (arr::make($manager->loadList ?? null, true) as $plg) {
+                $plg = cls::get($plg);
+                if (!($plg instanceof plg_ProtoWrapper) || $plg instanceof cms_ExternalWrapper) continue;
+
+                // При обща опаковка на няколко менюта табовете са само под първото
+                $class = get_class($plg);
+                if (isset($usedWrappers[$class])) continue;
+                $usedWrappers[$class] = true;
+
+                $menuUrl = toUrl(array($rec->ctr, $rec->act));
+                foreach ($plg->getAccessibleTabs() as $name => $url) {
+                    $title = implode(' > ', array_map('tr', explode('->', $name)));
+                    $res[$menuUrl][] = (object) array('title' => $title, 'url' => toUrl($url));
+                }
+            }
+        }
+
+        core_Cache::set('menuObj', $cacheKey, $res, 90);
+
+        return $res;
+    }
+
+
+    /**
+     * Табовете за бързото меню (Ctrl+K), извиква се по AJAX
+     */
+    public function act_Tabs()
+    {
+        requireRole('user');
+
+        core_App::outputJson((object) self::getTabs());
+    }
+
+
+    /**
      * Изчиства кеша за дадения потребител
      */
     public static function clearCache($userId = null)
     {
-        $langs = core_Lg::getLangs();
+        $langs = array_keys(core_Lg::getLangs());
         $cacheType = 'menuObj';
         
         if($userId) {
             foreach($langs as $lg) {
-                $cacheKey    = core_Lg::getCurrent() . $userId;
+                $cacheKey    = $lg . $userId;
                 core_Cache::remove($cacheType, $cacheKey);
+                core_Cache::remove($cacheType, $cacheKey . self::TABS_CACHE_SUFFIX);
             }
         } else {
             core_Cache::removeByType($cacheType);
