@@ -42,10 +42,18 @@ function editor(value = '', start = value.length, end = start) {
     }
     const template = {
         set innerHTML(html) {
-            const rows = [...html.matchAll(/<tr>(.*?)<\/tr>/g)].map(row => ({
-                cells: [...row[1].matchAll(/<td>(.*?)<\/td>/g)].map(cell => ({textContent: cell[1]}))
+            const tables = [...html.matchAll(/<table\b[^>]*>([\s\S]*?)<\/table>/gi)].map(table => ({
+                rows: [...table[1].matchAll(/<tr\b[^>]*>([\s\S]*?)<\/tr>/gi)].map(row => ({
+                    cells: [...row[1].matchAll(/<(td|th)\b([^>]*)>([\s\S]*?)<\/\1>/gi)].map(([, tag, attrs, body]) => ({
+                        tagName: tag.toUpperCase(),
+                        classList: {contains: name => attrs.includes(name)},
+                        colSpan: Number(attrs.match(/colspan="(\d+)"/)?.[1] ?? 1),
+                        rowSpan: Number(attrs.match(/rowspan="(\d+)"/)?.[1] ?? 1),
+                        textContent: body.replace(/<[^>]*>/g, '').replace(/&nbsp;/g, '\u00a0')
+                    }))
+                }))
             }));
-            this.content = {querySelector: () => ({rows, querySelector: () => null})};
+            this.content = {querySelectorAll: () => tables};
         }
     };
     const options = {
@@ -110,12 +118,61 @@ test('Обикновен текст, една клетка, неравни ре�
 
 test('Excel със снимка, кавички, нов ред в клетка и празни крайни колони', () => {
     const {field, paste, uploads} = editor('преди\n\nслед', 6);
-    assert.ok(paste('А\tБ\tВ\r\n\t"два\nреда ""тук"""\t\r\n', [{name:'image.png'}], '<table>'));
+    const html = '<table><tr><td>А</td><td>Б</td><td>В</td></tr>' +
+        '<tr><td></td><td>два<br>реда "тук"</td><td></td></tr></table>';
+    assert.ok(paste('А\tБ\tВ\r\n\t"два\nреда ""тук"""\t\r\n', [{name:'image.png'}], html));
     assert.equal(field.value, 'преди\n\n|А|Б|В|\n| |два реда "тук"| |\n\nслед');
     assert.deepEqual(uploads, []);
+    const labeled = editor();
+    labeled.paste('rowBlock\t"два\nреда"', [], '<table><tr><td>rowBlock</td><td>два<br>реда</td></tr></table>');
+    assert.equal(labeled.field.value, '\n|rowBlock|два реда|\n\n');
     const one = editor();
     one.paste('42\r\n0\r\n', [], '<table><tr><td>42</td></tr><tr><td>0</td></tr></table>');
     assert.equal(one.field.value, '\n|42|\n|0|\n\n');
+});
+
+test('Фактура от bgERP с икони за сортиране и служебна колона само в редовете', () => {
+    const header = '<thead><tr><th>№</th><th>Код</th><th><div class="rowtools"><div>Артикул</div>' +
+        '<a><img alt="sort" class="sortBtn"></a></div></th><th>Мярка</th><th>К-во</th><th>Цена</th><th>Сума</th></tr></thead>';
+    const row = (n, unit, qty, price, sum) => '<tbody class="rowBlock"><tr class="zebra1">' +
+        '<td class="rowtools-column centerCol"><a><img></a></td><td>' + n + '</td><td>00000' + n + '</td>' +
+        '<td><span>Стока ' + n + '</span>&nbsp;<a><img></a></td><td>' + unit + '</td><td>' + qty +
+        '</td><td>' + price + '</td><td>' + sum + '</td></tr></tbody>';
+    const html = header + row(1, 'стек', '10', '20.00', '200.00') + row(2, 'бр.', '40', '3.00', '120.00');
+    const text = '№\tКод\tАртикул\nsort\n\tМярка\nsort\n\tsortК-во\tЦена\tСума\n' +
+        '\t1\t000001\tСтока 1\tстек\t10\t20.00\t200.00\n\t2\t000002\tСтока 2\tбр.\t40\t3.00\t120.00';
+    const expected = '|№|Код|Артикул|Мярка|К-во|Цена|Сума|\n|1|000001|Стока 1|стек|10|20.00|200.00|\n|2|000002|Стока 2|бр.|40|3.00|120.00|';
+    for (const copy of [html, '<table class="listTable">' + html.replace('<tr>', '<tr><th><img></th>') + '</table>']) {
+        const {field, paste} = editor('За: #Inv0000000003\n\n');
+        assert.ok(paste(text, [], copy));
+        assert.equal(field.value, 'За: #Inv0000000003\n\n' + expected + '\n\n');
+    }
+});
+
+test('Детайли без заглавия от експедиция запазват двете празни крайни колони', () => {
+    const row = (n, product, unit, qty) => '<tbody class="rowBlock"><tr class="zebra0"><td>' + n +
+        '</td><td>00000' + n + '</td><td><span>' + product + '</span>&nbsp;<div>\n\n</div></td><td>' +
+        unit + '</td><td>' + qty + '</td><td>&nbsp;</td><td>&nbsp;</td></tr></tbody>';
+    const html = row(1, 'Стока 1', 'стек', 5) + row(2, 'Стока 5', 'бр.', 20);
+    const {field, paste} = editor('За: #Exp5\n\n');
+    assert.ok(paste('1\t000001\tСтока 1\n\tстек\t5\n2\t000002\tСтока 5\n\tбр.\t20', [], html));
+    assert.equal(field.value, 'За: #Exp5\n\n|1|000001|Стока 1|стек|5| | |\n|2|000002|Стока 5|бр.|20| | |\n\n');
+});
+
+test('Еднакво дълги текстови редове от bgERP могат да са с отрязани празни колони', () => {
+    const {field, paste} = editor();
+    const html = '<tbody class="rowBlock"><tr><td>sort</td><td>1</td><td></td></tr>' +
+        '<tr><td>Б</td><td>2</td><td></td></tr></tbody>';
+    assert.ok(paste('sort\t1\nБ\t2', [], html));
+    assert.equal(field.value, '\n|sort|1| |\n|Б|2| |\n\n');
+});
+
+test('Слети клетки, непълни редове и няколко таблици остават за обичайното поставяне', () => {
+    const {paste} = editor();
+    const row = '<tr><td>А</td><td>Б</td></tr>';
+    assert.equal(paste('А\tБ\nВ', [], row + '<tr><td colspan="2">В</td></tr>'), false);
+    assert.equal(paste('А\tБ\nВ', [], row + '<tr><td>В</td></tr>'), false);
+    assert.equal(paste('А\tБ\n\nА\tБ', [], ('<table>' + row + '</table>').repeat(2)), false);
 });
 
 test('Без маркиран текст външният адрес се поставя от браузъра', () => {

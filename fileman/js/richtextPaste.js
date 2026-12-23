@@ -34,11 +34,13 @@ function bindRichtextPaste(messages) {
         const html = data.getData('text/html');
         const before = this.value.slice(0, this.selectionStart).toLowerCase();
         if (['code', 'html'].some(tag => before.lastIndexOf('[' + tag) > before.lastIndexOf('[/' + tag + ']'))) return;
+        // При селекция браузърът може да копира само редовете, без външния <table>.
+        const tableHtml = /<(?:table|tr|th|td)\b/i.test(html) ? html : '';
         // Excel може да подава едни и същи клетки и като снимка.
-        if (text || /<table\b/i.test(html)) {
+        if (text || tableHtml) {
             // При много големи копирания запазваме обичайното поставяне като текст.
             if (text.length > 1024 * 1024 || (!text && html.length > 2 * 1024 * 1024)) return;
-            const table = clipboardTable(text, html);
+            const table = clipboardTable(text, tableHtml);
             const link = !table && clipboardLink(text, this);
             if (table || link) {
                 handled.add(this);
@@ -85,20 +87,36 @@ function bindRichtextPaste(messages) {
         }
     }
 
-    function clipboardTable(text, html) {
-        const hasTable = /<table\b/i.test(html);
-        if (!hasTable && !text.includes('\t')) return;
+    function htmlRows(html) {
+        const template = document.createElement('template');
+        template.innerHTML = /<table\b/i.test(html) ? html : '<table>' + html + '</table>';
+        const tables = template.content.querySelectorAll('table');
+        if (tables.length !== 1) return;
 
+        const rows = [];
+        let tools = false, cells = 0;
+        for (const tr of tables[0].rows) {
+            const row = [];
+            for (const cell of tr.cells) {
+                if (++cells > 50000 || cell.rowSpan !== 1 || cell.colSpan !== 1) return;
+                if (cell.classList.contains('rowtools-column')) {
+                    tools = true;
+                    continue;
+                }
+                // Взимаме надписа без алтернативния текст на иконите за сортиране.
+                row.push(cell.textContent.trim());
+            }
+            rows.push(row);
+        }
+        // При избор на цялата таблица може да е включено и празното заглавие на служебната колона.
+        if (tools && rows[0][0] === '' && rows[0].length === rows[1]?.length + 1 &&
+            tables[0].rows[0].cells[0].tagName === 'TH') rows[0].shift();
+        return rows;
+    }
+
+    function clipboardTable(text, html) {
         let rows;
-        if (hasTable && !text.includes('\t') && html.length <= 2 * 1024 * 1024) {
-            // Някои приложения подават всички клетки в една колона в text/plain.
-            const template = document.createElement('template');
-            template.innerHTML = html;
-            const table = template.content.querySelector('table');
-            if (!table || table.rows.length < 1 || table.querySelector('table')) return;
-            rows = Array.from(table.rows, row => Array.from(row.cells, cell => cell.textContent));
-            if (rows.some(row => row.length > 1) && table.querySelector('[rowspan], [colspan]')) return;
-        } else if (text) {
+        if (text.includes('\t')) {
             // Последният нов ред на Excel не е допълнителен ред от таблицата.
             const tsv = text.replace(/\r\n?/g, '\n').replace(/\n$/, '');
             rows = [[]];
@@ -112,11 +130,20 @@ function bindRichtextPaste(messages) {
                 i = cell.lastIndex;
                 if (tsv[i] === '\n') rows.push([]);
             }
-        } else return;
+        }
 
-        const width = rows.length && rows[0].length;
+        // Пазим табулирания текст на Excel. В bgERP иконите и блоковете в клетките
+        // могат да добавят табулации и нови редове, които не са граници на клетки.
+        const bgTable = /\bclass\s*=\s*["'][^"']*\b(?:listTable|rowBlock|rowtools-column|sortBtn)\b/;
+        if (html && html.length <= 2 * 1024 * 1024 &&
+            (!rows || bgTable.test(html) || rows.some(row => row.length !== rows[0].length))) {
+            rows = htmlRows(html);
+        }
+        if (!rows?.length) return;
+
+        const width = rows[0].length;
         if (width * rows.length < 2 || width * rows.length > 50000 || rows.some(row => row.length !== width)) return;
-        if (!hasTable && (width < 2 || rows.every(row => !row[0].trim()))) return;
+        if (!html && (width < 2 || rows.every(row => !row[0].trim()))) return;
         if (width === 1 && !/<tr\b[^>]*>[\s\S]*<tr\b/i.test(html)) return;
         // Запазваме обикновения текст, ако ричтекстът би скрил втория ред като Markdown разделител.
         if (rows[1] && rows[1].every(cell => /^\s*:?-{3,}:?\s*$/.test(cell))) return;
