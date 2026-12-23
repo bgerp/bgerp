@@ -114,6 +114,12 @@ class cond_type_Varchar extends cond_type_abstract_Proto
                 $params['size'] = $rec->lenght;
             }
 
+            // Моделът може да подрежда и проверява избора според записа, на който е параметърът
+            if (isset($domainClass, $domainId)) {
+                $params['domainClass'] = $domainClass;
+                $params['domainId'] = $domainId;
+            }
+
             return cls::get('type_CustomKey2', array('params' => $params));
         }
 

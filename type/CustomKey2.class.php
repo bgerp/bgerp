@@ -119,13 +119,22 @@ class type_CustomKey2 extends type_Key2
 
     /**
      * Стойност, която я няма в модела - предупреждение, освен ако е текущата
+     * Моделът може да добави своя проверка с checkSelectedKey($key, $params)
      */
     public function isValid($value)
     {
         $res = parent::isValid($value);
-        if (empty($res['error']) && $this->isKeyValue($value) && !$this->isInModel($value)) {
-            if ((string) $value !== (string) ($this->params['currentValue'] ?? '')) {
+        if (empty($res['error']) && $this->isKeyValue($value)) {
+            if (!$this->isInModel($value) && (string) $value !== (string) ($this->params['currentValue'] ?? '')) {
                 $res['warning'] = 'Стойността я няма в списъка за избор';
+            }
+
+            $mvc = $this->params['mvc'] ?? null;
+            if (!empty($mvc) && cls::existsMethod($mvc, 'checkSelectedKey')) {
+                $check = call_user_func(array($mvc, 'checkSelectedKey'), (string) $value, $this->params);
+                if (is_array($check)) {
+                    $res = array_merge($res, array_intersect_key($check, array('error' => true, 'warning' => true)));
+                }
             }
         }
 
