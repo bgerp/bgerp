@@ -729,7 +729,7 @@ class cat_products_Params extends cat_products_ProtoParams
             }
             $form->FLD("paramcat{$pId}", 'double', "caption={$caption},before=indPackagingId");
 
-            $ParamType = cat_Params::getTypeInstance($pId, $domainClassId, $objectId);
+            $ParamType = cat_Params::getTypeInstance($pId, $domainClassId, $objectId, $v);
             $form->setFieldType("paramcat{$pId}", $ParamType);
             if($ParamType instanceof type_Key2 || $ParamType instanceof type_Key){
                 $form->setField("paramcat{$pId}", 'class=w100');
