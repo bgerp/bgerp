@@ -9,7 +9,7 @@
  * @package   sales
  *
  * @author    Ivelin Dimov <ivelin_pdimov@abv.bg>
- * @copyright 2006 - 2024 Experta OOD
+ * @copyright 2006 - 2026 Experta EOOD
  * @license   GPL 3
  *
  * @since     v 0.1
@@ -88,6 +88,7 @@ class sales_plg_TariffCodeInDetail extends core_Plugin
         $rec = &$form->rec;
 
         if (isset($rec->productId)) {
+            cat_Params::setFieldTypeFromParam($form, 'tariffCode', 'customsTariffNumber', $rec->productId);
             $tariffCode = cat_Products::getParams($rec->productId, 'customsTariffNumber');
             $form->setField('tariffCode', "input,placeholder={$tariffCode}");
         }

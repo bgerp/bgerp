@@ -93,6 +93,7 @@ class plg_EditSections extends core_Plugin
         $data->editSection = $sectionKey;
         $mvc->prepareEditForm($data);
         $form = &$data->form;
+        $form->setAction(array($mvc, self::ACTION, $id, 'section' => $sectionKey));
         $form->editSection = $sectionKey;
 
         // При refresh формата може да съдържа само изпратените полета. Допълваме
@@ -141,7 +142,10 @@ class plg_EditSections extends core_Plugin
         $mvc->prepareEditTitle($data);
         $form->title = 'Промяна на|* <b>' . tr($section['caption']) . '</b> |на|* ' . $mvc->getFormTitleLink($id);
 
+        Request::setProtected('section');
         $tpl = $form->renderHtml();
+        Request::removeProtected('section');
+
         $mvc->invoke('AfterRenderPrepareEditForm', array($tpl, $form));
         core_Form::preventDoubleSubmission($tpl, $form);
         $res = $mvc->renderWrapping($tpl, $data);

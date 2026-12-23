@@ -245,17 +245,27 @@ class wtime_Summary extends core_Manager
      */
     public static function recalc($from, $to = null, $personId = null)
     {
-        $to = $to ?? dt::today();
-        $scheduleTo = "{$to} 23:59:59";
+        return self::recalcPeriod($from, $to ?? dt::today(), $personId);
+    }
+
+
+    /**
+     * За закъснели движения обновяваме само присъствието на посочените лица и дни.
+     */
+    private static function recalcPeriod($from, $to, $personId, $onSiteOnly = false)
+    {
+        $throughDate = $onSiteOnly ? $to : null;
+        $endOfDay = "{$to} 23:59:59";
+        $scheduleTo = $onSiteOnly ? dt::addDays(1, $endOfDay) : $endOfDay;
         $calcFromTime = "{$from} 00:00:00";
 
         $newRecs = $Schedules = $dateStatus = array();
         core_Debug::startTimer('CAL_ON_SITE_TIME');
-        wtime_OnSiteEntries::calcOnSiteTime($calcFromTime, $personId);
+        wtime_OnSiteEntries::calcOnSiteTime($calcFromTime, $personId, $throughDate);
         core_Debug::stopTimer('CAL_ON_SITE_TIME');
         core_Debug::log("GET CAL_ON_SITE_TIME " . round(core_Debug::$timers["CAL_ON_SITE_TIME"]->workingTime ?? 0, 6));
 
-        $entriesArr = wtime_OnSiteEntries::getPersonEntries($calcFromTime, $personId, 'in');
+        $entriesArr = wtime_OnSiteEntries::getPersonEntries($calcFromTime, $personId, 'in', $onSiteOnly ? $endOfDay : null);
         core_App::setTimeLimit(countR($entriesArr) * 0.2, false, 150);
 
         // Какъв е статуса на дните от тогава до сега
@@ -321,7 +331,7 @@ class wtime_Summary extends core_Manager
 
                 // Колко е работено в извън работно време
                 core_Debug::startTimer('ON_SITE_OFF_SCHEDULE');
-                $onSiteTimeOffSchedule = wtime_OnSiteEntries::getOffScheduleTime($personId, $date, $entry->time, $entry->onSiteTime, $Schedule);
+                $onSiteTimeOffSchedule = wtime_OnSiteEntries::getOffScheduleTime($pId, $date, $entry->time ?? '', $entry->onSiteTime ?? 0, $Schedule);
                 core_Debug::stopTimer('ON_SITE_OFF_SCHEDULE');
 
                 if(!empty($onSiteTimeOffSchedule)){
@@ -350,6 +360,19 @@ class wtime_Summary extends core_Manager
             }
         }
 
+        $exQuery = self::getQuery();
+        $exQuery->where(array("#date >= '[#1#]'", $from));
+        if ($onSiteOnly) {
+            $exQuery->where(array("#date <= '[#1#]'", $to));
+            $exQuery->in('personId', $personId);
+            self::saveSummaries($newRecs, $exQuery, true);
+
+            return;
+        }
+        if(isset($personId)){
+            $exQuery->where(array("#personId = '[#1#]'", $personId));
+        }
+
         // Извличат се лицата от група служители, които имат потребители
         $userPersons = array();
         $pQuery = crm_Profiles::getQuery();
@@ -359,7 +382,7 @@ class wtime_Summary extends core_Manager
             $pQuery->in("userId", array_keys($trackUsers));
         }
         if(isset($personId)){
-            $pQuery->where("#personId = {$personId}");
+            $pQuery->where(array("#personId = '[#1#]'", $personId));
         } else {
             $employeeGroupId = crm_Groups::getIdFromSysId('employees');
             plg_ExpandInput::applyExtendedInputSearch('crm_Persons', $pQuery, $employeeGroupId, 'personId');
@@ -469,12 +492,21 @@ class wtime_Summary extends core_Manager
         core_Debug::log("GET ON_SITE " . round(core_Debug::$timers["ON_SITE"]->workingTime ?? 0, 6));
         core_Debug::log("GET ON_SITE_OFF_SCHEDULE " . round(core_Debug::$timers["ON_SITE_OFF_SCHEDULE"]->workingTime ?? 0, 6));
 
-        $exQuery = self::getQuery();
-        $exQuery->where("#date >= '{$from}'");
-        if(isset($personId)){
-            $exQuery->where("#personId = {$personId}");
-        }
+        self::saveSummaries($newRecs, $exQuery);
 
+        return array('entries' => $entriesArr, 'logs' => $logArr);
+    }
+
+
+    /**
+     * При частично преизчисление пазим онлайн времето и дните без вход.
+     */
+    private static function saveSummaries($newRecs, $exQuery, $onSiteOnly = false)
+    {
+        $fields = 'onSiteTime,onSiteTimeOnHolidays,onSiteTimeOnNonWorkingDays,onSiteTimeNightShift,onSiteTimeOffSchedule';
+        if (!$onSiteOnly) {
+            $fields .= ',onlineTime,onlineTimeRemote,onlineTimeOffSchedule';
+        }
         $now = dt::now();
         foreach ($newRecs as &$r){
             $r->lastCalced = $now;
@@ -482,23 +514,21 @@ class wtime_Summary extends core_Manager
 
         $exQuery->orderBy('id', 'ASC');
         $exRecs = $exQuery->fetchAll();
-        $syncedArr = arr::syncArrays($newRecs, $exRecs, 'personId,date', 'onSiteTime,onSiteTimeOnHolidays,onSiteTimeOnNonWorkingDays,onSiteTimeNightShift,onSiteTimeOffSchedule,onlineTime,onlineTimeRemote,onlineTimeOffSchedule');
+        $syncedArr = arr::syncArrays($newRecs, $exRecs, 'personId,date', $fields);
 
         $me = cls::get(get_called_class());
         if(countR($syncedArr['insert'])){
-            $me->saveArray($syncedArr['insert']);
+            expect($me->saveArray($syncedArr['insert']));
         }
 
         if(countR($syncedArr['update'])){
-            $me->saveArray($syncedArr['update'], 'id,onSiteTime,onSiteTimeOnHolidays,onSiteTimeOnNonWorkingDays,onSiteTimeNightShift,onSiteTimeOffSchedule,onlineTime,onlineTimeRemote,onlineTimeOffSchedule,lastCalced');
+            expect($me->saveArray($syncedArr['update'], "id,{$fields},lastCalced"));
         }
 
-        if(countR($syncedArr['delete'])){
-            $inStr = implode(',', $syncedArr['delete']);
+        if(!$onSiteOnly && countR($syncedArr['delete'])){
+            $inStr = implode(',', arr::makeIds($syncedArr['delete']));
             $me->delete("#id IN ({$inStr})");
         }
-
-        return array('entries' => $entriesArr, 'logs' => $logArr);
     }
 
 
@@ -598,9 +628,39 @@ class wtime_Summary extends core_Manager
      */
     function cron_Calc()
     {
+        $startedOn = dt::now();
         $start = dt::addDays(-2, dt::today(), false);
 
         self::recalc($start);
+
+        // Датата на получаване може да е дни след преминаването през вратата.
+        $key = 'wtimeLastOnSiteCalc';
+        $since = core_Permanent::get($key) ?? "{$start} 00:00:00";
+        $query = wtime_OnSiteEntries::getQuery();
+        $query->where(array("#createdOn >= '[#1#]' AND #createdOn <= '[#2#]'", $since, $startedOn));
+        $query->where(array("#time < '[#1#]'", dt::addDays(1, $start, false) . ' 00:00:00'));
+        $query->show('personId,time');
+
+        $byDate = array();
+        while ($rec = $query->fetch()) {
+            $personId = (int) ($rec->personId ?? 0);
+            if ($personId <= 0 || empty($rec->time)) continue;
+
+            // Изход в първия ден от редовния период може да затваря по-ранна смяна.
+            $date = substr($rec->time ?? '', 0, 10);
+            if ($date < $start) {
+                $byDate[$date][$personId] = $personId;
+            }
+            $prev = dt::addDays(-1, $date, false);
+            $byDate[$prev][$personId] = $personId;
+        }
+
+        foreach ($byDate as $date => $personIds) {
+            self::recalcPeriod($date, $date, $personIds, true);
+        }
+
+        // При прекъсване следващото изпълнение отново ще види същите движения.
+        core_Permanent::set($key, $startedOn, core_Permanent::FOREVER_VALUE);
     }
 
 

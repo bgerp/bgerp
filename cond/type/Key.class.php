@@ -45,6 +45,25 @@ class cond_type_Key extends cond_type_abstract_Proto
 
 
     /**
+     * Моделите, от които може да се избира - клас => заглавие
+     *
+     * @return array
+     */
+    public static function getManagerOptions()
+    {
+        $options = array();
+        $managerClasses = core_Classes::getOptionsByInterface('core_ManagerIntf', 'title');
+        foreach ($managerClasses as $classId => $classTitle){
+            if($className = cls::get($classId)->className){
+                $options[$className] = $classTitle;
+            }
+        }
+
+        return $options;
+    }
+
+
+    /**
      * Модифицира формата за добавяне
      *
      * @param cond_type_abstract_Proto $Driver
@@ -55,15 +74,7 @@ class cond_type_Key extends cond_type_abstract_Proto
     public static function modifyEditForm(cond_type_abstract_Proto $Driver, embed_Manager $Embedder, &$data)
     {
         $form = &$data->form;
-        $managerClasses = core_Classes::getOptionsByInterface('core_ManagerIntf', 'title');
-        $options = array();
-        foreach ($managerClasses as $classId => $classTitle){
-            if($className = cls::get($classId)->className){
-                $options[$className] = $classTitle;
-            }
-        }
-
-        $form->setOptions('class', array('' => '') + $options);
+        $form->setOptions('class', array('' => '') + static::getManagerOptions());
 
         if(isset($form->rec->class)){
             $fieldsOptions = arr::make(array_keys(cls::get($form->rec->class)->selectFields()), true);

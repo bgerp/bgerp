@@ -486,6 +486,23 @@ class cat_Boms extends core_Master
 
 
     /**
+     * Рецептите, чиито ключови думи да се генерират наново при обновяването на мастъра
+     */
+    protected $keywordsUpdateQueue = array();
+
+
+    /**
+     * След промяна в детайла - ключовите думи се генерират наново, освен при кеширане на себестойността
+     */
+    protected static function on_AfterUpdateDetail(core_Master $mvc, $id, core_Manager $detailMvc)
+    {
+        if (isset($id) && !Mode::is('dontUpdateKeywords')) {
+            $mvc->keywordsUpdateQueue[$id] = $id;
+        }
+    }
+
+
+    /**
      * Ако по изключената рецепта е имало запазени количества, рекалкулират
      * се запазените по заданията (@see doc_plg_SingleActiveDoc::on_Shutdown)
      */
@@ -535,7 +552,15 @@ class cat_Boms extends core_Master
         $rec->lastUpdatedDetailOn = dt::now();
         $rec->lastUpdatedDetailBy = core_Users::getCurrent();
 
-        return $this->save_($rec, 'lastUpdatedDetailOn,lastUpdatedDetailBy,modifiedOn,modifiedBy,searchKeywords');
+        $id = $this->save_($rec, 'lastUpdatedDetailOn,lastUpdatedDetailBy,modifiedOn,modifiedBy');
+
+        // Ключовите думи не са в заредения запис - генерират се наново, заедно с контейнера
+        if (isset($this->keywordsUpdateQueue[$rec->id])) {
+            unset($this->keywordsUpdateQueue[$rec->id]);
+            plg_Search::forceUpdateKeywords($this, $rec, true);
+        }
+
+        return $id;
     }
     
     
@@ -1651,7 +1676,9 @@ class cat_Boms extends core_Master
                     $rec->params = $params1;
                     
                     Mode::push("touchRec{$rec->bomId}", $doTouchRec);
+                    Mode::push('dontUpdateKeywords', true);
                     cls::get('cat_BomDetails')->save_($rec, 'primeCost,params');
+                    Mode::pop('dontUpdateKeywords');
                     Mode::pop("touchRec{$rec->bomId}");
                 }
             }
@@ -1732,7 +1759,9 @@ class cat_Boms extends core_Master
                     $rec->params = $params1;
                     
                     Mode::push("touchRec{$rec->bomId}", $doTouchRec);
+                    Mode::push('dontUpdateKeywords', true);
                     cls::get('cat_BomDetails')->save_($rec, 'params');
+                    Mode::pop('dontUpdateKeywords');
                     Mode::pop("touchRec{$rec->bomId}");
                 }
             }

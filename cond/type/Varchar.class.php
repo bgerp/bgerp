@@ -9,7 +9,7 @@
  * @package   cond
  *
  * @author    Ivelin Dimov <ivelin_pdimov@abv.bg>
- * @copyright 2006 - 2015 Experta OOD
+ * @copyright 2006 - 2026 Experta EOOD
  * @license   GPL 3
  *
  * @since     v 0.1
@@ -51,6 +51,46 @@ class cond_type_Varchar extends cond_type_abstract_Proto
         $fieldset->FLD('lenght', 'int', 'caption=Конкретизиране->Дължина,before=order');
         $fieldset->FLD('translate', 'enum(no=Не,yes=Да)', 'caption=Конкретизиране->Превод,after=lenght');
         $fieldset->FLD('default', 'varchar(nullIfEmpty)', 'caption=Конкретизиране->Стойност по подразбиране,after=translate');
+
+        // Избор от модел - записва се стойността на полето, а не id (@see type_CustomKey2)
+        $fieldset->FLD('selectClass', 'varchar', 'caption=Избор от модел->Модел,silent,removeAndRefreshForm=selectKey|selectTitle,after=default,autohide');
+        $fieldset->FLD('selectKey', 'varchar', 'caption=Избор от модел->Поле за стойност,after=selectClass,autohide');
+        $fieldset->FLD('selectTitle', 'varchar', 'caption=Избор от модел->Поле за показване,after=selectKey,autohide');
+    }
+
+
+    /**
+     * След подготовка на формата на параметъра - моделите и полетата им за избор
+     */
+    protected static function on_AfterPrepareEditForm(cond_type_abstract_Proto $Driver, embed_Manager $Embedder, &$data)
+    {
+        $form = &$data->form;
+        if (!$form->getField('selectClass', false)) {
+
+            return;
+        }
+        $form->setOptions('selectClass', array('' => '') + cond_type_Key::getManagerOptions());
+
+        if (!empty($form->rec->selectClass) && cls::load($form->rec->selectClass, true)) {
+            // Само физически полета - функционалните (FNC) не могат да участват в заявката
+            $fieldsOptions = arr::make(array_keys(cls::get($form->rec->selectClass)->selectFields("#kind == 'FLD'")), true);
+            $form->setOptions('selectKey', array('' => '') + $fieldsOptions);
+            $form->setOptions('selectTitle', array('' => '') + $fieldsOptions);
+        } else {
+            $form->setField('selectKey', 'input=none');
+            $form->setField('selectTitle', 'input=none');
+        }
+    }
+
+
+    /**
+     * След въвеждане на формата на параметъра - при модел полето за стойност е задължително
+     */
+    public static function on_AfterInputEditForm(cond_type_abstract_Proto $Driver, embed_Manager $Embedder, &$form)
+    {
+        if ($form->isSubmitted() && $form->getField('selectClass', false) && !empty($form->rec->selectClass) && empty($form->rec->selectKey)) {
+            $form->setError('selectKey', 'Изберете полето за стойност|*!');
+        }
     }
     
     
@@ -66,12 +106,40 @@ class cond_type_Varchar extends cond_type_abstract_Proto
      */
     public function getType($rec, $domainClass = null, $domainId = null, $value = null)
     {
-        $Type = parent::getType($rec, $domainClass, $domainId, $value);
-        
+        // При модел - ajax избор, който записва стойността на полето (@see type_CustomKey2)
+        $selectClass = $rec->selectClass ?? null;
+        if (!empty($selectClass) && !empty($rec->selectKey) && cls::load($selectClass, true)) {
+            $params = array('mvc' => $selectClass, 'key' => $rec->selectKey, 'titleFld' => !empty($rec->selectTitle) ? $rec->selectTitle : $rec->selectKey, 'allowEmpty' => 'allowEmpty', 'currentValue' => (string) $value);
+            if (isset($rec->lenght)) {
+                $params['size'] = $rec->lenght;
+            }
+
+            // Моделът може да подрежда и проверява избора според записа, на който е параметърът
+            if (isset($domainClass, $domainId)) {
+                $params['domainClass'] = $domainClass;
+                $params['domainId'] = $domainId;
+            }
+
+            return cls::get('type_CustomKey2', array('params' => $params));
+        }
+
+        return $this->getVarcharType($rec);
+    }
+
+
+    /**
+     * Текстовият тип на параметъра (без избора от модел)
+     *
+     * @param stdClass $rec - запис на параметъра
+     * @return core_Type
+     */
+    protected function getVarcharType($rec)
+    {
+        $Type = parent::getType($rec);
         if (isset($rec->lenght)) {
             $Type = cls::get($Type, array('params' => array('size' => $rec->lenght)));
         }
-        
+
         return $Type;
     }
 
@@ -88,18 +156,66 @@ class cond_type_Varchar extends cond_type_abstract_Proto
      */
     public function toVerbal($rec, $domainClass, $domainId, $value)
     {
-        // Ако има тип, вербалното представяне според него
-        $Type = $this->getType($rec, $domainClass, $domainId, $value);
+        // Ако има тип, вербалното представяне според него - при избор от модел се показва записаният текст
+        $Type = !empty($rec->selectClass) ? $this->getVarcharType($rec) : $this->getType($rec, $domainClass, $domainId, $value);
         if ($Type) {
             $value = trim($value);
             if($this->driverRec->translate == 'yes' || (strpos($value, '||') != false)){
                 $value = tr($value);
             }
-            
-            return $Type->toVerbal($value);
+
+            $verbal = $Type->toVerbal($value);
+            $hint = $this->getSelectHint($rec, $domainClass, $domainId, $value);
+            if ($hint) {
+                $verbal = ht::createHint($verbal, $hint['hint'], $hint['type'], true, array('aiHint' => $hint['aiHint']));
+            }
+
+            return $verbal;
         }
         
         return false;
+    }
+
+
+    /**
+     * Хинтът към стойност от избор от модел: пълното заглавие (върху стойността) или предупреждение, че я няма в модела
+     * Аида го получава като бележка; в режим само за четене и в чист текст няма хинт
+     *
+     * @param stdClass $rec         - запис на параметъра
+     * @param mixed    $domainClass - клас на домейна
+     * @param mixed    $domainId    - ид на домейна
+     * @param string   $value       - стойност
+     *
+     * @return array|null - array('hint' => ..., 'type' => noicon|warning, 'aiHint' => ...)
+     */
+    public function getSelectHint($rec, $domainClass, $domainId, $value)
+    {
+        $value = trim((string) $value);
+        if (empty($rec->selectClass) || $value === '' || Mode::is('readOnly') || (Mode::is('text', 'plain') && !Mode::is('renderForLlm'))) {
+
+            return null;
+        }
+
+        $SelectType = $this->getType($rec, $domainClass, $domainId, $value);
+        if (!($SelectType instanceof type_CustomKey2)) {
+
+            return null;
+        }
+
+        if (!$SelectType->isInModel($value)) {
+
+            return array('hint' => 'Стойността я няма в списъка за избор|*!', 'type' => 'warning', 'aiHint' => 'Not in the selection list');
+        }
+
+        $options = $SelectType->getOptions(1, '', $value, true);
+        $title = is_array($options) ? ($options[$value] ?? null) : null;
+        $title = is_object($title) ? ($title->title ?? null) : $title;
+        if (empty($title) || (string) $title === $value) {
+
+            return null;
+        }
+
+        return array('hint' => '|*' . $title, 'type' => 'noicon', 'aiHint' => (string) $title);
     }
 
 

@@ -101,7 +101,7 @@ class type_Key2 extends type_Int
         // 2. Стринг, съдържащ число в скоби най-накрая. Тогава чизслото най-накрая се третира като ид
         // 3. Друг стринг - тогава той точно трябва да отговаря на title в модела
         
-        if (ctype_digit("{$value}")) {
+        if ($this->isKeyValue($value)) {
             $key = $value;
         } else {
             $key = self::getKeyFromTitle($value);
@@ -295,10 +295,10 @@ class type_Key2 extends type_Int
         if (!($this->params['forceAjax'] ?? null)) {
             $options = $this->getOptions($maxSuggestions);
         }
-        if (ctype_digit("{$value}")) {
+        if ($this->isKeyValue($value)) {
             $currentOpt = $this->getOptions(1, '', $value, true);
             $key = reset($currentOpt);
-            if ($key) {
+            if ($key !== false) {
                 $key = is_object($key) ? $key->title : $key;
                 if (!isset($options[$key])) {
                     $options = arr::combine($currentOpt, $options);
@@ -374,6 +374,18 @@ class type_Key2 extends type_Int
     }
     
     
+    /**
+     * Дали стойността е ключ, а не заглавие (наследниците с текстов ключ го пренаписват)
+     *
+     * @param mixed $value
+     * @return bool
+     */
+    protected function isKeyValue($value)
+    {
+        return ctype_digit("{$value}");
+    }
+
+
     private function getHandler()
     {
         $hnd = core_Crypt::encodeVar($this->params, core_Crypt::EF_CRYPT_CODE . 'Key2');

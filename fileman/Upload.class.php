@@ -307,7 +307,17 @@ class fileman_Upload extends core_Manager
             $rec = (object) array('groupId' => $groupId, 'src' => $fh, 'title' => '');
             expect(cms_GalleryImages::save($rec) && !empty($rec->title));
 
-            return array('ok' => true, 'title' => $rec->title ?? '');
+            $result = array('ok' => true, 'title' => $rec->title ?? '');
+            // Същото действие и сесийно потвърждение като в списъка на галерията.
+            $url = cls::get('cms_GalleryImages')->getDeleteUrl($rec);
+            if ($url && !empty($rec->id)) {
+                unset($url['ret_url']);
+                $url['Cf'] = Request::getSessHash('delete' . $rec->id);
+                $url['ajax_mode'] = $url['rtPaste'] = 1;
+                $result['deleteUrl'] = toUrl($url);
+            }
+
+            return $result;
         }
 
         return array('ok' => true, 'fh' => $fh, 'fileName' => $file->name ?? '');

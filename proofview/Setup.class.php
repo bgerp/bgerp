@@ -30,15 +30,23 @@ class proofview_Setup extends core_ProtoSetup
         }
         $res = parent::install();
         if (PHP_OS_FAMILY === 'Linux' && !trim((string) self::get('PYTHON'))
-            && function_exists('proc_open') && !proofview_Jobs::workerAvailable(true)) {
+            && function_exists('proc_open') && !proofview_Jobs::workerComplete()) {
+            cls::load('core_Composer');
+            $venv = rtrim(EF_VENDOR_PATH, '/\\') . '/proofview';
+            $isNew = !file_exists($venv);
             try {
                 $status = proofview_Jobs::installWorker();
-                if ($status !== 0 || !proofview_Jobs::workerAvailable(true)) {
+                if ($status !== 0 || !proofview_Jobs::workerComplete()) {
                     $log = htmlspecialchars(rtrim(EF_VENDOR_PATH, '/\\') . '/proofview-install.log', ENT_QUOTES, 'UTF-8');
                     $res .= "<li class='debug-error'>Неуспешна подготовка на Python за ProofView (код {$status}). Подробности има в {$log}.</li>";
                 }
             } catch (Throwable $e) {
                 $res .= "<li class='debug-error'>Неуспешно стартиране на инсталатора на ProofView.</li>";
+            }
+            // Недовършена нова среда не трябва да измества работещата среда на pdfscan.
+            if (!proofview_Jobs::workerAvailable(true) && $isNew && is_dir($venv)) {
+                core_Os::deleteDir($venv);
+                proofview_Jobs::workerAvailable(true);
             }
         }
         proofview_Links::importFileLinks();

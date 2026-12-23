@@ -16,17 +16,44 @@ import {runInNewContext} from 'node:vm';
 const script = name => readFileSync(new URL('../js/' + name + '.js', import.meta.url), 'utf8');
 
 function editor(value = '', start = value.length, end = start) {
-    const uploads = [], status = {
-        style: {}, buttons: {}, setAttribute() {}, remove() { this.removed = true; },
-        appendChild(el) { if (el.type === 'button') this.buttons[el.textContent] = el; else this.line = el; },
-        get textContent() { return this.line.textContent; }
+    const uploads = [], rows = [];
+    const status = {
+        get removed() { return !rows.length; },
+        get className() { return rows[0]?.className; },
+        get innerHTML() { return rows[0]?.innerHTML; },
+        get textContent() { return rows[0]?.line.textContent; },
+        get buttons() { return rows[0]?.buttons; }
     };
+    function element() {
+        return {
+            style: {}, buttons: {}, setAttribute() {}, isConnected: true,
+            get childElementCount() { return rows.length; },
+            remove() {
+                this.isConnected = false;
+                if (rows.includes(this)) rows.splice(rows.indexOf(this), 1);
+                if (this.className === 'richtext-paste-status') delete options['.richtext-paste-status'];
+            },
+            appendChild(el) {
+                if (this.className === 'richtext-paste-status') rows.push(el);
+                else if (el.type === 'button') this.buttons[el.textContent] = el;
+                else this.line = el;
+            }
+        };
+    }
     const template = {
         set innerHTML(html) {
-            const rows = [...html.matchAll(/<tr>(.*?)<\/tr>/g)].map(row => ({
-                cells: [...row[1].matchAll(/<td>(.*?)<\/td>/g)].map(cell => ({textContent: cell[1]}))
+            const tables = [...html.matchAll(/<table\b[^>]*>([\s\S]*?)<\/table>/gi)].map(table => ({
+                rows: [...table[1].matchAll(/<tr\b[^>]*>([\s\S]*?)<\/tr>/gi)].map(row => ({
+                    cells: [...row[1].matchAll(/<(td|th)\b([^>]*)>([\s\S]*?)<\/\1>/gi)].map(([, tag, attrs, body]) => ({
+                        tagName: tag.toUpperCase(),
+                        classList: {contains: name => attrs.includes(name)},
+                        colSpan: Number(attrs.match(/colspan="(\d+)"/)?.[1] ?? 1),
+                        rowSpan: Number(attrs.match(/rowspan="(\d+)"/)?.[1] ?? 1),
+                        textContent: body.replace(/<[^>]*>/g, '').replace(/&nbsp;/g, '\u00a0')
+                    }))
+                }))
             }));
-            this.content = {querySelector: () => ({rows, querySelector: () => null})};
+            this.content = {querySelectorAll: () => tables};
         }
     };
     const options = {
@@ -35,14 +62,14 @@ function editor(value = '', start = value.length, end = start) {
     };
     const field = Object.assign(new EventTarget(), {
         value, selectionStart: start, selectionEnd: end, isConnected: true, form: new EventTarget(),
-        closest: () => ({appendChild() {}, querySelector: key => options[key]}),
+        closest: () => ({appendChild(el) { options['.' + el.className] = el; }, querySelector: key => options[key]}),
         setRangeText(text, from, to) { this.value = this.value.slice(0, from) + text + this.value.slice(to); },
-        setSelectionRange(pos) { this.selectionStart = this.selectionEnd = pos; }
+        setSelectionRange(from, to) { this.selectionStart = from; this.selectionEnd = to; }
     });
     let handler, keydown;
     const context = {
-        URL, Event, setTimeout, location: new URL('https://example.test/'), window: new EventTarget(), confirm: () => true,
-        document: {activeElement: field, createElement: tag => tag === 'template' ? template : tag === 'div' ? status : {}},
+        URL, Event, setTimeout, clearTimeout, AbortController, location: new URL('https://example.test/'), window: new EventTarget(), confirm: () => true,
+        document: {activeElement: field, createElement: tag => tag === 'template' ? template : element()},
         $: () => ({off() { return this; }, on(event, selector, fn) {
             if (event.startsWith('keydown')) keydown = fn;
             else handler = fn;
@@ -59,7 +86,8 @@ function editor(value = '', start = value.length, end = start) {
     };
     runInNewContext(script('richtextPaste'), context);
     context.bindRichtextPaste({tooLarge: 'size', notAllowed: 'access', maxFiles: 20, maxBytes: 500,
-        cancel: 'cancel', retry: 'retry', skip: 'skip', limit: 'limit', queueFull: 'full', uploaded: 'uploaded'});
+        cancel: 'cancel', retry: 'retry', skip: 'skip', limit: 'limit', queueFull: 'full', uploaded: 'uploaded',
+        deleteImage: 'delete', deleting: 'deleting', deleteError: 'delete failed', dismiss: 'dismiss'});
     function paste(text, files = [], html = '') {
         const clipboardData = {files, getData: type => ({'text/plain': text, 'text/html': html})[type] || ''};
         let prevented = false;
@@ -73,7 +101,7 @@ function editor(value = '', start = value.length, end = start) {
         return prevented;
     }
 
-    return {field, paste, uploads, status, options, context, pressV};
+    return {field, paste, uploads, status, rows, options, context, pressV};
 }
 
 test('Обикновен текст, една клетка, неравни редове и готови маркери остават за браузъра', () => {
@@ -90,12 +118,100 @@ test('Обикновен текст, една клетка, неравни ре�
 
 test('Excel със снимка, кавички, нов ред в клетка и празни крайни колони', () => {
     const {field, paste, uploads} = editor('преди\n\nслед', 6);
-    assert.ok(paste('А\tБ\tВ\r\n\t"два\nреда ""тук"""\t\r\n', [{name:'image.png'}], '<table>'));
+    const html = '<table><tr><td>А</td><td>Б</td><td>В</td></tr>' +
+        '<tr><td></td><td>два<br>реда "тук"</td><td></td></tr></table>';
+    assert.ok(paste('А\tБ\tВ\r\n\t"два\nреда ""тук"""\t\r\n', [{name:'image.png'}], html));
     assert.equal(field.value, 'преди\n\n|А|Б|В|\n| |два реда "тук"| |\n\nслед');
     assert.deepEqual(uploads, []);
+    const labeled = editor();
+    labeled.paste('rowBlock\t"два\nреда"', [], '<table><tr><td>rowBlock</td><td>два<br>реда</td></tr></table>');
+    assert.equal(labeled.field.value, '\n|rowBlock|два реда|\n\n');
     const one = editor();
     one.paste('42\r\n0\r\n', [], '<table><tr><td>42</td></tr><tr><td>0</td></tr></table>');
     assert.equal(one.field.value, '\n|42|\n|0|\n\n');
+});
+
+test('Фактура от bgERP с икони за сортиране и служебна колона само в редовете', () => {
+    const header = '<thead><tr><th>№</th><th>Код</th><th><div class="rowtools"><div>Артикул</div>' +
+        '<a><img alt="sort" class="sortBtn"></a></div></th><th>Мярка</th><th>К-во</th><th>Цена</th><th>Сума</th></tr></thead>';
+    const row = (n, unit, qty, price, sum) => '<tbody class="rowBlock"><tr class="zebra1">' +
+        '<td class="rowtools-column centerCol"><a><img></a></td><td>' + n + '</td><td>00000' + n + '</td>' +
+        '<td><span>Стока ' + n + '</span>&nbsp;<a><img></a></td><td>' + unit + '</td><td>' + qty +
+        '</td><td>' + price + '</td><td>' + sum + '</td></tr></tbody>';
+    const html = header + row(1, 'стек', '10', '20.00', '200.00') + row(2, 'бр.', '40', '3.00', '120.00');
+    const text = '№\tКод\tАртикул\nsort\n\tМярка\nsort\n\tsortК-во\tЦена\tСума\n' +
+        '\t1\t000001\tСтока 1\tстек\t10\t20.00\t200.00\n\t2\t000002\tСтока 2\tбр.\t40\t3.00\t120.00';
+    const expected = '|№|Код|Артикул|Мярка|К-во|Цена|Сума|\n|1|000001|Стока 1|стек|10|20.00|200.00|\n|2|000002|Стока 2|бр.|40|3.00|120.00|';
+    for (const copy of [html, '<table class="listTable">' + html.replace('<tr>', '<tr><th><img></th>') + '</table>']) {
+        const {field, paste} = editor('За: #Inv0000000003\n\n');
+        assert.ok(paste(text, [], copy));
+        assert.equal(field.value, 'За: #Inv0000000003\n\n' + expected + '\n\n');
+    }
+});
+
+test('Детайли без заглавия от експедиция запазват двете празни крайни колони', () => {
+    const row = (n, product, unit, qty) => '<tbody class="rowBlock"><tr class="zebra0"><td>' + n +
+        '</td><td>00000' + n + '</td><td><span>' + product + '</span>&nbsp;<div>\n\n</div></td><td>' +
+        unit + '</td><td>' + qty + '</td><td>&nbsp;</td><td>&nbsp;</td></tr></tbody>';
+    const html = row(1, 'Стока 1', 'стек', 5) + row(2, 'Стока 5', 'бр.', 20);
+    const {field, paste} = editor('За: #Exp5\n\n');
+    assert.ok(paste('1\t000001\tСтока 1\n\tстек\t5\n2\t000002\tСтока 5\n\tбр.\t20', [], html));
+    assert.equal(field.value, 'За: #Exp5\n\n|1|000001|Стока 1|стек|5| | |\n|2|000002|Стока 5|бр.|20| | |\n\n');
+});
+
+test('Еднакво дълги текстови редове от bgERP могат да са с отрязани празни колони', () => {
+    const {field, paste} = editor();
+    const html = '<tbody class="rowBlock"><tr><td>sort</td><td>1</td><td></td></tr>' +
+        '<tr><td>Б</td><td>2</td><td></td></tr></tbody>';
+    assert.ok(paste('sort\t1\nБ\t2', [], html));
+    assert.equal(field.value, '\n|sort|1| |\n|Б|2| |\n\n');
+});
+
+test('Слети клетки, непълни редове и няколко таблици остават за обичайното поставяне', () => {
+    const {paste} = editor();
+    const row = '<tr><td>А</td><td>Б</td></tr>';
+    assert.equal(paste('А\tБ\nВ', [], row + '<tr><td colspan="2">В</td></tr>'), false);
+    assert.equal(paste('А\tБ\nВ', [], row + '<tr><td>В</td></tr>'), false);
+    assert.equal(paste('А\tБ\n\nА\tБ', [], ('<table>' + row + '</table>').repeat(2)), false);
+});
+
+test('Без маркиран текст външният адрес се поставя от браузъра', () => {
+    const url = 'https://example.com/report/42';
+    assert.equal(editor().paste(url), false);
+    assert.equal(editor('Виж тук', 4).paste(url), false);
+    assert.equal(editor('Виж тук', 3, 4).paste(url), false);
+});
+
+test('Браузърът заменя маркиран URL или цял линк, без да ги превръща в надпис', () => {
+    const url = 'https://new.example/София';
+    for (const old of ['https://old.example/path?a=1&b=2', 'https://old.example/?id[]=1', ' www.old.example ', 'ftp://old.example/a',
+        '[b]https://old.example[/b]', '[link=https://old.example]Тук[/link]', '[LINK=https://old.example][/LINK]',
+        'Виж [link=https://old.example]тук[/link] и там']) {
+        const {paste} = editor('преди ' + old + ' след', 6, 6 + old.length);
+        assert.equal(paste(url), false, old);
+    }
+    const tag = '[link=https://old.example]Тук[/link]';
+    assert.equal(editor(tag, 6, tag.indexOf(']')).paste(url), false);
+});
+
+test('Поставянето върху надпис на готов линк сменя адреса без вложени линкове', () => {
+    const url = 'https://new.example/view';
+    for (const title of ['Тук', '[b]Тук[/b]']) {
+        const text = 'Виж [link=https://old.example]' + title + '[/link].';
+        const start = text.indexOf('Тук');
+        const {field, paste} = editor(text, start, start + 3);
+        assert.ok(paste(url));
+        assert.equal(field.value, 'Виж [link=' + url + ']' + title + '[/link].');
+    }
+    const old = 'https://old.example';
+    for (const title of [old, '[b]' + old + '[/b]']) {
+        const text = '[link=' + old + ']' + title + '[/link]';
+        for (const start of [text.indexOf(old), text.lastIndexOf(old)]) {
+            const {field, paste} = editor(text, start, start + old.length);
+            assert.ok(paste(url));
+            assert.equal(field.value, url);
+        }
+    }
 });
 
 test('Линкът запазва маркираното заглавие и околните интервали и редове', () => {
@@ -117,10 +233,10 @@ test('Смесени файлове се поставят по ред, при с
     field.selectionStart = field.selectionEnd = field.value.length;
     field.dispatchEvent(new Event('input'));
     await new Promise(resolve => setImmediate(resolve));
+    assert.match(status.textContent, /голям.png.*size/);
     assert.equal(field.form.dispatchEvent(new Event('submit', {cancelable:true})), true);
     assert.deepEqual(uploads, [['gallery','a.PNG'], ['files','документ.pdf'], ['files','b.bmp'], ['gallery','c.jpg']]);
     assert.equal(field.value, 'начало\n\n[img=#photo]\n\n[file=handle]документ.pdf[/file]\n\n[file=handle]b.bmp[/file]\n\n[img=#photo]\n\nоще');
-    assert.match(status.textContent, /голям.png.*size/);
 });
 
 test('Две поредни поставяния на едно място запазват реда на файловете', async () => {
@@ -319,7 +435,7 @@ test('Различно съдържание под едно име се запа
 });
 
 test('Картинките се поставят без диалог и всяко качване посочва споделената група', async () => {
-    const {context, paste, options, field, uploads} = editor('текст');
+    const {context, paste, options, field, uploads, rows} = editor('текст');
     const image = options['[data-paste-image]'].dataset;
     image.pasteImage = JSON.stringify({...JSON.parse(image.pasteImage), sharedGroup:12});
     let prompts = 0;
@@ -331,9 +447,101 @@ test('Картинките се поставят без диалог и всяк
     await settle();
     assert.equal(prompts, 0);
     assert.deepEqual(groups, [12, 12]);
+    assert.equal(rows.length, 0, 'Без адрес за изтриване няма бутон');
     assert.deepEqual(uploads, [['gallery','a.png'], ['gallery','b.jpg']]);
     assert.equal(field.value, 'текст\n\n[img=#photo]\n\n[img=#photo]\n\n');
     assert.equal(field.form.deferRichtextRefresh, undefined);
+});
+
+function galleryEditor(...args) {
+    const view = editor(...args);
+    const timers = new Map();
+    view.context.setTimeout = (fn, delay) => { timers.set(fn, delay); return fn; };
+    view.context.clearTimeout = fn => timers.delete(fn);
+    view.context.filemanUploadClient = () => ({
+        init: async () => ({ok:true}),
+        send: async file => ({ok:true, title:file.name, deleteUrl:'/gallery/delete/' + file.name})
+    });
+    return {...view, timers};
+}
+
+test('Изтриването изчаква сървъра, пази въведения текст и засяга само избраната картинка', async () => {
+    const {field, context, rows, paste, timers} = galleryEditor('преди');
+    let done;
+    const calls = [];
+    context.fetch = (url, opts) => {
+        calls.push([url, opts.method, opts.mode, opts.redirect]);
+        return new Promise(resolve => {done = resolve;});
+    };
+    paste('', [{name:'a.png'}, {name:'b.png'}]);
+    await settle();
+    assert.equal(rows.length, 2);
+    assert.equal(field.form.deferRichtextRefresh, undefined);
+    const del = rows[0].buttons.delete;
+    const pending = del.onclick();
+    await del.onclick();
+    assert.deepEqual(calls, [['/gallery/delete/a.png', 'POST', 'same-origin', 'error']]);
+    assert.equal(field.form.dispatchEvent(new Event('submit', {cancelable:true})), false);
+    field.value = 'още ' + field.value + 'край';
+    assert.match(field.value, /a\.png/);
+    done({ok:true, json:async () => ({ok:true})});
+    await pending;
+    assert.doesNotMatch(field.value, /a\.png/);
+    assert.equal(field.value, 'още преди\n\n[img=#b.png]\n\nкрай');
+    assert.equal(rows.length, 1);
+    assert.equal(field.form.dispatchEvent(new Event('submit', {cancelable:true})), true);
+    assert.equal(rows.length, 0);
+    assert.equal(timers.size, 0);
+});
+
+test('Изтриването пази съседния текст и при преместен или премахнат маркер', async () => {
+    for (const [edited, expected] of [[null, 'преди след'], ['А[img=#a.png]Б', 'АБ'], ['друг текст', 'друг текст']]) {
+        const {field, context, rows, paste} = galleryEditor('преди след', 6);
+        let deleted = 0;
+        context.fetch = async () => { ++deleted; return {ok:true, json:async () => ({ok:true})}; };
+        paste('', [{name:'a.png'}]);
+        await settle();
+        if (edited !== null) field.value = edited;
+        await rows[0].buttons.delete.onclick();
+        assert.equal(deleted, 1);
+        assert.equal(field.value, expected);
+        assert.equal(rows.length, 0);
+    }
+});
+
+test('Отказът и изгубеният отговор оставят маркера и освобождават формата', async () => {
+    for (const fetch of [async () => ({ok:false}), async () => ({ok:true, json:async () => ({ok:false})}),
+        async () => { throw Error('network'); }]) {
+        const {field, context, rows, paste, timers} = galleryEditor();
+        context.fetch = fetch;
+        paste('', [{name:'a.png'}]);
+        await settle();
+        const before = field.value;
+        await rows[0].buttons.delete.onclick();
+        assert.match(rows[0].line.textContent, /delete failed/);
+        assert.equal(field.value, before);
+        assert.equal(field.form.deferRichtextRefresh, undefined);
+        rows[0].buttons['×'].onclick();
+        assert.equal(timers.size, 0);
+    }
+});
+
+test('Затварянето и изтичането на 30 секунди скриват само бутоните', async () => {
+    const {field, context, rows, paste, timers} = galleryEditor();
+    let calls = 0;
+    context.fetch = () => { ++calls; };
+    paste('', [{name:'a.png'}]);
+    await settle();
+    paste('', [{name:'b.png'}]);
+    await settle();
+    const before = field.value;
+    assert.deepEqual([...timers.values()], [30000, 30000]);
+    rows[0].buttons['×'].onclick();
+    assert.equal(rows.length, 1);
+    [...timers.keys()][0]();
+    assert.equal(rows.length, 0);
+    assert.equal(field.value, before);
+    assert.equal(calls, 0);
 });
 
 test('При обновяване на форма се изчаква последната част и се запазват готовите маркери', async () => {

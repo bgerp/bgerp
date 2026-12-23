@@ -111,18 +111,18 @@ class cat_GeneralProductDriver extends cat_ProductDriver
                 if($Driver instanceof planning_interface_StepProductDriver){
                     $position = "after=planning_Steps_wastePercent";
                 }
+                $value = $defaultArr['value'] ?? null;
+                if ($action == 'clone') {
+                    $value = cat_Params::getReplacementValueOnClone($id, $Embedder, $recId, $value);
+                }
+
                 $form->FLD("paramcat{$id}", 'double', "caption={$caption},categoryParams,{$position}");
-                $form->setFieldType("paramcat{$id}", cat_Params::getTypeInstance($id, $Embedder, $recId));
+                $form->setFieldType("paramcat{$id}", cat_Params::getTypeInstance($id, $Embedder, $recId, $value));
 
                 // Ако параметъра има суфикс, добавяме го след полето
                 if (!empty($paramRec->suffix)) {
                     $suffix = cat_Params::getVerbal($paramRec, 'suffix');
                     $form->setField("paramcat{$id}", "unit={$suffix}");
-                }
-
-                $value = $defaultArr['value'] ?? null;
-                if ($action == 'clone') {
-                    $value = cat_Params::getReplacementValueOnClone($id, $Embedder, $recId, $value);
                 }
 
                 // Ако има дефолтна стойност, задаваме и нея

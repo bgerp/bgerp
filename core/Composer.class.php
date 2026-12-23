@@ -72,6 +72,7 @@ class core_Composer extends core_Mvc
     {
         static $path;
 
+        self::$error = null;
         $res = false;
 
         if(!defined('EF_VENDOR_PATH')) {
@@ -178,6 +179,7 @@ class core_Composer extends core_Mvc
     public static function install($pack, $version = '', $exactVersion = false, $repository = null)
     {
         if(self::isInstalled($pack, $version, $exactVersion)) {
+            self::$error = null;
 
             return "<li><strong>Composer require</strong>: пакета `{$pack} {$version}` е бил инсталиран от по-рано</li>";
         }
@@ -196,9 +198,17 @@ class core_Composer extends core_Mvc
         $command = "--apcu-autoloader require {$pack} {$version}";
         $lines = self::run($command);
 
-        // При конфликт със заключена зависимост запазваме съвместимите версии от composer.lock.
-        if ($lines === false && strpos(self::$error ?? '', '--with-all-dependencies') !== false) {
-            $lines = self::run($command . ' --update-with-dependencies --minimal-changes');
+        // Без --minimal-changes повторният опит може да обнови и съвместими споделени зависимости.
+        if ($lines === false && strpos(self::$error ?? '', '--with-all-dependencies (-W)') !== false) {
+            $conflict = self::$error;
+            $help = self::run('help require --no-ansi --no-plugins');
+            if ($help === false) {
+                self::$error = $conflict;
+            } elseif (strpos(implode("\n", $help), '--minimal-changes') === false) {
+                self::$error = 'Липсва поддръжка за --minimal-changes. Обновете до Composer 2.7 или по-нов и опитайте отново. ' . $conflict;
+            } else {
+                $lines = self::run($command . ' --update-with-dependencies --minimal-changes');
+            }
         }
 
         if ($lines === false) {

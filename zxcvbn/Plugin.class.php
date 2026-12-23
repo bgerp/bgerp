@@ -45,7 +45,7 @@ class zxcvbn_Plugin extends core_Plugin
 
         $tpl->push('zxcvbn/dropboxLib/zxcvbn.js', 'JS', true);
 
-        $warningTxt = tr('Паролата е много слаба.') . ' ';
+        $warningTxt = tr('Паролата е много слаба.') . "\n";
         if ($checkPassAfterLogin) {
             $warningTxt .= tr('Използвайте бутона "Забравена парола".');
         } else {
@@ -59,6 +59,8 @@ class zxcvbn_Plugin extends core_Plugin
                     var blockWeak = {$blockWeak};
                     var colors = ['#8B0000', '#FF4500', '#FFD700', '#9ACD32', '#008000'];
                     var passColor = '';
+                    var warningOpen = false;
+                    var resumingLogin = false;
 
                     function showColor() {
                         if (el.classList.contains('colorPass')) {
@@ -66,7 +68,7 @@ class zxcvbn_Plugin extends core_Plugin
                         }
                     }
 
-                    function checkPass(showWarning) {
+                    function checkPass() {
                         var score = el.value ? zxcvbn(el.value).score : null;
                         var weak = score !== null && score < {$minPoints};
 
@@ -77,26 +79,60 @@ class zxcvbn_Plugin extends core_Plugin
                                 button.disabled = weak;
                             });
                         }
-                        if (weak && showWarning) {
-                            alert({$warningTxt});
-                        }
 
                         return !weak;
                     }
 
-                    function beforeSubmit(event) {
-                        var valid = checkPass(true);
-                        if (!valid && blockWeak) {
-                            event.preventDefault();
-                            event.stopImmediatePropagation();
-                            el.focus();
+                    function showWarning(button) {
+                        if (warningOpen) {
+                            return;
                         }
+
+                        warningOpen = true;
+                        efConfirm({$warningTxt}, {
+                            severity: blockWeak ? 'error' : 'warning',
+                            okOnly: true,
+                            okText: efConfirmText('okOnly')
+                        }).then(function(ok) {
+                            warningOpen = false;
+                            if (blockWeak || !ok) {
+                                // Enter за затваряне на диалога не трябва да задейства onkeypress на полето.
+                                setTimeout(function() { el.focus(); }, 0);
+                                return;
+                            }
+
+                            // Повтаряме входа през оригиналния бутон, за да се хешира паролата.
+                            resumingLogin = true;
+                            try {
+                                if (button) {
+                                    button.click();
+                                } else {
+                                    form.requestSubmit();
+                                }
+                            } finally {
+                                resumingLogin = false;
+                            }
+                        });
+                    }
+
+                    function beforeSubmit(event) {
+                        if (resumingLogin || (!warningOpen && checkPass())) {
+                            return;
+                        }
+                        event.preventDefault();
+                        event.stopImmediatePropagation();
+                        var button = event.type === 'click' ? event.currentTarget : event.submitter;
+                        showWarning(button || form.querySelector('.checkPassDisable'));
                     }
 
                     // При режим само с предупреждение изчакваме опита за вход.
                     if (blockWeak) {
-                        el.addEventListener('input', function() { checkPass(); });
-                        el.addEventListener('change', function() { checkPass(true); });
+                        el.addEventListener('input', checkPass);
+                        el.addEventListener('change', function() {
+                            if (!checkPass()) {
+                                showWarning();
+                            }
+                        });
 
                         // colorByLen променя фона след input и при излизане от полето.
                         el.addEventListener('keyup', showColor);

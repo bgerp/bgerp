@@ -1,7 +1,7 @@
 /**
- * Показва хинтовете на ht::createHint в един общ слой на страницата
+ * Показва хинтовете на ht::createHint и на маркираните клетки в един общ слой
  *
- * Тригерите носят съдържанието в `data-hint` и се маркират с класа `fuiHint`.
+ * Хинтовете на ht::createHint носят HTML в `data-hint`, а текстовите в клетките ползват `title`.
  * Слоят е един за цялата страница, стои най-отдолу в `body` и се позиционира
  * с Floating UI спрямо тригера, на който е курсорът
  */
@@ -11,7 +11,7 @@
         return;
     }
 
-    var TRIGGER = '.fuiHint[data-hint]';
+    var TRIGGER = '.fuiHint[data-hint], [data-cell-hint="text"][title]';
 
     // Колкото курсорът да има време да прескочи луфта между тригера и слоя
     var CLOSE_DELAY = 250;
@@ -20,6 +20,7 @@
     var openTrigger = null;
     var stopAutoUpdate = null;
     var closeTimeout = null;
+    var hiddenTitles = new Map();
 
     /**
      * Общият слой - създава се веднъж, най-отдолу в страницата
@@ -61,6 +62,13 @@
     function close() {
         cancelClose();
 
+        hiddenTitles.forEach(function (title, element) {
+            if (element.title === '') {
+                element.title = title;
+            }
+        });
+        hiddenTitles.clear();
+
         if (stopAutoUpdate) {
             stopAutoUpdate();
             stopAutoUpdate = null;
@@ -81,7 +89,8 @@
      * Показва хинта на тригера и го закача за него
      */
     function show(trigger) {
-        var hint = trigger.getAttribute('data-hint');
+        var isText = trigger.getAttribute('data-cell-hint') === 'text';
+        var hint = isText ? trigger.title : trigger.getAttribute('data-hint');
         if (!hint) {
 
             return;
@@ -91,16 +100,34 @@
         openTrigger = trigger;
 
         var panel = getLayer();
-        panel.innerHTML = hint;
+        if (isText) {
+            panel.textContent = hint;
+            // Спираме дублиращия хинт на браузъра и при линк със същия текст в клетката.
+            [trigger].concat(Array.from(trigger.querySelectorAll('[title]'))).forEach(function (element) {
+                if (element.title === hint) {
+                    hiddenTitles.set(element, hint);
+                    element.title = '';
+                }
+            });
+        } else {
+            panel.innerHTML = hint;
+        }
         panel.style.display = 'block';
 
-        stopAutoUpdate = FloatingUIDOM.autoUpdate(trigger, panel, function () {
-            FloatingUIDOM.computePosition(trigger, panel, {
+        var cell = isText ? trigger : trigger.closest('[data-cell-hint="rows"]');
+        var anchor = cell || trigger;
+        // Центърът на балончето следва горния десен ъгъл на клетката.
+        var offset = cell ? function (data) {
+            return {mainAxis: 2.5, crossAxis: data.rects.reference.width / 2};
+        } : 6;
+
+        stopAutoUpdate = FloatingUIDOM.autoUpdate(anchor, panel, function () {
+            FloatingUIDOM.computePosition(anchor, panel, {
                 strategy: 'fixed',
                 placement: 'top',
                 middleware: [
-                    FloatingUIDOM.offset(6),
-                    FloatingUIDOM.flip({padding: 8}),
+                    FloatingUIDOM.offset(offset),
+                    FloatingUIDOM.flip({padding: 8, crossAxis: !cell}),
                     FloatingUIDOM.shift({padding: 8}),
                     FloatingUIDOM.size({padding: 8, apply: function (data) {
                         data.elements.floating.style.maxWidth = data.availableWidth + 'px';

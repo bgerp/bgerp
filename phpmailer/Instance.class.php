@@ -37,14 +37,16 @@ class phpmailer_Instance extends core_BaseClass
             $PML = new PHPMailer();
         }
         
-        // Да не проверява сертификата на SMTP-то
-        $PML->SMTPOptions = array(
-            'ssl' => array(
-                'verify_peer' => false,
-                'verify_peer_name' => false,
-                'allow_self_signed' => true
-            )
-        );
+        // PHPMailer 5.2.8 не поддържа SMTPOptions.
+        if (property_exists($PML, 'SMTPOptions')) {
+            $PML->SMTPOptions = array(
+                'ssl' => array(
+                    'verify_peer' => false,
+                    'verify_peer_name' => false,
+                    'allow_self_signed' => true
+                )
+            );
+        }
         
         //TODO: да се сложи в конфигурацията?
         
@@ -58,7 +60,8 @@ class phpmailer_Instance extends core_BaseClass
         $PML->Sendmail = $conf->SENDMAIL_PATH;
         $PML->Host = $conf->PML_HOST;
         $PML->Port = $conf->PML_PORT;
-        $PML->SMTPAuth = $conf->PML_SMTPAUTH;
+        // Стойността "FALSE" от enum е непразен низ и при обикновено преобразуване е true.
+        $PML->SMTPAuth = filter_var($conf->PML_SMTPAUTH ?? false, FILTER_VALIDATE_BOOLEAN);
         $PML->SMTPSecure = $conf->PML_SMTPSECURE;
         $PML->Username = $conf->PML_USERNAME;
         $PML->Password = $conf->PML_PASSWORD;

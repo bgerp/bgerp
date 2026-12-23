@@ -32,19 +32,20 @@ function bindRichtextPaste(messages) {
 
         const text = data.getData('text/plain') || data.getData('text/tab-separated-values');
         const html = data.getData('text/html');
-        const start = this.selectionStart, end = this.selectionEnd;
-        const before = this.value.slice(0, start).toLowerCase();
+        const before = this.value.slice(0, this.selectionStart).toLowerCase();
         if (['code', 'html'].some(tag => before.lastIndexOf('[' + tag) > before.lastIndexOf('[/' + tag + ']'))) return;
+        // При селекция браузърът може да копира само редовете, без външния <table>.
+        const tableHtml = /<(?:table|tr|th|td)\b/i.test(html) ? html : '';
         // Excel може да подава едни и същи клетки и като снимка.
-        if (text || /<table\b/i.test(html)) {
+        if (text || tableHtml) {
             // При много големи копирания запазваме обичайното поставяне като текст.
             if (text.length > 1024 * 1024 || (!text && html.length > 2 * 1024 * 1024)) return;
-            const table = clipboardTable(text, html);
-            const link = !table && clipboardLink(text, this.value, start, end);
+            const table = clipboardTable(text, tableHtml);
+            const link = !table && clipboardLink(text, this);
             if (table || link) {
                 handled.add(this);
                 event.preventDefault();
-                insertText(this, start, end, table || link, !!link);
+                insertText(this, this.selectionStart, this.selectionEnd, table || link, !!link);
             }
             return;
         }
@@ -86,20 +87,36 @@ function bindRichtextPaste(messages) {
         }
     }
 
-    function clipboardTable(text, html) {
-        const hasTable = /<table\b/i.test(html);
-        if (!hasTable && !text.includes('\t')) return;
+    function htmlRows(html) {
+        const template = document.createElement('template');
+        template.innerHTML = /<table\b/i.test(html) ? html : '<table>' + html + '</table>';
+        const tables = template.content.querySelectorAll('table');
+        if (tables.length !== 1) return;
 
+        const rows = [];
+        let tools = false, cells = 0;
+        for (const tr of tables[0].rows) {
+            const row = [];
+            for (const cell of tr.cells) {
+                if (++cells > 50000 || cell.rowSpan !== 1 || cell.colSpan !== 1) return;
+                if (cell.classList.contains('rowtools-column')) {
+                    tools = true;
+                    continue;
+                }
+                // Взимаме надписа без алтернативния текст на иконите за сортиране.
+                row.push(cell.textContent.trim());
+            }
+            rows.push(row);
+        }
+        // При избор на цялата таблица може да е включено и празното заглавие на служебната колона.
+        if (tools && rows[0][0] === '' && rows[0].length === rows[1]?.length + 1 &&
+            tables[0].rows[0].cells[0].tagName === 'TH') rows[0].shift();
+        return rows;
+    }
+
+    function clipboardTable(text, html) {
         let rows;
-        if (hasTable && !text.includes('\t') && html.length <= 2 * 1024 * 1024) {
-            // Някои приложения подават всички клетки в една колона в text/plain.
-            const template = document.createElement('template');
-            template.innerHTML = html;
-            const table = template.content.querySelector('table');
-            if (!table || table.rows.length < 1 || table.querySelector('table')) return;
-            rows = Array.from(table.rows, row => Array.from(row.cells, cell => cell.textContent));
-            if (rows.some(row => row.length > 1) && table.querySelector('[rowspan], [colspan]')) return;
-        } else if (text) {
+        if (text.includes('\t')) {
             // Последният нов ред на Excel не е допълнителен ред от таблицата.
             const tsv = text.replace(/\r\n?/g, '\n').replace(/\n$/, '');
             rows = [[]];
@@ -113,11 +130,20 @@ function bindRichtextPaste(messages) {
                 i = cell.lastIndex;
                 if (tsv[i] === '\n') rows.push([]);
             }
-        } else return;
+        }
 
-        const width = rows.length && rows[0].length;
+        // Пазим табулирания текст на Excel. В bgERP иконите и блоковете в клетките
+        // могат да добавят табулации и нови редове, които не са граници на клетки.
+        const bgTable = /\bclass\s*=\s*["'][^"']*\b(?:listTable|rowBlock|rowtools-column|sortBtn)\b/;
+        if (html && html.length <= 2 * 1024 * 1024 &&
+            (!rows || bgTable.test(html) || rows.some(row => row.length !== rows[0].length))) {
+            rows = htmlRows(html);
+        }
+        if (!rows?.length) return;
+
+        const width = rows[0].length;
         if (width * rows.length < 2 || width * rows.length > 50000 || rows.some(row => row.length !== width)) return;
-        if (!hasTable && (width < 2 || rows.every(row => !row[0].trim()))) return;
+        if (!html && (width < 2 || rows.every(row => !row[0].trim()))) return;
         if (width === 1 && !/<tr\b[^>]*>[\s\S]*<tr\b/i.test(html)) return;
         // Запазваме обикновения текст, ако ричтекстът би скрил втория ред като Markdown разделител.
         if (rows[1] && rows[1].every(cell => /^\s*:?-{3,}:?\s*$/.test(cell))) return;
@@ -128,23 +154,52 @@ function bindRichtextPaste(messages) {
         ).join('|') + '|').join('\n');
     }
 
-    function clipboardLink(text, value, start, end) {
-        const url = text.trim();
-        if (!/^(?:https?:\/\/|ftps?:\/\/|www\.)[^\s<>"'\[\]]+$/i.test(url)) return;
+    function isWebUrl(url) {
+        if (!/^(?:https?:\/\/|ftps?:\/\/|www\.)[^\s<>"']+$/i.test(url)) return false;
         try {
-            const parsed = new URL(/^www\./i.test(url) ? 'http://' + url : url);
-            if (!parsed.hostname) return;
-            // Без избрано заглавие bgERP разпознава сам адресите на папки, теми и документи.
-            if (start === end && parsed.hostname.replace(/^www\./, '') === location.hostname.replace(/^www\./, '') && /^https?:/i.test(url)) return;
+            return !!new URL(/^www\./i.test(url) ? 'http://' + url : url).hostname;
         } catch (error) {
-            return;
+            return false;
         }
+    }
 
-        // При поправка на готов маркер адресът трябва да остане обикновен текст.
+    function isUrlCaption(title) {
+        return isWebUrl(title.replace(/\[\/?(?:b|i|u|s|small)\]/gi, '').trim());
+    }
+
+    function clipboardLink(text, field) {
+        const {value, selectionStart: start, selectionEnd: end} = field;
+        if (start === end) return;
+        const url = text.trim();
+        const title = value.slice(start, end);
+        if (!title.trim() || /[\[\]]/.test(url) || !isWebUrl(url)) return;
+
         const before = value.slice(0, start);
         const tag = before.slice(before.lastIndexOf('['));
-        if (/^\[[^\]\n]*$/.test(tag) || /^\[(?:link|code|html|img(?!=#))(?:=[^\]]*)?\]/i.test(tag)) return;
-        return '[link=' + url + ']' + value.slice(start, end) + '[/link]';
+        const selectedUrl = isUrlCaption(title);
+        const editingUrl = selectedUrl && /^\[link=$/i.test(tag) && value[end] === ']';
+        if (!editingUrl && /^\[[^\]\n]*$/.test(tag)) return;
+        if (/^\[(?:code|html|img(?!=#))(?:=[^\]]*)?\]/i.test(tag)) return;
+
+        // При избран цял линк оставяме браузъра да го замени. В надпис сменяме само адреса.
+        let open;
+        for (const marker of value.matchAll(/\[link(?:=[^\]]*)?\]|\[\/link\]/gi)) {
+            const closing = marker[0][1] === '/';
+            if (marker.index < end) {
+                if (marker.index + marker[0].length > start && !editingUrl) return;
+                open = closing ? null : marker;
+                continue;
+            }
+            if (!open || !closing) break;
+            const caption = value.slice(open.index + open[0].length, marker.index);
+            // Не оставяме стария адрес като надпис на новия.
+            const urlCaption = isUrlCaption(caption);
+            if (editingUrl && !urlCaption) return;
+            field.setSelectionRange(open.index, marker.index + marker[0].length);
+            return urlCaption ? url : '[link=' + url + ']' + caption + '[/link]';
+        }
+        if (open || selectedUrl) return;
+        return '[link=' + url + ']' + title + '[/link]';
     }
 
     function insertText(field, start, end, block, inline = false, following = false) {
@@ -168,7 +223,7 @@ function bindRichtextPaste(messages) {
         }
         const pos = start + prefix.length + block.length + (inline ? 0 : (suffix + after).match(/^\n[ \t]*\n/)[0].length);
         if (current) field.setSelectionRange(pos, pos);
-        return pos;
+        return {pos, start, text, length: field.value.length};
     }
 
     // Всички редактори в една форма изчакват една обща заявка за обновяване.
@@ -220,22 +275,128 @@ function bindRichtextPaste(messages) {
         return bytes.toLocaleString() + ' B';
     }
 
+    // Един общ панел за напредъка и последно поставените картинки в полето.
+    function statusRow(field) {
+        const editor = field.closest('.richEdit');
+        const viewport = window.visualViewport;
+        let panel = editor.querySelector('.richtext-paste-status');
+        if (!panel) {
+            panel = document.createElement('div');
+            panel.className = 'richtext-paste-status';
+            panel.setAttribute('role', 'status');
+            editor.appendChild(panel);
+            // Мобилната клавиатура може да намали само видимата част на страницата.
+            if (viewport) {
+                panel.fitStatus = () => {
+                    panel.style.bottom = Math.max(0, window.innerHeight - viewport.height - viewport.offsetTop) + 'px';
+                };
+                panel.fitStatus();
+                viewport.addEventListener('resize', panel.fitStatus);
+                viewport.addEventListener('scroll', panel.fitStatus);
+            }
+        }
+        const status = document.createElement('div');
+        panel.appendChild(status);
+        function remove() {
+            status.remove();
+            if (panel.childElementCount) return;
+            if (viewport) {
+                viewport.removeEventListener('resize', panel.fitStatus);
+                viewport.removeEventListener('scroll', panel.fitStatus);
+            }
+            panel.remove();
+        }
+        return {status, remove};
+    }
+
+    function button(status, label, action) {
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.textContent = label;
+        btn.onclick = action;
+        status.appendChild(btn);
+        return btn;
+    }
+
+    function removeImageMarker(field, marker, inserted) {
+        const value = field.value;
+        const index = value.indexOf(marker);
+        if (index < 0) return;
+
+        // Ако текстът е променен, търсим маркера на новото му място.
+        let start = index, end = index + marker.length;
+        if (value.length === inserted.length && value.startsWith(inserted.text, inserted.start)) {
+            start = inserted.start;
+            end = start + inserted.text.length;
+        } else if (value[index - 1] === '\n' && inserted.text.endsWith('\n\n') && value.startsWith('\n\n', end)) {
+            // При поредица оставяме само един разделител между останалите блокове.
+            end += 2;
+        }
+        field.setRangeText('', start, end, 'preserve');
+        field.dispatchEvent(new Event('input', {bubbles: true}));
+    }
+
+    function offerImageDelete(field, title, marker, inserted, url) {
+        const form = field.form;
+        const {status, remove} = statusRow(field);
+        status.className = 'pasted-image';
+        const label = document.createElement('span');
+        label.textContent = title;
+        label.title = marker;
+        status.appendChild(label);
+        const del = button(status, messages.deleteImage, deleteImage);
+        del.className = 'delete-image';
+        del.setAttribute('aria-label', messages.deleteImage + ' ' + title);
+        const dismiss = button(status, '×', close);
+        dismiss.className = 'dismiss-image';
+        dismiss.title = messages.dismiss;
+        dismiss.setAttribute('aria-label', messages.dismiss);
+        status.onmousedown = event => {
+            if (document.activeElement === field && event.target.type === 'button') event.preventDefault();
+        };
+        let timer = setTimeout(close, 30000);
+        form?.addEventListener('submit', onSubmit);
+
+        function onSubmit(event) {
+            if (!event.defaultPrevented && !form.deferRichtextRefresh) close();
+        }
+
+        function close() {
+            clearTimeout(timer);
+            form?.removeEventListener('submit', onSubmit);
+            remove();
+        }
+
+        async function deleteImage() {
+            if (del.disabled || !status.isConnected || field.form !== form || field.readOnly || field.disabled || form?.inert) return;
+            clearTimeout(timer);
+            del.disabled = dismiss.disabled = true;
+            del.textContent = messages.deleting;
+            const release = guardForm(form, {busy: true, wait() {}});
+            const controller = new AbortController();
+            const timeout = setTimeout(() => controller.abort(), 15000);
+            try {
+                const response = await fetch(url, {method: 'POST', mode: 'same-origin', redirect: 'error', signal: controller.signal});
+                if (!response.ok || (await response.json()).ok !== true) throw new Error();
+
+                if (field.isConnected && field.form === form) removeImageMarker(field, marker, inserted);
+                close();
+            } catch (error) {
+                label.textContent = title + ' - ' + messages.deleteError;
+                status.className = 'pasted-image red';
+                del.remove();
+                dismiss.disabled = false;
+                timer = setTimeout(close, 10000);
+            } finally {
+                clearTimeout(timeout);
+                release();
+            }
+        }
+    }
+
     function createUpload(field) {
         const form = field.form;
-        const status = document.createElement('div');
-        status.setAttribute('role', 'status');
-        status.style.cssText = 'overflow-wrap:anywhere;white-space:normal;position:sticky;bottom:0;z-index:2;background:Canvas;max-height:40vh;overflow:auto';
-        field.closest('.richEdit').appendChild(status);
-        // Мобилната клавиатура може да намали само видимата част на страницата.
-        const viewport = window.visualViewport;
-        function fitStatus() {
-            status.style.bottom = Math.max(0, window.innerHeight - viewport.height - viewport.offsetTop) + 'px';
-        }
-        if (viewport) {
-            fitStatus();
-            viewport.addEventListener('resize', fitStatus);
-            viewport.addEventListener('scroll', fitStatus);
-        }
+        const {status, remove} = statusRow(field);
 
         const queue = [], errors = new Map(), positions = new Set();
         let previous = field.value, client, stopped = false, uploaded = 0, bytes = 0;
@@ -251,11 +412,11 @@ function bindRichtextPaste(messages) {
         field.addEventListener('input', trackPosition);
         const line = document.createElement('span');
         status.appendChild(line);
-        const cancel = button(messages.cancel, () => {
+        const cancel = button(status, messages.cancel, () => {
             stopped = true;
             if (client) client.cancel();
         });
-        const retry = button(messages.retry, () => {
+        const retry = button(status, messages.retry, () => {
             for (const [key, failed] of errors) {
                 if (!failed.file) continue;
                 errors.delete(key);
@@ -263,7 +424,7 @@ function bindRichtextPaste(messages) {
             }
             if (queue.length) run();
         });
-        const skip = button(messages.skip, job.skip);
+        const skip = button(status, messages.skip, job.skip);
 
         // Докато потребителят пише, всяко място на поставяне следва промените в текста.
         function trackPosition() {
@@ -278,16 +439,6 @@ function bindRichtextPaste(messages) {
                 }
             }
             previous = value;
-        }
-
-        function button(label, action) {
-            const btn = document.createElement('button');
-            btn.type = 'button';
-            btn.textContent = label;
-            btn.onclick = action;
-            btn.hidden = true;
-            status.appendChild(btn);
-            return btn;
         }
 
         function show(text = progress) {
@@ -312,11 +463,7 @@ function bindRichtextPaste(messages) {
             }
             uploads.delete(field);
             field.removeEventListener('input', trackPosition);
-            if (viewport) {
-                viewport.removeEventListener('resize', fitStatus);
-                viewport.removeEventListener('scroll', fitStatus);
-            }
-            status.remove();
+            remove();
             release();
         }
 
@@ -400,10 +547,12 @@ function bindRichtextPaste(messages) {
                         const title = (result.fileName || name).replace(/\[/g, '(').replace(/\]/g, ')').replace(/[\r\n]/g, ' ');
                         const marker = image ? '[img=#' + id + ']' : '[file=' + id + ']' + title + '[/file]';
                         trackPosition();
-                        pos.start = pos.end = insertText(field, pos.start, pos.end, marker, false, pos.inserted);
+                        const inserted = insertText(field, pos.start, pos.end, marker, false, pos.inserted);
+                        pos.start = pos.end = inserted.pos;
                         pos.inserted = true;
                         errors.delete(key);
                         uploaded++;
+                        if (image && result.deleteUrl) offerImageDelete(field, id, marker, inserted, result.deleteUrl);
                     } catch (error) {
                         if (cancelled()) break;
                         errors.set(key, {...item, error: name + ' - ' + reason});

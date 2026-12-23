@@ -273,7 +273,13 @@ abstract class deals_CustomsDeclarationMaster extends core_Master
      */
     public static function getCustomsRate($date, $currencyCode)
     {
-        return currency_CurrencyRates::getRate(self::getCustomsRateDate($date), $currencyCode, acc_Periods::getBaseCurrencyCode($date));
+        // getRate() взима курса от предходния ден, а митницата - обявения в самата сряда
+        $rateDate = dt::addDays(1, self::getCustomsRateDate($date), false);
+
+        $rate = currency_CurrencyRates::getRate($rateDate, $currencyCode, acc_Periods::getBaseCurrencyCode($date));
+
+        // Митницата закръгля курса до 4 знака
+        return isset($rate) ? round($rate, 4) : null;
     }
 
 
@@ -360,9 +366,10 @@ abstract class deals_CustomsDeclarationMaster extends core_Master
         $sourceCurrencyId = $mvc->getSourceCurrencyId($rec->originId ?? null);
         if (isset($sourceCurrencyId)) {
             $form->setReadOnly('currencyId', $sourceCurrencyId);
-            if (empty($rec->id)) {
-                $form->setDefault('rate', self::getCustomsRate($rec->date ?? null, $sourceCurrencyId));
-            }
+        }
+        if (!empty($rec->currencyId) || isset($sourceCurrencyId)) {
+            // Курсът зависи от датата, затова празен се смята при запис (@see on_AfterInputEditForm)
+            $form->setField('rate', 'placeholder=Митническият курс за датата');
         }
 
         // Фактурната стойност е в основна валута, а се въвежда във валутата (@see on_AfterInputEditForm)
@@ -446,6 +453,14 @@ abstract class deals_CustomsDeclarationMaster extends core_Master
             $rec->currencyId = $sourceCurrencyId;
         }
 
+        // При смяна на датата митническият курс на старата дата се сменя с този на новата
+        $oldRec = !empty($rec->id) ? $mvc->fetch($rec->id) : null;
+        if (!empty($oldRec->rate) && !empty($rec->currencyId) && ($oldRec->date ?? null) != ($rec->date ?? null)) {
+            if ($rec->rate == self::getCustomsRate($oldRec->date ?? null, $rec->currencyId)) {
+                $rec->rate = null;
+            }
+        }
+
         // Без въведен курс се взима митническият
         if (empty($rec->rate) && !empty($rec->currencyId)) {
             $rec->rate = self::getCustomsRate($rec->date ?? null, $rec->currencyId);
@@ -453,8 +468,8 @@ abstract class deals_CustomsDeclarationMaster extends core_Master
 
         // Фактурната стойност се въвежда във валутата, а се пази в основна
         $rec->invoiceAmount = isset($rec->invoiceAmountInCurrency) ? $rec->invoiceAmountInCurrency * self::getAmountRate($rec) : null;
-        if (!empty($rec->id)) {
-            $rec->_oldRate = self::getAmountRate($mvc->fetch($rec->id));
+        if (!empty($oldRec)) {
+            $rec->_oldRate = self::getAmountRate($oldRec);
         }
     }
 
@@ -508,7 +523,7 @@ abstract class deals_CustomsDeclarationMaster extends core_Master
     {
         $mvc->syncSourceMrn($rec->id);
 
-        // При смяна на курса сумите на редовете остават същите във валутата
+        // При смяна на курса сумите във валутата остават същите, а сметнатата митническа стойност се смята наново
         $oldRate = $rec->_oldRate ?? null;
         unset($rec->_oldRate);
         if (!empty($oldRate) && $oldRate != self::getAmountRate($rec)) {
@@ -517,11 +532,20 @@ abstract class deals_CustomsDeclarationMaster extends core_Master
             $dQuery = $Detail->getQuery();
             $dQuery->where(array("#{$Detail->masterKey} = [#1#]", $rec->id));
             while ($dRec = $dQuery->fetch()) {
-                foreach ($amountFields as $fld) {
+                $isCalculated = isset($dRec->customsValue) && $dRec->customsValue == $Detail->calcCustomsValue($dRec);
+                $isStatisticalSame = isset($dRec->statisticalValue) && $dRec->statisticalValue == ($dRec->customsValue ?? null);
+                foreach (arr::make($Detail->currencyAmountFields) as $fld) {
                     if (isset($dRec->{$fld})) {
                         $dRec->{$fld} = $dRec->{$fld} / $oldRate * self::getAmountRate($rec);
                     }
                 }
+                if ($isCalculated) {
+                    $dRec->customsValue = $Detail->calcCustomsValue($dRec);
+                    if ($isStatisticalSame) {
+                        $dRec->statisticalValue = $dRec->customsValue;
+                    }
+                }
+                $Detail->recalcAmounts($dRec);
                 $Detail->save_($dRec, implode(',', $amountFields));
             }
             $mvc->updateMaster($rec->id);
@@ -642,8 +666,8 @@ abstract class deals_CustomsDeclarationMaster extends core_Master
                 'measureId' => $pRec->measureId,
                 'invoiceAmount' => $baseAmount,
                 'additions' => $additions[$i] ?? null,
-                'customsValue' => round($baseAmount + ($additions[$i] ?? 0), 2),
             );
+            $dRec->customsValue = $Detail->calcCustomsValue($dRec);
             $Detail->prepareImportedRec($dRec, $rec);
             $Detail->save($dRec);
         }
@@ -770,11 +794,10 @@ abstract class deals_CustomsDeclarationMaster extends core_Master
         if (isset($fields['-list'])) {
             $row->title = $mvc->getLink($rec->id, 0);
 
-            // Сумите в списъка са във валутата на декларацията, като във фактурите
+            // Сумите в списъка са в основна валута, както в митническата декларация
             foreach (arr::make($mvc->totalFields) as $fld) {
                 if (isset($rec->{$fld})) {
-                    $amount = $rec->{$fld} / self::getAmountRate($rec);
-                    $row->{$fld} = ht::styleNumber($mvc->getFieldType($fld)->toVerbal($amount), $amount);
+                    $row->{$fld} = ht::styleNumber($mvc->getFieldType($fld)->toVerbal($rec->{$fld}), $rec->{$fld});
                 }
             }
             if (!empty($rec->originId)) {
@@ -787,10 +810,10 @@ abstract class deals_CustomsDeclarationMaster extends core_Master
                 $row->rate = core_Type::getByName('double(smartRound)')->toVerbal($rec->rate);
             }
 
-            // Сумите в мастъра - във валутата на декларацията, с 0 ако няма въведени
-            $currencyCode = !empty($rec->currencyId) ? $rec->currencyId : acc_Periods::getBaseCurrencyCode($rec->date);
+            // Сумите в мастъра - в основна валута, както в митническата декларация, с 0 ако няма въведени
+            $currencyCode = acc_Periods::getBaseCurrencyCode($rec->date);
             foreach (arr::make($mvc->totalFields) as $fld) {
-                $amount = ($rec->{$fld} ?? 0) / self::getAmountRate($rec);
+                $amount = $rec->{$fld} ?? 0;
                 $amountVerbal = ht::styleNumber($mvc->getFieldType($fld)->toVerbal($amount), $amount);
                 $row->{$fld} = $amountVerbal;
                 $row->{"{$fld}CurrencyId"} = $currencyCode;
