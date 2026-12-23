@@ -65,6 +65,12 @@ class purchase_CustomsDeclarationDetails extends deals_CustomsDeclarationDetails
 
 
     /**
+     * Въвежданите суми - във формата са FNC полета "{поле}InCurrency" (@see setAmountsFromInput)
+     */
+    public $inputAmountFields = 'invoiceAmount,additions,customsValue,statisticalValue,postEntryCosts';
+
+
+    /**
      * Сумите, на които ставката е подсказка (сума => ставка)
      */
     public $amountRateHints = array('dutyAmount' => 'dutyRate', 'vatAmount' => 'vatRate');
@@ -92,10 +98,11 @@ class purchase_CustomsDeclarationDetails extends deals_CustomsDeclarationDetails
         $this->setField('productId', 'removeAndRefreshForm=tariffCode|originCountryId|description|measureId|vatRate');
 
         // При внос статистическата стойност е митническата
-        $this->setField('statisticalValue', 'input=none');
+        $this->setField('statisticalValueInCurrency', 'input=none');
 
         // Транспортът след въвеждане в ЕС (BA) не е в митническата стойност, но е в основата за ДДС (чл. 55 ЗДДС)
-        $this->FLD('postEntryCosts', 'double(decimals=2,min=0)', 'caption=Стойност->След въвеждане,after=customsValue,hint=Добавка BA - транспорт след въвеждане в ЕС|*, |влиза само в основата за ДДС');
+        $this->FLD('postEntryCosts', 'double(decimals=2,min=0)', 'caption=Стойност->След въвеждане,input=none');
+        $this->FNC('postEntryCostsInCurrency', 'double(decimals=2,min=0)', 'caption=Стойност->След въвеждане,input,after=customsValueInCurrency,hint=Добавка BA - транспорт след въвеждане в ЕС|*, |влиза само в основата за ДДС');
 
         $this->FLD('dutyRate', 'percent(min=0)', 'caption=Данъци->Мито');
         $this->FLD('dutyAmount', 'double(decimals=2,min=0)', 'caption=Мито->Сума,input=none');
@@ -177,9 +184,9 @@ class purchase_CustomsDeclarationDetails extends deals_CustomsDeclarationDetails
         }
 
         // Хукът тук е преди този на родителя, а сумите зависят от митническата стойност
-        static::setCustomsValueFromInvoice($mvc, $form);
+        static::setAmountsFromInput($mvc, $form);
 
-        // Митото, основата и ДДС-то винаги се смятат от стойността и ставките
+        // Митото, основата и ДДС-то винаги се смятат от стойността и ставките (в основна валута, като при наливането от фактурата)
         $rec = $form->rec;
         foreach (array('dutyAmount', 'vatBase', 'vatAmount') as $fld) {
             $rec->{$fld} = self::calcAmount($rec, $fld);
