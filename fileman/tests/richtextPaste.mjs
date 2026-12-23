@@ -16,11 +16,30 @@ import {runInNewContext} from 'node:vm';
 const script = name => readFileSync(new URL('../js/' + name + '.js', import.meta.url), 'utf8');
 
 function editor(value = '', start = value.length, end = start) {
-    const uploads = [], status = {
-        style: {}, buttons: {}, setAttribute() {}, remove() { this.removed = true; },
-        appendChild(el) { if (el.type === 'button') this.buttons[el.textContent] = el; else this.line = el; },
-        get textContent() { return this.line.textContent; }
+    const uploads = [], rows = [];
+    const status = {
+        get removed() { return !rows.length; },
+        get className() { return rows[0]?.className; },
+        get innerHTML() { return rows[0]?.innerHTML; },
+        get textContent() { return rows[0]?.line.textContent; },
+        get buttons() { return rows[0]?.buttons; }
     };
+    function element() {
+        return {
+            style: {}, buttons: {}, setAttribute() {}, isConnected: true,
+            get childElementCount() { return rows.length; },
+            remove() {
+                this.isConnected = false;
+                if (rows.includes(this)) rows.splice(rows.indexOf(this), 1);
+                if (this.className === 'richtext-paste-status') delete options['.richtext-paste-status'];
+            },
+            appendChild(el) {
+                if (this.className === 'richtext-paste-status') rows.push(el);
+                else if (el.type === 'button') this.buttons[el.textContent] = el;
+                else this.line = el;
+            }
+        };
+    }
     const template = {
         set innerHTML(html) {
             const rows = [...html.matchAll(/<tr>(.*?)<\/tr>/g)].map(row => ({
@@ -35,14 +54,14 @@ function editor(value = '', start = value.length, end = start) {
     };
     const field = Object.assign(new EventTarget(), {
         value, selectionStart: start, selectionEnd: end, isConnected: true, form: new EventTarget(),
-        closest: () => ({appendChild() {}, querySelector: key => options[key]}),
+        closest: () => ({appendChild(el) { options['.' + el.className] = el; }, querySelector: key => options[key]}),
         setRangeText(text, from, to) { this.value = this.value.slice(0, from) + text + this.value.slice(to); },
         setSelectionRange(from, to) { this.selectionStart = from; this.selectionEnd = to; }
     });
     let handler, keydown;
     const context = {
-        URL, Event, setTimeout, location: new URL('https://example.test/'), window: new EventTarget(), confirm: () => true,
-        document: {activeElement: field, createElement: tag => tag === 'template' ? template : tag === 'div' ? status : {}},
+        URL, Event, setTimeout, clearTimeout, AbortController, location: new URL('https://example.test/'), window: new EventTarget(), confirm: () => true,
+        document: {activeElement: field, createElement: tag => tag === 'template' ? template : element()},
         $: () => ({off() { return this; }, on(event, selector, fn) {
             if (event.startsWith('keydown')) keydown = fn;
             else handler = fn;
@@ -59,7 +78,8 @@ function editor(value = '', start = value.length, end = start) {
     };
     runInNewContext(script('richtextPaste'), context);
     context.bindRichtextPaste({tooLarge: 'size', notAllowed: 'access', maxFiles: 20, maxBytes: 500,
-        cancel: 'cancel', retry: 'retry', skip: 'skip', limit: 'limit', queueFull: 'full', uploaded: 'uploaded'});
+        cancel: 'cancel', retry: 'retry', skip: 'skip', limit: 'limit', queueFull: 'full', uploaded: 'uploaded',
+        deleteImage: 'delete', deleting: 'deleting', deleteError: 'delete failed', dismiss: 'dismiss'});
     function paste(text, files = [], html = '') {
         const clipboardData = {files, getData: type => ({'text/plain': text, 'text/html': html})[type] || ''};
         let prevented = false;
@@ -73,7 +93,7 @@ function editor(value = '', start = value.length, end = start) {
         return prevented;
     }
 
-    return {field, paste, uploads, status, options, context, pressV};
+    return {field, paste, uploads, status, rows, options, context, pressV};
 }
 
 test('Обикновен текст, една клетка, неравни редове и готови маркери остават за браузъра', () => {
@@ -156,10 +176,10 @@ test('Смесени файлове се поставят по ред, при с
     field.selectionStart = field.selectionEnd = field.value.length;
     field.dispatchEvent(new Event('input'));
     await new Promise(resolve => setImmediate(resolve));
+    assert.match(status.textContent, /голям.png.*size/);
     assert.equal(field.form.dispatchEvent(new Event('submit', {cancelable:true})), true);
     assert.deepEqual(uploads, [['gallery','a.PNG'], ['files','документ.pdf'], ['files','b.bmp'], ['gallery','c.jpg']]);
     assert.equal(field.value, 'начало\n\n[img=#photo]\n\n[file=handle]документ.pdf[/file]\n\n[file=handle]b.bmp[/file]\n\n[img=#photo]\n\nоще');
-    assert.match(status.textContent, /голям.png.*size/);
 });
 
 test('Две поредни поставяния на едно място запазват реда на файловете', async () => {
@@ -358,7 +378,7 @@ test('Различно съдържание под едно име се запа
 });
 
 test('Картинките се поставят без диалог и всяко качване посочва споделената група', async () => {
-    const {context, paste, options, field, uploads} = editor('текст');
+    const {context, paste, options, field, uploads, rows} = editor('текст');
     const image = options['[data-paste-image]'].dataset;
     image.pasteImage = JSON.stringify({...JSON.parse(image.pasteImage), sharedGroup:12});
     let prompts = 0;
@@ -370,9 +390,101 @@ test('Картинките се поставят без диалог и всяк
     await settle();
     assert.equal(prompts, 0);
     assert.deepEqual(groups, [12, 12]);
+    assert.equal(rows.length, 0, 'Без адрес за изтриване няма бутон');
     assert.deepEqual(uploads, [['gallery','a.png'], ['gallery','b.jpg']]);
     assert.equal(field.value, 'текст\n\n[img=#photo]\n\n[img=#photo]\n\n');
     assert.equal(field.form.deferRichtextRefresh, undefined);
+});
+
+function galleryEditor(...args) {
+    const view = editor(...args);
+    const timers = new Map();
+    view.context.setTimeout = (fn, delay) => { timers.set(fn, delay); return fn; };
+    view.context.clearTimeout = fn => timers.delete(fn);
+    view.context.filemanUploadClient = () => ({
+        init: async () => ({ok:true}),
+        send: async file => ({ok:true, title:file.name, deleteUrl:'/gallery/delete/' + file.name})
+    });
+    return {...view, timers};
+}
+
+test('Изтриването изчаква сървъра, пази въведения текст и засяга само избраната картинка', async () => {
+    const {field, context, rows, paste, timers} = galleryEditor('преди');
+    let done;
+    const calls = [];
+    context.fetch = (url, opts) => {
+        calls.push([url, opts.method, opts.mode, opts.redirect]);
+        return new Promise(resolve => {done = resolve;});
+    };
+    paste('', [{name:'a.png'}, {name:'b.png'}]);
+    await settle();
+    assert.equal(rows.length, 2);
+    assert.equal(field.form.deferRichtextRefresh, undefined);
+    const del = rows[0].buttons.delete;
+    const pending = del.onclick();
+    await del.onclick();
+    assert.deepEqual(calls, [['/gallery/delete/a.png', 'POST', 'same-origin', 'error']]);
+    assert.equal(field.form.dispatchEvent(new Event('submit', {cancelable:true})), false);
+    field.value = 'още ' + field.value + 'край';
+    assert.match(field.value, /a\.png/);
+    done({ok:true, json:async () => ({ok:true})});
+    await pending;
+    assert.doesNotMatch(field.value, /a\.png/);
+    assert.equal(field.value, 'още преди\n\n[img=#b.png]\n\nкрай');
+    assert.equal(rows.length, 1);
+    assert.equal(field.form.dispatchEvent(new Event('submit', {cancelable:true})), true);
+    assert.equal(rows.length, 0);
+    assert.equal(timers.size, 0);
+});
+
+test('Изтриването пази съседния текст и при преместен или премахнат маркер', async () => {
+    for (const [edited, expected] of [[null, 'преди след'], ['А[img=#a.png]Б', 'АБ'], ['друг текст', 'друг текст']]) {
+        const {field, context, rows, paste} = galleryEditor('преди след', 6);
+        let deleted = 0;
+        context.fetch = async () => { ++deleted; return {ok:true, json:async () => ({ok:true})}; };
+        paste('', [{name:'a.png'}]);
+        await settle();
+        if (edited !== null) field.value = edited;
+        await rows[0].buttons.delete.onclick();
+        assert.equal(deleted, 1);
+        assert.equal(field.value, expected);
+        assert.equal(rows.length, 0);
+    }
+});
+
+test('Отказът и изгубеният отговор оставят маркера и освобождават формата', async () => {
+    for (const fetch of [async () => ({ok:false}), async () => ({ok:true, json:async () => ({ok:false})}),
+        async () => { throw Error('network'); }]) {
+        const {field, context, rows, paste, timers} = galleryEditor();
+        context.fetch = fetch;
+        paste('', [{name:'a.png'}]);
+        await settle();
+        const before = field.value;
+        await rows[0].buttons.delete.onclick();
+        assert.match(rows[0].line.textContent, /delete failed/);
+        assert.equal(field.value, before);
+        assert.equal(field.form.deferRichtextRefresh, undefined);
+        rows[0].buttons['×'].onclick();
+        assert.equal(timers.size, 0);
+    }
+});
+
+test('Затварянето и изтичането на 30 секунди скриват само бутоните', async () => {
+    const {field, context, rows, paste, timers} = galleryEditor();
+    let calls = 0;
+    context.fetch = () => { ++calls; };
+    paste('', [{name:'a.png'}]);
+    await settle();
+    paste('', [{name:'b.png'}]);
+    await settle();
+    const before = field.value;
+    assert.deepEqual([...timers.values()], [30000, 30000]);
+    rows[0].buttons['×'].onclick();
+    assert.equal(rows.length, 1);
+    [...timers.keys()][0]();
+    assert.equal(rows.length, 0);
+    assert.equal(field.value, before);
+    assert.equal(calls, 0);
 });
 
 test('При обновяване на форма се изчаква последната част и се запазват готовите маркери', async () => {

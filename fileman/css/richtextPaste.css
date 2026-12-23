@@ -1,0 +1,88 @@
+.richtext-paste-status {
+    position: sticky;
+    bottom: 0;
+    z-index: 2;
+    max-height: 40vh;
+    overflow: auto;
+    overflow-wrap: anywhere;
+    white-space: normal;
+    background: Canvas;
+}
+
+.richtext-paste-status > div {
+    margin-top: 3px;
+    padding: 5px 8px;
+    border-left: 3px solid #3881bc;
+    border-radius: 4px;
+    background: #eaf4ff;
+    color: #174e7a;
+    text-align: left;
+}
+
+.richtext-paste-status .pasted-image {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    border-color: #27966a;
+    background: #e6f7ed;
+    color: #145939;
+}
+
+.richtext-paste-status .pasted-image::before {
+    content: "✓";
+    background: #18764d;
+    color: white;
+    border-radius: 50%;
+    font: bold 13px/18px sans-serif;
+    text-align: center;
+    flex: 0 0 18px;
+}
+
+.richtext-paste-status .red {
+    border-color: #c83d42;
+    background: #fff0ef;
+    color: #982328;
+}
+
+.richtext-paste-status .red::before {
+    content: "!";
+    background: #ae2f37;
+}
+
+.richtext-paste-status .pasted-image span {
+    flex: 1;
+    min-width: 0;
+}
+
+.richtext-paste-status .pasted-image button {
+    margin: 0;
+    min-height: 32px;
+    text-shadow: none;
+    box-shadow: none;
+}
+
+.richtext-paste-status .delete-image {
+    border: 1px solid #d77f82;
+    background: #fff6f5;
+    color: #ab222b;
+}
+
+.richtext-paste-status .delete-image:hover,
+.richtext-paste-status .delete-image:focus-visible {
+    border-color: #ad2935;
+    background: #ad2935;
+    color: white;
+}
+
+.richtext-paste-status .dismiss-image {
+    border: 0;
+    background: transparent;
+    color: #4b625b;
+    font-size: 19px;
+    line-height: 1;
+    min-width: 32px;
+}
+
+.richtext-paste-status .dismiss-image:hover {
+    background: #0001;
+}

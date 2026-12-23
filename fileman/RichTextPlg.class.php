@@ -91,6 +91,7 @@ class fileman_RichTextPlg extends core_Plugin
             return;
         }
 
+        $tpl->push('fileman/css/richtextPaste.css', 'CSS', true);
         $tpl->push('fileman/js/sha256.js', 'JS', true);
         $tpl->push('fileman/js/chunkedUpload.js', 'JS', true);
         $tpl->push('fileman/js/richtextPaste.js', 'JS', true);
@@ -108,6 +109,10 @@ class fileman_RichTextPlg extends core_Plugin
             'duplicate' => tr('Файлът вече е добавен за качване||File already queued for upload'),
             'queueFull' => tr('Достигнат е лимитът за брой или общ размер на файловете||File count or total size limit reached'),
             'uploaded' => tr('Качени файлове||Uploaded files'),
+            'deleteImage' => tr('Изтрий от галерията||Delete from gallery'),
+            'deleting' => tr('Изтриване...||Deleting...'),
+            'deleteError' => tr('Изтриването не е потвърдено. Проверете в галерията.||Could not confirm deletion. Check the gallery.'),
+            'dismiss' => tr('Скрий съобщението||Dismiss message'),
             'timeout' => tr('Времето за качване изтече. Проверете връзката.||Upload timed out. Check your connection.'),
             'error' => tr('Грешка при качване на файл'),
             'tooLarge' => tr('Файлът е над допустимия размер'),

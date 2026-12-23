@@ -196,7 +196,7 @@ function bindRichtextPaste(messages) {
         }
         const pos = start + prefix.length + block.length + (inline ? 0 : (suffix + after).match(/^\n[ \t]*\n/)[0].length);
         if (current) field.setSelectionRange(pos, pos);
-        return pos;
+        return {pos, start, text, length: field.value.length};
     }
 
     // Всички редактори в една форма изчакват една обща заявка за обновяване.
@@ -248,22 +248,128 @@ function bindRichtextPaste(messages) {
         return bytes.toLocaleString() + ' B';
     }
 
+    // Един общ панел за напредъка и последно поставените картинки в полето.
+    function statusRow(field) {
+        const editor = field.closest('.richEdit');
+        const viewport = window.visualViewport;
+        let panel = editor.querySelector('.richtext-paste-status');
+        if (!panel) {
+            panel = document.createElement('div');
+            panel.className = 'richtext-paste-status';
+            panel.setAttribute('role', 'status');
+            editor.appendChild(panel);
+            // Мобилната клавиатура може да намали само видимата част на страницата.
+            if (viewport) {
+                panel.fitStatus = () => {
+                    panel.style.bottom = Math.max(0, window.innerHeight - viewport.height - viewport.offsetTop) + 'px';
+                };
+                panel.fitStatus();
+                viewport.addEventListener('resize', panel.fitStatus);
+                viewport.addEventListener('scroll', panel.fitStatus);
+            }
+        }
+        const status = document.createElement('div');
+        panel.appendChild(status);
+        function remove() {
+            status.remove();
+            if (panel.childElementCount) return;
+            if (viewport) {
+                viewport.removeEventListener('resize', panel.fitStatus);
+                viewport.removeEventListener('scroll', panel.fitStatus);
+            }
+            panel.remove();
+        }
+        return {status, remove};
+    }
+
+    function button(status, label, action) {
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.textContent = label;
+        btn.onclick = action;
+        status.appendChild(btn);
+        return btn;
+    }
+
+    function removeImageMarker(field, marker, inserted) {
+        const value = field.value;
+        const index = value.indexOf(marker);
+        if (index < 0) return;
+
+        // Ако текстът е променен, търсим маркера на новото му място.
+        let start = index, end = index + marker.length;
+        if (value.length === inserted.length && value.startsWith(inserted.text, inserted.start)) {
+            start = inserted.start;
+            end = start + inserted.text.length;
+        } else if (value[index - 1] === '\n' && inserted.text.endsWith('\n\n') && value.startsWith('\n\n', end)) {
+            // При поредица оставяме само един разделител между останалите блокове.
+            end += 2;
+        }
+        field.setRangeText('', start, end, 'preserve');
+        field.dispatchEvent(new Event('input', {bubbles: true}));
+    }
+
+    function offerImageDelete(field, title, marker, inserted, url) {
+        const form = field.form;
+        const {status, remove} = statusRow(field);
+        status.className = 'pasted-image';
+        const label = document.createElement('span');
+        label.textContent = title;
+        label.title = marker;
+        status.appendChild(label);
+        const del = button(status, messages.deleteImage, deleteImage);
+        del.className = 'delete-image';
+        del.setAttribute('aria-label', messages.deleteImage + ' ' + title);
+        const dismiss = button(status, '×', close);
+        dismiss.className = 'dismiss-image';
+        dismiss.title = messages.dismiss;
+        dismiss.setAttribute('aria-label', messages.dismiss);
+        status.onmousedown = event => {
+            if (document.activeElement === field && event.target.type === 'button') event.preventDefault();
+        };
+        let timer = setTimeout(close, 30000);
+        form?.addEventListener('submit', onSubmit);
+
+        function onSubmit(event) {
+            if (!event.defaultPrevented && !form.deferRichtextRefresh) close();
+        }
+
+        function close() {
+            clearTimeout(timer);
+            form?.removeEventListener('submit', onSubmit);
+            remove();
+        }
+
+        async function deleteImage() {
+            if (del.disabled || !status.isConnected || field.form !== form || field.readOnly || field.disabled || form?.inert) return;
+            clearTimeout(timer);
+            del.disabled = dismiss.disabled = true;
+            del.textContent = messages.deleting;
+            const release = guardForm(form, {busy: true, wait() {}});
+            const controller = new AbortController();
+            const timeout = setTimeout(() => controller.abort(), 15000);
+            try {
+                const response = await fetch(url, {method: 'POST', mode: 'same-origin', redirect: 'error', signal: controller.signal});
+                if (!response.ok || (await response.json()).ok !== true) throw new Error();
+
+                if (field.isConnected && field.form === form) removeImageMarker(field, marker, inserted);
+                close();
+            } catch (error) {
+                label.textContent = title + ' - ' + messages.deleteError;
+                status.className = 'pasted-image red';
+                del.remove();
+                dismiss.disabled = false;
+                timer = setTimeout(close, 10000);
+            } finally {
+                clearTimeout(timeout);
+                release();
+            }
+        }
+    }
+
     function createUpload(field) {
         const form = field.form;
-        const status = document.createElement('div');
-        status.setAttribute('role', 'status');
-        status.style.cssText = 'overflow-wrap:anywhere;white-space:normal;position:sticky;bottom:0;z-index:2;background:Canvas;max-height:40vh;overflow:auto';
-        field.closest('.richEdit').appendChild(status);
-        // Мобилната клавиатура може да намали само видимата част на страницата.
-        const viewport = window.visualViewport;
-        function fitStatus() {
-            status.style.bottom = Math.max(0, window.innerHeight - viewport.height - viewport.offsetTop) + 'px';
-        }
-        if (viewport) {
-            fitStatus();
-            viewport.addEventListener('resize', fitStatus);
-            viewport.addEventListener('scroll', fitStatus);
-        }
+        const {status, remove} = statusRow(field);
 
         const queue = [], errors = new Map(), positions = new Set();
         let previous = field.value, client, stopped = false, uploaded = 0, bytes = 0;
@@ -279,11 +385,11 @@ function bindRichtextPaste(messages) {
         field.addEventListener('input', trackPosition);
         const line = document.createElement('span');
         status.appendChild(line);
-        const cancel = button(messages.cancel, () => {
+        const cancel = button(status, messages.cancel, () => {
             stopped = true;
             if (client) client.cancel();
         });
-        const retry = button(messages.retry, () => {
+        const retry = button(status, messages.retry, () => {
             for (const [key, failed] of errors) {
                 if (!failed.file) continue;
                 errors.delete(key);
@@ -291,7 +397,7 @@ function bindRichtextPaste(messages) {
             }
             if (queue.length) run();
         });
-        const skip = button(messages.skip, job.skip);
+        const skip = button(status, messages.skip, job.skip);
 
         // Докато потребителят пише, всяко място на поставяне следва промените в текста.
         function trackPosition() {
@@ -306,16 +412,6 @@ function bindRichtextPaste(messages) {
                 }
             }
             previous = value;
-        }
-
-        function button(label, action) {
-            const btn = document.createElement('button');
-            btn.type = 'button';
-            btn.textContent = label;
-            btn.onclick = action;
-            btn.hidden = true;
-            status.appendChild(btn);
-            return btn;
         }
 
         function show(text = progress) {
@@ -340,11 +436,7 @@ function bindRichtextPaste(messages) {
             }
             uploads.delete(field);
             field.removeEventListener('input', trackPosition);
-            if (viewport) {
-                viewport.removeEventListener('resize', fitStatus);
-                viewport.removeEventListener('scroll', fitStatus);
-            }
-            status.remove();
+            remove();
             release();
         }
 
@@ -428,10 +520,12 @@ function bindRichtextPaste(messages) {
                         const title = (result.fileName || name).replace(/\[/g, '(').replace(/\]/g, ')').replace(/[\r\n]/g, ' ');
                         const marker = image ? '[img=#' + id + ']' : '[file=' + id + ']' + title + '[/file]';
                         trackPosition();
-                        pos.start = pos.end = insertText(field, pos.start, pos.end, marker, false, pos.inserted);
+                        const inserted = insertText(field, pos.start, pos.end, marker, false, pos.inserted);
+                        pos.start = pos.end = inserted.pos;
                         pos.inserted = true;
                         errors.delete(key);
                         uploaded++;
+                        if (image && result.deleteUrl) offerImageDelete(field, id, marker, inserted, result.deleteUrl);
                     } catch (error) {
                         if (cancelled()) break;
                         errors.set(key, {...item, error: name + ' - ' + reason});
