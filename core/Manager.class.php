@@ -1120,7 +1120,7 @@ class core_Manager extends core_Mvc
         if (getRetUrl()) {
             $data->retUrl = getRetUrl();
         } else {
-            if (method_exists($this, 'act_Single') && !empty($data->form->rec->id) && $data->cmd != 'delete') {
+            if (method_exists($this, 'act_Single') && !empty($data->form->rec->id) && ($data->cmd ?? null) != 'delete') {
                 $data->retUrl = array(
                     $this,
                     'single',
