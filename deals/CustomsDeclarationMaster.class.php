@@ -624,7 +624,12 @@ abstract class deals_CustomsDeclarationMaster extends core_Master
         $Detail = cls::get($this->mainDetail);
         $Detail->delete(array("#{$Detail->masterKey} = [#1#]", $rec->id));
         $goods = $Source->getCustomsDeclarationGoods($Source->that);
-        $servicesAmount = countR($goods) ? $Source->getCustomsDeclarationServicesAmount($Source->that) : 0;
+        $servicesAmount = 0;
+        if (countR($goods)) {
+            // Като стоките - по курса на митницата, а без него - по курса на фактурата
+            $services = $Source->getCustomsDeclarationServicesAmount($Source->that);
+            $servicesAmount = !empty($rec->rate) ? round($services->invoiceAmount * $rec->rate, 2) : $services->baseAmount;
+        }
         $additions = self::allocateServicesAmount($goods, $servicesAmount);
 
         $products = array();

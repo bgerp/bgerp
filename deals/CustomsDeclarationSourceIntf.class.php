@@ -65,7 +65,9 @@ class deals_CustomsDeclarationSourceIntf
      *
      * @param int|stdClass $id - ид или запис на документа
      *
-     * @return float - стойност в основна валута
+     * @return stdClass
+     *               o invoiceAmount - стойност във валутата на документа
+     *               o baseAmount    - стойност в основната валута
      */
     public function getCustomsDeclarationServicesAmount($id)
     {

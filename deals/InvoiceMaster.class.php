@@ -266,6 +266,9 @@ abstract class deals_InvoiceMaster extends core_Master
             if ($mvc->getField('vopNumber', false)) {
                 $typeEnumOptions = str_replace(')', ',vop=ВОП,withVop=С издаден ВОП,pendingVop=Чакащи ВОП)', $typeEnumOptions);
             }
+            if ($mvc->getField('customsDeclarationMrn', false)) {
+                $typeEnumOptions = str_replace(')', ',withCustoms=С митническа декларация)', $typeEnumOptions);
+            }
         } else {
             $typeEnumOptions = "enum(all=Всички,accrued=Проформа фактура с начислен аванс,deducted=Проформа фактура с приспаднат аванс)";
         }
@@ -287,6 +290,9 @@ abstract class deals_InvoiceMaster extends core_Master
                         $data->query->where('#vopNumber IS NOT NULL');
                     } elseif ($rec->invType == 'pendingVop') {
                         purchase_VopGenerator::addPendingWhere($data->query);
+                    } elseif ($rec->invType == 'withCustoms') {
+                        // MRN се записва във фактурата от неоттеглената декларация (@see deals_CustomsDeclarationMaster::syncSourceMrn)
+                        $data->query->where('#customsDeclarationMrn IS NOT NULL');
                     } elseif(in_array($rec->invType, array('accrued', 'deducted'))){
                         $data->query->where("#dpOperation = '{$rec->invType}'");
                         if ($mvc->getField('type', false)) {
@@ -2243,15 +2249,16 @@ abstract class deals_InvoiceMaster extends core_Master
 
 
     /**
-     * Стойността на услугите в основна валута
+     * Стойността на услугите във валутата на фактурата и в основна валута
      * @see deals_CustomsDeclarationSourceIntf
      *
      * @param int|stdClass $id
-     * @return float
+     * @return stdClass
      */
     public function getCustomsDeclarationServicesAmount($id)
     {
         $rec = $this->fetchRec($id);
+        $rate = !empty($rec->rate) ? $rec->rate : 1;
         $dQuery = $this->getCustomsDeclarationDetailQuery($rec, 'no');
 
         $amount = 0;
@@ -2259,7 +2266,7 @@ abstract class deals_InvoiceMaster extends core_Master
             $amount += self::getCustomsDeclarationRowAmount($dRec);
         }
 
-        return round($amount, 2);
+        return (object) array('invoiceAmount' => round($amount / $rate, 2), 'baseAmount' => round($amount, 2));
     }
 
 
