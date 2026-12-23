@@ -187,6 +187,9 @@ function v2Init() {
         });
     }
 
+    // Бързо меню с Ctrl+K (от modernTheme.js), без вградения режим - там търсенето би се отворило в панела
+    if (!isEmbed && typeof quickMenuActions == 'function') quickMenuActions();
+
     $(window).smartresize(function () {
         setMaxWidth();
     });
