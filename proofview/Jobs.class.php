@@ -603,6 +603,17 @@ class proofview_Jobs extends core_Manager
         return (bool) $ready;
     }
 
+    /** Работна среда без HEIF остава годна за другите формати, но инсталаторът трябва да я допълни. */
+    public static function workerComplete()
+    {
+        if (!function_exists('proc_open')) return false;
+        try {
+            return self::executeProcess(array(self::python(), '-I', '-B', __DIR__ . '/worker/render.py', '--check-all'), 15) === 0;
+        } catch (Throwable $e) {
+            return false;
+        }
+    }
+
     /** Only the package installer may provision the dedicated environment. */
     public static function installWorker()
     {

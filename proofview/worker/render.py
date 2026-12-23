@@ -780,13 +780,20 @@ def photoshop_views(tag, original, info, out, icc):
                  lambda b: rgb.crop((b[0]-left, b[1]-top, b[2]-left, b[3]-top)))
 
 
+def is_heif(path):
+    with open(path, 'rb') as file:
+        head = file.read(12)
+    return head[4:8] == b'ftyp' and head[8:12] in (b'heic', b'heix', b'heim', b'heis', b'hevc', b'hevx', b'mif1', b'msf1')
+
+
 def render_images(paths, out, *, cad=False):
     from PIL import Image, ImageOps, UnidentifiedImageError
     try:
         from pillow_heif import register_heif_opener
         register_heif_opener()
+        heif = True
     except ImportError:
-        pass
+        heif = False
     Image.MAX_IMAGE_PIXELS = MAX_PIXELS
     warnings.simplefilter('error', Image.DecompressionBombWarning)
     Image.init()
@@ -795,6 +802,8 @@ def render_images(paths, out, *, cad=False):
         try:
             source = Image.open(path, formats=formats)
         except UnidentifiedImageError as exc:
+            if not heif and is_heif(path):
+                raise Unsupported('HEIF images require the Python module pillow-heif. Reinstall the proofview package.') from exc
             raise Unsupported('No native raster decoder is available for this format.') from exc
         with source:
             frames = getattr(source, 'n_frames', 1)
@@ -1188,11 +1197,14 @@ def render_file(paths, ext, out, job=None, node=None, programs=None):
 
 
 if __name__ == '__main__':
-    if sys.argv[1:] == ['--check']:
+    if sys.argv[1:] in (['--check'], ['--check-all']):
         import pymupdf
         import pikepdf
         from PIL import Image, ImageCms
         from lxml import etree
+        if sys.argv[1] == '--check-all':
+            # Optional at run time, but the package installer must provide it.
+            import pillow_heif
         sys.exit(0)
     if len(sys.argv) == 3 and sys.argv[1] == '--pdf-kind':
         limit_address_space()
