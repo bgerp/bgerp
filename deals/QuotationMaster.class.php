@@ -557,7 +557,7 @@ abstract class deals_QuotationMaster extends core_Master
                 }
             }
 
-            $ownCompanyId = core_Packs::isInstalled('holding') ? $rec->ownCompanyId : null;
+            $ownCompanyId = core_Packs::isInstalled('holding') ? ($rec->ownCompanyId ?? null) : null;
             $dateFromWhichToGetName = !empty($rec->date) ? $rec->date : dt::now();
             $dateFromWhichToGetName = dt::mysql2verbal($dateFromWhichToGetName, 'Y-m-d 00:00:00');
             $ownCompanyData = crm_Companies::fetchOwnCompany($ownCompanyId, $dateFromWhichToGetName);
