@@ -2,7 +2,7 @@
 
 
 /**
- * Команди за артикулите: търсене в каталога и данните на артикул. Връща данни; поясненията за модела са в smart (ai_toolbox_Cat).
+ * Команди за артикулите: търсене в каталога, данни и параметри на артикул, продуктови групи. Връща данни; поясненията за модела са в smart (ai_toolbox_Cat).
  * Класът минава в bgerp, затова не ползва ai_* и llm_*.
  *
  * @category  bgerp
@@ -58,6 +58,20 @@ class aida_command_Products
                         'horizon' => $text, 'batches' => $bool),
                 ),
             ),
+            'products.getParams' => array(
+                'version' => 1,
+                'write'   => false,
+                'params'  => array(
+                    'type'       => 'object',
+                    'properties' => array('docHandle' => $text, 'onlyDifferences' => $bool, 'search' => $text, 'calc' => array('type' => 'object')),
+                    'required'   => array('docHandle'),
+                ),
+            ),
+            'products.getGroups' => array(
+                'version' => 1,
+                'write'   => false,
+                'params'  => array('type' => 'object', 'properties' => array()),
+            ),
         );
     }
 
@@ -73,7 +87,40 @@ class aida_command_Products
      */
     public function run($command, $args, $context)
     {
-        return $command === 'products.get' ? aida_utility_ProductInfo::get($args) : self::search($args);
+        if ($command === 'products.get') return aida_utility_ProductInfo::get($args);
+        if ($command === 'products.getParams') return aida_utility_ProductParams::get($args);
+
+        return $command === 'products.getGroups' ? self::getGroups() : self::search($args);
+    }
+
+
+    /**
+     * Всички продуктови групи с броячите от каталога
+     *
+     * @return array groups
+     */
+    protected static function getGroups()
+    {
+        if (!cat_Groups::haveRightFor('list')) {
+            return aida_Commands::error('forbidden', 'No access to product groups');
+        }
+
+        $query = cat_Groups::getQuery();
+        $query->show('id,name,parentId,productCnt');
+        $query->orderBy('name', 'ASC');
+        $query->orderBy('id', 'ASC');
+        $query->selectOnReplica();
+        $groups = array();
+        while ($rec = $query->fetch()) {
+            $groups[] = array(
+                'groupId' => (int) $rec->id,
+                'name' => $rec->name,
+                'parentId' => $rec->parentId ? (int) $rec->parentId : null,
+                'productCount' => (int) $rec->productCnt,
+            );
+        }
+
+        return array('groups' => $groups);
     }
 
 
