@@ -602,7 +602,7 @@ class prodfiles_Files extends core_Manager
             $data->buttons[] = ht::createBtn('Генерирай||Generate', array($this, 'generate', 'classId' => $data->classId, 'objectId' => $data->masterId, 'ret_url' => true),
                 false, false, 'ef_icon=img/16/arrow_refresh.png,title=Генериране на файл от данните на документа');
         }
-        if (cls::get('prodfiles_FileTypes')->haveRightFor('list')) {
+        if (!Mode::isReadOnly() && cls::get('prodfiles_FileTypes')->haveRightFor('list')) {
             $data->typesUrl = array('prodfiles_FileTypes', 'list');
         }
     }
@@ -749,7 +749,7 @@ class prodfiles_Files extends core_Manager
         $tpl = getTplFromFile('crm/tpl/ContragentDetail.shtml');
         $tpl->append(tr('Файлове'), 'title');
         if (!empty($data->typesUrl)) {
-            $tpl->append(' ' . ht::createLink('', $data->typesUrl, false, 'ef_icon=img/16/edit.png,title=Типовете файлове'), 'title');
+            $tpl->append(' ' . ht::createLink('', $data->typesUrl, false, 'ef_icon=img/16/cog.png,title=Настройка на типовете файлове'), 'title');
         }
         $table = cls::get('core_TableView', array('mvc' => $this));
         $tpl->append($table->get($data->rows ?? array(), $data->listFields ?? array()), 'content');
