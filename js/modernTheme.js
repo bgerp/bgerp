@@ -9,6 +9,7 @@ function slidebars(){
 	userMenuActions();
 	sidebarAccordeonActions();
 	sidebarBookmarkActions();
+	quickMenuActions();
 	setMaxWidth();
 }
 
@@ -348,6 +349,188 @@ function sidebarBookmarkActions() {
 		$(this).parent().toggleClass('open');
 		$(this).parent().find('ul').slideToggle();
 		setBookmarkCookie();
+	});
+}
+
+
+/**
+ * Бързо меню (по подразбиране с Ctrl+K): дърво от лявото меню и табовете под него
+ */
+function quickMenuActions() {
+	var texts = $('#quick-menu-texts');
+	var key = texts.attr('data-key');
+	if (!key || key == 'none' || !window.HTMLDialogElement) return;
+
+	var dialog, input, list, tabs, loading, moved;
+
+	function build() {
+		input = $('<input type="text" class="quick-menu-input" autocomplete="off" spellcheck="false" role="combobox" aria-expanded="true" aria-controls="quick-menu-list">')
+			.attr({placeholder: texts.attr('data-placeholder'), 'aria-label': texts.attr('data-placeholder')});
+		list = $('<div id="quick-menu-list" role="listbox"></div>');
+		dialog = $('<dialog id="quick-menu"></dialog>').append(input, list).appendTo('body');
+
+		input.on('input', function() {
+			moved = false;
+			if (input.val().trim()) loadTabs();
+			render();
+		}).on('keydown', function(e) {
+			if (e.originalEvent.isComposing) return;
+			if (e.key == 'ArrowDown' || e.key == 'ArrowUp') {
+				e.preventDefault();
+				moved = true;
+				var rows = list.children('a');
+				var index = rows.index(rows.filter('.selected')) + (e.key == 'ArrowDown' ? 1 : -1);
+				select(rows.eq(index % rows.length));
+			} else if (e.key == 'Enter') {
+				e.preventDefault();
+				var row = list.children('a.selected')[0];
+				if (row) row.click();
+			}
+		});
+		// Цел е самият dialog само при клик извън съдържанието му
+		dialog.on('click', function(e) {
+			if (e.target === this) this.close();
+		});
+	}
+
+	function select(row) {
+		list.children('a').removeClass('selected').attr('aria-selected', 'false');
+		if (!row.length) {
+			input.removeAttr('aria-activedescendant');
+			return;
+		}
+		row.addClass('selected').attr('aria-selected', 'true');
+		input.attr('aria-activedescendant', row.attr('id'));
+		row[0].scrollIntoView({block: 'nearest'});
+	}
+
+	// Табовете ги няма в страницата, затова се теглят веднъж, при първото писане
+	function loadTabs() {
+		if (tabs || loading) return;
+		loading = true;
+		$.ajax({url: texts.attr('data-tabs-url'), dataType: 'json'}).done(function(res) {
+			tabs = res;
+		}).always(function() {
+			loading = false;
+			if (dialog[0].open && input.val().trim()) render();
+		});
+	}
+
+	function addRow(item) {
+		return $('<a role="option" tabindex="-1"></a>')
+			.attr({href: item.href, id: 'quick-menu-row-' + list.children('a').length, 'aria-label': item.path})
+			.addClass(item.cls)
+			.append($('<span></span>').text(item.title))
+			.appendTo(list);
+	}
+
+	/**
+	 * Групите с намерените в тях менюта и табове, най-близките до търсеното са първи
+	 */
+	function find(query) {
+		var words = query.split(/\s+/);
+		var groups = [];
+
+		function matches(path) {
+			path = path.toLowerCase();
+			return words.every(function(word) { return path.indexOf(word) != -1; });
+		}
+
+		// 0 - име, което започва с търсеното, 1 - съдържа го, 2 - съвпадението е в пътя до него
+		function getScore(title) {
+			return Math.min.apply(null, title.toLowerCase().split(' > ').map(function(name) {
+				var pos = name.indexOf(query);
+				return pos == 0 ? 0 : (pos > 0 ? 1 : 2);
+			}));
+		}
+
+		$('#nav-panel .submenuBlock').each(function() {
+			var name = $(this).siblings('div').text().trim();
+			var group = {title: name, score: getScore(name), items: []};
+
+			$(this).find('a').each(function() {
+				var link = this;
+				var title = $(link).text().trim();
+				var path = name + ' > ' + title;
+				var url = $(link).attr('href');
+				var found = [];
+
+				// Без търсене се показват само менютата
+				$.each((query && tabs && tabs[url]) || [], function() {
+					var tabPath = path + ' > ' + this.title;
+					if ((this.url == url && this.title == title) || !matches(tabPath)) return;
+					found.push({href: this.url, title: this.title, path: tabPath, score: getScore(this.title), cls: 'quick-menu-tab'});
+				});
+				if (!found.length && !matches(path)) return;
+
+				group.items.push({href: url, title: title, path: path, score: getScore(title), cls: 'quick-menu-item'});
+				group.items = group.items.concat(found);
+			});
+			if (!group.items.length) return;
+
+			$.each(group.items, function() {
+				group.score = Math.min(group.score, this.score);
+			});
+			groups.push(group);
+		});
+
+		return groups.sort(function(a, b) { return a.score - b.score; });
+	}
+
+	function render() {
+		var text = input.val().trim();
+		var groups = find(text.toLowerCase());
+		// Избраният със стрелките ред се запазва, когато табовете дойдат след това
+		var current = moved ? list.children('a.selected').attr('href') : null;
+		var best, bestScore = 3;
+
+		list.empty();
+		$.each(groups, function() {
+			$('<div class="quick-menu-group" role="presentation"></div>').text(this.title).appendTo(list);
+			$.each(this.items, function() {
+				var row = addRow(this);
+				var score = current && this.href == current ? -1 : this.score;
+				if (score < bestScore) {
+					best = row;
+					bestScore = score;
+				}
+			});
+		});
+		if (!groups.length) {
+			$('<div class="quick-menu-empty"></div>').text(texts.attr(loading ? 'data-loading' : 'data-empty')).appendTo(list);
+		}
+
+		var docs = $('#modern-doc-search')[0];
+		if (text && docs) {
+			var row = addRow({href: docs.href, title: text, path: texts.attr('data-docs') + ': ' + text, cls: 'quick-menu-docs'})
+				.append($('<small></small>').text(texts.attr('data-docs')))
+				.on('click', function() {
+					return searchInLink(this, 'quick-menu-input', 'search', false);
+				});
+			// Търсенето е тежка заявка, затова не се избира само, а със стрелките или с клик
+			if (current && current == docs.href) best = row;
+		}
+
+		list.scrollTop(0);
+		select(best || $());
+	}
+
+	$(document).off('keydown.quickMenu').on('keydown.quickMenu', function(e) {
+		if (getHotkey(e.originalEvent) != key) return;
+		// В текстовите редактори комбинацията има друго значение
+		if ($(e.target).is('textarea') || e.target.isContentEditable) return;
+
+		e.preventDefault();
+		if (!dialog) build();
+		if (dialog[0].open) {
+			dialog[0].close();
+			return;
+		}
+		input.val('');
+		moved = false;
+		dialog[0].showModal();
+		render();
+		input.trigger('focus');
 	});
 }
 

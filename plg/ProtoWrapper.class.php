@@ -10,7 +10,7 @@
  * @package   plg
  *
  * @author    Milen Georgiev <milen@download.bg>
- * @copyright 2006 - 2012 Experta OOD
+ * @copyright 2006 - 2026 Experta OOD
  * @license   GPL 3
  *
  * @since     v 0.1
@@ -154,16 +154,7 @@ class plg_ProtoWrapper extends core_Plugin
                 if (isset($rec->url['Act'])) {
                     $act = strtolower($rec->url['Act']);
                 }
-                try {
-                    if (($act == 'list' || $act == 'default' || empty($act)) && ($rec->url['Ctr'] ?? null)) {
-                        $tabCtr = cls::get($rec->url['Ctr']);
-                        if ($tabCtr instanceof core_Manager) {
-                            $rec->haveRight = $tabCtr->haveRightFor('list');
-                        }
-                    }
-                } catch (core_Exception_Expect $expect) {
-                    // Не се добавя нищо
-                }
+                $rec->haveRight = self::haveRightForTab($rec->url, $act);
             }
         }
         
@@ -234,6 +225,51 @@ class plg_ProtoWrapper extends core_Plugin
     }
     
     
+    /**
+     * Дали текущият потребител може да отвори таба, ако той води към списък
+     */
+    protected static function haveRightForTab($url, $act)
+    {
+        try {
+            if (($act == 'list' || $act == 'default' || empty($act)) && ($url['Ctr'] ?? null)) {
+                $tabCtr = cls::get($url['Ctr']);
+                if ($tabCtr instanceof core_Manager) {
+
+                    return $tabCtr->haveRightFor('list');
+                }
+            }
+        } catch (core_Exception_Expect $expect) {
+            // Не се добавя нищо
+        }
+
+        return true;
+    }
+
+
+    /**
+     * Връща табовете с адрес, до които текущият потребител има достъп
+     *
+     * @return array - име на таба => URL масив
+     */
+    public function getAccessibleTabs()
+    {
+        $this->invoke('beforeDescription');
+        $this->description();
+        $this->invoke('afterDescription');
+
+        $res = array();
+        foreach ($this->tabs as $name => $rec) {
+            if (empty($rec->url['Ctr']) || !haveRole($rec->roles)) continue;
+
+            if (self::haveRightForTab($rec->url, strtolower($rec->url['Act'] ?? ''))) {
+                $res[$name] = $rec->url;
+            }
+        }
+
+        return $res;
+    }
+
+
     /**
      * Заменя първия срещант wrapper на mvc клас с нов
      */

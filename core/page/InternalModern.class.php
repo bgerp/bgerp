@@ -309,6 +309,15 @@ class core_page_InternalModern extends core_page_Active
                     [#MENU_ROW#]
                     </ul>');
         
+        // Клавиш и текстове за бързото меню, което се строи от това меню в modernTheme.js
+        $attr = array('id' => 'quick-menu-texts', 'hidden' => 'hidden',
+            'data-key' => bgerp_Setup::get('QUICK_MENU_KEY'),
+            'data-tabs-url' => toUrl(array('bgerp_Menu', 'tabs')),
+            'data-placeholder' => tr('Отиди в меню||Go to menu') . '...',
+            'data-loading' => tr('Зареждане||Loading') . '...',
+            'data-empty' => tr('Няма такова меню||No such menu'),
+            'data-docs' => tr('Търсене в документите||Search in documents'));
+        $tpl->append(ht::createElement('span', $attr, '', true));
         
         self::placeMenu($tpl);
         

@@ -88,6 +88,35 @@ class backup_Amazon extends core_BaseClass
     
     
     /**
+     * Дали файлът със сигурност липсва в сториджа
+     * При проблем с достъпа или връзката връща false
+     *
+     * Част от интерфейса: backup_StorageIntf
+     *
+     * @param string $fileName
+     *
+     * @return bool
+     */
+    public static function isMissing($fileName)
+    {
+        try {
+            self::$s3Client->getObject(
+                array(
+                    'Bucket' => self::$bucket,
+                    'Key' => $fileName,
+                    'Range' => 'bytes=0-0'
+                )
+            );
+        } catch (\Aws\Exception\AwsException $e) {
+            
+            return $e->getAwsErrorCode() === 'NoSuchKey';
+        }
+        
+        return false;
+    }
+    
+    
+    /**
      * Записва файл в Amazon архива
      *
      * Част от интерфейса: backup_StorageIntf
