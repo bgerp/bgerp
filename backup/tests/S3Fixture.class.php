@@ -72,9 +72,11 @@ class backup_tests_S3Fixture
             $check(strpos($requests[0][2], 'AWS4-HMAC-SHA256') === 0, 'Signature V4 generated');
             $check(backup_Amazon::removeFile($key) && !isset($objects[$key]), 'Delete synthetic object');
             $check(!backup_Amazon::getFile($key, $dest), 'Missing object returns false');
+            $check(backup_Amazon::isMissing($key), 'Missing object is reported as missing');
             $forbidden = true;
             $check(!backup_Amazon::putFile($source), 'Denied upload returns false');
             $check(!backup_Amazon::getFile($key, $dest), 'Denied download returns false');
+            $check(!backup_Amazon::isMissing($key), 'Denied access is not reported as missing');
             $check(!backup_Amazon::removeFile($key), 'Denied delete returns false');
             $forbidden = false;
             file_put_contents($source, '');

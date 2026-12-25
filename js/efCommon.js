@@ -8187,3 +8187,42 @@ function efIsNumeric(value)
 
     return (type === 'number' || type === 'string') && !isNaN(value - parseFloat(value));
 }
+
+
+/**
+ * Връща натиснатата комбинация: "Ctrl+K", "Ctrl+Shift+K" или "F2", иначе празен текст
+ */
+function getHotkey(e)
+{
+    if (e.altKey) return '';
+
+    var ctrl = e.ctrlKey || e.metaKey;
+
+    // Физическият клавиш, за да работи и на кирилица
+    var letter = /^Key([A-Z])$/.exec(e.code);
+    if (letter) return ctrl ? 'Ctrl+' + (e.shiftKey ? 'Shift+' : '') + letter[1] : '';
+
+    return !ctrl && !e.shiftKey && /^F\d+$/.test(e.code) ? e.code : '';
+}
+
+
+/**
+ * Записва натиснатата комбинация в полето (bgerp_type_Hotkey)
+ */
+function hotkeyInput(e, input)
+{
+    var hotkey = getHotkey(e);
+
+    if (e.key == 'Backspace' || e.key == 'Delete') {
+        hotkey = input.getAttribute('data-off');
+    } else if (!hotkey || new RegExp(input.getAttribute('data-reserved')).test(hotkey)) {
+        return true;
+    }
+
+    // Да не се изпълни и действието, за което комбинацията се ползва в момента
+    e.stopPropagation();
+    input.value = hotkey;
+    $(input).trigger('change');
+
+    return false;
+}

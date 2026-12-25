@@ -648,6 +648,75 @@ h3 {
   opacity: 0 !important; }
 
 /*
+ * бързо меню - Ctrl+K
+ */
+#quick-menu {
+  width: 520px;
+  max-width: 92vw;
+  margin: 12vh auto auto;
+  padding: 10px;
+  box-sizing: border-box;
+  background: white;
+  color: #1f2937;
+  border: 1px solid #e4e7ec;
+  border-radius: 12px;
+  box-shadow: 0 12px 32px rgba(16, 24, 40, 0.16), 0 2px 6px rgba(16, 24, 40, 0.08); }
+  #quick-menu::backdrop {
+    background: rgba(16, 24, 40, 0.35); }
+  #quick-menu input {
+    box-sizing: border-box;
+    width: 100%;
+    height: 40px;
+    padding: 4px 12px;
+    font-size: 1.05em; }
+  #quick-menu a {
+    display: flex;
+    justify-content: space-between;
+    padding: 7px 10px;
+    color: #1f2937 !important;
+    text-decoration: none !important;
+    border-radius: 6px; }
+    #quick-menu a:hover {
+      background: #f3f4f6; }
+    #quick-menu a.selected {
+      background: var(--ui-accent-soft); }
+  #quick-menu small {
+    margin-left: 15px;
+    color: #6b7280; }
+  #quick-menu .quick-menu-item {
+    margin: 2px 0 2px 8px;
+    font-weight: 600;
+    border-left: 4px solid #0b5cad;
+    border-radius: 0 6px 6px 0; }
+  #quick-menu .quick-menu-tab {
+    margin: 1px 0 1px 28px;
+    padding: 5px 10px;
+    font-size: 0.95em;
+    border-left: 4px solid #ea7a12;
+    border-radius: 0 6px 6px 0; }
+  #quick-menu .quick-menu-docs {
+    margin-top: 6px;
+    border-top: 1px solid #e4e7ec;
+    border-radius: 0; }
+
+#quick-menu-list {
+  max-height: 50vh;
+  margin-top: 8px;
+  overflow-y: auto; }
+
+.quick-menu-group {
+  padding: 8px 10px 3px;
+  font-size: 0.72em;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: #6b7280; }
+
+.quick-menu-empty {
+  padding: 7px 10px;
+  color: #6b7280; }
+
+/*
  * известия: един линк (#nCntLink) - камбанка като фон и броят до нея;
  * при неразгледани известия пилът е червен, иначе е само камбанка
  */
