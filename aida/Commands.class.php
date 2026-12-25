@@ -43,7 +43,8 @@ class aida_Commands
      * @param int    $version
      * @param array  $args
      * @param array  $context - userId: кой пита, той е и текущият потребител; addedRoles: ролите, които Аида му
-     *                          добавя само за четене; throughAida: функция за филтъра „през Аида“.
+     *                          добавя само за четене; throughAida: функция за филтъра „през Аида“;
+     *                          reactivationChecks: функция, която по id-та на фирми връща последните им проверки.
      *                          Попълва се в самата инсталация, не идва от сървъра
      *
      * @return array данните или array('error' => array('code', 'message', ...))
