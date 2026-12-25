@@ -15,6 +15,10 @@
  */
 class aida_utility_ThreadReader
 {
+    /** Колко минути се пази списъкът на документите в нишка */
+    const SUMMARY_CACHE_MINUTES = 1440;
+
+
     /** Знаци и секунди за една порция, ако питащият не каже друго */
     const MAX_CHARS = 50000;
     const MAX_SECONDS = 25;
@@ -140,6 +144,104 @@ class aida_utility_ThreadReader
         } finally {
             self::step("thread {$threadId} container {$containerId}: end after " . round(microtime(true) - $started, 3) . 's');
         }
+    }
+
+
+    /**
+     * Нишката и документите в нея по реда на вкарване, с датите и харесванията
+     *
+     * @param array $params threadId или docHandle; headOnly: само самата нишка
+     *
+     * @return array thread (id, state, folder), title, documents, likes; или грешка
+     */
+    public static function getSummary($params)
+    {
+        $threadId = $params['threadId'] ?? null;
+        $handle = trim($params['docHandle'] ?? '');
+        // Нишката се взима от документа, за да не се налага моделът да познава ид-то ѝ
+        if (!$threadId && $handle !== '') {
+            $document = aida_utility_Handles::findDocument($handle);
+            if (is_array($document)) return aida_Commands::error('unavailable', $document['error'], array_diff_key($document, array('error' => true)));
+            if (!$document) return aida_Commands::error('not_found', 'No document found with this handle', array('param' => 'docHandle'));
+            $threadId = $document->fetchField('threadId');
+        }
+        if (!$threadId) return aida_Commands::error('invalid_params', 'Missing parameter "threadId" or "docHandle"');
+
+        // Без кеша на процеса: друг процес (напр. автоматика) може да е добавил документи в нишката
+        $rec = doc_Threads::fetch($threadId, '*', false);
+        if (!$rec) return aida_Commands::error('not_found', 'Thread not found');
+        if (!doc_Threads::haveRightFor('single', $rec)) return aida_Commands::error('forbidden', 'The user does not have access to the thread');
+
+        $res = array('thread' => array('id' => (int) $rec->id, 'state' => $rec->state ?? 'unknown', 'folder' => aida_utility_DocumentReader::getFolder($rec->folderId ?? null)));
+        if (!empty($params['headOnly'])) return $res;
+
+        Mode::push('textDateFormat', 'Y-m-d');
+        try {
+            $res += self::getDocumentRows($rec);
+        } catch (core_exception_Expect $e) {
+            wp('AIDA_THREAD_ERR', $e);
+            log_System::logErr('AIDA_THREAD_ERR:' . $e->getMessage());
+
+            return aida_Commands::error('failed', 'A problem occurred while retrieving the information');
+        } finally {
+            Mode::pop('textDateFormat');
+        }
+
+        // Харесванията не менят нишката, затова са извън кеша
+        $res['likes'] = array();
+        foreach (aida_utility_DocumentReader::getThreadLikes($rec->id) as $containerId => $likedBy) {
+            try {
+                $res['likes'][] = array('docHandle' => '#' . doc_Containers::getDocument($containerId)->getHandle(), 'likedBy' => $likedBy);
+            } catch (core_exception_Expect $e) {
+                continue;
+            }
+        }
+
+        return $res;
+    }
+
+
+    /**
+     * Заглавието на нишката и редовете за документите ѝ, от кеша или наново
+     *
+     * @return array title, documents
+     */
+    protected static function getDocumentRows($threadRec)
+    {
+        $cacheKey = md5(serialize(array('V1', $threadRec->id, $threadRec->last ?? null, core_Users::getCurrent(), core_Lg::getCurrent())));
+        $res = core_Cache::get('aidaThreadSummary', $cacheKey);
+        if (!empty($res)) return $res;
+
+        $res = array('title' => aida_utility_Text::clean(doc_Threads::getThreadTitle($threadRec->id)), 'documents' => array());
+        $query = doc_Containers::getQuery();
+        $query->where(array('#threadId = [#1#]', $threadRec->id));
+        $query->orderBy('id', 'ASC');
+        Mode::push('text', 'plain');
+        try {
+            while ($rec = $query->fetch()) {
+                try {
+                    $document = doc_Containers::getDocument($rec->id);
+                    $docRow = $document->getDocumentRow();
+                    $row = array(
+                        'docHandle' => '#' . $document->getHandle(),
+                        'title'     => $docRow->title ?? '',
+                        'subTitle'  => $docRow->subTitle ?? '',
+                        'type'      => cls::getTitle($document->getInstance()),
+                        'author'    => $docRow->author ?? '',
+                        'state'     => $document->getVerbal('state'),
+                        'createdOn' => $rec->createdOn ?? '',
+                    );
+                    $res['documents'][] = array_map(array('aida_utility_Text', 'clean'), $row);
+                } catch (core_exception_Expect $e) {
+                    $res['documents'][] = array('containerId' => (int) $rec->id, 'unreadable' => true);
+                }
+            }
+        } finally {
+            Mode::pop('text');
+        }
+        core_Cache::set('aidaThreadSummary', $cacheKey, $res, self::SUMMARY_CACHE_MINUTES);
+
+        return $res;
     }
 
 

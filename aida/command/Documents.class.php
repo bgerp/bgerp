@@ -63,6 +63,24 @@ class aida_command_Documents
                     'required'   => array('docHandle'),
                 ),
             ),
+            // Списъкът на документите в нишката. headOnly: само самата нишка, без документите
+            'documents.getThreadSummary' => array(
+                'version' => 1,
+                'write'   => false,
+                'params'  => array(
+                    'type'       => 'object',
+                    'properties' => array('threadId' => $int, 'docHandle' => $text, 'headOnly' => $bool),
+                ),
+            ),
+            'documents.getLinks' => array(
+                'version' => 1,
+                'write'   => false,
+                'params'  => array(
+                    'type'       => 'object',
+                    'properties' => array('docHandle' => $text, 'afterId' => $int),
+                    'required'   => array('docHandle'),
+                ),
+            ),
         );
     }
 
@@ -83,6 +101,16 @@ class aida_command_Documents
             case 'documents.getThread':
 
                 return aida_utility_ThreadReader::read($args);
+            case 'documents.getThreadSummary':
+
+                return aida_utility_ThreadReader::getSummary($args);
+            case 'documents.getLinks':
+                $res = aida_utility_DocumentLinks::read($args);
+                if (!isset($res['error'])) return $res;
+                $codes = array('no_access' => 'forbidden', 'timeout' => 'unavailable', 'read_failed' => 'failed');
+
+                return aida_Commands::error($codes[$res['errorCode']] ?? 'invalid_params', $res['error'],
+                    array_intersect_key($res, array('errorCode' => true, 'reason' => true, 'dbErrorCode' => true)));
             default:
 
                 return aida_utility_DocumentReader::read($args);

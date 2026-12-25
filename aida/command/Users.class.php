@@ -31,6 +31,12 @@ class aida_command_Users
     /** Болничните - само текущите и до толкова дни напред, както в профила: по-далечните говорят за здравето */
     const SICK_DAYS_AHEAD = 14;
 
+    /** Предстоящите отсъствия по подразбиране в търсенето - колкото показва профилът */
+    const ABSENCE_DAYS = 14;
+
+    const MAX_ABSENCE_DAYS = 366;
+    const SEARCH_LIMIT = 50;
+    const ACTIVITY_PER_PAGE = 20;
     const MAX_ABSENCES = 5;
     const MAX_ABOUT_LEN = 1500;
 
@@ -52,6 +58,24 @@ class aida_command_Users
                     'required'   => array('nick'),
                 ),
             ),
+            'users.search' => array(
+                'version' => 1,
+                'write'   => false,
+                'params'  => array(
+                    'type'       => 'object',
+                    'properties' => array('search' => array('type' => 'string'), 'role' => array('type' => 'string'), 'absent' => array('type' => 'boolean'),
+                        'absentFrom' => array('type' => 'string'), 'absentTo' => array('type' => 'string')),
+                ),
+            ),
+            'users.getActivity' => array(
+                'version' => 1,
+                'write'   => false,
+                'params'  => array(
+                    'type'       => 'object',
+                    'properties' => array('nick' => array('type' => 'string'), 'page' => array('type' => 'integer')),
+                    'required'   => array('nick'),
+                ),
+            ),
         );
     }
 
@@ -67,7 +91,17 @@ class aida_command_Users
      */
     public function run($command, $args, $context)
     {
-        return $this->getUser($args['nick'], $context['userId'] ?? null);
+        switch ($command) {
+            case 'users.search':
+
+                return $this->search($args, $context['userId'] ?? null);
+            case 'users.getActivity':
+
+                return $this->getActivity($args['nick'], $args['page'] ?? 1);
+            default:
+
+                return $this->getUser($args['nick'], $context['userId'] ?? null);
+        }
     }
 
 
@@ -90,6 +124,183 @@ class aida_command_Users
         if ($user['former']) $user['phone'] = $user['absence'] = '';
 
         return array('user' => $user);
+    }
+
+
+    /**
+     * Активните колеги, последно активните първи
+     *
+     * @return array total и users (до SEARCH_LIMIT) или грешка
+     */
+    protected function search($params, $userId)
+    {
+        $search = trim($params['search'] ?? '');
+        $role = trim($params['role'] ?? '');
+        $absent = !empty($params['absent']);
+        $from = trim($params['absentFrom'] ?? '');
+        $to = trim($params['absentTo'] ?? '');
+        $today = dt::today();
+        $period = array($today, dt::addDays(self::ABSENCE_DAYS, $today, false));
+        if ($from !== '' || $to !== '') {
+            $period = aida_utility_Period::get($from, $to, self::MAX_ABSENCE_DAYS, true);
+            if (isset($period['error'])) {
+                $period['error']['message'] = strtr($period['error']['message'], array('dateFrom' => 'absentFrom', 'dateTo' => 'absentTo'));
+
+                return $period;
+            }
+        }
+        if (!$userId || !crm_Profiles::haveRightFor('list', null, $userId)) return aida_Commands::error('forbidden', 'Only employees can search users.');
+        if ($from !== '' || $to !== '') {
+            // Миналите отсъствия не се показват
+            if ($period[1] < $today) return aida_Commands::error('invalid_params', 'Past absences are not shown: pass today or a later date.');
+            $period[0] = max($period[0], $today);
+            $absent = true;
+        }
+
+        $roles = self::roles();
+        $roleId = null;
+        if ($role !== '') {
+            foreach ($roles as $id => $r) {
+                if (mb_strtolower($r->role) === mb_strtolower($role)) $roleId = $id;
+            }
+            if (!$roleId) {
+                $teams = array();
+                foreach ($roles as $r) {
+                    if ($r->type === 'team' && $r->state !== 'closed') $teams[] = $r->role;
+                }
+                sort($teams);
+
+                return aida_Commands::error('invalid_params', "Unknown role '{$role}'. Teams: " . implode(', ', $teams) . '.');
+            }
+        }
+
+        $query = core_Users::getQuery();
+        $query->where("#state = 'active'");
+        if ($roleId) $query->likeKeylist('roles', "|{$roleId}|");
+        $users = self::collect($query->fetchAll(), $period[0], $period[1]);
+
+        $words = $search === '' ? array() : preg_split('/\s+/', plg_Search::normalizeText($search), -1, PREG_SPLIT_NO_EMPTY);
+        $users = array_filter($users, function ($u) use ($words, $absent) {
+            if ($absent && $u['absence'] === '') return false;
+            $haystack = plg_Search::normalizeText(implode(' ', array($u['nick'], $u['names'], $u['position'], $u['rank'],
+                implode(' ', $u['teams']), implode(' ', $u['access']), $u['about'])));
+            foreach ($words as $word) {
+                if (strpos($haystack, $word) === false) return false;
+            }
+
+            return true;
+        });
+        uasort($users, function ($a, $b) { return strcmp($b['lastActive'], $a['lastActive']); });
+
+        $total = count($users);
+
+        return array('total' => $total, 'users' => array_map(function ($u) {
+            // Представянето участва в търсенето, но е дълго за списък
+            return array_diff_key($u, array('about' => true));
+        }, array_values(array_slice($users, 0, self::SEARCH_LIMIT))));
+    }
+
+
+    /**
+     * Действията на потребителя от лога, най-новите първи, както в таба "Действия" на профила
+     *
+     * @return array user (nick, names), page, hasNext, actions (time, type, text, docHandle) или грешка
+     */
+    protected function getActivity($nick, $page)
+    {
+        if ($page < 1) return aida_Commands::error('invalid_params', 'page must be an integer from 1.');
+        $user = core_Users::fetch(array("#nick = '[#1#]'", mb_strtolower($nick)));
+        if (!$user) return aida_Commands::error('not_found', 'User not found.');
+
+        // Същите права като таба в профила
+        $profile = crm_Profiles::fetch(array('#userId = [#1#]', $user->id));
+        $allowed = $profile ? crm_Profiles::haveRightFor('viewlogact', $profile) : log_Data::canViewUserLog($user->id);
+        if (!$allowed) return aida_Commands::error('forbidden', "You are not allowed to view the action log of '{$user->nick}'.");
+
+        $query = log_Data::getQuery();
+        $query->where(array('#userId = [#1#]', $user->id));
+        $query->orderBy('time', 'DESC');
+        $query->orderBy('id', 'DESC');
+        $query->startFrom(($page - 1) * self::ACTIVITY_PER_PAGE);
+        $query->limit(self::ACTIVITY_PER_PAGE + 1);
+
+        $actions = array();
+        $hasNext = false;
+        $fields = array('text' => 'text', 'actTime' => 'actTime');
+        while ($rec = $query->fetch()) {
+            if (count($actions) == self::ACTIVITY_PER_PAGE) {
+                $hasNext = true;
+                break;
+            }
+            $row = log_Data::recToVerbal($rec, $fields);
+            $actions[] = array(
+                'time' => $rec->time ? dt::timestamp2Mysql($rec->time) : '',
+                'type' => $rec->type ?? '',
+                'text' => html_entity_decode(strip_tags((string) ($row->text ?? '')), ENT_QUOTES, 'UTF-8'),
+                'docHandle' => self::getLogObjectHandle(log_Classes::getClassFromCrc($rec->classCrc), $rec->objectId),
+            );
+        }
+
+        return array('user' => array('nick' => $user->nick, 'names' => trim($user->names ?? '')), 'page' => $page, 'hasNext' => $hasNext, 'actions' => $actions);
+    }
+
+
+    /**
+     * Манипулатор на документа от записа в лога, ако текущият потребител може да го отвори
+     *
+     * @param string|null $className
+     * @param int|null    $objectId
+     *
+     * @return string
+     */
+    protected static function getLogObjectHandle($className, $objectId)
+    {
+        static $cache = array();
+
+        if (!$className || !$objectId) {
+
+            return '';
+        }
+        $key = "{$className}|{$objectId}";
+        if (isset($cache[$key])) {
+
+            return $cache[$key];
+        }
+        $cache[$key] = '';
+
+        try {
+            if (!cls::load($className, true)) {
+
+                return '';
+            }
+
+            // Нишката се представя от първия си документ
+            if ($className == 'doc_Threads') {
+                $containerId = doc_Threads::fetchField($objectId, 'firstContainerId');
+            } elseif ($className == 'doc_Containers') {
+                $containerId = $objectId;
+            } elseif (cls::haveInterface('doc_DocumentIntf', $className)) {
+                $containerId = cls::get($className)->fetchField($objectId, 'containerId');
+            } else {
+
+                return '';
+            }
+            if (!$containerId) {
+
+                return '';
+            }
+
+            $doc = doc_Containers::getDocument($containerId);
+            if ($doc->haveRightFor('single')) {
+                $cache[$key] = '#' . $doc->getHandle();
+            }
+        } catch (core_exception_Redirect $e) {
+            throw $e;
+        } catch (Throwable $e) {
+            // Изтрит или повреден обект - остава само текстът от лога
+        }
+
+        return $cache[$key];
     }
 
 
