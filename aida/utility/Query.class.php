@@ -270,4 +270,18 @@ class aida_utility_Query
 
         return is_array($row) ? reset($row) : null;
     }
+
+
+    /** Physical scope size chooses a search strategy; it is never returned as a result count. */
+    public static function isSmallScope($mvc, $condition, $limit)
+    {
+        return core_Cache::remember(__METHOD__, array($mvc, $condition, $limit), function () use ($mvc, $condition, $limit) {
+            Mode::push('aiSecretFolderCheck', true);
+            try {
+                return cls::get($mvc)->count($condition, $limit + 1) <= $limit;
+            } finally {
+                Mode::pop('aiSecretFolderCheck');
+            }
+        }, array($mvc), 24 * 60);
+    }
 }
