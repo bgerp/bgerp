@@ -285,6 +285,60 @@ class aida_utility_References
 
 
     /**
+     * Записът от голям списък (type_Key2) по id, хендъл или точно име. Самият тип взема всеки текст за id,
+     * не го намира и връща първия запис в списъка
+     *
+     * @param type_Key2 $Type
+     * @param string    $value
+     *
+     * @return string|array id или array('error' => ...)
+     */
+    public static function findRecord($Type, $value)
+    {
+        $id = self::toId(self::getHandleTarget($Type), $value);
+        if ($id !== null) return $id;
+
+        $matches = ctype_digit($value) ? self::recordTitles($Type->getOptions(1, '', $value, true)) : array();
+        // „Име (id)“, както го показва формата
+        if (preg_match('/^(.+) \((\d+)\)$/su', $value, $m)) {
+            $byId = self::recordTitles($Type->getOptions(1, '', $m[2], true));
+            if (isset($byId[$m[2]]) && in_array(mb_strtolower($byId[$m[2]]), array(mb_strtolower($m[1]), mb_strtolower($value)), true)) return $m[2];
+        }
+        $found = self::recordTitles($Type->getOptions(100, $value));
+        foreach ($found as $id => $title) {
+            if (mb_strtolower($title) === mb_strtolower($value)) $matches[$id] = $title;
+        }
+        // Държавите се избират по английското име, а се пишат и на български или с код
+        if (!$matches && ($Type->params['mvc'] ?? null) === 'drdata_Countries') {
+            $id = drdata_Countries::fetchField(array("#commonNameBg = '[#1#]' OR #commonName = '[#1#]' OR #formalName = '[#1#]' OR #letterCode2 = '[#1#]' OR #letterCode3 = '[#1#]'", $value), 'id');
+            if ($id) $matches = self::recordTitles($Type->getOptions(1, '', $id, true));
+        }
+        if (count($matches) === 1) return (string) key($matches);
+
+        $list = array();
+        foreach (array_slice($matches ?: $found, 0, 40, true) as $id => $title) $list[] = "{$title} ({$id})";
+
+        return array('error' => $matches ? 'Several records match. Pass one of them exactly: ' . implode('; ', $list)
+            : 'No record with this name. Pass its exact name or id' . ($list ? '; similar: ' . implode('; ', $list) : '') . '.');
+    }
+
+
+    /**
+     * Опциите на type_Key2 като id => име
+     */
+    protected static function recordTitles($options)
+    {
+        $res = array();
+        foreach ((array) $options as $id => $title) {
+            if (is_object($title)) $title = !empty($title->group) ? null : ($title->title ?? null);
+            if (ctype_digit((string) $id) && is_scalar($title)) $res[$id] = aida_utility_Text::plain($title);
+        }
+
+        return $res;
+    }
+
+
+    /**
      * Класът, който се казва до полето: само за записи от менюто, другите препратки го носят в себе си
      *
      * @param array|null $target

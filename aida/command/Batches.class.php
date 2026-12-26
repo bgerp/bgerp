@@ -21,6 +21,8 @@ class aida_command_Batches
      */
     public function getCommands()
     {
+        $text = array('type' => 'string');
+
         return array(
             'batches.getDefinitions' => array(
                 'version' => 1,
@@ -29,6 +31,16 @@ class aida_command_Batches
                 'params'  => array(
                     'type'       => 'object',
                     'properties' => array('docHandle' => array('type' => 'string'), 'docHandles' => array('type' => 'array'), 'templates' => array('type' => 'boolean')),
+                ),
+            ),
+            'batches.setDefinition' => array(
+                'version' => 1,
+                'write'   => true,
+                'packs'   => 'batch',
+                'params'  => array(
+                    'type'       => 'object',
+                    'properties' => array('docHandle' => $text, 'templateId' => array('type' => 'integer'), 'batchCaption' => $text, 'alwaysRequire' => $text, 'onlyExistingBatches' => $text),
+                    'required'   => array('docHandle'),
                 ),
             ),
         );
@@ -46,6 +58,8 @@ class aida_command_Batches
      */
     public function run($command, $args, $context)
     {
+        if ($command === 'batches.setDefinition') return aida_Commands::fromRefusal(aida_utility_Batches::setDefinition($args));
+
         return aida_utility_Batches::getDefinitions($args);
     }
 }

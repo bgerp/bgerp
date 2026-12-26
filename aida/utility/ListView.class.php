@@ -2211,6 +2211,10 @@ class aida_utility_ListView
 
             return array('error' => "'{$value}' is not a handle; pass the handle (#F… for a folder) or the id.");
         }
+        if ($Type instanceof type_Key2) {
+
+            return aida_utility_References::findRecord($Type, trim($value));
+        }
         $key = self::optionKey($Type, is_object($field) ? ($field->options ?? null) : null, $value);
 
         return ($key === null) ? $value : $key;

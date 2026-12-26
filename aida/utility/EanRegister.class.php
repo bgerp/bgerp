@@ -508,6 +508,152 @@ class aida_utility_EanRegister
 
 
     /**
+     * Дава наш номер на опаковка на артикул. Предупреждението се връща с needsConfirmation, без запис;
+     * потвърденото извикване е нова заявка
+     *
+     * @param array $params docHandle, packaging, code, replace, confirm
+     *
+     * @return array
+     */
+    public static function assign($params)
+    {
+        $product = aida_utility_ProductParams::resolveProduct($params['docHandle'] ?? '');
+        if (isset($product['error'])) {
+
+            return self::refuse($product['error']['reason'], $product['error']['message']);
+        }
+
+        // Опаковката на артикула
+        $packs = array();
+        $query = cat_products_Packagings::getQuery();
+        $query->where(array("#productId = '[#1#]'", $product['id']));
+        while ($rec = $query->fetch()) {
+            $packs[$rec->id] = $rec;
+        }
+        $names = array();
+        foreach ($packs as $rec) {
+            $names[] = cat_UoM::getVerbal($rec->packagingId, 'name');
+        }
+
+        $packName = trim((string) ($params['packaging'] ?? ''));
+        $packRec = null;
+        if ($packName === '') {
+            if (countR($packs) != 1) {
+
+                return self::refuse('packaging_required', 'Name the packaging row.', array('packagings' => $names));
+            }
+            $packRec = reset($packs);
+        } else {
+            $uom = cat_UoM::fetchBySinonim($packName);
+            foreach ($packs as $rec) {
+                if ($uom && $rec->packagingId == $uom->id) {
+                    $packRec = $rec;
+                }
+            }
+            if (!$packRec) {
+
+                return self::refuse('no_such_row', "The product has no packaging row '{$packName}'. Add the row first.", array('packagings' => $names));
+            }
+        }
+        $packaging = cat_UoM::getVerbal($packRec->packagingId, 'name');
+
+        if (!cat_products_Packagings::haveRightFor('edit', $packRec)) {
+
+            return self::refuse('no_rights', 'The user may not edit this packaging row (rights, product state or a closed row).');
+        }
+
+        $old = !empty($packRec->eanCode) ? $packRec->eanCode : null;
+        $code = trim((string) ($params['code'] ?? ''));
+        if ($old !== null && $old === $code) {
+
+            return array('success' => true, 'changed' => false, 'product' => $product['docHandle'], 'packaging' => $packaging, 'eanCode' => $old);
+        }
+        if ($old !== null && empty($params['replace'])) {
+
+            return self::refuse('row_has_code', "The row already has barcode {$old}. Pass replace=true to change it.", array('eanCode' => $old, 'ours' => (bool) cat_EanPrefixes::getByCode($old)));
+        }
+
+        $lock = self::LOCK;
+        if (!core_Locks::obtain($lock, 60, 5, 1)) {
+
+            return self::refuse('busy', 'Another EAN is being assigned. Retry.');
+        }
+
+        try {
+            if ($code === '') {
+                if (!cat_EanPrefixes::haveActive()) {
+
+                    return self::refuse('no_range', 'No active EAN range is entered in the catalogue (Баркодове > Диапазони).');
+                }
+                $code = cat_EanPrefixes::getNextFreeCode();
+                if (!$code) {
+
+                    return self::refuse('range_full', 'There is no free number in the active ranges.');
+                }
+            } else {
+                if (!preg_match('/^[0-9]{13}$/', $code) || !cls::get('gs1_TypeEan')->isValidEan($code)) {
+
+                    return self::refuse('invalid_code', 'Not a valid EAN-13.', array('code' => $code));
+                }
+                if (!cat_EanPrefixes::getByCode($code)) {
+
+                    return self::refuse('not_ours', 'The number is not from our ranges. A supplier barcode is entered in the packaging row itself.', array('code' => $code));
+                }
+            }
+
+            $taken = cat_Products::getByCode($code);
+            if (is_object($taken) && ($taken->productId != $product['id'] || $taken->packagingId != $packRec->packagingId)) {
+
+                return self::refuse('code_taken', 'The number is already on another product or row.', array('code' => $code, 'product' => self::productHandle($taken->productId)));
+            }
+
+            $warning = null;
+            $err = cat_EanPrefixes::checkProductCode($code, $product['id'], $packRec->packagingId, $warning);
+            $cRec = cat_EanCodes::fetch(array("#code = '[#1#]' AND #state != 'rejected'", $code));
+            $registry = is_object($cRec) ? self::codeRow($cRec) : null;
+            if ($err) {
+
+                return self::refuse('code_not_allowed', strip_tags(tr($err)), array('code' => $code, 'register' => $registry));
+            }
+            if ($warning && empty($params['confirm'])) {
+
+                return array('success' => false, 'needsConfirmation' => true, 'warning' => strip_tags(tr($warning)), 'code' => $code, 'register' => $registry);
+            }
+
+            try {
+                $packRec->eanCode = $code;
+                cat_products_Packagings::save($packRec, 'eanCode');
+                cat_products_Packagings::logWrite('Даден EAN код', $packRec->id);
+            } catch (core_exception_Redirect $e) {
+                throw $e;
+            } catch (Throwable $e) {
+                reportException($e);
+
+                return self::refuse('write_failed', 'The write failed; read the product before any retry.', array('outcomeUnknown' => true, 'product' => $product['docHandle'], 'packaging' => $packaging, 'code' => $code));
+            }
+        } finally {
+            core_Locks::release($lock);
+        }
+
+        $saved = cat_products_Packagings::fetchField($packRec->id, 'eanCode', false);
+        if ($saved !== $code) {
+
+            return self::refuse('write_failed', 'The barcode was not saved; read the product before any retry.', array('product' => $product['docHandle'], 'packaging' => $packaging));
+        }
+
+        return array(
+            'success' => true,
+            'changed' => true,
+            'product' => $product['docHandle'],
+            'packaging' => $packaging,
+            'eanCode' => $code,
+            'previousCode' => $old,
+            'previousRetired' => $old !== null && (bool) cat_EanPrefixes::getByCode($old),
+        );
+    }
+
+
+    /**
      * Отказ с причина
      */
     protected static function refuse($reason, $message, $extra = array())

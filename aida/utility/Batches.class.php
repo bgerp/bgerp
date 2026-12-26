@@ -69,6 +69,100 @@ class aida_utility_Batches
 
 
     /**
+     * Задава партидност на артикул, който още няма
+     *
+     * @param array $params docHandle, templateId (по избор), batchCaption, alwaysRequire, onlyExistingBatches
+     *
+     * @return array
+     */
+    public static function setDefinition($params)
+    {
+        $product = aida_utility_ProductParams::resolveProduct($params['docHandle'] ?? null);
+        if (isset($product['error'])) {
+            return aida_utility_ProductParams::refuse($product['error']['reason'], $product['error']['message']);
+        }
+        $productId = $product['id'];
+
+        $options = array();
+        foreach (array('alwaysRequire', 'onlyExistingBatches') as $name) {
+            $value = $params[$name] ?? null;
+            if ($value === null || $value === '') {
+                continue;
+            }
+            if (!is_string($value) || !in_array($value, array('auto', 'no', 'yes'), true)) {
+                return aida_utility_ProductParams::refuse('invalid_value', "{$name} must be one of auto, no, yes.");
+            }
+            $options[$name] = $value;
+        }
+        $caption = $params['batchCaption'] ?? null;
+        if ($caption !== null && $caption !== '') {
+            if (!is_string($caption)) {
+                return aida_utility_ProductParams::refuse('invalid_value', 'batchCaption must be a string.');
+            }
+            $caption = trim(aida_utility_GeneratedText::normalize($caption));
+            if (mb_strlen($caption) > 20) {
+                return aida_utility_ProductParams::refuse('invalid_value', 'batchCaption is at most 20 characters.');
+            }
+            if ($caption !== '') {
+                $options['batchCaption'] = $caption;
+            }
+        }
+
+        $templateId = $params['templateId'] ?? null;
+        if ($templateId !== null && $templateId !== '') {
+            $templateId = ctype_digit((string) $templateId) ? (int) $templateId : 0;
+            $tRec = $templateId ? batch_Templates::fetch($templateId) : null;
+            if (!is_object($tRec) || ($tRec->state ?? null) !== 'active') {
+                return aida_utility_ProductParams::refuse('unknown_template', 'No active batch type with this templateId. Use ' . aida_Commands::name('batches.getDefinitions') . ' to see the types.');
+            }
+        } else {
+            $templateId = null;
+        }
+
+        $lock = 'aida_batchdef_' . $productId;
+        if (!core_Locks::obtain($lock, 60, 2, 1)) {
+            return aida_utility_ProductParams::refuse('busy', 'The batch type of this product is being changed. Read ' . aida_Commands::name('batches.getDefinitions') . ' before retrying.');
+        }
+        try {
+            $current = batch_Defs::fetch(array("#productId = [#1#]", $productId), '*', false);
+            if (is_object($current)) {
+                return aida_utility_ProductParams::refuse('already_defined', 'The product already has a batch type; changing it is done in the product UI.') + array('product' => self::describeProduct($product));
+            }
+            if (cat_Products::fetchField($productId, 'canStore') !== 'yes') {
+                return aida_utility_ProductParams::refuse('not_storable', 'Only storable products can have batches.');
+            }
+            $newRec = (object) array('productId' => $productId);
+            if (!batch_Defs::haveRightFor('add', $newRec)) {
+                $roles = batch_Defs::getRequiredRoles('add', $newRec);
+
+                return aida_utility_ProductParams::refuse('no_rights', "You do not have rights to add a batch type to {$product['docHandle']}." . ($roles && $roles !== 'no_one' ? " Required roles: {$roles}." : ' It is not allowed for this product.'));
+            }
+
+            try {
+                // Без templateId: по драйвера на артикула, прототипа или категорията
+                $defId = batch_Defs::force($productId, $templateId, $options);
+                if (empty($defId)) {
+                    return aida_utility_ProductParams::refuse('no_default', 'The product has no default batch type. Pass templateId from ' . aida_Commands::name('batches.getDefinitions') . '.');
+                }
+                batch_Defs::$cache = array();
+                cls::get('batch_Defs')->logWrite('Добавена партидност от AI', $defId);
+                log_Data::flush();
+            } catch (core_exception_Redirect $e) {
+                throw $e;
+            } catch (Throwable $e) {
+                reportException($e);
+
+                return array('success' => false, 'outcomeUnknown' => true, 'error' => 'The write failed; read ' . aida_Commands::name('batches.getDefinitions') . ' before any retry.', 'docHandle' => $product['docHandle']);
+            }
+
+            return array('success' => true, 'created' => true, 'product' => self::describeProduct($product));
+        } finally {
+            core_Locks::release($lock);
+        }
+    }
+
+
+    /**
      * Описание на артикула и текущата му партидност
      */
     protected static function describeProduct($product)

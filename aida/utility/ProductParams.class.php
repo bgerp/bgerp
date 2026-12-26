@@ -750,7 +750,7 @@ class aida_utility_ProductParams
             if (!$exact) {
                 $value = self::normalizeProse($pRec, $Type, $value, $previousValue);
             }
-            $parsed = self::parseValue($Type, $value);
+            $parsed = self::parseValue($Type, $value, $exact);
             if (isset($parsed['error'])) {
                 return $parsed;
             }
@@ -971,8 +971,14 @@ class aida_utility_ProductParams
 
     /**
      * Стойността през типа на параметъра; файловете трябва да са достъпни за потребителя
+     *
+     * @param core_Type $Type
+     * @param string    $value
+     * @param bool      $exact - записана стойност, а не въведена от човек: числото е само id
+     *
+     * @return array value или отказ
      */
-    public static function parseValue($Type, $value)
+    public static function parseValue($Type, $value, $exact = false)
     {
         if ($Type instanceof fileman_FileType || $Type instanceof fileman_type_Files) {
             foreach (preg_split('/[\s,;|]+/', $value, -1, PREG_SPLIT_NO_EMPTY) as $fh) {
@@ -982,7 +988,12 @@ class aida_utility_ProductParams
                 }
             }
         }
-        $choice = self::resolveChoice($Type, $value);
+        if ($Type instanceof type_Key2 && !$exact) {
+            $id = aida_utility_References::findRecord($Type, $value);
+            $choice = is_array($id) ? self::refuse('invalid_value', $id['error']) : array('value' => $id);
+        } else {
+            $choice = self::resolveChoice($Type, $value);
+        }
         if (isset($choice['error'])) {
             return $choice;
         }
@@ -1048,7 +1059,7 @@ class aida_utility_ProductParams
     /**
      * Отказ: нищо не е записано
      */
-    protected static function refuse($reason, $message)
+    public static function refuse($reason, $message)
     {
         return array('success' => false, 'error' => $message, 'reason' => $reason);
     }

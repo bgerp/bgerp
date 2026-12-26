@@ -53,6 +53,15 @@ class aida_command_Contragents
                     'required'   => array('folderHandle'),
                 ),
             ),
+            'contragents.setParam' => array(
+                'version' => 1,
+                'write'   => true,
+                'params'  => array(
+                    'type'       => 'object',
+                    'properties' => array('folderHandle' => $text, 'paramId' => $int, 'paramName' => $text, 'value' => $text),
+                    'required'   => array('folderHandle', 'value'),
+                ),
+            ),
         );
     }
 
@@ -79,6 +88,8 @@ class aida_command_Contragents
                 return $this->listDormantCompanies($args, $userId, $getChecks);
             case 'contragents.getStats':
                 return $this->getRelationshipStats($args['companyId'], $userId, $getChecks);
+            case 'contragents.setParam':
+                return aida_Commands::fromRefusal(aida_utility_ContragentParams::set($args));
             default:
                 return aida_utility_ContragentParams::get($args['folderHandle']);
         }

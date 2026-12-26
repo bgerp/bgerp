@@ -43,6 +43,16 @@ class aida_command_Ean
                     'properties' => array('threads' => $text, 'entries' => array('type' => 'array')),
                 ),
             ),
+            'ean.assign' => array(
+                'version' => 1,
+                'write'   => true,
+                'packs'   => 'cat',
+                'params'  => array(
+                    'type'       => 'object',
+                    'properties' => array('docHandle' => $text, 'packaging' => $text, 'code' => $text, 'replace' => array('type' => 'boolean'), 'confirm' => array('type' => 'boolean')),
+                    'required'   => array('docHandle'),
+                ),
+            ),
         );
     }
 
@@ -58,6 +68,8 @@ class aida_command_Ean
      */
     public function run($command, $args, $context)
     {
+        if ($command === 'ean.assign') return aida_Commands::fromRefusal(aida_utility_EanRegister::assign($args));
+
         return $command === 'ean.saveRegister' ? aida_Commands::fromRefusal(aida_utility_EanRegister::save($args)) : aida_utility_EanRegister::get($args);
     }
 }
