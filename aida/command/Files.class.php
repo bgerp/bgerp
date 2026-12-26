@@ -109,6 +109,17 @@ class aida_command_Files
                     'required'   => array('fh', 'commentRevision', 'text'),
                 ),
             ),
+            // Който има линка, вижда файла до изтичането му
+            'files.createViewLink' => array(
+                'version' => 1,
+                'write'   => true,
+                'packs'   => 'proofview',
+                'params'  => array(
+                    'type'       => 'object',
+                    'properties' => array('fh' => $text, 'displayName' => $text, 'validForSeconds' => $int),
+                    'required'   => array('fh'),
+                ),
+            ),
             'files.readForm' => array(
                 'version' => 1,
                 'write'   => false,
@@ -173,7 +184,7 @@ class aida_command_Files
 
 
     /**
-     * Архиви, бележки към версиите, коментари в Office и формуляри; null - друга команда
+     * Архиви, бележки към версиите, коментари в Office, линкове за разглеждане и формуляри; null - друга команда
      *
      * @return array|null
      */
@@ -186,6 +197,7 @@ class aida_command_Files
             'files.getVersionNotes' => function () use ($args) { return aida_utility_FileVersionNotes::read($args); },
             'files.addVersionNote' => function () use ($args) { return aida_utility_FileVersionNotes::add($args); },
             'files.addOfficeComment' => function () use ($args) { return aida_utility_OfficeCommentWriter::add($args); },
+            'files.createViewLink' => function () use ($args) { return self::createViewLink($args); },
             'files.readForm' => function () use ($args) { return aida_utility_PdfForms::read($args); },
             'files.fillForm' => function () use ($args) { return aida_utility_PdfForms::fill($args); },
         )[$command] ?? null;
@@ -194,6 +206,21 @@ class aida_command_Files
         return aida_utility_CurrentContext::run(null, function () use ($run) {
             return aida_Commands::fromRefusal($run());
         }, $this->getCommands()[$command]['write']);
+    }
+
+
+    /**
+     * Линк с изтичащ срок за разглеждане на файла
+     *
+     * @return array данните на линка или error и reason
+     */
+    protected static function createViewLink($args)
+    {
+        $rec = fileman_Files::fetchByFh($args['fh']);
+        if (!$rec) return array('error' => 'File not found: ' . $args['fh'], 'reason' => 'file_not_found');
+        $res = proofview_Links::issue($rec, $args['validForSeconds'] ?? proofview_Links::DEFAULT_TTL, $args['displayName'] ?? null);
+
+        return isset($res['error']) ? $res + array('reason' => 'failed') : $res;
     }
 
 
