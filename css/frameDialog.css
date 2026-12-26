@@ -128,6 +128,11 @@ dialog.ef-frame-dialog::backdrop {
     align-content: start;
     flex: 1;
 }
+.fm-media-preview:is([data-layout=slider], [data-layout=gallery]) {
+    display: block;
+    background: white;
+    padding-top: 0;
+}
 .fm-media-preview[data-layout=grid] {
     grid-template-columns: repeat(auto-fill, minmax(min(100%, 128px), 1fr));
 }

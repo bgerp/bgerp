@@ -6,6 +6,7 @@
 <title>Picker upload lifetime</title>
 <link rel="stylesheet" href="../../css/frameDialog.css">
 <link rel="stylesheet" href="../css/uploadCenter.css">
+<link rel="stylesheet" href="../css/mediaSlider.css">
 <body>
 <pre id="report">Running…</pre>
 <form class="richEdit">
@@ -35,6 +36,7 @@
 <script src="../js/uploadCenter.js"></script>
 <script src="../js/filePicker.js"></script>
 <script src="../js/richtextFiles.js"></script>
+<script src="../js/mediaSlider.js"></script>
 <script src="../js/richtextMedia.js"></script>
 <script src="../js/pickerUploads.js"></script>
 <script src="../js/richtextPaste.js"></script>
@@ -45,7 +47,8 @@ const find = selector => document.querySelector(selector);
 const form = find('form'), editor = find('#body'), report = find('#report');
 const options = {owner:'test', app:'parent-upload-test', error:'Error', incomplete:'Some files have not uploaded.'};
 options.media = {title:'Media', apply:'Apply', back:'Back', auto:'Auto', grid:'Grid', small:'Thumbnail',
-    stack:'Stacked', none:'Original', changed:'Text changed'};
+    stack:'Stacked', none:'Original', changed:'Text changed', slider:'Slider', gallery:'Gallery',
+    player:{prev:'Previous', next:'Next', js:'../../slick/1.9/js/slick.js', css:'../../slick/1.9/css/slick.css'}};
 const inPanel = location.search === '?panel';
 if (inPanel) options.large = {threshold:1};
 const started = [], sent = [], acknowledged = [], discarded = [], blocked = new Map();
@@ -536,6 +539,25 @@ async function testMedia() {
         document.querySelectorAll('dialog[open]').length === 1 && !frame.offsetWidth, 'one dialog previews only selected images');
     find('button[data-layout=grid]').click();
     check(preview().dataset.layout === 'grid' && editor.value === before + raw + after, 'live layout preview leaves editor unchanged');
+    const track = () => find('.fm-media-preview .slick-initialized');
+    const count = () => find('.fm-slide-nav output')?.textContent;
+    check(!window.jQuery.fn.slick, 'static layouts need no slider library');
+    find('button[data-layout=slider]').click();
+    await waitFor(track);
+    check(count() === '1 / 2' && !find('.fm-slide-thumbs') && !find('.slick-cloned') &&
+        find('.fm-slide-prev').disabled, 'slider has no duplicate photos');
+    find('.fm-slide-next').click();
+    await waitFor(() => count() === '2 / 2');
+    check(find('.fm-slide-next').disabled && !find('.fm-slide-prev').disabled, 'manual navigation to last picture');
+    const old = track();
+    find('button[data-layout=gallery]').click();
+    await waitFor(track);
+    check(!old.classList.contains('slick-initialized') && find('.fm-slide-thumbs').children.length === 2,
+        'switching layouts removes the old slider and creates individual thumbnails');
+    find('.fm-slide-thumbs button:last-child').click();
+    await waitFor(() => count() === '2 / 2');
+    check(find('.fm-slide-thumbs button:last-child').getAttribute('aria-current') === 'true' &&
+        preview().scrollWidth <= preview().clientWidth + 1, 'gallery selection and viewport fit');
     find('.fm-media-panel .fm-media-button').click();
     check(!preview() && frame.offsetWidth && editor.value === before + raw + after, 'Back keeps original order and content');
     action().click();
@@ -554,6 +576,19 @@ async function testMedia() {
     frame.contentWindow.sendInfo([img, img, {size:18}]);
     await waitFor(preview);
     check(preview().dataset.layout === 'stack', 'reopen a media group with its current layout');
+    find('button[data-layout=gallery]').click();
+    await waitFor(track);
+    apply().click();
+    await waitFor(() => !find('.ef-dialog-frame') && !history.state?.efDialog);
+    const gallery = formatted.replace('media=stack', 'media=gallery');
+    check(editor.value === before + gallery + after, 'gallery keeps neighbouring files in place');
+    editor.setSelectionRange(before.length, before.length + gallery.length);
+    check(filemanPicker.openMedia(editor), 'image shortcut reopens an interactive group');
+    frame = find('.ef-dialog-frame');
+    await waitFor(() => frame.contentWindow.sendInfo);
+    frame.contentWindow.sendInfo([img, img, {size:18}]);
+    await waitFor(track);
+    check(preview().dataset.layout === 'gallery' && count() === '1 / 2', 'reopened gallery is interactive');
     find('button[data-layout=none]').click();
     apply().click();
     await waitFor(() => !find('.ef-dialog-frame') && !history.state?.efDialog);
@@ -571,7 +606,8 @@ async function testMedia() {
     frame.contentWindow.sendInfo([img]);
     await waitFor(action);
     action().click();
-    check(preview().querySelectorAll('img').length === 1 && !find('button[data-layout=stack]'), 'single upload offers a thumbnail');
+    check(preview().querySelectorAll('img').length === 1 && !find('button[data-layout=stack]') &&
+        !find('button[data-layout=slider]') && !find('button[data-layout=gallery]'), 'single upload offers a thumbnail');
     find('button[data-layout=grid]').click();
     apply().click();
     await waitFor(() => !find('.ef-dialog-frame') && !history.state?.efDialog);

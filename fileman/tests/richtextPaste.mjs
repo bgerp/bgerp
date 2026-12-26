@@ -162,6 +162,28 @@ test('Оформлението пази оригиналните маркери,
     assert.equal(group.format([first], 'auto'), false);
 });
 
+test('Слайдерът и галерията пазят версиите, повторенията и реда и не прескачат други файлове', () => {
+    const file = '[file=abcd-2]a.jpg[/file]', image = '[img=#photo]';
+    const raw = file + '\n' + image + ' ' + file;
+    for (const layout of ['slider', 'gallery']) {
+        const {field, group} = selectFiles(raw);
+        group.items.forEach(item => item.preview = '/thumb');
+        assert.equal(group.format([group.items[0]], layout), false);
+        assert.equal(group.format([group.items[0], group.items[2]], layout), false);
+        assert.ok(group.format(group.items, layout));
+        const start = '[media=' + layout + ']';
+        assert.equal(field.value, start + raw + '[/media]');
+        const reopened = selectFiles(raw, start, '[/media]');
+        assert.equal(reopened.group.items[2].block.layout, layout);
+        reopened.group.items.forEach(item => item.preview = '/thumb');
+        assert.ok(reopened.group.format(reopened.group.items, 'none'));
+        assert.equal(reopened.field.value, raw);
+        const view = editor('a ' + start + file + '[/media] b');
+        view.context.filemanRemoveMarker(view.field, file);
+        assert.equal(view.field.value, 'a  b');
+    }
+});
+
 test('Повторното оформление не влага блокове и изтриването на последната снимка маха обвивката', () => {
     const marker = '[img=#photo]';
     const {field, group} = selectFiles(marker, 'a [media=auto]', '[/media] b');

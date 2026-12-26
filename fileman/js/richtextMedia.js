@@ -1,3 +1,24 @@
+// Зареждаме Slick само ако е поискан интерактивен преглед. Рамката може да е в друг документ.
+function loadFilemanSlider(doc, assets) {
+    const win = doc.defaultView;
+    if (win.filemanSliderReady) return win.filemanSliderReady;
+    if (win.jQuery?.fn.slick) return Promise.resolve();
+    const css = doc.createElement('link');
+    css.rel = 'stylesheet';
+    css.href = assets.css;
+    const script = doc.createElement('script');
+    script.src = assets.js;
+    win.filemanSliderReady = Promise.all([css, script].map(node => new Promise((resolve, reject) => {
+        node.onload = resolve;
+        node.onerror = reject;
+        doc.head.append(node);
+    }))).catch(error => {
+        win.filemanSliderReady = null;
+        throw error;
+    });
+    return win.filemanSliderReady;
+}
+
 // Втора стъпка в същия диалог. При Аида документът на диалога е този на родителя.
 function filemanRichtextMedia(frame, status, labels, valid, shortcut) {
     const doc = frame.ownerDocument;
@@ -7,9 +28,11 @@ function filemanRichtextMedia(frame, status, labels, valid, shortcut) {
     button.type = 'button';
     button.className = 'fm-media-button';
     button.textContent = labels.title;
-    let panel, current;
+    let panel, current, stopPlayer;
 
     function back() {
+        stopPlayer?.();
+        stopPlayer = null;
         panel?.remove();
         panel = null;
         dialog.classList.remove('fm-show-media');
@@ -40,14 +63,42 @@ function filemanRichtextMedia(frame, status, labels, valid, shortcut) {
         error.setAttribute('role', 'alert');
         const initial = photos[0].block?.layout;
         const choices = photos.length === 1 ? ['auto', 'grid'] : ['auto', 'grid', 'stack'];
+        if (labels.player && group.canSlide(photos)) choices.push('slider', 'gallery');
         if (photos.some(item => item.block)) choices.push('none');
+        const pictures = [];
         let selected;
         function choose(layout) {
             selected = layout;
             for (const option of layouts.children) {
                 option.setAttribute('aria-pressed', String(option.dataset.layout === layout));
             }
+            stopPlayer?.();
+            stopPlayer = null;
             preview.dataset.layout = layout;
+            preview.replaceChildren();
+            if (layout !== 'slider' && layout !== 'gallery') {
+                pictures.forEach((img, i) => {
+                    preview.append(img);
+                    add(preview, 'span', photos[i].name);
+                });
+                return;
+            }
+            const player = add(preview, 'div', '', 'fm-media-player fm-media-' + layout);
+            player.dataset.preview = '';
+            player.dataset.prev = labels.player.prev;
+            player.dataset.next = labels.player.next;
+            const track = add(player, 'div', '', 'fm-slides');
+            pictures.forEach((img, i) => {
+                const slide = add(track, 'div');
+                slide.dataset.thumb = photos[i].preview;
+                slide.append(img);
+            });
+            loadFilemanSlider(doc, labels.player).then(() => {
+                if (player.isConnected) stopPlayer = filemanMediaSlider(player);
+            }, () => {
+                // При проблем с библиотеката снимките остават видими и изборът се запазва.
+                if (player.isConnected) player.replaceWith(...pictures);
+            });
         }
         for (const layout of choices) {
             const name = photos.length === 1 && layout === 'grid' ? labels.small : labels[layout];
@@ -56,7 +107,8 @@ function filemanRichtextMedia(frame, status, labels, valid, shortcut) {
             option.onclick = () => choose(layout);
         }
         for (const item of photos) {
-            const img = add(preview, 'img');
+            const img = doc.createElement('img');
+            pictures.push(img);
             img.alt = item.name;
             img.loading = 'lazy';
             if (item.mediaPreview) {
@@ -73,7 +125,6 @@ function filemanRichtextMedia(frame, status, labels, valid, shortcut) {
                 };
             }
             img.src = item.mediaPreview || item.preview;
-            add(preview, 'span', item.name);
         }
         choose(choices.includes(initial) && photos.every(item => item.block?.layout === initial) ? initial : 'auto');
         apply.onclick = () => {

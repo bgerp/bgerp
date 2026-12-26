@@ -28,7 +28,7 @@ class Fixture
     static $user = 1, $session = 'one', $role = true, $bucket = true, $add = true, $group = true, $active = true;
     static $time = 100, $name = 'sample.png', $risk = 0, $cms = true;
     static $canUpload = true, $canDelete = false, $sharedTo = '', $roles = '', $initSize = null;
-    static $created = false, $download = true;
+    static $created = false, $download = true, $slick = false;
 }
 class core_Permanent {
     static $data;
@@ -61,7 +61,17 @@ class Mode {
     static function is($key, $value = true) { return (self::$modes[$key] ?? null) === $value; }
 }
 class core_Users { static function getCurrent() { return Fixture::$user; } }
-class core_Packs { static function isInstalled($name) { return $name === 'cms' && Fixture::$cms; } }
+class core_Packs {
+    static function isInstalled($name) { return $name === 'cms' && Fixture::$cms || $name === 'slick' && Fixture::$slick; }
+}
+class core_BaseClass {}
+class slick_Setup { static function get($name) { return '1.9'; } }
+class ht { static function escapeAttr($value) { return htmlspecialchars($value, ENT_QUOTES); } }
+class jquery_Jquery {
+    static function run($tpl, $code) { $tpl->push($code); }
+    static function runAfterAjax($tpl, $code) { $tpl->push($code); }
+}
+require getFullPath('slick/Driver.class.php');
 class core_HackDetector { static function check($value, $level) {} }
 class core_Type {
     public $error;
@@ -413,14 +423,18 @@ try {
     checkPaste(Fixture::$result === array(array('size'=>58,'url'=>'/single/file01-2'),
         array('size'=>58,'url'=>'/single/file01','preview'=>'/thumb/deferred','mediaPreview'=>'/thumb/deferred'), null,null,null),
         'version and allowed gallery preview');
-    $render = function ($text) {
+    $render = function ($text, &$assets = null) {
         $mvc = new class {
             public $_htmlBoard = array();
             function getPlace() { return 'img' . count($this->_htmlBoard); }
             function getNotAccessMsg() { return 'no-access'; }
         };
         (new fileman_RichTextPlg())->on_BeforeCatchRichElements($mvc, $text);
-        foreach ($mvc->_htmlBoard as $key => $block) $text = str_replace("[#{$key}#]", (string) $block, $text);
+        $assets = array();
+        foreach ($mvc->_htmlBoard as $key => $block) {
+            $assets = array_merge($assets, $block->assets);
+            $text = str_replace("[#{$key}#]", (string) $block, $text);
+        }
         return $text;
     };
     $raw = "[file=file01]text.txt[/file]\n[img=#demo]";
@@ -434,15 +448,44 @@ try {
         'a misleading label cannot turn a non-image into a thumbnail');
     checkPaste(strpos($render('[media=grid][img=#demo][/media]'), 'image:file01:150:local') !== false, 'compact thumbnail');
     checkPaste($render('[media=auto]text ' . $raw . '[/media]') === 'text ' . $raw, 'keep intervening text');
+    $gallery = str_replace('auto', 'gallery', $block);
+    $slider = str_replace('auto', 'slider', $block);
+    $html = $render($gallery, $assets);
+    checkPaste(!$assets && substr_count($html, 'image:file01') === 2, 'without Slick all photos remain visible');
+    Fixture::$slick = true;
+    $parent = new ET();
+    fileman_Upload::addPickerUploadAssets($parent);
+    checkPaste(in_array('fileman/js/mediaSlider.js', $parent->assets) && !in_array('slick/1.9/js/slick.js', $parent->assets) &&
+        strpos($parent->html, '"player"') !== false, 'editor loads Slick only for interactive previews');
+    $html = $render($slider, $assets);
+    checkPaste(substr_count($html, 'image:file01:620:local:media-img0') === 2 && strpos($html, 'fm-media-player') !== false &&
+        strpos($html, 'data-thumb') === false, 'slider retains duplicates and zoom group');
+    checkPaste(!array_diff(array('slick/1.9/js/slick.js', 'slick/1.9/css/slick.css', 'fileman/js/mediaSlider.js',
+        'fileman/css/mediaSlider.css', 'initFilemanMediaSliders();', 'initFilemanMediaSliders'), $assets) &&
+        !in_array('slick/1.9/css/slick-theme.css', $assets), 'configured Slick, common controls and AJAX initialization');
+    $html = $render($gallery);
+    checkPaste(substr_count($html, "data-thumb='/thumb/deferred'") === 2 && strpos($html, 'fm-media-gallery') !== false,
+        'gallery has a permitted thumbnail per occurrence');
+    $html = $render('[media=slider][img=#demo][/media]', $assets);
+    checkPaste(!$assets && substr_count($html, 'image:file01') === 1, 'last remaining picture renders without controls');
+    $html = $render('[media=slider][img=#demo][file=file01-2]fake.jpg[/file][/media]', $assets);
+    checkPaste(!$assets && strpos($html, 'link:file01-2') !== false, 'non-images keep their links outside the slider');
     Mode::$modes = array('text'=>'plain');
+    checkPaste($render($gallery) === $render($block), 'plain gallery preserves original markers');
     checkPaste($render($block) === "[file=file01]text.txt[/file]\ndemo", 'plain text keeps the link and image title');
     foreach (array(array('text'=>'xhtml'), array('pdf'=>true), array('printing'=>true)) as $mode) {
         Mode::$modes = $mode;
+        $html = $render($gallery, $assets);
+        checkPaste(!$assets && substr_count($html, ':absolute:') === 2 && strpos($html, 'data-thumb') === false,
+            'gallery prints all photos without scripts');
         $html = $render(str_replace('auto', 'stack', $block));
         checkPaste(substr_count($html, ':absolute:') === 2 && strpos($html, 'display:grid') === false, 'static image layout');
     }
     Mode::$modes = array();
     Fixture::$group = false;
+    $html = $render($gallery, $assets);
+    checkPaste(!$assets && strpos($html, 'data-thumb') === false && substr_count($html, 'no-access') === 1 && substr_count($html, 'image:') === 1,
+        'missing gallery rights keep permitted files visible without interactive controls');
     checkPaste(substr_count($render($block), 'no-access') === 1, 'gallery access checked again when rendering');
     $controller->act_RichtextFiles();
     checkPaste(Fixture::$result[0] && !Fixture::$result[1], 'no metadata for inaccessible gallery');
@@ -454,6 +497,9 @@ try {
     Fixture::$download = true;
     Fixture::$file->dangerRate = 0.1;
     checkPaste(substr_count($render($block), 'no-access') === 2, 'no media for unsafe files');
+    $html = $render($gallery, $assets);
+    checkPaste(!$assets && strpos($html, 'data-thumb') === false && substr_count($html, 'no-access') === 2,
+        'unsafe files do not provide thumbnails');
     $controller->act_RichtextFiles();
     checkPaste(!array_filter(Fixture::$result), 'no preview for unsafe files');
     foreach (array('user'=>2, 'time'=>4100, 'canUpload'=>false, 'initSize'=>array_fill(0, 33, 'file01')) as $key=>$value) {

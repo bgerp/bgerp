@@ -687,8 +687,7 @@ class fileman_Upload extends core_Manager
 
         $info = array('size' => (int) $file->fileLen, 'url' => fileman_Files::getUrlToSingle($ref));
         if (thumb_Img::isAllowedForThumb($ref)) {
-            $thumb = new thumb_Img($ref, 88, 88, 'fileman');
-            $info['preview'] = $thumb->getUrl('deferred');
+            $info['preview'] = fileman_RichtextMedia::getThumbnailUrl($ref);
             // Браузърът заявява по-голямата миниатюра само при отваряне на „Медия“.
             $preview = new thumb_Img($ref, 620, 620, 'fileman');
             $info['mediaPreview'] = $preview->getUrl('deferred');
@@ -725,6 +724,15 @@ class fileman_Upload extends core_Manager
             ),
             'large' => self::getLargeUploadOptions(), 'error' => tr('Грешка при качване на файл'),
             'incomplete' => tr('Има некачени файлове. Да продължа ли без тях?||Some files were not uploaded. Continue without them?'));
+        if (core_Packs::isInstalled('slick')) {
+            $tpl->push('fileman/js/mediaSlider.js', 'JS', true);
+            $tpl->push('fileman/css/mediaSlider.css', 'CSS', true);
+            $assets = slick_Driver::getCoreAssets();
+            $settings['media']['slider'] = tr('Слайдер||Slider');
+            $settings['media']['gallery'] = tr('Галерия||Gallery');
+            $settings['media']['player'] = fileman_RichtextMedia::playerLabels() +
+                array('js' => sbf($assets['js'], ''), 'css' => sbf($assets['css'], ''));
+        }
         $tpl->appendOnce('filemanPicker.configure(' . json_encode($settings, JSON_HEX_TAG) . ');', 'SCRIPTS');
     }
 
