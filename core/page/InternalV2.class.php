@@ -447,6 +447,8 @@ class core_page_InternalV2 extends core_page_InternalModern
                 "<div id='main-container' class='v2-app clearfix21 [#HAS_SCROLL_SUPPORT#]'>" .
                     "<div class='v2-backdrop'></div>" .
                     $sidebar .
+                    // Излишен затварящ таг в съдържанието не трябва да извади панела от #main-container.
+                    '[#SIDE_PANEL#]' .
                     "<div class='v2-main'>" .
                         $topbar .
                         "<!--ET_BEGIN NAV_BAR--><div id=\"navBar\">[#NAV_BAR#]</div>\n<!--ET_END NAV_BAR-->" .
@@ -454,7 +456,6 @@ class core_page_InternalV2 extends core_page_InternalModern
                         "<main class='v2-content'>[#PAGE_CONTENT#]</main>" .
                         '[#DEBUG#]' .
                     '</div>' .
-                    '[#SIDE_PANEL#]' .
                 '</div>'
             );
             
