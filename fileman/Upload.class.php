@@ -691,6 +691,8 @@ class fileman_Upload extends core_Manager
             // Браузърът заявява по-голямата миниатюра само при отваряне на „Медия“.
             $preview = new thumb_Img($ref, 620, 620, 'fileman');
             $info['mediaPreview'] = $preview->getUrl('deferred');
+        } elseif ($playback = fileman_RichtextMedia::getPlayback($ref, $file)) {
+            $info['playback'] = $playback;
         }
 
         return $info;
@@ -712,6 +714,7 @@ class fileman_Upload extends core_Manager
         self::addTransportAssets($tpl);
         self::addUploadCenter($tpl);
         $tpl->push('fileman/js/richtextFiles.js', 'JS', true);
+        fileman_RichtextMedia::addPlaylistAssets($tpl);
         $tpl->push('fileman/js/richtextMedia.js', 'JS', true);
         $tpl->push('fileman/js/pickerUploads.js', 'JS', true);
         $settings = array('app' => EF_APP_NAME, 'owner' => fileman_ChunkedUpload::getOwner(),
@@ -719,6 +722,8 @@ class fileman_Upload extends core_Manager
                 'title' => tr('Медия||Media'), 'back' => tr('Назад||Back'), 'apply' => tr('Приложи||Apply'),
                 'auto' => tr('Автоматично||Auto'), 'grid' => tr('Решетка||Grid'),
                 'small' => tr('Миниатюра||Thumbnail'), 'stack' => tr('Една под друга||Stacked'),
+                'video' => tr('Видео||Video'), 'audio' => tr('Аудио||Audio'),
+                'playbackError' => fileman_RichtextMedia::playbackError(),
                 'none' => tr('Без оформление||Original formatting'),
                 'changed' => tr('Текстът е променен. Маркирайте файловете отново.||The text has changed. Select the files again.'),
             ),

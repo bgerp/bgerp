@@ -184,6 +184,32 @@ test('Слайдерът и галерията пазят версиите, по
     }
 });
 
+test('Поредиците изискват правилния тип, пазят версиите и не поглъщат другите файлове', () => {
+    const file = '[file=abcd-2]clip.mp4[/file]', doc = '[file=note1]clip.mp4[/file]';
+    const raw = file + '\n' + file + ' ' + doc + ' ' + file;
+    for (const kind of ['video', 'audio']) {
+        const {field, group} = selectFiles(raw);
+        const [first, second, other, last] = group.items;
+        first.playback = second.playback = last.playback = {kind, src:'/play'};
+        assert.equal(group.format([other], kind), false);
+        assert.equal(group.format([first], kind === 'audio' ? 'video' : 'audio'), false);
+        assert.equal(group.format([first], 'grid'), false);
+        second.checked = false;
+        assert.equal(group.format([first, second], kind), false);
+        second.checked = true;
+        assert.ok(group.format([first, second, last], kind));
+        const start = '[media=' + kind + ']';
+        assert.equal(field.value, start + file + '\n' + file + '[/media] ' + doc + ' ' + start + file + '[/media]');
+        const reopened = selectFiles(field.value);
+        assert.equal(reopened.group.items[1].block.layout, kind);
+        assert.ok(group.format([first, second, last], 'none'));
+        assert.equal(field.value, raw);
+        const view = editor('a ' + start + file + '[/media] b');
+        view.context.filemanRemoveMarker(view.field, file);
+        assert.equal(view.field.value, 'a  b');
+    }
+});
+
 test('Повторното оформление не влага блокове и изтриването на последната снимка маха обвивката', () => {
     const marker = '[img=#photo]';
     const {field, group} = selectFiles(marker, 'a [media=auto]', '[/media] b');

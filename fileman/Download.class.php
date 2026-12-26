@@ -420,10 +420,51 @@ class fileman_Download extends core_Manager
     }
 
 
+    /** Поддържани типове и при обичайно сваляне, и при възпроизвеждане. */
+    private const MEDIA_TYPES = array(
+        'mp4' => 'video/mp4', 'webm' => 'video/webm', 'ogv' => 'video/ogg',
+        'mp3' => 'audio/mpeg', 'wav' => 'audio/wav', 'oga' => 'audio/ogg', 'ogg' => 'audio/ogg', 'aac' => 'audio/aac',
+    );
+
+
+    /** Само изрично поддържаните аудио и видео формати могат да се подадат вградено. */
+    public static function getPlaybackMime($name)
+    {
+        $extraTypes = array(
+            'm4v' => 'video/mp4', 'mov' => 'video/quicktime', 'm4a' => 'audio/mp4', 'flac' => 'audio/flac',
+        );
+
+        $ext = fileman::getExt($name);
+
+        return self::MEDIA_TYPES[$ext] ?? $extraTypes[$ext] ?? null;
+    }
+
+
+    /** Проверяваме правата за конкретната версия и при всяко превъртане на записа. */
+    public static function openPlayback($fh, $kind)
+    {
+        expect404(is_string($fh) && substr($fh, 0, 1) !== '#' && in_array($kind, array('audio', 'video'), true));
+        $source = fileman_RichtextMedia::resolve($fh);
+        expect404($source);
+        $mime = self::getPlaybackMime($source[1]->name);
+        expect404($mime && strpos($mime, $kind . '/') === 0);
+
+        return self::openDownloadStream($source[1], null, false, $mime);
+    }
+
+
+    public function act_Play()
+    {
+        expect404(in_array($_SERVER['REQUEST_METHOD'] ?? '', array('GET', 'HEAD'), true));
+
+        return self::sendDownload(self::openPlayback(Request::get('fh', 'varchar'), Request::get('kind', 'varchar')));
+    }
+
+
     /**
      * Рисков файл може да се свали за проверка само директно, без публично копие.
      */
-    private static function openDownloadStream($file, $publication, $allowRisk = false)
+    private static function openDownloadStream($file, $publication, $allowRisk = false, $playbackMime = null)
     {
         if ($allowRisk) {
             expect404($allowRisk === true && $publication === null && haveRole('admin, debug'));
@@ -441,17 +482,18 @@ class fileman_Download extends core_Manager
         expect404($mvc->invoke('BeforeGetDownloadUrl', array(&$url, $fh, 1, 'handler', true)) !== false);
 
         $archive = self::needsArchive($name);
+        expect404(!$playbackMime || !$archive);
         $downloadName = $archive ? $name . '.zip' : $name;
         $fallback = preg_replace('/[^a-zA-Z0-9._ -]/', '_', $downloadName);
         // Запазваме типовете за изображения, звук и видео от fileman/tpl/htaccessDL.txt.
+        $ext = fileman::getExt($downloadName);
         $mediaTypes = array(
             'jpg' => 'image/jpeg', 'jpeg' => 'image/jpeg', 'png' => 'image/png', 'gif' => 'image/gif', 'webp' => 'image/webp',
-            'ogv' => 'video/ogg', 'mp4' => 'video/mp4', 'webm' => 'video/webm', 'flv' => 'video/x-flv',
-            'wav' => 'audio/wav', 'mp3' => 'audio/mpeg', 'oga' => 'audio/ogg', 'ogg' => 'audio/ogg', 'aac' => 'audio/aac',
+            'flv' => 'video/x-flv',
         );
         $headers = array(
-            'Content-Type' => $mediaTypes[fileman::getExt($downloadName)] ?? 'application/octet-stream',
-            'Content-Disposition' => 'attachment; filename="' . $fallback . '"; filename*=UTF-8\'\'' . rawurlencode($downloadName),
+            'Content-Type' => $playbackMime ?? self::MEDIA_TYPES[$ext] ?? $mediaTypes[$ext] ?? 'application/octet-stream',
+            'Content-Disposition' => ($playbackMime ? 'inline' : 'attachment') . '; filename="' . $fallback . '"; filename*=UTF-8\'\'' . rawurlencode($downloadName),
             'Cache-Control' => 'private, no-store',
             'Pragma' => 'no-cache',
             'X-Content-Type-Options' => 'nosniff',

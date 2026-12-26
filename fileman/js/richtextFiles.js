@@ -8,7 +8,7 @@ function filemanRichtextFiles(field, from = field.selectionStart, to = field.sel
     let start = value.indexOf(selected, from);
     let end = start + selected.length;
     // Маркиране на съдържанието на вече оформен блок го отваря за редакция.
-    const opening = /\[media=(auto|grid|stack|slider|gallery)\]$/i.exec(value.slice(0, start));
+    const opening = /\[media=(auto|grid|stack|slider|gallery|audio|video)\]$/i.exec(value.slice(0, start));
     if (opening && /^\[\/media\]/i.test(value.slice(end))) {
         start -= opening[0].length;
         end += 8;
@@ -20,7 +20,7 @@ function filemanRichtextFiles(field, from = field.selectionStart, to = field.sel
     // Само цели маркери от RichEdit. При смесен текст и вложено форматиране остава обичайният избор.
     const tag = /\[file=([a-z0-9]{4,32}(?:-[1-9][0-9]*)?)\]([^\[\]\r\n]*)\[\/file\]|\[img=#([^\[\]\r\n]+)\]/iy;
     const space = /\s*/y;
-    const layout = /\[media=(auto|grid|stack|slider|gallery)\]/iy;
+    const layout = /\[media=(auto|grid|stack|slider|gallery|audio|video)\]/iy;
     let block;
     let offset = start;
     while (offset < end) {
@@ -74,9 +74,14 @@ function filemanRichtextFiles(field, from = field.selectionStart, to = field.sel
             return chosen.length > 1 && start >= 0 && chosen.every((item, i) => items[start + i] === item);
         },
         format(chosen, layout) {
-            if (!valid() || !['auto', 'grid', 'stack', 'slider', 'gallery', 'none'].includes(layout) || !chosen.length ||
+            if (!valid() || !['auto', 'grid', 'stack', 'slider', 'gallery', 'audio', 'video', 'none'].includes(layout) || !chosen.length ||
                 (['slider', 'gallery'].includes(layout) && !this.canSlide(chosen)) ||
-                !chosen.every(item => items.includes(item) && item.checked && item.preview)) return false;
+                !chosen.every(item => items.includes(item) && item.checked)) return false;
+            const playback = layout === 'audio' || layout === 'video';
+            if (!chosen.every(item => {
+                if (layout === 'none') return item.preview || item.playback;
+                return playback ? item.fh && item.playback?.kind === layout && item.playback.src : item.preview;
+            })) return false;
             const block = layout === 'none' ? null : {layout};
             for (const item of chosen) item.block = block;
             write();

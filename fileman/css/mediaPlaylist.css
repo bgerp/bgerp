@@ -1,0 +1,91 @@
+.fm-media-preview:is([data-layout=audio], [data-layout=video]) {
+    display: block;
+    background: white;
+}
+
+.fm-playlist {
+    width: 100%;
+    min-width: 0;
+    max-width: 760px;
+    margin: 8px auto;
+    box-sizing: border-box;
+    border: 1px solid #d5dfe9;
+    background: white;
+    border-radius: 10px;
+    overflow: hidden;
+    text-align: left;
+    font: 15px/1.4 system-ui, sans-serif;
+}
+.fm-playlist > :is(audio, video) {
+    display: block;
+    width: 100%;
+    max-width: 100%;
+}
+.fm-playlist > video {
+    background: #101520;
+    aspect-ratio: 16 / 9;
+    max-height: min(50vh, 480px);
+    object-fit: contain;
+}
+.fm-playlist > audio {
+    margin: 6px auto;
+    width: calc(100% - 12px);
+}
+.fm-playlist > [role=status]:not(:empty) {
+    padding: 8px 14px;
+    overflow-wrap: anywhere;
+    color: #962623;
+}
+.fm-playlist[data-kind] > ol {
+    position: relative;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    counter-reset: fm-track;
+    max-height: 230px;
+    overflow: auto;
+    overscroll-behavior: contain;
+}
+.fm-playlist[data-kind] > ol > li {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    counter-increment: fm-track;
+    border-top: 1px solid #e6ebf0;
+    overflow-wrap: anywhere;
+}
+.fm-playlist > ol > li > a {
+    display: flex;
+    align-items: center;
+    box-sizing: border-box;
+    min-height: 44px;
+    padding: 8px 12px 8px 4px;
+    color: #334155;
+    text-decoration: none;
+    gap: 6px;
+}
+.fm-playlist > ol > li > a::before {
+    content: counter(fm-track);
+    flex: 0 0 2.4em;
+    font-variant-numeric: tabular-nums;
+    text-align: center;
+    color: #657587;
+}
+.fm-playlist > ol > li > a:hover {
+    background: #f5f7fa;
+}
+.fm-playlist > ol > li > a:focus-visible {
+    outline-offset: -3px;
+}
+.fm-playlist > ol > li > a[aria-current] {
+    background: #edf5fd;
+    font-weight: 600;
+    color: var(--ui-accent-strong, #2a6db0);
+}
+.fm-playlist > ol > li > a[aria-current]::before {
+    content: "▶";
+    color: inherit;
+}
+.fm-playlist.fm-playing > ol > li > a[aria-current]::before {
+    content: "Ⅱ";
+}

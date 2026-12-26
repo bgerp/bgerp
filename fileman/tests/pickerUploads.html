@@ -7,6 +7,7 @@
 <link rel="stylesheet" href="../../css/frameDialog.css">
 <link rel="stylesheet" href="../css/uploadCenter.css">
 <link rel="stylesheet" href="../css/mediaSlider.css">
+<link rel="stylesheet" href="../css/mediaPlaylist.css">
 <body>
 <pre id="report">Running…</pre>
 <form class="richEdit">
@@ -37,6 +38,7 @@
 <script src="../js/filePicker.js"></script>
 <script src="../js/richtextFiles.js"></script>
 <script src="../js/mediaSlider.js"></script>
+<script src="../js/mediaPlaylist.js"></script>
 <script src="../js/richtextMedia.js"></script>
 <script src="../js/pickerUploads.js"></script>
 <script src="../js/richtextPaste.js"></script>
@@ -48,6 +50,7 @@ const form = find('form'), editor = find('#body'), report = find('#report');
 const options = {owner:'test', app:'parent-upload-test', error:'Error', incomplete:'Some files have not uploaded.'};
 options.media = {title:'Media', apply:'Apply', back:'Back', auto:'Auto', grid:'Grid', small:'Thumbnail',
     stack:'Stacked', none:'Original', changed:'Text changed', slider:'Slider', gallery:'Gallery',
+    video:'Video', audio:'Audio', playbackError:'Cannot play',
     player:{prev:'Previous', next:'Next', js:'../../slick/1.9/js/slick.js', css:'../../slick/1.9/css/slick.css'}};
 const inPanel = location.search === '?panel';
 if (inPanel) options.large = {threshold:1};
@@ -511,6 +514,93 @@ async function testExistingSelection() {
         await closePicker();
     }
 }
+async function testPlaylists() {
+    const a = '[file=sound1-2]first.mp3[/file]', b = '[file=sound2]second.mp3[/file]';
+    const video = '[file=clip01]clip.webm[/file]', pdf = '[file=other1]note.pdf[/file]';
+    const action = () => find('.ef-frame-dialog > .ef-frame-dialog-bar .fm-media-button');
+    const apply = () => find('.fm-media-panel .ef-frame-dialog-bar button:last-child').click();
+    const done = () => !find('.ef-dialog-frame') && !history.state?.efDialog;
+    const rows = () => document.querySelectorAll('.fm-playlist li[data-src] a');
+    // Deliberately unreadable bytes to exercise fallback without any network requests.
+    const src = URL.createObjectURL(new Blob(['test'], {type:'video/webm'}));
+    const item = (kind, id) => ({url:'#' + id, playback:{kind, src:src + '#' + id}});
+    const sound = [item('audio', 'one'), item('audio', 'two')];
+    const clip = item('video', 'clip');
+    async function show(text, info) {
+        editor.value = text;
+        editor.setSelectionRange(0, text.length);
+        const frame = await open();
+        frame.contentWindow.sendInfo(info);
+        await waitFor(action);
+        action().click();
+    }
+    const audio = a + '\n' + b + '\n' + a;
+    const raw = audio + ' ' + pdf + ' ' + video;
+    await show(raw, [...sound, {size:42}, clip]);
+    const movie = find('.fm-playlist video');
+    check(movie?.playsInline && movie.paused && rows().length === 1 && !find('button[data-layout=auto]'),
+        'video preview starts paused and ignores other formats');
+    await waitFor(() => find('.fm-playlist [role=status] a'));
+    check(find('.fm-playlist [role=status] a').hash === '#clip', 'unplayable video retains its own file link');
+    find('button[data-layout=audio]').click();
+    const player = find('.fm-playlist audio');
+    check(!movie.hasAttribute('src') && player?.preload === 'none' && player.paused && rows().length === 3 &&
+        player.src.endsWith('#one') && !find('.fm-playlist video'), 'one audio player, no automatic start or lost duplicate');
+    player.dispatchEvent(new Event('ended'));
+    check(player.src.endsWith('#two') && rows()[1].hasAttribute('aria-current'), 'advance to next audio occurrence');
+    rows()[2].click();
+    player.dispatchEvent(new Event('ended'));
+    check(player.src.endsWith('#one') && rows()[2].hasAttribute('aria-current'), 'direct choice and no loop after last track');
+    find('.fm-media-panel .fm-media-button').click();
+    check(!player.hasAttribute('src') && editor.value === raw, 'Back stops playback without modifying the editor');
+    action().click();
+    find('button[data-layout=audio]').click();
+    apply();
+    await waitFor(done);
+    const group = '[media=audio]' + audio + '[/media]';
+    check(editor.value === group + ' ' + pdf + ' ' + video, 'audio layout leaves surrounding documents and video alone');
+    await show(group, sound);
+    check(find('.fm-playlist audio') && rows().length === 3, 'reopen a playlist');
+    find('button[data-layout=none]').click();
+    apply();
+    await waitFor(done);
+    check(editor.value === audio, 'remove playlist without losing original tags');
+    const pair = video + '\n' + video;
+    await show(pair, [clip]);
+    check(rows().length === 2 && !find('.fm-layouts button'), 'two video occurrences, no redundant single layout choice');
+    const view = find('.fm-playlist video');
+    view.dispatchEvent(new Event('ended'));
+    check(rows()[1].hasAttribute('aria-current'), 'advance across repeated video occurrences');
+    apply();
+    await waitFor(done);
+    check(editor.value === '[media=video]' + pair + '[/media]' && !view.hasAttribute('src'),
+        'apply the ordered video series and release the preview');
+    await show(a + ' ' + pdf + ' ' + b, [sound[0], {}, sound[1]]);
+    check(document.querySelectorAll('.fm-playlist audio').length === 2, 'a document splits two audio groups in the preview');
+    const last = find('.fm-playlist audio');
+    await closePicker(true);
+    check(!last.hasAttribute('src'), 'browser Back releases all preview sources');
+    editor.value = 'intro';
+    editor.setSelectionRange(5, 5);
+    const frame = await open();
+    start(frame, 'song1.mp3', 'song2.mp3');
+    await waitFor(() => blocked.has('song1.mp3'));
+    blocked.get('song1.mp3')();
+    await waitFor(() => blocked.has('song2.mp3'));
+    check(!action(), 'a playlist is offered only after the entire upload');
+    blocked.get('song2.mp3')();
+    await waitFor(() => frame.contentWindow.sendInfo);
+    frame.contentWindow.sendInfo(sound);
+    await waitFor(action);
+    action().click();
+    check(rows().length === 2 && rows()[0].textContent === 'song1.mp3' && rows()[1].textContent === 'song2.mp3',
+        'fresh audio uploads use the same preview in upload order');
+    apply();
+    await waitFor(done);
+    check(editor.value === 'intro\n[media=audio][file=song1]song1.mp3[/file]\n[file=song2]song2.mp3[/file][/media]',
+        'format the just-uploaded group without another upload');
+    URL.revokeObjectURL(src);
+}
 async function testMedia() {
     const photo = '[file=pic42]pic42.jpg[/file]', image = '[img=#photo123]', pdf = '[file=doc42]note.pdf[/file]';
     const img = {size:42, preview:'../../img/32/image.png', mediaPreview:'../../img/32/email_open_image.png'};
@@ -764,6 +854,7 @@ async function run() {
         await testMyFiles();
         await testExistingSelection();
         await testMedia();
+        await testPlaylists();
         await testRichSelection();
         return;
     }

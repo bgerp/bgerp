@@ -6,7 +6,7 @@
  */
 class fileman_RichtextMedia
 {
-    const BLOCK = '~\[media=(auto|grid|stack|slider|gallery)\](.*?)\[/media\]~is';
+    const BLOCK = '~\[media=(auto|grid|stack|slider|gallery|audio|video)\](.*?)\[/media\]~is';
     const ITEM = '~\[file=([a-z0-9]{4,32}(?:-[1-9][0-9]*)?)\]([^\[\]\r\n]*)\[/file\]|\[img=(#[^\[\]\r\n]+)\]~i';
 
 
@@ -48,6 +48,67 @@ class fileman_RichtextMedia
     }
 
 
+    /** Адресът запазва версията. Не създаваме временни публични копия на записите. */
+    public static function getPlayback($fh, $file)
+    {
+        $mime = fileman_Download::getPlaybackMime($file->name);
+        if (!$mime || ($file->state ?? '') === 'rejected') return;
+
+        $kind = explode('/', $mime)[0];
+
+        return array('kind' => $kind, 'src' => toUrl(array('fileman_Download', 'Play', 'fh' => $fh, 'kind' => $kind)));
+    }
+
+
+    public static function addPlaylistAssets($tpl)
+    {
+        $tpl->push('fileman/css/mediaPlaylist.css', 'CSS', true);
+        $tpl->push('fileman/js/mediaPlaylist.js', 'JS', true);
+    }
+
+
+    public static function playbackError()
+    {
+        return tr('Записът не може да се възпроизведе.||This recording cannot be played.');
+    }
+
+
+    /** Връзките се запазват и без JavaScript. Недостъпните записи нямат адрес за възпроизвеждане. */
+    private static function renderPlaylist($mvc, $kind, $items)
+    {
+        $error = ht::escapeAttr(self::playbackError());
+        $tpl = new ET("<div class='fm-playlist' data-kind='{$kind}' data-error='{$error}'><ol>");
+        $playable = false;
+        foreach ($items as $item) {
+            $source = self::resolve($item[1]);
+            if (!$source) {
+                $tpl->append('<li>' . $mvc->getNotAccessMsg() . '</li>');
+                continue;
+            }
+
+            list($fh, $file) = $source;
+            $track = self::getPlayback($fh, $file);
+            $data = '';
+            if ($track && $track['kind'] === $kind) {
+                $data = " data-src='" . ht::escapeAttr($track['src']) . "'";
+                $playable = true;
+            }
+            $url = ht::escapeAttr(fileman_Files::getUrlToSingle($fh));
+            $caption = trim(html_entity_decode($item[2], ENT_QUOTES, 'UTF-8'));
+            $name = ht::escapeAttr($caption === '' ? $file->name : $caption);
+            $tpl->append("<li{$data}><a href='{$url}'>{$name}</a></li>");
+        }
+        $tpl->append('</ol></div>');
+        if ($playable) {
+            self::addPlaylistAssets($tpl);
+            jquery_Jquery::run($tpl, 'initFilemanMediaPlaylists();');
+            jquery_Jquery::runAfterAjax($tpl, 'initFilemanMediaPlaylists');
+        }
+
+        return $tpl;
+    }
+
+
     /** Имената и разширенията в редактора не определят кои файлове са изображения. */
     public static function render($mvc, $html)
     {
@@ -64,10 +125,19 @@ class fileman_RichtextMedia
                 }, $body);
             }
 
+            $print = Mode::is('text', 'xhtml') || Mode::is('printing') || Mode::is('pdf');
+            if ($layout === 'video' || $layout === 'audio') {
+                // За печат и имейл оставяме стандартните файлови връзки.
+                if ($print || array_column($items, 3)) return $body;
+                $place = $mvc->getPlace();
+                $mvc->_htmlBoard[$place] = self::renderPlaylist($mvc, $layout, $items);
+
+                return "[#{$place}#]";
+            }
+
             $place = $mvc->getPlace();
             $compact = $layout == 'grid';
             $stack = $layout == 'stack' || (!$compact && count($items) == 1);
-            $print = Mode::is('text', 'xhtml') || Mode::is('printing') || Mode::is('pdf');
             $player = !$print && count($items) > 1 && in_array($layout, array('slider', 'gallery')) &&
                 core_Packs::isInstalled('slick');
             // При липсваща снимка показваме цялата група статично, включително съобщението за достъп.

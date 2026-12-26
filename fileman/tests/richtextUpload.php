@@ -18,6 +18,9 @@ set_error_handler(function ($severity, $message, $file, $line) {
 });
 define('EF_SALT', bin2hex(random_bytes(16)));
 define('EF_APP_NAME', 'test');
+define('EF_INDEX_PATH', __DIR__);
+define('EF_SBF', 'sbf');
+function defIfNot($name, $value) { if (!defined($name)) define($name, $value); }
 function checkPaste($value, $name) {
     if (!$value) throw new RuntimeException($name);
     ++Fixture::$checks;
@@ -54,7 +57,12 @@ function haveRole($role) { return $role === 'user' ? Fixture::$role : Fixture::$
 function tr($text) { return $text; }
 function sbf($path, $mode = null) { return $path; }
 function getFullPath($file) { return dirname(__DIR__, 2) . '/' . $file; }
-function toUrl($url) { Fixture::$url = $url; return ($url[1] ?? '') === 'delete' ? '/gallery/delete' : '/upload'; }
+function toUrl($url) {
+    Fixture::$url = $url;
+    if (($url[1] ?? '') === 'Play') return '/play/' . $url['fh'] . '?kind=' . $url['kind'];
+
+    return ($url[1] ?? '') === 'delete' ? '/gallery/delete' : '/upload';
+}
 class Mode {
     static $modes = array();
     static function getPermanentKey() { return Fixture::$session; }
@@ -141,6 +149,7 @@ class cms_GalleryGroups {
     static function haveRightFor($action, $id) { return $action === 'usegroup' && $id === 12 && Fixture::$group; }
 }
 class fileman {
+    static function getExt($name) { return fileman_Files::getExt($name); }
     static function getLinkToSingle() { return 'link'; }
     static function absorb($path, $bucket, $name, $type, $forceNew, &$created) {
         $created = Fixture::$created;
@@ -203,6 +212,7 @@ require getFullPath('core/Os.class.php');
 require getFullPath('fileman/Buckets.class.php');
 require getFullPath('fileman/Mimes.class.php');
 require getFullPath('fileman/FileSafety.class.php');
+require getFullPath('fileman/Download.class.php');
 require getFullPath('fileman/RichtextMedia.class.php');
 require getFullPath('fileman/RichTextPlg.class.php');
 require getFullPath('fileman/Upload.class.php');
@@ -437,6 +447,36 @@ try {
         }
         return $text;
     };
+    $recordings = "[file=file01-2]A &amp; B[/file]\n[file=file02]x&lt;y.txt[/file]\n[file=file01-2]Again[/file]";
+    foreach (array('audio'=>'voice.M4A', 'video'=>'clip.webm') as $kind => $name) {
+        Fixture::$file->name = $name;
+        $block = "[media={$kind}]{$recordings}[/media]";
+        $controller->act_RichtextFiles();
+        checkPaste(Fixture::$result[0]['playback'] === array('kind'=>$kind, 'src'=>"/play/file01-2?kind={$kind}"),
+            'playback metadata from stored name and exact version');
+        $html = $render($block, $assets);
+        checkPaste(substr_count($html, "data-src='/play/file01-2?kind={$kind}'") === 2 &&
+            substr_count($html, "data-src='/play/file02?kind={$kind}'") === 1 && strpos($html, 'A &amp; B') !== false &&
+            strpos($html, 'x&lt;y.txt') !== false && strpos($html, 'Again') > strpos($html, 'x&lt;y.txt'),
+            'playlist keeps repeated versions, escaping and order');
+        checkPaste(!array_diff(array('fileman/css/mediaPlaylist.css', 'fileman/js/mediaPlaylist.js',
+            'initFilemanMediaPlaylists();', 'initFilemanMediaPlaylists'), $assets), 'playlist assets, including AJAX');
+        $wrong = $render(str_replace("media={$kind}", 'media=' . ($kind === 'video' ? 'audio' : 'video'), $block), $assets);
+        checkPaste(!$assets && strpos($wrong, 'data-src') === false && substr_count($wrong, 'href=') === 3,
+            'wrong kind leaves ordinary links');
+        foreach (array(array('text'=>'plain'), array('renderForLlm'=>true), array('text'=>'xhtml'),
+            array('printing'=>true), array('pdf'=>true)) as $mode) {
+            Mode::$modes = $mode;
+            checkPaste($render($block, $assets) === $recordings && !$assets, 'file references survive static output');
+        }
+        Mode::$modes = array();
+        Fixture::$download = false;
+        $denied = $render($block, $assets);
+        checkPaste(!$assets && substr_count($denied, 'no-access') === 3 && strpos($denied, 'file01') === false &&
+            strpos($denied, 'Again') === false, 'no playback metadata or names without file access');
+        Fixture::$download = true;
+    }
+    Fixture::$file->name = 'photo.png';
     $raw = "[file=file01]text.txt[/file]\n[img=#demo]";
     $block = "[media=auto]{$raw}[/media]";
     checkPaste($render($raw) === $raw && $render('[media=unknown]' . $raw . '[/media]') === '[media=unknown]' . $raw . '[/media]',
