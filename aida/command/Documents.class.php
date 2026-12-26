@@ -226,6 +226,37 @@ class aida_command_Documents
                     'required'   => array('token', 'query'),
                 ),
             ),
+            // Точно едно от targetDocHandle и fh
+            'documents.link' => array(
+                'version' => 1,
+                'write'   => true,
+                'params'  => array(
+                    'type'       => 'object',
+                    'properties' => array('docHandle' => $text, 'targetDocHandle' => $text, 'fh' => $text, 'comment' => $text),
+                    'required'   => array('docHandle'),
+                ),
+            ),
+            // Само с docHandle - редовете и отнасянията им към разходни обекти
+            'documents.allocateExpense' => array(
+                'version' => 1,
+                'write'   => true,
+                'params'  => array(
+                    'type'       => 'object',
+                    'properties' => array('docHandle' => $text, 'costObjectHandle' => $text, 'rows' => $list, 'allocationBy' => $text, 'allocationFilter' => $text,
+                        'products' => $list, 'change' => $list, 'remove' => $list, 'confirmWarnings' => $bool),
+                    'required'   => array('docHandle'),
+                ),
+            ),
+            // Само с docHandle - сегашното разпределение на плащането и възможните фактури
+            'documents.distributeToInvoices' => array(
+                'version' => 1,
+                'write'   => true,
+                'params'  => array(
+                    'type'       => 'object',
+                    'properties' => array('docHandle' => $text, 'invoices' => $list, 'clear' => $bool, 'confirmWarnings' => $bool),
+                    'required'   => array('docHandle'),
+                ),
+            ),
             'documents.getLinks' => array(
                 'version' => 1,
                 'write'   => false,
@@ -284,6 +315,15 @@ class aida_command_Documents
             case 'documents.tag':
 
                 return aida_Commands::fromRefusal(aida_utility_DocumentTags::change($args));
+            case 'documents.link':
+
+                return aida_Commands::fromRefusal(aida_utility_DocumentLinks::create($args));
+            case 'documents.allocateExpense':
+
+                return aida_Commands::fromRefusal(aida_utility_ExpenseAllocation::allocate($args));
+            case 'documents.distributeToInvoices':
+
+                return aida_Commands::fromRefusal(aida_utility_InvoiceDistribution::distribute($args));
             case 'documents.getLinks':
                 $res = aida_utility_DocumentLinks::read($args);
                 if (!isset($res['error'])) return $res;

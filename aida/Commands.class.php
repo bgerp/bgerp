@@ -155,7 +155,7 @@ class aida_Commands
 
 
     /**
-     * Отказ или неизвестен край на запис (error, reason и данни) във вида от протокола; друг резултат остава същият
+     * Отказ или неизвестен край на запис (error, reason или errorCode и данни) във вида от протокола; друг резултат остава същият
      *
      * @param array $res
      *
@@ -164,15 +164,19 @@ class aida_Commands
     public static function fromRefusal($res)
     {
         if (!isset($res['error'])) return $res;
-        $reason = $res['reason'] ?? null;
+        // Помощен клас с errorCode може да има и reason сред данните си
+        $isCoded = isset($res['errorCode']);
+        $reason = $res['errorCode'] ?? $res['reason'] ?? null;
         $codes = array('no_rights' => 'forbidden', 'no_access' => 'forbidden', 'missing_document' => 'not_found', 'unknown_param' => 'not_found',
             'file_not_found' => 'not_found', 'busy' => 'conflict', 'stale_document' => 'conflict', 'stale_row' => 'conflict', 'missing_row' => 'not_found', 'unknown_row' => 'not_found', 'not_available' => 'unavailable', 'timeout' => 'unavailable', 'no_add_rights' => 'forbidden', 'save_failed' => 'internal',
             'not_offered' => 'conflict', 'blocked' => 'conflict', 'awaiting_approval' => 'conflict', 'not_reached' => 'failed', 'action_error' => 'failed', 'action_failed' => 'internal',
-            'inspection_failed' => 'failed', 'not_executed' => 'unavailable');
+            'inspection_failed' => 'failed', 'not_executed' => 'unavailable',
+            'rejected' => 'conflict', 'link_rejected' => 'conflict', 'invoice_draft' => 'conflict', 'no_invoices' => 'conflict', 'fixed_at_creation' => 'conflict',
+            'nothing_to_allocate' => 'conflict', 'fully_allocated' => 'conflict', 'on_delivery' => 'conflict', 'unsupported' => 'unavailable');
         $unknown = !empty($res['outcomeUnknown']);
         $extra = $reason === null ? array() : array('reason' => $reason);
         if ($unknown) $extra['writeOutcome'] = 'unknown';
-        $data = array_diff_key($res, array('error' => true, 'reason' => true, 'success' => true, 'outcomeUnknown' => true));
+        $data = array_diff_key($res, array('error' => true, $isCoded ? 'errorCode' : 'reason' => true, 'success' => true, 'outcomeUnknown' => true));
         if ($data) $extra['data'] = $data;
 
         return self::error($unknown ? 'internal' : ($codes[$reason] ?? 'invalid_params'), $res['error'], $extra);

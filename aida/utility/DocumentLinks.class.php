@@ -2,7 +2,7 @@
 
 
 /**
- * Връзките на документ (doc_Linked), които текущият потребител може да види.
+ * Връзките на документ (doc_Linked): четене на видимите за текущия потребител и създаване с неговите права.
  * Класът минава в bgerp, затова не ползва ai_* и llm_*.
  *
  * @category  bgerp
@@ -43,6 +43,117 @@ class aida_utility_DocumentLinks
 
             return self::error('read_failed', 'The link list could not be read. Its contents are unknown; retry reading later.');
         }
+    }
+
+
+    /** Създава връзка от документ към документ или файл; активна връзка се връща без промяна. */
+    public static function create($params)
+    {
+        $params = (array) $params;
+        $hasDoc = isset($params['targetDocHandle']);
+        $hasFile = isset($params['fh']);
+        if ($hasDoc === $hasFile) return self::error('invalid_target', 'Pass exactly one of targetDocHandle or fh.');
+        if (isset($params['comment']) && !is_string($params['comment'])) return self::error('invalid_comment', 'comment must be a string.');
+        if (core_Users::getCurrent() <= 0 || !doc_Linked::haveRightFor('addlink')) return self::error('no_access', 'The user may not create document links.');
+
+        $source = self::resolveDocument($params['docHandle'] ?? null);
+        if (isset($source['error'])) return $source;
+        if ($hasDoc) {
+            $target = self::resolveDocument($params['targetDocHandle']);
+            if (isset($target['error'])) return $target;
+            $type = 'doc';
+            $targetId = $target['containerId'];
+            if ($source['containerId'] === $targetId) return self::error('self_link', 'A document cannot be linked to itself.');
+            $receipt = array('docHandle' => $source['docHandle'], 'targetDocHandle' => $target['docHandle']);
+        } else {
+            if (!is_string($params['fh']) || trim($params['fh']) === '') return self::error('invalid_target', 'fh must be a file handle.');
+            $file = fileman_Files::fetchByFh(trim($params['fh']));
+            if (!$file || !fileman_Files::haveRightFor('single', $file)) return self::error('no_access', 'File not found or not accessible.');
+            $type = 'file';
+            $targetId = (int) ($file->id ?? 0);
+            $receipt = array('docHandle' => $source['docHandle'], 'fh' => $file->fileHnd ?? '', 'fileName' => $file->name ?? '');
+        }
+        if (!$targetId) return self::error('invalid_target', 'The target has no stored identifier.');
+
+        $linked = cls::get('doc_Linked');
+        $commentType = $linked->getFieldType('comment');
+        $comment = trim($params['comment'] ?? '');
+        $validation = $commentType->isValid($comment);
+        if (!empty($validation['error'])) return self::error('invalid_comment', 'Invalid comment: ' . tr($validation['error']));
+        $comment = $commentType->fromVerbal($comment);
+        if (!empty($commentType->error)) return self::error('invalid_comment', 'Invalid comment: ' . tr($commentType->error));
+
+        $condition = array("#outType = 'doc' AND #outVal = '[#1#]' AND #inType = '[#2#]' AND #inVal = '[#3#]'", $source['containerId'], $type, $targetId);
+        $lock = 'aida_doclink_' . md5(serialize(array($source['containerId'], $type, $targetId)));
+        if (!core_Locks::obtain($lock, 60, 2, 1)) return self::error('busy', 'This link is being changed. Read its current state before retrying.');
+        try {
+            $existing = doc_Linked::fetch($condition, '*', false);
+            if ($existing) return self::receipt($existing, $receipt, false, $comment);
+
+            $form = cls::get('core_Form');
+            $form->FNC('comment', 'varchar', 'input');
+            $form->FNC('linkContainerId', 'int', 'input');
+            $form->FNC('linkFileId', 'varchar', 'input');
+            $form->rec = (object) array('comment' => $comment);
+            if ($type === 'doc') {
+                $form->rec->linkContainerId = $targetId;
+            } else {
+                $form->rec->linkFileId = $receipt['fh'];
+            }
+            $failure = null;
+            $submitted = false;
+            try {
+                $result = $linked->onSubmitFormForAct($form, $type === 'doc' ? 'linkDoc' : 'linkFile', 'doc',
+                    $source['containerId'], null, array($source['mvc'], 'single', $source['id']));
+                $submitted = $result instanceof core_Redirect;
+            } catch (core_exception_Redirect $e) {
+                throw $e;
+            } catch (Throwable $e) {
+                $failure = $e;
+                reportException($e);
+            }
+            try {
+                $saved = doc_Linked::fetch($condition, '*', false);
+            } catch (core_exception_Redirect $e) {
+                throw $e;
+            } catch (Throwable $e) {
+                reportException($e);
+                $saved = null;
+                $failure = $failure ?: $e;
+            }
+            if ($saved) {
+                $result = self::receipt($saved, $receipt, $submitted, $comment);
+                if ($failure) {
+                    // The native method does not expose its new record after a failing hook.
+                    $result['created'] = null;
+                    $result['outcomeUnknown'] = true;
+                    $result['warning'] = 'The link exists, but whether this call created it and completed all hooks is unconfirmed. Do not create it again.';
+                }
+                return $result;
+            }
+            if (!$failure && $form->gotErrors()) return self::error('validation_failed', 'The native link form rejected the operation. No link was found.');
+
+            return array('success' => false, 'created' => $submitted ? true : null, 'outcomeUnknown' => true,
+                'error' => 'The write could not be verified. Read ' . aida_Commands::name('documents.getLinks') . ' before any retry.') + $receipt;
+        } finally {
+            core_Locks::release($lock);
+        }
+    }
+
+
+    protected static function receipt($rec, $endpoints, $created, $comment)
+    {
+        $result = array('success' => ($rec->state ?? null) === 'active', 'created' => $created,
+            'linkId' => (int) ($rec->id ?? 0), 'comment' => $rec->comment ?? '') + $endpoints;
+        if (!$result['success']) {
+            $result['created'] = false;
+            $result['errorCode'] = 'link_rejected';
+            $result['error'] = 'This link is withdrawn. Restore it through the UI; links are not restored here.';
+        } elseif (!$created && ($rec->comment ?? '') !== ($comment ?? '')) {
+            $result['commentPreserved'] = true;
+        }
+
+        return $result;
     }
 
 
