@@ -67,6 +67,18 @@ class aida_Servers extends core_Manager
     const NEEDS_TOKEN = array('auth_failed', 'token_expired', 'revoked');
 
 
+    /** Началото на кода за активиране: въвежда се на мястото на токъна */
+    const CODE_PREFIX = 'aidaact_';
+
+
+    /** Колко дни преди изтичането на токъна се предупреждава */
+    const WARN_DAYS = 14;
+
+
+    /** Без въведен токън */
+    const NOT_CONNECTED = 'Аида още не е свързана. Записаните разговори могат да се четат.';
+
+
     /** Обясненията на отказите за администратора */
     const ERRORS = array(
         'auth_failed' => 'Сървърът не познава този токън',
@@ -92,7 +104,7 @@ class aida_Servers extends core_Manager
     {
         $this->FLD('name', 'varchar(128)', 'caption=Сървър,input=none');
         $this->FLD('address', 'varchar(255)', 'caption=Адрес,mandatory');
-        $this->FLD('token', 'password(255,autocomplete=off)', 'caption=Токън,mandatory,crypt,column=none,single=none');
+        $this->FLD('token', 'password(255,autocomplete=off)', 'caption=Токън или код,mandatory,crypt,column=none,single=none');
         $this->FLD('state', 'enum(pending=Чака токън,approved=Свързана,suspended=Спряна)', 'caption=Състояние,notNull,value=pending,input=none');
         $this->FLD('tokenExpiresOn', 'datetime(format=smartTime)', 'caption=Токънът е до,input=none');
         $this->FLD('installationRef', 'int', 'caption=Номер на инсталацията при сървъра,input=none,column=none');
@@ -171,6 +183,70 @@ class aida_Servers extends core_Manager
     }
 
 
+    /** Защо Аида не може да отговаря; null - свързана е */
+    public static function getProblem()
+    {
+        // Със smart Аида работи в същия процес и таблицата я няма
+        $rec = core_Packs::isInstalled('aida') ? self::getDefault() : null;
+        if (!$rec || !strlen($rec->token ?? '')) return self::NOT_CONNECTED;
+        if ($rec->state === 'approved') return null;
+
+        return $rec->lastError ? 'Аида не е свързана: ' . mb_strtolower(mb_substr(self::getErrorText($rec->lastError), 0, 1)) . mb_substr(self::getErrorText($rec->lastError), 1) . '.' : self::NOT_CONNECTED;
+    }
+
+
+    /**
+     * Заявка към сървъра за работа на Аида. Отказът на самата връзка се записва и администраторът го вижда
+     *
+     * @return array виж aida_ServerLink::call()
+     */
+    public static function call($operation, $params)
+    {
+        $rec = self::getDefault();
+        if (!$rec || !strlen($rec->token ?? '')) return array('error' => array('code' => 'auth_failed', 'retryable' => false));
+        // Копието не бива да се представя за инсталацията
+        if (!empty($rec->envFingerprint) && $rec->envFingerprint !== self::getFingerprint()) return array('error' => array('code' => 'copied', 'retryable' => false));
+        $res = aida_ServerLink::call($rec->address, $rec->token, $operation, $params);
+        $code = $res['error']['code'] ?? null;
+        if ($code === 'suspended' || in_array($code, self::NEEDS_TOKEN, true)) self::check($rec);
+
+        return $res;
+    }
+
+
+    /**
+     * Сменя кода за активиране с токен. Кодът е еднократен, а при прекъсната връзка може да се опита пак
+     *
+     * @return string|null кодът на отказа
+     */
+    protected static function activate($rec, $code)
+    {
+        $res = aida_ServerLink::call($rec->address, $code, 'installation.activate', array());
+        $token = $res['result']['token'] ?? null;
+        if (is_string($token) && $token !== '') {
+            self::save((object) array('id' => $rec->id, 'token' => $token, 'state' => 'pending', 'lastError' => null, 'envFingerprint' => null), 'token,state,lastError,envFingerprint');
+            self::logWrite('Активиране на връзката на Аида с код', $rec->id);
+
+            return null;
+        }
+        $error = $res['error']['code'] ?? 'bad_response';
+        self::save((object) array('id' => $rec->id, 'lastError' => $error, 'lastCheckOn' => dt::now()), 'lastError,lastCheckOn');
+
+        return $error;
+    }
+
+
+    /** Изтичащият токън се сменя от администратор: предупреждава се от две седмици по-рано, веднъж дневно */
+    protected static function warnExpiring($rec)
+    {
+        if (!$rec->tokenExpiresOn || $rec->tokenExpiresOn > dt::addDays(self::WARN_DAYS) || $rec->tokenExpiresOn <= dt::now()) return;
+        if (core_Permanent::get('aidaTokenWarning') === dt::today()) return;
+        core_Permanent::set('aidaTokenWarning', dt::today(), 2880);
+        $msg = '|Връзката на Аида спира на|* ' . dt::mysql2verbal($rec->tokenExpiresOn, 'd.m.Y') . '. |Нужен е нов токън';
+        foreach (core_Users::getByRole('admin') as $userId) bgerp_Notifications::add($msg, array('aida_Servers', 'list'), $userId, 'warning');
+    }
+
+
     /** Каквото сървърът научава за инсталацията: адрес, номер, фирма и какво може да поиска от нея */
     protected static function describeInstallation()
     {
@@ -243,10 +319,13 @@ class aida_Servers extends core_Manager
             if (self::fetch(array("#address = '[#1#]' AND #id != [#2#]", $address, $rec->id), 'id', false)) $form->setError('address', 'Вече има сървър с този адрес');
             if (!$form->gotErrors()) {
                 // Нов токън е и решението за копирана инсталация, затова отпечатъкът започва отначало
-                $new = (object) array('id' => $rec->id, 'address' => $address, 'name' => parse_url($address, PHP_URL_HOST), 'token' => trim($form->rec->token),
+                $given = trim($form->rec->token);
+                $isCode = strpos($given, self::CODE_PREFIX) === 0;
+                $new = (object) array('id' => $rec->id, 'address' => $address, 'name' => parse_url($address, PHP_URL_HOST), 'token' => $isCode ? '' : $given,
                     'state' => 'pending', 'lastError' => null, 'envFingerprint' => null, 'installationRef' => null, 'tokenExpiresOn' => null, 'statusMinutes' => null);
                 self::save($new);
                 $this->logWrite('Въвеждане на токън за връзката на Аида', $rec->id);
+                if ($isCode && ($error = self::activate($new, $given))) return new Redirect(array($this, 'list'), self::getErrorText($error), 'error');
 
                 return $this->checkAndRedirect($rec->id);
             }
@@ -314,6 +393,12 @@ class aida_Servers extends core_Manager
     {
         $query = self::getQuery();
         while ($rec = $query->fetch()) {
+            $code = trim((string) aida_Setup::get('ACTIVATION_CODE'));
+            if (!strlen($rec->token ?? '') && $code !== '' && !in_array($rec->lastError, self::NEEDS_TOKEN, true)) {
+                if (self::activate($rec, $code)) continue;
+                $rec = self::fetch($rec->id, '*', false);
+            }
+            self::warnExpiring($rec);
             // Без токън, с отказан токън и при копие решава администраторът
             if (!strlen($rec->token ?? '') || in_array($rec->lastError, self::NEEDS_TOKEN, true) || $rec->lastError === 'copied') continue;
             if ($rec->state === 'approved' && !$rec->lastError && $rec->lastCheckOn && dt::addSecs(60 * ($rec->statusMinutes ?: 60), $rec->lastCheckOn) > dt::now()) continue;

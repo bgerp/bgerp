@@ -8,6 +8,12 @@ defIfNot('AIDA_DEFAULT_SERVER', 'https://smart.bgerp.com');
 
 
 /**
+ * Код за активиране, записан предварително в конфигурацията: инсталацията сама го сменя с токен
+ */
+defIfNot('AIDA_ACTIVATION_CODE', '');
+
+
+/**
  * Пакетът на Аида за инсталация без smart: разговорите с нея и данните им
  *
  * Класовете на разговора са с имена ai_* (папката ai). Когато има пакет ai от smart, той
@@ -52,6 +58,7 @@ class aida_Setup extends core_ProtoSetup
      */
     public $managers = array(
         'aida_Servers',
+        'aida_Turns',
         'ai_Dialogs',
         'ai_DialogAccess',
         'ai_DialogVisits',
@@ -107,6 +114,8 @@ class aida_Setup extends core_ProtoSetup
             'controller' => 'ai_ScheduledTaskDocuments', 'action' => 'DeleteOld', 'period' => 1440, 'offset' => 75, 'timeLimit' => 120),
         array('systemId' => 'Close expired AI document watches', 'description' => 'Спира следенето на документи с изтекъл срок',
             'controller' => 'ai_ScheduledTaskWatches', 'action' => 'CloseExpired', 'period' => 60, 'offset' => 23, 'timeLimit' => 60),
+        array('systemId' => 'Maintain Aida server turns', 'description' => 'Взема отговорите на прекъснатите въпроси до сървъра на Аида и чисти старите',
+            'controller' => 'aida_Turns', 'action' => 'Maintain', 'period' => 1, 'offset' => 0, 'timeLimit' => 50),
         array('systemId' => 'Check Aida server', 'description' => 'Проверява връзката на Аида с нейния сървър',
             'controller' => 'aida_Servers', 'action' => 'Check', 'period' => 10, 'offset' => 3, 'timeLimit' => 45),
     );

@@ -1282,7 +1282,12 @@ class ai_DialogTurns extends core_Detail
         }
 
         $turn->finishedOn = dt::now();
-        // Текстът за слушане е записан в хода, докато Аида работи
+        // От отдалечен сървър текстът за слушане и резюмето идват с отговора; иначе са записани в хода, докато Аида работи
+        if (isset($reply['speech'])) $turn->speech = (string) $reply['speech'];
+        if (isset($reply['summary'])) {
+            $turn->summary = (string) $reply['summary'];
+            self::save($turn, 'summary');
+        }
         $spoken = trim((string) ($turn->speech ?? '')) !== '';
         $turn->suggestion = null;
         $turn->state = $reply['state'];
@@ -1482,7 +1487,7 @@ class ai_DialogTurns extends core_Detail
         while ($turn = $query->fetch()) {
             try {
                 $dialog = ai_Dialogs::fetch($turn->dialogId, '*', false);
-                $session = ai_DialogEngine::getSession($dialog->sessionId ?? null);
+                $session = self::getTurnSession($turn, $dialog);
 
                 if (($turn->state ?? null) === 'waiting') {
                     self::maintainQuestion($turn, $dialog, $now);
@@ -1497,6 +1502,19 @@ class ai_DialogTurns extends core_Detail
                 reportException($e);
             }
         }
+    }
+
+
+    /** Сесията на хода; номерът ѝ се записва в разговора, ако изпълнителят е прекъснат преди това */
+    protected static function getTurnSession($turn, $dialog)
+    {
+        $session = ai_DialogEngine::getSession($dialog->sessionId ?? null, self::getTurnKey($turn));
+        if ($session && $dialog && empty($dialog->sessionId)) {
+            $dialog->sessionId = $session->id;
+            ai_Dialogs::save($dialog, 'sessionId');
+        }
+
+        return $session;
     }
 
 
@@ -1577,7 +1595,7 @@ class ai_DialogTurns extends core_Detail
                 // Въпрос на Аида със срок: след срока отговорът по подразбиране се приема и тук
                 self::maintainQuestion($turn, $dialog, time());
             } else {
-                $session = ai_DialogEngine::getSession($dialog->sessionId ?? null);
+                $session = self::getTurnSession($turn, $dialog);
                 self::maintainTurn($turn, $dialog, $session, time(), max(60, (int) ai_DialogEngine::getConfig('CHAT_TURN_TIMEOUT', 600)));
             }
         } catch (core_exception_Redirect $e) {

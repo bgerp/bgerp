@@ -40,6 +40,7 @@ class ai_Wrapper extends plg_ProtoWrapper
 
         // Вътрешните модели - за програмисти (роля debug)
         $this->TAB('ai_DialogTurns', 'Дебъг->Ходове', 'debug');
+        $this->TAB('aida_Turns', 'Дебъг->Въпроси до сървъра', 'debug');
         $this->TAB('ai_DialogReferences', 'Дебъг->Връзки', 'debug');
         $this->TAB('ai_ScheduledTaskWatches', 'Дебъг->Следени документи', 'debug');
         $this->TAB('ai_DealDetailImports', 'Дебъг->Импорт на редове', 'debug');
@@ -51,6 +52,6 @@ class ai_Wrapper extends plg_ProtoWrapper
     /** Вместо формата за въпрос се показва защо Аида не отговаря */
     public static function on_GetQuestionBlock($mvc, &$message, $userId = null, $repeatTurn = null, &$retryHint = null)
     {
-        if ($message === null) $message = ai_DialogEngine::NOT_CONNECTED;
+        if ($message === null) $message = aida_Servers::getProblem();
     }
 }

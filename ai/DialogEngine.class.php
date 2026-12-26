@@ -4,8 +4,8 @@
 /**
  * Клас 'ai_DialogEngine' - връзката на разговора с модела при инсталация без smart
  *
- * Със smart работи неговият клас със същото име. Тук Аида още не е свързана с отдалечена услуга:
- * въпрос не се приема, а записаните разговори се отварят. Функциите са същите като в smart.
+ * Със smart работи неговият клас със същото име. Тук въпросът се изпраща до отдалечен сървър (виж aida_Turns), а
+ * сесията е там: оттук се вижда само каквото той е върнал. Функциите са същите като в smart.
  *
  * @category  bgerp
  * @package   ai
@@ -17,10 +17,6 @@
  */
 class ai_DialogEngine
 {
-    /** Защо не може да се зададе въпрос */
-    const NOT_CONNECTED = 'Аида още не е свързана. Записаните разговори могат да се четат.';
-
-
     // Настройки и откази
 
     /** Типът на полетата, които сочат сесия, нейно съобщение или токън: записите им не са в тази инсталация */
@@ -61,7 +57,7 @@ class ai_DialogEngine
     /** Спира с причината, ако Аида не може да води разговори */
     public static function checkReady()
     {
-        self::refuse(self::NOT_CONNECTED);
+        if ($problem = aida_Servers::getProblem()) self::refuse($problem);
     }
 
 
@@ -81,17 +77,23 @@ class ai_DialogEngine
 
     // Сесията на разговора
 
-    /** Състоянието на сесията; null - няма я */
-    public static function getSession($sessionId)
+    /** Състоянието на сесията по последния ѝ ход или, без номера ѝ, по $turnKey; null - няма я. Полетата са както в smart */
+    public static function getSession($sessionId, $turnKey = null)
     {
-        return null;
+        $rec = !$sessionId && $turnKey ? aida_Turns::fetchByDialogKey($turnKey, true) : aida_Turns::getLast($sessionId, true);
+        if (!$rec || !$rec->sessionId) return null;
+        $isFinal = aida_Turns::isFinal($rec);
+
+        return (object) array('id' => (int) $rec->sessionId, 'state' => $rec->state, 'finishedOn' => $rec->finishedOn, 'result' => (string) ($rec->reply['error'] ?? ''),
+            'terminal' => $isFinal && $rec->state !== 'waiting', 'continuable' => $isFinal && !empty($rec->progress['continuable']),
+            'turnKey' => $rec->dialogKey, 'askedOn' => $rec->state === 'waiting' ? $rec->finishedOn : null);
     }
 
 
     /** Изпълнява един ход и връща отговора му */
     public static function runTurn($request, $onStep = null)
     {
-        return self::getTurnReply($request['sessionId'] ?? null, self::NOT_CONNECTED);
+        return aida_Turns::run($request, $onStep);
     }
 
 
@@ -102,63 +104,74 @@ class ai_DialogEngine
      */
     public static function getTurnReply($sessionId, $error = null)
     {
-        return array('state' => 'failed', 'sessionId' => (int) $sessionId ?: null, 'content' => null, 'error' => $error ?? self::NOT_CONNECTED,
+        $rec = $error === null ? aida_Turns::getLast($sessionId, true) : null;
+        if ($rec) return aida_Turns::getReply($rec);
+
+        return array('state' => 'failed', 'sessionId' => (int) $sessionId ?: null, 'content' => null, 'error' => $error ?? 'Изпълнението е прекъснато',
             'ask' => null, 'questionMessageId' => null, 'answerMessageId' => null);
     }
 
 
-    /** Спира хода; тук никой ход не работи */
+    /** Спира хода; подагентите му спира сървърът */
     public static function cancelTurn($turnKey, $sessionId, $withChildren = true)
     {
-        return 'cancelled';
+        return aida_Turns::cancel($turnKey);
     }
 
 
     /** Приключва с грешка сесия с умрял изпълнител */
     public static function failSession($sessionId, $error)
     {
+        aida_Turns::abandon($sessionId, $error);
     }
 
 
     /** Секундите работа, които не се броят в срока на хода */
     public static function getDelegationCredit($sessionId, $turnKey)
     {
-        return 0;
+        $rec = aida_Turns::fetchByDialogKey($turnKey);
+
+        return $rec ? (int) ($rec->progress['credit'] ?? 0) : 0;
     }
 
 
     /** С какво се занимава сесията в момента */
     public static function getActivity($sessionId, $since = null)
     {
-        return array('step' => 'none');
+        $rec = aida_Turns::getLast($sessionId);
+        if (!$rec || aida_Turns::isFinal($rec)) return array('step' => 'none');
+
+        return $rec->cancelOn ? array('step' => 'cancelled') : ($rec->progress['activity'] ?? array('step' => 'none'));
     }
 
 
     /** Запълването на контекста на модела; null - неизвестно */
     public static function getContextUsage($sessionId, $allowEstimate = true)
     {
-        return null;
+        $usage = aida_Turns::getLast($sessionId)->progress['context'] ?? null;
+
+        return $usage && ($allowEstimate || empty($usage['estimated'])) ? $usage : null;
     }
 
 
-    /** Пуска отделна задача; null - не е тръгнала */
+    /** Пуска отделна задача; единствената е темата на разговора. null - не е тръгнала */
     public static function startDetached($agentName, $values, $timeout)
     {
-        return null;
+        return aida_Turns::startSubject($values, $timeout);
     }
 
 
     /** Отговорът на отделната задача; празен текст - приключила е без отговор */
     public static function getDetachedAnswer($sessionId)
     {
-        return '';
+        return aida_Turns::getSubject($sessionId);
     }
 
 
     /** Публичните страници, които отговорът е ползвал */
     public static function getSources($messageId)
     {
-        return array();
+        return aida_Turns::getSources($messageId);
     }
 
 
@@ -181,7 +194,7 @@ class ai_DialogEngine
     /** Разходът на сесията за показване */
     public static function getCosts($sessionId, $personalUserId, $context)
     {
-        return array();
+        return aida_Turns::getLast($sessionId)->progress['costs'] ?? array();
     }
 
 
@@ -289,6 +302,6 @@ class ai_DialogEngine
     /** Срокът на процеса */
     public static function limitWorker($timeout)
     {
-        core_App::setTimeLimit($timeout + 60);
+        core_App::setTimeLimit($timeout + aida_Turns::OVERRUN_GRACE + 60);
     }
 }
