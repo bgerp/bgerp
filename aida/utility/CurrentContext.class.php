@@ -24,14 +24,15 @@ class aida_utility_CurrentContext
 
 
     /**
-     * Чете с временния избор. Липсващ избор и редирект стават грешка на командата, с обектите, които потребителят може да избере
+     * Изпълнява с временния избор. Липсващ избор и редирект стават грешка на командата, с обектите, които потребителят може да избере
      *
      * @param array|null $current Списък от type/id; null запазва наличния контекст
-     * @param callable   $read    Само четене
+     * @param callable   $read
+     * @param bool       $mayHaveWritten Дали редирект, стигнал дотук, може да е след запис
      *
      * @return array
      */
-    public static function run($current, callable $read)
+    public static function run($current, callable $read, $mayHaveWritten = false)
     {
         $records = self::select($current);
         if ($records === null) return aida_Commands::error('invalid_params', self::INVALID, array('reason' => 'invalid_current'));
@@ -39,12 +40,27 @@ class aida_utility_CurrentContext
             return self::with($records, $read);
         } catch (core_exception_Redirect $e) {
             // След възстановяването на езика и потребителя от native hooks
-            list($message, $reason) = self::describeRedirect($e);
-            $error = array('reason' => $reason, 'redirect' => array('url' => $e->url, 'messageType' => $e->messageType));
-            $options = $reason === 'needs_current' ? self::getOptions($e->controller) : null;
+            $res = self::interrupt($e, $mayHaveWritten);
+            $error = array_diff_key($res, array('error' => true));
 
-            return aida_Commands::error('failed', $message, $error + ($options ? array('current' => $options) : array()));
+            return aida_Commands::error($mayHaveWritten ? 'internal' : 'failed', $res['error'], $error + ($mayHaveWritten ? array('writeOutcome' => 'unknown') : array()));
         }
+    }
+
+
+    /**
+     * Редиректът като отказ: съобщението, причината, накъде води и обектите, които потребителят може да избере.
+     * След възможен запис повторението може да създаде втори запис, затова тогава без избора
+     *
+     * @return array error, reason, redirect и по желание current
+     */
+    public static function interrupt(core_exception_Redirect $e, $mayHaveWritten = false)
+    {
+        list($message, $reason) = self::describeRedirect($e);
+        $options = $reason === 'needs_current' && !$mayHaveWritten ? self::getOptions($e->controller) : null;
+
+        return array('error' => $message, 'reason' => $reason, 'redirect' => array('url' => $e->url, 'messageType' => $e->messageType))
+            + ($options ? array('current' => $options) : array());
     }
 
 

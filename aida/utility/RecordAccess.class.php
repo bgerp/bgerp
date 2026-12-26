@@ -130,4 +130,27 @@ class aida_utility_RecordAccess
 
         return hash('sha256', serialize($rec));
     }
+
+
+    /**
+     * Активното и затвореното състояние на модел с plg_State2; null - моделът няма такива
+     *
+     * @return array|null ['active' => ..., 'closed' => ...]
+     */
+    public static function state2States($mvc)
+    {
+        if (!$mvc->hasPlugin('plg_State2')) return null;
+
+        // Older State2 versions do not return their private mapping. Use its enum
+        // convention and explicit overrides; actual mutation still belongs to State2.
+        $options = $mvc->getFieldType('state')->options ?? array();
+        $states = array('active' => $mvc->activeState ?? null, 'closed' => $mvc->closedState ?? null);
+        foreach (array('active' => array('active', 'opened', 'free'), 'closed' => array('closed', 'stopped', 'rejected')) as $key => $candidates) {
+            foreach ($candidates as $candidate) {
+                if ($states[$key] === null && !empty($options[$candidate])) $states[$key] = $candidate;
+            }
+        }
+
+        return ($states['active'] && $states['closed']) ? $states : null;
+    }
 }

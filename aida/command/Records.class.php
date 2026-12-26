@@ -2,8 +2,8 @@
 
 
 /**
- * Команди за типовете и записите от менюто: какво може потребителят, лист с филтри и суми и един запис.
- * Връщат данни.
+ * Команди за типовете и записите от менюто: какво може потребителят, лист с филтри и суми, един запис,
+ * формата му, запис през нея и изтриване. Връщат данни.
  * Класът минава в bgerp, затова не ползва ai_* и llm_*.
  *
  * @category  bgerp
@@ -26,6 +26,7 @@ class aida_command_Records
         $int = array('type' => 'integer');
         $bool = array('type' => 'boolean');
         $list = array('type' => 'array');
+        $object = array('type' => 'object');
 
         return array(
             'records.getTypes' => array(
@@ -57,6 +58,36 @@ class aida_command_Records
                     'required'   => array('type', 'id'),
                 ),
             ),
+            // Без id - формата за нов запис; detail (type, id) - ред от детайла на записа
+            'records.getForm' => array(
+                'version' => 1,
+                'write'   => false,
+                'params'  => array(
+                    'type'       => 'object',
+                    'properties' => array('type' => $text, 'id' => $int, 'detail' => $object, 'params' => $object, 'current' => $list),
+                    'required'   => array('type'),
+                ),
+            ),
+            // expectedVersion е от формата и е задължителна при промяна; force - запис въпреки предупрежденията
+            'records.save' => array(
+                'version' => 1,
+                'write'   => true,
+                'params'  => array(
+                    'type'       => 'object',
+                    'properties' => array('type' => $text, 'id' => $int, 'detail' => $object, 'params' => $object, 'expectedVersion' => $text, 'force' => $bool,
+                        'state' => $text, 'current' => $list),
+                    'required'   => array('type', 'params'),
+                ),
+            ),
+            'records.delete' => array(
+                'version' => 1,
+                'write'   => true,
+                'params'  => array(
+                    'type'       => 'object',
+                    'properties' => array('type' => $text, 'id' => $int, 'detail' => $object, 'expectedVersion' => $text),
+                    'required'   => array('type', 'id'),
+                ),
+            ),
         );
     }
 
@@ -76,7 +107,16 @@ class aida_command_Records
         try {
             if ($command === 'records.getTypes') return array('types' => aida_utility_TypeCatalog::getTypes($args['kind'] ?? 'all', $args['search'] ?? ''));
 
+            $writes = in_array($command, array('records.save', 'records.delete'), true);
             $res = aida_utility_CurrentContext::run($args['current'] ?? null, function () use ($command, $args, $context) {
+                // Нула и отрицателно id са като липсващо
+                $id = ($args['id'] ?? 0) > 0 ? $args['id'] : null;
+                if ($command === 'records.getForm') return aida_utility_RecordForm::buildSchema($args['type'], $id, $args['params'] ?? array(), $args['detail'] ?? null);
+                if ($command === 'records.save') {
+
+                    return aida_utility_RecordForm::save($args['type'], $id, $args['params'], !empty($args['force']), $args['expectedVersion'] ?? null, $args['detail'] ?? null, $args['state'] ?? null);
+                }
+                if ($command === 'records.delete') return aida_utility_RecordForm::delete($args['type'], $id, $args['expectedVersion'] ?? null, $args['detail'] ?? null);
                 if ($command === 'records.get') {
 
                     return aida_utility_RecordView::read($args['type'], $args['id'], $args['page'] ?? 1, $args['perPage'] ?? aida_utility_RecordView::DEFAULT_DETAIL_PER_PAGE, $args['tab'] ?? null);
@@ -85,7 +125,7 @@ class aida_command_Records
                 aida_utility_ListView::$throughAida = $context['throughAida'] ?? null;
 
                 return aida_utility_ListView::withSelection($args);
-            });
+            }, $writes);
         } catch (core_exception_Expect $e) {
             wp('AIDA_RECORDS_ERR', $e);
             log_System::logErr('AIDA_RECORDS_ERR:' . $e->getMessage());
@@ -102,10 +142,12 @@ class aida_command_Records
      */
     protected function error($res)
     {
-        $codes = array('no_rights' => 'forbidden', 'admin_only' => 'forbidden', 'missing_record' => 'not_found', 'timeout' => 'unavailable');
+        $codes = array('no_rights' => 'forbidden', 'admin_only' => 'forbidden', 'missing_record' => 'not_found', 'stale_record' => 'conflict', 'timeout' => 'unavailable');
         $keys = array('reason' => true, 'hint' => true, 'hintType' => true);
-        $data = array_diff_key($res, $keys, array('error' => true));
+        $data = array_diff_key($res, $keys, array('error' => true, 'outcomeUnknown' => true));
+        $unknown = !empty($res['outcomeUnknown']);
 
-        return aida_Commands::error($codes[$res['reason'] ?? ''] ?? 'invalid_params', $res['error'], array_intersect_key($res, $keys) + ($data ? array('data' => $data) : array()));
+        return aida_Commands::error($unknown ? 'internal' : ($codes[$res['reason'] ?? ''] ?? 'invalid_params'), $res['error'],
+            array_intersect_key($res, $keys) + ($unknown ? array('writeOutcome' => 'unknown') : array()) + ($data ? array('data' => $data) : array()));
     }
 }
