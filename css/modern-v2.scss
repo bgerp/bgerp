@@ -3573,10 +3573,11 @@ $ui-control-height: 32px;
     > .toolbar {
         min-width: 0;
         max-width: 100%;
-        margin: 0;
+        margin: 0 0 0 auto;
         > div:first-child {
             display: flex;
             flex-wrap: wrap;
+            justify-content: flex-end;
             align-items: center;
             gap: 6px;
             margin: 0;
