@@ -28,7 +28,7 @@ class Fixture
     static $user = 1, $session = 'one', $role = true, $bucket = true, $add = true, $group = true, $active = true;
     static $time = 100, $name = 'sample.png', $risk = 0, $cms = true;
     static $canUpload = true, $canDelete = false, $sharedTo = '', $roles = '', $initSize = null;
-    static $created = false;
+    static $created = false, $download = true;
 }
 class core_Permanent {
     static $data;
@@ -94,6 +94,9 @@ class core_Manager extends core_Mvc
 {
     function requireRightFor($action) { expect(static::haveRightFor($action)); }
     static function fetch($id) {
+        if (static::class === 'cms_GalleryImages') {
+            return ($id[1] ?? '') === 'demo' ? (object) array('groupId'=>12, 'src'=>'file01') : null;
+        }
         $gallery = is_array($id) || $id == 7;
         return (object) array('id' => $gallery ? 7 : 9, 'name' => $gallery ? 'gallery_Pictures' : 'Comments',
             'rolesForAdding' => 'upload', 'maxSize' => 100, 'extensions' => $gallery ? 'png,jpg' : '');
@@ -101,6 +104,7 @@ class core_Manager extends core_Mvc
     static function fetchField($id, $field) { return self::fetch($id)->{$field}; }
     static function recToVerbal($rec) { return $rec; }
     static function haveRightFor($action, $rec = null) {
+        if ($action === 'list') return static::class === 'cms_GalleryImages';
         if ($action === 'delete') return Fixture::$canDelete && static::class === 'cms_GalleryImages' && !empty($rec->id);
         return $action === 'add' && (static::class === 'fileman_Upload' ? Fixture::$canUpload : Fixture::$add);
     }
@@ -135,12 +139,17 @@ class fileman_UploadUndo {
     static function offer($rec) { return array('token'=>'undo-' . $rec->id, 'until'=>time() + 300); }
 }
 class fileman_Files {
+    static function haveRightFor($action, $rec) { return $action === 'single' || $action === 'download' && Fixture::$download; }
     static function getUrlToSingle($fh) { return '/single/' . $fh; }
     static function getExt($name) { return strtolower(pathinfo($name, PATHINFO_EXTENSION)); }
     static function fetchByFh($fh) { return Fixture::$file; }
     static function fetch() { return false; }
     static function logWrite() {}
     static function getMimeTypeFromFilePath($path) { return substr(file_get_contents($path), 1, 3) === 'PNG' ? 'image/png' : 'text/plain'; }
+}
+class thumb_Img {
+    static function isAllowedForThumb($fh) { return $fh === 'file01'; }
+    function getUrl($mode) { return '/thumb/' . $mode; }
 }
 // Двоичният транспорт има отделни HTTP тестове в raw-upload.mjs.
 class fileman_ChunkedUpload {
@@ -196,9 +205,11 @@ try {
     Fixture::$user = 1;
     $parent = new ET();
     fileman_Upload::addPickerUploadAssets($parent);
-    checkPaste(!array_diff(array('fileman/js/pickerUploads.js', 'fileman/js/uploadManager.js', 'fileman/js/sha256.js',
-        'fileman/js/chunkedUpload.js', 'fileman/js/largeUpload.js', 'fileman/js/uploadCenter.js'), $parent->assets),
+    checkPaste(!array_diff(array('fileman/js/richtextFiles.js', 'fileman/js/pickerUploads.js', 'fileman/js/uploadManager.js', 'fileman/js/sha256.js',
+        'fileman/js/chunkedUpload.js', 'fileman/js/uploadCenter.js'), $parent->assets),
         'parent transport and indicator');
+    checkPaste(!in_array('fileman/js/largeUpload.js', $parent->assets) &&
+        !isset(fileman_Upload::getLargeUploadOptions()['tabUrl']), 'the picker does not load the legacy transfer page');
     checkPaste(strpos($parent->html, 'filemanPicker.configure(') !== false, 'parent picker initialized');
     fileman_Upload::getUploadUrl(9, 'placeFile_body', 4000, 'owner1');
     checkPaste(Fixture::$url === array('fileman_Upload','Upload','bucketId'=>9,'callback'=>'placeFile_body',
@@ -210,6 +221,8 @@ try {
         $html = (new fileman_Upload())->getProgressTpl($multiple, 104857600)->getContent();
         checkPaste(strpos($html, 'id="ulfile"') !== false && strpos($html, '"maxSize":104857600') !== false,
             'upload field retains the bucket limit');
+        checkPaste(substr_count($html, 'id="uploadBtn"') === 1 && strpos($html, 'uploadTabBtn') === false &&
+            strpos($html, '"continues"') === false, 'one upload action with no tab choice or explanation');
         checkPaste(strpos($html, 'uploadCopy') === false && strpos($html, 'checkbox') === false &&
             stripos($html, 'temporary cop') === false, 'no storage controls or copy status in the dialog');
     }
@@ -381,6 +394,35 @@ try {
     }
     $controller->act_Discard();
     checkPaste(Fixture::$result['discarded'] === Fixture::$initSize['uploadId'], 'owner can discard after navigation');
+    Request::$vars = array('protected'=>array('bucketId'=>9, 'validUntil'=>4000, 'uploadOwner'=>'owner1'));
+    Fixture::$file = (object) array('id'=>14, 'dataId'=>11, 'fileLen'=>58);
+    Fixture::$initSize = array('file01-2', '#demo', '#absent', '<a>', array());
+    $controller->act_RichtextFiles();
+    checkPaste(Fixture::$result === array(array('size'=>58,'url'=>'/single/file01-2'),
+        array('size'=>58,'url'=>'/single/file01','preview'=>'/thumb/deferred'), null,null,null), 'version and allowed gallery preview');
+    Fixture::$group = false;
+    $controller->act_RichtextFiles();
+    checkPaste(Fixture::$result[0] && !Fixture::$result[1], 'no metadata for inaccessible gallery');
+    Fixture::$group = true;
+    Fixture::$download = false;
+    $controller->act_RichtextFiles();
+    checkPaste(!array_filter(Fixture::$result), 'no preview without file rights');
+    Fixture::$download = true;
+    Fixture::$file->dangerRate = 0.1;
+    $controller->act_RichtextFiles();
+    checkPaste(!array_filter(Fixture::$result), 'no preview for unsafe files');
+    foreach (array('user'=>2, 'time'=>4100, 'canUpload'=>false, 'initSize'=>array_fill(0, 33, 'file01')) as $key=>$value) {
+        $old = Fixture::${$key};
+        Fixture::${$key} = $value;
+        $denied = false;
+        try {
+            $controller->act_RichtextFiles();
+        } catch (core_exception_Expect $e) {
+            $denied = true;
+        }
+        checkPaste($denied, 'metadata rejected ' . $key);
+        Fixture::${$key} = $old;
+    }
     echo PHP_VERSION . ' PASS ' . Fixture::$checks . " richtext upload checks\n";
 } finally {
     unlink(Fixture::$path);

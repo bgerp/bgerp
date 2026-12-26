@@ -7,6 +7,7 @@
 <link rel="stylesheet" href="../../css/common.css">
 <link rel="stylesheet" href="../../css/modern-v2.css">
 <link rel="stylesheet" href="../../css/frameDialog.css">
+<link rel="stylesheet" href="../css/uploadSelection.css">
 <link rel="stylesheet" href="../css/filePicker.css">
 <body class="modern-theme modern-v2">
 <main id="main-container">
@@ -72,12 +73,23 @@
         messages: {wait: 'Wait', attach: 'Attach', cancel: 'Cancel', copying: 'Preparing', queued:'Queued',
             upload:'Upload', files:'files', file:'file', remove:'Remove', up:'Up', down:'Down', interrupt:'Stop',
             confirmInterrupt:'Stop remaining uploads?', inlineImage:'Image', attachment:'Attachment',
+            inText:'In the text', selectAll:'Select all', selectionChanged:'Text changed',
             detach:'Remove from text', detachManually:'Check in text', uploadAgain:'Upload again'}};
     if (location.search === '?hosted') {
-        filemanUploadOptions.large = {threshold:100000, heading:'File', remote:'In another tab'};
+        filemanUploadOptions.large = {threshold:100000, remote:'Uploading'};
         filemanUploadOptions.callback = filemanPicker.host.callback;
         find('#ulfile').multiple = filemanUploadOptions.callback.includes('placeFile_');
-        filemanUploadOptions.messages.continues = 'Safe to close';
+        if (filemanPicker.host.hasSelection) {
+            filemanUploadOptions.infoUrl = '/mock-file-info';
+            const fetchOriginal = window.fetch;
+            window.fetch = (url, opts) => {
+                if (url !== filemanUploadOptions.infoUrl) return fetchOriginal(url, opts);
+                window.infoRefs = JSON.parse(opts.body);
+                return new Promise(resolve => {
+                    window.sendInfo = info => resolve({ok:true, json:async () => info});
+                });
+            };
+        }
     }
     // Fake the server and queue. Leave the actual selection, upload UI, guard and acknowledgement in place.
     const receipt = {ok: true, fh: 'C789', fileName: 'file.txt', url: '#', fileHash: 'hash', undo: {token:'test'}};

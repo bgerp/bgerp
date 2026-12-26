@@ -28,6 +28,33 @@
     font: 14px/1.35 system-ui, sans-serif;
 }
 .fm-choice[draggable=true] { cursor: grab; }
+.fm-in-text {
+    max-height: 38vh;
+    overflow: auto;
+    margin-bottom: 10px;
+}
+.fm-in-text:empty { display: none; }
+.fm-in-text .fm-checkable { grid-template-columns: 24px 44px minmax(0, 1fr) auto; }
+.fm-in-text input[type=checkbox] {
+    margin: 0;
+    width: 18px;
+    height: 18px;
+    cursor: pointer;
+}
+.fm-in-text-bar {
+    display: flex;
+    align-items: center;
+    gap: 16px;
+    position: sticky;
+    top: 0;
+    z-index: 1;
+    background: white;
+    min-height: 36px;
+    border-bottom: 1px solid #dce3ec;
+    font: 14px/1.35 system-ui, sans-serif;
+}
+.fm-in-text-bar strong { margin-right: auto; }
+.fm-in-text[inert] button, .fm-in-text[inert] input, .fm-in-text button:disabled { opacity: .4; }
 .fm-choice > img, .fm-choice > .fm-ext {
     display: grid;
     place-items: center;
@@ -94,7 +121,6 @@
     margin: 6px 0;
     border-radius: 7px;
 }
-.filemanUpload #uploadTabBtn[hidden] { display: none; }
 .filemanUpload button.fm-detach {
     background: transparent;
     border: 0;
@@ -126,4 +152,7 @@
     .fm-choice { gap: 6px; grid-template-columns: 36px minmax(0, 1fr); }
     .fm-choice > img, .fm-choice > .fm-ext { width: 36px; height: 36px; }
     .fm-choice .fm-actions { grid-column: 2; justify-self: end; }
+    .fm-in-text .fm-checkable { grid-template-columns: 24px 36px minmax(0, 1fr); }
+    .fm-in-text .fm-checkable .fm-actions { grid-column: 2 / -1; }
+    .fm-in-text-bar { gap: 12px; }
 }

@@ -1,5 +1,3 @@
-#uploadTabBtn[hidden] { display: none !important; }
-#uploadTabBtn:not([hidden]) { display: block; margin: 6px auto; }
 .fm-upload-badge,
 .fm-upload-center {
     font: 14px/1.45 system-ui, sans-serif;

@@ -13,7 +13,7 @@
     function panelFor(owner) {
         if (panels.has(owner)) return panels.get(owner);
         const jobs = new Map(), results = [];
-        let view, update;
+        let view, update, uploadingGroup;
         const editor = owner.tagName === 'TEXTAREA';
         const form = owner.form;
         function attached(item) {
@@ -36,6 +36,7 @@
             changed(job, state, detail) {
                 if (state === 'removed') jobs.delete(job);
                 else jobs.set(job, {state, detail});
+                if (!jobs.size) uploadingGroup = null;
                 update?.();
                 if (view?.valid()) view.changed(job, state, detail);
             },
@@ -61,10 +62,20 @@
             connect(next) {
                 view = next;
                 for (const [job, row] of jobs) next.changed(job, row.state, row.detail);
-                for (const item of results) if (attached(item)) next.uploaded(item);
+                if (!next.group) {
+                    for (const item of results) if (attached(item)) next.uploaded(item);
+                }
                 return () => { if (view === next) view = null; };
             },
-            start() { if (!jobs.size) results.length = 0; },
+            selected() {
+                if (jobs.size && uploadingGroup?.valid()) return uploadingGroup;
+                return window.filemanRichtextFiles?.(owner);
+            },
+            start(group) {
+                if (jobs.size) return;
+                results.length = 0;
+                uploadingGroup = group;
+            },
             get pending() { return jobs.size > 0; },
             get active() {
                 for (const {state} of jobs.values()) {
@@ -225,7 +236,8 @@
         const editor = field?.tagName === 'TEXTAREA';
         const panel = page && panelFor(field || button);
         if (!editor) panel?.start();
-        const upload = restore || selection || panel?.pending;
+        const group = editor && !restore && !selection ? panel?.selected() : null;
+        const upload = restore || selection || group || panel?.pending;
         if (window.efFrameDialog?.open(upload ? data.fileResume : filePicker, {
             title: dialogTitle, closeLabel: dialogClose, restore,
             returnFocus: editor ? field : button,
@@ -233,9 +245,11 @@
                 const picker = frame.filemanPicker = bind(window, fileCallback, status);
                 const {attach} = picker;
                 picker.files = selection?.files || [];
+                picker.hasSelection = !!group;
                 let chosen = false, started = panel?.pending;
                 picker.refresh = () => {
-                    const done = !picker.files.length && !panel?.pending && (chosen || panel?.completed);
+                    const done = !picker.files.length && !panel?.pending &&
+                        (group ? group.valid() && group.items.length : chosen || panel?.completed);
                     if (!done && !panel?.pending) status.textContent = '';
                     setCloseLabel(panel?.active ? dialogHide : done ? dialogDone : dialogClose);
                 };
@@ -246,7 +260,8 @@
                 // Качванията на същото поле трябва да знаят за избора от „Последни“ и „От URL“.
                 picker.attach = (...choice) => {
                     const queue = picker.field && queues.get(picker.field);
-                    const action = queue ? queue.choose(() => attach(...choice)) : attach(...choice);
+                    const insert = () => group ? group.append(pos => attach(...choice, pos), choice[0]) : attach(...choice);
+                    const action = queue ? queue.choose(insert, group && group.position()) : insert();
                     if (action) chosen = true;
                     picker.refresh();
                     return action;
@@ -256,21 +271,27 @@
                     if (!picker.valid() || owner !== settings?.owner || data.fileScope !== owner + '-' + bucket) return;
                     const queue = queueFor(button, page);
                     if (!queue) return;
-                    const next = {...view, valid: picker.valid, attach};
+                    const next = {...view, valid: picker.valid, attach, group};
                     const manager = queue.connect(next);
                     const disconnect = panel.connect(next);
                     return {
                         ready: manager.ready,
+                        group: group && {
+                            items: group.items,
+                            valid: () => picker.valid() && group.valid(),
+                            move: (item, index) => picker.valid() && group.move(item, index),
+                            remove: items => picker.valid() && group.remove(items)
+                        },
                         describe: selection?.describe,
-                        add(files, copy, separate) {
-                            if (!picker.valid()) return;
-                            if (!started) {
-                                panel.start();
-                                view.clear();
+                        add(files, copy) {
+                            if (!picker.valid() || group && !group.valid()) return false;
+                            if (!started || group && !panel.pending) {
+                                panel.start(group);
+                                if (!group) view.clear();
                             }
                             started = true;
-                            if (selection) return selection.start(files, separate);
-                            return manager.add(files, copy, separate);
+                            if (selection) return selection.start(files);
+                            return manager.add(files, copy);
                         },
                         disconnect() { disconnect(); manager.disconnect(); }
                     };

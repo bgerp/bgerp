@@ -123,6 +123,52 @@ function editor(value = '', start = value.length, end = start) {
     return {field, paste, drop, uploads, status, rows, options, context, pressV, messages};
 }
 
+function selectFiles(selected, before = '', after = '') {
+    const {field, context} = editor(before + selected + after, before.length, before.length + selected.length);
+    runInNewContext(script('richtextFiles'), context);
+    return {field, group: context.filemanRichtextFiles(field)};
+}
+
+test('Само цели файлови и картинни маркери от селекцията образуват списък', () => {
+    const file = '[file=abcd-2]отчет.pdf[/file]', image = '[img=#Снимка-1]';
+    for (const text of ['', ' \t\n', 'x' + file, file + 'x', file + ' и ' + image, '[file=abc]a[/file]',
+        '[img=#]', '[file=abcd-0]f[/file]', '[file=abcd][img=#nested][/file]', image.slice(0, -1), file.slice(0, -1)]) {
+        assert.equal(selectFiles(text, '', ']').group, undefined, text);
+    }
+    const {field, group} = selectFiles(' \n' + file + image + '\t', file, image);
+    assert.equal(group.items.length, 2);
+    assert.equal(group.items[0].fh, 'abcd-2');
+    assert.equal(group.items[1].title, 'Снимка-1');
+    assert.ok(group.move(group.items[1], 0));
+    assert.equal(field.value, file + ' \n' + image + file + '\t' + image);
+});
+
+test('При еднакви маркери се редактира точно избраното срещане и се уведомява само неговото поле', () => {
+    const marker = '[file=AB12]снимка.jpg[/file]';
+    const {field, group} = selectFiles(marker + '\n' + marker + '\n\n[img=#last]', marker + ' ', ' ' + marker);
+    let edits = 0;
+    field.addEventListener('input', () => edits++);
+    const second = group.items[1];
+    assert.ok(group.remove([second]));
+    assert.equal(field.value, marker + ' ' + marker + '\n\n[img=#last] ' + marker);
+    assert.equal(group.remove([second]), false);
+    assert.ok(group.remove([...group.items]));
+    assert.equal(field.value, marker + '  ' + marker);
+    assert.equal(edits, 2);
+});
+
+test('Променен текст, подменена форма и неактивно поле не се редактират от стария прозорец', () => {
+    for (const change of [{value:'нова редакция'}, {form: {}}, {disabled:true}, {isConnected:false}, {readOnly:true}]) {
+        const {field, group} = selectFiles('[img=#first]\n[img=#second]');
+        Object.assign(field, change);
+        const text = field.value;
+        assert.equal(group.move(group.items[0], 1), false);
+        assert.equal(group.remove(group.items), false);
+        assert.equal(group.append(() => assert.fail('stale callback'), 'abcd'), false);
+        assert.equal(field.value, text);
+    }
+});
+
 test('Поставянето изчаква „Качи“ и пази позицията, дори ако диалогът премести курсора', async () => {
     const {context, field, paste, uploads, status} = editor('преди след', 5);
     let choice;
@@ -884,42 +930,53 @@ test('Отказът прекратява и заявката за начало 
     assert.equal(calls,1);
 });
 
-test('При качване в друг таб формата изчаква записа и обновяването, но позволява F5', async () => {
-    const session = managedPaste(), {context, field, messages, paste, status} = session.open();
-    messages.large = {threshold: 10, remote: 'отделен таб', heading: 'избор'};
-    field.form.isConnected = true;
+function largePaste() {
+    const session = managedPaste(), view = session.open();
+    view.messages.large = {threshold: 10};
+    view.field.form.isConnected = true;
+    const client = view.context.filemanUploadClient;
     let finish;
-    context.filemanChooseUpload = async () => 'remote';
-    context.filemanWaitForTab = (job, progress) => {
-        progress(42);
-        return new Promise(resolve => { finish = resolve; });
+    view.context.filemanUploadClient = (...args) => {
+        const transport = client(...args);
+        return {...transport,
+            send: async (file, state, progress) => {
+                await transport.send(file, state);
+                progress(42);
+                return new Promise(resolve => { finish = resolve; });
+            },
+            cancel: () => finish({ok:false, interrupted:true})
+        };
     };
+    view.paste('', [{name:'big.png', size:10, type:'image/png'}]);
+    return {...view, session, finish: () => finish({ok:true, title:'photo'})};
+}
+
+test('След „Качи“ голям файл тръгва веднага, а записът и обновяването изчакват', async () => {
+    const {context, field, status, session, finish} = largePaste();
     const refresh = [];
     context.refreshForm = (form, fields) => refresh.push([...fields]);
-    paste('', [{name: 'big.png', size: 10, type: 'image/png'}]);
     await settle();
-    assert.match(status.textContent, /отделен таб.*42%/);
-    assert.equal(context.window.dispatchEvent(new Event('beforeunload', {cancelable: true})), true);
+    assert.match(status.textContent, /42%/);
+    assert.equal(context.window.dispatchEvent(new Event('beforeunload', {cancelable: true})), false);
     assert.equal(field.form.dispatchEvent(new Event('submit', {cancelable: true})), false);
     field.form.deferRichtextRefresh(['attachment']);
     assert.deepEqual(refresh, []);
-    session.finish();
-    finish(true);
+    finish();
     await settle();
-    assert.deepEqual(session.requests, ['init', 'status', 'ack']);
+    assert.deepEqual(session.requests, ['init', 'send:0', 'ack']);
     assert.match(field.value, /\[img=#photo\]/);
     assert.deepEqual(refresh, [['attachment']]);
     assert.equal(field.form.dispatchEvent(new Event('submit', {cancelable: true})), true);
 });
 
 test('Отказ от голям файл при поставяне изтрива копието и освобождава редактора', async () => {
-    const session = managedPaste(), {context, field, messages, paste} = session.open();
-    messages.large = {threshold: 10};
-    context.filemanChooseUpload = async () => 'cancel';
-    paste('', [{name: 'big.png', size: 10, type: 'image/png'}]);
+    const {session, field, status} = largePaste();
+    await settle();
+    assert.equal(session.copies.size, 1);
+    status.buttons.cancel.onclick();
     await settle();
     assert.equal(field.value, 'нов текст');
-    assert.deepEqual(session.requests, ['init', 'discard']);
+    assert.deepEqual(session.requests, ['init', 'send:0', 'discard']);
     assert.equal(session.copies.size + session.records.size, 0);
     assert.equal(field.form.deferRichtextRefresh, undefined);
 });

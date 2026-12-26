@@ -79,7 +79,7 @@ class fileman_Upload extends core_Manager
             'paused' => tr('На пауза||Paused'),
             'complete' => tr('За прикачване||Awaiting attachment'),
             'sending' => tr('Качване'),
-            'remote' => tr('В отделен таб||In another tab'),
+            'remote' => tr('Качване||Uploading'),
             'select' => tr('Нужен е оригиналът||Original required'),
             'mismatch' => tr('Няма съвпадение||No matching original'),
             'error' => tr('Грешка при качване на файл'),
@@ -107,30 +107,19 @@ class fileman_Upload extends core_Manager
     }
 
 
-    /** Прагът е за избор къде да тече качването. Мястото за копие се проверява на устройството. */
+    /** Праг за защита при напускане на самостоятелна форма за качване. */
     public static function getLargeUploadOptions()
     {
         return array(
             'threshold' => 128 * 1024 * 1024,
-            'tabUrl' => toUrl(array('fileman_Upload', 'Transfer')),
-            'heading' => tr('Качване на голям файл||Large file upload'),
-            'batch' => tr('Качване на група файлове||Upload multiple files'),
-            'files' => tr('файла||files'),
             'waiting' => tr('Ще продължи автоматично||Will resume automatically'),
-            'local' => tr('Качи тук||Upload here'),
-            'tab' => tr('Качи в отделен таб||Upload in a separate tab'),
-            'cancel' => tr('Отказ||Cancel'),
-            'hint' => tr('На телефон оставете таба с качването на преден план.||On mobile, keep the upload tab in the foreground.'),
-            'blocked' => tr('Табът не пое файла. Разрешете изскачащите прозорци или изберете „Качи тук“.||The tab did not take over. Allow pop-ups or upload here.'),
-            'unavailable' => tr('Отделен таб не е достъпен в този браузър или връзка.||A separate tab is unavailable in this browser or connection.'),
-            'opening' => tr('Свързване с новия таб||Connecting to the new tab'),
-            'remote' => tr('Качва се в отделен таб||Uploading in a separate tab'),
-            'interrupted' => tr('Качването в отделния таб е прекъснато.||Upload in the separate tab was interrupted.'),
+            'remote' => tr('Качва се||Uploading'),
+            'interrupted' => tr('Качването е прекъснато.||Upload interrupted.'),
         );
     }
 
 
-    /** Самостоятелна страница за прехвърляне на вече започнато качване. */
+    /** Съвместимост с формите, отворени преди премахването на избора на таб. */
     public function act_Transfer()
     {
         requireRole('user');
@@ -146,6 +135,8 @@ class fileman_Upload extends core_Manager
         $tpl->replace('UTF-8', 'ENCODING');
         $tpl->push('Cache-Control: no-store', 'HTTP_HEADER');
         self::addTransportAssets($tpl);
+        $tpl->push('fileman/css/largeUpload.css', 'CSS', true);
+        $tpl->push('fileman/js/largeUpload.js', 'JS', true);
         self::addUploadCenter($tpl);
         $settings = array(
             'owner' => fileman_ChunkedUpload::getOwner(),
@@ -667,13 +658,56 @@ class fileman_Upload extends core_Manager
     }
 
 
+    /** Надписът в RichEdit не е доказателство за достъп до файла или галерията. */
+    public function act_RichtextFiles()
+    {
+        Request::setProtected('bucketId, validUntil, uploadOwner');
+        expect(($_SERVER['REQUEST_METHOD'] ?? '') === 'POST' && core_Users::getCurrent() > 0 && haveRole('user'));
+        expect(Request::get('uploadOwner') === fileman_ChunkedUpload::getOwner());
+        expect(!self::checkLinkValidity(Request::get('validUntil', 'datetime')));
+        expect(self::canUpload(Request::get('bucketId', 'int')));
+        $refs = fileman_ChunkedUpload::readJson();
+        expect(count($refs) <= 32);
+
+        $items = array();
+        foreach (array_values($refs) as $ref) {
+            $items[] = is_string($ref) ? self::getRichtextFileInfo($ref) : null;
+        }
+
+        return core_App::outputJson($items);
+    }
+
+
+    /** Липсващите и недостъпните препратки остават само с надписа от редактора. */
+    private static function getRichtextFileInfo($ref)
+    {
+        if (substr($ref, 0, 1) === '#') {
+            if (!core_Packs::isInstalled('cms') || !cms_GalleryImages::haveRightFor('list') ||
+                !preg_match('/^#[^\[\]\r\n]{1,128}$/uD', $ref)) return;
+            $image = cms_GalleryImages::fetch(array("#title = '[#1#]'", substr($ref, 1)));
+            if (empty($image->src) || empty($image->groupId) || !cms_GalleryGroups::haveRightFor('usegroup', $image->groupId)) return;
+            $ref = $image->src;
+        }
+        if (!preg_match('/^[a-z0-9]{4,32}(?:-[1-9][0-9]*)?$/iD', $ref)) return;
+        $file = fileman_Files::fetchByFh($ref);
+        if (!$file || !fileman_Files::haveRightFor('single', $file) || !fileman_Files::haveRightFor('download', $file) ||
+            !fileman_FileSafety::canProcess($file)) return;
+
+        $info = array('size' => (int) $file->fileLen, 'url' => fileman_Files::getUrlToSingle($ref));
+        if (thumb_Img::isAllowedForThumb($ref)) {
+            $thumb = new thumb_Img($ref, 88, 88, 'fileman');
+            $info['preview'] = $thumb->getUrl('deferred');
+        }
+
+        return $info;
+    }
+
+
     /** Общ транспорт на формата, ричтекста, самостоятелния прозорец и отделния таб. */
     public static function addTransportAssets($tpl)
     {
         $tpl->push('fileman/js/sha256.js', 'JS', true);
         $tpl->push('fileman/js/chunkedUpload.js', 'JS', true);
-        $tpl->push('fileman/css/largeUpload.css', 'CSS', true);
-        $tpl->push('fileman/js/largeUpload.js', 'JS', true);
         $tpl->push('fileman/js/uploadManager.js', 'JS', true);
     }
 
@@ -683,6 +717,7 @@ class fileman_Upload extends core_Manager
     {
         self::addTransportAssets($tpl);
         self::addUploadCenter($tpl);
+        $tpl->push('fileman/js/richtextFiles.js', 'JS', true);
         $tpl->push('fileman/js/pickerUploads.js', 'JS', true);
         $settings = array('app' => EF_APP_NAME, 'owner' => fileman_ChunkedUpload::getOwner(),
             'large' => self::getLargeUploadOptions(), 'error' => tr('Грешка при качване на файл'),
@@ -712,8 +747,6 @@ class fileman_Upload extends core_Manager
     {
         $multiple = $allowMultiUpload ? 'multiple' : '';
         $owner = core_Users::getCurrent() > 0 ? fileman_ChunkedUpload::getOwner() : null;
-        $tabButton = $owner && $allowMultiUpload ?
-            '<input type="button" class="button" id="uploadTabBtn" hidden value="' . tr('Избор на таб||Choose tab') . '">' : '';
         $tpl = new ET('
             <div id="uploads" class="uploads-holder">
                 <div id="uploadsTitle" style="display: none;"><b><i>' . tr('Качване') . '</i></b></div>
@@ -721,7 +754,7 @@ class fileman_Upload extends core_Manager
             <form id="uploadform" method="post">
                 <div class="uploaded-filenames"></div>
                 <div class="fm-selection-actions">
-                    <input type="button" name="Upload" value="' . tr('Качи') . '" class="linkWithIcon button hidden" id="uploadBtn"/>' . $tabButton . '
+                    <input type="button" name="Upload" value="' . tr('Качи') . '" class="linkWithIcon button hidden" id="uploadBtn"/>
                 </div>
                 <div class="uploadBox">
                     <input id="ulfile" class="ulfile" name="ulfile[]" ' . $multiple . ' type="file" size="1" [#ACCEPT#]>
@@ -732,7 +765,8 @@ class fileman_Upload extends core_Manager
         Request::setProtected('callback, bucketId, validUntil, uploadOwner');
         $bucketId = Request::get('bucketId', 'int');
         $callback = Request::get('callback', 'identifier');
-        $url = self::getUploadUrl($bucketId, $callback, Request::get('validUntil', 'datetime'), $owner);
+        $until = Request::get('validUntil', 'datetime');
+        $url = self::getUploadUrl($bucketId, $callback, $until, $owner);
 
         $options = array('app' => EF_APP_NAME, 'owner' => $owner, 'bucket' => $bucketId,
             'large' => $owner ? self::getLargeUploadOptions() : null,
@@ -742,6 +776,9 @@ class fileman_Upload extends core_Manager
                 'oversize' => tr('Файлът е над допустимия размер'),
                 'interrupt' => tr('Прекъсни||Stop upload'),
                 'detach' => tr('Махни от текста||Remove from text'),
+                'inText' => tr('В текста||In the text'),
+                'selectAll' => tr('Избери всички||Select all'),
+                'selectionChanged' => tr('Текстът е променен. Маркирайте файловете отново.||The text has changed. Select the files again.'),
                 'detachManually' => tr('Проверете файла в текста||Check the file in the text'),
                 'uploadAgain' => tr('Качи отново||Upload again'),
                 'confirmInterrupt' => tr('Да прекъсна ли оставащите качвания? Готовите файлове ще се запазят.||Stop the remaining uploads? Completed files will be kept.'),
@@ -750,7 +787,6 @@ class fileman_Upload extends core_Manager
                 'incomplete' => tr('Има некачени файлове. Да продължа ли без тях?||Some files were not uploaded. Continue without them?'),
                 'queued' => tr('Изчаква||Queued'),
                 'wait' => tr('Изчакайте качването или го откажете от списъка.||Wait for the upload or cancel it in the list.'),
-                'continues' => tr('Качването продължава и след „Скрий“.||Uploads continue after you hide the dialog.'),
                 'checking' => tr('Проверка на файла||Checking file'),
                 'copying' => tr('Подготовка||Preparing'),
                 'paused' => tr('На пауза||Paused'),
@@ -765,6 +801,10 @@ class fileman_Upload extends core_Manager
                 'attach' => tr('Прикачи||Attach'),
                 'noTarget' => tr('Отворете качването от желаната форма.||Reopen uploads from the intended form.'),
             ));
+        if ($allowMultiUpload && $owner && strpos((string) $callback, 'placeFile_') === 0) {
+            $options['infoUrl'] = toUrl(array('fileman_Upload', 'RichtextFiles', 'bucketId' => $bucketId,
+                'validUntil' => $until, 'uploadOwner' => $owner, 'ajax_mode' => 1));
+        }
         $json = json_encode($options, JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT);
         $tpl->appendOnce("var filemanUploadOptions = {$json};", 'SCRIPTS');
         self::addTransportAssets($tpl);

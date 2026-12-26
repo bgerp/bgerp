@@ -72,13 +72,17 @@ function filemanPickerUploads(target, options, panel) {
         // Не презаписваме редакции или нов единичен избор, направени през това време.
         if (saved && !job.explicitAttach && (rich || !options.multiple) && before !== saved.value) return false;
         let position;
-        if (rich && (!active || saved && !job.explicitAttach)) {
+        const group = job.explicitAttach ? active?.group : saved?.group;
+        if (group) {
+            position = group.position();
+        } else if (rich && (!active || saved && !job.explicitAttach)) {
             const start = field.selectionStart;
             position = saved && !job.explicitAttach ? saved.position : {start, end: start};
         }
         // Функцията за вмъкване променя подадената позиция.
         const {start, end} = position || {start: field.selectionStart, end: field.selectionEnd};
-        const action = (active || target).attach(result.fh, name, position);
+        const insert = pos => (active || target).attach(result.fh, name, pos);
+        const action = group ? group.append(insert, result.fh, {size: job.data.size, url: result.url}) : insert(position);
         if (!action) return false;
         if (rich) moveAnchors(saved, before, start, end);
         if (saved) {
@@ -91,9 +95,9 @@ function filemanPickerUploads(target, options, panel) {
     }
 
     // Изборът от „Последни“ също не е редакция на текста.
-    function choose(insert) {
+    function choose(insert, position) {
         const before = field.value;
-        const {selectionStart: start, selectionEnd: end} = field;
+        const {start, end} = position || {start: field.selectionStart, end: field.selectionEnd};
         const action = insert();
         if (action && rich) moveAnchors(null, before, start, end);
         return action;
@@ -115,10 +119,11 @@ function filemanPickerUploads(target, options, panel) {
         view = next;
         return {
             ready: manager.ready,
-            add(files, copy, separate) {
+            add(files, copy) {
                 if (current() !== next || !target.valid()) return;
-                if (field) anchor = {value: field.value, position: {start: field.selectionStart, end: field.selectionEnd}};
-                const pending = manager.add(files, copy, separate);
+                if (field) anchor = {value: field.value, group: next.group,
+                    position: next.group ? next.group.position() : {start: field.selectionStart, end: field.selectionEnd}};
+                const pending = manager.add(files, copy);
                 anchor = null;
                 return pending;
             },

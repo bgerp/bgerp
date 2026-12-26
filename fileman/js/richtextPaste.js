@@ -99,10 +99,10 @@ function bindRichtextPaste(messages) {
                 if (fileOptions?.url) getManager(field, fileOptions, false);
                 if (imageOptions?.url) getManager(field, imageOptions, true);
             },
-            start(ordered, separate) {
+            start(ordered) {
                 if (!field.isConnected || field.form !== form || field.readOnly || field.disabled || form?.inert) return;
                 const pending = uploads.get(field) || createUpload(field);
-                pending.add(ordered, describeUpload, separate, place);
+                pending.add(ordered, describeUpload, place);
                 place = null;
             }
         };
@@ -605,7 +605,7 @@ function bindRichtextPaste(messages) {
             release();
         }
 
-        function add(files, describe, separate, place) {
+        function add(files, describe, place) {
             const saved = place && place.value === field.value;
             const start = saved ? place.start : field.selectionStart;
             const end = saved ? place.end : place ? start : field.selectionEnd;
@@ -650,7 +650,6 @@ function bindRichtextPaste(messages) {
                             if (state === 'retrying') show(messages.retrying + ' ' + detail + ' - ' + item.label());
                             if (state === 'waiting') show(messages.large.waiting + ' · ' + item.label());
                             if (state === 'paused') show(messages.paused + ' · ' + item.label());
-                            if (state === 'choosing') show(messages.large.heading + ' · ' + item.label());
                             if (state === 'remote') show(messages.large.remote + ' · ' + item.label() + ' ' + (item.upload.percent || 0) + '%');
                             if (state === 'sending') {
                                 const percent = item.upload.percent || 0;
@@ -663,7 +662,7 @@ function bindRichtextPaste(messages) {
                     queue.push(item);
                 }
             }
-            filemanUploadBatch(batch, separate);
+            filemanUploadBatch(batch);
             if (job.busy) show();
             else if (queue.length) run();
             else finish();
@@ -681,7 +680,7 @@ function bindRichtextPaste(messages) {
                     await item.manager.run(item.upload);
                     item.label = null;
                     if (cancelled()) break;
-                    if (missing() || item.duplicate || item.upload.declined || (item.upload.cancelled && !item.upload.acknowledged)) continue;
+                    if (missing() || item.duplicate || (item.upload.cancelled && !item.upload.acknowledged)) continue;
                     if (item.upload.acknowledged) {
                         uploaded++;
                         errors.delete(item.key);

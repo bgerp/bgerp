@@ -227,23 +227,16 @@ function filemanUploadOrder(a, b) {
 
 
 // Един избор, включително смесени снимки и файлове от един редактор.
-function filemanUploadBatch(jobs, separate = false) {
+function filemanUploadBatch(jobs) {
     if (jobs.length < 2) return;
     const host = filemanUploadHost(jobs[0].options);
-    if (host) return host.filemanUploadBatch(jobs, separate);
+    if (host) return host.filemanUploadBatch(jobs);
     const batch = filemanUploadKey(), created = jobs[0].data.created;
     const bytes = jobs.reduce((sum, job) => sum + job.data.size, 0);
-    const {large, owner} = jobs[0].options;
     for (const [position, job] of jobs.entries()) {
         Object.assign(job.data, {batch, created, position, total: jobs.length, bytes});
-        job.local = true;
         job.notify();
     }
-    if (!large || !owner || !jobs.every(job => job.options.owner === owner) ||
-        (!separate && bytes < large.threshold && jobs.length < 20)) return;
-    // Изборът е един за групата. Създаваме го чак когато дойде редът на първия файл.
-    let decision;
-    for (const job of jobs) job.startBatch = () => decision || (decision = filemanChooseBatch(jobs));
 }
 
 
@@ -268,6 +261,27 @@ async function filemanMatchOriginals(jobs, files) {
 }
 
 
+// Възстановяването изчаква прехвърлянията, стартирани от по-стари версии.
+function filemanTransferLock(id) {
+    return 'fileman-transfer-' + id;
+}
+
+async function filemanWaitForTab(job, onWaiting) {
+    const name = filemanTransferLock(job.data.uploadId);
+    if (await navigator.locks.request(name, {ifAvailable: true}, lock => !!lock)) return false;
+    if (job.cancelled) return false;
+    const controller = new AbortController();
+    job.stopTransfer = () => controller.abort();
+    try {
+        onWaiting();
+        await navigator.locks.request(name, {mode: 'shared', signal: controller.signal}, () => {});
+    } finally {
+        job.stopTransfer = null;
+    }
+    return true;
+}
+
+
 // При смяна на разговора браузърът унищожава рамката, включително нейните XHR.
 // Файловете, опашката и заявките трябва да са в основната страница още от началото.
 function filemanUploadHost(options) {
@@ -280,9 +294,6 @@ function filemanFormUploadManager(options, onChange, onComplete) {
     const host = filemanUploadHost(options);
     if (!host) return filemanUploadManager(options, onChange, onComplete);
     const settings = {...options, url: new URL(options.url, document.baseURI).href, panelTitle: window.frameElement.title};
-    if (options.large?.tabUrl) {
-        settings.large = {...options.large, tabUrl: new URL(options.large.tabUrl, document.baseURI).href};
-    }
     return host.filemanUploadManager(settings, onChange, onComplete, window);
 }
 
@@ -477,27 +488,15 @@ function filemanUploadManager(options, onChange, onComplete, panel) {
             }
             return true;
         }
-        const remoteProgress = percent => {
-            job.percent = percent;
-            update(job, 'remote');
-        };
-        async function checkTabResult() {
-            if (cancelled()) return;
-            const state = await transport.control('status', data.uploadId);
-            if (cancelled() || failed(state)) return;
-            if (state.fileHash !== data.sha256) return update(job, 'error', error);
-            if (receipt(state)) return complete(job, state, attach);
-            update(job, 'interrupted', options.large.interrupted);
-        }
         if (data.uploadId && store) {
-            if (options.large && navigator.locks && await filemanWaitForTab(job, remoteProgress)) {
-                return checkTabResult();
-            }
+            const waiting = options.large && navigator.locks && await filemanWaitForTab(job, () => update(job, 'remote'));
+            if (cancelled()) return;
             update(job, 'checking');
             server = await transport.control('status', data.uploadId);
             if (cancelled() || failed(server)) return;
             if (server.fileHash !== data.sha256) return update(job, 'error', error);
             if (receipt(server)) return complete(job, server, attach);
+            if (waiting) return update(job, 'interrupted', options.large.interrupted);
             job.percent = data.size ? Math.min(99, Math.floor(server.received * 100 / data.size)) : 0;
         }
         if (!job.file && data.copied) {
@@ -552,20 +551,6 @@ function filemanUploadManager(options, onChange, onComplete, panel) {
             if (receipt(server)) return complete(job, server, attach);
         }
         if (cancelled()) return;
-        if (store && job.live && options.large && data.size >= options.large.threshold && !job.local) {
-            update(job, 'choosing');
-            const choice = await filemanChooseUpload(job, options);
-            if (cancelled()) return;
-            if (choice === 'cancel') {
-                job.declined = true;
-                return forget(job, 'discard');
-            }
-            if (choice === 'remote') {
-                await filemanWaitForTab(job, remoteProgress);
-                return checkTabResult();
-            }
-            job.local = true;
-        }
         update(job, 'sending');
         const result = await transport.send(file, server, percent => {
             job.percent = Math.floor(percent);
@@ -584,12 +569,6 @@ function filemanUploadManager(options, onChange, onComplete, panel) {
             try {
                 await job.saved;
                 if (job.cancelled) return;
-                if (job.startBatch) {
-                    await job.startBatch();
-                    job.startBatch = null;
-                    if (job.cancelled) return;
-                    if (job.remoteFailed) return update(job, 'interrupted', options.large.interrupted);
-                }
                 do {
                     while (job.data.paused && !job.cancelled) {
                         update(job, 'paused');
@@ -692,9 +671,9 @@ function filemanUploadManager(options, onChange, onComplete, panel) {
         return job;
     }
 
-    async function add(files, keepCopy, separate) {
+    async function add(files, keepCopy) {
         const batch = files.map(file => prepare(file, keepCopy));
-        filemanUploadBatch(batch, separate);
+        filemanUploadBatch(batch);
         await ready;
         for (const job of batch) schedule(job, true);
         return queue;

@@ -8,7 +8,7 @@ $(function () {
     options.multiple = input.multiple;
     const rows = new Map();
     const button = $('#uploadBtn');
-    let singleUpload = false, selection, accepted = [];
+    let singleUpload = false, selection, attachedList, attachedRows, accepted = [];
     const target = filemanPicker.target(callback);
     const field = target?.field;
     const embedded = filemanPicker.embedded;
@@ -52,6 +52,7 @@ $(function () {
 
     function pending() {
         interrupt.toggle(unfinished().length > 0);
+        if (attachedList) attachedList.inert = rows.size > 0;
         if (!embedded || !target || !options.owner) return;
         target.pending([...rows.keys()].some(belongs));
     }
@@ -69,6 +70,7 @@ $(function () {
     window.addEventListener('pagehide', () => {
         manager?.disconnect?.();
         selection?.dispose();
+        attachedRows?.dispose();
         for (const row of rows.values()) row.release?.();
     });
 
@@ -83,6 +85,10 @@ $(function () {
     }
 
     function uploaded(result, after) {
+        if (attachedRows) {
+            attachedRows.render();
+            return;
+        }
         const row = $('<div class="uploaded-title">').append(link(result));
         if (result.size != null) row.append(' · ' + filemanUploadSize(result.size));
         if (result.detach) {
@@ -180,8 +186,8 @@ $(function () {
         row.cancel.toggle(state !== 'busy');
         const info = row.info.empty();
         if (state === 'sending') return;
-        if (state === 'remote' || state === 'choosing') {
-            info.text(state === 'remote' ? options.large.remote : options.large.heading);
+        if (state === 'remote') {
+            info.text(options.large.remote);
         } else if (state === 'select' || state === 'mismatch') {
             const picker = $('<input type="file" hidden>').attr('accept', input.accept).on('change', function () {
                 if (this.files.length) job.command('select', this.files[0]);
@@ -211,11 +217,10 @@ $(function () {
         hosted = true;
         manager = target.connect(options.owner, options.bucket, {changed, uploaded, clear});
         hosted = !!manager;
-        if (hosted) $('#uploadsTitle').append($('<div role="status">').text(messages.continues));
     }
     if (!hosted) {
         // Предварителният избор е за конкретно поле, кофа и потребител.
-        if (embedded && target?.files?.length) {
+        if (embedded && (target?.files?.length || target?.hasSelection)) {
             $('#uploadform').hide();
             $('<div class="red" role="alert">').text(messages.noTarget).prependTo('#add-error-info');
             return;
@@ -237,8 +242,6 @@ $(function () {
             if (button.is('button')) button.text(text);
         }
         button.toggleClass('hidden', !accepted.length).toggleClass('only-one-file', !input.multiple);
-        const tab = document.getElementById('uploadTabBtn');
-        if (tab) tab.hidden = accepted.length < 2;
         $(input).closest('.uploadBox').toggle(!singleUpload && (input.multiple || !accepted.length));
         target?.refresh?.();
     }
@@ -250,16 +253,28 @@ $(function () {
     }
 
     const files = hosted && target.files || [];
+    if (manager.group) {
+        attachedList = document.createElement('div');
+        attachedList.className = 'fm-in-text';
+        document.getElementById('uploads').before(attachedList);
+        attachedRows = filemanUploadSelection(attachedList, manager.group.items, messages, item => item,
+            target.refresh, manager.group);
+        attachedRows.loadInfo(options.infoUrl);
+    }
     selection = filemanUploadSelection(document.querySelector('.uploaded-filenames'), files, messages, describe, showSelection);
     input.addEventListener('change', () => {
         if (!singleUpload) selection.select(input.files, input.multiple);
         input.value = '';
     });
-    $('#uploadBtn, #uploadTabBtn').on('click', event => {
+    button.on('click', () => {
         if (!accepted.length || singleUpload || (callback && target && !canAttach())) return;
         if (!hosted && !rows.size) clear();
         singleUpload = !input.multiple;
-        manager.add(accepted, !!options.owner, event.currentTarget.id === 'uploadTabBtn');
+        if (manager.add(accepted, !!options.owner) === false) {
+            singleUpload = false;
+            attachedRows?.render();
+            return;
+        }
         for (const file of accepted) stopped.delete(file);
         selection.submitted(accepted);
     });

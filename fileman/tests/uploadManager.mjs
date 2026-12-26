@@ -5,7 +5,7 @@ import {readFile} from 'node:fs/promises';
 import {createHash, webcrypto} from 'node:crypto';
 import vm from 'node:vm';
 
-const scripts = await Promise.all(['sha256', 'chunkedUpload', 'largeUpload', 'uploadManager', 'uploadCenter'].map(name =>
+const scripts = await Promise.all(['sha256', 'chunkedUpload', 'uploadManager', 'uploadCenter'].map(name =>
     readFile(new URL('../js/' + name + '.js', import.meta.url), 'utf8')));
 const hash = text => createHash('sha256').update(text).digest('hex');
 const file = text => Object.assign(new Blob([text]), {name: 'file.txt'});
@@ -393,36 +393,48 @@ test('OPFS copy above 128 MiB uses the current quota and cleans up incomplete wr
     assert.equal(await context.filemanCopyLimit(), 0);
 });
 
-const large = {threshold: original.size, interrupted: 'Tab stopped'};
-test('only an explicit local choice sends bytes in the original window', async () => {
-    for (const choice of ['cancel', 'local']) {
-        const {open, context, calls, attached, copies, records} = fixture();
+const large = {threshold: original.size, interrupted: 'Interrupted'};
+test('one large file starts directly with or without space for a recovery copy', async () => {
+    for (const available of [true, false]) {
+        const {open, server, storage, calls, attached, copies, records} = fixture();
+        if (!available) storage.copy = async () => false;
         let copied;
-        context.filemanChooseUpload = async job => { copied = job.data.copied; return choice; };
+        server.send = () => { copied = copies.size; return result; };
         await open('dialog', 'user', large).add([original], true);
-        assert.equal(copied, true);
-        assert.deepEqual(calls.slice(2), choice === 'cancel' ? ['discard'] : ['send:0', 'ack']);
-        assert.deepEqual(attached, choice === 'cancel' ? [] : ['handle']);
+        assert.equal(copied, Number(available));
+        assert.deepEqual(calls, ['pending', 'init:file.txt', 'send:0', 'ack']);
+        assert.deepEqual(attached, ['handle']);
         assert.equal(copies.size + records.size, 0);
     }
 });
 
-test('a remote upload only attaches after server confirmation for the same bytes', async () => {
-    for (const state of ['complete', 'incomplete', 'changed']) {
-        const {open, context, calls, attached, server} = fixture();
-        context.filemanChooseUpload = async job => {
-            job.port = {close() {}};
-            return 'remote';
-        };
-        context.navigator.locks = {request: async (name, opts, run) => run({})};
-        if (state !== 'incomplete') Object.assign(server.status, result);
-        if (state === 'changed') server.status.fileHash = 'different';
+for (const [count, threshold] of [[2, 1000], [2, 2], [20, 1000]]) {
+    test(count + ' files with threshold ' + threshold + ' start together without any further choice', async () => {
+        const {open, calls, attached, copies, records} = fixture();
+        const files = Array.from({length:count}, (_, index) => Object.assign(file('a'), {name:index + '.txt'}));
+        const dialog = open('dialog', 'user', {threshold});
+        await dialog.add(files, true);
+        assert.deepEqual(calls, ['pending', ...files.flatMap(item => ['init:' + item.name, 'send:0', 'ack'])]);
+        assert.equal(attached.length, count);
+        assert.equal(copies.size + records.size, 0);
+    });
+}
+
+test('recovery never attaches an incomplete or mismatched legacy transfer', async () => {
+    for (const state of ['incomplete', 'changed']) {
+        const {open, context, calls, attached, server, records} = fixture();
+        const key = 'b'.repeat(32);
+        records.set(key, {...remote, key, page:'dialog'});
+        server.pending = [remote];
+        context.navigator.locks = {request: async (name, opts, run) =>
+            run(name === 'fileman-transfer-existing' && opts.ifAvailable ? null : {})};
+        if (state === 'changed') Object.assign(server.status, result, {fileHash:'different'});
         const dialog = open('dialog', 'user', large);
-        await dialog.add([original], false);
-        assert.deepEqual(calls.slice(0, 3), ['pending', 'init:file.txt', 'status']);
-        assert.deepEqual(attached, state === 'complete' ? ['handle'] : []);
-        assert.equal(calls.some(call => call.startsWith('send:')), false);
-        if (state !== 'complete') assert.equal(dialog.first().state, state === 'incomplete' ? 'interrupted' : 'error');
+        await dialog.ready;
+        await dialog.online();
+        assert.deepEqual(calls, ['pending', 'status']);
+        assert.deepEqual(attached, []);
+        assert.equal(dialog.first().state, state === 'incomplete' ? 'interrupted' : 'error');
     }
 });
 
@@ -452,60 +464,6 @@ test('reload waits for the tab lock even without a file copy, then requires expl
     await dialog.resume(dialog.first());
     assert.deepEqual(attached, ['handle']);
     assert.deepEqual(calls, ['pending', 'status', 'status', 'ack']);
-});
-
-function chooseTab(open) {
-    const context = environment(), buttons = [];
-    let message;
-    const dialog = {
-        showModal() {}, close() {}, remove() {}, setAttribute() {},
-        appendChild(el) { if (el.tag === 'button') buttons.push(el); if (el.tag === 'p') message = el; }
-    };
-    Object.assign(context, {
-        URL, clearTimeout, location: new URL('https://example.test/'),
-        document: {body: {appendChild() {}}, createElement: tag => tag === 'dialog' ? dialog : {tag, setAttribute() {}}},
-        window: Object.assign(new EventTarget(), {MessageChannel, open})
-    });
-    context.navigator.locks = {};
-    const key = 'c'.repeat(32);
-    const choice = context.filemanChooseUpload({data: {key, name: 'file.txt', size: 10, uploadId: 'private'}},
-        {large: {tabUrl: '/transfer', blocked: 'Blocked'}, owner: 'user', token: 'secret', url: '/signed'});
-    return {context, buttons, key, message, choice};
-}
-
-test('blocked pop-up keeps the dialog usable without sending the file or credentials', async () => {
-    let opened;
-    const {buttons, message, key, choice} = chooseTab(url => { opened = url; return null; });
-    assert.equal(opened, undefined);
-    buttons[1].onclick();
-    assert.equal(opened, 'https://example.test/transfer#' + key);
-    assert.equal(message.textContent, 'Blocked');
-    assert.equal(buttons[0].disabled, false);
-    buttons[0].onclick();
-    assert.equal(await choice, 'local');
-});
-
-test('the file is only handed to the requested window on the same origin and account', async () => {
-    const child = {close() {}}, sent = [];
-    const {buttons, context, message, key, choice} = chooseTab(() => child);
-    const port = {close() {}, postMessage(data) { sent.push(data); }};
-    const connect = (origin, source, owner, id = key) => context.window.dispatchEvent(Object.assign(new Event('message'), {
-        origin, source, ports: [port], data: {type: 'fileman-transfer', key: id, owner}
-    }));
-    buttons[1].onclick();
-    connect('https://other.test', child, 'user');
-    connect(context.location.origin, {}, 'user');
-    connect(context.location.origin, child, 'user', 'wrong');
-    connect(context.location.origin, child, 'another user');
-    assert.equal(message.textContent, 'Blocked');
-    assert.deepEqual(sent, []);
-    buttons[1].onclick();
-    connect(context.location.origin, child, 'user');
-    assert.equal(sent.length, 1);
-    assert.equal(sent[0].id, 'private');
-    port.onmessage({data: 'accepted'});
-    assert.equal(sent[1], 'start');
-    assert.equal(await choice, 'remote');
 });
 
 test('one ordered batch backs up queued files before the active upload finishes', async () => {

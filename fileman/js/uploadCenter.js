@@ -65,7 +65,7 @@ function filemanUploadCenter(text) {
             for (const [id, source] of remote) if (source === message.sender) remote.delete(id);
             refreshSoon();
         } else if (action === 'change') {
-            if (jobs.has(key) && !jobs.get(key).delegated && !['busy', 'remote'].includes(jobs.get(key).state)) return;
+            if (jobs.has(key) && !['busy', 'remote'].includes(jobs.get(key).state)) return;
             ended.set(key, ++changes);
             if (row) {
                 remote.set(key, message.sender);
@@ -77,7 +77,7 @@ function filemanUploadCenter(text) {
             drawSoon();
         } else if (message.to === sender && ['pause', 'resume', 'cancel', 'retry'].includes(action)) {
             const job = jobs.get(key);
-            if (job && !job.delegated) job.command(action);
+            if (job) job.command(action);
             else send({action: 'leave'});
         }
     }
@@ -88,7 +88,7 @@ function filemanUploadCenter(text) {
 
     function publish(job) {
         const {key, batch, created, position, size, total, bytes} = job.data;
-        if (job.delegated || job.state === 'busy' || job.state === 'remote') return;
+        if (job.state === 'busy' || job.state === 'remote') return;
         const name = label(job.data.name, job.panelTitle);
         const row = !job.cancelled || (batch && job.acknowledged) ?
             {key, batch, created, position, size, name, total, bytes,
@@ -341,7 +341,7 @@ function filemanUploadCenter(text) {
         const section = node(list, 'section');
         const pending = group.filter(row => row.state !== 'done');
         const active = pending.filter(row => filemanUploadCenter.inUse(row.key));
-        const local = pending.map(row => jobs.get(row.key)).filter(job => job && !job.delegated && !job.options.transfer);
+        const local = pending.map(row => jobs.get(row.key)).filter(job => job && !job.options.transfer);
         const heading = node(section, 'strong'), percentages = new Map();
         const bar = node(section, 'progress');
         bar.max = 100;
