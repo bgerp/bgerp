@@ -34,6 +34,11 @@ class minify_Plugin extends core_Plugin
             return;
         }
 
+        // JSMin поврежда и готовия пакет на CodeMirror 6.
+        if (preg_match('#(?:^|/)codemirror/js/editor\.min(?:_\d+)?\.js$#', $normalized)) {
+            return;
+        }
+
         // Preserve the distributed preview libraries, including shader template literals.
         if (preg_match('#(?:^|/)fileman/lib/(?:three-r146|cfb-1\.2\.2)/[^/]+\.js$#', $normalized)) {
             return;
