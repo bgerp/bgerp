@@ -9,6 +9,8 @@ set_error_handler(function ($level, $message, $file, $line) {
     throw new ErrorException($message, 0, $level, $file, $line);
 });
 define('EF_APP_NAME', 'raw-upload-test');
+require __DIR__ . '/hash-index.php';
+function reportException($e) { throw $e; }
 function expect($condition, $message = '') { if (!$condition) throw new RuntimeException($message); }
 class fileman { public static function getTempDir() { return getenv('RAW_UPLOAD_TEST_DIR'); } }
 class fileman_Setup { public static function get($key) { return 4; } }
@@ -29,14 +31,32 @@ class fileman_Buckets {
         return $size <= 100 && substr($name, -4) === '.txt';
     }
 }
+class fileman_DataHashes {
+    static function readableSource($id) {
+        if ($id != 8 || core_Users::getCurrent() !== 1 || !empty($_SERVER['HTTP_X_TEST_REVOKED'])) return null;
+        return (object) array('size'=>14, 'path'=>fileman::getTempDir() . '/original.txt');
+    }
+}
 require dirname(__DIR__, 2) . '/ChunkedUpload.class.php';
 header('Content-Type: application/json');
 try {
     $scope = $_SERVER['HTTP_X_TEST_SCOPE'] ?? 'test';
+    $finish = function ($files) {
+        $counter = fileman::getTempDir() . '/finished';
+        $count = is_file($counter) ? (int) file_get_contents($counter) : 0;
+        file_put_contents($counter, (string) ++$count);
+        return array('ok' => true, 'finished' => $count,
+            'contents' => array_map('file_get_contents', $files['tmp_name']), 'names' => $files['name']);
+    };
     if (fileman_ChunkedUpload::getContentType() === 'application/json') {
         $data = fileman_ChunkedUpload::readJson();
         if (($data['action'] ?? '') === 'discardOwned') {
             $result = fileman_ChunkedUpload::discardOwned($data['uploadId']);
+        } elseif (($data['action'] ?? '') === 'parts') {
+            $path = fileman::getTempDir() . '/original.txt';
+            if (!is_file($path)) file_put_contents($path, '11112222333344');
+            fileman_ChunkHashes::indexFile((object) array('id'=>8, 'fileLen'=>14), $path, 4);
+            $result = fileman_ChunkedUpload::matchParts($scope, $data['uploadId'], $data['parts'], $finish);
         } elseif (($data['action'] ?? '') === 'pending') {
             $result = array('ok' => true, 'jobs' => fileman_ChunkedUpload::pending($scope));
         } elseif (isset($data['action'])) {
@@ -59,13 +79,7 @@ try {
             $counter = fileman::getTempDir() . '/aborted';
             file_put_contents($counter, (string) ((is_file($counter) ? (int) file_get_contents($counter) : 0) + 1));
         };
-        $result = fileman_ChunkedUpload::receive($scope, function ($files) {
-            $counter = fileman::getTempDir() . '/finished';
-            $count = is_file($counter) ? (int) file_get_contents($counter) : 0;
-            file_put_contents($counter, (string) ++$count);
-            return array('ok' => true, 'finished' => $count,
-                'contents' => array_map('file_get_contents', $files['tmp_name']), 'names' => $files['name']);
-        }, $abort);
+        $result = fileman_ChunkedUpload::receive($scope, $finish, $abort);
     }
     echo json_encode($result);
 } catch (Throwable $e) {

@@ -443,10 +443,13 @@ class fileman_Upload extends core_Manager
             $managed = $owner || isset($target);
             $json = fileman_ChunkedUpload::getContentType() === 'application/json';
             $reuse = null;
+            $matchParts = false;
             if ($json) {
                 $data = fileman_ChunkedUpload::readJson();
                 if ($managed && isset($data['action'])) {
-                    if ($data['action'] === 'continuation') {
+                    if ($data['action'] === 'parts') {
+                        $matchParts = true;
+                    } elseif ($data['action'] === 'continuation') {
                         $result = self::prepareContinuation($bucketId, $kind, $groupId, $target);
                     } elseif ($data['action'] === 'pending') {
                         $result = array('ok' => true, 'jobs' => fileman_ChunkedUpload::pending($scope));
@@ -472,7 +475,7 @@ class fileman_Upload extends core_Manager
                     }
                 }
             }
-            if (!$json || $reuse) {
+            if (!$json || $reuse || $matchParts) {
                 if ($kind) {
                     $userSlot = self::lockPasteSlot(core_Users::getCurrent(), 3);
                     if ($userSlot) {
@@ -486,7 +489,9 @@ class fileman_Upload extends core_Manager
                 $finish = function ($files, $context) use ($kind, $groupId, $managed, $reuse) {
                     return self::finishUpload($files, $context, $kind, $groupId, $managed, $reuse->file ?? null);
                 };
-                if ($reuse) {
+                if ($matchParts) {
+                    $result = fileman_ChunkedUpload::matchParts($scope, $data['uploadId'] ?? null, $data['parts'] ?? null, $finish);
+                } elseif ($reuse) {
                     $result = fileman_ChunkedUpload::completeExisting($scope, $result['uploadId'], $reuse->path, $finish);
                 } else {
                     $result = fileman_ChunkedUpload::receive($scope, $finish);

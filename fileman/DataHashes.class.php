@@ -44,9 +44,14 @@ class fileman_DataHashes extends core_Manager
     public static function remember($dataId)
     {
         try {
-            if (!$dataId || !self::storageReady() || self::fetchField(array('#dataId = [#1#]', (int) $dataId))) return;
+            if (!$dataId || !self::storageReady()) return;
             $data = fileman_Data::fetch($dataId);
-            if ($data) self::indexData($data);
+            if (!$data) return;
+            $chunkSize = (int) fileman_Setup::get('CHUNK_SIZE');
+            $known = self::fetchField(array('#dataId = [#1#]', (int) $dataId));
+            if (!$known || fileman_ChunkHashes::needsIndex(array($data), $chunkSize)) {
+                self::indexData($data, $chunkSize, $known);
+            }
         } catch (core_exception_Redirect $e) {
             throw $e;
         } catch (Throwable $e) {
@@ -56,22 +61,42 @@ class fileman_DataHashes extends core_Manager
     }
 
 
-    private static function storedHash($path, $size)
+    private static function validPath($data)
     {
-        if (!is_file($path) || !is_readable($path) || @filesize($path) !== (int) $size) return false;
+        $path = fileman_Data::getGoodFilePath($data, false);
+        if (!is_file($path) || !is_readable($path) || @filesize($path) !== (int) $data->fileLen) return null;
 
-        return @hash_file('sha256', $path);
+        return $path;
     }
 
 
-    private static function indexData($data)
+    private static function indexData($data, $chunkSize, $known)
     {
-        $hash = self::storedHash(fileman_Data::getGoodFilePath($data, false), $data->fileLen);
-        if (!$hash) return false;
+        $path = self::validPath($data);
+        if (!$path) return false;
+        $hash = fileman_ChunkHashes::eligible($data->fileLen, $chunkSize) && fileman_ChunkHashes::storageReady()
+            ? fileman_ChunkHashes::indexFile($data, $path, $chunkSize) : @hash_file('sha256', $path);
+        if (!$hash || $known) return (bool) $hash;
 
         $rec = (object) array('dataId' => $data->id, 'sha256' => $hash);
 
         return self::save($rec, null, 'IGNORE');
+    }
+
+
+    /** Еднаква проверка за цял файл и за част, включително при сглобяване след пауза. */
+    public static function readableSource($dataId, $size = null)
+    {
+        $userId = (int) core_Users::getCurrent();
+        if ($userId <= 0 || !$dataId) return null;
+        $data = fileman_Data::fetch($dataId);
+        if (!$data || (isset($size) && (int) $data->fileLen !== $size)) return null;
+        $file = self::accessibleFile($dataId, $userId);
+        if (!$file || fileman_FileSafety::getDataRisk($dataId) > 0) return null;
+        $path = self::validPath($data);
+        if (!$path) return null;
+
+        return (object) array('file' => $file, 'path' => $path, 'size' => (int) $data->fileLen);
     }
 
 
@@ -82,17 +107,10 @@ class fileman_DataHashes extends core_Manager
             $userId = (int) core_Users::getCurrent();
             if ($userId <= 0 || !self::storageReady()) return null;
             $dataId = self::fetchField(array("#sha256 = '[#1#]'", $item['sha256']), 'dataId');
-            if (!$dataId) return null;
-            $data = fileman_Data::fetch($dataId);
-            if (!$data || (int) $data->fileLen !== $item['size']) return null;
-            $file = self::accessibleFile($dataId, $userId);
-            if (!$file || fileman_FileSafety::getDataRisk($dataId) > 0) return null;
+            $source = self::readableSource($dataId, $item['size']);
+            if (!$source || @hash_file('sha256', $source->path) !== $item['sha256']) return null;
 
-            // При липсващи или подменени данни не връщаме разписка само по индекса.
-            $path = fileman_Data::getGoodFilePath($data, false);
-            if (self::storedHash($path, $item['size']) !== $item['sha256']) return null;
-
-            return (object) array('file' => $file, 'path' => $path);
+            return $source;
         } catch (core_exception_Redirect $e) {
             throw $e;
         } catch (Throwable $e) {
@@ -147,7 +165,8 @@ class fileman_DataHashes extends core_Manager
     /** Обхождаме по първичен ключ. Липсващ файл не спира следващите партиди. */
     public function cron_IndexData()
     {
-        $key = 'filemanDataHashesLastId';
+        $chunkSize = (int) fileman_Setup::get('CHUNK_SIZE');
+        $key = 'filemanDataHashesLastId' . (fileman_ChunkHashes::storageReady() ? '|' . $chunkSize : '');
         $lastId = (int) core_Permanent::get($key);
         $end = microtime(true) + 15;
         $bytes = 0;
@@ -165,9 +184,13 @@ class fileman_DataHashes extends core_Manager
         $known = array();
         while ($rec = $indexed->fetch()) $known[$rec->dataId] = true;
 
+        $needed = fileman_ChunkHashes::needsIndex($rows, $chunkSize);
         foreach ($rows as $data) {
             if (microtime(true) >= $end || $bytes >= 128 * 1024 * 1024) break;
-            if (empty($known[$data->id]) && self::indexData($data)) $bytes += $data->fileLen;
+            $hasHash = isset($known[$data->id]);
+            if ((!$hasHash || isset($needed[$data->id])) && self::indexData($data, $chunkSize, $hasHash)) {
+                $bytes += $data->fileLen;
+            }
             $lastId = $data->id;
         }
         core_Permanent::set($key, $lastId, core_Permanent::FOREVER_VALUE);

@@ -126,8 +126,11 @@ class fileman_ChunkedUpload
             return self::status($scope, $id) + array('exists' => false);
         }
 
-        return array('ok' => true, 'uploadId' => $id, 'chunkSize' => $chunkSize,
+        $state = array('ok' => true, 'uploadId' => $id, 'chunkSize' => $chunkSize,
             'exists' => false, 'nextChunkIndex' => 0, 'expires' => $meta['expires']);
+        if ($limit = self::matchLimit($meta)) $state['matchParts'] = $limit;
+
+        return $state;
     }
 
 
@@ -217,6 +220,8 @@ class fileman_ChunkedUpload
                 $dest = $path . '/' . $name;
                 if ((function_exists('link') && @link($part, $dest)) || @copy($part, $dest)) {
                     $meta['received'] += $length;
+                    $index = (int) $match[1];
+                    if (isset($old['partHashes'][$index])) $meta['partHashes'][$index] = $old['partHashes'][$index];
                 } elseif (is_file($dest)) {
                     unlink($dest);
                 }
@@ -336,7 +341,9 @@ class fileman_ChunkedUpload
             $received = 0;
             for ($i = 0; $i < $count; $i++) {
                 $part = $path . '/part.0.' . $i;
-                if (is_file($part)) {
+                if (isset($meta['sources'][$i])) {
+                    $received += min($meta['chunkSize'], $size - $i * $meta['chunkSize']);
+                } elseif (is_file($part)) {
                     $received += filesize($part);
                 } elseif ($missing && $missing[count($missing) - 1][1] === $i - 1) {
                     $missing[count($missing) - 1][1] = $i;
@@ -406,75 +413,25 @@ class fileman_ChunkedUpload
                 if (is_resource($output)) fclose($output);
                 if (($written ?? null) !== $expectedSize) @unlink($part . '.tmp');
             }
-            $newPart = !is_file($part);
+            $newPart = !is_file($part) && !isset($meta['sources'][$chunkIndex]);
             expect(rename($part . '.tmp', $part), 'Неуспешен запис на част');
 
             // При големи файлове не обхождаме всички части при всяка заявка.
             if (isset($meta['deadline'])) {
+                $match = self::matchLimit($meta);
+                unset($meta['sources'][$chunkIndex]);
+                if ($match) $meta['partHashes'][$chunkIndex] = hash_file('sha256', $part);
                 if ($newPart) {
                     $meta['received'] += $expectedSize;
                     $meta['expires'] = min($meta['deadline'], time() + self::IDLE_SECONDS);
-                    self::saveMeta($path, $meta);
                 }
+                if ($newPart || $match) self::saveMeta($path, $meta);
                 if ($meta['received'] < $file['size']) {
                     return array('ok' => true, 'uploadId' => $id, 'received' => $meta['received'], 'expires' => $meta['expires']);
                 }
             }
 
-            $received = 0;
-            $complete = true;
-            foreach ($meta['files'] as $index => $item) {
-                $count = max(1, (int) ceil($item['size'] / $chunkSize));
-                for ($i = 0; $i < $count; $i++) {
-                    $partPath = sprintf('%s/part.%d.%d', $path, $index, $i);
-                    if (!is_file($partPath)) {
-                        $complete = false;
-                    } else {
-                        $received += filesize($partPath);
-                    }
-                }
-            }
-            if (!$complete) {
-                return array('ok' => true, 'uploadId' => $id, 'received' => $received);
-            }
-
-            $files = array();
-            foreach ($meta['files'] as $index => $item) {
-                $assembled = $path . '/assembled.' . $index;
-                $output = fopen($assembled, 'wb');
-                expect(is_resource($output), 'Неуспешен запис на файл');
-                try {
-                    $count = max(1, (int) ceil($item['size'] / $chunkSize));
-                    for ($i = 0; $i < $count; $i++) {
-                        $input = fopen(sprintf('%s/part.%d.%d', $path, $index, $i), 'rb');
-                        expect(is_resource($input), 'Липсва част от файла');
-                        try {
-                            expect(stream_copy_to_stream($input, $output) !== false, 'Неуспешно сглобяване');
-                        } finally {
-                            fclose($input);
-                        }
-                    }
-                } finally {
-                    fclose($output);
-                }
-                clearstatcache(true, $assembled);
-                if (filesize($assembled) !== $item['size'] || hash_file('sha256', $assembled) !== $item['sha256']) {
-                    // При несъответствие не знаем коя част е повредена. Не отчитаме фалшив напредък.
-                    if ($owner) {
-                        foreach (glob($path . '/part.*') as $filePath) @unlink($filePath);
-                        @unlink($assembled);
-                        $meta['received'] = 0;
-                        self::saveMeta($path, $meta);
-                    }
-                    expect(false, 'Несъответствие в SHA-256 или размера на файла');
-                }
-                self::addFile($files, $item, $assembled);
-            }
-            $result = call_user_func($finish, $files, $meta['context']);
-
-            // Завършеното качване остава за повторение, а ресурсите му - заети
-            $abortOnError = false;
-            return self::saveResult($path, $meta, $id, $result);
+            return self::finishParts($path, $meta, $id, $finish, $abortOnError);
         } catch (core_exception_Redirect $e) {
             throw $e;
         } catch (Throwable $e) {
@@ -489,6 +446,212 @@ class fileman_ChunkedUpload
         } finally {
             core_Locks::release($lockId);
         }
+    }
+
+
+    private static function matchLimit($meta)
+    {
+        if (empty($meta['context']['clientId']) || !isset($meta['deadline']) || !empty($meta['noMatch'])) return 0;
+
+        return fileman_ChunkHashes::eligible($meta['files'][0]['size'], $meta['chunkSize']) ? 32 : 0;
+    }
+
+
+    /** Търсим само в неизтекли качвания на същия потребител, браузър и предназначение. */
+    private static function matchTemporary($path, &$meta, &$wanted, $lengths)
+    {
+        foreach (self::sessions($meta['scope'], $meta['owner']) as $id => $other) {
+            if (isset($other['result']) || empty($other['partHashes']) || $other['chunkSize'] !== $meta['chunkSize']) continue;
+            $dir = self::getPath($id, $meta['owner']);
+            foreach ($other['partHashes'] as $i => $hash) {
+                if (!isset($wanted[$hash])) continue;
+                $src = $dir . '/part.0.' . $i;
+                if (is_link($src) || !is_file($src) || @filesize($src) !== $lengths[$hash]) continue;
+                foreach ($wanted[$hash] as $index) {
+                    $dest = $path . '/part.0.' . $index;
+                    // Възможен е паралелен запис в източника. Проверяваме собственото копие.
+                    $tmp = $dest . '.reuse.' . bin2hex(random_bytes(6));
+                    if ((function_exists('link') && @link($src, $tmp)) || @copy($src, $tmp)) {
+                        if (@hash_file('sha256', $tmp) === $hash && @rename($tmp, $dest)) {
+                            $meta['partHashes'][$index] = $hash;
+                            $meta['received'] += $lengths[$hash];
+                            unset($wanted[$hash][$index]);
+                            continue;
+                        }
+                    }
+                    if (is_file($tmp)) @unlink($tmp);
+                }
+                if (!$wanted[$hash]) unset($wanted[$hash]);
+                if (!$wanted) return;
+            }
+        }
+    }
+
+
+    /** Предложенията на клиента не се записват като доказан хеш на получена част. */
+    public static function matchParts($scope, $id, $parts, $finish)
+    {
+        expect($owner = self::managedOwner($scope));
+        $path = self::getPath($id, $owner);
+        $lockId = 'rawUpload|' . $id;
+        expect(core_Locks::obtain($lockId, 120, 10, 10), 'Заето качване');
+        try {
+            $meta = self::readMeta($path, $scope, $owner);
+            if (!$meta || !empty($meta['stopped'])) return array('ok' => false, 'expired' => true);
+            if (self::isUndone($meta)) return array('ok' => false, 'undone' => true);
+            if (isset($meta['result'])) return self::uploadState($id, $meta);
+            expect(is_array($parts) && $parts && count($parts) <= self::matchLimit($meta));
+
+            $size = $meta['files'][0]['size'];
+            $chunkSize = $meta['chunkSize'];
+            $count = (int) ceil($size / $chunkSize);
+            $indices = $wanted = $lengths = array();
+            foreach ($parts as $pair) {
+                expect(is_array($pair) && count($pair) === 2 && isset($pair[0], $pair[1]));
+                list($index, $hash) = $pair;
+                expect(is_int($index) && $index >= 0 && $index < $count && !isset($indices[$index]));
+                expect(is_string($hash) && preg_match('/^[a-f0-9]{64}$/D', $hash));
+                $indices[$index] = $index;
+                if (isset($meta['sources'][$index]) || is_file($path . '/part.0.' . $index)) continue;
+                $length = min($chunkSize, $size - $index * $chunkSize);
+                expect(!isset($lengths[$hash]) || $lengths[$hash] === $length);
+                $lengths[$hash] = $length;
+                $wanted[$hash][$index] = $index;
+            }
+            $before = $meta['received'];
+            if ($wanted) self::matchTemporary($path, $meta, $wanted, $lengths);
+            $stored = fileman_ChunkHashes::findParts(array_intersect_key($lengths, $wanted), $chunkSize);
+            // Ограничаваме и броя на източниците за повторна проверка при сглобяване.
+            $used = array_fill_keys(array_column($meta['sources'] ?? array(), 0), true);
+            foreach ($wanted as $hash => $positions) {
+                foreach ($positions as $index) {
+                    if (isset($stored[$hash]) && (isset($used[$stored[$hash][0]]) || count($used) < 32)) {
+                        $used[$stored[$hash][0]] = true;
+                        // Няма временен дисков дубликат на данните от хранилището.
+                        $meta['sources'][$index] = $stored[$hash];
+                        $meta['received'] += $lengths[$hash];
+                    } else {
+                        unset($indices[$index]);
+                    }
+                }
+            }
+            if ($meta['received'] > $before) {
+                $meta['expires'] = min($meta['deadline'], time() + self::IDLE_SECONDS);
+                self::saveMeta($path, $meta);
+            }
+            if ($meta['received'] >= $size) {
+                return self::finishParts($path, $meta, $id, $finish);
+            }
+
+            return array('ok' => true, 'matched' => array_values($indices), 'received' => $meta['received']);
+        } finally {
+            core_Locks::release($lockId);
+        }
+    }
+
+
+    /** При отпаднал достъп или променени данни искаме само непредадените байтове. */
+    private static function retryParts($path, $meta)
+    {
+        $size = $meta['files'][0]['size'];
+        foreach (array_keys($meta['sources']) as $index) {
+            $meta['received'] -= min($meta['chunkSize'], $size - $index * $meta['chunkSize']);
+        }
+        unset($meta['sources']);
+        $meta['noMatch'] = true;
+        self::saveMeta($path, $meta);
+
+        return array('ok' => true, 'retryParts' => true);
+    }
+
+
+    private static function finishParts($path, $meta, $id, $finish, &$abortOnError = false)
+    {
+        $chunkSize = $meta['chunkSize'];
+        $received = 0;
+        $complete = true;
+        foreach ($meta['files'] as $index => $item) {
+            $count = max(1, (int) ceil($item['size'] / $chunkSize));
+            for ($i = 0; $i < $count; $i++) {
+                $partPath = sprintf('%s/part.%d.%d', $path, $index, $i);
+                if (isset($meta['sources'][$i])) {
+                    $received += min($chunkSize, $item['size'] - $i * $chunkSize);
+                } elseif (!is_file($partPath)) {
+                    $complete = false;
+                } else {
+                    $received += filesize($partPath);
+                }
+            }
+        }
+        if (!$complete) {
+            return array('ok' => true, 'uploadId' => $id, 'received' => $received);
+        }
+
+        $sources = array();
+        foreach ($meta['sources'] ?? array() as list($dataId)) {
+            if (isset($sources[$dataId])) continue;
+            $source = fileman_DataHashes::readableSource($dataId);
+            if (!$source) return self::retryParts($path, $meta);
+            $sources[$dataId] = $source->path;
+        }
+        $files = array();
+        foreach ($meta['files'] as $index => $item) {
+            $assembled = $path . '/assembled.' . $index;
+            $retry = false;
+            $output = fopen($assembled, 'wb');
+            expect(is_resource($output), 'Неуспешен запис на файл');
+            try {
+                $count = max(1, (int) ceil($item['size'] / $chunkSize));
+                for ($i = 0; $i < $count; $i++) {
+                    if (isset($meta['sources'][$i])) {
+                        list($dataId, $partNo) = $meta['sources'][$i];
+                        $input = @fopen($sources[$dataId], 'rb');
+                        $length = min($chunkSize, $item['size'] - $i * $chunkSize);
+                        try {
+                            if (!$input || @stream_copy_to_stream($input, $output, $length, $partNo * $chunkSize) !== $length) {
+                                $retry = true;
+                                break;
+                            }
+                        } finally {
+                            if ($input) fclose($input);
+                        }
+                        continue;
+                    }
+                    $input = fopen(sprintf('%s/part.%d.%d', $path, $index, $i), 'rb');
+                    expect(is_resource($input), 'Липсва част от файла');
+                    try {
+                        expect(stream_copy_to_stream($input, $output) !== false, 'Неуспешно сглобяване');
+                    } finally {
+                        fclose($input);
+                    }
+                }
+            } finally {
+                fclose($output);
+            }
+            clearstatcache(true, $assembled);
+            if ($retry || filesize($assembled) !== $item['size'] || hash_file('sha256', $assembled) !== $item['sha256']) {
+                if (!empty($meta['sources'])) {
+                    @unlink($assembled);
+
+                    return self::retryParts($path, $meta);
+                }
+                // При несъответствие не знаем коя част е повредена. Не отчитаме фалшив напредък.
+                if (isset($meta['deadline'])) {
+                    foreach (glob($path . '/part.*') as $filePath) @unlink($filePath);
+                    @unlink($assembled);
+                    $meta['received'] = 0;
+                    unset($meta['partHashes']);
+                    self::saveMeta($path, $meta);
+                }
+                expect(false, 'Несъответствие в SHA-256 или размера на файла');
+            }
+            self::addFile($files, $item, $assembled);
+        }
+        $result = call_user_func($finish, $files, $meta['context']);
+
+        // Завършеното качване остава за повторение, а ресурсите му - заети
+        $abortOnError = false;
+        return self::saveResult($path, $meta, $id, $result);
     }
 
 
@@ -507,6 +670,7 @@ class fileman_ChunkedUpload
         $state = array('ok' => true, 'uploadId' => $id, 'expires' => $meta['expires'],
             'fileHash' => $meta['files'][0]['sha256'], 'chunkSize' => $meta['chunkSize']);
         if (isset($meta['reusedFrom'])) $state['reusedFrom'] = $meta['reusedFrom'];
+        if (!isset($meta['result']) && ($limit = self::matchLimit($meta))) $state['matchParts'] = $limit;
         if (isset($meta['result'])) {
             return $state + $meta['result'] + array('acknowledged' => !empty($meta['acknowledged']));
         }
@@ -548,6 +712,7 @@ class fileman_ChunkedUpload
 
     private static function saveResult($path, &$meta, $id, $result)
     {
+        unset($meta['sources'], $meta['partHashes']);
         $meta['result'] = $result;
         $meta['result']['uploadId'] = $id;
         if (isset($meta['deadline'])) $meta['expires'] = time() + self::IDLE_SECONDS;

@@ -297,6 +297,104 @@ try {
         assert.equal((await retry('9')).nextChunkIndex, 0, 'expired parts are not reused');
     }
     console.log('Reselection: only missing bytes, independent names and cancellation, Stop, scope, owner and expiry passed');
+    // Сравнение на части между различни версии с истинските транспорт, хеширане и PHP индекс.
+    const delta = {'X-Test-Scope':'dialog|92'};
+    const version = (content, id, headers = delta, name = 'version.txt') =>
+        json({files:[file(content, name)], clientId:id.repeat(32)}, headers);
+    const probe = (job, parts, headers = delta) => json({action:'parts', uploadId:job.uploadId, parts}, headers);
+    const stateOf = (job, headers = delta) => json({action:'status', uploadId:job.uploadId}, headers);
+    const transmit = async (content, initial, headers = delta, change = () => ({})) => {
+        const chunks = [], actions = [], progress = [];
+        const context = vm.createContext({self:{crypto:webcrypto}, XMLHttpRequest: class {
+            upload = {};
+            headers = {};
+            open() {}
+            setRequestHeader(k, v) { this.headers[k] = v; }
+            async send(body) {
+                if (typeof body === 'string') actions.push(JSON.parse(body).action);
+                else {
+                    chunks.push([Number(this.headers['X-Chunk-Index']), body.size]);
+                    this.upload.onprogress?.({lengthComputable:true, loaded:body.size});
+                }
+                this.responseText = JSON.stringify(await post(body, {...this.headers, ...headers, ...change(body)}));
+                this.status = 200;
+                this.onloadend();
+            }
+        }});
+        vm.runInContext(hashSource, context);
+        vm.runInContext(await readFile(new URL('../js/chunkedUpload.js', import.meta.url), 'utf8'), context);
+        const result = await context.filemanUploadClient(url, 'error').send(new Blob([content]), initial, p => progress.push(p));
+        assert.ok(result?.ok, JSON.stringify(result));
+        assert.deepEqual(Array.from(result.contents), [content]);
+        assert.ok(progress.every(p => p >= 0 && p <= 99));
+        return {chunks, actions, result};
+    };
+    const changed = '1111ABCD333344';
+    const v1 = await version(changed, '1');
+    assert.equal(v1.matchParts, 32);
+    const changedUpload = await transmit(changed, v1);
+    assert.deepEqual(changedUpload.chunks, [[1,4]], 'only changed bytes sent');
+    assert.deepEqual(changedUpload.actions, ['parts']);
+    assert.equal((await version(changed, '1')).finished, changedUpload.result.finished);
+    const reordered = '333311113333222244';
+    const v2 = await version(reordered, '2', delta, 'renamed.txt');
+    const shuffled = await transmit(reordered, {...v2, matchParts:2});
+    assert.deepEqual(shuffled.chunks, [], 'all changed positions assembled on server');
+    assert.deepEqual(shuffled.actions, ['parts','parts','parts']);
+    assert.equal(shuffled.result.names[0], 'renamed.txt');
+    assert.equal((await probe(v2, [[4,sha('44')]])).finished, shuffled.result.finished, 'lost final match reply');
+    const v3 = await version(changed, '3');
+    const hashes = [[0,sha('1111')],[1,sha('ABCD')],[2,sha('3333')],[3,sha('44')]];
+    for (const bad of [[], [[0,'bad']], [[0,sha('1111')],[0,sha('1111')]], [[4,sha('1111')]],
+        [[-1,sha('1111')]], [['1',sha('1111')]], Array(33).fill(hashes[0])]) {
+        assert.equal((await probe(v3, bad)).ok,false);
+    }
+    for (const other of [{'X-Test-User':'2'}, {'X-Test-Brid':'other'}, {'X-Test-Scope':'dialog|93'},
+        {'X-Test-Scope':'paste|file|92||' + 'a'.repeat(32)}, {'X-Test-Scope':'test'}]) {
+        assert.equal((await probe(v3, hashes, {...delta,...other})).ok, false);
+    }
+    const compare = await probe(v3, hashes);
+    assert.deepEqual(compare, {ok:true,matched:[0,2,3],received:10}, 'no source details in response');
+    assert.deepEqual(await probe(v3, hashes), compare, 'repeated match does not advance twice');
+    const checkpoint = await stateOf(v3);
+    assert.deepEqual(checkpoint.missing, [[1,1]]);
+    assert.equal(checkpoint.received,10);
+    if (directory) {
+        const dir = join(metaPath(v3.uploadId),'..');
+        assert.deepEqual(await readdir(dir), ['meta.json'], 'only references while waiting');
+    }
+    const resumed = await transmit(changed, checkpoint);
+    assert.deepEqual(resumed.chunks, [[1,4]], 'restore missing ranges after pause');
+    const denied = {...delta, 'X-Test-User':'2'};
+    const anonymousSource = await transmit(changed, await version(changed,'4',denied), denied);
+    assert.deepEqual(anonymousSource.chunks, [[0,4],[1,4],[2,4],[3,2]], 'unknown to this user');
+    const revoked = await transmit(changed, await version(changed,'5'), delta, body =>
+        typeof body !== 'string' ? {'X-Test-Revoked':'1'} : {});
+    assert.deepEqual(revoked.chunks, [[1,4],[0,4],[2,4],[3,2]], 'rights rechecked, keep actual received bytes');
+    assert.deepEqual(revoked.actions, ['parts','status']);
+    const v6 = await version(changed,'6');
+    assert.deepEqual((await probe(v6, [[0,sha('2222')]])).matched,[0]);
+    assert.deepEqual((await transmit(changed,await stateOf(v6))).chunks, [[1,4],[0,4],[2,4],[3,2]], 'wrong hint cannot bypass final hash');
+    const tiny = await version('1111','7');
+    assert.equal(tiny.matchParts, undefined);
+    assert.equal((await probe(tiny,[hashes[0]])).ok,false);
+    const temporary = {'X-Test-Scope':'dialog|94'};
+    const old = await version('AAAABBBBCCCCZZ','8',temporary);
+    for (const [i, value] of [[0,'AAAA'],[2,'CCCC'],[3,'ZZ']]) await part(old.uploadId,i,value,0,temporary);
+    await json({action:'stop', uploadId:old.uploadId},temporary);
+    const revised = 'CCCCNEW!AAAAZZ';
+    const v9 = await version(revised,'9',temporary);
+    const reusedBlocks = [[0,sha('CCCC')],[2,sha('AAAA')],[3,sha('ZZ')]];
+    for (const extra of [{'X-Test-Scope':'dialog|95'}, {'X-Test-User':'2'}, {'X-Test-Brid':'other'}]) {
+        const isolated = {...temporary, ...extra};
+        const job = await version(revised,'a',isolated);
+        assert.deepEqual((await probe(job, reusedBlocks, isolated)).matched, [], 'no temporary reuse across scopes');
+    }
+    assert.deepEqual((await probe(v9,reusedBlocks,temporary)).matched, [0,2,3]);
+    assert.equal((await stateOf(v9,temporary)).reusedFrom, undefined, 'different task remains independent');
+    await json({action:'discard',uploadId:old.uploadId},temporary);
+    assert.deepEqual((await transmit(revised,await stateOf(v9,temporary),temporary)).chunks, [[1,4]]);
+    console.log('Changed versions: stored/temporary matches, reordering, short tail, sparse resume, rights, retry and final SHA passed');
     const target = 'a'.repeat(32);
     const paste = {'X-Test-Scope': 'paste|image|7|12|' + target};
     const image = await json(request, paste);

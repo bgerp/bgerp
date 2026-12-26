@@ -8,28 +8,8 @@ set_error_handler(function ($severity, $message, $file, $line) {
 function reportException($e) { throw $e; }
 function expect($value, $message = 'failed') { if (!$value) throw new RuntimeException($message); }
 
-class HashRows {
-    private $rows;
-    function __construct($rows) { $this->rows = $rows; }
-    function where($cond) {
-        foreach ($this->rows as $id => $r) {
-            if (is_string($cond)) {
-                if ($cond !== "#bucketId = '{$r->bucketId}' AND #dataId = '{$r->dataId}'") unset($this->rows[$id]);
-                continue;
-            }
-            if (strpos($cond[0], '#fileHnd') !== false && $r->fileHnd !== $cond[1]) unset($this->rows[$id]);
-            if (strpos($cond[0], 'REGEXP') !== false && !preg_match('/' . $cond[1] . '/i', $r->name)) unset($this->rows[$id]);
-            if (isset($cond[2]) && ($r->dataId != $cond[1] || $r->createdBy != $cond[2])) unset($this->rows[$id]);
-            if (strpos($cond[0], '#id >') !== false && $id <= $cond[1]) unset($this->rows[$id]);
-        }
-    }
-    function limit($n) { $this->rows = array_slice($this->rows, 0, $n, true); }
-    function show() {}
-    function orderBy() {}
-    function in($field, $values) { $this->rows = array_intersect_key($this->rows, array_flip($values)); }
-    function fetch() { return array_shift($this->rows); }
-    function fetchAll() { return $this->rows; }
-}
+require __DIR__ . '/fixtures/hash-index.php';
+class fileman_Setup { static function get($key) { return 4; } }
 class core_Users { static $id = 1; static function getCurrent() { return self::$id; } }
 class core_Packs { static function isInstalled($name) { return $name === 'doc'; } }
 class core_Permanent {
@@ -37,23 +17,6 @@ class core_Permanent {
     static $cursor = 0;
     static function get($key) { return self::$cursor; }
     static function set($key, $id, $ttl) { self::$cursor = $id; }
-}
-class cls { static function get($class) { return new $class(); } }
-class core_Manager {
-    public $db, $dbTableName = 'hashes';
-    static $rows = array();
-    function __construct() { $this->db = $this; }
-    function tableExists() { return true; }
-    static function getQuery() { return new HashRows(self::$rows); }
-    static function fetchField($cond, $field = 'id') {
-        if ($field === 'id') return isset(self::$rows[$cond[1]]) ? $cond[1] : null;
-        foreach (self::$rows as $row) if ($row->sha256 === $cond[1]) return $row->dataId;
-    }
-    static function save($rec, $fields, $mode) {
-        expect($mode === 'IGNORE' && empty(self::$rows[$rec->dataId]), 'index each data record once');
-        self::$rows[$rec->dataId] = $rec;
-        return $rec->dataId;
-    }
 }
 class fileman_Data {
     static $rows = array(), $links = 0;
@@ -121,6 +84,11 @@ try {
     fileman_DataHashes::remember(11);
     fileman_DataHashes::remember(11);
     expect($lookup()->file === $file && $lookup()->path === $path, 'owner');
+    $lengths = array(hash('sha256','hell')=>4, hash('sha256','o')=>1);
+    $matches = fileman_ChunkHashes::findParts($lengths, 4);
+    expect($matches[hash('sha256','hell')] === array(11,0) && $matches[hash('sha256','o')] === array(11,1), 'whole and short parts');
+    expect(!fileman_ChunkHashes::findParts($lengths, 3), 'different chunk size');
+    expect(!fileman_ChunkHashes::findParts(array(hash('sha256','o')=>4), 4), 'incorrect last length');
     expect(!fileman_DataHashes::findReusable(array_replace($item, array('size'=>6))), 'wrong size');
     expect(!fileman_DataHashes::findReusable(array_replace($item, array('sha256'=>hash('sha256', 'other')))), 'wrong hash');
     file_put_contents($path, 'other');
@@ -130,6 +98,7 @@ try {
     expect(!$lookup(), 'anonymous');
     core_Users::$id = 2;
     expect(!$lookup(), 'bucket access alone is insufficient');
+    expect(!fileman_ChunkHashes::findParts($lengths, 4), 'no block discovery by hash');
     fileman_Log::$recent[2][11] = 1;
     expect($lookup()->file === $file, 'recent file');
     foreach (array('single','download') as $action) {
@@ -142,6 +111,7 @@ try {
     $file->dangerRate = 0;
     fileman_FileSafety::$risk = 1;
     expect(!$lookup(), 'risk in another copy');
+    expect(!fileman_ChunkHashes::findParts($lengths, 4), 'blocked source across copies');
     fileman_FileSafety::$risk = 0;
     $file->state = 'rejected';
     expect(!$lookup(), 'rejected');
@@ -157,6 +127,7 @@ try {
     expect(!$lookup(), 'withdrawn document');
     doc_Containers::$state = 'active';
     expect($lookup()->file === $past, 'visible document version');
+    expect(fileman_ChunkHashes::findParts($lengths, 4) === $matches, 'readable historic version');
     $past->dataId = 12;
     expect(!$lookup(), 'document sees other data');
     $past->dataId = 11;
@@ -174,11 +145,18 @@ try {
     fileman_Data::$rows[12] = (object) array('id'=>12, 'path'=>$path . '.absent', 'fileLen'=>5);
     fileman_Data::$rows[13] = (object) array('id'=>13, 'path'=>$path, 'fileLen'=>5);
     $hashes = new fileman_DataHashes();
+    core_Manager::$chunks = array();
     $hashes->cron_IndexData();
+    expect(count(core_Manager::$chunks) === 4, 'backfill includes files indexed before chunk support');
     expect(core_Permanent::$cursor === 13 && array_keys($hashes::$rows) === array(11,13), 'backfill skips missing files');
     core_Permanent::$cursor = 12;
     $hashes->cron_IndexData();
     expect(core_Permanent::$cursor === 13, 'backfill advances over already known rows');
+    file_put_contents($path, 'aaaaaaaaaaaa');
+    core_Manager::$chunks = array();
+    $hash = fileman_ChunkHashes::indexFile((object) array('id'=>14, 'fileLen'=>12), $path, 4);
+    expect($hash === hash('sha256','aaaaaaaaaaaa') && count(core_Manager::$chunks) === 1, 'one source location per distinct block');
+    expect(!fileman_ChunkHashes::eligible(4,4) && !fileman_ChunkHashes::eligible(32769,4), 'single and excessive part count');
     echo PHP_VERSION, " PASS content index, access, versions, safety, file records, backfill\n";
 } finally {
     unlink($path);

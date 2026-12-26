@@ -213,6 +213,10 @@ class fileman_ChunkedUpload {
         if ($beforeCreate) $beforeCreate();
         return array('ok'=>true, 'uploadId'=>'new', 'nextChunkIndex'=>0);
     }
+    static function matchParts($scope, $id, $parts, $finish) {
+        checkPaste($id === 'test' && $parts === array(array(0, 'digest')), 'pass block requests to managed transport');
+        return self::receive($scope, $finish);
+    }
     static function completeExisting($scope, $id, $path, $finish) {
         checkPaste($id === 'new', 'reuse after init');
         $bucket = Request::get('rtBucketId') ?: Request::get('bucketId');
@@ -424,6 +428,16 @@ try {
     checkPaste($result['title'] === 'demo' && isset($result['deleteUrl']) && !isset($result['undo']), 'same bytes still create gallery entry');
     Fixture::$initSize['name'] = 'renamed.jpg';
     checkPaste(!uploadResult($gallery, $image['token'])['ok'], 'reuse still checks image bytes against extension');
+    Fixture::$initSize = array('action'=>'parts', 'uploadId'=>'test', 'parts'=>array(array(0,'digest')));
+    checkPaste(uploadResult($gallery, $image['token'])['title'] === 'demo', 'matched blocks create one gallery entry');
+    unset($_SERVER['HTTP_X_RICHTEXT_SHARED']);
+    checkPaste(!uploadResult($gallery, $image['token'])['ok'], 'no matching without gallery confirmation');
+    $_SERVER['HTTP_X_RICHTEXT_SHARED'] = '12';
+    checkPaste(uploadResult($ordinary, $file['token'])['fh'] === 'file01', 'matched blocks return a file to the editor');
+    unset($_SERVER['HTTP_X_RICHTEXT_TARGET']);
+    checkPaste(!uploadResult($ordinary, $file['token'])['ok'], 'legacy paste cannot match blocks');
+    checkPaste(uploadResult($managed)['url'] === '/single/file01', 'matched blocks in dialog');
+    checkPaste(!uploadResult(array('bucketId'=>9,'validUntil'=>4000))['ok'], 'no public matching');
     Fixture::$created = false;
     core_Permanent::$data = array();
     Fixture::$initSize = null;
