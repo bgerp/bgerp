@@ -184,8 +184,10 @@ class core_page_InternalV2 extends core_page_InternalModern
      */
     protected function canUseAida()
     {
-        return core_Packs::isInstalled('ai') && cls::load('ai_Setup', true)
-            && ai_Setup::canUseAi() && cls::load('ai_Dialogs', true) && ai_Dialogs::haveRightFor('ask');
+        // Без smart разговорите са от пакета aida
+        $isReady = core_Packs::isInstalled('ai') ? cls::load('ai_Setup', true) && ai_Setup::canUseAi() : core_Packs::isInstalled('aida');
+
+        return $isReady && cls::load('ai_Dialogs', true) && ai_Dialogs::haveRightFor('ask');
     }
     
     

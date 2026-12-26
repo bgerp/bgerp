@@ -1,0 +1,147 @@
+<?php
+
+
+/**
+ * Пакетът на Аида за инсталация без smart: разговорите с нея и данните им
+ *
+ * Класовете на разговора са с имена ai_* (папката ai). Когато има пакет ai от smart, той
+ * създава и поддържа всичко това: тогава aida не се показва в списъка с пакетите и не променя нищо.
+ *
+ * @category  bgerp
+ * @package   aida
+ *
+ * @copyright 2006 - 2026 Experta OOD
+ * @license   GPL 3
+ *
+ * @since     v 0.1
+ */
+class aida_Setup extends core_ProtoSetup
+{
+    /**
+     * Версия на пакета
+     */
+    public $version = '0.1';
+
+
+    /**
+     * Мениджър - входна точка в пакета
+     */
+    public $startCtr = 'ai_Dialogs';
+
+
+    /**
+     * Необходими пакети
+     */
+    public $depends = 'docstatus=0.1';
+
+
+    /**
+     * Описание на модула
+     */
+    public $info = 'Аида - разговори с ИИ асистента';
+
+
+    /**
+     * Списък с мениджърите, които съдържа пакета
+     */
+    public $managers = array(
+        'ai_Dialogs',
+        'ai_DialogAccess',
+        'ai_DialogVisits',
+        'ai_DialogTurns',
+        'ai_DialogComments',
+        'ai_DialogReferences',
+        'ai_DealDetailImports',
+        'ai_FileDrafts',
+        'ai_CompanyReactivations',
+    );
+
+
+    /**
+     * Роли за достъп до модула
+     */
+    public $roles = array(
+        array('ai'), array('aiMaster', 'ai'),
+    );
+
+
+    /**
+     * Връзки от менюто, сочещи към модула
+     */
+    public $menuItems = array(
+        array(1.9999, 'Документи', 'Аида✨', 'ai_Dialogs', 'default', 'ai'),
+    );
+
+
+    /**
+     * Настройки за Cron
+     */
+    public $cronSettings = array(
+        array('systemId' => 'Maintain AI dialog turns', 'description' => 'Приключва увиснали ходове в разговорите с Аида и възстановява отговори от приключили сесии',
+            'controller' => 'ai_DialogTurns', 'action' => 'Maintain', 'period' => 1, 'offset' => 0, 'timeLimit' => 50),
+        array('systemId' => 'Maintain AI file drafts', 'description' => 'Изтрива файловите чернови на Аида без промяна повече от 30 дни',
+            'controller' => 'ai_FileDrafts', 'action' => 'Maintain', 'period' => 1440, 'offset' => 90, 'timeLimit' => 60),
+    );
+
+
+    /**
+     * При smart пакетът няма какво да инсталира
+     */
+    public function __construct()
+    {
+        $this->noInstall = self::hasSmart();
+    }
+
+
+    /** Дали разговорите идват от пакета ai на smart */
+    protected static function hasSmart()
+    {
+        return (bool) cls::load('ai_Setup', true);
+    }
+
+
+    /**
+     * Инсталиране на пакета
+     */
+    public function install()
+    {
+        if (self::hasSmart()) {
+
+            return "<li class='debug-info'>Разговорите с Аида се поддържат от пакета ai</li>";
+        }
+
+        return parent::install();
+    }
+
+
+    /**
+     * Зареждане на данните
+     */
+    public function loadSetupData($itr = '')
+    {
+        if (self::hasSmart()) return '';
+
+        $res = parent::loadSetupData($itr);
+        $Plugins = cls::get('core_Plugins');
+        $res .= $Plugins->installPlugin('AI редове в статусите на документи', 'ai_plg_DocStatusRows', 'docstatus_Notes', 'private');
+        $res .= $Plugins->installPlugin('Бутон Аида в документите', 'ai_plg_AidaButton', 'core_Master', 'family');
+        $res .= $Plugins->installPlugin('Бутон Аида в папките', 'ai_plg_AidaButton', 'doc_Threads', 'private');
+        $res .= $Plugins->installPlugin('Последни файлове без работата на Аида', 'aida_plg_RecentFiles', 'fileman_Log', 'private');
+        $res .= cls::get('fileman_Buckets')->createBucket('aiDialogs', 'Прикачени файлове в разговорите с Аида', null, '100MB', 'user', 'user');
+
+        return $res;
+    }
+
+
+    /**
+     * Де-инсталиране на пакета заедно с класовете на разговора (ai_*)
+     */
+    public function deinstall()
+    {
+        $res = parent::deinstall();
+        if (self::hasSmart()) return $res;
+
+        return $res . bgerp_Menu::remove('ai') . core_Interfaces::deinstallPack('ai') . core_Classes::deinstallPack('ai')
+            . core_Cron::deinstallPack('ai') . core_Plugins::deinstallPack('ai');
+    }
+}
