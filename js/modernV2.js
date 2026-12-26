@@ -3,10 +3,11 @@
  * сгъваем ляв панел, падащи менюта в горната лента, търсене.
  * Акордеонът на навигацията и отметките се ползват от modernTheme.js.
  */
-function v2Init(comboLabels) {
+function v2Init(comboLabels, cellLabels) {
     v2InitIcons();
     v2InitUserAvatar();
     v2InitComboSuggestions(comboLabels);
+    v2InitCellPreviews(cellLabels);
     document.addEventListener('pointerdown', v2StartTableDrag);
     var $app = $('#main-container');
     var isNarrow = function () {
@@ -919,6 +920,10 @@ function v2InitIcons() {
         var bg = '[data-v2-bg="' + id + '"]';
         styles.sheet.insertRule('.modern-v2 ' + bg + '{background-image:' + url + ' !important;' + sizeRule + '}');
         styles.sheet.insertRule('.modern-v2 img[data-v2-src="' + id + '"]{content:' + url + '}');
+        if (name === 'img/16/rowtools-btn') {
+            // Стрелката на лентата идва от CSS на контекстното меню, без src или style.
+            styles.sheet.insertRule('.modern-v2 .toolbar-first input.more-btn.arrowDown:not(.textBtn){background-image:' + url + ' !important;}');
+        }
         if (name.indexOf('img/16/') === 0) {
             var white = image('#ffffff', group.shapes.replace(/ stroke='[^']*'/g, ''));
             styles.sheet.insertRule('.modern-v2 form[method="post"] input[type="submit"]' + bg +
@@ -982,6 +987,7 @@ function v2InitIcons() {
         root.querySelectorAll('img, [style], [data-v2-bg], [data-rt-icon], [data-nav-arrow], #btn-download, .datepick-cmd-prev, .datepick-cmd-next, .elem-holder .btns a').forEach(update);
     }
 
+    if (byName['img/16/rowtools-btn'] !== undefined) addRules(byName['img/16/rowtools-btn']);
     scan(document.body);
     // AJAX може да замени както целия ред, така и само иконата му.
     if (!window.MutationObserver) return;
@@ -991,6 +997,190 @@ function v2InitIcons() {
             else change.addedNodes.forEach(scan);
         });
     }).observe(document.body, {subtree: true, childList: true, attributeFilter: ['src', 'style']});
+}
+
+
+/** Текстовите колони на основния списък се свиват само при действително преливане. */
+function v2InitCellPreviews(labels) {
+    var root = document.querySelector('.v2-content');
+    if (!root || !root.querySelector('table.listAction') || !labels || !window.ResizeObserver || !window.HTMLDialogElement ||
+        !HTMLDialogElement.prototype.showModal) return;
+
+    var selector = 'table.listAction[data-preview-list]';
+    var pending = new Set();
+    var widths = new WeakMap();
+    var sizes = new ResizeObserver(function (entries) {
+        entries.forEach(function (entry) {
+            // Свиването на самия ред променя височината, но не и ширината на колоната.
+            if (widths.get(entry.target) === entry.contentRect.width) return;
+            widths.set(entry.target, entry.contentRect.width);
+            schedule(entry.target.closest(selector));
+        });
+    });
+
+    function schedule(table) {
+        if (!table || !table.isConnected) return;
+        if (!pending.size) requestAnimationFrame(function () {
+            pending.forEach(measure);
+            pending.clear();
+        });
+        pending.add(table);
+    }
+
+    function measure(table) {
+        if (!table.isConnected) return;
+        var cells = table.querySelectorAll(':scope > tbody > tr > td[data-preview-rows]');
+        var range = document.createRange();
+        var changes = [];
+        cells.forEach(function (td) {
+            if (!widths.has(td)) sizes.observe(td);
+            var box = td.querySelector(':scope > .v2-cell');
+            if (box) box.classList.remove('v2-cell-cut');
+            // Само колони с дълъг текст имат нужда от минимална ширина за четене.
+            td.classList.toggle('v2-cell-long', (box ? box.firstChild : td).textContent.trim().length > 40);
+        });
+
+        // Първо измерваме текста. Височината на самата клетка зависи и от съседните колони.
+        cells.forEach(function (td) {
+            var box = td.querySelector(':scope > .v2-cell');
+            var value = box ? box.firstChild : td;
+            var lines = Number(td.dataset.previewRows);
+            var dump = value.firstElementChild;
+            if (dump && dump.classList.contains('dump') && value.childElementCount === 1) value = dump;
+            var line = parseFloat(getComputedStyle(value).lineHeight);
+            if (!box && td.offsetHeight <= lines * line + 2) return;
+            if (!box && (td.matches('.td-clamp, .truncate') || td.closest('[contenteditable], [onclick]') || td.querySelector(
+                'input, select, textarea, button, [contenteditable], [onclick], [role="button"], table, iframe, script, form, video, audio, canvas, object, details, .rowtools, .toolbar, .state, .td-clamp'
+            ))) return;
+            range.selectNodeContents(value);
+            // Височината на Range не включва междуредието над първия и под последния ред.
+            var clipped = range.getBoundingClientRect().height > lines * line + 2;
+            if (box || clipped) changes.push({td: td, box: box, clipped: clipped});
+        });
+
+        // Късите стойности запазват оригиналния си HTML и подравняване.
+        changes.forEach(function (cell) {
+            var box = cell.box;
+            var td = cell.td;
+            if (!cell.clipped) {
+                box.replaceWith.apply(box, Array.from(box.firstChild.childNodes));
+                return;
+            }
+            if (!box) {
+                box = document.createElement('div');
+                box.className = 'v2-cell';
+                var value = document.createElement('div');
+                value.className = 'v2-cell-value';
+                while (td.firstChild) value.appendChild(td.firstChild);
+                box.appendChild(value);
+                td.appendChild(box);
+                box.style.setProperty('--cell-lines', td.dataset.previewRows);
+                if (!value.querySelector('a')) {
+                    box.tabIndex = 0;
+                    box.setAttribute('role', 'button');
+                    box.setAttribute('aria-haspopup', 'dialog');
+                } else {
+                    // Връзката запазва действието си. Многоточието отваря прегледа.
+                    var more = document.createElement('button');
+                    more.type = 'button';
+                    more.className = 'v2-cell-more';
+                    more.textContent = '…';
+                    more.setAttribute('aria-label', labels.show + ' · ' + td.dataset.previewLabel);
+                    more.setAttribute('aria-haspopup', 'dialog');
+                    box.appendChild(more);
+                }
+            }
+            box.classList.add('v2-cell-cut');
+        });
+    }
+
+    root.addEventListener('click', function (e) {
+        if (e.defaultPrevented || e.target.closest('a, [onclick]') || !window.getSelection().isCollapsed) return;
+        var box = e.target.closest('.v2-cell-cut');
+        if (box) v2ShowCellPreview(box, labels);
+    });
+    root.addEventListener('keydown', function (e) {
+        if (!e.target.matches('.v2-cell-cut[role="button"]') || (e.key !== 'Enter' && e.key !== ' ')) return;
+        e.preventDefault();
+        v2ShowCellPreview(e.target, labels);
+    });
+
+    root.querySelectorAll(selector).forEach(schedule);
+    if (document.fonts) document.fonts.ready.then(function () { root.querySelectorAll(selector).forEach(schedule); });
+    // При AJAX може да се подменят както цялата таблица, така и отделни редове.
+    new MutationObserver(function (changes) {
+        changes.forEach(function (change) {
+            if (change.target.closest('.v2-cell')) return;
+            if (change.target.matches('table, tbody, tr, td')) {
+                schedule(change.target.closest(selector));
+                return;
+            }
+            change.addedNodes.forEach(function (node) {
+                if (node.nodeType !== 1) return;
+                if (node.matches(selector)) schedule(node);
+                else node.querySelectorAll(selector).forEach(schedule);
+            });
+        });
+    }).observe(root, {childList: true, subtree: true});
+}
+
+
+/** Прегледът е извън скролиращата таблица и не променя височината на реда. */
+function v2ShowCellPreview(box, labels) {
+    var dialog = document.createElement('dialog');
+    dialog.className = 'v2-cell-dialog';
+    dialog.setAttribute('aria-labelledby', 'v2-cell-title');
+    dialog.innerHTML = '<header><strong id="v2-cell-title"></strong><button type="button" autofocus>×</button></header>' +
+        '<div class="v2-cell-content" tabindex="0"></div><footer><button type="button" aria-live="polite"></button></footer>';
+    var close = dialog.querySelector('header button');
+    var content = dialog.querySelector('.v2-cell-content');
+    var copy = dialog.querySelector('footer button');
+    dialog.querySelector('strong').textContent = box.parentNode.dataset.previewLabel;
+    close.setAttribute('aria-label', labels.close);
+    close.onclick = function () { dialog.close(); };
+    copy.textContent = labels.copy;
+
+    // Използваме вече форматираната стойност с нейните връзки, без повторни идентификатори.
+    // Вложените обекти имат jQuery обработчици за разгъване от ht::wrapMixedToHtml().
+    var copyEvents = window.jQuery && box.firstChild.querySelector('.dump .trigger');
+    var value = copyEvents ? window.jQuery(box.firstChild).clone(true)[0] : box.firstChild.cloneNode(true);
+    value.querySelectorAll('[id]').forEach(function (el) { el.removeAttribute('id'); });
+    content.appendChild(value);
+    copy.onclick = async function () {
+        try {
+            await navigator.clipboard.writeText(content.innerText);
+            copy.textContent = labels.copied;
+        } catch (e) {
+            window.getSelection().selectAllChildren(content);
+            copy.textContent = labels.selected;
+        }
+    };
+    dialog.onkeydown = function (e) { e.stopPropagation(); };
+    dialog.onclick = function (e) {
+        if (e.target !== dialog) return;
+        var r = dialog.getBoundingClientRect();
+        if (e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom) dialog.close();
+    };
+    function place() {
+        if (window.innerWidth <= 680 || document.body.classList.contains('narrow')) return;
+        var rect = box.getBoundingClientRect();
+        var top = rect.bottom + 8;
+        if (top + dialog.offsetHeight > innerHeight - 12 && rect.top > innerHeight - rect.bottom) {
+            top = rect.top - dialog.offsetHeight - 8;
+        }
+        dialog.style.left = Math.max(12, Math.min(rect.left, innerWidth - dialog.offsetWidth - 12)) + 'px';
+        dialog.style.top = Math.max(12, Math.min(top, innerHeight - dialog.offsetHeight - 12)) + 'px';
+    }
+    dialog.onclose = function () {
+        window.removeEventListener('resize', place);
+        if (copyEvents) window.jQuery(dialog).remove();
+        else dialog.remove();
+        if (box.isConnected) (box.querySelector('.v2-cell-more') || box).focus({preventScroll: true});
+    };
+    document.body.appendChild(dialog);
+    dialog.showModal();
+    place();
+    window.addEventListener('resize', place);
 }
 
 

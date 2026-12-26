@@ -1472,15 +1472,16 @@ function prepareContextMenu() {
     // AJAX refresh). Do not abort the remaining document-ready callbacks.
     if (typeof $.fn.contextMenu !== 'function') return;
 
-    var modernRows = $('body').hasClass('modern-v2');
+    var modernV2 = $('body').hasClass('modern-v2');
     jQuery.each($('.more-btn'), function (i, val) {
         if ($(this).hasClass('nojs')) return;
 
         var act = $(this).hasClass('iw-mTrigger') ? 'update' : 'popup';
-        if (modernRows && $(this).hasClass('toolbar-btn')) {
-            var rowMenu = $(this).prev('.rowtoolsGroup');
-            if (rowMenu.length) {
-                $(this).contextMenu(act, rowMenu, {displayAround: 'dropdown'});
+        if (modernV2) {
+            var dropdown = $(this).hasClass('toolbar-btn') ? $(this).prev('.rowtoolsGroup') :
+                $(this).filter('.toolbar-first > input.arrowDown').siblings('.twoColsContext');
+            if (dropdown.length) {
+                $(this).contextMenu(act, dropdown, {displayAround: 'dropdown'});
                 return;
             }
         }

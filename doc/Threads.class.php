@@ -3329,8 +3329,8 @@ class doc_Threads extends core_Manager
         // Ако е зададено да се страницира
         if ($vals['perPage'] ?? null) {
 
-            // Променяме броя на страниците
-            $mvc->listItemsPerPage = $vals['perPage'];
+            // Настройката на папката има приоритет само за текущия списък.
+            $data->fixedPageSize = (int) $vals['perPage'];
         }
     }
     

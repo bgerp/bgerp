@@ -2201,6 +2201,224 @@ table.listTable {
     }
 }
 
+/* Видимите колони се избират в отделна форма. Дългите заглавия се пренасят. */
+.narrow #listSettingsForm {
+    select:not(.select2-hidden-accessible), select + .select2 {
+        width: 100% !important;
+    }
+    .toolbar {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 4px;
+        input.button {
+            margin: 0;
+            padding-left: 0.3em !important;
+            padding-right: 0.3em !important;
+        }
+    }
+}
+
+.narrow #listSettingsForm table.keylist {
+    display: block;
+    tbody {
+        display: grid;
+        grid-template-columns: unquote("repeat(auto-fit, minmax(min(100%, 8em), 1fr))");
+        gap: 0.3em 0.5em;
+    }
+    tr { display: contents; }
+    td {
+        display: flex;
+        align-items: center;
+        white-space: normal;
+        min-width: 0;
+        min-height: 2em;
+    }
+    label { white-space: normal; overflow-wrap: anywhere; }
+}
+
+/* Преглед на дългите стойности в списъците. При печат остава целият текст. */
+.v2-cell-more {
+    display: none;
+}
+
+@media screen {
+    .narrow .listBlock:has(> .listRows > table[data-preview-list]) {
+        display: block;
+    }
+
+    .v2-cell-long {
+        min-width: unquote("min(13em, 52vw)");
+    }
+
+    .v2-cell:not(.v2-cell-cut),
+    .v2-cell:not(.v2-cell-cut) > .v2-cell-value {
+        display: contents;
+        line-height: inherit;
+    }
+
+    .v2-cell-cut {
+        position: relative;
+        white-space: normal;
+        cursor: pointer;
+        > .v2-cell-value {
+            line-height: 1.3;
+            overflow-wrap: break-word;
+            max-height: unquote("calc(1.3em * var(--cell-lines))");
+            overflow: hidden;
+            > .richtext {
+                margin: 0;
+                line-height: inherit;
+            }
+        }
+        &[role="button"] > .v2-cell-value {
+            display: -webkit-box;
+            -webkit-box-orient: vertical;
+            -webkit-line-clamp: var(--cell-lines);
+        }
+        &:not([role]) > .v2-cell-value {
+            width: unquote("calc(100% - 1.8em)");
+        }
+    }
+
+    // При форматиран обект всеки елемент от дървото заема един ред.
+    td[data-preview-rows] .dump {
+        line-height: 1.5;
+        padding-bottom: 0;
+        li { margin-top: 0; }
+    }
+
+    .v2-cell-cut[role="button"] > .v2-cell-value:has(> .dump) {
+        display: block;
+        max-height: none;
+        > .dump {
+            max-height: unquote("calc(1.5em * var(--cell-lines))");
+            overflow: hidden;
+            margin-right: 1.6em;
+            .trigger {
+                pointer-events: none;
+                border-bottom: none !important;
+            }
+        }
+        &::after {
+            content: "…";
+            position: absolute;
+            right: 0;
+            bottom: 0;
+            color: $ui-link;
+        }
+    }
+
+    // При връзка многоточието е отделна цел за докосване, но изглежда като част от текста.
+    table.listTable .v2-cell-cut > button.v2-cell-more {
+        display: block;
+        position: absolute;
+        bottom: 0;
+        right: 0;
+        width: 1.8em;
+        height: unquote("min(2em, 100%)");
+        margin: 0;
+        padding: 0.6em 0 0 !important;
+        font: inherit;
+        color: $ui-link;
+        border: none !important;
+        border-radius: 0 !important;
+        background: transparent;
+        box-shadow: none;
+        cursor: pointer;
+    }
+
+    .v2-cell-dialog {
+        position: fixed;
+        inset: auto;
+        margin: 0;
+        padding: 0;
+        box-sizing: border-box;
+        width: unquote("min(500px, 100vw - 24px)");
+        max-width: none;
+        max-height: 65vh;
+        max-height: unquote("min(65dvh, 560px)");
+        overflow: hidden;
+        color: $ui-text;
+        border: 1px solid $ui-border-strong;
+        border-radius: $ui-radius-lg;
+        box-shadow: $ui-shadow-lg;
+        &[open] {
+            display: flex;
+            flex-direction: column;
+        }
+        &::backdrop {
+            background: rgba(16, 24, 40, 0.16);
+        }
+        header, footer {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            padding: 10px 16px;
+            button {
+                margin: 0;
+            }
+        }
+        header {
+            justify-content: space-between;
+            border-bottom: 1px solid $ui-border;
+            background: $ui-bg-soft;
+            button {
+                font-size: 21px;
+                line-height: 1;
+                width: 34px;
+                height: 34px;
+                padding: 0 !important;
+            }
+        }
+        footer {
+            justify-content: flex-end;
+            border-top: 1px solid $ui-border;
+        }
+        .v2-cell-content {
+            overflow: auto;
+            overscroll-behavior: contain;
+            padding: 16px;
+            white-space: normal;
+            overflow-wrap: anywhere;
+            outline-offset: -3px;
+        }
+    }
+}
+
+@mixin cell-preview-mobile() {
+    .v2-cell-dialog {
+        width: 100%;
+        left: 0 !important;
+        top: auto !important;
+        bottom: 0;
+        max-height: 80vh;
+        max-height: unquote("80dvh");
+        padding-bottom: env(safe-area-inset-bottom);
+        border-radius: 16px 16px 0 0;
+        button {
+            min-height: 40px;
+            min-width: 40px;
+        }
+    }
+}
+
+@media screen {
+    .narrow {
+        @include cell-preview-mobile();
+    }
+}
+
+@media screen and (max-width: 680px) {
+    @include cell-preview-mobile();
+}
+
+@media print {
+    .v2-cell-dialog[open] {
+        display: none;
+    }
+}
+
+
 /* Връзката за сортиране обхваща и надписа, и свободното място в заглавната клетка. */
 table.listTable > thead > tr > th:has(> .rowtools > a > .sortBtn) {
     position: relative;
@@ -2273,7 +2491,28 @@ body.modern-v2 .listRows > table.listTable > tbody > tr > td.rowtools-column:has
     transform: rotate(180deg);
 }
 
-.rowtoolsGroup.modal-toolbar.iw-contextMenu {
+.modern-v2 .toolbar-first > input.more-btn.arrowDown:not(.textBtn) {
+    background-position: center !important;
+    background-size: 26px 26px;
+    padding: 0 !important;
+    vertical-align: middle;
+}
+
+.modern-v2 .toolbar-first:has(> .iw-dropdown-up) > input.more-btn.arrowDown:not(.textBtn) {
+    transform: rotate(180deg);
+}
+
+.narrow.modern-v2 .toolbar-first > .button {
+    vertical-align: middle;
+}
+
+.narrow.modern-v2 .toolbar-first > input.more-btn.arrowDown:not(.textBtn) {
+    width: 32px;
+    height: 32px;
+}
+
+.rowtoolsGroup.modal-toolbar.iw-contextMenu,
+.modern-v2 .modal-toolbar.twoColsContext.iw-contextMenu {
     box-sizing: border-box;
     inset: auto;
     width: max-content;
@@ -2281,10 +2520,13 @@ body.modern-v2 .listRows > table.listTable > tbody > tr > td.rowtools-column:has
     padding: 4px;
     overflow-y: auto;
     overscroll-behavior: contain;
-    background: white;
+    background: white !important;
     border: 1px solid $ui-border-strong;
     border-radius: $ui-radius;
     box-shadow: $ui-shadow-lg;
+}
+
+.rowtoolsGroup.modal-toolbar.iw-contextMenu {
     > a, > span:not(.highlight) {
         display: block;
         height: auto;
@@ -2300,7 +2542,34 @@ body.modern-v2 .listRows > table.listTable > tbody > tr > td.rowtools-column:has
     }
 }
 
-@mixin v2-touch-row-menu {
+.modal-toolbar.twoColsContext.iw-contextMenu {
+    .context-column {
+        vertical-align: top;
+        &.sideBorder {
+            border-left: 1px solid $ui-border;
+        }
+    }
+    .context-column > .button {
+        display: block;
+        box-sizing: border-box;
+        margin: 0 !important;
+        border-radius: 4px !important;
+        background-color: transparent;
+        color: $ui-text;
+        font-weight: 500;
+        height: auto;
+        min-height: 32px;
+        text-overflow: ellipsis;
+        &:not(.btn-disabled):hover, &:focus-visible {
+            background-color: $ui-bg-muted !important;
+        }
+        &.btn-disabled {
+            color: $ui-text-muted !important;
+        }
+    }
+}
+
+@mixin v2-touch-menu {
     .rowtoolsGroup + img.toolbar-btn {
         width: 44px;
         height: 44px;
@@ -2312,10 +2581,28 @@ body.modern-v2 .listRows > table.listTable > tbody > tr > td.rowtools-column:has
             padding-bottom: 12px !important;
         }
     }
+    .modal-toolbar.twoColsContext.iw-contextMenu .context-column > .button {
+        min-height: 44px;
+    }
 }
-.narrow { @include v2-touch-row-menu; }
+.narrow { @include v2-touch-menu; }
 @media (pointer: coarse) {
-    @include v2-touch-row-menu;
+    @include v2-touch-menu;
+}
+
+.narrow.modern-v2 .modal-toolbar.twoColsContext.iw-contextMenu {
+    .context-column {
+        display: block;
+        max-width: none;
+        &.sideBorder {
+            border-left: none;
+            border-top: 1px solid $ui-border;
+        }
+        > .button {
+            max-width: none;
+            padding: 0 12px !important;
+        }
+    }
 }
 
 /* в документите таблиците остават с пълна мрежа, но по-светла */
@@ -4480,6 +4767,59 @@ $ui-calendar-icon: url("data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/200
 /* =========================================================================
    Еднакво големи селекти и инпути
    ========================================================================= */
+
+/* На телефон ширината на филтъра се определя от картата, включително във вложени табове.
+   Select2 и общият скрипт задават ширина и максимална ширина в пиксели върху самия елемент. */
+.narrow.modern-v2 .listFilter {
+    > form {
+        box-sizing: border-box;
+        max-width: 100%;
+    }
+    .vFormField {
+        table-layout: fixed;
+        width: 100%;
+    }
+    .formCell > input[type="text"]:not(.combo),
+    .formCell > select:not(.select2-hidden-accessible):not(.combo),
+    select + .select2.select2-container,
+    .select2-search--inline, .select2-search--inline .select2-search__field {
+        box-sizing: border-box;
+        min-width: 0;
+        max-width: 100% !important;
+    }
+    .formCell > input[type="text"]:only-of-type:not(.combo),
+    .formCell > select:only-of-type:not(.select2-hidden-accessible):not(.combo),
+    .formCell > select:only-of-type + .select2 {
+        width: 100% !important;
+    }
+    .select2 .select2-selection {
+        border-color: $ui-border-strong;
+        border-radius: $ui-radius-sm;
+    }
+    .select2-container--open .select2-selection,
+    .select2-container--focus .select2-selection {
+        border-color: var(--ui-accent-strong);
+        box-shadow: 0 0 0 3px var(--ui-accent-ring) !important;
+    }
+}
+
+// В тясната клетка изборът и неговият надпис се пренасят заедно.
+.narrow.modern-v2 .listFilter table.keylist:has(.twoColsFilterRadioOption) {
+    display: block;
+    tbody {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 4px 12px;
+    }
+    tr, td { display: contents; }
+    br { display: none; }
+    .twoColsFilterRadioOption {
+        display: inline-flex;
+        align-items: center;
+        max-width: 100%;
+    }
+    label { white-space: normal; overflow-wrap: anywhere; }
+}
 
 /* Във формите select2 следва широчината на класа си (w25/w50/w75) както инпутите,
    а не минимум в проценти от клетката (Application.scss) */

@@ -52,6 +52,13 @@ class core_Manager extends core_Mvc
      * По подразбиране колко резултата да показва на страница
      */
     public $listItemsPerPage = 20;
+
+
+    /**
+     * Редове текст в клетка в тема v2. '*' е обща стойност за модела,
+     * true ползва viewrows на типа, 0 изключва свиването на колоната.
+     */
+    public $listCellRows = array();
     
     
     /**
@@ -463,6 +470,10 @@ class core_Manager extends core_Mvc
         
         // Подготвяме формата за филтриране
         $this->prepareListFilter($data);
+
+        if (core_ListSettings::enabled($this)) {
+            $data->listPreferences = core_ListSettings::load($this);
+        }
         
         // Подготвяме заявката за резюме/обощение
         $this->prepareListSummary($data);
@@ -501,6 +512,18 @@ class core_Manager extends core_Mvc
     }
     
     
+    /**
+     * Лични настройки на основния списък.
+     */
+    public function act_ListSettings()
+    {
+        $this->requireRightFor('list');
+        expect(core_ListSettings::enabled($this));
+
+        return core_ListSettings::edit($this);
+    }
+
+
     /**
      * Действие по подразбиране. Ако не се предефинира метода,
      * редиректва към табличното показване на мениджъра
@@ -968,8 +991,18 @@ class core_Manager extends core_Mvc
      */
     public function prepareListPager_(&$data)
     {
-        $perPage = (Request::get('PerPage', 'int') > 0 && Request::get('PerPage', 'int') <= 1000) ?
-        Request::get('PerPage', 'int') : $this->listItemsPerPage;
+        // Изгледи като Гант и планирането по машина зареждат целия набор наведнъж.
+        if (isset($data->listPreferences) && $this->listItemsPerPage > 1000 && empty($data->fixedPageSize)) {
+            $data->fixedPageSize = $this->listItemsPerPage;
+        }
+        $perPage = Request::get('PerPage', 'int');
+        if ($perPage <= 0 || $perPage > 1000) {
+            $perPage = $data->fixedPageSize ?? $this->listItemsPerPage;
+            if ($perPage && empty($data->fixedPageSize) && !empty($data->listPreferences['perPage'])) {
+                $perPage = $data->listPreferences['perPage'];
+                $data->useExactPaging = true;
+            }
+        }
         setPartIfNot($data, 'useExactPaging', $this->useExactPaging ?? null, false);
         if ($perPage) {
             $data->pager = & cls::get('core_Pager', array('pageVar' => $data->pageVar ?? null, 'exactPaging' => $data->useExactPaging ?? null));
@@ -1056,8 +1089,16 @@ class core_Manager extends core_Mvc
         }
         
         if (isset($data->recs) && !empty($data->recs)) {
+            $fields = arr::combine($data->listFields ?? array(), '-list');
+            if (isset($data->listPreferences) && !empty($this->rowToolsSingleField)) {
+                $fields['-fullSingleField'] = true;
+                if (in_array($this->rowToolsSingleField, $data->listPreferences['hidden'] ?? array(), true)) {
+                    $fields['-hiddenSingleField'] = true;
+                }
+            }
+
             foreach ($data->recs as $id => $rec) {
-                $data->rows[$id] = $this->recToVerbal($rec, arr::combine($data->listFields ?? array(), '-list'));
+                $data->rows[$id] = $this->recToVerbal($rec, $fields);
             }
         }
         
@@ -1418,8 +1459,15 @@ class core_Manager extends core_Mvc
         // Инвоукване на ивент, който да се изпълнява след като са минали всички ивенти `beforeRenderListTable`
         $this->invoke('rightBeforeRenderListTable', array(&$data, &$data));
 
+        if (isset($data->listPreferences) && ($data->action ?? null) === 'list') {
+            core_ListSettings::apply($this, $data, $table);
+        }
+
         // Рендираме таблицата
         $tpl = $table->get($data->rows, $data->listFields);
+        if ($table->cellPreviewRows) {
+            $tpl->append(' data-preview-list', 'TABLE_ATTR');
+        }
 
         $class = $data->listClass ?? 'listRows';
         $listTable = $data->listTableClass ?? '';

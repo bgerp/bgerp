@@ -137,7 +137,14 @@ class core_page_InternalV2 extends core_page_InternalModern
             'searching' => tr('Търсене…||Searching…'),
             'empty' => tr('Няма съвпадения||No matches'),
         );
-        jquery_Jquery::run($this, 'v2Init(' . json_encode($comboLabels) . ');');
+        $cellLabels = array(
+            'show' => tr('Покажи целия текст||Show full text'),
+            'close' => tr('Затваряне||Close'),
+            'copy' => tr('Копирай||Copy'),
+            'copied' => tr('Копирано||Copied'),
+            'selected' => tr('Текстът е маркиран||Text selected'),
+        );
+        jquery_Jquery::run($this, 'v2Init(' . json_encode($comboLabels) . ', ' . json_encode($cellLabels) . ');');
         jquery_Jquery::run($this, 'scrollToHash();');
         
         if (Mode::is('screenMode', 'narrow')) {
