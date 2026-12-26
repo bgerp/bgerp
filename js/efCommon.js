@@ -6902,6 +6902,19 @@ function copyFileToLast(fh) {
  * Извиква функцията за изчисляване при зареждане и смяна на размери на прозореца
  */
 function setFilemanPreviewSize() {
+    // Фонът следва видимата част на iframe-а и при промяна на размера му.
+    var image = document.querySelector('.modern-v2 #fileDetail #imgIframe');
+    if (image) {
+        var fitBackground = function () {
+            var bg = image.contentDocument && image.contentDocument.getElementById('imgBg');
+            if (bg) {
+                bg.style.boxSizing = 'border-box';
+                bg.style.height = '100vh';
+            }
+        };
+        image.addEventListener('load', fitBackground);
+        fitBackground();
+    }
     calcFilemanSize();
     $(window).resize(function () {
         calcFilemanSize();
@@ -6923,7 +6936,15 @@ function calcFilemanSize() {
 
 
     $('#fileDetail .row-holder>div').addClass('ef-drag-scroll');
-    if (currentHeight < height) {
+    var frame = document.querySelector('.modern-v2 .v2-content #fileDetail .webdrvFieldset > .webdrvIframe');
+    if (frame) {
+        // Картата и табовете имат различни отстъпи в тесен и широк изглед.
+        var fieldset = frame.parentElement;
+        var content = frame.closest('.v2-content');
+        var bottom = content.getBoundingClientRect().bottom - fieldset.getBoundingClientRect().bottom;
+        height = document.documentElement.clientHeight - offset.top - bottom;
+        fieldset.style.height = Math.max(0, Math.floor(height)) + 'px';
+    } else if (currentHeight < height) {
         $('.webdrvFieldset').css('height', height);
         $('.webdrvFieldset').css('overflow-y', 'auto');
         $('.webdrvIframe').css('min-height', height - 5);
@@ -6934,7 +6955,7 @@ function calcFilemanSize() {
         $('.webdrvFieldset').css('height', currentHeight);
         $('.webdrvFieldset').css('overflow-y', 'auto');
     }
-    if ($('.webdrvFieldset').width() < width) {
+    if (!frame && $('.webdrvFieldset').width() < width) {
         $('.webdrvFieldset').css('width', width);
     }
 

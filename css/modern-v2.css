@@ -3685,6 +3685,113 @@ div.statuses-error {
     opacity: 0.6; }
 
 /*
+ * Името и действията са на един ред, докато има място за цялата лента.
+ */
+.modern-v2 .fileSingle {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px 20px; }
+  .modern-v2 .fileSingle > .filesContainer {
+    display: contents; }
+  .modern-v2 .fileSingle .filePath {
+    order: -1;
+    flex: 1 1 270px;
+    min-width: 0;
+    padding: 0;
+    margin: 0;
+    line-height: 1.4;
+    font-weight: 400;
+    color: #4b5563;
+    overflow-wrap: anywhere; }
+    .modern-v2 .fileSingle .filePath > .linkWithIcon:first-child {
+      display: inline-block;
+      max-width: 100%;
+      box-sizing: border-box;
+      margin-left: 0 !important;
+      padding-left: 32px !important;
+      background-size: 24px 24px !important;
+      background-position: left 1px !important;
+      font-size: 1.15em;
+      font-weight: 600;
+      white-space: normal; }
+      .modern-v2 .fileSingle .filePath > .linkWithIcon:first-child:not(.dangerFile) {
+        color: #1f2937; }
+  .modern-v2 .fileSingle > .toolbar {
+    min-width: 0;
+    max-width: 100%;
+    margin: 0; }
+    .modern-v2 .fileSingle > .toolbar > div:first-child {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 6px;
+      margin: 0; }
+      .modern-v2 .fileSingle > .toolbar > div:first-child::before,
+      .modern-v2 .fileSingle > .toolbar > div:first-child::after {
+        display: none; }
+      .modern-v2 .fileSingle > .toolbar > div:first-child > .button {
+        margin: 0; }
+      .modern-v2 .fileSingle > .toolbar > div:first-child > #btn-download {
+        padding-left: 32px !important;
+        background-position: 10px center !important;
+        background-repeat: no-repeat; }
+  .modern-v2 .fileSingle #fileDetail {
+    flex: 0 0 100%;
+    min-width: 0; }
+    .modern-v2 .fileSingle #fileDetail > .alphabet {
+      margin-left: 0; }
+    .modern-v2 .fileSingle #fileDetail > .alphabet > .tab-row {
+      padding-bottom: 0; }
+      .modern-v2 .fileSingle #fileDetail > .alphabet > .tab-row .row-holder {
+        top: 0;
+        padding: 0;
+        margin: 0; }
+      .modern-v2 .fileSingle #fileDetail > .alphabet > .tab-row .tab {
+        top: 0;
+        margin: 0 4px 0 0;
+        padding: 8px 12px !important;
+        border: 0 !important;
+        border-radius: 6px 6px 0 0;
+        font-size: 0.9em; }
+        .modern-v2 .fileSingle #fileDetail > .alphabet > .tab-row .tab.selected {
+          background: var(--ui-accent-soft) !important;
+          box-shadow: inset 0 -2px var(--ui-accent) !important; }
+          .modern-v2 .fileSingle #fileDetail > .alphabet > .tab-row .tab.selected a {
+            color: var(--ui-accent-strong) !important; }
+    .modern-v2 .fileSingle #fileDetail > .alphabet > .tab-page {
+      top: 0;
+      padding: 0; }
+    .modern-v2 .fileSingle #fileDetail .webdrvTabBody {
+      top: 0; }
+    .modern-v2 .fileSingle #fileDetail .webdrvFieldset {
+      border-color: #e4e7ec;
+      border-radius: 0 8px 8px 8px; }
+
+.narrow.modern-v2 .fileSingle {
+  gap: 10px; }
+  .narrow.modern-v2 .fileSingle .filePath {
+    flex-basis: 100%;
+    font-size: 15px; }
+  .narrow.modern-v2 .fileSingle > .toolbar > div:first-child {
+    gap: 4px; }
+    .narrow.modern-v2 .fileSingle > .toolbar > div:first-child > input.button {
+      height: 34px; }
+    .narrow.modern-v2 .fileSingle > .toolbar > div:first-child > input.button:not(.more-btn) {
+      font-size: 14px;
+      padding: 0 6px !important; }
+    .narrow.modern-v2 .fileSingle > .toolbar > div:first-child > #btn-download {
+      padding-left: 26px !important;
+      background-position: 6px center !important; }
+
+@media (max-width: 375px) {
+  .narrow.modern-v2 .fileSingle > .toolbar > div:first-child {
+    gap: 2px; }
+    .narrow.modern-v2 .fileSingle > .toolbar > div:first-child > input.button:not(.more-btn) {
+      font-size: 13px;
+      padding: 0 3px !important; } }
+
+/*
  * преглед на файл: рамката и iframe-ът не излизат от картата
  */
 .wide .webdrvFieldset,
@@ -3699,6 +3806,17 @@ div.statuses-error {
 .wide .tab-page .webdrvIframe {
   min-width: 0;
   max-width: 100%; }
+
+.modern-v2 #fileDetail .webdrvTabBody:has(> .webdrvFieldset > .webdrvIframe) {
+  min-width: 0; }
+  .modern-v2 #fileDetail .webdrvTabBody:has(> .webdrvFieldset > .webdrvIframe) > .webdrvFieldset {
+    display: block;
+    box-sizing: border-box;
+    min-height: 300px; }
+    .modern-v2 #fileDetail .webdrvTabBody:has(> .webdrvFieldset > .webdrvIframe) > .webdrvFieldset > .webdrvIframe {
+      display: block;
+      height: 100%;
+      min-height: 0; }
 
 /*
  * списъчният блок заема цялата карта (JS на старата тема го правеше display:table)

@@ -933,6 +933,8 @@ function v2InitIcons() {
         var match = url && url.match(pattern);
         // На Retina ядрото използва img/32 за същата икона от img/16.
         var key = match ? match[1].replace(/^img\/32\//, 'img/16/') : null;
+        // down16 е и посока. Само действието за сваляне получава икона с тава.
+        if (el.id === 'btn-download') key = 'img/16/download';
         // jqcolorpicker добавя собствен GIF след полето за цвят.
         if (!key && url && /\/jquery\.colourPicker(?:_\d{10})?\.gif(?:[?#]|$)/.test(url)) key = 'img/16/palette';
         // Някои контроли нямат URL на икона.
@@ -977,7 +979,7 @@ function v2InitIcons() {
     function scan(root) {
         if (root.nodeType !== 1) return;
         update(root);
-        root.querySelectorAll('img, [style], [data-v2-bg], [data-rt-icon], [data-nav-arrow], .datepick-cmd-prev, .datepick-cmd-next, .elem-holder .btns a').forEach(update);
+        root.querySelectorAll('img, [style], [data-v2-bg], [data-rt-icon], [data-nav-arrow], #btn-download, .datepick-cmd-prev, .datepick-cmd-next, .elem-holder .btns a').forEach(update);
     }
 
     scan(document.body);

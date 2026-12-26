@@ -693,35 +693,29 @@ class fileman_webdrv_Generic extends core_Manager
         // Вербалния размер на файла
         $size = fileman_Data::getFileSize($fRec->dataId);
         
-        $sizeText = '';
-        
-        // Ако има размер
-        if ($size) {
-            
-            // Размера за показване
-            $sizeText = tr("|Размер|*: {$size}");
-            
-            // Добавяме към съдържанието на инфо
-            $sizeText .= "\n";
-        }
-
-        $createdText = '';
-
-        if (haveRole('powerUser')) {
-            // Информация за създаването
+        $tpl = new ET();
+        $powerUser = haveRole('powerUser');
+        if ($powerUser) {
             $createdOn = fileman_Files::getVerbal($fRec, 'createdOn');
             $createdBy = fileman_Files::getVerbal($fRec, 'createdBy');
-
-            // Показване на създаването
-            $createdText = tr("|Добавен на|*: {$createdOn} |от|* {$createdBy}") . "\n";
         }
 
-        // Добавяме в текста
-        $content = $dangerRate . $containsIn . $createdText . $sizeText . $history . core_Type::escape($content);
-        
-        // Обвивката се извежда от page_Wrapper след връщането на съдържанието
-        $tpl = new ET();
-        $tpl->append($content);
+        // Информацията се показва в отделен iframe, който не наследява темата на страницата.
+        if ($powerUser && !Mode::isReadOnly() && core_page_Wrapper::getInternalTheme() === 'core_page_InternalV2') {
+            $tpl->push('fileman/css/fileInfo.css', 'CSS');
+            $summary = '<dl class="fileInfo">'
+                . '<dt>' . tr('Добавен на') . '</dt><dd>' . $createdOn . '</dd>'
+                . '<dt>' . tr('Добавен от') . '</dt><dd>' . $createdBy . '</dd>'
+                . ($size ? '<dt>' . tr('Размер') . '</dt><dd>' . $size . '</dd>' : '')
+                . '</dl>';
+        } else {
+            $summary = $powerUser ? tr("|Добавен на|*: {$createdOn} |от|* {$createdBy}") . "\n" : '';
+            if ($size) {
+                $summary .= tr("|Размер|*: {$size}") . "\n";
+            }
+        }
+
+        $tpl->append($dangerRate . $containsIn . $summary . $history . core_Type::escape($content));
         
         // Линковете вътре в документа, да се отварят в родителската страница
         $tpl->appendOnce('<base target="_parent" />', 'HEAD');
