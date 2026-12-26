@@ -131,6 +131,113 @@ class aida_utility_Handles
 
 
     /**
+     * От контекст връща запис
+     *
+     * @param string $hndl   Очаква да получи хендлър на документ, Id на нишка или хендлър на папка
+     * @return string|object
+     */
+    public static function getContext($hndl)
+    {
+        $result = (object) [
+            'type'     => null,
+            'threadId' => null,
+            'folderId' => null,
+            'error'    => null
+        ];
+
+        if (empty($hndl)) {
+            $result->type = 'error';
+            $result->error = 'Липсва параметър "contextHandle"';
+            return $result;
+        }
+
+        $cu = core_Users::getCurrent();
+        $folderAbbr = doc_Folders::$folderAbbr;
+
+        // #Fd123 (финансова сделка) също започва с #F - папка е само #F + цифри
+        $isFolder = (bool) preg_match('/^#' . preg_quote($folderAbbr, '/') . '\d+$/', $hndl);
+
+        if (strpos($hndl, '#' ) === 0 && !$isFolder) {
+
+            $docHandle = substr($hndl, 1);
+
+            // Опит за извличане на документ по хендлър
+            try {
+                $documentRec = doc_Containers::getDocumentByHandle($docHandle);
+            } catch (core_exception_Expect $e) {
+                $documentRec = null;
+            }
+
+            // Ако няма документ - грешка
+            if (empty($documentRec)) {
+
+                $result->type = 'error';
+                $result->error = 'Няма документ с този хендлър';
+
+                return $result;
+            }
+            $threadRec = doc_Threads::fetch($documentRec->fetchField('threadId'));
+        }
+        else if (strpos($hndl, '#F') === 0) {
+
+            $potentialId = substr($hndl, 2);
+
+            // Проверяваме дали се състои САМО от цифри
+            if (!preg_match('/^\d+$/', $potentialId)) {
+                $result->type = 'error';
+                $result->error = "Невалиден формат на хендлърa за папка: {$hndl}";
+                return $result;
+            }
+
+            $folderId = (int) $potentialId;
+            $folderRec = doc_Folders::fetch($folderId);
+
+            if (empty($folderRec)) {
+                $result->type = 'error';
+                $result->error = "Не е открита папка с този хендлър: {$hndl}";
+                return $result;
+            }
+            // Проверка за права
+            if (!doc_Folders::haveRightToObject($folderRec, $cu)) {
+                $result->type = 'error';
+                $result->error = "Потребителят няма достъп до папката";
+                return $result;
+            }
+        }
+        else if (preg_match('/^[1-9]\d*$/', $hndl)) {
+            $threadId = (int)$hndl;
+            $threadRec = doc_Threads::fetch($threadId);
+
+            // Ако няма достъп - връща се грешка
+            if (!doc_Threads::haveRightFor('single', $threadRec)) {
+                $result->type = 'error';
+                $result->error = "Потребителят няма достъп до нишката";
+                return $result;
+            }
+        }
+        else {
+            $result->type = 'error';
+            $result->error = "Невалиден формат на хендлъра!";
+            return $result;
+        }
+
+        if (!empty($threadRec)) {
+            $result->type     = 'thread';
+            $result->threadId = (int)$threadRec->id;
+            $result->folderId = (int)$threadRec->folderId;
+        } elseif (!empty($folderId)) {
+            $result->type     = 'folder';
+            $result->folderId = (int)$folderId;
+        } else {
+            $result->type  = 'error';
+            $result->error = 'Не е открита нишка за контекста';
+        }
+
+        return $result;
+    }
+
+
+    /**
      * Предупреждение за прекъснато търсене по хендъл или null при друга грешка.
      */
     public static function getTimeoutError($e)

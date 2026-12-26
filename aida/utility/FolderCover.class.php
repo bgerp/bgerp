@@ -18,6 +18,22 @@ class aida_utility_FolderCover
     const SKIPPED_FIELDS = array('id', 'folderId', 'searchKeywords', 'nameList');
 
 
+    /** Контекст в токените за опции от формата за нова корица */
+    const NEW_COVER_CONTEXT = 'newCover';
+
+
+    /**
+     * Дали класът е корица на папка (фирма, лице, проект...), а не документ
+     */
+    public static function isCoverClass($class)
+    {
+        $name = is_object($class) ? ($class->className ?? get_class($class)) : trim((string) $class);
+        if ($name === '' || $name === 'doc_Folders' || !cls::load($name, true)) return false;
+
+        return cls::haveInterface('doc_FolderIntf', $name) && !cls::haveInterface('doc_DocumentIntf', $name);
+    }
+
+
     /**
      * Корицата по хендъл на папка
      *

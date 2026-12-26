@@ -25,6 +25,7 @@ class aida_command_Documents
         $int = array('type' => 'integer');
         $bool = array('type' => 'boolean');
         $list = array('type' => 'array');
+        $form = array('type' => $text, 'contextHandle' => $text, 'sourceHandle' => $text, 'sourceAction' => $text, 'params' => array('type' => 'object'), 'current' => $list);
 
         return array(
             'documents.get' => array(
@@ -72,6 +73,27 @@ class aida_command_Documents
                     'properties' => array('threadId' => $int, 'docHandle' => $text, 'headOnly' => $bool),
                 ),
             ),
+            'documents.getCreatableTypes' => array(
+                'version' => 1,
+                'write'   => false,
+                'params'  => array(
+                    'type'       => 'object',
+                    'properties' => array('contextHandle' => $text),
+                    'required'   => array('contextHandle'),
+                ),
+            ),
+            // sourceHandle и sourceAction - документ-източник и бутонът му; params - вече избраните стойности
+            'documents.getCreateForm' => array(
+                'version' => 1,
+                'write'   => false,
+                'params'  => array('type' => 'object', 'properties' => $form, 'required' => array('type')),
+            ),
+            // Създава чернова или корица на папка. force - въпреки предупрежденията; author - ai, user или ник на разрешен колега
+            'documents.create' => array(
+                'version' => 1,
+                'write'   => true,
+                'params'  => array('type' => 'object', 'properties' => $form + array('force' => $bool, 'author' => $text), 'required' => array('type', 'params')),
+            ),
             'documents.getLinks' => array(
                 'version' => 1,
                 'write'   => false,
@@ -104,6 +126,11 @@ class aida_command_Documents
             case 'documents.getThreadSummary':
 
                 return aida_utility_ThreadReader::getSummary($args);
+            case 'documents.getCreatableTypes':
+            case 'documents.getCreateForm':
+            case 'documents.create':
+
+                return $this->runForm($command, $args, $context);
             case 'documents.getLinks':
                 $res = aida_utility_DocumentLinks::read($args);
                 if (!isset($res['error'])) return $res;
@@ -114,6 +141,28 @@ class aida_command_Documents
             default:
 
                 return aida_utility_DocumentReader::read($args);
+        }
+    }
+
+
+    /**
+     * Командите за нов документ, с избраните от потребителя текущи обекти
+     */
+    protected function runForm($command, $args, $context)
+    {
+        try {
+            return aida_utility_CurrentContext::run($args['current'] ?? null, function () use ($command, $args, $context) {
+                if ($command === 'documents.getCreatableTypes') $res = aida_utility_DocumentForm::getCreatableTypes($args['contextHandle']);
+                elseif ($command === 'documents.getCreateForm') $res = aida_utility_DocumentForm::getCreateForm($args);
+                else $res = aida_utility_DocumentForm::create($args, $context['identity'] ?? array());
+
+                return aida_Commands::fromRefusal($res);
+            }, $command === 'documents.create');
+        } catch (core_exception_Expect $e) {
+            wp('AIDA_DOCUMENTS_ERR', $e);
+            log_System::logErr('AIDA_DOCUMENTS_ERR:' . $e->getMessage());
+
+            return aida_Commands::error('failed', 'A problem occurred while retrieving the information');
         }
     }
 }

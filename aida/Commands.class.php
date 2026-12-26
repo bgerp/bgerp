@@ -76,7 +76,7 @@ class aida_Commands
      * @param array  $context - userId: кой пита, той е и текущият потребител; addedRoles: ролите, които Аида му
      *                          добавя само за четене; types: какво добавя към каталога на типовете; throughAida: функция за филтъра „през Аида“;
      *                          reactivationChecks: функция, която по id-та на фирми връща последните им проверки.
-     *                          stopAt: краят на времето за пакетен запис.
+     *                          stopAt: краят на времето за пакетен запис; identity: кой потребител е Аида и кои колеги може да са автори.
      *                          Попълва се в самата инсталация, не идва от сървъра
      *                          requestKey: ключът на заявката при запис - повторената заявка връща готовия резултат
      *
@@ -165,7 +165,7 @@ class aida_Commands
         if (!isset($res['error'])) return $res;
         $reason = $res['reason'] ?? null;
         $codes = array('no_rights' => 'forbidden', 'no_access' => 'forbidden', 'missing_document' => 'not_found', 'unknown_param' => 'not_found',
-            'file_not_found' => 'not_found', 'busy' => 'conflict', 'not_available' => 'unavailable');
+            'file_not_found' => 'not_found', 'busy' => 'conflict', 'not_available' => 'unavailable', 'timeout' => 'unavailable', 'no_add_rights' => 'forbidden', 'save_failed' => 'internal');
         $unknown = !empty($res['outcomeUnknown']);
         $extra = $reason === null ? array() : array('reason' => $reason);
         if ($unknown) $extra['writeOutcome'] = 'unknown';
