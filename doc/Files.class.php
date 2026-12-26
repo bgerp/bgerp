@@ -718,11 +718,18 @@ class doc_Files extends core_Manager
             $lastFoldersArr[$lastFolderId] = $lastFolderId;
         }
 
+        // При отваряне от корица папката може да не е сред последно разгледаните.
+        $range = Request::get('range');
+        if (is_string($range) && preg_match("/^{$folderPrefix}([1-9][0-9]*)$/D", $range, $matches)) {
+            $folderId = (int) $matches[1];
+            $lastFoldersArr[$folderId] = $folderId;
+        }
+
         foreach ($lastFoldersArr as $folderId) {
             if ($folderId) {
                 $fRec = doc_Folders::fetch($folderId);
-                if ($fRec) {
-                    $suggArr[$folderPrefix . $folderId] = $fRec->title;
+                if ($fRec && doc_Folders::haveRightFor('single', $fRec)) {
+                    $suggArr[$folderPrefix . $folderId] = $fRec->title ?? '';
                 }
             }
         }
