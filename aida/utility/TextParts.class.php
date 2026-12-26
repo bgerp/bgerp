@@ -15,7 +15,7 @@
 class aida_utility_TextParts
 {
     /**
-     * Знаци около всяко съвпадение при четене с match (get_file, fetch_url)
+     * Знаци около всяко съвпадение при четене с match
      */
     const MATCH_CONTEXT = 1000;
 

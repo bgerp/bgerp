@@ -125,7 +125,7 @@ class aida_utility_FileContent
     public static function elideEmbeddedData($svg)
     {
         $res = preg_replace_callback('~(data:[a-z0-9.+/-]+;base64,)([A-Za-z0-9+/=\s]{400,}+)~i', function ($m) {
-            return $m[1] . '[' . strlen(preg_replace('/\s+/', '', $m[2])) . ' base64 characters of an embedded file left out; view_image shows the picture]';
+            return $m[1] . '[' . strlen(preg_replace('/\s+/', '', $m[2])) . ' base64 characters of an embedded file left out; ' . aida_Commands::name('files.view') . ' shows the picture]';
         }, $svg);
 
         return is_string($res) ? $res : $svg;

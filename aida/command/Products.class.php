@@ -2,7 +2,7 @@
 
 
 /**
- * Команди за артикулите: търсене в каталога, данни и параметри на артикул, продуктови групи. Връща данни; поясненията за модела са в smart (ai_toolbox_Cat).
+ * Команди за артикулите: търсене в каталога, данни и параметри на артикул, продуктови групи. Връща данни.
  * Класът минава в bgerp, затова не ползва ai_* и llm_*.
  *
  * @category  bgerp
@@ -67,6 +67,15 @@ class aida_command_Products
                     'required'   => array('docHandle'),
                 ),
             ),
+            'products.setParams' => array(
+                'version' => 1,
+                'write'   => true,
+                'params'  => array(
+                    'type'       => 'object',
+                    'properties' => array('docHandle' => $text, 'paramId' => $int, 'paramName' => $text, 'value' => $text, 'fromHandle' => $text, 'rows' => $list),
+                    'required'   => array('docHandle'),
+                ),
+            ),
             'products.getGroups' => array(
                 'version' => 1,
                 'write'   => false,
@@ -81,7 +90,7 @@ class aida_command_Products
      *
      * @param string $command
      * @param array  $args
-     * @param array  $context - userId: кой пита, той е и текущият потребител
+     * @param array  $context - userId: кой пита, той е и текущият потребител; stopAt: краят на времето за запис
      *
      * @return array
      */
@@ -90,7 +99,29 @@ class aida_command_Products
         if ($command === 'products.get') return aida_utility_ProductInfo::get($args);
         if ($command === 'products.getParams') return aida_utility_ProductParams::get($args);
 
+        if ($command === 'products.setParams') return self::setParams($args, $context);
+
         return $command === 'products.getGroups' ? self::getGroups() : self::search($args);
+    }
+
+
+    /**
+     * Записва един параметър, няколко (rows) или копира параметрите на друг артикул (fromHandle)
+     *
+     * @param array $params
+     * @param array $context - stopAt: след този момент не се започва нов ред
+     *
+     * @return array
+     */
+    protected static function setParams($params, $context)
+    {
+        $copy = !empty($params['fromHandle']);
+        if (!isset($params['rows']) && !$copy) return aida_Commands::fromRefusal(aida_utility_ProductParams::set($params));
+        if (isset($params['value']) || !empty($params['paramId']) || !empty($params['paramName']) || (isset($params['rows']) && $copy)) {
+            return aida_Commands::error('invalid_params', 'Pass one of rows, fromHandle or paramId/paramName with value.', array('reason' => 'invalid_params'));
+        }
+
+        return aida_Commands::fromRefusal(aida_utility_ProductParams::setMany($params, $context['stopAt'] ?? null));
     }
 
 

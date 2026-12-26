@@ -129,17 +129,17 @@ class aida_utility_ExportPager extends core_Pager
                 $arguments = array('docHandle' => $context->docHandle, 'page' => $page + 1);
                 // Omit perPage when each detail uses its own default page size.
                 if ($context->perPage !== null) $arguments['perPage'] = $context->perPage;
-                $summary .= "\nRead the next page with get_doc: " . json_encode($arguments + $view, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES) . '.';
+                $summary .= "\nRead the next page with " . aida_Commands::name('documents.get') . ': ' . json_encode($arguments + $view, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES) . '.';
                 // A short detail at the default page size is cheaper to read whole than page by page.
                 if ($page == 1 && $context->perPage === null && $pager->itemsCount <= self::ALL_ROWS_HINT_LIMIT) {
                     $all = array('docHandle' => $context->docHandle, 'perPage' => (int) $pager->itemsCount) + $view;
-                    $summary .= "\nRead all {$pager->itemsCount} rows at once with get_doc: " . json_encode($all, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES) . '.';
+                    $summary .= "\nRead all {$pager->itemsCount} rows at once with " . aida_Commands::name('documents.get') . ': ' . json_encode($all, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES) . '.';
                 }
             }
             // Страница след края при сменен perPage: редовете са на първите страници, не липсват
             if ($page > $pages && $pager->itemsCount > 0 && !empty($context->docHandle)) {
                 $first = array('docHandle' => $context->docHandle, 'perPage' => (int) $pager->itemsPerPage) + $view;
-                $summary .= "\nThis page is past the end: at perPage {$pager->itemsPerPage} all {$pager->itemsCount} rows are on pages 1-{$pages}, so none were skipped. Read them with get_doc: " . json_encode($first, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES) . '.';
+                $summary .= "\nThis page is past the end: at perPage {$pager->itemsPerPage} all {$pager->itemsCount} rows are on pages 1-{$pages}, so none were skipped. Read them with " . aida_Commands::name('documents.get') . ': ' . json_encode($first, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES) . '.';
             }
             if ($body !== null && $pager->summaryToken && strpos($body, $pager->summaryToken) !== false) {
                 $body = str_replace($pager->summaryToken, $summary, $body);

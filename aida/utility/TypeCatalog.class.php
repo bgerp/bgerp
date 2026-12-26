@@ -67,7 +67,7 @@ class aida_utility_TypeCatalog
 
 
     /**
-     * Типовете за list_types
+     * Типовете за records.getTypes
      *
      * @param string $kind   documents|records|all
      * @param string $search дума от класа, заглавието, шаблоните или менюто
@@ -131,7 +131,7 @@ class aida_utility_TypeCatalog
 
 
     /**
-     * Защо типът не може да се листва с list_records; null - може.
+     * Защо типът не може да се листва с records.find; null - може.
      * big - над 1 млн. записа: листва се само стеснен до един ключ (виж aida_utility_ListView::pinsIndexedKey())
      *
      * @param string $className
@@ -164,7 +164,7 @@ class aida_utility_TypeCatalog
 
 
     /**
-     * Дали типът се листва с list_records, поне стеснен
+     * Дали типът се листва с records.find, поне стеснен
      */
     public static function canList($className)
     {
@@ -173,7 +173,7 @@ class aida_utility_TypeCatalog
 
 
     /**
-     * Защо типът не е запис, достъпен за get_record/save_record/delete_record; null - достъпен е
+     * Защо типът не е запис, достъпен за четене, запис и изтриване; null - достъпен е
      *
      * @param string $className
      *
@@ -229,7 +229,7 @@ class aida_utility_TypeCatalog
 
 
     /**
-     * Изрично посочен в настройките като голям - търси се само със search_docs
+     * Изрично посочен в настройките като голям - търси се само с documents.search
      */
     protected static function isListedLarge($className)
     {
@@ -402,7 +402,7 @@ class aida_utility_TypeCatalog
     /**
      * Класът на листов таб. TAB() запазва и позиционните 0/1 до Ctr/Act, а листът може
      * да има филтри (напр. type=material). Те не са права и не стават defaults на формата:
-     * каталогът е по клас, а list_records и save_record прилагат собствения конвейер на модела.
+     * каталогът е по клас, а листването и записът прилагат собствения конвейер на модела.
      * Не следваме записи, команди или адреси към друго приложение.
      */
     protected static function getListTabController($url)

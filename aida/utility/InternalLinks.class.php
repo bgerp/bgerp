@@ -73,6 +73,15 @@ abstract class aida_utility_InternalLinks
 
 
     /**
+     * Името на команда за текста
+     */
+    protected static function name($command)
+    {
+        return aida_Commands::name($command);
+    }
+
+
+    /**
      * Абсолютните http(s) адреси в текст, без повторения и без препинателния знак след тях
      *
      * @param string $text
@@ -285,7 +294,7 @@ abstract class aida_utility_InternalLinks
         if ($class === 'doc_threads' && in_array($act, array('list', 'default'), true) && !empty($params['folderId'])) {
             $text = static::describeContext(array('folderId' => (int) $params['folderId']));
             if ($text !== '' && ($filters = self::describeFilters($params)) !== '') {
-                $text .= ' The link is this folder\'s list filtered by: ' . $filters . '. Apply the same filters with search_docs (folderHandle) or list_folder_threads.';
+                $text .= ' The link is this folder\'s list filtered by: ' . $filters . '. Apply the same filters with ' . static::name('documents.search') . ' (folderHandle) or ' . static::name('folders.getThreads') . '.';
             }
 
             return self::result('folder', $text);
@@ -304,7 +313,7 @@ abstract class aida_utility_InternalLinks
                 return self::result('file', '');
             }
 
-            return self::result('file', 'the file [file=' . $fRec->fileHnd . ']' . self::plain($fRec->name) . '[/file]; read it with get_file.');
+            return self::result('file', 'the file [file=' . $fRec->fileHnd . ']' . self::plain($fRec->name) . '[/file]; read it with ' . static::name('files.get') . '.');
         }
 
         // Единичен изглед; id с грешна защита (false) е липсващ обект
@@ -318,13 +327,13 @@ abstract class aida_utility_InternalLinks
             if (!empty($rec->containerId) && cls::haveInterface('doc_DocumentIntf', $mvc)) {
                 $res = self::document((int) $rec->containerId);
                 if ($tab !== null && ($res['text'] ?? '') !== '') {
-                    $res['text'] .= " The link opens its detail tab {$tab}: read it with get_doc tab={$tab}.";
+                    $res['text'] .= " The link opens its detail tab {$tab}: read it with " . static::name('documents.get') . " tab={$tab}.";
                 }
 
                 return $res;
             }
             $title = self::plain(tr($mvc->singleTitle ?? $mvc->title ?? '')) . ' ' . (int) $rec->id . ': "' . self::plain($mvc->getTitleById($rec->id)) . '"';
-            $text = $title . ' (a record of ' . $mvc->className . ', not a document: read it with get_record, type ' . $mvc->className . ', id ' . (int) $rec->id
+            $text = $title . ' (a record of ' . $mvc->className . ', not a document: read it with ' . static::name('records.get') . ', type ' . $mvc->className . ', id ' . (int) $rec->id
                 . ($tab !== null ? ', tab ' . $tab . ' - the detail tab the link opens' : '') . ').';
             // Корица на папка (банкова сметка, фирма, склад): с #F хендъла се стига до документите и салдата ѝ
             if (!empty($rec->folderId) && cls::haveInterface('doc_FolderIntf', $mvc)) {

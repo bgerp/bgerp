@@ -2,7 +2,7 @@
 
 
 /**
- * Команди за регистъра на EAN номерата. Връща данни; поясненията за модела са в smart (ai_toolbox_Ean).
+ * Команди за регистъра на EAN номерата. Връща данни.
  * Класът минава в bgerp, затова не ползва ai_* и llm_*.
  *
  * @category  bgerp
@@ -34,6 +34,15 @@ class aida_command_Ean
                     'properties' => array('code' => $text, 'docHandle' => $text, 'status' => $text, 'search' => $text, 'start' => $int, 'limit' => $int),
                 ),
             ),
+            'ean.saveRegister' => array(
+                'version' => 1,
+                'write'   => true,
+                'packs'   => 'cat',
+                'params'  => array(
+                    'type'       => 'object',
+                    'properties' => array('threads' => $text, 'entries' => array('type' => 'array')),
+                ),
+            ),
         );
     }
 
@@ -49,6 +58,6 @@ class aida_command_Ean
      */
     public function run($command, $args, $context)
     {
-        return aida_utility_EanRegister::get($args);
+        return $command === 'ean.saveRegister' ? aida_Commands::fromRefusal(aida_utility_EanRegister::save($args)) : aida_utility_EanRegister::get($args);
     }
 }

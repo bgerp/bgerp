@@ -3,7 +3,7 @@
 
 /**
  * Параметрите на артикул (cat_products_Params), на производствените му операции и пробно смятане на формула,
- * с правата на текущия потребител. Записът е в ai_utility_ProductParams.
+ * с правата на текущия потребител, и записът им със стойности, разбрани от типа на параметъра като във формата.
  * Класът минава в bgerp, затова не ползва ai_* и llm_*.
  *
  * @category  bgerp
@@ -17,6 +17,14 @@ class aida_utility_ProductParams
 {
     /** Над толкова параметри за добавяне списъкът се дава само при търсене */
     const ADDABLE_LIST_LIMIT = 40;
+
+
+    /** Най-много параметри в един пакетен запис */
+    const MAX_BATCH_PARAMS = 50;
+
+
+    /** Времето за пакетен запис, когато не е зададено отвън */
+    const BATCH_SECONDS = 180;
 
 
     /**
@@ -673,5 +681,375 @@ class aida_utility_ProductParams
     protected static function compact($expr)
     {
         return trim(preg_replace('/\s+/u', ' ', (string) $expr));
+    }
+
+
+    /**
+     * Добавя параметър към артикул или сменя стойността му
+     *
+     * @param array $params docHandle, paramId или paramName, value
+     * @param bool  $exact  - стойността е копирана от друг артикул и не се нормализира
+     *
+     * @return array
+     */
+    public static function set($params, $exact = false)
+    {
+        $product = self::resolveProduct($params['docHandle'] ?? null);
+        if (isset($product['error'])) {
+            return self::refuse($product['error']['reason'], $product['error']['message']);
+        }
+        $classId = cat_Products::getClassId();
+        $productId = $product['id'];
+
+        $value = $params['value'] ?? null;
+        if (!is_string($value) || trim($value) === '') {
+            return self::refuse('invalid_value', 'value must be a non-empty string; for a file parameter pass the file handle.');
+        }
+        $value = trim($value);
+
+        $pRec = self::resolveParam($params);
+        if (isset($pRec['error'])) {
+            return $pRec;
+        }
+        $pRec = $pRec['rec'];
+        if (in_array($pRec->sysId ?? '', array('weight', 'weightKg'), true)) {
+            return self::refuse('unsupported', 'Weight parameters are checked against the packagings; set them in the UI form.');
+        }
+
+        $paramId = (int) ($pRec->id ?? 0);
+        $paramName = $pRec->name ?? '';
+        $lock = 'aida_productparam_' . md5($classId . '|' . $productId . '|' . $paramId);
+        if (!core_Locks::obtain($lock, 60, 2, 1)) {
+            return self::refuse('busy', 'This parameter is being changed. Read ' . aida_Commands::name('products.getParams') . ' before retrying.');
+        }
+        try {
+            // Четенето и изборът add/edit са под същото заключване като записа.
+            $existing = cat_products_Params::fetch(array("#classId = [#1#] AND #productId = [#2#] AND #paramId = [#3#]", $classId, $productId, $paramId), '*', false);
+            $previousValue = $existing->paramValue ?? null;
+            $rec = $existing ?: (object) array('classId' => $classId, 'productId' => $productId, 'paramId' => $paramId);
+            $action = $existing ? 'edit' : 'add';
+            if (!cat_products_Params::haveRightFor($action, $rec)) {
+                $roles = cat_products_Params::getRequiredRoles($action, $rec);
+
+                $why = ($roles && $roles !== 'no_one') ? " Required roles: {$roles}." : ' It is not allowed for this product or its state.';
+
+                return self::refuse('no_rights', "You do not have rights to {$action} the parameter '{$paramName}' of {$product['docHandle']}.{$why}")
+                    + (self::customDriver($product) !== null ? array('customDriver' => true) : array());
+            }
+            if (!$existing) {
+                $options = cat_products_Params::getRemainingOptions($classId, $productId);
+                if (!array_key_exists($paramId, $options)) {
+                    return self::refuse('param_not_available', "The parameter '{$paramName}' cannot be added to {$product['docHandle']}.");
+                }
+            }
+
+            $Type = cat_Params::getTypeInstance($paramId, $classId, $productId, $previousValue);
+            if (!is_object($Type)) {
+                return self::refuse('unsupported', 'The type of this parameter cannot be loaded.');
+            }
+            if (!$exact) {
+                $value = self::normalizeProse($pRec, $Type, $value, $previousValue);
+            }
+            $parsed = self::parseValue($Type, $value);
+            if (isset($parsed['error'])) {
+                return $parsed;
+            }
+            $newValue = $parsed['value'];
+
+            $receipt = array('docHandle' => $product['docHandle'], 'paramId' => $paramId, 'name' => $paramName);
+            if ($existing && (string) $previousValue === (string) $newValue) {
+                return array('success' => true, 'changed' => false, 'value' => self::inputValue($pRec, $newValue)) + $receipt;
+            }
+
+            try {
+                $rec->paramValue = $newValue;
+                if (!$existing && ($product['state'] ?? null) === 'template') {
+                    $rec->type = 'optional';
+                }
+                cat_products_Params::save($rec);
+                log_Data::flush();
+            } catch (core_exception_Redirect $e) {
+                throw $e;
+            } catch (Throwable $e) {
+                reportException($e);
+
+                return array('success' => false, 'outcomeUnknown' => true, 'error' => 'The write failed; read ' . aida_Commands::name('products.getParams') . ' before any retry.') + $receipt;
+            }
+
+            $res = array('success' => true, 'changed' => true, 'created' => !$existing, 'value' => self::inputValue($pRec, $newValue),
+                'previousValue' => self::inputValue($pRec, $previousValue)) + $receipt;
+
+            // Формулата се проверява веднага със смятането в артикула
+            if (self::typeName($pRec) === 'cond_type_Formula') {
+                $res['valueText'] = self::verbalValue($pRec, $classId, $productId, $newValue);
+                $res['calcError'] = ($res['valueText'] === cat_BomDetails::CALC_ERROR);
+            }
+
+            return $res;
+        } finally {
+            core_Locks::release($lock);
+        }
+    }
+
+
+    /**
+     * Записва няколко параметъра на един артикул по реда им; формулите се смятат след всички записи
+     *
+     * @param array $params docHandle и rows - списък от {paramId или paramName, value}, или fromHandle -
+     *                      артикул, чиито собствени параметри се копират точно
+     *
+     * @param float|null $stopAt - след този момент не се започва нов ред
+     *
+     * @return array
+     */
+    public static function setMany($params, $stopAt = null)
+    {
+        $product = self::resolveProduct($params['docHandle'] ?? null);
+        if (isset($product['error'])) {
+            return self::refuse($product['error']['reason'], $product['error']['message']);
+        }
+        $exact = !empty($params['fromHandle']);
+        if ($exact) {
+            $rows = self::sourceRows($params['fromHandle'], $product);
+            if (isset($rows['error'])) {
+                return $rows;
+            }
+        } else {
+            $rows = $params['rows'] ?? null;
+            if (!is_array($rows) || !count($rows) || array_values($rows) !== $rows) {
+                return self::refuse('invalid_params', 'rows must be a non-empty list of {paramId or paramName, value}.');
+            }
+            if (count($rows) > self::MAX_BATCH_PARAMS) {
+                return self::refuse('invalid_params', 'At most ' . self::MAX_BATCH_PARAMS . ' rows per call; send the rest in another call.');
+            }
+        }
+
+        $stopAt = $stopAt ?? microtime(true) + self::BATCH_SECONDS;
+        $results = $formulas = array();
+        $rowSeconds = 0;
+        foreach ($rows as $i => $row) {
+            if (microtime(true) + $rowSeconds >= $stopAt) {
+                $results[$i] = array('row' => $i, 'status' => 'not_saved', 'reason' => 'time_budget',
+                    'message' => 'Not started: batch time budget reached. Send only the rows not saved; saved rows remain.');
+                continue;
+            }
+            if (!is_array($row)) {
+                $res = self::refuse('invalid_params', 'Each row is an object with paramId or paramName and value.');
+            } else {
+                $value = $row['value'] ?? null;
+                if (is_int($value) || is_float($value)) {
+                    $value = (string) $value;
+                }
+                $started = microtime(true);
+                $res = self::set(array('docHandle' => $product['docHandle'], 'paramId' => $row['paramId'] ?? null,
+                    'paramName' => $row['paramName'] ?? null, 'value' => $value), $exact);
+                $rowSeconds = max($rowSeconds, microtime(true) - $started);
+            }
+            if (!empty($res['success'])) {
+                $status = empty($res['changed']) ? 'unchanged' : 'saved';
+            } else {
+                $status = !empty($res['outcomeUnknown']) ? 'uncertain' : 'not_saved';
+            }
+            unset($res['docHandle'], $res['success'], $res['outcomeUnknown']);
+
+            // Отказът не назовава параметъра, а при копиране редът не е подаден от модела
+            $ref = is_array($row) ? array_filter(array('paramId' => $row['paramId'] ?? null, 'paramName' => $row['paramName'] ?? null)) : array();
+            $results[$i] = array('row' => $i, 'status' => $status) + $res + $ref;
+            if (in_array($status, array('saved', 'unchanged'), true)) {
+                $pRec = cat_Params::fetch((int) $res['paramId']);
+                if (is_object($pRec) && self::typeName($pRec) === 'cond_type_Formula') {
+                    $formulas[$i] = $pRec;
+                }
+            }
+        }
+
+        // Формула може да сочи параметър от по-късен ред
+        $classId = cat_Products::getClassId();
+        foreach ($formulas as $i => $pRec) {
+            $pRow = cat_products_Params::fetch(array("#classId = [#1#] AND #productId = [#2#] AND #paramId = [#3#]", $classId, $product['id'], $pRec->id), '*', false);
+            if (!is_object($pRow)) continue;
+            $results[$i]['valueText'] = self::verbalValue($pRec, $classId, $product['id'], $pRow->paramValue);
+            $results[$i]['calcError'] = ($results[$i]['valueText'] === cat_BomDetails::CALC_ERROR);
+        }
+        $counts = array_count_values(array_column($results, 'status'));
+        $complete = (($counts['saved'] ?? 0) + ($counts['unchanged'] ?? 0)) === count($results);
+
+        return array('docHandle' => $product['docHandle'], 'complete' => $complete, 'counts' => $counts, 'rows' => array_values($results));
+    }
+
+
+    /**
+     * Собствените параметри на артикула-източник като редове за запис, с записаните стойности
+     *
+     * @param string $fromHandle
+     * @param array  $product    - артикулът, в който се копира
+     *
+     * @return array
+     */
+    protected static function sourceRows($fromHandle, $product)
+    {
+        $source = self::resolveProduct($fromHandle);
+        if (isset($source['error'])) {
+            return self::refuse($source['error']['reason'], $source['error']['message']);
+        }
+        if ($source['id'] === $product['id']) {
+            return self::refuse('invalid_params', 'fromHandle must be another product.');
+        }
+        $query = cat_products_Params::getQuery();
+        $query->where(array("#classId = [#1#] AND #productId = [#2#]", cat_Products::getClassId(), $source['id']));
+        $query->orderBy('id', 'ASC');
+        $rows = array();
+        while ($rec = $query->fetch()) {
+            $pRec = cat_Params::fetch($rec->paramId, 'id,driverClass');
+            $value = is_object($pRec) ? self::inputValue($pRec, $rec->paramValue) : $rec->paramValue;
+            $rows[] = array('paramId' => (int) $rec->paramId, 'value' => (string) $value);
+        }
+        if (!count($rows)) {
+            return self::refuse('invalid_params', "{$source['docHandle']} has no parameters of its own to copy.");
+        }
+
+        return $rows;
+    }
+
+
+    /**
+     * Параметърът по paramId или по име/sysId
+     */
+    protected static function resolveParam($params)
+    {
+        if (!empty($params['paramId'])) {
+            $rec = cat_Params::fetch((int) $params['paramId']);
+        } elseif (!empty($params['paramName']) && is_string($params['paramName'])) {
+            $name = trim($params['paramName']);
+            $query = cat_Params::getQuery();
+            $query->where(array("(#name = '[#1#]' OR #sysId = '[#1#]') AND #state != 'rejected'", $name));
+            $found = $query->fetchAll();
+            if (count($found) > 1) {
+                $list = array();
+                foreach ($found as $f) {
+                    $list[] = $f->id . ' ' . $f->name;
+                }
+
+                return self::refuse('ambiguous_param', 'Several parameters match; pass paramId: ' . implode('; ', $list));
+            }
+            $rec = $found ? reset($found) : null;
+        } else {
+            return self::refuse('invalid_param', 'Pass paramId or paramName.');
+        }
+        if (!is_object($rec) || $rec->state === 'rejected') {
+            return self::refuse('unknown_param', 'No such parameter. Use ' . aida_Commands::name('products.getParams') . ' to see the parameter names.');
+        }
+
+        return array('rec' => $rec);
+    }
+
+
+    /**
+     * Нормализира описателен текст, но пази точни стойности, парсируем текст и оригинали.
+     */
+    public static function normalizeProse($pRec, $Type, $value, $original = null)
+    {
+        if ($value !== $original && self::isProseParameter($pRec, $Type)) {
+            return aida_utility_GeneratedText::normalize($value, aida_utility_GeneratedText::getPreserved($original));
+        }
+
+        return $value;
+    }
+
+
+    /** The parameter driver declares whether its string value is prose or exact data. */
+    public static function isProseParameter($pRec, $Type)
+    {
+        $driver = self::typeName($pRec);
+        $prose = ($driver === 'cond_type_Text' && empty($pRec->parser))
+            || ($driver === 'cond_type_Varchar' && ($pRec->translate ?? null) === 'yes');
+
+        return $prose && is_object($Type)
+            && in_array(get_class($Type), array('type_Varchar', 'type_Text', 'type_Richtext'), true) && empty($Type->options);
+    }
+
+
+    /**
+     * Стойността през типа на параметъра; файловете трябва да са достъпни за потребителя
+     */
+    public static function parseValue($Type, $value)
+    {
+        if ($Type instanceof fileman_FileType || $Type instanceof fileman_type_Files) {
+            foreach (preg_split('/[\s,;|]+/', $value, -1, PREG_SPLIT_NO_EMPTY) as $fh) {
+                $file = fileman_Files::fetchByFh($fh);
+                if (!$file || !fileman_Files::haveRightFor('single', $file)) {
+                    return self::refuse('file_not_found', "File '{$fh}' not found or not accessible; pass the file handle from a [file=...] marker.");
+                }
+            }
+        }
+        $choice = self::resolveChoice($Type, $value);
+        if (isset($choice['error'])) {
+            return $choice;
+        }
+        $value = $choice['value'];
+
+        $Type->error = null;
+        $parsed = $Type->fromVerbal($value);
+        if (!empty($Type->error)) {
+            return self::refuse('invalid_value', 'Invalid value: ' . aida_utility_Text::plain(tr($Type->error)));
+        }
+        $valid = $Type->isValid($parsed);
+        if (is_array($valid) && !empty($valid['error'])) {
+            return self::refuse('invalid_value', 'Invalid value: ' . aida_utility_Text::plain(tr($valid['error'])));
+        }
+        if ($parsed === null || $parsed === '' || $parsed === false) {
+            return self::refuse('invalid_value', 'The value is not valid for this parameter type.');
+        }
+
+        return array('value' => $parsed);
+    }
+
+
+    /**
+     * Изборът от списък (type_Key) се въвежда с id на опцията, а не с името ѝ: приема се id или точно
+     * име (без значение от регистъра) и иначе се връщат опциите, вместо „Несъществуващ обект“.
+     * При type_Enum грешната стойност също връща опциите, вместо само „Недопустима стойност“
+     */
+    protected static function resolveChoice($Type, $value)
+    {
+        if ($Type instanceof type_Enum) {
+            $typeOptions = (array) ($Type->options ?? array());
+        } elseif ($Type instanceof type_Key && method_exists($Type, 'prepareOptions')) {
+            $typeOptions = (array) $Type->prepareOptions();
+        } else {
+            return array('value' => $value);
+        }
+        $options = array();
+        foreach ($typeOptions as $id => $title) {
+            if ($id !== '' && is_scalar($title) && trim((string) $title) !== '') {
+                $options[$id] = aida_utility_Text::plain(tr($title));
+            }
+        }
+        if (!count($options) || isset($options[$value])) {
+            return array('value' => $value);
+        }
+        $found = array_keys(array_filter($options, function ($title) use ($value) {
+            return mb_strtolower($title) === mb_strtolower($value);
+        }));
+        if (count($found) === 1) {
+            return array('value' => (string) $found[0]);
+        }
+
+        $list = array();
+        foreach (array_slice($options, 0, 40, true) as $id => $title) {
+            $list[] = ((string) $id === $title) ? $title : "{$id}: {$title}";
+        }
+
+        return self::refuse('invalid_value', ($found ? 'Several options have this name' : 'No such option') . '. Pass ' . ($Type instanceof type_Enum ? 'one of the options exactly' : 'the id of one of the options') . ': '
+            . implode('; ', $list) . (count($options) > 40 ? '; ... (' . count($options) . ' options)' : ''));
+    }
+
+
+    /**
+     * Отказ: нищо не е записано
+     */
+    protected static function refuse($reason, $message)
+    {
+        return array('success' => false, 'error' => $message, 'reason' => $reason);
     }
 }

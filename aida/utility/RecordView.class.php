@@ -22,7 +22,7 @@ class aida_utility_RecordView
 
 
     /**
-     * Редове на страница на детайл по подразбиране - като при get_doc
+     * Редове на страница на детайл по подразбиране - като при documents.get
      */
     const DEFAULT_DETAIL_PER_PAGE = 10;
 

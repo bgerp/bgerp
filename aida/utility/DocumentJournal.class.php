@@ -2,7 +2,7 @@
 
 
 /**
- * Счетоводните статии на документ за get_doc (withJournal=true): дебит и кредит с перата, сума и операция.
+ * Счетоводните статии на документ за documents.get (withJournal=true): дебит и кредит с перата, сума и операция.
  * Класът минава в bgerp, затова не ползва ai_* и llm_*.
  *
  * @category  bgerp
@@ -228,7 +228,7 @@ class aida_utility_DocumentJournal
 
 
     /**
-     * Насока към сделката на нишката: салдото и движенията ѝ са в един get_doc на нея
+     * Насока към сделката на нишката: салдото и движенията ѝ са в едно четене на нея
      *
      * @param core_Mvc $mvc
      * @param int      $id
@@ -243,7 +243,7 @@ class aida_utility_DocumentJournal
         if (!is_object($firstDoc) || !($firstDoc->getInstance() instanceof deals_DealBase)) return '';
         $handle = '#' . $firstDoc->getHandle();
 
-        return "\nThis document is in the thread of deal {$handle}: for the deal's balance, turnover or all its postings call get_doc on {$handle} with withJournal=true instead of reading each document.";
+        return "\nThis document is in the thread of deal {$handle}: for the deal's balance, turnover or all its postings call " . aida_Commands::name('documents.get') . " on {$handle} with withJournal=true instead of reading each document.";
     }
 
 

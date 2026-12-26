@@ -330,7 +330,7 @@ class aida_command_Accounting
 
         // Разделите и групите на сметкоплана (1 и 2 цифри) нямат собствени записвания
         if (strlen((string) $account->num) < 3) {
-            return aida_Commands::error('invalid_params', "{$account->num} is a group of accounts without own postings: ask for one of its accounts, or read the group with get_account_balance.");
+            return aida_Commands::error('invalid_params', "{$account->num} is a group of accounts without own postings: ask for one of its accounts, or read the group with " . aida_Commands::name('accounting.getBalance') . '.');
         }
         $positions = $this->positions($account);
         $resolved = $this->resolveItems($params, $account, $positions, true);

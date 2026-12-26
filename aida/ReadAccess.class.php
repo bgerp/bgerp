@@ -79,7 +79,7 @@ class aida_ReadAccess
         'marketing_Inquiries2' => array('list', 'viewpsingle', 'single'),
         // Готовите справки - само от REPORT_DRIVERS
         'frame2_Reports' => array('single'),
-        // Кой на коя смяна е (get_work_shifts), като „Проверка на смяна“; графиците и смените не се отварят
+        // Кой на коя смяна е, като „Проверка на смяна“; графиците и смените не се отварят
         'hr_Shifts' => array('check'),
         // Показанията на сензорите и историята им - само числа; контролерите (адреси и пароли на устройствата) и скриптовете - не
         'sens2_Indicators' => array('read', 'list', 'single'),
@@ -367,7 +367,7 @@ class aida_ReadAccess
         if (in_array($class, self::references(), true)) return in_array($action, self::REFERENCE_ACTIONS, true);
         // Заданието е и в READ_ONLY, и в DOCUMENTS: извън четенето остава разглеждането по хендлър
         if (isset(self::READ_ONLY[$class]) && end(self::$readOnly) === true && in_array($action, self::READ_ONLY[$class], true)) {
-            // Без запис - дали видът изобщо се разглежда (list_types)
+            // Без запис - дали видът изобщо се разглежда
             if ($action !== 'single' || empty($rec) || !in_array($class, self::BY_RECORD, true)) return true;
         } elseif (!in_array($class, self::DOCUMENTS, true) && !in_array($class, self::LINKED, true)) {
 

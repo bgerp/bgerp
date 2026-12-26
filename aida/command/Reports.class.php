@@ -15,14 +15,14 @@
 class aida_command_Reports
 {
     /**
-     * Fields read for the candidates of find_reports; the report data blob stays untouched.
+     * Fields read for the candidates of reports.find; the report data blob stays untouched.
      * Driver fields such as listItemsPerPage are not columns: they are unpacked from driverRec on read.
      */
     const FIND_FIELDS = 'id,driverClass,driverRec,title,state,createdBy,createdOn,lastRefreshed,lastRefreshDuration,updateDays,updateTime,folderId,threadId,containerId,sharedUsers,changeFields';
 
 
     /**
-     * Default and maximum number of reports returned by find_reports
+     * Default and maximum number of reports returned by reports.find
      */
     const FIND_DEFAULT_LIMIT = 10;
 
@@ -30,7 +30,7 @@ class aida_command_Reports
 
 
     /**
-     * Default age window of find_reports in days
+     * Default age window of reports.find in days
      */
     const FIND_DEFAULT_MAX_AGE_DAYS = 60;
 
@@ -118,7 +118,7 @@ class aida_command_Reports
     {
         $driverClass = trim((string) ($params['driverClass'] ?? ''));
         if ($driverClass === '' || !preg_match('/^[a-zA-Z0-9_]+$/', $driverClass)) {
-            return aida_Commands::error('invalid_params', 'driverClass is required: an exact report driver class from get_reports.');
+            return aida_Commands::error('invalid_params', 'driverClass is required: an exact report driver class from ' . aida_Commands::name('reports.getTypes') . '.');
         }
         $maxAgeDays = $params['maxAgeDays'] ?? null;
         if ($maxAgeDays === null) {
@@ -132,7 +132,7 @@ class aida_command_Reports
         $limit = min(self::FIND_MAX_LIMIT, max(1, $params['limit'] ?? self::FIND_DEFAULT_LIMIT));
 
         if (!cls::load($driverClass, true)) {
-            return aida_Commands::error('not_found', "Unknown report driver class: {$driverClass}. Use an exact class name from get_reports.");
+            return aida_Commands::error('not_found', "Unknown report driver class: {$driverClass}. Use an exact class name from " . aida_Commands::name('reports.getTypes') . '.');
         }
         $classId = $this->driverClassId($driverClass);
         if (!$classId) {

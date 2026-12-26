@@ -3,7 +3,7 @@
 
 /**
  * Търсене на документи с правата на текущия потребител: филтрите, търсенето по думи и редовете на резултата.
- * Връща данни; таблицата и съветите за модела са в smart (ai_utility_DocumentSearch).
+ * Връща данни.
  * Класът минава в bgerp, затова не ползва ai_* и llm_*.
  *
  * @category  bgerp
@@ -68,7 +68,7 @@ class aida_utility_DocumentSearch
         $orderBy = $params['orderBy'] ?? 'modifiedDesc';
         if (!in_array($orderBy, array('modifiedDesc', 'createdAsc'), true)) {
 
-            return array('error' => 'search_docs: orderBy must be modifiedDesc or createdAsc.');
+            return array('error' => aida_Commands::name('documents.search') . ': orderBy must be modifiedDesc or createdAsc.');
         }
         $cu = core_Users::getCurrent();
         $tags = self::resolveTags($params['tags'] ?? null);
@@ -419,7 +419,7 @@ class aida_utility_DocumentSearch
 
 
     /**
-     * Таговете по запазените им имена, както ги показва get_doc
+     * Таговете по запазените им имена, както ги показва documents.get
      *
      * @param mixed $value
      *

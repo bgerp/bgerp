@@ -96,7 +96,7 @@ class aida_utility_DocumentContent extends doc_plg_LlmExportable
                 foreach ($detailTabs->tabs as $name => $caption) {
                     $tabList[] = "{$name} ({$caption}" . (isset($detailTabs->shown[$name]) ? ', shown' : '') . ')';
                 }
-                $tabsHint = 'Detail tabs (read another with get_doc tab=<name>): ' . implode(', ', $tabList) . "\n\n";
+                $tabsHint = 'Detail tabs (read another with ' . aida_Commands::name('documents.get') . ' tab=<name>): ' . implode(', ', $tabList) . "\n\n";
             }
             // An unlisted name is a potential detail tab, never an authorized log or expense view.
             if (!$detailTab && $tab === 'Expenses') {
@@ -360,7 +360,7 @@ class aida_utility_DocumentContent extends doc_plg_LlmExportable
             if ($page < $pages && $docHandle) {
                 $arguments = array('docHandle' => $docHandle, 'page' => $page + 1, 'perPage' => $perPage, 'rowFilter' => $filterJson);
                 if ($tab !== null) $arguments['tab'] = $tab;
-                $summary .= "\nRead the next page with get_doc: " . json_encode($arguments, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES) . '.';
+                $summary .= "\nRead the next page with " . aida_Commands::name('documents.get') . ': ' . json_encode($arguments, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES) . '.';
             }
             $out[] = '';
             // Бележката е на bgERP: при ограден текст остава извън разделителите
@@ -717,7 +717,7 @@ class aida_utility_DocumentContent extends doc_plg_LlmExportable
     /**
      * Превръща текстовите линкове "Файл: име ( url )" в [file=XXXXXX]име[/file] (размер) тагове.
      * Нов bgERP ги рендира така директно (режим 'renderForLlm'); това е резервният вариант, когато
-     * пакетът smart е обновен преди bgERP. Може да отпадне, щом fileman_RichTextPlg::getLlmTag е навсякъде.
+     * пакетът на Аида е обновен преди bgERP. Може да отпадне, щом fileman_RichTextPlg::getLlmTag е навсякъде.
      *
      * @param string $text
      *

@@ -2,7 +2,7 @@
 
 
 /**
- * Регистърът на собствените EAN номера (GS1): диапазоните, къде е даден номер и баркодовете на артикул.
+ * Регистърът на собствените EAN номера (GS1): диапазоните, къде е даден номер, баркодовете на артикул и записът на номера извън опаковките.
  * Класът минава в bgerp, затова не ползва ai_* и llm_*.
  *
  * @category  bgerp
@@ -18,6 +18,18 @@ class aida_utility_EanRegister
      * Най-много редове от регистъра в един отговор
      */
     const MAX_ROWS = 200;
+
+
+    /**
+     * Най-много номера за запис в едно извикване
+     */
+    const MAX_ENTRIES = 100;
+
+
+    /**
+     * Общ лок за даването на номера: следващият свободен не трябва да се даде два пъти
+     */
+    const LOCK = 'aida_EanRegister';
 
 
     /**
@@ -254,5 +266,252 @@ class aida_utility_EanRegister
             'createdBy' => !empty($rec->createdBy) ? core_Users::getNick($rec->createdBy) : null,
             'freed' => ($rec->state ?? null) == 'rejected',
         );
+    }
+
+
+    /**
+     * Записва наши номера извън опаковките - от нишки или поотделно
+     */
+    public static function save($params)
+    {
+        $threads = trim((string) ($params['threads'] ?? ''));
+        $entries = is_array($params['entries'] ?? null) ? array_values($params['entries']) : array();
+        if (!self::isAvailable()) {
+
+            return self::refuse('not_available', 'The EAN register is not installed in this bgERP yet.');
+        }
+        if ($threads === '' && !countR($entries)) {
+
+            return self::refuse('nothing_to_save', 'Pass threads or entries.');
+        }
+        if (countR($entries) > self::MAX_ENTRIES) {
+
+            return self::refuse('too_many_entries', 'At most ' . self::MAX_ENTRIES . ' entries per call; nothing was saved.', array('entries' => countR($entries)));
+        }
+        if (!countR(cat_EanPrefixes::getAll())) {
+
+            return self::refuse('no_range', 'No EAN ranges are entered in the catalogue (Баркодове > Диапазони).');
+        }
+
+        $res = array('success' => true);
+        if ($threads !== '') {
+            $import = self::importThreads($threads);
+            if (isset($import['error'])) {
+
+                return $import + array('saved' => 'nothing');
+            }
+            $res['threads'] = $import;
+        }
+
+        if (countR($entries)) {
+            if (!core_Locks::obtain(self::LOCK, 60, 5, 1)) {
+                $busy = self::refuse('busy', 'Another EAN is being assigned; the entries were not saved. Retry them.');
+
+                return isset($res['threads']) ? $busy + array('threads' => $res['threads']) : $busy;
+            }
+
+            try {
+                $res['entries'] = array();
+                foreach ($entries as $entry) {
+                    $row = self::saveEntry(is_array($entry) ? $entry : array());
+                    $res['success'] = $res['success'] && !isset($row['error']);
+                    $res['entries'][] = $row;
+                }
+            } finally {
+                core_Locks::release(self::LOCK);
+            }
+        }
+
+        return $res;
+    }
+
+
+    /**
+     * Внася номерата от нишките така, както бутонът "Импорт" на регистъра
+     */
+    protected static function importThreads($threads)
+    {
+        if (!cat_EanCodes::haveRightFor('import')) {
+
+            return self::refuse('no_rights', 'The user may not import numbers into the EAN register.');
+        }
+
+        $handles = preg_split('/[\s,;]+/', $threads, -1, PREG_SPLIT_NO_EMPTY);
+        foreach ($handles as $handle) {
+            $Doc = doc_Containers::getDocumentByHandle(ltrim($handle, '#'));
+            if (!$Doc || !$Doc->haveRightFor('single')) {
+
+                return self::refuse('no_access', "No document {$handle} or no access to it.", array('handle' => $handle));
+            }
+        }
+
+        // Редовете се четат с метода на бутона, за да е резултатът същият; той няма публичен достъп
+        if (!method_exists('cat_EanCodes', 'getThreadLines')) {
+
+            return self::refuse('not_available', 'This bgERP cannot read threads for the EAN register; pass the numbers as entries.');
+        }
+        $EanCodes = cls::get('cat_EanCodes');
+        $form = cls::get('core_Form');
+        $reader = new ReflectionMethod('cat_EanCodes', 'getThreadLines');
+        $reader->setAccessible(true);
+        $lines = $reader->invoke($EanCodes, implode(' ', $handles), $form);
+        if ($form->gotErrors()) {
+
+            return self::refuse('no_access', 'A thread could not be read.', array('threads' => $handles));
+        }
+
+        $counts = $EanCodes->importLines($lines);
+        cat_EanCodes::logWrite('Импорт на стари номера');
+
+        return array('documents' => $handles) + $counts;
+    }
+
+
+    /**
+     * Записва един номер в регистъра или допълва реда му
+     */
+    protected static function saveEntry($entry)
+    {
+        $code = trim((string) ($entry['code'] ?? ''));
+        $out = array('code' => ($code === '') ? null : $code);
+        $status = $entry['status'] ?? null;
+        if ($status !== null && !in_array($status, array('legacy', 'reserved'), true)) {
+
+            return self::refuse('invalid_status', 'status is legacy or reserved.', $out + array('status' => $status));
+        }
+
+        $productId = null;
+        $docHandle = trim((string) ($entry['docHandle'] ?? ''));
+        if ($docHandle !== '') {
+            $product = aida_utility_ProductParams::resolveProduct($docHandle);
+            if (isset($product['error'])) {
+
+                return array('success' => false) + self::refuse($product['error']['reason'], $product['error']['message']) + $out + array('docHandle' => $docHandle);
+            }
+            $productId = $product['id'];
+        }
+
+        $packagingId = null;
+        $packName = trim((string) ($entry['packaging'] ?? ''));
+        if ($packName !== '') {
+            $uom = cat_UoM::fetchBySinonim($packName);
+            if (!$uom) {
+
+                return self::refuse('unknown_packaging', "No packaging or measure '{$packName}'.", $out + array('packaging' => $packName));
+            }
+            $packagingId = $uom->id;
+        }
+
+        $note = trim((string) aida_utility_GeneratedText::normalize((string) ($entry['note'] ?? '')));
+
+        if ($code === '') {
+            if ($status === 'legacy') {
+
+                return self::refuse('code_required', 'An old number needs its code.', $out);
+            }
+            $code = cat_EanPrefixes::getNextFreeCode();
+            if (!$code) {
+
+                return self::refuse('no_free_number', 'No active EAN range has a free number.', $out);
+            }
+            $status = 'reserved';
+        } elseif (!preg_match('/^[0-9]{13}$/', $code)) {
+
+            return self::refuse('invalid_code', 'An EAN-13 has 13 digits.', $out);
+        } elseif (!cls::get('gs1_TypeEan')->isValidEan($code)) {
+
+            return self::refuse('invalid_code', 'Wrong check digit: check the number in its source.', $out);
+        }
+        $out['code'] = $code;
+
+        $pRec = cat_EanPrefixes::getByCode($code);
+        if (!$pRec) {
+
+            return self::refuse('not_ours', 'The number is not from our ranges.', $out);
+        }
+
+        $packRec = cat_products_Packagings::fetch(array("#eanCode = '[#1#]'", $code));
+        if (is_object($packRec)) {
+
+            return self::refuse('on_product', 'The number is on a product, not outside it.', $out + array(
+                'product' => self::productHandle($packRec->productId),
+                'packaging' => cat_UoM::getVerbal($packRec->packagingId, 'name'),
+            ));
+        }
+
+        $rec = cat_EanCodes::fetch(array("#code = '[#1#]'", $code));
+        $isNew = !is_object($rec) || $rec->state == 'rejected';
+        if ($isNew) {
+            if (!cat_EanCodes::haveRightFor('add', (object) array('prefixId' => $pRec->id))) {
+
+                return self::refuse('no_rights', 'The user may not add numbers to the EAN register.', $out);
+            }
+
+            // Освободен номер става пак зает, както при импорта
+            $rec = is_object($rec) ? $rec : (object) array('code' => $code);
+            $rec->prefixId = $pRec->id;
+            $rec->status = $status ?? 'legacy';
+            $rec->productId = $productId;
+            $rec->packagingId = $packagingId;
+            $rec->note = ($note === '') ? null : $note;
+            $rec->state = 'active';
+            $fields = null;
+        } else {
+            if (!cat_EanCodes::haveRightFor('edit', $rec)) {
+
+                return self::refuse('no_rights', 'The user may not edit this register row.', $out);
+            }
+
+            $fields = array();
+            if ($status !== null && $status != $rec->status) {
+                if ($rec->status == 'retired') {
+
+                    return self::refuse('retired', 'The number was on a product and stays retired.', $out + self::codeRow($rec));
+                }
+                $rec->status = $status;
+                $fields[] = 'status';
+            }
+            if ($productId && $productId != ($rec->productId ?? null)) {
+                $rec->productId = $productId;
+                $fields[] = 'productId';
+            }
+            if ($packagingId && $packagingId != ($rec->packagingId ?? null)) {
+                $rec->packagingId = $packagingId;
+                $fields[] = 'packagingId';
+            }
+            $oldNote = trim((string) ($rec->note ?? ''));
+            if ($note !== '' && strpos($oldNote, $note) === false) {
+                $rec->note = ($oldNote === '') ? $note : $oldNote . "\n" . $note;
+                $fields[] = 'note';
+            }
+            if (!$fields) {
+
+                return array('result' => 'unchanged') + self::codeRow($rec);
+            }
+        }
+
+        try {
+            cat_EanCodes::save($rec, $fields ? implode(',', $fields) : null);
+        } catch (core_exception_Expect $e) {
+
+            return self::refuse('write_failed', 'The row was not saved: ' . str::limitLen($e->getMessage(), 200), $out);
+        }
+        $saved = cat_EanCodes::fetch(array("#code = '[#1#]' AND #state = 'active'", $code), '*', false);
+        if (!is_object($saved)) {
+
+            return self::refuse('write_failed', 'The row was not saved; read the register before any retry.', $out);
+        }
+        cat_EanCodes::logWrite($isNew ? 'Добавен номер' : 'Променен номер', $saved->id);
+
+        return array('result' => $isNew ? 'added' : 'updated') + self::codeRow($saved);
+    }
+
+
+    /**
+     * Отказ с причина
+     */
+    protected static function refuse($reason, $message, $extra = array())
+    {
+        return array('error' => $message, 'reason' => $reason) + $extra;
     }
 }

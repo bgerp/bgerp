@@ -19,7 +19,10 @@ class aida_utility_DocumentLinks
     const PREVIEW_SIZE = 20;
     const PREVIEW_CHARS = 2000;
     // An empty list was read as "no attachments" although the text has [file] markers (session 12598).
-    const PREVIEW_TITLE = 'Links made with link_document (files in the document text are not listed here):';
+    protected static function getPreviewTitle()
+    {
+        return 'Links made with ' . aida_Commands::name('documents.link') . ' (files in the document text are not listed here):';
+    }
 
 
     public static function read($params)
@@ -54,9 +57,9 @@ class aida_utility_DocumentLinks
             $result = self::collect($source, 0, self::PREVIEW_SIZE, self::PREVIEW_CHARS - 400);
             $lines = array();
             foreach ($result['links'] as $link) $lines[] = self::line($link);
-            $text = self::PREVIEW_TITLE . "\n" . implode("\n", $lines);
+            $text = self::getPreviewTitle() . "\n" . implode("\n", $lines);
             if ($result['nextAfterId'] !== null) {
-                $text .= "\nMore links: get_document_links " . json_encode(array('docHandle' => $source['docHandle'], 'afterId' => $result['nextAfterId']), JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+                $text .= "\nMore links: " . aida_Commands::name('documents.getLinks') . ' ' . json_encode(array('docHandle' => $source['docHandle'], 'afterId' => $result['nextAfterId']), JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
             } elseif (!$lines) {
                 $text .= 'none';
             }
@@ -67,7 +70,7 @@ class aida_utility_DocumentLinks
         } catch (Throwable $e) {
             reportException($e);
 
-            return self::PREVIEW_TITLE . " unavailable; the list could not be checked. Use get_document_links to retry.\n\n";
+            return self::getPreviewTitle() . " unavailable; the list could not be checked. Use " . aida_Commands::name('documents.getLinks') . " to retry.\n\n";
         }
     }
 

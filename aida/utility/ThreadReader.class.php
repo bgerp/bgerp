@@ -3,7 +3,6 @@
 
 /**
  * Четене на нишка на порции: документите ѝ по реда на създаване, всеки на части като в aida_utility_DocumentReader.
- * Съкращаването и подредбата в текст за модела са в smart (ai_utility_ThreadReader).
  * Класът минава в bgerp, затова не ползва ai_* и llm_*.
  *
  * @category  bgerp
@@ -79,7 +78,7 @@ class aida_utility_ThreadReader
         $snapshot = $params['snapshotContainerId'] ?? 0;
         if ($after < 0 || $snapshot < 0) {
 
-            return aida_Commands::error('invalid_params', 'Thread cursors must be non-negative integers returned by get_thread.');
+            return aida_Commands::error('invalid_params', 'Thread cursors must be non-negative integers returned by ' . aida_Commands::name('documents.getThread') . '.');
         }
         // Границата пази четенето на порции от документите, добавени междувременно
         if (!$snapshot) {

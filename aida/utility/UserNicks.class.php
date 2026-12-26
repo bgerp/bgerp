@@ -41,7 +41,7 @@ class aida_utility_UserNicks
             $systemNick = ltrim(trim((string) core_Users::getNick(core_Users::SYSTEM_USER)), '@');
             if ($systemNick !== '' && mb_strtolower($nick) === mb_strtolower($systemNick)) return core_Users::SYSTEM_USER;
 
-            return array('error' => "{$param}: unknown user nick '{$nick}'. Use search_users to find the nick.");
+            return array('error' => "{$param}: unknown user nick '{$nick}'. Use " . aida_Commands::name('users.search') . ' to find the nick.');
         }
 
         return array('error' => "{$param} must be an existing user nick.");

@@ -2,7 +2,7 @@
 
 
 /**
- * Местните команди на Аида: договорът и изпълнението им, без описанията за модела (те са в smart).
+ * Местните команди на Аида: договорът и изпълнението им.
  * Командата `users.get` е в `aida_command_Users`: частта преди точката е името на класа.
  * Всеки клас има getCommands() и run($command, $args, $context). Договорът е: version, write (променя ли данни),
  * params (JSON Schema) и по желание packs (нужните пакети) и secretFolders (false - чете и без границата за
@@ -18,6 +18,31 @@
  */
 class aida_Commands
 {
+    /**
+     * Колко минути се помни резултатът на записваща команда с ключ
+     */
+    const REPEAT_MINUTES = 10080;
+
+
+    /**
+     * Как да се наричат командите в текстовете: команда => име. Празно - със собственото си име
+     */
+    public static $names = array();
+
+
+    /**
+     * Името на команда за текст, който я препоръчва
+     *
+     * @param string $command
+     *
+     * @return string
+     */
+    public static function name($command)
+    {
+        return self::$names[$command] ?? $command;
+    }
+
+
     /**
      * Договорът на командата или null, ако я няма
      *
@@ -45,7 +70,9 @@ class aida_Commands
      * @param array  $context - userId: кой пита, той е и текущият потребител; addedRoles: ролите, които Аида му
      *                          добавя само за четене; types: какво добавя към каталога на типовете; throughAida: функция за филтъра „през Аида“;
      *                          reactivationChecks: функция, която по id-та на фирми връща последните им проверки.
+     *                          stopAt: краят на времето за пакетен запис.
      *                          Попълва се в самата инсталация, не идва от сървъра
+     *                          requestKey: ключът на заявката при запис - повторената заявка връща готовия резултат
      *
      * @return array данните или array('error' => array('code', 'message', ...))
      */
@@ -62,6 +89,43 @@ class aida_Commands
         // Част от проверките в ядрото са само за текущия потребител
         if ((int) ($context['userId'] ?? 0) !== (int) core_Users::getCurrent()) return self::error('forbidden', 'The asking user is not the current one.');
 
+        if ($contract['write'] && !empty($context['requestKey'])) return self::runOnce($command, $contract, $args, $context);
+
+        return self::execute($command, $contract, $args, $context);
+    }
+
+
+    /**
+     * Записваща команда с ключ: повторението не записва втори път. Прекъснато изпълнение остава с неизвестен край
+     */
+    protected static function runOnce($command, $contract, $args, $context)
+    {
+        $key = 'aida_Commands|' . (int) $context['userId'] . '|' . $context['requestKey'];
+        $hash = md5(json_encode(array($command, $contract['version'], $args)));
+        if (!core_Locks::obtain($key, 600, 1, 1)) return self::error('conflict', 'This request is still running.', array('retryable' => true));
+        try {
+            $saved = core_Permanent::get($key);
+            if (is_array($saved)) {
+                if ($saved['hash'] !== $hash) return self::error('conflict', 'This request key was used for another request.');
+
+                return $saved['result'] ?? self::error('internal', 'The request was interrupted and may have been saved. Read the current state before any new write.', array('writeOutcome' => 'unknown'));
+            }
+            core_Permanent::set($key, array('hash' => $hash), self::REPEAT_MINUTES);
+            $result = self::execute($command, $contract, $args, $context);
+            core_Permanent::set($key, array('hash' => $hash, 'result' => $result), self::REPEAT_MINUTES);
+
+            return $result;
+        } finally {
+            core_Locks::release($key);
+        }
+    }
+
+
+    /**
+     * Самото изпълнение; границата за секретни папки се маха само по договор
+     */
+    protected static function execute($command, $contract, $args, $context)
+    {
         $skipBoundary = ($contract['secretFolders'] ?? true) === false;
         if ($skipBoundary) Mode::push('aiSecretFolderCheck', true);
         try {
@@ -80,6 +144,29 @@ class aida_Commands
     public static function error($code, $message, $extra = array())
     {
         return array('error' => array('code' => $code, 'message' => $message) + $extra);
+    }
+
+
+    /**
+     * Отказ или неизвестен край на запис (error, reason и данни) във вида от протокола; друг резултат остава същият
+     *
+     * @param array $res
+     *
+     * @return array
+     */
+    public static function fromRefusal($res)
+    {
+        if (!isset($res['error'])) return $res;
+        $reason = $res['reason'] ?? null;
+        $codes = array('no_rights' => 'forbidden', 'no_access' => 'forbidden', 'missing_document' => 'not_found', 'unknown_param' => 'not_found',
+            'file_not_found' => 'not_found', 'busy' => 'conflict', 'not_available' => 'unavailable');
+        $unknown = !empty($res['outcomeUnknown']);
+        $extra = $reason === null ? array() : array('reason' => $reason);
+        if ($unknown) $extra['writeOutcome'] = 'unknown';
+        $data = array_diff_key($res, array('error' => true, 'reason' => true, 'success' => true, 'outcomeUnknown' => true));
+        if ($data) $extra['data'] = $data;
+
+        return self::error($unknown ? 'internal' : ($codes[$reason] ?? 'invalid_params'), $res['error'], $extra);
     }
 
 

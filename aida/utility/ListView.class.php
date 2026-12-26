@@ -605,7 +605,7 @@ class aida_utility_ListView
             }
             $id = aida_utility_UserNicks::resolveFilter($value, 'user');
 
-            return is_array($id) ? array('error' => "'{$value}' is not a user nick. Use search_users to find the nick.") : $id;
+            return is_array($id) ? array('error' => "'{$value}' is not a user nick. Use " . aida_Commands::name('users.search') . ' to find the nick.') : $id;
         }
         if ($Type instanceof type_Users && is_array($value)) {
             $keys = array_keys(self::fieldOptions($field));

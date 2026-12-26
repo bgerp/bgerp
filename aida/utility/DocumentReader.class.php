@@ -3,7 +3,7 @@
 
 /**
  * Четене на документ: съдържанието и това, което екранът показва около него (раздели, етикети, папка, линия,
- * харесвания, връзки). Връща данни на части; подредбата в текст за модела е в smart (ai_toolbox_Documents).
+ * харесвания, връзки). Връща данни на части.
  * Класът минава в bgerp, затова не ползва ai_* и llm_*.
  *
  * @category  bgerp
@@ -72,7 +72,7 @@ class aida_utility_DocumentReader
             if (isset($rowFilter['error'])) return aida_Commands::error('invalid_params', $rowFilter['error']);
         }
         $tab = isset($params['tab']) ? trim($params['tab']) : null;
-        if ($tab === '') return aida_Commands::error('invalid_params', 'tab must be a tab name listed by get_doc.');
+        if ($tab === '') return aida_Commands::error('invalid_params', 'tab must be a tab name listed by ' . aida_Commands::name('documents.get') . '.');
         $withJobs = $params['withJobs'] ?? false;
         $withDocuments = $params['withDocuments'] ?? false;
         $fresh = $params['fresh'] ?? false;
@@ -345,7 +345,7 @@ class aida_utility_DocumentReader
     /**
      * Документите в нишката след даден документ: броят и най-новите
      *
-     * Видимостта е като при get_thread: без оттеглените и само достъпните за потребителя.
+     * Видимостта е като при documents.getThread: без оттеглените и само достъпните за потребителя.
      *
      * @param int|null $threadId
      * @param int|null $containerId  контейнерът на прочетения документ
@@ -431,7 +431,7 @@ class aida_utility_DocumentReader
 
 
     /**
-     * Проверява и нормализира филтъра по редове на get_doc
+     * Проверява и нормализира филтъра по редове на documents.get
      *
      * @param array $filter  {search: [...], column?: ...}
      *
