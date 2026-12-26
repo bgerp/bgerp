@@ -436,11 +436,37 @@ function v2InitSidePanel($app, isNarrow) {
     var expanded = false;
     var storageKey = frame ? 'v2AidaOpen' : 'v2BookmarksOpen';
     var chatKey = frame && 'v2Aida:' + frame.dataset.session;
+    var emptyKey = frame && frame.dataset.emptyKey;
     var singlePath = frame && new URL(frame.dataset.single, document.baseURI).pathname;
+    var hasTarget = frame && hasChatTarget(readChat());
     var resume;
+    var pendingEmpty = false;
+    var chatLoad = 0;
+    var activeDocument;
     var $toggle = $('#framecontentTop > .v2-panel-toggle');
     var focusOnLoad = false;
     var opener;
+
+    function canAutoOpen() {
+        return window.innerWidth >= 1300 && (!frame || !isNarrow());
+    }
+
+    function openPreference() {
+        try { return localStorage.getItem(storageKey); } catch (e) { return null; }
+    }
+
+    function hasChatTarget(state) {
+        return !!(state && (state.dialog || state.containerId || state.folderId));
+    }
+
+    // Сървърът не вижда localStorage и ширината на прозореца. Подсказваме му
+    // само кога да вгради празната форма, без идентификатори и текст от чата.
+    function syncAidaPanel() {
+        if (document.hidden) return;
+        var saved = openPreference();
+        var hint = !canAutoOpen() || hasTarget || saved === '0' ? 'lazy' : (saved === '1' ? 'open' : 'auto');
+        try { setCookie('v2AidaPanel', hint); } catch (e) {}
+    }
 
     function field() {
         return frame && frame.contentDocument && frame.contentDocument.querySelector('textarea[name="question"]');
@@ -468,6 +494,7 @@ function v2InitSidePanel($app, isNarrow) {
         }
         if (remember) {
             try { localStorage.setItem(storageKey, open ? '1' : '0'); } catch (e) {}
+            if (frame) syncAidaPanel();
         }
         setMaxWidth();
     }
@@ -511,6 +538,48 @@ function v2InitSidePanel($app, isNarrow) {
         try { return JSON.parse(sessionStorage.getItem(chatKey)); } catch (e) { return null; }
     }
 
+    function loadChat(url, replace) {
+        // Започнатите разговори и въпросите за документ или папка изискват проверка на сървъра.
+        chatLoad++;
+        pendingEmpty = url === chatUrl(null) && (!!emptyKey || (!!frame.dataset.empty && canAutoOpen()));
+        if (pendingEmpty) url = 'about:blank';
+        if (replace) frame.contentWindow.location.replace(url.split('#')[0]);
+        else frame.src = url;
+    }
+
+    // Пазим единствено първоначалния HTML от сървъра. Никога не копираме DOM на попълнена форма.
+    async function emptyTemplate() {
+        var html = canAutoOpen() && frame.dataset.empty;
+        if (!emptyKey) return html;
+        var ttl = Number(frame.dataset.emptyTtl);
+        var name = 'v2AidaTemplate';
+        if (!html) {
+            try {
+                var cached = JSON.parse(sessionStorage.getItem(name));
+                if (cached && cached.key === emptyKey && cached.until > Date.now() && getCookie(name) === emptyKey
+                    && typeof cached.html === 'string' && cached.html) return cached.html;
+                if (cached) sessionStorage.removeItem(name);
+            } catch (e) {}
+
+            var url = new URL(chatUrl(null));
+            url.searchParams.set('emptyPanel', emptyKey);
+            var response = await fetch(url);
+            if (!response.ok || response.redirected) return '';
+            var result = await response.json();
+            if (result.key !== emptyKey || typeof result.html !== 'string') return '';
+            html = result.html;
+            ttl = Number(result.ttl);
+        }
+        if (html && ttl > 0) {
+            try {
+                sessionStorage.setItem(name, JSON.stringify({key: emptyKey, until: Date.now() + ttl * 1000, html: html}));
+                setCookie(name, emptyKey);
+                frame.removeAttribute('data-empty');
+            } catch (e) {}
+        }
+        return html;
+    }
+
     function dialogId(link) {
         if (link.origin !== location.origin || link.pathname.indexOf(singlePath) !== 0) return null;
         var id = link.pathname.slice(singlePath.length).replace(/\/$/, '');
@@ -537,6 +606,11 @@ function v2InitSidePanel($app, isNarrow) {
             if (state) sessionStorage.setItem(chatKey, JSON.stringify(state));
             else sessionStorage.removeItem(chatKey);
         } catch (e) {}
+        var target = hasChatTarget(state);
+        if (hasTarget !== target) {
+            hasTarget = target;
+            syncAidaPanel();
+        }
     }
 
     function currentChat() {
@@ -610,7 +684,7 @@ function v2InitSidePanel($app, isNarrow) {
                 saveChat(null);
                 setSubject('');
             }
-            frame.src = resume ? chatUrl(resume) : url;
+            loadChat(resume ? chatUrl(resume) : url);
         } else if (focusOnLoad && input) {
             focusOnLoad = false;
             focusQuestion();
@@ -648,6 +722,8 @@ function v2InitSidePanel($app, isNarrow) {
     }
 
     if (frame) {
+        syncAidaPanel();
+        window.addEventListener('focus', syncAidaPanel);
         subjectToggle.addEventListener('click', function () {
             this.setAttribute('aria-expanded', this.getAttribute('aria-expanded') !== 'true');
         });
@@ -655,6 +731,7 @@ function v2InitSidePanel($app, isNarrow) {
         $(window).smartresize(function () {
             if (viewportWidth === window.innerWidth) return;
             viewportWidth = window.innerWidth;
+            syncAidaPanel();
             fitSubject();
         });
         if (dialogList) {
@@ -684,13 +761,50 @@ function v2InitSidePanel($app, isNarrow) {
         // При Назад/Напред браузърът може да върне цялата стара страница заедно
         // с предишното съдържание на iframe-а, дори след вече изпратен въпрос.
         window.addEventListener('pageshow', function (e) {
-            if (!e.persisted || !frame.hasAttribute('src')) return;
-            resume = readChat();
-            frame.contentWindow.location.replace(chatUrl(resume).split('#')[0]);
+            if (!e.persisted) return;
+            var stored = readChat();
+            hasTarget = hasChatTarget(stored);
+            syncAidaPanel();
+            if (!frame.hasAttribute('src')) return;
+            if (!$app.hasClass('v2-panel-open')) {
+                pendingEmpty = false;
+                activeDocument = null;
+                frame.removeAttribute('src');
+                return;
+            }
+            resume = stored;
+            loadChat(chatUrl(resume), true);
         });
-        $(frame).on('load', function () {
+        $(frame).on('load', async function () {
             var doc = frame.contentDocument;
-            if (!doc || doc.location.href === 'about:blank') return;
+            if (!doc) return;
+            if (doc.location.href !== 'about:blank') return bindChat(doc, false);
+            if (!pendingEmpty) return;
+            pendingEmpty = false;
+            var load = chatLoad;
+            // При srcdoc изборът на файлове и replaceState след гласов въпрос не работят.
+            // Всеки нов разговор започва в чист документ със същия адрес като при GET.
+            try {
+                var html = await emptyTemplate();
+                if (load !== chatLoad || doc !== frame.contentDocument) return;
+                if (!html) {
+                    frame.src = chatUrl(null);
+                    return;
+                }
+                doc.open();
+                frame.contentWindow.history.replaceState(null, '', chatUrl(null));
+                doc.addEventListener('DOMContentLoaded', function () { bindChat(doc, true); }, {once: true});
+                doc.write(html);
+                doc.close();
+            } catch (e) {
+                if (load === chatLoad && doc === frame.contentDocument) frame.src = chatUrl(null);
+            }
+        });
+
+        function bindChat(doc, inline) {
+            // Някои браузъри изпращат и второ load след document.close().
+            if (doc !== frame.contentDocument || doc === activeDocument) return;
+            activeDocument = doc;
             doc.addEventListener('keydown', shrinkOnEscape);
             var state = currentChat();
             var input = field();
@@ -706,7 +820,7 @@ function v2InitSidePanel($app, isNarrow) {
                 // Два раздела могат да получат еднаква кеширана форма. Ключът е за
                 // едно зареждане на формата и остава същият при повторно изпращане.
                 var clientKey = input.form.elements.clientKey;
-                if (state && state.dialog && clientKey && doc.location.search === '?aidaPanel=1') {
+                if (clientKey && (inline || (state && state.dialog && doc.location.search === '?aidaPanel=1'))) {
                     var bytes = window.crypto.getRandomValues(new Uint8Array(16));
                     clientKey.value = Array.from(bytes, function (n) { return n.toString(16).padStart(2, '0'); }).join('');
                 }
@@ -747,7 +861,7 @@ function v2InitSidePanel($app, isNarrow) {
             if (input && !input.placeholder) input.placeholder = frame.getAttribute('data-placeholder');
             if (focusOnLoad) focusQuestion();
             focusOnLoad = false;
-        });
+        }
         // Преди вградения onclick на ht::createBtn. Без панел остава обичайното отваряне.
         document.addEventListener('click', function (e) {
             var button = e.target.closest('[data-aida-new], [data-aida-container], [data-aida-folder]');
@@ -763,10 +877,9 @@ function v2InitSidePanel($app, isNarrow) {
 
     // Списъкът с диалози и разговорът се виждат един до друг. Другите табове ползват цялата ширина.
     var browsingAida = frame && !dialogList && $app.find('.v2-content .ai-workspace').length;
-    var saved = null;
-    try { saved = localStorage.getItem(storageKey); } catch (e) {}
+    var saved = openPreference();
     var hasBookmarks = !frame && $panel.find('.bookmark-links li').length;
-    if (!browsingAida && window.innerWidth >= 1300 && (saved === '1' || ((dialogList || hasBookmarks) && saved === null))) {
+    if (!browsingAida && canAutoOpen() && (saved === '1' || ((dialogList || hasBookmarks) && saved === null))) {
         showPanel(null);
     } else {
         $toggle.attr('aria-expanded', 'false');

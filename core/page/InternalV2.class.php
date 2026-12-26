@@ -244,6 +244,14 @@ class core_page_InternalV2 extends core_page_InternalModern
         $discard = ht::escapeAttr(tr('Имате неизпратен въпрос. Да го изтрием и да сменим разговора?'));
         $question = ht::escapeAttr(tr('Какво искате да попитате?'));
         $urlEsc = ht::escapeAttr($url);
+        $emptyKey = $this->getEmptyAidaKey();
+        $cached = $emptyKey && $emptyKey === ($_COOKIE['v2AidaTemplate'] ?? null);
+        $embed = !$cached && $this->shouldEmbedAida($dialogList);
+        // Не кешираме временен отказ. Без шаблон и със скрит панел проверката остава за самото отваряне.
+        if ($emptyKey && ($cached || $embed) && ai_Dialogs::getQuestionBlock()) $emptyKey = '';
+        $template = $embed ? $this->prepareEmptyAidaTemplate($emptyKey) : array();
+        $emptyPanel = ht::escapeAttr($template['html'] ?? '');
+        $emptyTtl = $template['ttl'] ?? 0;
         
         $panel = "<aside id='v2-aida' class='v2-side-panel v2-aida{$panelClass}' data-discard='{$discard}'>
                     <div class='v2-aida-head'>
@@ -265,12 +273,103 @@ class core_page_InternalV2 extends core_page_InternalModern
                     </div>
                     <iframe name='v2AidaFrame' class='v2-aida-frame' data-dialog-host='parent' data-src='{$urlEsc}' data-single='{$single}'
                             data-session='{$session}' data-page-hint='{$pageHint}'
-                            data-placeholder='{$question}' title='{$title}'></iframe>
+                            data-placeholder='{$question}' title='{$title}' data-empty-key='{$emptyKey}'
+                            data-empty-ttl='{$emptyTtl}' data-empty='{$emptyPanel}'></iframe>
                 </aside>";
         $this->replace($panel, 'SIDE_PANEL');
         // Диалозите и транспортът остават в страницата и при смяна на разговора.
         $this->push('css/frameDialog.css', 'CSS', true);
         fileman_Upload::addTransportAssets($this);
+    }
+
+
+    /** Версията е различна за всяка сесия, потребител и изглед. */
+    private function getEmptyAidaKey()
+    {
+        if (!method_exists('ai_Dialogs', 'getEmptyPanelVersion')) return '';
+        return hash('sha256', ai_Dialogs::getEmptyPanelVersion() . '|' . filemtime(__FILE__) . '|' . $this->getThemeColor());
+    }
+
+
+    /** При пропуск в браузърния кеш проверяваме отново сесията и правата преди зареждане. */
+    public function getEmptyAidaTemplate($key)
+    {
+        if (!$key || !$this->canUseAida() || $key !== $this->getEmptyAidaKey() || ai_Dialogs::getQuestionBlock()) return array();
+
+        return $this->prepareEmptyAidaTemplate($key);
+    }
+
+
+    /**
+     * Едно копие за разделите в сесията. В HTML може да има сесиен токен за гласов режим.
+     * Браузърът получава оставащия срок, за да не подновява кеша при всяко отваряне.
+     */
+    private function prepareEmptyAidaTemplate($key)
+    {
+        $cached = $key ? core_Session::get('v2AidaTemplate') : null;
+        $ttl = ($cached['until'] ?? 0) - time();
+        if ($ttl > 0 && ($cached['key'] ?? null) === $key && !empty($cached['html'])) {
+            $html = gzuncompress($cached['html']);
+            if ($html !== false) return array('key' => $key, 'html' => $html, 'ttl' => $ttl);
+        }
+
+        $html = $this->renderEmptyAidaPanel();
+        $ttl = 24 * 60 * 60;
+        if ($key && $html !== '' && ($compressed = gzcompress($html))) {
+            core_Session::set('v2AidaTemplate', array('key' => $key, 'html' => $compressed, 'until' => time() + $ttl));
+        }
+
+        return array('key' => $key, 'html' => $html, 'ttl' => $ttl);
+    }
+
+
+    private function shouldEmbedAida($dialogList)
+    {
+        // Без информация от браузъра зареждаме при отваряне. По подразбиране
+        // само списъкът с диалози отваря панела, а другите табове на Аида го скриват.
+        $hint = $_COOKIE['v2AidaPanel'] ?? null;
+        if (!Mode::is('screenMode', 'wide') || ($hint !== 'open' && !($dialogList && $hint === 'auto'))
+            || !method_exists('ai_Dialogs', 'renderEmptyPanel')) return false;
+        $ctr = (string) Request::get('Ctr');
+
+        return $dialogList || !$ctr || !cls::isSubclass($ctr, 'core_Manager') || !cls::get($ctr)->hasPlugin('ai_Wrapper');
+    }
+
+
+    /** Само формата и ресурсите на редактора, без второ меню, известия и AJAX абонаменти. */
+    private function renderEmptyAidaPanel()
+    {
+        // Редакторът и плъгините му четат параметри и защитават свои адреси за прикачване.
+        $vars = Request::$vars;
+        $protected = Request::$protected;
+        try {
+            Request::$vars = array('_GET' => array('Ctr' => 'ai_Dialogs', 'Act' => 'ask'), '_POST' => array());
+            Request::$protected = array();
+            $form = cls::get('ai_Dialogs')->renderEmptyPanel();
+            $page = cls::get('page_Empty');
+            $page->replace(' class="v2-embed"', 'HTML_ATTR');
+            $page->replace($this->bodyClass, 'BODY_CLASS_NAME');
+            $page->replace('', 'page_Html::addJs');
+            $page->push('css/Application.css', 'CSS');
+            $page->push('css/internalTheme.css', 'CSS');
+            $page->push('css/modern-v2.css', 'CSS');
+            $page->append($this->getThemeStyles($this->getThemeColor()), 'STYLES');
+            $page->push('js/modernV2Icons.js', 'JS');
+            $page->push('js/modernV2.js', 'JS');
+            jquery_Jquery::run($page, 'v2Init();');
+            $page->replace(new ET("<main id='main-container' class='v2-content'>[#1#]</main>", $form), 'PAGE_CONTENT');
+
+            return $page->getContent(null, 'CONTENT', true);
+        } catch (core_exception_Redirect $e) {
+            throw $e;
+        } catch (Throwable $e) {
+            reportException($e);
+
+            return '';
+        } finally {
+            Request::$vars = $vars;
+            Request::$protected = $protected;
+        }
     }
     
     
