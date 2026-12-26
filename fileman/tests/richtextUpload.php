@@ -154,7 +154,21 @@ class cms_GalleryGroups {
     static function fetchField() { return Fixture::$active ? 'active' : 'closed'; }
     static function haveRightFor($action, $id) { return $action === 'usegroup' && $id === 12 && Fixture::$group; }
 }
+class fileman_DataHashes {
+    static $lookups = 0, $indexed;
+    static function remember($id) { self::$indexed = $id; }
+    static function findReusable($item) {
+        ++self::$lookups;
+        return (object) array('file'=>(object) array('dataId'=>11), 'path'=>Fixture::$path);
+    }
+}
 class fileman {
+    static function absorbData($id, $bucket, $name, $force, &$created, $source) {
+        checkPaste($id === 11 && $id === $source->dataId && !$force, 'only verified source');
+        $created = Fixture::$created;
+        Fixture::$file = (object) array('name'=>$name, 'bucketId'=>$bucket, 'dataId'=>$id, 'id'=>14, 'dangerRate'=>0);
+        return 'file01';
+    }
     static function getExt($name) { return fileman_Files::getExt($name); }
     static function getLinkToSingle() { return 'link'; }
     static function absorb($path, $bucket, $name, $type, $forceNew, &$created) {
@@ -197,7 +211,14 @@ class fileman_ChunkedUpload {
     static function validateFiles($files) { return $files; }
     static function begin($files, $context, $scope, $beforeCreate = null) {
         if ($beforeCreate) $beforeCreate();
-        return array('ok'=>true);
+        return array('ok'=>true, 'uploadId'=>'new', 'nextChunkIndex'=>0);
+    }
+    static function completeExisting($scope, $id, $path, $finish) {
+        checkPaste($id === 'new', 'reuse after init');
+        $bucket = Request::get('rtBucketId') ?: Request::get('bucketId');
+        $item = self::readJson();
+        $files = array('name'=>array($item['name']), 'error'=>array(0), 'tmp_name'=>array($path));
+        return $finish($files, array('bucketId'=>$bucket, 'callback'=>null)) + array('uploadId'=>$id, 'fileHash'=>$item['sha256']);
     }
     static function status($scope, $id, $action) { return array('ok'=>true, 'scope'=>$scope, 'action'=>$action); }
     static function discardOwned($id) { return array('ok'=>true, 'discarded'=>$id); }
@@ -384,6 +405,27 @@ try {
     $_SERVER['HTTP_X_FILEMAN_UNDO'] = 'undo-14';
     (new fileman_Upload())->act_UndoUpload();
     checkPaste(Fixture::$result['ok'], 'undo header and upload id');
+    Fixture::$initSize = null;
+    unset($_SERVER['HTTP_X_RICHTEXT_TARGET']);
+    checkPaste(fileman_DataHashes::$indexed === 11, 'index stored data on normal upload');
+    Fixture::$initSize = array('init'=>1, 'name'=>'renamed.png', 'size'=>strlen($png), 'sha256'=>hash('sha256', $png), 'clientId'=>str_repeat('e', 32));
+    checkPaste(!isset(uploadResult(array('bucketId'=>9, 'validUntil'=>4000))['fh']) && !fileman_DataHashes::$lookups, 'public scope skips content lookup');
+    $result = uploadResult($managed);
+    checkPaste($result['fh'] === 'file01' && $result['fileName'] === 'renamed.png' && $result['url'] === '/single/file01'
+        && !isset($result['undo']) && $result['fileHash'] === hash('sha256', $png), 'dialog reuse without undo for existing file');
+    $_SERVER['HTTP_X_RICHTEXT_TARGET'] = $target;
+    Fixture::$created = true;
+    $result = uploadResult($ordinary, $file['token']);
+    checkPaste($result['fh'] === 'file01' && !isset($result['undo']), 'new handle for the same data cannot delete shared content');
+    unset($_SERVER['HTTP_X_RICHTEXT_SHARED']);
+    checkPaste(!uploadResult($gallery, $image['token'])['ok'] && fileman_DataHashes::$lookups === 2, 'shared confirmation before lookup');
+    $_SERVER['HTTP_X_RICHTEXT_SHARED'] = '12';
+    $result = uploadResult($gallery, $image['token']);
+    checkPaste($result['title'] === 'demo' && isset($result['deleteUrl']) && !isset($result['undo']), 'same bytes still create gallery entry');
+    Fixture::$initSize['name'] = 'renamed.jpg';
+    checkPaste(!uploadResult($gallery, $image['token'])['ok'], 'reuse still checks image bytes against extension');
+    Fixture::$created = false;
+    core_Permanent::$data = array();
     Fixture::$initSize = null;
     unset($_SERVER['HTTP_X_RICHTEXT_TARGET']);
     checkPaste(!core_Locks::$locks, 'slots released');

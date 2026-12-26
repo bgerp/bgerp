@@ -441,7 +441,9 @@ class fileman_Upload extends core_Manager
                 $scope = fileman_ChunkedUpload::PASTE_SCOPE . "{$kind}|{$bucketId}|{$groupId}|{$target}";
             }
             $managed = $owner || isset($target);
-            if (fileman_ChunkedUpload::getContentType() === 'application/json') {
+            $json = fileman_ChunkedUpload::getContentType() === 'application/json';
+            $reuse = null;
+            if ($json) {
                 $data = fileman_ChunkedUpload::readJson();
                 if ($managed && isset($data['action'])) {
                     if ($data['action'] === 'continuation') {
@@ -464,8 +466,13 @@ class fileman_Upload extends core_Manager
                     if ($managed) $context['clientId'] = $data['clientId'] ?? null;
                     $result = fileman_ChunkedUpload::begin($files, $context, $scope, $beforeCreate);
                     $result['fileHash'] = $files[0]['sha256'];
+                    // Само след разрешен init и резервирана квота, извън заключването на опашката.
+                    if ($managed && isset($context['clientId'], $result['nextChunkIndex'])) {
+                        $reuse = fileman_DataHashes::findReusable($files[0]);
+                    }
                 }
-            } else {
+            }
+            if (!$json || $reuse) {
                 if ($kind) {
                     $userSlot = self::lockPasteSlot(core_Users::getCurrent(), 3);
                     if ($userSlot) {
@@ -476,27 +483,14 @@ class fileman_Upload extends core_Manager
                         expect(false, 'Заето качване');
                     }
                 }
-                $result = fileman_ChunkedUpload::receive($scope, function ($files, $context) use ($kind, $groupId, $owner) {
-                    if ($kind) {
-                        return self::finishPaste($files, $context['bucketId'], $groupId);
-                    }
-
-                    $resEt = $owner ? null : new ET();
-                    $success = false;
-                    $handles = self::makeUpload(array('ulfile' => $files), $context['bucketId'], $resEt, $context['callback'], $success, $created);
-                    expect($success && count($handles), 'Неуспешно качване на файла');
-                    if ($owner) {
-                        $fh = reset($handles);
-
-                        return self::fileReceipt(fileman_Files::fetchByFh($fh), $fh, $created);
-                    }
-
-                    $fh = reset($handles);
-
-                    return array('ok' => true, 'fileName' => $files['name'][0], 'fh' => $fh,
-                        'storedName' => fileman_Files::fetchByFh($fh)->name, 'url' => fileman_Files::getUrlToSingle($fh),
-                        'callback' => $context['callback'], 'res' => $resEt->getContent());
-                });
+                $finish = function ($files, $context) use ($kind, $groupId, $managed, $reuse) {
+                    return self::finishUpload($files, $context, $kind, $groupId, $managed, $reuse->file ?? null);
+                };
+                if ($reuse) {
+                    $result = fileman_ChunkedUpload::completeExisting($scope, $result['uploadId'], $reuse->path, $finish);
+                } else {
+                    $result = fileman_ChunkedUpload::receive($scope, $finish);
+                }
             }
             if ($owner && isset($result['fh'])) {
                 $result['url'] = fileman_Files::getUrlToSingle($result['fh']);
@@ -532,17 +526,26 @@ class fileman_Upload extends core_Manager
     /**
      * Използваме само файла от завършеното качване. Повторена част връща същия резултат.
      */
-    private static function finishPaste($files, $bucketId, $groupId)
+    private static function finishUpload($files, $context, $kind, $groupId, $managed, $source)
     {
+        $bucketId = $context['bucketId'];
         if ($groupId) {
             cms_GalleryImages::checkPasteImage($files['name'][0], $files['tmp_name'][0]);
         }
 
-        $tpl = null;
-        $handles = self::makeUpload(array('ulfile' => $files), $bucketId, $tpl, null, $success, $created);
-        expect($fh = reset($handles));
+        $tpl = ($kind || $managed) ? null : new ET();
+        $handles = self::makeUpload(array('ulfile' => $files), $bucketId, $tpl, $context['callback'], $success, $created, $source);
+        expect($success && ($fh = reset($handles)), 'Неуспешно качване на файла');
         $file = fileman_Files::fetchByFh($fh);
-        expect(($file->bucketId ?? null) == $bucketId && fileman_FileSafety::canProcess($file));
+        if ($tpl) {
+            return array('ok' => true, 'fileName' => $files['name'][0], 'fh' => $fh,
+                'storedName' => $file->name, 'url' => fileman_Files::getUrlToSingle($fh),
+                'callback' => $context['callback'], 'res' => $tpl->getContent());
+        }
+        if ($managed && !$source) fileman_DataHashes::remember($file->dataId ?? null);
+        if ($kind || $source) {
+            expect(($file->bucketId ?? null) == $bucketId && fileman_FileSafety::canProcess($file));
+        }
         if ($groupId) {
             $rec = (object) array('groupId' => $groupId, 'src' => $fh, 'title' => '');
             expect(cms_GalleryImages::save($rec) && !empty($rec->title));
@@ -560,7 +563,8 @@ class fileman_Upload extends core_Manager
             return $result;
         }
 
-        return self::fileReceipt($file, $fh, $created && isset($_SERVER['HTTP_X_RICHTEXT_TARGET']));
+        // Споделените данни не подлежат на отмяна, дори при ново име.
+        return self::fileReceipt($file, $fh, $created && $managed && !$source);
     }
 
 
@@ -603,10 +607,11 @@ class fileman_Upload extends core_Manager
      * @param null|string $callback
      * @param bool|null $success
      * @param bool|null $created Създаден ли е нов запис за последния файл
+     * @param stdClass|null $source Проверен източник при повторно използване на един файл
      *
      * @return array
      */
-    public static function makeUpload($files, $bucketId, &$resEt = null, $callback = null, &$success = null, &$created = null)
+    public static function makeUpload($files, $bucketId, &$resEt = null, $callback = null, &$success = null, &$created = null, $source = null)
     {
         $created = false;
         $resArr = array();
@@ -632,10 +637,13 @@ class fileman_Upload extends core_Manager
                         // Ако файла е валиден по размер и разширение - добавяме го към собственика му
                         if ($Buckets->isValid($err, $bucketId, $files[$inputName]['name'][$id], $files[$inputName]['tmp_name'][$id])) {
                             try {
-                                $bucketName = fileman_Buckets::fetchField($bucketId, 'name');
-
-                                $fh = fileman::absorb($files[$inputName]['tmp_name'][$id], $bucketName,
-                                    $files[$inputName]['name'][$id], 'file', false, $created);
+                                if ($source) {
+                                    $fh = fileman::absorbData($source->dataId, $bucketId, $inpName, false, $created, $source);
+                                } else {
+                                    $bucketName = fileman_Buckets::fetchField($bucketId, 'name');
+                                    $fh = fileman::absorb($files[$inputName]['tmp_name'][$id], $bucketName,
+                                        $inpName, 'file', false, $created);
+                                }
                             } catch (ErrorException $e) {
                                 reportException($e);
                                 self::logWarning('Грешка при качване на файл: ' . $e->getMessage());

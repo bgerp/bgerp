@@ -88,7 +88,7 @@ class fileman_ChunkedUpload
                 $clientId = $context['clientId'] ?? null;
                 if (isset($clientId)) expect(is_string($clientId) && preg_match('/^[a-f0-9]{32}$/D', $clientId));
                 $unfinished = $best = 0;
-                foreach (self::sessions($scope, $owner) as $otherId => $other) {
+                foreach (self::sessions($scope, $owner, $clientId) as $otherId => $other) {
                     $file = $other['files'][0];
                     $same = $file['sha256'] === $files[0]['sha256'] && $file['size'] === $files[0]['size'];
                     // Повторен init на същата задача след изгубен отговор.
@@ -161,12 +161,15 @@ class fileman_ChunkedUpload
 
 
     /** Само неизтеклите задачи за този браузър, потребител и предназначение. */
-    private static function sessions($scope, $owner)
+    private static function sessions($scope, $owner, $clientId = null)
     {
         $dir = rtrim(fileman::getTempDir(), '/') . '/raw-' . $owner;
         foreach (glob($dir . '/*/meta.json') ?: array() as $file) {
             $meta = self::readMeta(dirname($file), $scope, $owner);
-            if ($meta && empty($meta['acknowledged'])) yield basename(dirname($file)) => $meta;
+            // Закъснял init на вече прикачена задача не трябва да запише второ изображение.
+            if ($meta && (empty($meta['acknowledged']) || (isset($clientId) && ($meta['context']['clientId'] ?? null) === $clientId))) {
+                yield basename(dirname($file)) => $meta;
+            }
         }
     }
 
@@ -324,12 +327,8 @@ class fileman_ChunkedUpload
                 return array('ok' => true);
             }
             expect($action === 'status');
-            $state = array('ok' => true, 'uploadId' => $id, 'expires' => $meta['expires'],
-                'fileHash' => $meta['files'][0]['sha256'], 'chunkSize' => $meta['chunkSize']);
-            if (isset($meta['reusedFrom'])) $state['reusedFrom'] = $meta['reusedFrom'];
-            if (isset($meta['result'])) {
-                return $state + $meta['result'] + array('acknowledged' => !empty($meta['acknowledged']));
-            }
+            $state = self::uploadState($id, $meta);
+            if (isset($meta['result'])) return $state;
 
             $size = $meta['files'][0]['size'];
             $count = max(1, (int) ceil($size / $meta['chunkSize']));
@@ -439,7 +438,7 @@ class fileman_ChunkedUpload
                 return array('ok' => true, 'uploadId' => $id, 'received' => $received);
             }
 
-            $files = array('name' => array(), 'type' => array(), 'tmp_name' => array(), 'error' => array(), 'size' => array());
+            $files = array();
             foreach ($meta['files'] as $index => $item) {
                 $assembled = $path . '/assembled.' . $index;
                 $output = fopen($assembled, 'wb');
@@ -469,24 +468,13 @@ class fileman_ChunkedUpload
                     }
                     expect(false, 'Несъответствие в SHA-256 или размера на файла');
                 }
-                $files['name'][] = $item['name'];
-                $files['type'][] = '';
-                $files['tmp_name'][] = $assembled;
-                $files['error'][] = UPLOAD_ERR_OK;
-                $files['size'][] = $item['size'];
+                self::addFile($files, $item, $assembled);
             }
             $result = call_user_func($finish, $files, $meta['context']);
 
             // Завършеното качване остава за повторение, а ресурсите му - заети
             $abortOnError = false;
-            $meta['result'] = $result;
-            $meta['result']['uploadId'] = $id;
-            if (isset($meta['deadline'])) $meta['expires'] = time() + self::IDLE_SECONDS;
-            self::saveMeta($path, $meta);
-            foreach (glob($path . '/part.*') as $filePath) @unlink($filePath);
-            foreach (glob($path . '/assembled.*') as $filePath) @unlink($filePath);
-
-            return $meta['result'];
+            return self::saveResult($path, $meta, $id, $result);
         } catch (core_exception_Redirect $e) {
             throw $e;
         } catch (Throwable $e) {
@@ -501,6 +489,73 @@ class fileman_ChunkedUpload
         } finally {
             core_Locks::release($lockId);
         }
+    }
+
+
+    private static function addFile(&$files, $item, $filePath)
+    {
+        $files['name'][] = $item['name'];
+        $files['type'][] = '';
+        $files['tmp_name'][] = $filePath;
+        $files['error'][] = UPLOAD_ERR_OK;
+        $files['size'][] = $item['size'];
+    }
+
+
+    private static function uploadState($id, $meta)
+    {
+        $state = array('ok' => true, 'uploadId' => $id, 'expires' => $meta['expires'],
+            'fileHash' => $meta['files'][0]['sha256'], 'chunkSize' => $meta['chunkSize']);
+        if (isset($meta['reusedFrom'])) $state['reusedFrom'] = $meta['reusedFrom'];
+        if (isset($meta['result'])) {
+            return $state + $meta['result'] + array('acknowledged' => !empty($meta['acknowledged']));
+        }
+
+        return $state;
+    }
+
+
+    /** Повторният init и закъсняла част не могат да добавят втори файл или снимка. */
+    public static function completeExisting($scope, $id, $filePath, $finish)
+    {
+        expect($owner = self::managedOwner($scope));
+        $path = self::getPath($id, $owner);
+        $lockId = 'rawUpload|' . $id;
+        expect(core_Locks::obtain($lockId, 120, 10, 10), 'Заето качване');
+        try {
+            $meta = self::readMeta($path, $scope, $owner);
+            expect($meta && empty($meta['stopped']) && !self::isUndone($meta));
+            if (isset($meta['result'])) return self::uploadState($id, $meta);
+
+            $files = array();
+            self::addFile($files, $meta['files'][0], $filePath);
+            try {
+                $result = call_user_func($finish, $files, $meta['context']);
+            } catch (core_exception_Expect $e) {
+                // Отказана снимка не трябва да оставя празна задача в опашката.
+                if (empty($meta['received'])) core_Os::deleteDir($path);
+                throw $e;
+            }
+
+            self::saveResult($path, $meta, $id, $result);
+
+            return self::uploadState($id, $meta);
+        } finally {
+            core_Locks::release($lockId);
+        }
+    }
+
+
+    private static function saveResult($path, &$meta, $id, $result)
+    {
+        $meta['result'] = $result;
+        $meta['result']['uploadId'] = $id;
+        if (isset($meta['deadline'])) $meta['expires'] = time() + self::IDLE_SECONDS;
+        self::saveMeta($path, $meta);
+        foreach (glob($path . '/part.*') as $filePath) @unlink($filePath);
+        foreach (glob($path . '/assembled.*') as $filePath) @unlink($filePath);
+
+        return $meta['result'];
     }
 
 

@@ -41,7 +41,7 @@ function fixture() {
         init: async data => {
             calls.push('init:' + data.name);
             server.pending = [{...remote, clientId: data.clientId}];
-            return {ok: true, uploadId: remote.uploadId, nextChunkIndex: 0};
+            return {ok: true, uploadId: remote.uploadId, nextChunkIndex: 0, ...server.receipt};
         },
         control: async (action, uploadId) => {
             calls.push(action);
@@ -266,6 +266,26 @@ test('gallery upload lost its final reply, continues only with its target and ne
     assert.equal(records.get('one').complete,true);
     assert.deepEqual(calls,['status']);
     assert.deepEqual(attached,[]);
+});
+
+test('an immediate receipt attaches once and releases the local copy without a binary request', async () => {
+    const {open, server, calls, attached, copies, records} = fixture();
+    server.receipt = result;
+    await open().add([original], true);
+    assert.deepEqual(calls, ['pending', 'init:file.txt', 'ack']);
+    assert.deepEqual(attached, ['handle']);
+    assert.equal(copies.size + records.size, 0);
+});
+
+test('a gallery receipt without a target remains ready to attach without resending', async () => {
+    const {context, server, calls, copies, records} = fixture();
+    server.receipt = {title:'gallery'};
+    const manager = context.filemanUploadManager({app:'test', page:'field', owner:'owner', bucket:7,
+        token:'paste', target:'field', image:true, hasTarget:() => false}, null, () => assert.fail());
+    await manager.add([original], true);
+    assert.deepEqual(calls, ['pending', 'init:file.txt']);
+    assert.equal([...records.values()][0].complete, true);
+    assert.equal(copies.size, 0);
 });
 
 test('a deleted attachment is never restored or uploaded again', async () => {

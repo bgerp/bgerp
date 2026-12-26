@@ -252,8 +252,15 @@ class fileman_Files extends core_Master
         // Абсорбираме файла
         $data = fileman_Data::absorb($path, $type);
         
-        // Очаквамед да има данни
-        expect($dataId = $data->id, 'Липсват данни.');
+        return static::absorbData($data->id, $bucketId, $name, $forceNew || !empty($data->new), $created);
+    }
+
+
+    /** Общ запис след приемане на байтовете или проверка на достъпен източник. */
+    public static function absorbData($dataId, $bucketId, $name, $forceNew, &$created, $source = null)
+    {
+        expect($dataId, 'Липсват данни.');
+        $created = false;
         
         // Инстанция на този клас
         $me = cls::get(get_called_class());
@@ -266,7 +273,12 @@ class fileman_Files extends core_Master
         }
         
         // Проверяваме дали същия файл вече съществува
-        if ($forceNew || !empty($data->new) || !($fh = static::checkFileNameExist($dataId, $bucketId, $name))) {
+        $fh = null;
+        if (!$forceNew && empty($source->_version)) {
+            // След проверка по хеш можем да върнем само достъпния манипулатор, ако още сочи същите данни.
+            $fh = static::checkFileNameExist($dataId, $bucketId, $name, $source->fileHnd ?? null);
+        }
+        if (!$fh) {
             
             // Създаваме запис за файла
             $fh = static::createFile($name, $bucketId, $dataId);
@@ -805,10 +817,11 @@ class fileman_Files extends core_Master
      * @param fileman_Data    $dataId        - id на данните на файла
      * @param fileman_Buckets $bucketId      - id на кофата
      * @param string          $inputFileName - Името на файла
+     * @param string|null     $onlyFh        - Ограничение до проверения източник
      *
      * @return string|FALSE - Ако открие съвпадение връща манипулатора на файла
      */
-    public static function checkFileNameExist($dataId, $bucketId, $inputFileName)
+    public static function checkFileNameExist($dataId, $bucketId, $inputFileName, $onlyFh = null)
     {
         // Името на файла в долния регистър
         $inputFileName = strtolower($inputFileName);
@@ -816,6 +829,7 @@ class fileman_Files extends core_Master
         // Вземаме първия файл (по име) в съответната кофа със съответните данни
         $query = fileman_Files::getQuery();
         $query->where("#bucketId = '{$bucketId}' AND #dataId = '{$dataId}'");
+        if (isset($onlyFh)) $query->where(array("#fileHnd = '[#1#]' AND #state = 'active'", $onlyFh));
         $query->show('fileHnd, name');
         $query->orderBy('name', 'ASC');
         
@@ -3446,6 +3460,7 @@ class fileman_Files extends core_Master
         // Вземаме всички файлове, които са в съответната кофа и със същите данни
         $query = static::getQuery();
         $query->where("#bucketId = '{$bucketId}' AND #dataId = '{$dataId}'");
+        if (isset($onlyFh)) $query->where(array("#fileHnd = '[#1#]' AND #state = 'active'", $onlyFh));
         $query->show('fileHnd, name');
         
         // Масив с името на файла и разширението

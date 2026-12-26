@@ -44,6 +44,14 @@ try {
         } else {
             $files = fileman_ChunkedUpload::validateFiles($data['files'] ?? null, 1);
             $result = fileman_ChunkedUpload::begin($files, array('clientId' => $data['clientId'] ?? null), $scope);
+            if ($scope === 'dialog|91' && core_Users::getCurrent() === 1 && $files[0]['sha256'] === hash('sha256', 'existing')) {
+                $path = fileman::getTempDir() . '/existing.txt';
+                if (!is_file($path)) file_put_contents($path, 'existing');
+                $result = fileman_ChunkedUpload::completeExisting($scope, $result['uploadId'], $path, function ($files) {
+                    expect(file_get_contents($files['tmp_name'][0]) === 'existing' && $files['size'][0] === 8);
+                    return array('ok'=>true, 'fh'=>bin2hex(random_bytes(6)), 'fileName'=>$files['name'][0]);
+                });
+            }
         }
     } else {
         // X-Test-Abort включва прекратяването, което PWA използва за анонимната квота
