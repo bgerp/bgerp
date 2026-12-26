@@ -3,7 +3,7 @@
 
 /**
  * Команди за контрагентите: фирми със стари отношения, статистика на отношенията и търговски условия.
- * Проверките за реактивация са в ai и идват от контекста (reactivationChecks), ако ги има.
+ * Къде са проверките за реактивация, идва от контекста (reactivationChecks), ако инсталацията ги пази.
  * Класът минава в bgerp, затова не ползва ai_* и llm_*.
  *
  * @category  bgerp
@@ -62,6 +62,16 @@ class aida_command_Contragents
                     'required'   => array('folderHandle', 'value'),
                 ),
             ),
+            // Проверка дали си струва фирмата да се потърси отново
+            'contragents.recordCheck' => array(
+                'version' => 1,
+                'write'   => true,
+                'params'  => array(
+                    'type'       => 'object',
+                    'properties' => array('companyId' => $int, 'verdict' => $text, 'priority' => $text, 'summary' => $text),
+                    'required'   => array('companyId', 'verdict', 'summary'),
+                ),
+            ),
         );
     }
 
@@ -81,18 +91,45 @@ class aida_command_Contragents
         if ($userId <= 0) {
             return aida_Commands::error('forbidden', 'An authenticated user is required');
         }
-        $getChecks = $context['reactivationChecks'] ?? null;
+        $checks = $context['reactivationChecks'] ?? null;
+        $getChecks = $checks ? array($checks, 'getLastChecks') : null;
 
         switch ($command) {
             case 'contragents.findDormant':
                 return $this->listDormantCompanies($args, $userId, $getChecks);
             case 'contragents.getStats':
                 return $this->getRelationshipStats($args['companyId'], $userId, $getChecks);
+            case 'contragents.recordCheck':
+                return $this->recordCheck($args, $userId, $checks);
             case 'contragents.setParam':
                 return aida_Commands::fromRefusal(aida_utility_ContragentParams::set($args));
             default:
                 return aida_utility_ContragentParams::get($args['folderHandle']);
         }
+    }
+
+
+    /**
+     * Записва резултата от проверка за реактивация
+     */
+    protected function recordCheck($params, $cu, $checks)
+    {
+        if (!$checks) return aida_Commands::error('unavailable', 'This system does not keep reactivation checks.');
+        $res = self::getAccessibleCompany($params['companyId'], $cu);
+        if (isset($res['error'])) return $res;
+
+        $verdict = $params['verdict'];
+        $priority = $params['priority'] ?? null;
+        $summary = trim(aida_utility_GeneratedText::normalize($params['summary']));
+        if (!in_array($verdict, array('recommended', 'notRecommended', 'conflict', 'inactive', 'unclear'), true)) return aida_Commands::error('invalid_params', 'Invalid verdict');
+        if ($priority !== null && !in_array($priority, array('high', 'medium', 'low'), true)) return aida_Commands::error('invalid_params', 'Invalid priority');
+        if ($summary === '') return aida_Commands::error('invalid_params', 'summary is required');
+
+        $companyId = (int) $res[0]->id;
+        $id = $checks::record($companyId, $verdict, $priority, mb_substr($summary, 0, $checks::MAX_SUMMARY_LEN));
+        if (!$id) return aida_Commands::error('failed', 'The check was not recorded');
+
+        return array('recorded' => true, 'checkId' => (int) $id, 'companyId' => $companyId, 'verdict' => $verdict);
     }
 
 

@@ -75,7 +75,8 @@ class aida_Commands
      * @param array  $args
      * @param array  $context - userId: кой пита, той е и текущият потребител; addedRoles: ролите, които Аида му
      *                          добавя само за четене; types: какво добавя към каталога на типовете; throughAida: функция за филтъра „през Аида“;
-     *                          reactivationChecks: функция, която по id-та на фирми връща последните им проверки.
+     *                          reactivationChecks: класът с проверките за реактивация (getLastChecks, record).
+     *                          fileDrafts: класът, който пази черновите на файлове за текущия разговор (виж aida_utility_FileDrafts).
      *                          rowImports: класът с разписките за няколко реда наведнъж; stopAt: краят на времето за пакетен запис; identity: кой потребител е Аида и кои колеги може да са автори.
      *                          archiveLimits: функция с границите за разархивиране (виж aida_utility_Archive::LIMITS).
      *                          isolated, continuation, worker: как се изпълнява действие с документ (виж aida_DocumentStateRunner).
@@ -177,7 +178,7 @@ class aida_Commands
             'not_draft' => 'conflict', 'not_cited' => 'conflict', 'form_failed' => 'failed', 'check_failed' => 'failed', 'not_shared' => 'failed', 'failed' => 'failed',
             'not_supported' => 'unavailable', 'not_active' => 'conflict', 'unknown_courier' => 'not_found', 'courier_inactive' => 'unavailable', 'no_courier' => 'conflict', 'no_account' => 'forbidden',
             'courier_not_chosen' => 'conflict', 'form_warning' => 'conflict', 'no_price' => 'failed', 'exists' => 'conflict', 'pending_check' => 'conflict', 'exception' => 'failed', 'redirect' => 'failed',
-            'not_found' => 'not_found', 'invalid_folder' => 'not_found', 'not_unique' => 'conflict', 'not_saved' => 'failed', 'needs_current' => 'conflict');
+            'not_found' => 'not_found', 'conflict' => 'conflict', 'unavailable' => 'unavailable', 'invalid_folder' => 'not_found', 'not_unique' => 'conflict', 'not_saved' => 'failed', 'needs_current' => 'conflict');
         $unknown = !empty($res['outcomeUnknown']);
         $extra = $reason === null ? array() : array('reason' => $reason);
         if ($unknown) $extra['writeOutcome'] = 'unknown';
