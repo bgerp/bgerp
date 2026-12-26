@@ -17,9 +17,39 @@
     max-width: 100%;
     box-sizing: border-box;
 }
-.ef-dialog-content .filemanUpload .uploads-holder,
-.ef-dialog-content .filemanUpload .uploaded-filenames {
-    max-height: 34vh;
+.ef-dialog-content .filemanUpload :is(#add-file-info, .fm-in-text, .uploads-holder, .uploaded-filenames) {
+    max-height: none;
+}
+/* При много нисък прозорец се превърта цялата страница. */
+@media (min-height: 440px) {
+    .ef-dialog-content body.dialog-window:has(#uploadform),
+    .ef-dialog-content .filemanUpload:has(#uploadform),
+    .ef-dialog-content .filemanUpload .tab-page:has(#uploadform) {
+        display: flex;
+        flex-direction: column;
+        min-height: 0;
+    }
+    .ef-dialog-content body.dialog-window:has(#uploadform) {
+        box-sizing: border-box;
+        max-height: 100vh;
+    }
+    .ef-dialog-content .filemanUpload .tab-page:has(#uploadform) {
+        overflow: auto;
+    }
+    /* Избраните, качващите се и вече прикачените файлове делят свободното място. */
+    .ef-dialog-content .filemanUpload #uploadform {
+        display: contents;
+    }
+    .ef-dialog-content .filemanUpload .fm-stop-batch {
+        align-self: flex-start;
+    }
+    .ef-dialog-content .filemanUpload :is(.fm-in-text, .uploaded-filenames):not(:empty) {
+        min-height: 6rem;
+    }
+    .ef-dialog-content .filemanUpload #add-file-info:has(> div:not(:empty)),
+    .ef-dialog-content .filemanUpload .uploads-holder:has(.uploadFileBlock) {
+        min-height: 4rem;
+    }
 }
 .ef-dialog-content .filemanUpload .tab a.tab-title {
     display: inline-flex;

@@ -30,6 +30,27 @@ $(function () {
     }).addClass('fm-stop-batch').hide().insertAfter('#uploads');
     let hosted = false;
     if (embedded) {
+        const frame = window.frameElement;
+        const dialog = frame.closest('dialog');
+
+        // Рамката не предава естествената височина на съдържанието си на диалога.
+        // Добавяме и скритите редове, а CSS ограничава резултата до екрана.
+        function fitDialog() {
+            if (!frame.offsetHeight) return;
+            let height = dialog.offsetHeight - frame.offsetHeight + document.body.offsetHeight;
+            for (const list of document.querySelectorAll('.tab-page, #add-file-info, .fm-in-text, #uploads, .uploaded-filenames')) {
+                height += list.scrollHeight - list.clientHeight;
+            }
+            // Оставяме 1 px, за да отчетем и следващо нарастване на body до 100vh.
+            dialog.style.setProperty('--ef-dialog-height', height + 1);
+        }
+        const resizeObserver = new ResizeObserver(() => requestAnimationFrame(fitDialog));
+        resizeObserver.observe(document.body);
+        window.addEventListener('pagehide', () => {
+            resizeObserver.disconnect();
+            dialog.style.removeProperty('--ef-dialog-height');
+        });
+
         options.page = target?.page;
         document.addEventListener('efdialogbeforeleave', event => {
             if (hosted) return;

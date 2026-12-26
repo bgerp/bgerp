@@ -6,7 +6,7 @@ html:has(dialog.ef-frame-dialog[open]) {
 dialog.ef-frame-dialog {
     box-sizing: border-box;
     width: 680px;
-    height: 660px;
+    height: max(660px, var(--ef-dialog-height, 0) * 1px);
     max-width: 94vw;
     max-height: 92vh;
     max-height: 92dvh;
