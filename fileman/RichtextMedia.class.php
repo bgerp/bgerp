@@ -6,7 +6,7 @@
  */
 class fileman_RichtextMedia
 {
-    const BLOCK = '~\[media=(auto|grid|stack|slider|gallery|audio|video)\](.*?)\[/media\]~is';
+    const BLOCK = '~\[media=(auto|grid|stack|slider|gallery|audio|video|files)\](.*?)\[/media\]~is';
     const ITEM = '~\[file=([a-z0-9]{4,32}(?:-[1-9][0-9]*)?)\]([^\[\]\r\n]*)\[/file\]|\[img=(#[^\[\]\r\n]+)\]~i';
 
 
@@ -30,6 +30,16 @@ class fileman_RichtextMedia
             !fileman_FileSafety::canProcess($file)) return;
 
         return array($ref, $file);
+    }
+
+
+    /** Типът и размерът са от достъпната версия, независимо от надписа в текста. */
+    public static function fileDetails($file)
+    {
+        $size = $file->fileLen ? cls::get('fileman_FileSize')->toVerbal($file->fileLen) : '0 B';
+
+        return array('ext' => strtoupper(fileman_Files::getExt($file->name)),
+            'size' => html_entity_decode($size, ENT_QUOTES, 'UTF-8'));
     }
 
 
@@ -73,6 +83,55 @@ class fileman_RichtextMedia
     }
 
 
+    private static function resolveItem($item)
+    {
+        return self::resolve(isset($item[3]) ? html_entity_decode($item[3], ENT_QUOTES, 'UTF-8') : $item[1]);
+    }
+
+
+    private static function itemCaption($item, $file)
+    {
+        $label = isset($item[3]) ? substr($item[3], 1) : $item[2];
+        $caption = trim(html_entity_decode($label, ENT_QUOTES, 'UTF-8'));
+
+        return $caption === '' ? $file->name : $caption;
+    }
+
+
+    /** Компактен списък без зареждане на снимки и записи. */
+    private static function renderFiles($mvc, $items, $print)
+    {
+        $tpl = new ET("<div class='fm-media-files'>");
+        if (!$print) $tpl->push('fileman/css/mediaFiles.css', 'CSS', true);
+        foreach ($items as $item) {
+            $source = self::resolveItem($item);
+            if (!$source) {
+                $tpl->append('<div>' . $mvc->getNotAccessMsg() . '</div>');
+                continue;
+            }
+
+            list($fh, $file) = $source;
+            $caption = self::itemCaption($item, $file);
+            if ($print) {
+                $tpl->append('<div>');
+                $tpl->append(fileman_Files::getLink($fh, $caption));
+                $tpl->append('</div>');
+                continue;
+            }
+
+            $url = ht::escapeAttr(fileman_Files::getUrlToSingle($fh));
+            $name = ht::escapeAttr($caption);
+            $details = self::fileDetails($file);
+            $ext = ht::escapeAttr($details['ext'] ?: '–');
+            $size = ht::escapeAttr($details['size']);
+            $tpl->append("<a href='{$url}'><small>{$ext}</small><bdi>{$name}</bdi><small>{$size}</small></a>");
+        }
+        $tpl->append('</div>');
+
+        return $tpl;
+    }
+
+
     /** Връзките се запазват и без JavaScript. Недостъпните записи нямат адрес за възпроизвеждане. */
     private static function renderPlaylist($mvc, $kind, $items)
     {
@@ -94,8 +153,7 @@ class fileman_RichtextMedia
                 $playable = true;
             }
             $url = ht::escapeAttr(fileman_Files::getUrlToSingle($fh));
-            $caption = trim(html_entity_decode($item[2], ENT_QUOTES, 'UTF-8'));
-            $name = ht::escapeAttr($caption === '' ? $file->name : $caption);
+            $name = ht::escapeAttr(self::itemCaption($item, $file));
             $tpl->append("<li{$data}><a href='{$url}'>{$name}</a></li>");
         }
         $tpl->append('</ol></div>');
@@ -126,6 +184,12 @@ class fileman_RichtextMedia
             }
 
             $print = Mode::is('text', 'xhtml') || Mode::is('printing') || Mode::is('pdf');
+            if ($layout === 'files') {
+                $place = $mvc->getPlace();
+                $mvc->_htmlBoard[$place] = self::renderFiles($mvc, $items, $print);
+
+                return "[#{$place}#]";
+            }
             if ($layout === 'video' || $layout === 'audio') {
                 // За печат и имейл оставяме стандартните файлови връзки.
                 if ($print || array_column($items, 3)) return $body;
@@ -143,7 +207,7 @@ class fileman_RichtextMedia
             // При липсваща снимка показваме цялата група статично, включително съобщението за достъп.
             $sources = array();
             foreach ($items as $item) {
-                $source = self::resolve(isset($item[3]) ? html_entity_decode($item[3], ENT_QUOTES, 'UTF-8') : $item[1]);
+                $source = self::resolveItem($item);
                 $image = $source && thumb_Img::isAllowedForThumb($source[0]);
                 if (!$image) $player = false;
                 $sources[] = array($source, $image, $item[2]);

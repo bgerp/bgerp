@@ -40,8 +40,13 @@ function filemanRichtextMedia(frame, status, labels, valid, shortcut) {
     }
 
     function available(item) {
-        return item.checked && (item.preview || (item.fh && item.playback?.src &&
-            ['audio', 'video'].includes(item.playback.kind)));
+        return item.checked && filemanMediaKind(item);
+    }
+
+    function canOpen(group) {
+        if (!group?.valid() || !group.items.every(item => item.inspected)) return false;
+        const media = group.items.filter(available);
+        return media.length > 1 || media.some(item => item.block || filemanMediaKind(item) !== 'files');
     }
 
     function open() {
@@ -68,43 +73,70 @@ function filemanRichtextMedia(frame, status, labels, valid, shortcut) {
         const preview = add(panel, 'div', '', 'fm-media-preview');
         const error = add(panel, 'div', '', 'fm-media-error');
         error.setAttribute('role', 'alert');
-        const initial = media[0].block?.layout;
-        const choices = !photos.length ? [] : photos.length === 1 ? ['auto', 'grid'] : ['auto', 'grid', 'stack'];
+        const initial = formatted[0]?.block.layout;
+        const kinds = new Set(media.map(filemanMediaKind));
+        const choices = [];
+        if (kinds.size > 1) choices.push('mixed');
+        else if (photos.length) choices.push('auto');
+        if ((kinds.size > 1 || kinds.has('files') || formatted.some(item => item.block.layout === 'files')) &&
+            media.every(item => item.details && item.url)) choices.push('files');
+        if (photos.length) choices.push('grid');
+        if (photos.length > 1) choices.push('stack');
         if (labels.player && group.canSlide(photos)) choices.push('slider', 'gallery');
         for (const kind of ['video', 'audio']) {
-            if (media.some(item => item.playback?.kind === kind)) choices.push(kind);
+            if (kinds.has(kind)) choices.push(kind);
         }
         if (formatted.length) choices.push('none');
-        const pictures = [];
+        const pictures = new Map();
         let selected, chosen;
 
-        // Същите граници като при запис: непосочените файлове не се преместват.
-        function playlists(kind) {
+        function fileLink(parent, item, name) {
+            const link = add(parent, 'a', name);
+            link.href = item.url;
+            link.target = '_blank';
+            link.rel = 'noopener';
+            return link;
+        }
+
+        function previewGroups(groups) {
             const stops = [];
-            let list;
-            for (const item of group.items) {
-                if (!available(item) || item.playback?.kind !== kind) {
-                    list = null;
-                    continue;
-                }
-                if (!list) {
+            for (const {layout, items} of groups) {
+                if (layout === 'auto') {
+                    const section = add(preview, 'div', '', 'fm-preview-photos');
+                    for (const item of items) section.append(pictures.get(item));
+                } else if (layout === 'files') {
+                    const list = add(preview, 'div', '', 'fm-media-files');
+                    for (const item of items) {
+                        const link = fileLink(list, item);
+                        add(link, 'small', item.details.ext || '–');
+                        add(link, 'bdi', item.name);
+                        add(link, 'small', item.details.size);
+                    }
+                } else {
                     const player = add(preview, 'div', '', 'fm-playlist');
-                    Object.assign(player.dataset, {kind, preview:'', error:labels.playbackError});
-                    list = add(player, 'ol');
+                    Object.assign(player.dataset, {kind:layout, preview:'', error:labels.playbackError});
+                    const list = add(player, 'ol');
+                    for (const item of items) {
+                        const row = add(list, 'li');
+                        row.dataset.src = item.playback.src;
+                        fileLink(row, item, item.name);
+                    }
+                    stops.push(filemanMediaPlaylist(player));
                 }
-                const row = add(list, 'li');
-                row.dataset.src = item.playback.src;
-                const link = add(row, 'a', item.name);
-                link.href = item.url;
-                link.target = '_blank';
-                link.rel = 'noopener';
             }
-            for (const root of preview.children) stops.push(filemanMediaPlaylist(root));
             return () => stops.forEach(stop => stop());
+        }
+
+        function selectedFor(layout) {
+            if (layout === 'mixed' || layout === 'files') return media;
+            if (layout === 'none') return formatted;
+            if (layout === 'audio' || layout === 'video') return media.filter(item => filemanMediaKind(item) === layout);
+            return photos;
         }
 
         function choose(layout) {
             selected = layout;
+            chosen = selectedFor(layout);
             for (const option of layouts.children) {
                 option.setAttribute('aria-pressed', String(option.dataset.layout === layout));
             }
@@ -112,19 +144,16 @@ function filemanRichtextMedia(frame, status, labels, valid, shortcut) {
             stopPlayer = null;
             preview.dataset.layout = layout;
             preview.replaceChildren();
-            if (layout === 'video' || layout === 'audio') {
-                chosen = media.filter(item => item.playback?.kind === layout);
-                stopPlayer = playlists(layout);
+            if (['mixed', 'files', 'video', 'audio'].includes(layout)) {
+                stopPlayer = previewGroups(group.mediaGroups(chosen, layout));
                 return;
             }
             if (layout === 'none') {
-                chosen = formatted;
                 for (const item of chosen) add(preview, 'span', item.name);
                 return;
             }
-            chosen = photos;
             if (layout !== 'slider' && layout !== 'gallery') {
-                preview.append(...pictures);
+                preview.append(...pictures.values());
                 return;
             }
             const player = add(preview, 'div', '', 'fm-media-player fm-media-' + layout);
@@ -132,16 +161,16 @@ function filemanRichtextMedia(frame, status, labels, valid, shortcut) {
             player.dataset.prev = labels.player.prev;
             player.dataset.next = labels.player.next;
             const track = add(player, 'div', '', 'fm-slides');
-            pictures.forEach((img, i) => {
+            pictures.forEach((img, item) => {
                 const slide = add(track, 'div');
-                slide.dataset.thumb = photos[i].preview;
+                slide.dataset.thumb = item.preview;
                 slide.append(img);
             });
             loadFilemanSlider(doc, labels.player).then(() => {
                 if (player.isConnected) stopPlayer = filemanMediaSlider(player);
             }, () => {
                 // При проблем с библиотеката снимките остават видими и изборът се запазва.
-                if (player.isConnected) player.replaceWith(...pictures);
+                if (player.isConnected) player.replaceWith(...pictures.values());
             });
         }
         if (choices.length === 1) {
@@ -149,7 +178,8 @@ function filemanRichtextMedia(frame, status, labels, valid, shortcut) {
             layouts.remove();
         } else {
             for (const layout of choices) {
-                const name = photos.length === 1 && layout === 'grid' ? labels.small : labels[layout];
+                const name = layout === 'mixed' ? labels.auto :
+                    photos.length === 1 && layout === 'grid' ? labels.small : labels[layout];
                 const option = add(layouts, 'button', name);
                 option.dataset.layout = layout;
                 option.onclick = () => choose(layout);
@@ -157,7 +187,7 @@ function filemanRichtextMedia(frame, status, labels, valid, shortcut) {
         }
         for (const item of photos) {
             const img = doc.createElement('img');
-            pictures.push(img);
+            pictures.set(item, img);
             img.alt = item.name;
             img.loading = 'lazy';
             if (item.mediaPreview) {
@@ -175,7 +205,9 @@ function filemanRichtextMedia(frame, status, labels, valid, shortcut) {
             }
             img.src = item.mediaPreview || item.preview;
         }
-        choose(choices.includes(initial) && media.every(item => item.block?.layout === initial) ? initial : choices[0]);
+        const reuse = choices.includes(initial) && selectedFor(initial).length === formatted.length &&
+            formatted.every(item => item.block.layout === initial);
+        choose(reuse ? initial : choices[0]);
         apply.onclick = () => {
             if (current !== group || !valid() || !group.format(chosen, selected)) {
                 error.textContent = labels.changed;
@@ -193,8 +225,7 @@ function filemanRichtextMedia(frame, status, labels, valid, shortcut) {
         refresh(group) {
             current = group;
             if (panel) return;
-            if (group?.valid() && group.items.every(item => item.inspected) &&
-                group.items.some(available)) {
+            if (canOpen(group)) {
                 if (!button.isConnected) status.after(button);
                 if (shortcut) {
                     shortcut = false;

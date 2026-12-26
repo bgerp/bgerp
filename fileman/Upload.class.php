@@ -685,7 +685,8 @@ class fileman_Upload extends core_Manager
         if (!$source) return;
         list($ref, $file) = $source;
 
-        $info = array('size' => (int) $file->fileLen, 'url' => fileman_Files::getUrlToSingle($ref));
+        $info = array('size' => (int) $file->fileLen, 'url' => fileman_Files::getUrlToSingle($ref),
+            'details' => fileman_RichtextMedia::fileDetails($file));
         if (thumb_Img::isAllowedForThumb($ref)) {
             $info['preview'] = fileman_RichtextMedia::getThumbnailUrl($ref);
             // Браузърът заявява по-голямата миниатюра само при отваряне на „Медия“.
@@ -715,6 +716,7 @@ class fileman_Upload extends core_Manager
         self::addUploadCenter($tpl);
         $tpl->push('fileman/js/richtextFiles.js', 'JS', true);
         fileman_RichtextMedia::addPlaylistAssets($tpl);
+        $tpl->push('fileman/css/mediaFiles.css', 'CSS', true);
         $tpl->push('fileman/js/richtextMedia.js', 'JS', true);
         $tpl->push('fileman/js/pickerUploads.js', 'JS', true);
         $settings = array('app' => EF_APP_NAME, 'owner' => fileman_ChunkedUpload::getOwner(),
@@ -723,6 +725,7 @@ class fileman_Upload extends core_Manager
                 'auto' => tr('Автоматично||Auto'), 'grid' => tr('Решетка||Grid'),
                 'small' => tr('Миниатюра||Thumbnail'), 'stack' => tr('Една под друга||Stacked'),
                 'video' => tr('Видео||Video'), 'audio' => tr('Аудио||Audio'),
+                'files' => tr('Списък||List'),
                 'playbackError' => fileman_RichtextMedia::playbackError(),
                 'none' => tr('Без оформление||Original formatting'),
                 'changed' => tr('Текстът е променен. Маркирайте файловете отново.||The text has changed. Select the files again.'),

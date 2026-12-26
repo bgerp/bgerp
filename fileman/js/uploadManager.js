@@ -56,7 +56,7 @@ function filemanRemoveMarker(field, marker, inserted) {
     const index = value.indexOf(marker);
     if (index < 0) return;
     let start = index, end = index + marker.length;
-    const opening = /\[media=(auto|grid|stack|slider|gallery|audio|video)\]\s*$/i.exec(value.slice(0, index));
+    const opening = /\[media=(auto|grid|stack|slider|gallery|audio|video|files)\]\s*$/i.exec(value.slice(0, index));
     const closing = /^\s*\[\/media\]/i.exec(value.slice(end));
     if (opening && closing) {
         start = opening.index;

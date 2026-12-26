@@ -42,8 +42,8 @@ function filemanUploadSelection(list, files, messages, describe, changed, group)
                 if (!Array.isArray(info) || !source.valid() || controller.signal.aborted) return;
                 batch.forEach((key, index) => {
                     for (const item of refs.get(key)) {
-                        const {size, url, preview, mediaPreview, playback} = info[index] || {};
-                        Object.assign(item, {preview, mediaPreview, playback});
+                        const {size, url, preview, mediaPreview, playback, details} = info[index] || {};
+                        Object.assign(item, {preview, mediaPreview, playback, details});
                         if (info[index]) Object.assign(item, {size, url});
                         item.inspected = true;
                         captions.get(item)?.();

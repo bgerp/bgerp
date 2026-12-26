@@ -8,6 +8,7 @@
 <link rel="stylesheet" href="../css/uploadCenter.css">
 <link rel="stylesheet" href="../css/mediaSlider.css">
 <link rel="stylesheet" href="../css/mediaPlaylist.css">
+<link rel="stylesheet" href="../css/mediaFiles.css">
 <body>
 <pre id="report">Running…</pre>
 <form class="richEdit">
@@ -50,7 +51,7 @@ const form = find('form'), editor = find('#body'), report = find('#report');
 const options = {owner:'test', app:'parent-upload-test', error:'Error', incomplete:'Some files have not uploaded.'};
 options.media = {title:'Media', apply:'Apply', back:'Back', auto:'Auto', grid:'Grid', small:'Thumbnail',
     stack:'Stacked', none:'Original', changed:'Text changed', slider:'Slider', gallery:'Gallery',
-    video:'Video', audio:'Audio', playbackError:'Cannot play',
+    video:'Video', audio:'Audio', files:'List', playbackError:'Cannot play',
     player:{prev:'Previous', next:'Next', js:'../../slick/1.9/js/slick.js', css:'../../slick/1.9/css/slick.css'}};
 const inPanel = location.search === '?panel';
 if (inPanel) options.large = {threshold:1};
@@ -523,7 +524,9 @@ async function testPlaylists() {
     const rows = () => document.querySelectorAll('.fm-playlist li[data-src] a');
     // Deliberately unreadable bytes to exercise fallback without any network requests.
     const src = URL.createObjectURL(new Blob(['test'], {type:'video/webm'}));
-    const item = (kind, id) => ({url:'#' + id, playback:{kind, src:src + '#' + id}});
+    const item = (kind, id) => ({url:'#' + id, playback:{kind, src:src + '#' + id},
+        details:{ext:kind === 'video' ? 'WEBM' : 'MP3', size:'1 MB'}});
+    const doc = {url:'#pdf', size:42, details:{ext:'PDF', size:'42 Bytes'}};
     const sound = [item('audio', 'one'), item('audio', 'two')];
     const clip = item('video', 'clip');
     async function show(text, info) {
@@ -536,7 +539,48 @@ async function testPlaylists() {
     }
     const audio = a + '\n' + b + '\n' + a;
     const raw = audio + ' ' + pdf + ' ' + video;
-    await show(raw, [...sound, {size:42}, clip]);
+    const photo = '[img=#photo123]';
+    const img = {url:'#photo', preview:'../../img/32/image.png', details:{ext:'PNG', size:'1 kB'}};
+    const long = '[file=longName]<' + 'A'.repeat(115) + '>.jpg[/file]';
+    const mixed = photo + ' ' + raw + '\n' + long;
+    const info = [img, ...sound, doc, clip, doc];
+    const preview = () => find('.fm-media-preview');
+    await show(mixed, info);
+    const sections = [...preview().children];
+    check(preview().dataset.layout === 'mixed' && sections.length === 5 && sections[0].querySelector('img') &&
+        sections[1].querySelector('audio') && sections[2].querySelector('a').hash === '#pdf' &&
+        sections[3].querySelector('video') && sections[4].textContent.includes('42 Bytes'),
+        'mixed auto groups photos, recordings and documents in selection order');
+    const old = [...preview().querySelectorAll('audio,video')];
+    find('button[data-layout=files]').click();
+    const links = [...preview().querySelectorAll('.fm-media-files > a')];
+    check(links.map(a => a.hash).join() === '#photo,#one,#two,#one,#pdf,#clip,#pdf' &&
+        !preview().querySelector('img,audio,video') && old.every(track => !track.hasAttribute('src')),
+        'list keeps all occurrences, releasing players and previews');
+    check(links[6].querySelector('bdi').textContent.startsWith('<A') && links[6].textContent.startsWith('PDF') &&
+        preview().scrollWidth <= preview().clientWidth + 1, 'trusted file type and full long caption fit the preview');
+    apply();
+    await waitFor(done);
+    check(editor.value === '[media=files]' + mixed + '[/media]', 'one list without nested tags');
+    await show(editor.value, info);
+    check(preview().dataset.layout === 'files', 'reopen a mixed list');
+    find('button[data-layout=mixed]').click();
+    apply();
+    await waitFor(done);
+    const wrap = (type, text) => '[media=' + type + ']' + text + '[/media]';
+    check(editor.value === [wrap('auto', photo), wrap('audio', audio), wrap('files', pdf),
+        wrap('video', video)].join(' ') + '\n' + wrap('files', long), 'auto writes exactly the groups in the preview');
+    await show(editor.value, info);
+    find('button[data-layout=none]').click();
+    apply();
+    await waitFor(done);
+    check(editor.value === mixed, 'restore the exact original selection from mixed groups');
+    await show(pdf + ' ' + pdf, [doc]);
+    check(!find('.fm-layouts button') && preview().querySelectorAll('.fm-media-files a').length === 2,
+        'multiple documents use the list directly');
+    await closePicker(true);
+    await show(raw, [...sound, doc, clip]);
+    find('button[data-layout=video]').click();
     const movie = find('.fm-playlist video');
     check(movie?.playsInline && movie.paused && rows().length === 1 && !find('button[data-layout=auto]'),
         'video preview starts paused and ignores other formats');
@@ -575,7 +619,8 @@ async function testPlaylists() {
     await waitFor(done);
     check(editor.value === '[media=video]' + pair + '[/media]' && !view.hasAttribute('src'),
         'apply the ordered video series and release the preview');
-    await show(a + ' ' + pdf + ' ' + b, [sound[0], {}, sound[1]]);
+    await show(a + ' ' + pdf + ' ' + b, [sound[0], null, sound[1]]);
+    check(!find('.fm-media-files a'), 'missing document metadata cannot create a list link');
     check(document.querySelectorAll('.fm-playlist audio').length === 2, 'a document splits two audio groups in the preview');
     const last = find('.fm-playlist audio');
     await closePicker(true);
@@ -599,11 +644,34 @@ async function testPlaylists() {
     await waitFor(done);
     check(editor.value === 'intro\n[media=audio][file=song1]song1.mp3[/file]\n[file=song2]song2.mp3[/file][/media]',
         'format the just-uploaded group without another upload');
+    editor.value = 'intro';
+    editor.setSelectionRange(5, 5);
+    const fresh = await open();
+    const names = ['cover1.jpg', 'track1.mp3', 'notes1.pdf'];
+    start(fresh, ...names);
+    for (const name of names) {
+        await waitFor(() => blocked.has(name));
+        blocked.get(name)();
+    }
+    await waitFor(() => fresh.contentWindow.sendInfo);
+    fresh.contentWindow.sendInfo([img, sound[0], doc]);
+    await waitFor(action);
+    action().click();
+    check(preview().dataset.layout === 'mixed' && preview().querySelector('img')?.alt === 'cover1.jpg' &&
+        rows()[0].textContent === 'track1.mp3' && preview().querySelector('bdi').textContent === 'notes1.pdf',
+        'fresh uploads default to auto with all selected types');
+    apply();
+    await waitFor(done);
+    check(editor.value === 'intro\n' + names.map((name, i) =>
+        wrap(['auto', 'audio', 'files'][i], '[file=' + name.split('.')[0] + ']' + name + '[/file]')).join('\n') &&
+        names.every(name => sent.filter(file => file === name).length === 1), 'apply fresh mixed media without reupload');
     URL.revokeObjectURL(src);
 }
 async function testMedia() {
     const photo = '[file=pic42]pic42.jpg[/file]', image = '[img=#photo123]', pdf = '[file=doc42]note.pdf[/file]';
-    const img = {size:42, preview:'../../img/32/image.png', mediaPreview:'../../img/32/email_open_image.png'};
+    const img = {size:42, url:'#photo', details:{ext:'PNG', size:'42 Bytes'},
+        preview:'../../img/32/image.png', mediaPreview:'../../img/32/email_open_image.png'};
+    const doc = {size:18, url:'#pdf', details:{ext:'PDF', size:'18 Bytes'}};
     const action = () => find('.ef-frame-dialog > .ef-frame-dialog-bar .fm-media-button');
     const preview = () => find('.fm-media-preview');
     const apply = () => find('.fm-media-panel button:last-child');
@@ -613,7 +681,7 @@ async function testMedia() {
     editor.setSelectionRange(before.length, before.length + raw.length);
     let frame = await open();
     check(!action(), 'media waits for permitted previews');
-    frame.contentWindow.sendInfo([img, img, {size:18}]);
+    frame.contentWindow.sendInfo([img, img, doc]);
     await waitFor(action);
     const rows = frame.contentDocument.querySelectorAll('.fm-choice input');
     rows[0].click();
@@ -625,8 +693,8 @@ async function testMedia() {
     await waitFor(() => preview()?.querySelector('img')?.naturalWidth);
     check(preview().querySelector('img').src.endsWith('/email_open_image.png') &&
         !preview().querySelector('.fm-preview-loading'), 'media loads the larger preview only on demand');
-    check(preview().querySelectorAll('img').length === 2 && preview().dataset.layout === 'auto' &&
-        document.querySelectorAll('dialog[open]').length === 1 && !frame.offsetWidth, 'one dialog previews only selected images');
+    check(preview().querySelectorAll('img').length === 2 && preview().dataset.layout === 'mixed' && find('.fm-media-files a') &&
+        document.querySelectorAll('dialog[open]').length === 1 && !frame.offsetWidth, 'one dialog previews selected images and document');
     find('button[data-layout=grid]').click();
     check(preview().dataset.layout === 'grid' && editor.value === before + raw + after, 'live layout preview leaves editor unchanged');
     const track = () => find('.fm-media-preview .slick-initialized');
@@ -663,7 +731,7 @@ async function testMedia() {
     check(filemanPicker.openMedia(editor), 'image shortcut uses the file picker for selected images');
     frame = find('.ef-dialog-frame');
     await waitFor(() => frame.contentWindow.sendInfo);
-    frame.contentWindow.sendInfo([img, img, {size:18}]);
+    frame.contentWindow.sendInfo([img, img, doc]);
     await waitFor(preview);
     check(preview().dataset.layout === 'stack', 'reopen a media group with its current layout');
     find('button[data-layout=gallery]').click();
@@ -676,7 +744,7 @@ async function testMedia() {
     check(filemanPicker.openMedia(editor), 'image shortcut reopens an interactive group');
     frame = find('.ef-dialog-frame');
     await waitFor(() => frame.contentWindow.sendInfo);
-    frame.contentWindow.sendInfo([img, img, {size:18}]);
+    frame.contentWindow.sendInfo([img, img, doc]);
     await waitFor(track);
     check(preview().dataset.layout === 'gallery' && count() === '1 / 2', 'reopened gallery is interactive');
     find('button[data-layout=none]').click();
@@ -761,10 +829,13 @@ async function testRichSelection() {
     blocked.get('photo.png')();
     await waitFor(() => label() === 'Done' && acknowledged.includes('photo.png'));
     await waitFor(() => frame.contentWindow.sendInfo);
-    frame.contentWindow.sendInfo([{size:10}, {size:10, preview:'../../img/32/image.png'}]);
+    frame.contentWindow.sendInfo([{size:10, url:'#order', details:{ext:'TXT', size:'10 Bytes'}},
+        {size:10, url:'#photo', details:{ext:'PNG', size:'10 Bytes'}, preview:'../../img/32/image.png'}]);
     await waitFor(() => find('.fm-media-button'));
     find('.fm-media-button').click();
     check(find('.fm-media-preview img').alt === 'photo', 'pasted photo available for layout after Hide and reopen');
+    check(find('.fm-media-preview').dataset.layout === 'mixed' && find('.fm-media-files bdi').textContent === 'order.txt',
+        'mixed pasted group includes the document after Hide and reopen');
     find('.fm-media-panel .fm-media-button').click();
     check(editor.value.indexOf('[file=order]') > 0 && editor.value.indexOf('[img=#photo]') > editor.value.indexOf('[file=order]') &&
         !started.includes('skip.txt') && submit(), 'mixed ordered results inserted once before Done');

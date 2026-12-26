@@ -98,6 +98,8 @@ class arr {
     }
 }
 class cls { static function get($name) { return new $name(); } }
+class type_Bigint { function toVerbal($value) { return $this->toVerbal_($value); } }
+require getFullPath('fileman/FileSize.class.php');
 class type_Varchar { static function escape($value) { return htmlspecialchars($value); } }
 class ET {
     public $html = '';
@@ -430,8 +432,9 @@ try {
     Fixture::$file = (object) array('id'=>14, 'dataId'=>11, 'fileLen'=>58, 'name'=>'photo.png');
     Fixture::$initSize = array('file01-2', '#demo', '#absent', '<a>', array());
     $controller->act_RichtextFiles();
-    checkPaste(Fixture::$result === array(array('size'=>58,'url'=>'/single/file01-2'),
-        array('size'=>58,'url'=>'/single/file01','preview'=>'/thumb/deferred','mediaPreview'=>'/thumb/deferred'), null,null,null),
+    $details = array('ext'=>'PNG', 'size'=>"58\u{00a0}Bytes");
+    checkPaste(Fixture::$result === array(array('size'=>58,'url'=>'/single/file01-2','details'=>$details),
+        array('size'=>58,'url'=>'/single/file01','details'=>$details,'preview'=>'/thumb/deferred','mediaPreview'=>'/thumb/deferred'), null,null,null),
         'version and allowed gallery preview');
     $render = function ($text, &$assets = null) {
         $mvc = new class {
@@ -478,6 +481,18 @@ try {
     }
     Fixture::$file->name = 'photo.png';
     $raw = "[file=file01]text.txt[/file]\n[img=#demo]";
+    $list = "[media=files]{$recordings}\n[img=#demo][/media]";
+    $html = $render($list, $assets);
+    checkPaste($assets === array('fileman/css/mediaFiles.css') && substr_count($html, "href='/single/file01-2'") === 2 &&
+        substr_count($html, '<small>PNG</small>') === 4 && substr_count($html, $details['size']) === 4 &&
+        strpos($html, 'A &amp; B') !== false && strpos($html, 'x&lt;y.txt') !== false &&
+        strpos($html, 'Again') < strpos($html, '>demo<'), 'list uses safe labels, real type, size, order, version and gallery');
+    checkPaste(strpos($html, 'data-src') === false && strpos($html, 'image:') === false, 'no downloads in file list');
+    foreach (array(array('text'=>'plain'), array('renderForLlm'=>true)) as $mode) {
+        Mode::$modes = $mode;
+        checkPaste($render($list, $assets) === $recordings . "\ndemo" && !$assets, 'file list text keeps references');
+    }
+    Mode::$modes = array();
     $block = "[media=auto]{$raw}[/media]";
     checkPaste($render($raw) === $raw && $render('[media=unknown]' . $raw . '[/media]') === '[media=unknown]' . $raw . '[/media]',
         'ordinary tags and unknown formatting are unchanged');
@@ -518,11 +533,17 @@ try {
         $html = $render($gallery, $assets);
         checkPaste(!$assets && substr_count($html, ':absolute:') === 2 && strpos($html, 'data-thumb') === false,
             'gallery prints all photos without scripts');
+        $html = $render($list, $assets);
+        checkPaste(!$assets && substr_count($html, 'link:') === 4 && substr_count($html, 'link:file01-2') === 2,
+            'file list prints ordinary links including versioned files');
         $html = $render(str_replace('auto', 'stack', $block));
         checkPaste(substr_count($html, ':absolute:') === 2 && strpos($html, 'display:grid') === false, 'static image layout');
     }
     Mode::$modes = array();
     Fixture::$group = false;
+    $html = $render($list, $assets);
+    checkPaste(substr_count($html, 'no-access') === 1 && strpos($html, 'demo') === false && substr_count($html, 'href=') === 3,
+        'file list enforces gallery rights per row');
     $html = $render($gallery, $assets);
     checkPaste(!$assets && strpos($html, 'data-thumb') === false && substr_count($html, 'no-access') === 1 && substr_count($html, 'image:') === 1,
         'missing gallery rights keep permitted files visible without interactive controls');
@@ -531,11 +552,15 @@ try {
     checkPaste(Fixture::$result[0] && !Fixture::$result[1], 'no metadata for inaccessible gallery');
     Fixture::$group = true;
     Fixture::$download = false;
+    $html = $render($list, $assets);
+    checkPaste(substr_count($html, 'no-access') === 4 && !preg_match('/href=|small|Again|demo/', $html),
+        'no file list links, sizes, extensions or captions after losing access');
     checkPaste(substr_count($render($block), 'no-access') === 2, 'no media on denied download');
     $controller->act_RichtextFiles();
     checkPaste(!array_filter(Fixture::$result), 'no preview without file rights');
     Fixture::$download = true;
     Fixture::$file->dangerRate = 0.1;
+    checkPaste(substr_count($render($list), 'no-access') === 4, 'list rejects unsafe files');
     checkPaste(substr_count($render($block), 'no-access') === 2, 'no media for unsafe files');
     $html = $render($gallery, $assets);
     checkPaste(!$assets && strpos($html, 'data-thumb') === false && substr_count($html, 'no-access') === 2,

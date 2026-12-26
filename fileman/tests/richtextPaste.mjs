@@ -184,6 +184,53 @@ test('Слайдерът и галерията пазят версиите, по
     }
 });
 
+test('Автоматичното оформление групира по проверения тип и запазва всяко срещане', () => {
+    const photo = '[img=#Снимка]', pdf = '[file=note1-2]clip.mp4[/file]';
+    const sound = '[file=song1]track[/file]', clip = '[file=clip1]movie[/file]';
+    const raw = [photo, pdf, sound, sound, pdf, sound, clip].join('\n');
+    const {field, group} = selectFiles(raw);
+    const [image, doc, first, second, skipped, last, movie] = group.items;
+    for (const item of group.items) Object.assign(item, {url:'/single', details:{size:'1 kB'}});
+    image.preview = '/thumb';
+    first.playback = second.playback = last.playback = {kind:'audio', src:'/play'};
+    movie.playback = {kind:'video', src:'/play'};
+    skipped.checked = false;
+    const chosen = group.items.filter(item => item.checked);
+    assert.equal(group.format(group.items, 'mixed'), false);
+    assert.equal(field.value, raw);
+    assert.ok(group.format(chosen, 'mixed'));
+    const wrap = (layout, body) => '[media=' + layout + ']' + body + '[/media]';
+    assert.equal(field.value, [wrap('auto', photo), wrap('files', pdf), wrap('audio', sound + '\n' + sound),
+        pdf, wrap('audio', sound), wrap('video', clip)].join('\n'));
+    const reopened = selectFiles(field.value);
+    assert.equal(reopened.group.items[1].block.layout, 'files');
+    assert.equal(reopened.group.items[3].block.layout, 'audio');
+    assert.ok(group.format(chosen, 'none'));
+    assert.equal(field.value, raw);
+    delete doc.details;
+    assert.equal(group.format(chosen, 'mixed'), false);
+    assert.equal(group.format(chosen, 'files'), false);
+    assert.equal(field.value, raw);
+});
+
+test('Списъкът се редактира, подрежда и премахва без вложени или празни блокове', () => {
+    const doc = '[file=abcd-2]отчет.pdf[/file]', image = '[img=#Снимка]';
+    const raw = doc + '\t' + image;
+    const {field, group} = selectFiles(raw);
+    for (const item of group.items) Object.assign(item, {url:'/single', details:{size:'1 kB'}});
+    group.items[1].preview = '/thumb';
+    assert.ok(group.format(group.items, 'files'));
+    assert.equal(field.value, '[media=files]' + raw + '[/media]');
+    assert.ok(group.move(group.items[1], 0));
+    assert.equal(field.value, '[media=files]' + image + '\t' + doc + '[/media]');
+    assert.ok(group.remove([group.items[0]]));
+    const view = editor('a ' + field.value + ' b');
+    view.context.filemanRemoveMarker(view.field, doc);
+    assert.equal(view.field.value, 'a  b');
+    assert.ok(group.format(group.items, 'none'));
+    assert.equal(field.value, doc);
+});
+
 test('Поредиците изискват правилния тип, пазят версиите и не поглъщат другите файлове', () => {
     const file = '[file=abcd-2]clip.mp4[/file]', doc = '[file=note1]clip.mp4[/file]';
     const raw = file + '\n' + file + ' ' + doc + ' ' + file;

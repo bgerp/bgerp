@@ -1,3 +1,10 @@
+// Използваме проверените данни за файла, а не разширението в надписа.
+function filemanMediaKind(item) {
+    if (item.preview) return 'auto';
+    if (item.fh && item.playback?.src && ['audio', 'video'].includes(item.playback.kind)) return item.playback.kind;
+    if (item.details && item.url) return 'files';
+}
+
 // Всяко срещане в маркирания откъс е отделен ред. Пазим маркерите и
 // разделителите дословно, включително при две препратки към един файл.
 function filemanRichtextFiles(field, from = field.selectionStart, to = field.selectionEnd) {
@@ -8,7 +15,7 @@ function filemanRichtextFiles(field, from = field.selectionStart, to = field.sel
     let start = value.indexOf(selected, from);
     let end = start + selected.length;
     // Маркиране на съдържанието на вече оформен блок го отваря за редакция.
-    const opening = /\[media=(auto|grid|stack|slider|gallery|audio|video)\]$/i.exec(value.slice(0, start));
+    const opening = /\[media=(auto|grid|stack|slider|gallery|audio|video|files)\]$/i.exec(value.slice(0, start));
     if (opening && /^\[\/media\]/i.test(value.slice(end))) {
         start -= opening[0].length;
         end += 8;
@@ -20,7 +27,7 @@ function filemanRichtextFiles(field, from = field.selectionStart, to = field.sel
     // Само цели маркери от RichEdit. При смесен текст и вложено форматиране остава обичайният избор.
     const tag = /\[file=([a-z0-9]{4,32}(?:-[1-9][0-9]*)?)\]([^\[\]\r\n]*)\[\/file\]|\[img=#([^\[\]\r\n]+)\]/iy;
     const space = /\s*/y;
-    const layout = /\[media=(auto|grid|stack|slider|gallery|audio|video)\]/iy;
+    const layout = /\[media=(auto|grid|stack|slider|gallery|audio|video|files)\]/iy;
     let block;
     let offset = start;
     while (offset < end) {
@@ -65,8 +72,36 @@ function filemanRichtextFiles(field, from = field.selectionStart, to = field.sel
         field.dispatchEvent(new Event('input', {bubbles: true}));
     }
 
+    // Една и съща подредба за прегледа и записа. Смесеният избор създава
+    // обичайните блокове по вид, без да обгръща или премества пропуснатите редове.
+    function mediaGroups(chosen, layout) {
+        const selected = new Set(chosen);
+        if (!selected.size || selected.size !== chosen.length) return;
+        const groups = [];
+        let group;
+        for (const item of items) {
+            if (!selected.delete(item)) {
+                group = null;
+                continue;
+            }
+            const kind = filemanMediaKind(item);
+            if (!item.checked || !kind) return;
+            const mode = layout === 'mixed' ? kind : layout;
+            if (mode === 'files') {
+                if (!item.details || !item.url) return;
+            } else if (mode !== 'none' && mode !== kind &&
+                !(kind === 'auto' && ['grid', 'stack', 'slider', 'gallery'].includes(mode))) return;
+            if (group?.layout !== mode) {
+                group = {layout: mode, items: []};
+                groups.push(group);
+            }
+            group.items.push(item);
+        }
+        if (!selected.size) return groups;
+    }
+
     return {
-        items, valid,
+        items, valid, mediaGroups,
         position: () => ({start: end, end}),
         // Разделителите и непосочените файлове остават по местата си.
         canSlide(chosen) {
@@ -74,16 +109,13 @@ function filemanRichtextFiles(field, from = field.selectionStart, to = field.sel
             return chosen.length > 1 && start >= 0 && chosen.every((item, i) => items[start + i] === item);
         },
         format(chosen, layout) {
-            if (!valid() || !['auto', 'grid', 'stack', 'slider', 'gallery', 'audio', 'video', 'none'].includes(layout) || !chosen.length ||
-                (['slider', 'gallery'].includes(layout) && !this.canSlide(chosen)) ||
-                !chosen.every(item => items.includes(item) && item.checked)) return false;
-            const playback = layout === 'audio' || layout === 'video';
-            if (!chosen.every(item => {
-                if (layout === 'none') return item.preview || item.playback;
-                return playback ? item.fh && item.playback?.kind === layout && item.playback.src : item.preview;
-            })) return false;
-            const block = layout === 'none' ? null : {layout};
-            for (const item of chosen) item.block = block;
+            if (!valid() || (['slider', 'gallery'].includes(layout) && !this.canSlide(chosen))) return false;
+            const groups = mediaGroups(chosen, layout);
+            if (!groups) return false;
+            for (const group of groups) {
+                const block = group.layout === 'none' ? null : {layout: group.layout};
+                for (const item of group.items) item.block = block;
+            }
             write();
             return true;
         },
