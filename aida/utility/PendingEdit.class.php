@@ -205,10 +205,20 @@ class aida_utility_PendingEdit
     public static function describeText($mvc, $id, $skipUserIds = array())
     {
         $info = self::describe($mvc, $id, $skipUserIds);
-        if (!$info) {
 
-            return '';
-        }
+        return $info ? self::getText($info + array('docHandle' => '#' . $mvc->getHandle($id))) : '';
+    }
+
+
+    /**
+     * Описаната Заявка като изречение
+     *
+     * @param array $info от describe() с docHandle
+     *
+     * @return string
+     */
+    public static function getText($info)
+    {
         $names = array();
         foreach ($info['openedBy'] as $user) {
             $marks = array();
@@ -217,7 +227,7 @@ class aida_utility_PendingEdit
             $names[] = $user['nick'] . ($marks ? ' (' . implode(', ', $marks) . ')' : '');
         }
 
-        return ' #' . $mvc->getHandle($id) . ' is a request (Заявка) and stays one. Opened by others: ' . ($names ? implode(', ', $names) : 'nobody') . '.';
+        return " {$info['docHandle']} is a request (Заявка) and stays one. Opened by others: " . ($names ? implode(', ', $names) : 'nobody') . '.';
     }
 
 

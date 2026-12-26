@@ -43,6 +43,25 @@ class aida_command_Batches
                     'required'   => array('docHandle'),
                 ),
             ),
+            // Редовете на документ, които могат да имат партиди, и разписаните партиди
+            'batches.getRows' => array(
+                'version' => 1,
+                'write'   => false,
+                'packs'   => 'batch',
+                'params'  => array('type' => 'object', 'properties' => array('docHandle' => $text), 'required' => array('docHandle')),
+            ),
+            // batches: batch и quantity (0 я маха); replace - списъкът е цялото разпределение; product вместо detailType и detailId
+            'batches.setRow' => array(
+                'version' => 1,
+                'write'   => true,
+                'packs'   => 'batch',
+                'params'  => array(
+                    'type'       => 'object',
+                    'properties' => array('docHandle' => $text, 'detailType' => $text, 'detailId' => array('type' => 'integer'), 'product' => $text,
+                        'batches' => array('type' => 'array'), 'replace' => array('type' => 'boolean'), 'force' => array('type' => 'boolean')),
+                    'required'   => array('docHandle', 'batches'),
+                ),
+            ),
         );
     }
 
@@ -59,6 +78,11 @@ class aida_command_Batches
     public function run($command, $args, $context)
     {
         if ($command === 'batches.setDefinition') return aida_Commands::fromRefusal(aida_utility_Batches::setDefinition($args));
+
+        if ($command === 'batches.getRows') return aida_Commands::fromRefusal(aida_utility_RowBatches::getRows($args));
+        if ($command === 'batches.setRow') {
+            return aida_Commands::fromRefusal(aida_utility_RowBatches::setRows($args, array(aida_utility_DocumentAuthor::getAidaId($context['identity'] ?? array()))));
+        }
 
         return aida_utility_Batches::getDefinitions($args);
     }

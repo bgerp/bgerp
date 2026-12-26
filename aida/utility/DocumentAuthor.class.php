@@ -83,7 +83,8 @@ class aida_utility_DocumentAuthor
     }
 
 
-    protected static function getAidaId($identity)
+    /** Id-то на Аида или 0 */
+    public static function getAidaId($identity)
     {
         return empty($identity['aidaId']) ? 0 : (int) call_user_func($identity['aidaId']);
     }

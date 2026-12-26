@@ -146,6 +146,45 @@ class aida_command_Documents
                     'required'   => array('docHandle', 'detailType'),
                 ),
             ),
+            'documents.addRow' => array(
+                'version' => 1,
+                'write'   => true,
+                'params'  => array(
+                    'type'       => 'object',
+                    'properties' => array('docHandle' => $text, 'detailType' => $text, 'params' => array('type' => 'object'), 'force' => $bool),
+                    'required'   => array('docHandle', 'detailType', 'params'),
+                ),
+            ),
+            // detailId с params (или replaceWith) и expectedVersion - един ред; rows - няколко, всеки със своите
+            'documents.editRow' => array(
+                'version' => 1,
+                'write'   => true,
+                'params'  => array(
+                    'type'       => 'object',
+                    'properties' => array('docHandle' => $text, 'detailType' => $text, 'detailId' => $int, 'params' => array('type' => 'object'), 'replaceWith' => $text,
+                        'generic' => $text, 'expectedVersion' => $text, 'rows' => $list, 'force' => $bool),
+                    'required'   => array('docHandle', 'detailType'),
+                ),
+            ),
+            'documents.deleteRow' => array(
+                'version' => 1,
+                'write'   => true,
+                'params'  => array(
+                    'type'       => 'object',
+                    'properties' => array('docHandle' => $text, 'detailType' => $text, 'detailId' => $int, 'detailIds' => $list),
+                    'required'   => array('docHandle', 'detailType'),
+                ),
+            ),
+            // Съществуващи артикули; rowKey на реда пази от повторен запис
+            'documents.addProducts' => array(
+                'version' => 1,
+                'write'   => true,
+                'params'  => array(
+                    'type'       => 'object',
+                    'properties' => array('docHandle' => $text, 'rows' => $list),
+                    'required'   => array('docHandle', 'rows'),
+                ),
+            ),
             // token - от поле на коя да е форма; folderHandle - само локациите на този контрагент
             'documents.findFieldOptions' => array(
                 'version' => 1,
@@ -197,6 +236,10 @@ class aida_command_Documents
             case 'documents.getRowForm':
             case 'documents.getRowEditForm':
             case 'documents.findFieldOptions':
+            case 'documents.addRow':
+            case 'documents.editRow':
+            case 'documents.deleteRow':
+            case 'documents.addProducts':
 
                 return $this->runForm($command, $args, $context);
             case 'documents.getLinks':
@@ -218,7 +261,7 @@ class aida_command_Documents
      */
     protected function runForm($command, $args, $context)
     {
-        $isWrite = in_array($command, array('documents.create', 'documents.edit'), true);
+        $isWrite = $this->getCommands()[$command]['write'];
         try {
             return aida_utility_CurrentContext::run($args['current'] ?? null, function () use ($command, $args, $context) {
                 $identity = $context['identity'] ?? array();
@@ -249,6 +292,14 @@ class aida_command_Documents
                     case 'documents.getRowEditForm':
                         $res = aida_utility_DocumentRows::getRowEditForm($args);
                         break;
+                    case 'documents.addProducts':
+                        $res = aida_utility_ProductRows::create($args, $context);
+                        break;
+                    case 'documents.addRow':
+                    case 'documents.editRow':
+                    case 'documents.deleteRow':
+                        $res = $this->writeRow($command, $args, $identity);
+                        break;
                     default:
                         // Формите, които питащият подготвя сам (виж aida_utility_FieldOptions)
                         $res = aida_utility_FieldOptions::searchFieldOptions(trim($args['token']), trim($args['query']) ?: null, !empty($args['limit']) ? $args['limit'] : aida_utility_FieldOptions::FIELD_OPTIONS_DEFAULT_LIMIT,
@@ -263,5 +314,45 @@ class aida_command_Documents
 
             return aida_Commands::error('failed', $isWrite ? 'A problem occurred while saving the document' : 'A problem occurred while retrieving the information');
         }
+    }
+
+
+    /**
+     * Добавяне, редакция и изтриване на редове. След запис в Заявка - и кой друг я е отварял
+     *
+     * @return array
+     */
+    protected function writeRow($command, $args, $identity)
+    {
+        $docHandle = trim($args['docHandle']);
+        $detailType = trim($args['detailType']);
+        $force = !empty($args['force']);
+        if ($command === 'documents.addRow') {
+            $res = aida_utility_RowEdit::addRow($docHandle, $detailType, $args['params'] ?? array(), $force, $receipt);
+            $written = $receipt['status'] === 'saved';
+        } elseif ($command === 'documents.editRow') {
+            if (!empty($args['rows'])) {
+                if (count($args['rows']) > 100 || !empty($args['detailId']) || !empty($args['params']) || !empty($args['replaceWith'])) {
+                    return array('error' => 'pass either detailId with params or up to 100 rows. Nothing was saved.', 'reason' => 'invalid_params');
+                }
+                $res = aida_utility_RowEdit::editRows($docHandle, $detailType, $args['rows'], $force);
+            } else {
+                $res = aida_utility_RowEdit::editRow($docHandle, $detailType, $args['detailId'] ?? 0, $args['params'] ?? array(), $force, $args['expectedVersion'] ?? null, $args['replaceWith'] ?? null, $args['generic'] ?? null);
+            }
+            $written = !empty($res['changed']) || array_filter(array_column($res['rows'] ?? array(), 'changed'));
+        } elseif (!empty($args['detailIds'])) {
+            if (isset($args['detailId']) || count($args['detailIds']) > 100) return array('error' => 'pass either detailId or up to 100 detailIds', 'reason' => 'invalid_params');
+            $res = aida_utility_RowEdit::deleteRows($docHandle, $detailType, $args['detailIds']);
+            $written = array_sum($res['counts'] ?? array()) > 0;
+        } else {
+            $res = aida_utility_RowEdit::deleteRow($docHandle, $detailType, $args['detailId'] ?? 0);
+            $written = isset($res['outcome']);
+        }
+        if (!$written) return $res;
+
+        $target = aida_utility_Handles::getDocument($docHandle);
+        $request = isset($target->error) ? null : aida_utility_PendingEdit::describe($target->mvc, $target->masterId, array(aida_utility_DocumentAuthor::getAidaId($identity)));
+
+        return $request ? $res + array('request' => $request + array('docHandle' => '#' . $target->mvc->getHandle($target->masterId))) : $res;
     }
 }
