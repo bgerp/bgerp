@@ -35,6 +35,24 @@ class aida_utility_FolderCover
 
 
     /**
+     * Корица, която текущият потребител може да редактира (виж aida_utility_DocumentEdit::resolveEditableDoc())
+     */
+    public static function getEditable($folderHandle)
+    {
+        $target = aida_utility_Handles::getFolderCover($folderHandle);
+        if (isset($target->error)) return $target;
+        if (!$target->mvc->haveRightFor('edit', $target->rec)) {
+            return (object) array('error' => "You do not have rights to edit the cover of {$target->handle}.", 'reason' => 'no_rights');
+        }
+        $target->formMode = 'edit';
+        $target->submitCmd = 'save';
+        $target->isCover = true;
+
+        return $target;
+    }
+
+
+    /**
      * Корицата по хендъл на папка
      *
      * @param string $folderHandle

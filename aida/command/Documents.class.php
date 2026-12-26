@@ -94,6 +94,28 @@ class aida_command_Documents
                 'write'   => true,
                 'params'  => array('type' => 'object', 'properties' => $form + array('force' => $bool, 'author' => $text), 'required' => array('type', 'params')),
             ),
+            // Формата на черновата или заявката, а при издаден документ - на "Промяна". docHandle може да е и папка (корицата ѝ)
+            'documents.getEditForm' => array(
+                'version' => 1,
+                'write'   => false,
+                'params'  => array(
+                    'type'       => 'object',
+                    'properties' => array('docHandle' => $text, 'params' => array('type' => 'object'), 'fields' => $list, 'textView' => $text,
+                        'textRange' => array('type' => 'object'), 'current' => $list),
+                    'required'   => array('docHandle'),
+                ),
+            ),
+            // expectedVersion - от documents.getEditForm; textEdits - точкови поправки по полета (виж aida_utility_TextEdits)
+            'documents.edit' => array(
+                'version' => 1,
+                'write'   => true,
+                'params'  => array(
+                    'type'       => 'object',
+                    'properties' => array('docHandle' => $text, 'params' => array('type' => 'object'), 'textEdits' => array('type' => 'object'),
+                        'expectedVersion' => $text, 'force' => $bool, 'current' => $list),
+                    'required'   => array('docHandle'),
+                ),
+            ),
             'documents.getLinks' => array(
                 'version' => 1,
                 'write'   => false,
@@ -129,6 +151,8 @@ class aida_command_Documents
             case 'documents.getCreatableTypes':
             case 'documents.getCreateForm':
             case 'documents.create':
+            case 'documents.getEditForm':
+            case 'documents.edit':
 
                 return $this->runForm($command, $args, $context);
             case 'documents.getLinks':
@@ -146,23 +170,38 @@ class aida_command_Documents
 
 
     /**
-     * Командите за нов документ, с избраните от потребителя текущи обекти
+     * Командите за нов документ и за редакция, с избраните от потребителя текущи обекти
      */
     protected function runForm($command, $args, $context)
     {
+        $isWrite = in_array($command, array('documents.create', 'documents.edit'), true);
         try {
             return aida_utility_CurrentContext::run($args['current'] ?? null, function () use ($command, $args, $context) {
-                if ($command === 'documents.getCreatableTypes') $res = aida_utility_DocumentForm::getCreatableTypes($args['contextHandle']);
-                elseif ($command === 'documents.getCreateForm') $res = aida_utility_DocumentForm::getCreateForm($args);
-                else $res = aida_utility_DocumentForm::create($args, $context['identity'] ?? array());
+                $identity = $context['identity'] ?? array();
+                switch ($command) {
+                    case 'documents.getCreatableTypes':
+                        $res = aida_utility_DocumentForm::getCreatableTypes($args['contextHandle']);
+                        break;
+                    case 'documents.getCreateForm':
+                        $res = aida_utility_DocumentForm::getCreateForm($args);
+                        break;
+                    case 'documents.create':
+                        $res = aida_utility_DocumentForm::create($args, $identity);
+                        break;
+                    case 'documents.getEditForm':
+                        $res = aida_utility_DocumentEdit::buildDocEditSchema(trim($args['docHandle']), $args['params'] ?? array(), $args);
+                        break;
+                    default:
+                        $res = aida_utility_DocumentEdit::edit($args, $identity);
+                }
 
                 return aida_Commands::fromRefusal($res);
-            }, $command === 'documents.create');
+            }, $isWrite);
         } catch (core_exception_Expect $e) {
             wp('AIDA_DOCUMENTS_ERR', $e);
             log_System::logErr('AIDA_DOCUMENTS_ERR:' . $e->getMessage());
 
-            return aida_Commands::error('failed', 'A problem occurred while retrieving the information');
+            return aida_Commands::error('failed', $isWrite ? 'A problem occurred while saving the document' : 'A problem occurred while retrieving the information');
         }
     }
 }

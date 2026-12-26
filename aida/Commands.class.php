@@ -165,7 +165,7 @@ class aida_Commands
         if (!isset($res['error'])) return $res;
         $reason = $res['reason'] ?? null;
         $codes = array('no_rights' => 'forbidden', 'no_access' => 'forbidden', 'missing_document' => 'not_found', 'unknown_param' => 'not_found',
-            'file_not_found' => 'not_found', 'busy' => 'conflict', 'not_available' => 'unavailable', 'timeout' => 'unavailable', 'no_add_rights' => 'forbidden', 'save_failed' => 'internal');
+            'file_not_found' => 'not_found', 'busy' => 'conflict', 'stale_document' => 'conflict', 'not_available' => 'unavailable', 'timeout' => 'unavailable', 'no_add_rights' => 'forbidden', 'save_failed' => 'internal');
         $unknown = !empty($res['outcomeUnknown']);
         $extra = $reason === null ? array() : array('reason' => $reason);
         if ($unknown) $extra['writeOutcome'] = 'unknown';
