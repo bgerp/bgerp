@@ -55,7 +55,7 @@ options.media = {title:'Media', apply:'Apply', back:'Back', auto:'Auto', grid:'G
     player:{prev:'Previous', next:'Next', js:'../../slick/1.9/js/slick.js', css:'../../slick/1.9/css/slick.css'}};
 const inPanel = location.search === '?panel';
 if (inPanel) options.large = {threshold:1};
-const started = [], sent = [], acknowledged = [], discarded = [], blocked = new Map();
+const started = [], sent = [], acknowledged = [], discarded = [], stopped = [], blocked = new Map();
 const refreshes = [];
 let failRefresh = false;
 const originalFetch = window.fetch;
@@ -134,6 +134,7 @@ function filemanUploadClient(url) {
             }
             if (action === 'ack') acknowledged.push(id);
             if (action === 'discard') discarded.push(id);
+            if (action === 'stop') stopped.push(id);
             return {ok:true};
         },
         cancel() { cancel?.(); }
@@ -1213,7 +1214,7 @@ async function testRichSelection() {
     check(blocked.has('stop1.txt') && label() === 'Hide', 'declining Stop keeps the batch running');
     doc.defaultView.confirm = () => true;
     doc.querySelector('.fm-stop-batch').click();
-    await waitFor(() => discarded.includes('stop1.txt') && !form.deferRichtextRefresh);
+    await waitFor(() => stopped.includes('stop1.txt') && !form.deferRichtextRefresh);
     check(!blocked.size && !started.includes('stop2.txt') && editor.value.includes('[file=kept]') &&
         doc.querySelectorAll('.fm-choice').length === 2 && doc.querySelector('#uploadBtn').textContent === 'Upload again',
         'Stop keeps completed attachments and offers only cancelled originals for retry');

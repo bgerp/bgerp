@@ -22,8 +22,9 @@ $(function () {
             // Оригиналите остават за нов избор само в този диалог и със същия начин на прикачване.
             const retry = [];
             for (const job of unfinished()) {
-                if (job.file && !!job.options.token === !!manager.describe) retry.push(job.file);
-                job.command('cancel');
+                const canRetry = job.file && !!job.options.token === !!manager.describe;
+                if (canRetry) retry.push(job.file);
+                job.command(canRetry && job.options.owner ? 'stop' : 'cancel');
             }
             for (const file of retry) stopped.add(file);
             if (retry.length) selection.select(retry, input.multiple);

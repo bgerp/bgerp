@@ -406,6 +406,7 @@ function filemanUploadManager(options, onChange, onComplete, panel) {
         job.command = (action, file) => {
             if (job.cancelled) return;
             if (action === 'cancel') return forget(job, 'discard');
+            if (action === 'stop') return forget(job, 'stop');
             if (action === 'pause' && job.state !== 'complete') {
                 job.data.paused = true;
                 job.recheck = true;
@@ -446,7 +447,7 @@ function filemanUploadManager(options, onChange, onComplete, panel) {
         if (!store) return;
         if (data.uploadId && action !== 'undone') {
             // Не възстановяваме отказан или вече прикачен файл при временно прекъснала връзка.
-            data.cleanup = action;
+            data.cleanup = action === 'stop' ? 'discard' : action;
             await store.save(data);
             if (data.copied) await store.removeCopy(data.key);
             const reply = await client().control(action, data.uploadId);
@@ -465,6 +466,17 @@ function filemanUploadManager(options, onChange, onComplete, panel) {
         }
         if (job.cancelled) return;
         if (result.acknowledged && !job.data.delivered) return forget(job, 'ack');
+        // След успешен повторен избор махаме само изоставения ред от същото поле.
+        // Отделните имена, изричната пауза и другите работещи опашки остават независими.
+        if (job.reusedFrom && page && job.data.page === page) {
+            for (const old of jobs) {
+                if (old === job || old.busy || old.data.paused || old.data.uploadId !== job.reusedFrom ||
+                    old.data.page !== page || identity(old.data) !== identity(job.data) ||
+                    !['select','mismatch','interrupted','error','paused'].includes(old.state)) continue;
+                await forget(old, 'discard');
+            }
+            if (job.cancelled) return;
+        }
         // В „Моите файлове“ крайният резултат е самият файл, включително след F5.
         const uploadOnly = options.uploadOnly && job.data.page === page;
         if ((attach || uploadOnly) && hasTarget() && onComplete(job, result)) {
@@ -500,6 +512,10 @@ function filemanUploadManager(options, onChange, onComplete, panel) {
         const transport = job.client = client(job);
         const cancelled = () => job.cancelled || job.recheck || (job.live && options.cancelled?.(job));
         let server = job.resume;
+        function acceptedParts(reply) {
+            job.reusedFrom = reply.reusedFrom;
+            job.percent = data.size && reply.received ? Math.min(99, Math.floor(reply.received * 100 / data.size)) : 0;
+        }
         function failed(reply) {
             if (reply && reply.ok) return false;
             if (reply?.undone) {
@@ -521,9 +537,9 @@ function filemanUploadManager(options, onChange, onComplete, panel) {
             server = await transport.control('status', data.uploadId);
             if (cancelled() || failed(server)) return;
             if (server.fileHash !== data.sha256) return update(job, 'error', error);
+            acceptedParts(server);
             if (receipt(server)) return complete(job, server, attach);
             if (waiting) return update(job, 'interrupted', options.large.interrupted);
-            job.percent = data.size ? Math.min(99, Math.floor(server.received * 100 / data.size)) : 0;
         }
         if (!job.file && data.copied) {
             job.file = await store.read(data.key);
@@ -568,6 +584,7 @@ function filemanUploadManager(options, onChange, onComplete, panel) {
             if (cancelled() && !server?.ok) return;
             if (failed(server)) return;
             data.uploadId = server.uploadId;
+            acceptedParts(server);
             if (job.cancelled) {
                 if (store && !job.suspended) await client().control('discard', data.uploadId);
                 return;

@@ -19,6 +19,7 @@ class fileman_ChunkedUpload
     // Само за възстановими качвания. Общото почистване засяга и отделните части.
     const IDLE_SECONDS = 7200;
     const MAX_SECONDS = 43200;
+    const RETRY_SECONDS = 600;
     const DIALOG_SCOPE = 'dialog|';
     const PASTE_SCOPE = 'paste|';
 
@@ -84,28 +85,32 @@ class fileman_ChunkedUpload
         }
         try {
             if ($owner) {
-                $pending = self::pending($scope);
-                // При повторен init след изгубен отговор не заделяме втора сесия.
-                if (isset($context['clientId'])) {
-                    $clientId = $context['clientId'];
-                    expect(is_string($clientId) && preg_match('/^[a-f0-9]{32}$/D', $clientId));
-                    foreach ($pending as $job) {
-                        if ($job['clientId'] === $clientId) {
-                            expect($job['sha256'] === $files[0]['sha256'] && $job['name'] === $files[0]['name'] &&
-                                $job['size'] === $files[0]['size'], 'Файлът е променен');
+                $clientId = $context['clientId'] ?? null;
+                if (isset($clientId)) expect(is_string($clientId) && preg_match('/^[a-f0-9]{32}$/D', $clientId));
+                $unfinished = $best = 0;
+                foreach (self::sessions($scope, $owner) as $otherId => $other) {
+                    $file = $other['files'][0];
+                    $same = $file['sha256'] === $files[0]['sha256'] && $file['size'] === $files[0]['size'];
+                    // Повторен init на същата задача след изгубен отговор.
+                    if (isset($clientId) && ($other['context']['clientId'] ?? null) === $clientId) {
+                        expect($same && $file['name'] === $files[0]['name'], 'Файлът е променен');
 
-                            return self::status($scope, $job['uploadId']);
-                        }
+                        return self::status($scope, $otherId);
+                    }
+                    if (isset($other['result'])) continue;
+                    if (empty($other['stopped'])) $unfinished++;
+                    // При нов избор името може да е различно. Ползваме най-напредналото качване.
+                    if ($same && $other['chunkSize'] === $chunkSize && ($other['received'] ?? 0) > $best) {
+                        $source = $otherId;
+                        $best = $other['received'];
                     }
                 }
-                // След F5 или в отделния таб готовите файлове чакат общо потвърждение.
-                // Те вече нямат временни части и не заемат място сред активните качвания.
-                $unfinished = array_filter($pending, function ($job) { return !$job['complete']; });
-                expect(count($unfinished) < self::MAX_FILES, 'Твърде много незавършени качвания');
+                expect($unfinished < self::MAX_FILES, 'Твърде много незавършени качвания');
             }
             // Повторен init за същия файл не заема втори път квота за поставяне.
             if ($beforeCreate) call_user_func($beforeCreate);
             expect(mkdir($path, 0700, true), 'Неуспешно създаване на временна директория');
+            $consume = isset($source) && self::reuseParts($source, $path, $meta);
             self::saveMeta($path, $meta);
         } finally {
             if ($owner) core_Locks::release('uploadQueue|' . $owner);
@@ -113,6 +118,13 @@ class fileman_ChunkedUpload
         $cleanup = $owner ? array($id, $owner) : $id;
         expect(core_CallOnTime::setCall(__CLASS__, 'Cleanup', $cleanup, dt::addSecs($meta['expires'] - time() + 60)),
             'Неуспешно планиране на почистването');
+
+        if (!empty($meta['received'])) {
+            // След „Качи отново“ временните части остават само при новата задача.
+            if ($consume) self::status($scope, $source, 'discard');
+
+            return self::status($scope, $id) + array('exists' => false);
+        }
 
         return array('ok' => true, 'uploadId' => $id, 'chunkSize' => $chunkSize,
             'exists' => false, 'nextChunkIndex' => 0, 'expires' => $meta['expires']);
@@ -148,22 +160,71 @@ class fileman_ChunkedUpload
     }
 
 
+    /** Само неизтеклите задачи за този браузър, потребител и предназначение. */
+    private static function sessions($scope, $owner)
+    {
+        $dir = rtrim(fileman::getTempDir(), '/') . '/raw-' . $owner;
+        foreach (glob($dir . '/*/meta.json') ?: array() as $file) {
+            $meta = self::readMeta(dirname($file), $scope, $owner);
+            if ($meta && empty($meta['acknowledged'])) yield basename(dirname($file)) => $meta;
+        }
+    }
+
+
     /** При загубена локална опашка търсим само в директорията на този потребител и браузър. */
     public static function pending($scope)
     {
         expect($owner = self::managedOwner($scope));
         $jobs = array();
-        $dir = rtrim(fileman::getTempDir(), '/') . '/raw-' . $owner;
-        foreach (glob($dir . '/*/meta.json') ?: array() as $file) {
-            $meta = self::readMeta(dirname($file), $scope, $owner);
-            if ($meta && empty($meta['acknowledged'])) {
-                $jobs[] = $meta['files'][0] + array('uploadId' => basename(dirname($file)),
+        foreach (self::sessions($scope, $owner) as $id => $meta) {
+            if (empty($meta['stopped'])) {
+                $jobs[] = $meta['files'][0] + array('uploadId' => $id,
                     'clientId' => $meta['context']['clientId'] ?? null, 'expires' => $meta['expires'],
                     'complete' => isset($meta['result']));
             }
         }
 
         return $jobs;
+    }
+
+
+    /**
+     * Двете задачи имат различни номера, имена и независимо прекратяване.
+     * receive() заменя цяла част чрез rename, така че твърдата връзка запазва
+     * приетите байтове дори при повторен запис или изтриване на старата част.
+     * Връща true само ако можем да освободим спряната задача.
+     */
+    private static function reuseParts($id, $path, &$meta)
+    {
+        $source = self::getPath($id, $meta['owner']);
+        $lockId = 'rawUpload|' . $id;
+        if (!core_Locks::obtain($lockId, 120, 1, 1)) return false;
+        try {
+            // Между избора и заключването задачата може вече да е приключила.
+            $old = self::readMeta($source, $meta['scope'], $meta['owner']);
+            if (!$old || isset($old['result']) || !empty($old['acknowledged'])) return false;
+            $size = $meta['files'][0]['size'];
+            $chunkSize = $meta['chunkSize'];
+            foreach (glob($source . '/part.0.*') ?: array() as $part) {
+                $name = basename($part);
+                if (!preg_match('/^part\.0\.(0|[1-9][0-9]{0,8})$/D', $name, $match) || is_link($part)) continue;
+                $length = min($chunkSize, $size - (int) $match[1] * $chunkSize);
+                if ($length <= 0 || !is_file($part) || filesize($part) !== $length) continue;
+
+                $dest = $path . '/' . $name;
+                if ((function_exists('link') && @link($part, $dest)) || @copy($part, $dest)) {
+                    $meta['received'] += $length;
+                } elseif (is_file($dest)) {
+                    unlink($dest);
+                }
+            }
+            if (!$meta['received']) return false;
+            $meta['reusedFrom'] = $id;
+
+            return !empty($old['stopped']) && $meta['received'] >= $old['received'];
+        } finally {
+            core_Locks::release($lockId);
+        }
     }
 
 
@@ -236,11 +297,25 @@ class fileman_ChunkedUpload
             $meta = self::readMeta($path, $scope, $owner);
             if (!$meta) return array('ok' => false, 'expired' => true);
             if (self::isUndone($meta)) return array('ok' => false, 'undone' => true);
+            // „Прекъсни“ оставя кратка възможност за „Качи отново“ без активна задача.
+            if ($action === 'stop') {
+                if (!empty($meta['stopped'])) return array('ok' => true);
+                if (!isset($meta['result']) && !empty($meta['received'])) {
+                    $meta['stopped'] = true;
+                    $meta['expires'] = min($meta['expires'], time() + self::RETRY_SECONDS);
+                    self::saveMeta($path, $meta);
+                    core_CallOnTime::setCall(__CLASS__, 'Cleanup', array($id, $owner), dt::addSecs(self::RETRY_SECONDS + 1));
+
+                    return array('ok' => true);
+                }
+                $action = 'discard';
+            }
             if ($action === 'discard' && !isset($meta['result'])) {
                 expect(core_Os::deleteDir($path));
 
                 return array('ok' => true);
             }
+            if (!empty($meta['stopped'])) return array('ok' => false, 'expired' => true);
             if ($action === 'ack' || $action === 'discard') {
                 expect(isset($meta['result']));
                 $meta['acknowledged'] = true;
@@ -251,6 +326,7 @@ class fileman_ChunkedUpload
             expect($action === 'status');
             $state = array('ok' => true, 'uploadId' => $id, 'expires' => $meta['expires'],
                 'fileHash' => $meta['files'][0]['sha256'], 'chunkSize' => $meta['chunkSize']);
+            if (isset($meta['reusedFrom'])) $state['reusedFrom'] = $meta['reusedFrom'];
             if (isset($meta['result'])) {
                 return $state + $meta['result'] + array('acknowledged' => !empty($meta['acknowledged']));
             }
@@ -305,7 +381,7 @@ class fileman_ChunkedUpload
         $abortOnError = false;
         try {
             $meta = self::readMeta($path, $scope, $owner ?? self::getOwner());
-            expect($meta, 'Изтекло или чуждо качване');
+            expect($meta && empty($meta['stopped']), 'Изтекло или чуждо качване');
             if (self::isUndone($meta)) return array('ok' => false, 'undone' => true);
             $abortOnError = $abort && !isset($meta['result']);
             $file = $meta['files'][$fileIndex] ?? null;

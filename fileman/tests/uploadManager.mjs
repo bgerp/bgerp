@@ -618,6 +618,57 @@ test('a second form leaves live jobs with the original form and distinguishes tw
     assert.equal(attached.length, 2);
 });
 
+test('reselection starts with accepted bytes and retires only an abandoned upload in the same field on success', async () => {
+    for (const kind of ['interrupted','failed','other field','unknown field','renamed','paused','busy']) {
+        const {open, server, calls, context, records, attached} = fixture();
+        const client = context.filemanUploadClient;
+        server.ids = ['new-upload'];
+        server.send = () => interrupted;
+        let reuse = false;
+        context.filemanUploadClient = () => {
+            const transport = client();
+            if (reuse) transport.init = async () => ({...server.status, uploadId:'new-upload', reusedFrom:remote.uploadId});
+            return transport;
+        };
+        let queue = open();
+        await queue.add([original], true);
+        if (kind === 'other field') {
+            queue = open('another');
+            await queue.ready;
+        }
+        const old = queue.first();
+        if (kind === 'unknown field') old.data.page = null;
+        if (kind === 'paused') await old.command('pause');
+        if (kind === 'busy') old.busy = true;
+        const next = kind === 'renamed' ? Object.assign(file('abcdefghij'), {name:'alias.txt'}) : original;
+        reuse = true;
+        const job = queue.prepare(next, true);
+        let progress;
+        server.send = () => {
+            progress = job.percent;
+            return kind === 'failed' ? interrupted : result;
+        };
+        await queue.run(job);
+        assert.equal(progress, 40);
+        assert.ok(calls.includes('send:1'));
+        assert.equal(calls.includes('discard'), kind === 'interrupted', kind);
+        assert.equal(records.has(old.data.key), kind !== 'interrupted', kind);
+        assert.equal(attached.length, kind === 'failed' ? 0 : 1);
+    }
+});
+
+test('Stop releases the local copy, while cancelling a single file always discards its parts', async () => {
+    for (const action of ['stop', 'cancel']) {
+        const {open, server, calls, records, copies} = fixture();
+        server.send = () => interrupted;
+        const queue = open();
+        await queue.add([original], true);
+        await queue.first().command(action);
+        assert.equal(calls.at(-1), action === 'stop' ? 'stop' : 'discard');
+        assert.equal(records.size + copies.size + queue.jobs.size, 0);
+    }
+});
+
 test('transport skips received ranges and does not retry an aborted request', async () => {
     const context = environment(), chunks = [], progress = [];
     let abort = false;

@@ -189,6 +189,97 @@ try {
         assert.deepEqual(await pending(), []);
     }
     console.log('Dialog: pending list, identity, missing ranges, expiry, lost response, acknowledgement and cancellation passed');
+    // При нов избор на същия файл изпращаме само липсващите диапазони през реалния JS клиент.
+    const reuse = {'X-Test-Scope':'dialog|11'};
+    const bytes = 'abcdefghijklmnopqr';
+    const retry = (id, name = 'again.txt', extra = {}) => json({files:[file(bytes, name)], clientId:id.repeat(32)}, {...reuse, ...extra});
+    const action = (action, uploadId) => json({action, uploadId}, reuse);
+    const sendPart = (id, i, data = bytes.slice(i * 4, i * 4 + 4)) => part(id, i, data, 0, reuse);
+    const first = await retry('1');
+    const other = await retry('2');
+    assert.notEqual(first.uploadId, other.uploadId);
+    await sendPart(first.uploadId, 0);
+    for (const index of [0,2,4]) assert.ok((await sendPart(other.uploadId, index)).ok);
+    if (directory) {
+        const path = metaPath(other.uploadId);
+        await writeFile(join(path, '..', 'part.0.1.tmp'), 'efgh');
+        await writeFile(join(path, '..', 'part.0.3'), 'm');
+    }
+    const selected = await retry('3', 'renamed.txt');
+    assert.notEqual(selected.uploadId, other.uploadId, 'parallel selections have independent handles');
+    assert.equal(selected.reusedFrom, other.uploadId);
+    assert.equal(selected.received, 10);
+    assert.equal(selected.nextChunkIndex, 1);
+    assert.deepEqual(selected.missing, [[1,1],[3,3]]);
+    const repeated = await retry('3', 'renamed.txt');
+    assert.equal(repeated.uploadId, selected.uploadId, 'lost init keeps its own session');
+    assert.deepEqual(repeated.missing, selected.missing);
+    assert.equal(repeated.reusedFrom, selected.reusedFrom);
+    assert.equal((await retry('3','other.txt')).ok, false);
+    assert.equal((await retry('4','rejected.exe')).ok, false);
+    for (const change of [file('A' + bytes.slice(1), 'again.txt'), {...file(bytes),size:bytes.length + 1}]) {
+        const different = await json({files:[change]}, reuse);
+        assert.equal(different.nextChunkIndex, 0);
+        assert.equal(different.reusedFrom, undefined);
+        await action('discard', different.uploadId);
+    }
+    for (const extra of [{'X-Test-User':'2'}, {'X-Test-Brid':'another'}, {'X-Test-Scope':'dialog|12'},
+        {'X-Test-Scope':'paste|file|11||' + 'a'.repeat(32)}, {'X-Test-Scope':'test'}]) {
+        const isolated = await retry('5','again.txt', extra);
+        assert.equal(isolated.nextChunkIndex, 0);
+        assert.equal(isolated.reusedFrom, undefined);
+    }
+    // Презаписът или отказът в изходния прозорец не бива да повредят новата задача.
+    await sendPart(other.uploadId, 0, 'AAAA');
+    assert.ok((await action('discard', other.uploadId)).ok);
+    assert.ok((await action('discard', first.uploadId)).ok);
+    const sent = [];
+    const transport = vm.createContext({XMLHttpRequest: class {
+        headers = {};
+        open() {}
+        setRequestHeader(k,v) { this.headers[k] = v; }
+        async send(blob) {
+            sent.push([Number(this.headers['X-Chunk-Index']), blob.size]);
+            this.responseText = JSON.stringify(await post(blob, {...this.headers, ...reuse}));
+            this.status = 200;
+            this.onloadend();
+        }
+    }});
+    vm.runInContext(await readFile(new URL('../js/chunkedUpload.js', import.meta.url), 'utf8'), transport);
+    const saved = await transport.filemanUploadClient(url, 'error').send(new Blob([bytes]), selected);
+    assert.deepEqual(sent, [[1,4],[3,4]]);
+    assert.deepEqual(Array.from(saved.contents), [bytes]);
+    assert.deepEqual(Array.from(saved.names), ['renamed.txt']);
+    assert.equal((await action('status', selected.uploadId)).finished, saved.finished);
+    const restart = await retry('6');
+    assert.equal(restart.nextChunkIndex, 0, 'completed files are not unfinished sources');
+    await action('ack', selected.uploadId);
+    await sendPart(restart.uploadId, 0);
+    assert.ok((await action('stop', restart.uploadId)).ok);
+    assert.ok((await action('stop', restart.uploadId)).ok);
+    assert.equal((await retry('6')).expired, true, 'late init cannot restart Stop');
+    assert.deepEqual((await action('pending')).jobs, []);
+    assert.equal((await action('status', restart.uploadId)).expired, true);
+    assert.equal((await sendPart(restart.uploadId, 1)).ok, false, 'late chunk cannot revive a stopped task');
+    if (directory) {
+        const meta = JSON.parse(await readFile(metaPath(restart.uploadId)));
+        assert.ok(meta.expires <= Math.floor(Date.now()/1000) + 600);
+    }
+    const again = await retry('7');
+    assert.equal(again.nextChunkIndex, 1);
+    assert.equal(again.received, 4);
+    assert.equal((await action('pending')).jobs.length, 1);
+    assert.ok((await action('discard', again.uploadId)).ok);
+    const clean = await retry('8');
+    assert.equal(clean.nextChunkIndex, 0, 'discard after retry also releases the snapshot');
+    await sendPart(clean.uploadId, 0);
+    await action('stop', clean.uploadId);
+    if (directory) {
+        const path = metaPath(clean.uploadId);
+        await writeFile(path, JSON.stringify({...JSON.parse(await readFile(path)), expires:1}));
+        assert.equal((await retry('9')).nextChunkIndex, 0, 'expired parts are not reused');
+    }
+    console.log('Reselection: only missing bytes, independent names and cancellation, Stop, scope, owner and expiry passed');
     const target = 'a'.repeat(32);
     const paste = {'X-Test-Scope': 'paste|image|7|12|' + target};
     const image = await json(request, paste);
@@ -202,6 +293,13 @@ try {
         assert.equal((await json(inspect, header)).ok, false);
         assert.equal((await json({...inspect, action: 'discard'}, header)).ok, false);
         assert.equal((await part(image.uploadId, 1, 'efgh', 0, header)).ok, false);
+    }
+    const sameImage = await json({...request, clientId:'c'.repeat(32)}, paste);
+    assert.equal(sameImage.nextChunkIndex, 1, 'same paste target can reuse parts');
+    assert.notEqual(sameImage.uploadId, image.uploadId);
+    for (const scope of ['paste|file|7||' + target, 'paste|image|7|21|' + target, 'paste|image|7|12|' + 'b'.repeat(32)]) {
+        const separate = await json({...request, clientId:'d'.repeat(32)}, {'X-Test-Scope':scope});
+        assert.equal(separate.nextChunkIndex, 0);
     }
     assert.equal((await json({...inspect, action: 'discard'}, paste)).ok, true);
     console.log('RichText: separate recovery for each editor, gallery group and upload purpose passed');
