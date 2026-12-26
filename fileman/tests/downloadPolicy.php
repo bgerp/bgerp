@@ -166,7 +166,8 @@ class core_Users
 {
     const SYSTEM_USER = -1;
     public static $role = 'partner';
-    public static function getCurrent() { return 2; }
+    public static $current = 2;
+    public static function getCurrent() { return self::$current; }
     public static function isPowerUser($userId = null) { return ($userId ?? self::getCurrent()) === 1; }
 }
 
@@ -193,6 +194,14 @@ class DownloadDocument
     public function haveRightFor($action, $userId) { return $action === 'single' && $userId === $this->reader; }
 }
 class ServeBodyReached extends RuntimeException {}
+// Спираме в началото на sendDownload(), преди изхода и приключването на PHP.
+class core_Session { public static function pause() { throw new ServeBodyReached(); } }
+class Redirect { public $url; public function __construct($url) { $this->url = $url; } }
+class fileman_Log
+{
+    public static $recent = array();
+    public static function updateLogInfo($file, $action) { self::$recent[] = array($file->fileHnd ?? null, $action); }
+}
 class fileman
 {
     public static $lastUse = array(), $extracted = array();
@@ -248,6 +257,34 @@ try {
     fileman_Files::$records['synthetic-handler'] = (object) array('id' => 11, 'fileHnd' => 'synthetic-handler',
         'name' => 'report.txt', 'path' => $original, 'fileLen' => filesize($original), 'dataId' => 101, 'state' => 'active',
         'modifiedOn' => '2025-01-01 00:00:00');
+    // Бутонът „Сваляне“ не трябва да отваря публично изображение в текущия прозорец.
+    cls::$instance = new fileman_Download(array(new DownloadPolicy()));
+    core_Users::$current = 1;
+    $image = clone fileman_Files::$records['synthetic-handler'];
+    $image->name = 'preview.webp';
+    $image->fileHnd = $imageFh = 'synthetic-image';
+    fileman_Files::$records[$imageFh] = $image;
+    Request::$values = array('fh' => $imageFh, 'forceDownload' => 1);
+    $streamed = false;
+    try {
+        cls::$instance->act_Download();
+    } catch (ServeBodyReached $done) {
+        unset($done); // Стекът на изключението задържа отворения файл под Windows.
+        $streamed = true;
+    }
+    verifyDownload($streamed && !core_Manager::$records && (DownloadPolicy::$headers['Content-Type'] ?? '') === 'image/webp'
+        && strpos(DownloadPolicy::$headers['Content-Disposition'] ?? '', 'attachment; filename="preview.webp"') === 0
+        && fileman_Log::$recent === array(array('synthetic-image', 'preview')), 'An explicit download streams an attachment for internal readers');
+    DownloadPolicy::$override = true;
+    DownloadPolicy::$result = '/authenticated/image';
+    verifyDownload((cls::$instance->act_Download()->url ?? null) === DownloadPolicy::$result && !core_Manager::$records,
+        'An explicit download honors a protected address from a plugin');
+    DownloadPolicy::$result = false;
+    failedDownloadOperation(function () { cls::$instance->act_Download(); }, 'A plugin may refuse an explicit download');
+    DownloadPolicy::$override = false;
+    unset(fileman_Files::$records[$imageFh]);
+    Request::$values = array();
+    core_Users::$current = 2;
     cls::$instance = new fileman_Download();
     verifyDownload(fileman_Download::getDownloadUrl('https://example.invalid/plain', 1, 'url') === 'https://example.invalid/plain',
         'A URL source remains unchanged without a plugin');
@@ -403,6 +440,10 @@ try {
     verifyDownload(DownloadPolicy::$headers === $expectedHeaders, 'Unmodified serve headers retain every native value');
     $expectedHeaders['Cache-Control'] = 'private, no-store';
     $expectedHeaders['Pragma'] = 'no-cache';
+    Request::$values['preview'] = 1;
+    serveDownloadFixture();
+    verifyDownload(DownloadPolicy::$headers === $expectedHeaders, 'The first inline preview cannot outlive an edit of the same handle');
+    unset(Request::$values['preview']);
     DownloadVersions::setVersions(array_slice($versions, 0, 2, true));
     $file->dataId = 102;
     serveDownloadFixture();

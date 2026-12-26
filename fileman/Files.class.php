@@ -2832,14 +2832,23 @@ class fileman_Files extends core_Master
         Mode::set('printing');
         
         if (($jpgArr) && (!empty($jpgArr))) {
-            $ext = self::getExt($fRec->name);
+            $name = $fRec->name ?? '';
+            $ext = self::getExt($name);
             
             // Вземаме уеб-драйверите за това файлово разширение
-            $webdrvArr = fileman_Indexes::getDriver($ext, $fRec->name);
+            $webdrvArr = fileman_Indexes::getDriver($ext, $name);
+            $attr = array('class' => 'webdrv-preview', 'style' => 'margin: 0; display: block;');
             
             foreach ($webdrvArr as $drv) {
                 if (!$drv) {
                     continue;
+                }
+
+                if ($drv instanceof fileman_webdrv_Generic) {
+                    $original = $drv::getOriginalPreview($fRec, $attr);
+                    if ($original !== null) {
+                        return $original;
+                    }
                 }
                 
                 // Вземаме височината и широчината
@@ -2851,9 +2860,6 @@ class fileman_Files extends core_Master
             }
             
             $preview = new ET('[#THUMB_IMAGE#]');
-            
-            // Атрибути на thumbnail изображението
-            $attr = array('class' => 'webdrv-preview', 'style' => 'margin: 0; display: block;');
             
             unset($jpgArr['otherPagesCnt']);
             
