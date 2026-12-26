@@ -193,7 +193,8 @@ class aida_Commands
             'not_found' => 'not_found', 'conflict' => 'conflict', 'unavailable' => 'unavailable', 'invalid_folder' => 'not_found', 'not_unique' => 'conflict', 'not_saved' => 'failed', 'needs_current' => 'conflict',
             'not_accessible' => 'forbidden', 'stale_cursor' => 'conflict', 'limit' => 'conflict', 'group_not_found' => 'not_found', 'operation_failed' => 'failed',
             'unknown_document' => 'not_found', 'not_registered' => 'not_found', 'unknown_file' => 'not_found', 'unknown_repository' => 'not_found', 'folder_unavailable' => 'not_found',
-            'access_denied' => 'forbidden', 'not_allowed' => 'conflict', 'needs_choice' => 'conflict', 'nothing_to_generate' => 'conflict', 'no_open_job' => 'conflict', 'generator_failed' => 'failed');
+            'access_denied' => 'forbidden', 'not_allowed' => 'conflict', 'needs_choice' => 'conflict', 'nothing_to_generate' => 'conflict', 'no_open_job' => 'conflict', 'generator_failed' => 'failed',
+            'missing_indicator' => 'not_found', 'missing_record' => 'not_found', 'unsupported_port' => 'unavailable', 'unverified' => 'failed', 'not_button' => 'conflict', 'stale_button' => 'conflict', 'audit_failed' => 'internal');
         $unknown = !empty($res['outcomeUnknown']);
         $extra = $reason === null ? array() : array('reason' => $reason);
         if ($unknown) $extra['writeOutcome'] = 'unknown';
