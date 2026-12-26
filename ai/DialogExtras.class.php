@@ -19,10 +19,12 @@ class ai_DialogExtras
 {
     // Достъп и настройки
 
-    /** Дали текущият потребител може да ползва Аида */
-    public static function canUseAi()
+    /** Дали потребителят (по подразбиране текущият) може да ползва Аида */
+    public static function canUseAi($userId = null)
     {
-        return core_Users::isSystemUser() || core_Users::haveRole('ai');
+        if (isset($userId) ? (int) $userId === (int) core_Users::SYSTEM_USER : core_Users::isSystemUser()) return true;
+
+        return core_Users::haveRole('ai', $userId);
     }
 
 
@@ -54,6 +56,13 @@ class ai_DialogExtras
     }
 
 
+    /** Заявката не връща документи и папки, които са секретни */
+    public static function restrictQuery($query)
+    {
+        aida_SecretFolders::restrictQuery($query, true);
+    }
+
+
     // Потребителят на Аида и известията
 
     /** Служебният потребител на Аида; 0, ако го няма */
@@ -79,20 +88,14 @@ class ai_DialogExtras
     /** Известие за разговора; false, ако потребителят не трябва да го получи */
     public static function notify($message, $url, $userId, $priority = null)
     {
-        $userId = (int) $userId;
-        if ($userId < 1 || $userId === (int) core_Users::getCurrent() || Mode::is('preventNotifications') || !core_Users::isActiveUserId($userId)) return false;
-        $dialog = ($url[0] ?? null) === 'ai_Dialogs' && !empty($url[2]) ? ai_Dialogs::fetch((int) $url[2], '*', false) : null;
-        if (!$dialog || !ai_Dialogs::haveRightFor('single', $dialog, $userId)) return false;
-        $message = aida_utility_GeneratedText::normalize((string) $message);
-        bgerp_Notifications::add($message, array('ai_Dialogs', 'single', $dialog->id), $userId, $priority);
-
-        return true;
+        return ai_Reports::notify($message, $url, $userId, $priority);
     }
 
 
     /** Известието за отчета от разговора е прочетено */
     public static function clearReport($url)
     {
+        ai_Reports::clearForSource($url);
     }
 
 
@@ -107,28 +110,47 @@ class ai_DialogExtras
     /** Дали управляващите задачата виждат сесиите ѝ */
     public static function taskSessionsOpenTo($taskId, $userId)
     {
-        return false;
+        return class_exists('ai_ScheduledTasks') && ai_ScheduledTasks::sessionsOpenTo($taskId, $userId);
     }
 
 
     /** Сесиите на задачи, които потребителят не вижда */
     public static function getHiddenTaskSessionIds($userId)
     {
-        return array();
+        if (!class_exists('ai_ScheduledTasks')) return array();
+        $eligible = ai_ScheduledTasks::eligible($userId);
+        if ($eligible && core_Users::haveRole('admin', $userId)) return array();
+
+        return ai_DialogEngine::getScheduledSessionIds($eligible ? $userId : null);
     }
 
 
     /** Класът с документите на задачите; null, ако го няма */
     public static function getTaskReferencesClass()
     {
-        return null;
+        return class_exists('ai_ScheduledTaskReferences') ? 'ai_ScheduledTaskReferences' : null;
     }
 
 
-    /** Изпълненията на задачи, създали или променили документа */
+    /**
+     * Изпълненията на задачи, създали или променили документа, които потребителят вижда под него
+     *
+     * @return array  [{sessionId, title, ownerId, createdOn, url - отчетът или задачата; null без права}]
+     */
     public static function getDocumentTasks($containerId, $userId)
     {
-        return array();
+        $res = array();
+        foreach (ai_ScheduledTaskReferences::getTasksFor($containerId, $userId) as $item) {
+            $url = null;
+            if (ai_ScheduledTasks::haveRightFor('single', $item->task, $userId)) {
+                $url = array('ai_ScheduledTasks', 'single', $item->task->id ?? null);
+                $url = ai_Reports::getUrlForSource($url, $userId, $item->rec->sessionId) ?? $url;
+            }
+            $res[] = (object) array('sessionId' => $item->rec->sessionId, 'title' => (string) ($item->task->title ?? ''),
+                'ownerId' => $item->task->ownerId, 'createdOn' => $item->rec->createdOn ?? null, 'url' => $url);
+        }
+
+        return $res;
     }
 
 
@@ -204,6 +226,34 @@ class ai_DialogExtras
     }
 
 
+    /** Типът на полето с уменията на задача по разписание: имената им, защото записите не са в тази инсталация */
+    public static function getSkillsType()
+    {
+        return 'text';
+    }
+
+
+    /** Уменията за зареждане при старт: стойността за записа и грешка */
+    public static function parseSkills($value)
+    {
+        return array(null, $value === null || $value === '' || $value === array() ? null : 'Уменията не са достъпни в тази инсталация.');
+    }
+
+
+    /** Имената на записаните умения */
+    public static function getSkillNames($value)
+    {
+        return array();
+    }
+
+
+    /** Уменията за избор във формата */
+    public static function getSkillOptions($value)
+    {
+        return array('options' => array(), 'value' => null);
+    }
+
+
     /** Дали умение ползва визуалната група */
     public static function isVisualGroupUsed($groupId)
     {
@@ -273,6 +323,13 @@ class ai_DialogExtras
     public static function collectFormValues($form)
     {
         return aida_utility_FormValues::collectFormValuesForResubmit($form);
+    }
+
+
+    /** Свободен текст от модела за показване и запис */
+    public static function normalizeText($text)
+    {
+        return aida_utility_GeneratedText::normalize($text);
     }
 
 

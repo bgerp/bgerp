@@ -59,6 +59,12 @@ class aida_Setup extends core_ProtoSetup
         'ai_VisualGroups',
         'ai_VisualMaterials',
         'presentation_Register',
+        'ai_ScheduledTasks',
+        'ai_ScheduledTaskRuns',
+        'ai_ScheduledTaskDocuments',
+        'ai_ScheduledTaskWatches',
+        'ai_ScheduledTaskReferences',
+        'ai_Reports',
     );
 
 
@@ -86,6 +92,14 @@ class aida_Setup extends core_ProtoSetup
             'controller' => 'ai_DialogTurns', 'action' => 'Maintain', 'period' => 1, 'offset' => 0, 'timeLimit' => 50),
         array('systemId' => 'Maintain AI file drafts', 'description' => 'Изтрива файловите чернови на Аида без промяна повече от 30 дни',
             'controller' => 'ai_FileDrafts', 'action' => 'Maintain', 'period' => 1440, 'offset' => 90, 'timeLimit' => 60),
+        array('systemId' => 'Run scheduled AI tasks', 'description' => 'Стартира и отчита самостоятелните задачи на Аида',
+            'controller' => 'ai_ScheduledTasks', 'action' => 'RunDue', 'period' => 1, 'offset' => 0, 'timeLimit' => 50),
+        array('systemId' => 'Delete old AI scheduled task runs', 'description' => 'Пази последните 100 приключили изпълнения на всяка задача по разписание',
+            'controller' => 'ai_ScheduledTaskRuns', 'action' => 'DeleteOld', 'period' => 60, 'offset' => 17, 'timeLimit' => 60),
+        array('systemId' => 'Delete old AI scheduled task documents', 'description' => 'Изтрива старите приключени документи от опашките на задачите по разписание',
+            'controller' => 'ai_ScheduledTaskDocuments', 'action' => 'DeleteOld', 'period' => 1440, 'offset' => 75, 'timeLimit' => 120),
+        array('systemId' => 'Close expired AI document watches', 'description' => 'Спира следенето на документи с изтекъл срок',
+            'controller' => 'ai_ScheduledTaskWatches', 'action' => 'CloseExpired', 'period' => 60, 'offset' => 23, 'timeLimit' => 60),
     );
 
 

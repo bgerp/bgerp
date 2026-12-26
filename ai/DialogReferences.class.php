@@ -399,8 +399,8 @@ class ai_DialogReferences extends core_Manager
             $dialog = ai_Dialogs::getDialogOfSession($sessionId);
             if (!$dialog) {
                 // Изпълнение по разписание: документът показва задачата (виж ai_ScheduledTaskReferences)
-                if ($class = ai_DialogExtras::getTaskReferencesClass()) {
-                    $ids = $class::collect($sessionId, $kind, $handles, $args);
+                if (ai_DialogExtras::getTaskReferencesClass()) {
+                    $ids = ai_TaskEngine::collectReferences($sessionId, $kind, $handles, $args);
                 }
 
                 return $ids;
