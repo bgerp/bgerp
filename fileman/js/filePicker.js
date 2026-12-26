@@ -45,14 +45,14 @@
                 if (view?.valid()) view.changed(job, state, detail);
             },
             uploaded(job, result, action, inserted) {
-                const item = {fileName: result.storedName || result.fileName || job.data.name,
-                    size: job.data.size, url: result.url};
+                const item = {fileName: result.storedName || result.fileName || job?.data.name,
+                    size: job?.data.size, url: result.url};
                 if (editor) {
                     item.marker = inserted?.text.trim() ||
                         (result.title ? '[img=#' + result.title + ']' : filemanAttachmentMarker(owner, result.fh));
                     if (item.marker) {
                         if (inserted) item.start = inserted.start + inserted.text.indexOf(item.marker);
-                        item.key = job.data.key;
+                        item.key = job?.data.key;
                         item.inserted = inserted;
                         item.detach = () => detach(item);
                     }
@@ -75,9 +75,21 @@
                 }
                 return () => { if (view === next) view = null; };
             },
+            // Поставените файлове споделят позиция, която се мести при писане.
+            // Ако между два от тях добавим готов файл, следващият идва след него.
+            pastePositions(start, end) {
+                const positions = new Set();
+                for (const job of jobs.keys()) {
+                    const pos = job.context?.position?.();
+                    if (pos && pos.start === start && pos.end === end) positions.add(pos);
+                }
+                return positions;
+            },
             selected() {
-                if (jobs.size && uploadingGroup?.valid()) return uploadingGroup;
-                return window.filemanRichtextFiles?.(owner);
+                if (jobs.size) return uploadingGroup?.valid() ? uploadingGroup : null;
+                // Поставените от клипборда файлове имат отделни действия за махане.
+                if (owner.selectionStart === owner.selectionEnd && this.recentGroup()) return;
+                return window.filemanRichtextFiles?.(owner, owner.selectionStart, owner.selectionEnd, true);
             },
             // Повторено име или маркер извън качената група никога не е цел за заместване.
             recentGroup() {
@@ -113,7 +125,8 @@
     function fieldFor(win, callback) {
         const input = /^(?:placeFile_)?setInputFile(.+)$/.exec(callback);
         if (input) return win.document.getElementById(input[1] + '_id');
-        if (callback?.startsWith('placeFile_')) return win.document.getElementById(callback.slice('placeFile_'.length));
+        const editor = /^place(?:File|Img)_(.+)$/.exec(callback);
+        if (editor) return win.document.getElementById(editor[1]);
     }
 
     function bind(win, callback, status) {
@@ -248,18 +261,75 @@
         return open(button, button.dataset, false, selection);
     }
 
-    // „Картинка“ при готова селекция води направо към оформлението.
-    // Без маркирани файлове остава достъпна обичайната галерия.
-    function openMedia(field) {
-        const button = field?.closest('.richEdit')?.querySelector('[data-paste-file]');
-        if (!settings?.media || !button?.dataset.fileResume ||
-            fieldFor(window, button.dataset.fileCallback) !== field || panels.get(field)?.pending) return false;
-        const group = filemanRichtextFiles(field);
-        return !!group && open(button, button.dataset, false, null, group);
+    // Редактор само с галерия и избор на заглавие запазват формата за група и стил.
+    function openGallery(field, data) {
+        if (!data?.galleryAdd) return false;
+        const callback = 'placeImg_' + field.id;
+        let value = field.value, start = field.selectionStart, end = field.selectionEnd;
+        const url = new URL(data.galleryAdd, document.baseURI);
+        url.searchParams.set('selText', value.slice(start, end));
+        return window.efFrameDialog?.open(url, {
+            title: data.dialogTitle, closeLabel: data.dialogClose, returnFocus: field,
+            onFrame(frame, status, saveState, setCloseLabel) {
+                const picker = frame.filemanPicker = bind(window, callback, status);
+                picker.picture = {
+                    insert(name, title, saved) {
+                        if (name !== callback || !picker.valid() || picker.field !== field || field.value !== value) return false;
+                        field.setSelectionRange(start, end);
+                        if (!window[callback](title)) return false;
+                        value = field.value;
+                        start = field.selectionStart;
+                        end = field.selectionEnd;
+                        field.dispatchEvent(new Event('input', {bubbles:true}));
+                        if (saved) status.nextElementSibling.click();
+                        else setCloseLabel(data.dialogDone);
+                        return true;
+                    }
+                };
+            }
+        });
     }
 
-    function open(button, data = button.dataset, restore = false, selection, mediaSelection) {
-        const {filePicker, fileCallback, dialogTitle, dialogClose, dialogHide, dialogDone} = data;
+    // При празен избор започваме нова група на курсора, независимо от предишните качвания.
+    function openMedia(field, source) {
+        if (!field || field.disabled || field.readOnly || field.form?.inert) return true;
+        const button = field.closest('.richEdit')?.querySelector('[data-paste-file]');
+        if (!settings?.media || !button?.dataset.fileResume ||
+            fieldFor(window, button.dataset.fileCallback) !== field) return openGallery(field, source?.dataset);
+        if (panels.get(field)?.pending) return open(button);
+        const empty = field.selectionStart === field.selectionEnd;
+        const group = filemanRichtextFiles(field, field.selectionStart, field.selectionEnd, empty);
+        if (!group) return openGallery(field, source?.dataset);
+        return open(button, button.dataset, false, null, {group, picture:empty && source?.dataset});
+    }
+
+    // Индикаторът сочи само към еднозначни срещания в активния редактор.
+    // Дори след подреждане работим в реда на текста, без да включваме чужди файлове.
+    function openRecent(field, markers) {
+        const button = field.closest('.richEdit')?.querySelector('[data-file-picker]');
+        if (!button?.dataset.fileResume || !settings?.media || !markers.length ||
+            fieldFor(window, button.dataset.fileCallback) !== field || panels.get(field)?.pending) return false;
+        const refs = new Set(markers);
+        let start = field.value.length, end = 0;
+        for (const marker of refs) {
+            if (!marker) return false;
+            const index = field.value.indexOf(marker);
+            if (index < 0 || index !== field.value.lastIndexOf(marker)) return false;
+            start = Math.min(start, index);
+            end = Math.max(end, index + marker.length);
+        }
+        const group = filemanRichtextFiles(field, start, end);
+        if (!group?.valid()) return false;
+        // Каченият файл може вече да е оформен заедно със снимки от „Последни“.
+        const blocks = new Set(group.items.filter(item => refs.has(item.marker) && item.block).map(item => item.block));
+        if (group.items.some(item => !refs.has(item.marker) && !blocks.has(item.block))) return false;
+        return open(button, button.dataset, false, null, {group, recent:true});
+    }
+
+    function open(button, data = button.dataset, restore = false, selection, shortcut) {
+        const picture = shortcut?.picture;
+        const {filePicker, fileCallback, dialogClose, dialogHide, dialogDone} = data;
+        const dialogTitle = picture?.dialogTitle || data.dialogTitle;
         const field = fieldFor(window, fileCallback);
         if (field === null || field?.disabled || field?.readOnly) return;
         const key = data.fileResume && fieldKey(button);
@@ -267,16 +337,30 @@
         const editor = field?.tagName === 'TEXTAREA';
         const panel = page && panelFor(field || button);
         if (!editor) panel?.start();
-        const group = mediaSelection || (editor && !restore && !selection ? panel?.selected() : null);
-        const upload = restore || selection || group || panel?.pending;
+        const group = shortcut?.group || (editor && !restore && !selection ? panel?.selected() : null);
+        // Формата за качване остава монтирана при смяна на източника.
+        const upload = restore || selection || group || panel?.pending || page && settings;
+        if (group?.items.length && !panel?.pending) group.select();
         if (window.efFrameDialog?.open(upload ? data.fileResume : filePicker, {
             title: dialogTitle, closeLabel: dialogClose, restore,
             returnFocus: editor ? field : button,
             onFrame(frame, status, saveState, setCloseLabel) {
+                // При добавяне в CMS галерията полето за изображение има собствен избор.
+                // Докато той е отворен, оставяме само неговата лента за затваряне.
+                if (host?.picture) {
+                    const bar = host.picture.bar || window.frameElement.closest('dialog').querySelector('.ef-frame-dialog-bar');
+                    bar.style.display = 'none';
+                    const restoreBar = () => {
+                        bar.style.removeProperty('display');
+                        window.removeEventListener('pagehide', restoreBar);
+                    };
+                    status.closest('dialog').addEventListener('close', restoreBar, {once:true});
+                    window.addEventListener('pagehide', restoreBar);
+                }
                 const picker = frame.filemanPicker = bind(window, fileCallback, status);
                 const {attach} = picker;
                 picker.files = selection?.files || [];
-                picker.hasSelection = !!group;
+                picker.hasSelection = !!group?.items.length;
                 let chosen = false, started = panel?.pending, media;
                 picker.refresh = () => {
                     const done = !picker.files.length && !panel?.pending &&
@@ -289,26 +373,66 @@
                     const unwatch = panel.watch(picker.refresh);
                     status.closest('dialog').addEventListener('close', unwatch, {once: true});
                 }
+                if (picture) {
+                    picker.picture = {
+                        bar: status.parentElement, gallery: picture.galleryPicker, label: picture.galleryLabel,
+                        upload: data.fileResume, back: picture.uploadLabel,
+                        insert(callback, title) {
+                            if (callback !== 'placeImg_' + field.id || !picker.valid()) return false;
+                            return choose(() => group.appendImage(title));
+                        }
+                    };
+                }
                 // Качванията на същото поле трябва да знаят за избора от „Последни“ и „От URL“.
-                picker.attach = (...choice) => {
+                picker.attach = (fh, name) => choose(() => {
+                    if (group) return group.append(pos => attach(fh, name, pos), fh);
+                    if (!editor || !panel) {
+                        const action = attach(fh, name);
+                        if (action === 'keep') panel?.uploaded(null, {fh, fileName:name}, action);
+                        return action;
+                    }
+                    // При поставяне от клипборда местните файлове имат своя опашка.
+                    // Включваме и готовите препратки в същата група по реда на запис.
+                    const {selectionStart:start, selectionEnd:end} = field;
+                    const position = {start, end};
+                    const positions = panel.pastePositions(start, end);
+                    const action = attach(fh, name, position);
+                    if (action) {
+                        for (const pos of positions) pos.start = pos.end = position.end;
+                        if (!started) {
+                            started = true;
+                            panel.start();
+                            picker.clear?.();
+                        }
+                        panel.uploaded(null, {fh, fileName:name}, action,
+                            {start, text:field.value.slice(start, position.end), length:field.value.length});
+                    }
+                    return action;
+                });
+                function choose(insert) {
                     const queue = picker.field && queues.get(picker.field);
-                    const insert = () => group ? group.append(pos => attach(...choice, pos), choice[0]) : attach(...choice);
                     const action = queue ? queue.choose(insert, group && group.position()) : insert();
-                    if (action) chosen = true;
+                    if (action) {
+                        chosen = true;
+                        if (picker.updateList) picker.updateList();
+                        else if (picture) frame.contentWindow.location.replace(data.fileResume);
+                    }
                     picker.refresh();
                     return action;
-                };
+                }
                 picker.page = page || frame.name;
                 if (page) picker.connect = (owner, bucket, view) => {
                     if (!picker.valid() || owner !== settings?.owner || data.fileScope !== owner + '-' + bucket) return;
                     const queue = queueFor(button, page);
                     if (!queue) return;
                     const next = {...view, valid: picker.valid, attach, group};
+                    picker.updateList = view.updateList;
+                    picker.clear = view.clear;
                     const manager = queue.connect(next);
                     const disconnect = panel.connect(next);
                     if (editor && settings.media) {
-                        media = filemanRichtextMedia(frame, status, settings.media, picker.valid, !!mediaSelection);
-                        mediaSelection = null;
+                        media = filemanRichtextMedia(frame, status, settings.media, picker.valid, !!shortcut && !shortcut.recent);
+                        if (!picture) shortcut = null;
                     }
                     return {
                         ready: manager.ready,
@@ -331,6 +455,7 @@
                             return manager.add(files, copy);
                         },
                         disconnect() {
+                            picker.updateList = picker.clear = null;
                             media?.dispose();
                             media = null;
                             disconnect();
@@ -345,7 +470,7 @@
             }
         })) return true;
 
-        if (selection || mediaSelection) return false;
+        if (selection || shortcut) return false;
         if (restore) return;
         try { sessionStorage.removeItem('disabledRowArr'); } catch (error) {}
         const size = matchMedia('(max-width: 700px)').matches ? '' : 'width=400,height=530,';
@@ -368,7 +493,68 @@
         field.dispatchEvent(new Event('input', {bubbles: true}));
     }
 
-    window.filemanPicker = {open, openMedia, prepare, panelFor, target, close, select, embedded, host, configure, insertFile};
+    // Старите прозорци използват своя callback. Във вградената галерия изборът
+    // може да достигне само до редактора, отворил този диалог.
+    function selectImage(callback, title, saved = false) {
+        if (embedded) return !!host?.picture?.insert(callback, title, saved);
+        const opener = window.opener;
+        if (!opener || opener.closed || !/^placeImg_\w+$/.test(callback) || typeof opener[callback] !== 'function') return false;
+        const accepted = opener[callback](title) === true;
+        // След „Добави“ диалогът приключва, а от списъка може да се избира многократно.
+        if (saved ? accepted : !accepted) window.close();
+        else window.focus();
+        return accepted;
+    }
+
+    // Формата, изборът и опашката остават над източника. Отваряме страниците
+    // при първа употреба и пазим търсенето и попълнените полета до затваряне.
+    function sources() {
+        const tabs = document.querySelector('.filemanUpload > .tab-row');
+        const box = document.querySelector('#uploadform .uploadBox');
+        if (!tabs || !box || !host || host.source) return;
+        const links = [...tabs.querySelectorAll('a.tab-title[href]')];
+        if (!links.some(link => link.classList.contains('fileman_Upload'))) return;
+        const bar = document.createElement('div');
+        bar.className = 'fm-source-tabs';
+        box.before(bar);
+        const page = box.closest('.tab-page');
+        const frames = new Map();
+        function show(button, link) {
+            for (const option of bar.children) option.setAttribute('aria-pressed', String(option === button));
+            const local = link.classList.contains('fileman_Upload');
+            page.classList.toggle('fm-other-source', !local);
+            for (const [option, frame] of frames) frame.hidden = option !== button;
+            if (local || frames.has(button)) return;
+            const frame = document.createElement('iframe');
+            frame.className = 'ef-dialog-frame fm-source-frame';
+            frame.title = link.textContent;
+            frame.name = window.name + '-source-' + frames.size;
+            frame.filemanPicker = {source:true, callback:host.callback, attach:host.attach,
+                chosen:host.chosen, picture:host.picture};
+            frame.src = link.href;
+            frames.set(button, frame);
+            page.append(frame);
+        }
+        for (const link of links) {
+            if (link.origin !== location.origin) continue;
+            const button = document.createElement('button');
+            button.type = 'button';
+            button.textContent = link.textContent;
+            button.setAttribute('aria-pressed', String(link.classList.contains('fileman_Upload')));
+            button.onclick = () => show(button, link);
+            bar.append(button);
+        }
+        tabs.remove();
+        if (bar.childElementCount < 2) bar.remove();
+        window.addEventListener('message', event => {
+            if (event.origin !== location.origin || event.data?.action !== 'close') return;
+            for (const frame of frames.values()) {
+                if (!frame.hidden && event.source === frame.contentWindow && event.data.dialog === frame.name) close();
+            }
+        });
+    }
+
+    window.filemanPicker = {open, openMedia, openRecent, sources, prepare, panelFor, target, close, select, selectImage, embedded, host, configure, insertFile};
 
     document.addEventListener('click', event => {
         const button = event.target.closest('[data-file-picker]');
@@ -378,7 +564,7 @@
     });
     document.addEventListener('keydown', event => {
         if (event.key !== 'Enter' && event.key !== ' ') return;
-        const button = event.target.closest('a.rtbutton[data-file-picker]');
+        const button = event.target.closest('a.rtbutton[data-file-picker], a.rtbutton[data-gallery-picker]');
         if (button) {
             event.preventDefault();
             button.click();
@@ -401,7 +587,25 @@
         });
     }
 
+    // Общият диалог и CMS запазват собствените си раздели и ползват една и съща рамка.
+    function pictureTab(picture) {
+        const gallery = document.querySelector('.cssGallery .tab');
+        const tab = gallery || document.querySelector('.filemanUpload .tab');
+        if (!tab || !picture.gallery) return;
+        const source = document.createElement('div');
+        source.className = 'tab';
+        const link = document.createElement('a');
+        link.className = 'tab-title ' + (gallery ? 'fileman_Upload' : 'galleryGallery');
+        link.href = gallery ? picture.upload : picture.gallery;
+        link.textContent = gallery ? picture.back : picture.label;
+        source.append(link);
+        if (gallery) tab.before(source);
+        else tab.parentNode.append(source);
+    }
+
     function ready() {
+        if (host?.source) document.documentElement.classList.add('fm-source-page');
+        else if (host?.picture) pictureTab(host.picture);
         const result = document.querySelector('.fileman-url-result[data-file-handle]');
         if (result) select(result);
         if (embedded || !history.state?.efDialog || !history.state.filemanPicker) return;

@@ -81,7 +81,7 @@ function filemanRichtextMedia(frame, status, labels, valid, shortcut) {
         if ((kinds.size > 1 || kinds.has('files') || formatted.some(item => item.block.layout === 'files')) &&
             media.every(item => item.details && item.url)) choices.push('files');
         if (photos.length) choices.push('grid');
-        if (photos.length > 1) choices.push('stack');
+        if (photos.length > 1) choices.push('stack', 'separate');
         if (labels.player && group.canSlide(photos)) choices.push('slider', 'gallery');
         for (const kind of ['video', 'audio']) {
             if (kinds.has(kind)) choices.push(kind);
@@ -207,7 +207,11 @@ function filemanRichtextMedia(frame, status, labels, valid, shortcut) {
         }
         const reuse = choices.includes(initial) && selectedFor(initial).length === formatted.length &&
             formatted.every(item => item.block.layout === initial);
-        choose(reuse ? initial : choices[0]);
+        // Два самостоятелни блока не се сливат при повторно „Приложи“.
+        const separate = photos.length > 1 && photos.length === media.length && formatted.length &&
+            photos.every(item => item.title ? !item.block : item.block?.layout === 'auto') &&
+            new Set(formatted.map(item => item.block)).size === formatted.length;
+        choose(separate ? 'separate' : reuse ? initial : choices[0]);
         apply.onclick = () => {
             if (current !== group || !valid() || !group.format(chosen, selected)) {
                 error.textContent = labels.changed;

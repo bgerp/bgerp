@@ -67,6 +67,7 @@ class cms_GalleryDialogWrapper extends core_Plugin
         
         // Добавяме css-файла
         $res->push('cms/css/dialogGallery.css', 'CSS');
+        fileman_Files::addPickerAssets($res, false);
         
         // Конфигурация на ядрото
         $conf = core_Packs::getConfig('core');

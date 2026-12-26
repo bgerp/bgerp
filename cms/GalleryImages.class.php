@@ -526,7 +526,9 @@ class cms_GalleryImages extends core_Manager
             $tpl = new ET();
             
             // Добавяме скрипта, който ще добави надписа и ще затвори прозореца
-            $tpl->append("if(window.opener.{$callback}('{$rec->$title}') == true) self.close(); else self.focus();", 'SCRIPTS');
+            fileman_Files::addPickerAssets($tpl, false);
+            $args = json_encode(array($callback, $rec->$title, true), JSON_HEX_TAG);
+            $tpl->append("filemanPicker.selectImage.apply(null, {$args});", 'SCRIPTS');
             
             return $tpl;
         }
@@ -550,7 +552,7 @@ class cms_GalleryImages extends core_Manager
         } else {
             
             // При отказ да се затвори прозореца
-            $form->toolbar->addFnBtn('Отказ', 'self.close();', 'ef_icon = img/16/close-red.png');
+            $form->toolbar->addFnBtn('Отказ', 'filemanPicker.close();', 'ef_icon = img/16/close-red.png');
         }
         
         // Рендираме формата
@@ -658,7 +660,9 @@ class cms_GalleryImages extends core_Manager
                     $data->rows[$id]->ROW_ATTR['id'] = $idRow;
                     
                     // Атрибутите на линковете
-                    $attr = array('onclick' => "flashDocInterpolation('{$idRow}'); if(window.opener.{$data->callback}('{$data->recs[$id]->{$this->galleryTitleFieldName}}') != true) self.close(); else self.focus();", 'class' => 'file-log-link');
+                    $attr = array('class' => 'file-log-link', 'data-image-callback' => $data->callback,
+                        'data-image-title' => $rec->{$this->galleryTitleFieldName},
+                        'onclick' => "flashDocInterpolation('{$idRow}'); filemanPicker.selectImage(this.dataset.imageCallback, this.dataset.imageTitle); return false;");
                     
                     // Изображение за добавяне
                     $imgAdd = ht::createElement('img', array('src' => sbf('img/16/add1-16.png', '')));

@@ -724,6 +724,7 @@ class fileman_Upload extends core_Manager
                 'title' => tr('Медия||Media'), 'back' => tr('Назад||Back'), 'apply' => tr('Приложи||Apply'),
                 'auto' => tr('Автоматично||Auto'), 'grid' => tr('Решетка||Grid'),
                 'small' => tr('Миниатюра||Thumbnail'), 'stack' => tr('Една под друга||Stacked'),
+                'separate' => tr('Поотделно||Separate images'),
                 'video' => tr('Видео||Video'), 'audio' => tr('Аудио||Audio'),
                 'files' => tr('Списък||List'),
                 'playbackError' => fileman_RichtextMedia::playbackError(),

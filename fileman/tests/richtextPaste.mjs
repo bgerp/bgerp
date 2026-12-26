@@ -143,6 +143,65 @@ test('Само цели файлови и картинни маркери от �
     assert.equal(field.value, file + ' \n' + image + file + '\t' + image);
 });
 
+test('Частичен избор в медия обхваща целия блок, включително при избор в самия таг', () => {
+    const photo = '[img=#photo]', file = '[file=abcd]тест.jpg[/file]';
+    const block = '[media=gallery]' + photo + '\n' + file + '[/media]';
+    for (const part of ['gallery', 'тест', 'pho', '/media', '\n', photo, file]) {
+        const i = block.indexOf(part);
+        const {field, group} = selectFiles(part, 'преди ' + block.slice(0, i), block.slice(i + part.length) + ' след');
+        group.select();
+        assert.equal(field.value.slice(field.selectionStart, field.selectionEnd), block);
+        assert.equal(group.items.length, 2);
+        group.items.forEach(item => item.preview = '/image');
+        assert.ok(group.format(group.items, 'separate'));
+        assert.equal(field.value, 'преди \n' + photo + '\n\n[media=auto]' + file + '[/media]\n\n след');
+    }
+    assert.equal(selectFiles('текст', '[media=auto]' + photo, file + '[/media]').group, undefined);
+    const spaced = selectFiles('photo', '[media=auto]\n[img=#', ']\n[/media]');
+    assert.equal(spaced.group.items[0].block.layout, 'auto');
+    assert.equal(selectFiles('тест', '[media=auto][file=abcd]', '[/file]').group, undefined);
+});
+
+test('Маркиране между две имена допуска съвместно оформление без обвивка, но запазва коментарите', () => {
+    const first = '[file=abcd]един.pdf[/file]', last = '[file=efgh]два.pdf[/file]';
+    const {field, group} = selectFiles('един.pdf[/file]\n[file=efgh]два', 'a [file=abcd]', '.pdf[/file] b');
+    group.items.forEach(item => Object.assign(item, {details:{}, url:'#'}));
+    assert.ok(group.format(group.items, 'files'));
+    assert.equal(field.value, 'a [media=files]' + first + '\n' + last + '[/media] b');
+    assert.equal(selectFiles(first + '\nкоментар\n' + last).group, undefined);
+    assert.equal(selectFiles('един', '[file=abcd]', '.pdf[/file]').group, undefined);
+});
+
+test('Поотделно запазва картинките от галерията и мястото за коментар при повторно прилагане', () => {
+    const raw = '[img=#първа]\n\n[img=#втора]';
+    const {field, group} = selectFiles('[media=stack]' + raw + '[/media]', '', '\n\nкрай');
+    group.items.forEach(item => item.preview = '/thumb');
+    assert.ok(group.format(group.items, 'separate'));
+    assert.equal(field.value, raw + '\n\nкрай');
+    assert.ok(group.format(group.items, 'separate'));
+    assert.equal(field.value, raw + '\n\nкрай');
+});
+
+test('„Картинка“ пази мястото на курсора и пропуска непълни маркери и остарял текст', () => {
+    const {field, context} = editor('преди след', 5);
+    runInNewContext(script('richtextFiles'), context);
+    const group = context.filemanRichtextFiles(field, 5, 5, true);
+    assert.equal(context.filemanRichtextFiles(field), undefined);
+    assert.equal(group.items.length, 0);
+    assert.equal(group.appendImage('невалидна]'), false);
+    assert.equal(group.appendImage('първа'), true);
+    assert.equal(group.appendImage('втора'), true);
+    assert.equal(field.value, 'преди\n[img=#първа]\n[img=#втора] след');
+    assert.ok(group.remove([group.items[0]]));
+    assert.equal(field.value, 'преди\n[img=#втора] след');
+    field.value += ' промяна';
+    assert.equal(group.appendImage('трета'), false);
+    for (const prefix of ['[file=abcd]текст', '[img=#начало', '[media=auto]']) {
+        field.value = prefix + 'край';
+        assert.equal(context.filemanRichtextFiles(field, prefix.length, prefix.length, true), undefined);
+    }
+});
+
 test('Оформлението пази оригиналните маркери, разделителите и непосочените файлове', () => {
     const file = '[file=abcd-2]снимка.jpg[/file]', image = '[img=#Снимка]', pdf = '[file=doc01]a.pdf[/file]';
     const {field, group} = selectFiles(file + '\n\n' + image + ' ' + pdf + ' ' + file, file, image);
@@ -872,19 +931,22 @@ test('Потвърждението придружава всяка част, а 
     assert.ok(requests.every(h=>h['X-Richtext-Shared']==='12'));
 });
 
-test('Поставянето подава разписката за файла само на редактора, а снимката остава в галерията', async () => {
-    const {paste, context, field} = editor('преди');
+test('Индикаторът получава двата маркера, а изтриването на снимката остава в галерията', async () => {
+    const {paste, context, field, rows} = galleryEditor('преди');
     const offered = [];
     context.window.filemanUploadCenter = {offer(...args) { offered.push(args); }};
     context.filemanUploadClient = url => ({
         init: async () => ({ok:true, uploadId:'session'}),
-        send: async () => url.endsWith('/gallery') ? {ok:true, title:'photo'} :
+        send: async () => url.endsWith('/gallery') ? {ok:true, title:'photo', deleteUrl:'/delete'} :
             {ok:true, fh:'handle', fileName:'report.txt', undo:{token:'test'}}
     });
     paste('', [{name:'a.png', size:2}, {name:'report.txt', size:3}]);
     await settle();
-    assert.equal(offered.length, 1);
-    const [target, data, result, previous, callback, inserted] = offered[0];
+    assert.equal(offered.length, 2);
+    assert.equal(offered[0][0], field);
+    assert.deepEqual({...offered[0][2]}, {title:'photo'});
+    assert.ok(rows[0].buttons.delete);
+    const [target, data, result, previous, callback, inserted] = offered[1];
     assert.equal(target, field);
     assert.equal(data.uploadId, 'session');
     assert.equal(result.undo.token, 'test');

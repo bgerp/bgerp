@@ -456,7 +456,8 @@ function bindRichtextPaste(messages) {
             pos.start = pos.end = inserted.pos;
             pos.inserted = true;
             if (image && result.deleteUrl) offerImageDelete(field, id, marker, inserted, result.deleteUrl);
-            if (!image) window.filemanUploadCenter?.offer?.(field, job.data, result, previous, null, inserted);
+            // Индикаторът разпознава и [img], но изтриването му принадлежи на галерията.
+            window.filemanUploadCenter?.offer?.(field, job.data, image ? {title:id} : result, previous, null, inserted);
             panel?.uploaded(job, result, 'keep', inserted);
             return true;
         });

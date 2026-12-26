@@ -51,10 +51,17 @@
         document.body.className = 'dialog-window';
         find('main').className = 'filemanUpload';
         find('main').innerHTML = '<div class="tab"><a href="?recent" class="tab-title">Recent</a></div>';
-        if (location.search === '?recent') {
+        if (new URLSearchParams(location.search).has('gallery')) {
+            find('main').className = 'cssGallery';
+            find('main').innerHTML = '<div class="tab"><span class="tab-title">Pictures</span></div>' +
+                '<button type="button" class="choose-image">Select</button>';
+            find('.choose-image').onclick = () => filemanPicker.selectImage('placeImg_body', 'photo123');
+        } else if (location.search === '?recent') {
             find('main').insertAdjacentHTML('beforeend', '<table><tr id="last_1" class="filemanLastLog"><td>' +
                 '<a class="file-log-link" data-file-callback="placeFile_two" data-file-handle="A123" ' +
                 'data-file-name="&lt;img&gt; &amp; &quot;test&quot;.txt">Choose</a></td></tr></table><a class="pager" href="?recent">2</a>');
+        } else if (location.search === '?source-url') {
+            find('main').insertAdjacentHTML('beforeend', '<span hidden class="fileman-url-result" data-file-callback="placeFile_body" data-file-handle="url123" data-file-name="from-url.jpg"></span>');
         } else if (location.search === '?url') {
             find('main').insertAdjacentHTML('beforeend', '<span hidden class="fileman-url-result" data-file-callback="placeFile_setInputFilemany" data-file-handle="B456" data-file-name="test.txt"></span>');
         } else {
@@ -76,6 +83,13 @@
             inText:'In the text', selectAll:'Select all', selectionChanged:'Text changed',
             detach:'Remove from text', detachManually:'Check in text', uploadAgain:'Upload again'}};
     if (location.search === '?hosted') {
+        find('main').innerHTML = '<div class="tab-row"><div class="tab"><a href="?hosted" class="tab-title fileman_Upload">Upload</a></div>' +
+            '<div class="tab"><a href="?source-url" class="tab-title fileman_Get">From URL</a></div>' +
+            '<div class="tab"><a href="?recent" class="tab-title fileman_Log">Recent</a></div></div>' +
+            '<div class="tab-page"><div id="add-file-info"><div id="add-error-info"></div><div id="add-success-info"></div></div>' +
+            '<div id="uploads" class="uploads-holder"><span id="uploadsTitle"></span></div><form id="uploadform">' +
+            '<div class="uploaded-filenames"></div><button id="uploadBtn" type="button">Upload</button>' +
+            '<div class="uploadBox"><input id="ulfile" type="file"></div></form></div>';
         filemanUploadOptions.large = {threshold:100000, remote:'Uploading'};
         filemanUploadOptions.callback = filemanPicker.host.callback;
         find('#ulfile').multiple = filemanUploadOptions.callback.includes('placeFile_');

@@ -50,7 +50,7 @@ const find = selector => document.querySelector(selector);
 const form = find('form'), editor = find('#body'), report = find('#report');
 const options = {owner:'test', app:'parent-upload-test', error:'Error', incomplete:'Some files have not uploaded.'};
 options.media = {title:'Media', apply:'Apply', back:'Back', auto:'Auto', grid:'Grid', small:'Thumbnail',
-    stack:'Stacked', none:'Original', changed:'Text changed', slider:'Slider', gallery:'Gallery',
+    stack:'Stacked', separate:'Separate images', none:'Original', changed:'Text changed', slider:'Slider', gallery:'Gallery',
     video:'Video', audio:'Audio', files:'List', playbackError:'Cannot play',
     player:{prev:'Previous', next:'Next', js:'../../slick/1.9/js/slick.js', css:'../../slick/1.9/css/slick.css'}};
 const inPanel = location.search === '?panel';
@@ -71,6 +71,10 @@ const submit = () => form.dispatchEvent(new Event('submit', {bubbles:true, cance
 function setInputFilesource(fh) { single().value = fh; }
 function placeFile_body(fh, name, saved) {
     filemanPicker.insertFile(editor, fh, name, saved);
+    return true;
+}
+function placeImg_body(title) {
+    rp('[img=#' + title + ']', editor, true);
     return true;
 }
 function check(condition, label) {
@@ -332,6 +336,15 @@ async function testSecondSelection(edited) {
         editor.value.includes(' typed') && submit(), 'explicit attachment keeps the edits, each file once');
     ready.close();
 }
+function sourceButton(frame, label) {
+    return [...frame.contentDocument.querySelectorAll('.fm-source-tabs button')].find(t => t.textContent === label);
+}
+async function sourcePage(frame, label, selector) {
+    sourceButton(frame, label).click();
+    const page = frame.contentDocument.querySelector('.fm-source-frame:not([hidden])');
+    await waitFor(() => page.contentDocument?.readyState === 'complete' && page.contentDocument.querySelector(selector));
+    return page.contentDocument;
+}
 // Изборът от „Последни“ не бива да спира прикачването на текущото качване.
 async function testRecentSelection() {
     editor.value = 'start end';
@@ -339,10 +352,8 @@ async function testRecentSelection() {
     const frame = await open();
     start(frame, 'late7.txt');
     await waitFor(() => blocked.has('late7.txt'));
-    const changedTab = new Promise(resolve => frame.addEventListener('load', resolve, {once:true}));
-    frame.contentDocument.querySelector('.tab-title').click();
-    await changedTab;
-    const link = frame.contentDocument.querySelector('.file-log-link');
+    const source = await sourcePage(frame, 'Recent', '.file-log-link');
+    const link = source.querySelector('.file-log-link');
     Object.assign(link.dataset, {fileCallback:'placeFile_body', fileHandle:'recent1', fileName:'recent1.txt'});
     link.click();
     check(editor.value === 'start\n[file=recent1]recent1.txt[/file] end', 'file from Recent inserted while uploading');
@@ -456,18 +467,14 @@ async function testExistingSelection() {
     await waitFor(() => row(1).textContent.includes('41 B'));
     check(!row(0).querySelector('a') && row(1).querySelector('a').textContent === 'file.pdf' &&
         !doc.querySelector('.fm-in-text').textContent.includes('42 B'), 'late metadata follows a moved file and skips removed rows');
-    const tab = new Promise(resolve => frame.addEventListener('load', resolve, {once:true}));
-    doc.querySelector('.tab-title').click();
-    await tab;
-    const link = frame.contentDocument.querySelector('.file-log-link');
+    const source = await sourcePage(frame, 'Recent', '.file-log-link');
+    const link = source.querySelector('.file-log-link');
+    check(items().length === 2 && frame.contentDocument === doc, 'the file list stays above the source');
     Object.assign(link.dataset, {fileCallback:'placeFile_body', fileHandle:'old123', fileName:'old.txt'});
     link.click();
     const withRecent = before + image + '\n\n' + file + '\n[file=old123]old.txt[/file]';
     check(editor.value === withRecent + after, 'Recent adds to the range without replacing its files');
-    const back = new Promise(resolve => frame.addEventListener('load', resolve, {once:true}));
-    frame.contentWindow.location.replace('filePicker.html?hosted');
-    await back;
-    doc = frame.contentDocument;
+    sourceButton(frame, 'Upload').click();
     await waitFor(() => items().length === 3);
     start(frame, 'extra41.txt');
     await waitFor(() => blocked.has('extra41.txt'));
@@ -667,6 +674,205 @@ async function testPlaylists() {
         names.every(name => sent.filter(file => file === name).length === 1), 'apply fresh mixed media without reupload');
     URL.revokeObjectURL(src);
 }
+async function testSourcesAndBadge() {
+    editor.value = 'intro';
+    editor.setSelectionRange(5, 5);
+    const img = {size:42, url:'#photo', preview:'../../img/32/image.png', details:{ext:'PNG', size:'42 Bytes'}};
+    const waitMedia = () => waitFor(() => find('.ef-frame-dialog-bar .fm-media-button'));
+    const done = () => !find('.ef-dialog-frame') && !history.state?.efDialog;
+    const apply = () => find('.fm-media-panel .ef-frame-dialog-bar button:last-child').click();
+    let frame = await open();
+    const doc = frame.contentDocument;
+    const data = new DataTransfer();
+    data.items.add(new File(['local1.jpg'], 'local1.jpg'));
+    frame.contentWindow.dispatchEvent(new ClipboardEvent('paste', {clipboardData:data, cancelable:true}));
+    const local = doc.querySelector('.uploaded-filenames .fm-choice');
+    const page = await sourcePage(frame, 'From URL', '.fileman-url-result');
+    const list = doc.querySelector('.fm-in-text');
+    check(local.isConnected && list.querySelector('.fm-choice') &&
+        list.getBoundingClientRect().top < doc.querySelector('.fm-source-tabs').getBoundingClientRect().top &&
+        page.documentElement.classList.contains('fm-source-page'), 'URL choice appears above the sources and keeps the local selection');
+    frame.contentWindow.sendInfo([img]);
+    const source = await sourcePage(frame, 'Recent', '.file-log-link');
+    const link = source.querySelector('.file-log-link');
+    Object.assign(link.dataset, {fileCallback:'placeFile_body', fileHandle:'old123', fileName:'old.jpg'});
+    link.click();
+    link.click();
+    await waitFor(() => frame.contentWindow.infoRefs.join() === 'old123');
+    frame.contentWindow.sendInfo([img]);
+    check(list.querySelectorAll('.fm-choice').length === 2 && !find('.fm-media-button') &&
+        doc.documentElement.scrollWidth <= doc.documentElement.clientWidth + 1, 'two distinct results, no layout until local file is ready, no horizontal overflow');
+    sourceButton(frame, 'From URL').click();
+    check(local.isConnected && list.querySelectorAll('.fm-choice').length === 2, 'switching does not re-submit a URL');
+    doc.querySelector('#uploadBtn').click();
+    await waitFor(() => blocked.has('local1.jpg'));
+    blocked.get('local1.jpg')();
+    await waitFor(() => frame.contentWindow.infoRefs.join() === 'local1');
+    frame.contentWindow.sendInfo([img]);
+    await waitMedia();
+    check(list.querySelectorAll('.fm-choice').length === 3 && !local.isConnected, 'all three sources share the file list and Media');
+    const refs = '[file=url123]from-url.jpg[/file]\n[file=old123]old.jpg[/file]\n[file=local1]local1.jpg[/file]';
+    find('.fm-media-button').click();
+    find('button[data-layout=grid]').click();
+    apply();
+    await waitFor(done);
+    check(editor.value === 'intro\n[media=grid]' + refs + '[/media]', 'mixed sources format at the caret in visible order');
+    editor.focus();
+    await waitFor(() => find('.fm-upload-badge:not([hidden])')?.textContent.includes('Recent'));
+    find('.fm-upload-badge').click();
+    await waitFor(() => find('.ef-dialog-frame')?.contentWindow?.sendInfo);
+    check(find('.ef-dialog-frame').contentWindow.infoRefs.join() === 'url123,old123,local1',
+        'a receipt in a mixed-source block also reopens its companion files');
+    await closePicker();
+    const index = editor.value.indexOf('old.jpg');
+    editor.setSelectionRange(index, index + 2);
+    frame = await open();
+    check(editor.value.slice(editor.selectionStart, editor.selectionEnd) === '[media=grid]' + refs + '[/media]' &&
+        frame.contentDocument.querySelectorAll('.fm-in-text .fm-choice').length === 3, 'partial media selection opens all files');
+    await closePicker();
+    editor.value = refs;
+    editor.setSelectionRange(refs.indexOf('from-url'), refs.indexOf('local1.jpg'));
+    frame = await open();
+    frame.contentWindow.sendInfo([img, img, img]);
+    await waitMedia();
+    check(frame.contentDocument.querySelectorAll('.fm-in-text .fm-choice').length === 3, 'Media is available for a partial range spanning plain files');
+    await closePicker();
+    submit();
+
+    editor.value = '';
+    frame = await open();
+    start(frame, 'first1.jpg', 'next2.jpg');
+    for (const name of ['first1.jpg', 'next2.jpg']) {
+        await waitFor(() => blocked.has(name));
+        blocked.get(name)();
+    }
+    await waitFor(() => frame.contentWindow.sendInfo);
+    await closePicker();
+    const pair = editor.value;
+    editor.value = 'top\n' + pair + '\nbottom';
+    editor.focus();
+    await waitFor(() => find('.fm-upload-badge:not([hidden])')?.textContent.includes('Recent (2)'));
+    const badge = find('.fm-upload-badge');
+    badge.dispatchEvent(new PointerEvent('pointerdown'));
+    badge.focus();
+    badge.click();
+    await waitFor(() => find('.ef-dialog-frame')?.contentWindow?.sendInfo);
+    frame = find('.ef-dialog-frame');
+    check(!find('.fm-upload-center[open]') && editor.value.slice(editor.selectionStart, editor.selectionEnd) === pair &&
+        frame.contentDocument.querySelectorAll('.fm-in-text .fm-choice').length === 2, 'badge in RichEdit selects the completed files after editing surrounding text');
+    frame.contentWindow.sendInfo([img, img]);
+    await waitMedia();
+    find('.fm-media-button').click();
+    find('button[data-layout=separate]').click();
+    apply();
+    await waitFor(done);
+    check(editor.value === 'top\n' + pair.split('\n').map(ref => '[media=auto]' + ref + '[/media]').join('\n\n') + '\n\nbottom',
+        'separate photos keep a comment line under each image');
+    editor.focus();
+    badge.click();
+    await waitFor(() => find('.ef-dialog-frame')?.contentWindow?.sendInfo);
+    find('.ef-dialog-frame').contentWindow.sendInfo([img, img]);
+    await waitMedia();
+    find('.fm-media-button').click();
+    check(find('.fm-media-preview').dataset.layout === 'separate', 'editing separate photos keeps their current layout');
+    find('.fm-media-panel .fm-media-button').click();
+    await closePicker();
+    editor.value = pair + '\ncomment\n' + pair;
+    editor.focus();
+    badge.click();
+    check(find('.fm-upload-center[open]') && !find('.ef-dialog-frame'), 'ambiguous repeated markers retain the ordinary center');
+    find('.fm-upload-center').close();
+    submit();
+}
+async function testPictureShortcut() {
+    const trigger = find('[data-file-picker]');
+    trigger.dataset.pasteFile = '{}';
+    const source = document.createElement('a');
+    Object.assign(source.dataset, {dialogTitle:'Insert picture', galleryLabel:'Gallery', uploadLabel:'Upload',
+        galleryPicker:'filePicker.html?gallery'});
+    const img = {size:42, url:'#photo', preview:'../../img/32/image.png', details:{ext:'PNG', size:'42 Bytes'}};
+    const preview = () => find('.fm-media-preview');
+    const before = '[file=photo1]photo1.jpg[/file] before', after = ' after';
+    const done = () => !find('.ef-dialog-frame') && !history.state?.efDialog;
+    const apply = () => find('.fm-media-panel .ef-frame-dialog-bar button:last-child').click();
+    const shortcut = async () => {
+        editor.value = before + after;
+        editor.setSelectionRange(before.length, before.length);
+        if (!filemanPicker.openMedia(editor, source)) throw Error('missing shortcut');
+        const frame = find('.ef-dialog-frame');
+        await waitFor(() => frame.contentDocument.querySelector('#ulfile')?.accept === 'image/*');
+        return frame;
+    };
+    let frame = await shortcut();
+    check(!preview() && !frame.contentDocument.querySelector('.fm-choice') &&
+        find('dialog.ef-frame-dialog[open] strong').textContent === 'Insert picture', 'picture without selection starts a fresh common picker');
+    await closePicker(true);
+    check(editor.value === before + after, 'cancel picture shortcut without edits');
+    frame = await shortcut();
+    start(frame, 'photo1.jpg', 'photo2.jpg');
+    await waitFor(() => blocked.has('photo1.jpg'));
+    blocked.get('photo1.jpg')();
+    await waitFor(() => blocked.has('photo2.jpg'));
+    check(!preview(), 'picture shortcut waits for the full selection');
+    blocked.get('photo2.jpg')();
+    await waitFor(() => frame.contentWindow.sendInfo);
+    frame.contentWindow.sendInfo([img, img]);
+    await waitFor(preview);
+    check(preview().querySelectorAll('img').length === 2 && preview().dataset.layout === 'auto' &&
+        document.querySelectorAll('dialog[open]').length === 1, 'direct preview after uploading two pictures');
+    find('button[data-layout=stack]').click();
+    apply();
+    await waitFor(done);
+    check(editor.value === before + '\n[media=stack][file=photo1]photo1.jpg[/file]\n[file=photo2]photo2.jpg[/file][/media]' + after,
+        'only the new occurrences are formatted at the caret');
+    frame = await shortcut();
+    const galleryPage = await sourcePage(frame, 'Gallery', '.choose-image');
+    const tab = label => sourceButton(frame, label);
+    check(tab('Upload') && !galleryPage.defaultView.filemanPicker.selectImage('placeImg_other', 'test') &&
+        !galleryPage.defaultView.filemanPicker.selectImage('placeImg_body', 'wrong]tag') &&
+        editor.value === before + after, 'gallery stays in the picker and rejects foreign editors and malformed references');
+    galleryPage.querySelector('.choose-image').click();
+    await waitFor(() => frame.contentWindow.sendInfo);
+    check(frame.contentWindow.infoRefs.join() === '#photo123', 'gallery choice rechecks the original group');
+    frame.contentWindow.sendInfo([img]);
+    await waitFor(preview);
+    check(preview().querySelector('img')?.alt === 'photo123' && !find('button[data-layout=stack]'),
+        'one gallery picture uses the same preview');
+    apply();
+    await waitFor(done);
+    check(editor.value === before + '\n[media=auto][img=#photo123][/media]' + after, 'preserve gallery marker, caret and neighbours');
+    frame = await shortcut();
+    const recentPage = await sourcePage(frame, 'Recent', '.file-log-link');
+    const link = recentPage.querySelector('.file-log-link');
+    Object.assign(link.dataset, {fileCallback:'placeFile_body', fileHandle:'old123', fileName:'old.jpg'});
+    link.click();
+    await waitFor(() => frame.contentWindow.sendInfo);
+    frame.contentWindow.sendInfo([img]);
+    await waitFor(preview);
+    check(preview().querySelector('img')?.alt === 'old.jpg', 'recent picture opens a preview in the same frame');
+    find('.fm-media-panel .fm-media-button').click();
+    check(!preview() && frame.contentDocument.querySelectorAll('.fm-in-text .fm-choice').length === 1 &&
+        editor.value === before + '\n[file=old123]old.jpg[/file]' + after, 'Back keeps one plain attachment for editing');
+    await closePicker();
+    delete trigger.dataset.pasteFile;
+
+    // Редактор само с галерия и избор на заглавие в текста.
+    Object.assign(source.dataset, {galleryAdd:'filePicker.html?gallery',dialogClose:'Close',dialogDone:'Done'});
+    editor.value = 'first old title last';
+    editor.setSelectionRange(6, 15);
+    check(filemanPicker.openMedia(editor, source), 'gallery-only editor also uses a modal');
+    frame = find('.ef-dialog-frame');
+    await waitFor(() => frame.contentDocument.readyState === 'complete' && frame.contentDocument.querySelector('.choose-image'));
+    check(new URL(frame.contentWindow.location.href).searchParams.get('selText') === 'old title' &&
+        !tab('Upload'), 'selected title reaches the gallery without offering a nonexistent upload target');
+    frame.contentDocument.querySelector('.choose-image').click();
+    check(editor.value === 'first \n[img=#photo123] last' && find('dialog[open] .ef-frame-dialog-bar button').textContent === 'Done',
+        'gallery-only choice replaces the exact selection');
+    editor.value += ' edited';
+    check(!frame.contentWindow.filemanPicker.selectImage('placeImg_body', 'new') &&
+        editor.value.endsWith(' last edited'), 'stale gallery choice leaves changed text intact');
+    await closePicker(true);
+}
 async function testMedia() {
     const photo = '[file=pic42]pic42.jpg[/file]', image = '[img=#photo123]', pdf = '[file=doc42]note.pdf[/file]';
     const img = {size:42, url:'#photo', details:{ext:'PNG', size:'42 Bytes'},
@@ -753,7 +959,9 @@ async function testMedia() {
     check(editor.value === before + raw + after, 'restore original tags without any upload');
     editor.value = before;
     editor.setSelectionRange(before.length, before.length);
-    check(!filemanPicker.openMedia(editor), 'without a selection the original gallery is available');
+    editor.setSelectionRange(before.length - 6, before.length);
+    check(!filemanPicker.openMedia(editor), 'plain selected text still supports gallery title lookup');
+    editor.setSelectionRange(before.length, before.length);
     delete trigger.dataset.pasteFile;
     frame = await open();
     start(frame, 'pic42.jpg');
@@ -809,6 +1017,41 @@ async function testRichSelection() {
     check(label() === 'Close' && submit() && !started.includes('ignore.txt'), 'drop previews without submitting, copying or guarding the form');
     await closePicker();
     check(editor.value === 'first last' && !started.includes('ignore.txt'), 'Close discards an unstarted selection');
+    doc = await prepare(false, 'step1.png', 'step2.png');
+    doc.querySelector('#uploadBtn').click();
+    for (const name of ['step1.png', 'step2.png']) {
+        await waitFor(() => blocked.has(name));
+        blocked.get(name)();
+    }
+    await waitFor(() => label() === 'Done');
+    await closePicker();
+    check(editor.value === 'first\n\n[img=#step1]\n\n[img=#step2]\n\n last', 'Done keeps a line for comments below each pasted gallery photo');
+    editor.focus();
+    await waitFor(() => find('.fm-upload-badge:not([hidden])')?.textContent.includes('Recent (2)'));
+    find('.fm-upload-badge').click();
+    await waitFor(() => find('.ef-dialog-frame')?.contentWindow?.sendInfo);
+    check(find('.ef-dialog-frame').contentWindow.infoRefs.join() === '#step1,#step2',
+        'the badge also opens the exact pasted images without giving away gallery deletion rights');
+    await closePicker();
+    submit();
+    editor.value = 'first last';
+    doc = await prepare(false, 'left1.png', 'right2.png');
+    doc.querySelector('#uploadBtn').click();
+    await waitFor(() => blocked.has('left1.png'));
+    blocked.get('left1.png')();
+    await waitFor(() => blocked.has('right2.png'));
+    const from = await sourcePage(find('.ef-dialog-frame'), 'Recent', '.file-log-link');
+    const between = from.querySelector('.file-log-link');
+    Object.assign(between.dataset, {fileCallback:'placeFile_body', fileHandle:'middle1', fileName:'middle.jpg'});
+    between.click();
+    blocked.get('right2.png')();
+    await waitFor(() => label() === 'Done' && doc.defaultView.sendInfo);
+    check(doc.defaultView.infoRefs.join() === '#left1,middle1,#right2' &&
+        editor.value.includes('[img=#left1]\n\n[file=middle1]middle.jpg[/file]\n\n[img=#right2]'),
+        'Recent during a multi-picture paste keeps the same order for the text and Media');
+    await closePicker();
+    submit();
+    editor.value = 'first last';
     doc = await prepare(false, 'photo.png', 'skip.txt', 'order.txt');
     doc.querySelector('[aria-label="Remove skip.txt"]').click();
     doc.querySelector('[aria-label="Up order.txt"]').click();
@@ -926,6 +1169,8 @@ async function run() {
         await testExistingSelection();
         await testMedia();
         await testPlaylists();
+        await testPictureShortcut();
+        await testSourcesAndBadge();
         await testRichSelection();
         return;
     }
@@ -948,10 +1193,8 @@ async function run() {
     find('.fm-upload-center[open]')?.close();
     frame = await open();
     check(frame.contentDocument.querySelectorAll('.uploadFileBlock').length === 2, 'reopen shows the same two jobs');
-    const changedTab = new Promise(resolve => frame.addEventListener('load', resolve, {once:true}));
-    frame.contentDocument.querySelector('.tab-title').click();
-    await changedTab;
-    check(!!frame.contentDocument.querySelector('.file-log-link'), 'switch to Recent while uploading');
+    await sourcePage(frame, 'Recent', '.file-log-link');
+    check(frame.contentDocument.querySelectorAll('.uploadFileBlock').length === 2, 'switch to Recent while uploading keeps progress visible');
     await closePicker(true);
     find('#other').focus();
     blocked.get('file01.txt')();

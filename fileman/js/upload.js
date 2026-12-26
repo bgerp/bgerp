@@ -11,6 +11,7 @@ $(function () {
     let singleUpload = false, selection, attachedList, attachedRows, accepted = [];
     const target = filemanPicker.target(callback);
     const field = target?.field;
+    if (target?.picture && !input.accept) input.accept = 'image/*';
     const embedded = filemanPicker.embedded;
     const belongs = job => job.live || job.data.page === options.page || job.options.target;
     const unfinished = () => [...rows.keys()].filter(job => belongs(job) &&
@@ -37,6 +38,10 @@ $(function () {
         // Добавяме и скритите редове, а CSS ограничава резултата до екрана.
         function fitDialog() {
             if (!frame.offsetHeight) return;
+            if (document.querySelector('.fm-other-source')) {
+                dialog.style.setProperty('--ef-dialog-height', dialog.ownerDocument.documentElement.clientHeight);
+                return;
+            }
             let height = dialog.offsetHeight - frame.offsetHeight + document.body.offsetHeight;
             for (const list of document.querySelectorAll('.tab-page, #add-file-info, .fm-in-text, #uploads, .uploaded-filenames')) {
                 height += list.scrollHeight - list.clientHeight;
@@ -246,7 +251,10 @@ $(function () {
     let manager;
     if (embedded && options.owner && target?.connect) {
         hosted = true;
-        manager = target.connect(options.owner, options.bucket, {changed, uploaded, clear});
+        manager = target.connect(options.owner, options.bucket, {changed, uploaded, clear, updateList() {
+            attachedRows?.render();
+            if (!rows.size) loadPreviews();
+        }});
         hosted = !!manager;
     }
     if (!hosted) {
@@ -292,7 +300,10 @@ $(function () {
             target.refresh, manager.group);
     }
     selection = filemanUploadSelection(document.querySelector('.uploaded-filenames'), files, messages, describe, showSelection);
-    if (hosted) loadPreviews();
+    if (hosted) {
+        loadPreviews();
+        filemanPicker.sources();
+    }
     input.addEventListener('change', () => {
         if (!singleUpload) selection.select(input.files, input.multiple);
         input.value = '';

@@ -136,8 +136,11 @@ dialog.ef-frame-dialog::backdrop {
 .fm-media-preview[data-layout=grid] {
     grid-template-columns: repeat(auto-fill, minmax(min(100%, 128px), 1fr));
 }
-.fm-media-preview:is([data-layout=stack], [data-layout=none]) {
+.fm-media-preview:is([data-layout=stack], [data-layout=separate], [data-layout=none]) {
     grid-template-columns: minmax(0, 1fr);
+}
+.fm-media-preview[data-layout=separate] {
+    gap: 2rem;
 }
 .fm-media-preview img {
     max-width: 100%;

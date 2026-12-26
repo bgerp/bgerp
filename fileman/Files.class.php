@@ -1892,12 +1892,12 @@ class fileman_Files extends core_Master
     }
 
 
-    public static function addPickerAssets($tpl)
+    public static function addPickerAssets($tpl, $withUploads = true)
     {
         $tpl->push('css/frameDialog.css', 'CSS', true);
         $tpl->push('js/frameDialog.js', 'JS', true);
         $tpl->push('fileman/js/filePicker.js', 'JS', true);
-        if (core_Users::getCurrent() > 0) fileman_Upload::addPickerUploadAssets($tpl);
+        if ($withUploads && core_Users::getCurrent() > 0) fileman_Upload::addPickerUploadAssets($tpl);
 
         return $tpl;
     }

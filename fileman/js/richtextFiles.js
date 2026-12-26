@@ -7,27 +7,51 @@ function filemanMediaKind(item) {
 
 // Всяко срещане в маркирания откъс е отделен ред. Пазим маркерите и
 // разделителите дословно, включително при две препратки към един файл.
-function filemanRichtextFiles(field, from = field.selectionStart, to = field.selectionEnd) {
+function filemanRichtextFiles(field, from = field.selectionStart, to = field.selectionEnd, allowEmpty = false) {
     const form = field.form;
     let value = field.value;
-    const selected = value.slice(from, to).trim();
-    if (!selected) return;
-    let start = value.indexOf(selected, from);
-    let end = start + selected.length;
-    // Маркиране на съдържанието на вече оформен блок го отваря за редакция.
-    const opening = /\[media=(auto|grid|stack|slider|gallery|audio|video|files)\]$/i.exec(value.slice(0, start));
-    if (opening && /^\[\/media\]/i.test(value.slice(end))) {
-        start -= opening[0].length;
-        end += 8;
+    if (from === to && !allowEmpty) return;
+    let start = from, end = to;
+    const tag = /\[file=([a-z0-9]{4,32}(?:-[1-9][0-9]*)?)\]([^\[\]\r\n]*)\[\/file\]|\[img=#([^\[\]\r\n]+)\]/iy;
+    const layout = /\[media=(auto|grid|stack|slider|gallery|audio|video|files)\]/iy;
+    if (from !== to) {
+        // Разширяваме само границите на избора. Проверката по-долу изисква
+        // целият получен откъс да е съставен от валидни файлове и оформления.
+        const edges = new RegExp(layout.source + '|\\[/media\\]|' + tag.source, 'ig');
+        let opening, count = 0, first, last;
+        for (const match of value.matchAll(edges)) {
+            const left = match.index, right = left + match[0].length;
+            if (left >= to && opening == null) break;
+            if (match[1]) {
+                opening = left;
+            } else if (match[0].toLowerCase() === '[/media]') {
+                if (opening != null && opening < to && right > from) {
+                    start = Math.min(start, opening);
+                    end = Math.max(end, right);
+                }
+                opening = null;
+            } else if (right > from && left < to) {
+                if (!count) first = left;
+                count++;
+                last = right;
+            }
+        }
+        if (count > 1) {
+            start = Math.min(start, first);
+            end = Math.max(end, last);
+        }
+        const selected = value.slice(start, end).trim();
+        if (!selected) return;
+        start = value.indexOf(selected, start);
+        end = start + selected.length;
     }
     const before = value.slice(0, start).toLowerCase();
     if (before.lastIndexOf('[media=') > before.lastIndexOf('[/media]')) return;
+    // Курсорът може да е в средата на съществуващ маркер.
+    if (from === to && /\[(?:img=|file=)[^\]]*$|\[file=[^\]]+\][^\[]*$/.test(before)) return;
     let prefix = '';
     const items = [], gaps = [];
-    // Само цели маркери от RichEdit. При смесен текст и вложено форматиране остава обичайният избор.
-    const tag = /\[file=([a-z0-9]{4,32}(?:-[1-9][0-9]*)?)\]([^\[\]\r\n]*)\[\/file\]|\[img=#([^\[\]\r\n]+)\]/iy;
     const space = /\s*/y;
-    const layout = /\[media=(auto|grid|stack|slider|gallery|audio|video|files)\]/iy;
     let block;
     let offset = start;
     while (offset < end) {
@@ -36,7 +60,9 @@ function filemanRichtextFiles(field, from = field.selectionStart, to = field.sel
         if (open) {
             if (block) return;
             block = {layout: open[1].toLowerCase()};
-            offset = layout.lastIndex;
+            space.lastIndex = layout.lastIndex;
+            space.exec(value);
+            offset = space.lastIndex;
         }
         tag.lastIndex = offset;
         const match = tag.exec(value);
@@ -44,9 +70,13 @@ function filemanRichtextFiles(field, from = field.selectionStart, to = field.sel
         const [marker, fh, label, title] = match;
         items.push({marker, fh, title, name: title || label || fh, image: !!title, checked: true, block});
         offset = tag.lastIndex;
-        if (block && value.slice(offset, offset + 8).toLowerCase() === '[/media]') {
-            block = null;
-            offset += 8;
+        if (block) {
+            space.lastIndex = offset;
+            space.exec(value);
+            if (value.slice(space.lastIndex, space.lastIndex + 8).toLowerCase() === '[/media]') {
+                block = null;
+                offset = space.lastIndex + 8;
+            }
         }
         if (offset === end) break;
         space.lastIndex = offset;
@@ -60,12 +90,12 @@ function filemanRichtextFiles(field, from = field.selectionStart, to = field.sel
             !form?.inert && field.value === value;
     }
 
-    function write() {
+    function write(suffix = '') {
         const text = items.map(({marker, block}, index) => {
             const open = block && block !== items[index - 1]?.block ? '[media=' + block.layout + ']' : '';
             const close = block && block !== items[index + 1]?.block ? '[/media]' : '';
             return (index ? gaps[index - 1] : prefix) + open + marker + close;
-        }).join('');
+        }).join('') + suffix;
         field.setRangeText(text, start, end, 'end');
         end = start + text.length;
         value = field.value;
@@ -90,7 +120,7 @@ function filemanRichtextFiles(field, from = field.selectionStart, to = field.sel
             if (mode === 'files') {
                 if (!item.details || !item.url) return;
             } else if (mode !== 'none' && mode !== kind &&
-                !(kind === 'auto' && ['grid', 'stack', 'slider', 'gallery'].includes(mode))) return;
+                !(kind === 'auto' && ['grid', 'stack', 'separate', 'slider', 'gallery'].includes(mode))) return;
             if (group?.layout !== mode) {
                 group = {layout: mode, items: []};
                 groups.push(group);
@@ -102,6 +132,7 @@ function filemanRichtextFiles(field, from = field.selectionStart, to = field.sel
 
     return {
         items, valid, mediaGroups,
+        select() { field.setSelectionRange(start, end); },
         position: () => ({start: end, end}),
         // Разделителите и непосочените файлове остават по местата си.
         canSlide(chosen) {
@@ -112,11 +143,29 @@ function filemanRichtextFiles(field, from = field.selectionStart, to = field.sel
             if (!valid() || (['slider', 'gallery'].includes(layout) && !this.canSlide(chosen))) return false;
             const groups = mediaGroups(chosen, layout);
             if (!groups) return false;
+            let suffix = '';
             for (const group of groups) {
-                const block = group.layout === 'none' ? null : {layout: group.layout};
-                for (const item of group.items) item.block = block;
+                if (group.layout === 'separate') {
+                    // Галерийната картинка е самостоятелна. Снимката от кофа се
+                    // показва чрез собствен блок, без да се копира в галерията.
+                    let index = items.indexOf(group.items[0]);
+                    for (const item of group.items) {
+                        item.block = item.title ? null : {layout: 'auto'};
+                        if (!index && !prefix && start && value[start - 1] !== '\n') prefix = '\n';
+                        if (index && !gaps[index - 1].includes('\n')) gaps[index - 1] = '\n';
+                        if (index < gaps.length) {
+                            if (!/\n[ \t]*\n/.test(gaps[index])) gaps[index] = '\n\n';
+                        } else if (!/^\n[ \t]*\n/.test(value.slice(end))) {
+                            suffix = value[end] === '\n' ? '\n' : '\n\n';
+                        }
+                        index++;
+                    }
+                } else {
+                    const block = group.layout === 'none' ? null : {layout: group.layout};
+                    for (const item of group.items) item.block = block;
+                }
             }
-            write();
+            write(suffix);
             return true;
         },
         move(item, index) {
@@ -135,6 +184,16 @@ function filemanRichtextFiles(field, from = field.selectionStart, to = field.sel
                 items.splice(i, 1);
                 gaps.splice(Math.max(0, i - 1), 1);
             }
+            write();
+            return true;
+        },
+        // Връзката към съществуваща картинка запазва групата и правата ѝ в галерията.
+        appendImage(title) {
+            if (!valid() || typeof title !== 'string' || !/^[^\[\]\r\n]{1,128}$/u.test(title)) return false;
+            const gap = end && value[end - 1] !== '\n' ? '\n' : '';
+            if (items.length) gaps.push(gap);
+            else prefix = gap;
+            items.push({marker: '[img=#' + title + ']', title, name: title, image: true, checked: true});
             write();
             return true;
         },

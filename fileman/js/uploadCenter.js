@@ -105,7 +105,7 @@ function filemanUploadCenter(text) {
     filemanUploadCenter.show = () => {
         if (!document.querySelector('dialog[open]')) {
             draw();
-            if (badge && !badge.hidden) badge.click();
+            if (badge && !badge.hidden) showCenter();
         }
     };
     filemanUploadCenter.release = (released, leaving) => {
@@ -215,19 +215,36 @@ function filemanUploadCenter(text) {
         return el;
     }
 
+    function showCenter(field) {
+        list.shape = null;
+        const markers = [];
+        for (const item of recent.items.values()) {
+            if (!item.field.isConnected || item.field.form !== item.form || item.expires <= Date.now() ||
+                (!item.attached() && !item.undo)) recent.dismiss(item);
+            else if (item.field === field && item.attached()) markers.push(item.marker);
+        }
+        if (!rows.size && markers.length && field.tagName === 'TEXTAREA' &&
+            field.ownerDocument.defaultView?.filemanPicker?.openRecent(field, markers)) return;
+        if (!dialog.open) {
+            if (dialog.showModal) dialog.showModal();
+            else dialog.setAttribute('open', '');
+        }
+        draw();
+    }
+
     function setup() {
+        // При натискане браузърът премества фокуса върху индикатора преди click.
+        function activeField() {
+            const active = document.activeElement;
+            return active?.matches('iframe[data-dialog-host="parent"]') ? active.contentDocument?.activeElement : active;
+        }
+        let editor;
         badge = button(document.body, '', () => {
-            list.shape = null;
-            for (const item of recent.items.values()) {
-                if (!item.field.isConnected || item.field.form !== item.form || item.expires <= Date.now() ||
-                    (!item.attached() && !item.undo)) recent.dismiss(item);
-            }
-            if (!dialog.open) {
-                if (dialog.showModal) dialog.showModal();
-                else dialog.setAttribute('open', '');
-            }
-            draw();
+            showCenter(editor || activeField());
+            editor = null;
         });
+        badge.onpointerdown = () => { editor = activeField(); };
+        badge.onpointercancel = badge.onblur = () => { editor = null; };
         badge.className = 'fm-upload-badge';
         dialog = node(document.body, 'dialog', '', 'fm-upload-center');
         dialog.onkeydown = event => {
@@ -424,23 +441,26 @@ function filemanRecentUploads(text, changed, removed) {
 
     function offer(field, data, result, previous, callback, inserted) {
         const {key, owner, batch, uploadId} = data;
-        const {fh, undo} = result;
-        if (owner !== text.owner || !text.undoUrl || !uploadId || !/^[a-z0-9]{4,32}$/i.test(fh) || items.has(key)) return;
+        const {fh, title} = result;
         const rich = field.tagName === 'TEXTAREA';
+        const image = rich && !fh && typeof title === 'string' && /^[^\[\]\r\n]{1,128}$/u.test(title);
+        if (owner !== text.owner || !text.undoUrl || !uploadId || items.has(key) ||
+            !image && !/^[a-z0-9]{4,32}$/i.test(fh || '')) return;
+        const undo = !image && result.undo;
         const form = field.form;
         const name = result.storedName || result.fileName || data.name;
         const input = /^(placeFile_)?setInputFile(.+)$/.exec(callback);
         let marker;
         if (rich) {
-            marker = filemanAttachmentMarker(field, fh);
-            if (!marker || previous.includes('[file=' + fh + ']')) return;
+            marker = image ? '[img=#' + title + ']' : filemanAttachmentMarker(field, fh);
+            if (!marker || previous.includes(image ? marker : '[file=' + fh + ']')) return;
         } else if (!input || previous.split(',').includes(fh) || field.id !== input[2] + '_id') return;
 
         const attached = () => rich ? field.value.includes(marker) : field.value.split(',').includes(fh);
         if (!attached()) return;
         const lifetime = undo ? Math.min(300000, undo.seconds * 1000) : 300000;
         if (!(lifetime > 0)) return;
-        const item = {data: {key, batch, owner}, field, form, name, fh, attached, uploadId,
+        const item = {data: {key, batch, owner}, field, form, name, fh, marker, attached, uploadId,
             undo: undo?.token, busy: false, expires: Date.now() + lifetime};
         item.remove = () => {
             if (!attached() || !field.isConnected || field.form !== form) return;
