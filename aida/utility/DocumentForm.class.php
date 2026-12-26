@@ -161,6 +161,14 @@ class aida_utility_DocumentForm extends aida_utility_FormSimulation
             }
         }
 
+        // Сделката от оферта започва своя нишка, затова проверката в нишката на офертата я отказва
+        $Deal = $source ? aida_utility_QuotationDeal::getCreatableDeal($source->handle) : null;
+        if ($Deal) {
+            $dealId = $Deal->getClassId();
+            $creatable[$dealId] = array('sourceHandle' => $source->handle)
+                + ($creatable[$dealId] ?? array('className' => $Deal->className, 'abbr' => $Deal->abbr, 'title' => tr($Deal->singleTitle)));
+        }
+
         return array('contextType' => $ctx->type, 'sourceHandle' => $source ? $source->handle : null, 'types' => $creatable);
     }
 

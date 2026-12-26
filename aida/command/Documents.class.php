@@ -82,7 +82,7 @@ class aida_command_Documents
                     'required'   => array('contextHandle'),
                 ),
             ),
-            // sourceHandle и sourceAction - документ-източник и бутонът му; clone - "Клониране" на sourceHandle; params - вече избраните стойности
+            // sourceHandle и sourceAction - документ-източник и бутонът му; clone - "Клониране" на sourceHandle; от оферта към сделката ѝ params са само rows и intoDealHandle; params - вече избраните стойности
             'documents.getCreateForm' => array(
                 'version' => 1,
                 'write'   => false,
@@ -379,11 +379,11 @@ class aida_command_Documents
                         $res = aida_utility_DocumentForm::getCreatableTypes($args['contextHandle']);
                         break;
                     case 'documents.getCreateForm':
-                        $res = empty($args['clone']) ? aida_utility_DocumentForm::getCreateForm($args)
+                        $res = empty($args['clone']) ? $this->runCreate($args, false, $identity)
                             : aida_utility_CloneForm::buildSchema($args['sourceHandle'] ?? '', $args['params'] ?? array(), $args['type']);
                         break;
                     case 'documents.create':
-                        $res = empty($args['clone']) ? aida_utility_DocumentForm::create($args, $identity)
+                        $res = empty($args['clone']) ? $this->runCreate($args, true, $identity)
                             : aida_utility_CloneForm::create($args['sourceHandle'] ?? '', $args['params'], !empty($args['force']), $args['author'] ?? null, $identity, $args['type']);
                         break;
                     case 'documents.getEditForm':
@@ -425,6 +425,30 @@ class aida_command_Documents
 
             return aida_Commands::error('failed', $isWrite ? 'A problem occurred while saving the document' : 'A problem occurred while retrieving the information');
         }
+    }
+
+
+    /**
+     * Създаване на документ. Офертата като източник прави сделката си, както бутонът ѝ
+     *
+     * @param array $args
+     * @param bool  $isWrite  false - само формата
+     * @param array $identity
+     *
+     * @return array
+     */
+    protected function runCreate($args, $isWrite, $identity)
+    {
+        $sourceHandle = trim($args['sourceHandle'] ?? '');
+        $lookupError = null;
+        if ($sourceHandle !== '' && aida_utility_QuotationDeal::isDealFromQuotation($args['type'], $sourceHandle, $lookupError)) {
+            $args['sourceHandle'] = $sourceHandle;
+
+            return $isWrite ? aida_utility_QuotationDeal::create($args, $identity) : aida_utility_QuotationDeal::getForm($args);
+        }
+        if ($lookupError) return $lookupError;
+
+        return $isWrite ? aida_utility_DocumentForm::create($args, $identity) : aida_utility_DocumentForm::getCreateForm($args);
     }
 
 
