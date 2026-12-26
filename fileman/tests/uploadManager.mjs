@@ -196,6 +196,85 @@ test('reused file, previously attached file, expired receipt, submit and dismiss
     assert.equal(field.value, marker);
 });
 
+test('picker deletion checks the exact editor, the receipt and the current selection on execution', async () => {
+    const {offer, recent, field, marker, calls, fields, win} = recentFixture();
+    const item = offer();
+    assert.equal(recent.deletion({...field}, [marker]), undefined);
+    assert.equal(recent.deletion(field, [marker, marker]), undefined);
+    assert.equal(recent.deletion(field, [marker, '[file=other]old.txt[/file]']), undefined);
+    const command = recent.deletion(field, [marker]);
+    assert.ok(command && !JSON.stringify(command).includes('token'));
+    assert.equal(await command.run(() => false), 'blocked');
+    fields.push({tagName:'TEXTAREA', value:marker});
+    assert.equal(await command.run(() => true), 'blocked');
+    fields.pop();
+    win.confirm = () => false;
+    await command.run(() => true);
+    assert.equal(calls.length, 0);
+    item.expires = Date.now() - 1;
+    win.confirm = () => true;
+    assert.equal(await command.run(() => true), 'blocked');
+    assert.equal(calls.length, 0);
+    assert.equal(field.value, marker);
+});
+
+test('picker deletes only confirmed rows, stops at refusal and ignores the autosize measuring copy', async () => {
+    const {offer, recent, field, marker, calls, fields, context, receipt, win} = recentFixture();
+    offer();
+    const markers = [marker, '[file=other]other.txt[/file]', '[file=after]after.txt[/file]'];
+    for (const [index, fh] of ['other', 'after'].entries()) {
+        const previous = field.value;
+        field.value += '\n' + markers[index + 1];
+        recent.offer(field, {key:fh, owner:'owner', uploadId:fh}, {...receipt, fh, fileName:fh + '.txt'}, previous);
+    }
+    const mirror = {tagName:'TEXTAREA', value:field.value, matches:selector => selector.includes('.autosizejs')};
+    fields.push(mirror);
+    let prompts = 0;
+    win.confirm = message => {
+        prompts++;
+        assert.ok(message.includes('other.txt') && message.includes('after.txt'));
+        return true;
+    };
+    context.fetch = async (url, opts) => {
+        calls.push(JSON.parse(opts.body).uploadId);
+        return {ok:true, json:async () => ({ok:calls.length === 1})};
+    };
+    const applied = [];
+    const error = await recent.deletion(field, markers).run(() => true, (index, remove) => {
+        applied.push(index);
+        remove();
+    });
+    assert.equal(prompts, 1);
+    assert.deepEqual(calls, ['id', 'other']);
+    assert.deepEqual(applied, [0]);
+    assert.match(error, /other\.txt.*blocked/);
+    assert.equal(field.value, '\n' + markers.slice(1).join('\n'));
+    assert.equal(recent.deletion(field, [markers[1]]), undefined);
+    assert.ok(recent.deletion(field, [markers[2]]));
+});
+
+test('gallery permission expires independently and never submits a file undo token', async () => {
+    const {recent, field, calls, fields} = recentFixture();
+    const marker = field.value = '[img=#photo]';
+    let active = true, attempts = 0;
+    const gallery = {expires:Date.now() + 30000, available:() => active, remove:async () => { attempts++; return true; }};
+    recent.offer(field, {key:'img', owner:'owner', uploadId:'img'}, {title:'photo'}, '', null, null, gallery);
+    const cmd = recent.deletion(field, [marker]);
+    assert.equal(cmd.expires, gallery.expires);
+    active = false;
+    assert.equal(recent.deletion(field, [marker]), undefined);
+    assert.equal(await cmd.run(() => true), 'blocked');
+    active = true;
+    fields.push({tagName:'TEXTAREA', value:marker});
+    assert.equal(await cmd.run(() => true), 'blocked');
+    assert.equal(attempts, 0);
+    fields.pop();
+    await cmd.run(() => true, (index, remove) => remove());
+    assert.equal(attempts, 1);
+    assert.equal(field.value, '');
+    assert.equal(calls.length, 0);
+});
+
 test('single and multiple file fields use the existing removal callbacks, preserving siblings', async () => {
     for (const multi of [true, false]) {
         const {offer, recent, field, win, receipt} = recentFixture();

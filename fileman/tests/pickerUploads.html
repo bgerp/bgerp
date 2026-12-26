@@ -59,7 +59,17 @@ const started = [], sent = [], acknowledged = [], discarded = [], blocked = new 
 const refreshes = [];
 let failRefresh = false;
 const originalFetch = window.fetch;
+const undoRequests = [];
+let respondToUndo;
 window.fetch = async (url, opts) => {
+    if (url === '/mock-undo' || url === '/mock-gallery') {
+        if (opts.method !== 'POST' || opts.mode !== 'same-origin') throw Error('unexpected undo request');
+        undoRequests.push(url === '/mock-gallery' ? 'gallery' : JSON.parse(opts.body).uploadId);
+        if (url === '/mock-undo' && opts.headers['X-Fileman-Undo'] !== 'private-token') throw Error('missing receipt');
+        return new Promise(resolve => {
+            respondToUndo = ok => resolve({ok:true, json:async () => ({ok})});
+        });
+    }
     if (opts?.body?.get?.('refreshMyFiles') !== '1') return originalFetch(url, opts);
     if (url !== location.href || opts.method !== 'POST' || opts.body.get('ajax_mode') !== '1') throw Error('wrong list request');
     refreshes.push(url);
@@ -105,8 +115,11 @@ function filemanUploadClient(url) {
                 const complete = () => {
                     blocked.delete(file.name);
                     const id = file.name.split('.')[0];
-                    resolve(file.name.endsWith('.png') ? {ok:true, uploadId:file.name, title:id} :
-                        {ok:true, uploadId:file.name, fh:id, fileName:file.name});
+                    const reply = file.name.endsWith('.png') ? {ok:true, uploadId:file.name, title:id} :
+                        {ok:true, uploadId:file.name, fh:id, fileName:file.name};
+                    if (file.name === 'undoImage.png') reply.deleteUrl = '/mock-gallery';
+                    else if (file.name.startsWith('undo')) reply.undo = {token:'private-token', seconds:300};
+                    resolve(reply);
                 };
                 blocked.set(file.name, complete);
                 cancel = () => { blocked.delete(file.name); resolve({ok:false, interrupted:true}); };
@@ -128,7 +141,9 @@ function filemanUploadClient(url) {
 }
 filemanUploadCenter({...options, title:'Uploads', close:'Close', attach:'Attach ready', attachOne:'Attach',
     complete:'Ready', cancel:'Cancel', sending:'Sending', pause:'Pause', paused:'Paused', resume:'Resume', copying:'Preparing',
-    undoUrl:'/mock', recent:'Recent', detach:'Detach', dismiss:'Dismiss', available:'Choose from Recent'});
+    undoUrl:'/mock-undo', undo:'Delete file', undoBlocked:'Already used', undoUnknown:'Unknown result',
+    confirmUndo:'Delete from ERP?', confirmImage:'Delete from gallery?', confirmMany:'Delete these items?',
+    deleteImage:'Delete from gallery', deleteMany:'Delete', recent:'Recent', detach:'Detach', dismiss:'Dismiss', available:'Choose from Recent'});
 filemanPicker.configure(options);
 
 async function open(singleFile = false) {
@@ -674,6 +689,74 @@ async function testPlaylists() {
         names.every(name => sent.filter(file => file === name).length === 1), 'apply fresh mixed media without reupload');
     URL.revokeObjectURL(src);
 }
+async function testPickerDeletion() {
+    const confirm = window.confirm;
+    let question, accepted = false;
+    window.confirm = text => { question = text; return accepted; };
+    const original = '[file=other]old.pdf[/file]';
+    editor.value = original;
+    editor.setSelectionRange(0, original.length);
+    let frame = await open(), doc = frame.contentDocument;
+    const del = () => doc.querySelector('.fm-in-text-bar .fm-delete');
+    const rows = () => [...doc.querySelectorAll('.fm-in-text .fm-choice')];
+    check(!del(), 'ordinary selected file has no delete permission');
+    start(frame, 'undoA.jpg', 'undoB.jpg');
+    for (const name of ['undoA.jpg','undoB.jpg']) {
+        await waitFor(() => blocked.has(name));
+        blocked.get(name)();
+    }
+    await waitFor(() => rows().length === 3 && !doc.querySelector('.fm-in-text').inert);
+    check(!del(), 'mixed selection has only safe detach');
+    rows()[0].querySelector('input').click();
+    check(del()?.textContent === 'Delete (2)' && !doc.body.innerHTML.includes('private-token') &&
+        doc.documentElement.scrollWidth <= doc.documentElement.clientWidth + 1, 'eligible selection gets a single command and no receipt in the DOM');
+    const before = editor.value;
+    del().click();
+    await waitFor(() => !doc.body.inert);
+    check(!undoRequests.length && editor.value === before && question.includes('undoA.jpg') &&
+        question.includes('undoB.jpg') && !question.includes('old.pdf'), 'cancel leaves both originals and references intact');
+    accepted = true;
+    del().click();
+    await waitFor(() => undoRequests.length === 1);
+    find('dialog.ef-frame-dialog .ef-frame-dialog-bar button:last-child').click();
+    check(doc.body.inert && !submit() && find('.ef-dialog-frame') === frame && editor.value === before,
+        'the dialog and editor wait for server confirmation');
+    respondToUndo(true);
+    await waitFor(() => undoRequests.length === 2);
+    respondToUndo(false);
+    await waitFor(() => !doc.body.inert && doc.querySelector('.fm-delete-error'));
+    check(undoRequests.join() === 'undoA.jpg,undoB.jpg' && rows().length === 2 && !del() &&
+        doc.querySelector('.fm-delete-error').textContent.includes('undoB.jpg') &&
+        editor.value === original + '\n[file=undoB]undoB.jpg[/file]' && submit(),
+        'a partial refusal keeps its marker and the unselected original, releasing the form');
+    rows()[1].querySelector('button:last-child').click();
+    check(editor.value === original && undoRequests.length === 2, 'ordinary removal never deletes a file');
+    await closePicker();
+
+    editor.value = '';
+    frame = await open();
+    start(frame, 'undoC.jpg');
+    await waitFor(() => blocked.has('undoC.jpg'));
+    blocked.get('undoC.jpg')();
+    await waitFor(() => acknowledged.includes('undoC.jpg') && !form.deferRichtextRefresh);
+    await closePicker();
+    editor.value = 'first [media=auto]' + editor.value + '[/media] last';
+    editor.focus();
+    await waitFor(() => find('.fm-upload-badge:not([hidden])')?.textContent.includes('Recent'));
+    find('.fm-upload-badge').click();
+    await waitFor(() => find('.ef-dialog-frame')?.contentDocument?.querySelector('.fm-delete'));
+    doc = find('.ef-dialog-frame').contentDocument;
+    check(del().textContent === 'Delete file', 'the original receipt survives closing and reopening from the badge');
+    del().click();
+    await waitFor(() => undoRequests.length === 3);
+    respondToUndo(true);
+    await waitFor(() => !doc.body.inert);
+    check(editor.value === 'first  last' && !rows().length && !del() &&
+        find('dialog.ef-frame-dialog button:last-child').textContent === 'Close', 'delete last photo removes its wrapper and preserves surrounding text');
+    await closePicker();
+    window.confirm = confirm;
+    submit();
+}
 async function testSourcesAndBadge() {
     editor.value = 'intro';
     editor.setSelectionRange(5, 5);
@@ -1017,6 +1100,22 @@ async function testRichSelection() {
     check(label() === 'Close' && submit() && !started.includes('ignore.txt'), 'drop previews without submitting, copying or guarding the form');
     await closePicker();
     check(editor.value === 'first last' && !started.includes('ignore.txt'), 'Close discards an unstarted selection');
+    doc = await prepare(false, 'undoImage.png');
+    doc.querySelector('#uploadBtn').click();
+    await waitFor(() => blocked.has('undoImage.png'));
+    blocked.get('undoImage.png')();
+    await waitFor(() => label() === 'Done' && doc.querySelector('.uploaded-title .fm-delete') && !form.deferRichtextRefresh);
+    const confirm = window.confirm;
+    window.confirm = text => text.includes('Delete from gallery?') && text.includes('undoImage.png');
+    doc.querySelector('.uploaded-title .fm-delete').click();
+    await waitFor(() => undoRequests.at(-1) === 'gallery');
+    check(editor.value.includes('[img=#undoImage]') && !submit(), 'gallery deletion keeps the image until the original endpoint confirms');
+    respondToUndo(true);
+    await waitFor(() => !doc.body.inert && !doc.querySelector('.uploaded-title'));
+    check(editor.value === 'first last' && !find('.pasted-image') && label() === 'Close' && submit(),
+        'gallery deletion clears the correct pasted row and releases the form');
+    window.confirm = confirm;
+    await closePicker();
     doc = await prepare(false, 'step1.png', 'step2.png');
     doc.querySelector('#uploadBtn').click();
     for (const name of ['step1.png', 'step2.png']) {
@@ -1070,7 +1169,8 @@ async function testRichSelection() {
     check(frame.contentDocument.querySelectorAll('.uploadFileBlock').length === 1 && label() === 'Hide',
         'reopened picker follows pending gallery uploads');
     blocked.get('photo.png')();
-    await waitFor(() => label() === 'Done' && acknowledged.includes('photo.png'));
+    // След потвърждението опашката изчаква и приключването на локалния запис.
+    await waitFor(() => label() === 'Done' && acknowledged.includes('photo.png') && !form.deferRichtextRefresh);
     await waitFor(() => frame.contentWindow.sendInfo);
     frame.contentWindow.sendInfo([{size:10, url:'#order', details:{ext:'TXT', size:'10 Bytes'}},
         {size:10, url:'#photo', details:{ext:'PNG', size:'10 Bytes'}, preview:'../../img/32/image.png'}]);
@@ -1171,6 +1271,7 @@ async function run() {
         await testPlaylists();
         await testPictureShortcut();
         await testSourcesAndBadge();
+        await testPickerDeletion();
         await testRichSelection();
         return;
     }

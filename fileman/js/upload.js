@@ -29,7 +29,7 @@ $(function () {
             if (retry.length) selection.select(retry, input.multiple);
         }
     }).addClass('fm-stop-batch').hide().insertAfter('#uploads');
-    let hosted = false;
+    let hosted = false, deleting = false;
     if (embedded) {
         const frame = window.frameElement;
         const dialog = frame.closest('dialog');
@@ -58,6 +58,7 @@ $(function () {
 
         options.page = target?.page;
         document.addEventListener('efdialogbeforeleave', event => {
+            if (deleting) event.preventDefault();
             if (hosted) return;
             if (![...rows.keys()].some(job => job.state !== 'remote' && (job.busy || job.state === 'queued'))) return;
             event.preventDefault();
@@ -79,6 +80,7 @@ $(function () {
     function pending() {
         interrupt.toggle(unfinished().length > 0);
         if (attachedList) attachedList.inert = rows.size > 0;
+        for (const btn of document.querySelectorAll('.fm-delete')) btn.disabled = rows.size > 0;
         if (!embedded || !target || !options.owner) return;
         target.pending([...rows.keys()].some(belongs));
         if (!rows.size && selection) loadPreviews();
@@ -117,6 +119,37 @@ $(function () {
         return $('<a target="_blank" rel="noopener">').attr('href', result.url).text(label);
     }
 
+    // Една команда за отметнатите препратки или за отделен ред от клипборда.
+    // „Махни от текста“ винаги запазва оригинала.
+    function showDeletion(container, selected, refresh) {
+        const previous = container.querySelector('.fm-delete');
+        if (previous) {
+            clearTimeout(previous.expiry);
+            previous.remove();
+        }
+        const command = target?.deletion?.(selected);
+        if (!command) return;
+        const btn = action(command.label, async () => {
+            if (deleting || rows.size) return;
+            deleting = true;
+            document.body.inert = true;
+            btn.setAttribute('aria-busy', 'true');
+            btn.textContent = '…';
+            const errors = $('#add-error-info');
+            errors.find('.fm-delete-error').remove();
+            try {
+                const error = await command.run();
+                if (error) $('<div class="red fm-delete-error" role="alert">').text(error).appendTo(errors);
+            } finally {
+                deleting = document.body.inert = false;
+                refresh();
+                loadPreviews();
+            }
+        }).addClass('fm-delete').appendTo(container)[0];
+        btn.disabled = rows.size > 0;
+        btn.expiry = setTimeout(() => btn.remove(), Math.max(0, command.expires - Date.now()));
+    }
+
     function uploaded(result, after) {
         if (attachedRows) {
             attachedRows.render();
@@ -133,6 +166,11 @@ $(function () {
                 else detach.replaceWith($('<span>').text(messages.detachManually));
             }).addClass('fm-detach');
             row.append(detach);
+            function refresh() {
+                if (field.value.includes(result.marker)) showDeletion(row[0], [result], refresh);
+                else row.remove();
+            }
+            refresh();
         }
         $('#add-success-info').append(row);
         if (after === 'close') filemanPicker.close();
@@ -296,6 +334,7 @@ $(function () {
         attachedList = document.createElement('div');
         attachedList.className = 'fm-in-text';
         document.getElementById('uploads').before(attachedList);
+        manager.group.showDeletion = showDeletion;
         attachedRows = filemanUploadSelection(attachedList, manager.group.items, messages, item => item,
             target.refresh, manager.group);
     }

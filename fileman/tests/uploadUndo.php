@@ -122,6 +122,11 @@ try {
     fileman_Data::$links = 2;
     expect(!fileman_UploadUndo::offer($rec), 'No offer for shared data');
     fileman_Data::$links = 1;
+    foreach (array('fileman_Files', 'fileman_Versions') as $class) {
+        Reference::$used = $class;
+        expect(!fileman_UploadUndo::offer($rec), 'No offer with a stale count and a reference in ' . $class);
+    }
+    Reference::$used = null;
     fileman_UploadUndo::claim($rec->fileHnd, true);
     expect(!fileman_UploadUndo::offer($rec), 'Parallel reuse before the first receipt');
     core_Permanent::$values = array();

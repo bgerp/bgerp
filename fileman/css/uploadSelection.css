@@ -131,6 +131,27 @@
     min-height: 36px;
     margin-left: 6px;
 }
+.filemanUpload .fm-in-text-bar:has(.fm-delete) {
+    flex-wrap: wrap;
+    gap: 2px 10px;
+}
+.filemanUpload button.fm-delete {
+    color: #a12020;
+    background: transparent;
+    border: 0;
+    border-radius: 5px;
+    min-height: 36px;
+    padding: 4px 8px;
+    cursor: pointer;
+    font: inherit;
+}
+.filemanUpload button.fm-delete:hover {
+    background: #fff0ef;
+}
+.filemanUpload button.fm-delete:disabled {
+    opacity: .5;
+    cursor: wait;
+}
 .filemanUpload button.fm-stop-batch {
     color: #a9292e;
     background: white;

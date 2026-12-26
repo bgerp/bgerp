@@ -106,15 +106,19 @@ function filemanUploadSelection(list, files, messages, describe, changed, group)
     }
 
     function render() {
+        if (group) clearTimeout(list.querySelector('.fm-delete')?.expiry);
         list.replaceChildren();
         if (group && !group.valid()) {
             element('div', list, messages.selectionChanged, 'red').setAttribute('role', 'alert');
             changed();
             return;
         }
-        let all, detach;
+        let all, detach, bar;
         function checked() {
-            const count = files.filter(item => item.checked).length;
+            const selected = files.filter(item => item.checked);
+            group.showDeletion?.(bar, selected, render);
+            if (!all) return;
+            const count = selected.length;
             all.checked = count === files.length;
             all.indeterminate = count > 0 && !all.checked;
             detach.disabled = !count;
@@ -122,7 +126,7 @@ function filemanUploadSelection(list, files, messages, describe, changed, group)
         }
         if (group && files.length) {
             if (files.length === 1) files[0].checked = true;
-            const bar = element('div', list, null, 'fm-in-text-bar');
+            bar = element('div', list, null, 'fm-in-text-bar');
             if (files.length > 1) {
                 all = check(bar, messages.selectAll, true, on => {
                     for (const item of files) item.checked = on;
@@ -135,8 +139,8 @@ function filemanUploadSelection(list, files, messages, describe, changed, group)
                 detach = element('button', bar, null, 'fm-detach');
                 detach.type = 'button';
                 detach.onclick = () => remove(files.filter(item => item.checked));
-                checked();
             }
+            checked();
         }
         let count = 0, bytes = 0;
         const accepted = [];

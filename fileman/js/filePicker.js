@@ -28,15 +28,22 @@
                 filemanRemoveMarker(owner, item.marker, item.inserted);
             }
             if (attached(item)) return false;
+            forget(item.marker);
+            return true;
+        }
+
+        function forget(marker) {
+            const item = results.find(result => result.marker === marker);
+            if (!item || attached(item)) return;
             const shift = owner.value.length - lastValue.length;
             for (const other of results) if (other.start > item.start) other.start += shift;
             results.splice(results.indexOf(item), 1);
             latest = null;
             lastValue = owner.value;
             update?.();
-            return true;
         }
         const panel = {
+            forget,
             changed(job, state, detail) {
                 if (state === 'removed') jobs.delete(job);
                 else jobs.set(job, {state, detail});
@@ -372,6 +379,32 @@
                 if (panel) {
                     const unwatch = panel.watch(picker.refresh);
                     status.closest('dialog').addEventListener('close', unwatch, {once: true});
+                }
+                if (editor && panel) {
+                    picker.deletion = items => {
+                        const action = window.filemanUploadCenter?.deletion?.(field, items.map(item => item.marker));
+                        if (!action) return;
+                        const current = () => picker.valid() && !panel.pending && (!group || group.valid());
+                        return {
+                            label:action.label, expires:action.expires,
+                            async run() {
+                                const bar = status.parentElement;
+                                bar.inert = true;
+                                try {
+                                    return await action.run(current, (index, remove) => {
+                                        const item = items[index];
+                                        // Редактираме същата група, за да останат валидни
+                                        // прегледът, оформлението и следващите команди.
+                                        if (group) group.remove([item]);
+                                        else if (picker.valid() && field.value.indexOf(item.marker) === field.value.lastIndexOf(item.marker)) remove();
+                                        panel.forget(item.marker);
+                                    });
+                                } finally {
+                                    bar.inert = false;
+                                }
+                            }
+                        };
+                    };
                 }
                 if (picture) {
                     picker.picture = {

@@ -28,6 +28,7 @@ function filemanUploadCenter(text) {
         store.settle(data, false);
     });
     filemanUploadCenter.offer = recent.offer;
+    filemanUploadCenter.deletion = recent.deletion;
     filemanUploadCenter.detach = (field, key) => {
         const item = recent.items.get(key);
         if (!item || item.field !== field) return false;
@@ -439,7 +440,7 @@ function filemanRecentUploads(text, changed, removed) {
         changed();
     }
 
-    function offer(field, data, result, previous, callback, inserted) {
+    function offer(field, data, result, previous, callback, inserted, gallery) {
         const {key, owner, batch, uploadId} = data;
         const {fh, title} = result;
         const rich = field.tagName === 'TEXTAREA';
@@ -461,7 +462,7 @@ function filemanRecentUploads(text, changed, removed) {
         const lifetime = undo ? Math.min(300000, undo.seconds * 1000) : 300000;
         if (!(lifetime > 0)) return;
         const item = {data: {key, batch, owner}, field, form, name, fh, marker, attached, uploadId,
-            undo: undo?.token, busy: false, expires: Date.now() + lifetime};
+            undo: undo?.token, gallery: image && gallery ? gallery : null, busy: false, expires: Date.now() + lifetime};
         item.remove = () => {
             if (!attached() || !field.isConnected || field.form !== form) return;
             if (rich) return filemanRemoveMarker(field, marker, inserted);
@@ -483,7 +484,7 @@ function filemanRecentUploads(text, changed, removed) {
 
     function valid(item) {
         const {field, form} = item;
-        return items.has(item.data.key) && !item.busy && field.isConnected && field.form === form &&
+        return items.get(item.data.key) === item && item.expires > Date.now() && !item.busy && field.isConnected && field.form === form &&
             !field.readOnly && !field.disabled && !form?.inert;
     }
 
@@ -496,14 +497,17 @@ function filemanRecentUploads(text, changed, removed) {
 
     // Включваме незаписаните копия в другите полета на страницата.
     function referenced(item) {
-        const ref = new RegExp('\\[file=' + item.fh + '(?:-\\d+)?\\]', 'ig');
+        const ref = item.fh && new RegExp('\\[file=' + item.fh + '(?:-\\d+)?\\]', 'ig');
         const docs = [document];
         for (const panel of document.querySelectorAll('iframe[data-dialog-host="parent"]')) {
             if (panel.contentDocument) docs.push(panel.contentDocument);
         }
         for (const doc of docs) {
             for (const field of doc.querySelectorAll('textarea,input[type=hidden]')) {
-                const count = field.tagName === 'TEXTAREA' ? (field.value.match(ref) || []).length :
+                // Старият autosize използва скрито копие на последния редактор за измерване.
+                if (!field.form && !field.name && field.matches?.('body > textarea.autosizejs[tabindex="-1"]')) continue;
+                const count = !ref ? field.value.toLowerCase().split(item.marker.toLowerCase()).length - 1 :
+                    field.tagName === 'TEXTAREA' ? (field.value.match(ref) || []).length :
                     field.value.split(',').filter(value => value === item.fh).length;
                 if (count > (field === item.field && item.attached() ? 1 : 0)) return true;
             }
@@ -511,13 +515,43 @@ function filemanRecentUploads(text, changed, removed) {
         return false;
     }
 
-    async function undo(item) {
-        if (!valid(item) || !item.undo) return;
+    // Диалогът получава команда за конкретния избор, без адреси и разписки.
+    // При смесване със стари файлове остава само безопасното махане от текста.
+    function deletion(field, markers) {
+        if (!markers.length || new Set(markers).size !== markers.length) return;
+        const byMarker = new Map();
+        for (const item of items.values()) {
+            if (item.field === field && item.marker) byMarker.set(item.marker, item);
+        }
+        const selected = markers.map(marker => byMarker.get(marker));
+        const allowed = item => item && valid(item) && item.attached() && (item.undo || item.gallery?.available());
+        if (!selected.every(allowed) || markers.some(marker => field.value.indexOf(marker) !== field.value.lastIndexOf(marker))) return;
+        const many = selected.length > 1, image = selected[0].gallery;
+        return {
+            label: many ? text.deleteMany + ' (' + selected.length + ')' : image ? text.deleteImage : text.undo,
+            expires: Math.min(...selected.map(item => item.gallery?.expires || item.expires)),
+            async run(current, apply) {
+                if (!current() || !selected.every(allowed) || selected.some(referenced)) return text.undoBlocked;
+                const question = many ? text.confirmMany : image ? text.confirmImage : text.confirmUndo;
+                if (!window.confirm(question + '\n\n' + selected.map(item => item.name).join('\n'))) return;
+                // Всяко изтриване има собствено потвърждение от сървъра. При отказ
+                // спираме с останалите редове непокътнати и показваме името на файла.
+                for (const [index, item] of selected.entries()) {
+                    if (!current() || !allowed(item)) return item.name + ' — ' + text.undoBlocked;
+                    const ok = await undo(item, remove => apply(index, remove));
+                    if (!ok) return item.name + ' — ' + (item.error || text.undoBlocked);
+                }
+            }
+        };
+    }
+
+    async function undo(item, apply) {
+        if (!valid(item) || !(item.undo || item.gallery?.available())) return;
         if (referenced(item)) {
             item.error = text.undoBlocked;
             return changed();
         }
-        if (!window.confirm(text.confirmUndo + '\n\n' + item.name)) return;
+        if (!apply && !window.confirm(text.confirmUndo + '\n\n' + item.name)) return;
         item.busy = true;
         item.error = '';
         changed();
@@ -525,17 +559,26 @@ function filemanRecentUploads(text, changed, removed) {
         const controller = new AbortController();
         const timeout = setTimeout(() => controller.abort(), 15000);
         try {
-            const response = await fetch(text.undoUrl, {method: 'POST', mode: 'same-origin', redirect: 'error',
-                headers: {'Content-Type': 'application/json', 'X-Fileman-Undo': item.undo},
-                body: JSON.stringify({uploadId: item.uploadId}), signal: controller.signal});
-            if (!response.ok) throw new Error();
-            if ((await response.json()).ok !== true) {
-                item.error = text.undoBlocked;
-                item.undo = null;
+            if (item.gallery) {
+                if (!await item.gallery.remove()) {
+                    item.error = text.undoUnknown;
+                    return false;
+                }
             } else {
-                item.remove();
-                removed(item.data);
+                const response = await fetch(text.undoUrl, {method: 'POST', mode: 'same-origin', redirect: 'error',
+                    headers: {'Content-Type': 'application/json', 'X-Fileman-Undo': item.undo},
+                    body: JSON.stringify({uploadId: item.uploadId}), signal: controller.signal});
+                if (!response.ok) throw new Error();
+                if ((await response.json()).ok !== true) {
+                    item.error = text.undoBlocked;
+                    item.undo = null;
+                    return false;
+                }
             }
+            if (apply) apply(item.remove);
+            else item.remove();
+            removed(item.data);
+            return true;
         } catch (e) {
             item.error = text.undoUnknown;
         } finally {
@@ -546,7 +589,7 @@ function filemanRecentUploads(text, changed, removed) {
             release();
         }
     }
-    return {items, offer, dismiss, detach, undo};
+    return {items, offer, dismiss, detach, undo, deletion};
 }
 
 

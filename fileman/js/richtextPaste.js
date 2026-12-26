@@ -357,7 +357,7 @@ function bindRichtextPaste(messages) {
         label.textContent = title;
         label.title = marker;
         status.appendChild(label);
-        const del = button(status, messages.deleteImage, deleteImage);
+        const del = button(status, messages.deleteImage, () => deleteImage(true));
         del.className = 'delete-image';
         del.setAttribute('aria-label', messages.deleteImage + ' ' + title);
         const dismiss = button(status, '×', close);
@@ -367,6 +367,7 @@ function bindRichtextPaste(messages) {
         status.onmousedown = event => {
             if (document.activeElement === field && event.target.type === 'button') event.preventDefault();
         };
+        const expires = Date.now() + 30000;
         let timer = setTimeout(close, 30000);
         form?.addEventListener('submit', onSubmit);
 
@@ -380,8 +381,13 @@ function bindRichtextPaste(messages) {
             remove();
         }
 
-        async function deleteImage() {
-            if (del.disabled || !status.isConnected || field.form !== form || field.readOnly || field.disabled || form?.inert) return;
+        function available() {
+            return Date.now() < expires && !del.disabled && status.isConnected && field.isConnected &&
+                field.form === form && !field.readOnly && !field.disabled && !form?.inert;
+        }
+
+        async function deleteImage(removeMarker) {
+            if (!available()) return false;
             clearTimeout(timer);
             del.disabled = dismiss.disabled = true;
             del.textContent = messages.deleting;
@@ -392,19 +398,24 @@ function bindRichtextPaste(messages) {
                 const response = await fetch(url, {method: 'POST', mode: 'same-origin', redirect: 'error', signal: controller.signal});
                 if (!response.ok || (await response.json()).ok !== true) throw new Error();
 
-                if (field.isConnected && field.form === form) filemanRemoveMarker(field, marker, inserted);
+                if (removeMarker && field.isConnected && field.form === form) filemanRemoveMarker(field, marker, inserted);
                 close();
+                return true;
             } catch (error) {
                 label.textContent = title + ' - ' + messages.deleteError;
                 status.className = 'pasted-image red';
                 del.remove();
                 dismiss.disabled = false;
                 timer = setTimeout(close, 10000);
+                return false;
             } finally {
                 clearTimeout(timeout);
                 release();
             }
         }
+
+        // Само редакторът знае адреса за изтриване и живота на командата.
+        return {expires, available, remove: () => deleteImage(false)};
     }
 
     function getManager(field, options, image, restoreOnly = false) {
@@ -455,9 +466,9 @@ function bindRichtextPaste(messages) {
             const inserted = insertText(field, pos.start, pos.end, marker, false, pos.inserted);
             pos.start = pos.end = inserted.pos;
             pos.inserted = true;
-            if (image && result.deleteUrl) offerImageDelete(field, id, marker, inserted, result.deleteUrl);
+            const gallery = image && result.deleteUrl && offerImageDelete(field, id, marker, inserted, result.deleteUrl);
             // Индикаторът разпознава и [img], но изтриването му принадлежи на галерията.
-            window.filemanUploadCenter?.offer?.(field, job.data, image ? {title:id} : result, previous, null, inserted);
+            window.filemanUploadCenter?.offer?.(field, job.data, image ? {title:id} : result, previous, null, inserted, gallery);
             panel?.uploaded(job, result, 'keep', inserted);
             return true;
         });

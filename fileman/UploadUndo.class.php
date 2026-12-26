@@ -66,7 +66,7 @@ class fileman_UploadUndo
         $user = core_Users::getCurrent();
         if ($user <= 0 || empty($rec->fileHnd) || (int) $rec->createdBy !== (int) $user ||
             $rec->state !== 'active' || !$rec->dataId || !empty($rec->extractedOn) ||
-            (int) fileman_Data::fetchField($rec->dataId, 'links', false) !== 1 || !($log = self::uploadLog($rec))) return null;
+            self::sharedData($rec) || !($log = self::uploadLog($rec))) return null;
 
         $lock = fileman_Versions::getLockKey($rec->fileHnd);
         if (!core_Locks::obtain($lock)) return null;
@@ -84,6 +84,17 @@ class fileman_UploadUndo
     }
 
 
+    /** По-стари записи могат да имат занижен брояч. Проверяваме и действителните връзки. */
+    private static function sharedData($rec)
+    {
+        $dataId = (int) $rec->dataId;
+
+        return (int) fileman_Data::fetchField($dataId, 'links', false) !== 1 ||
+            fileman_Files::fetch(array('#dataId = [#1#] AND #id != [#2#]', $dataId, (int) $rec->id), 'id', false) ||
+            fileman_Versions::fetch(array("#fileHnd = '[#1#]' OR #dataId = [#2#]", $rec->fileHnd, $dataId), 'id', false);
+    }
+
+
     /** Допълнителните проверки са без филтър за видимост, включително за чужди чернови. */
     private static function used($rec)
     {
@@ -91,9 +102,7 @@ class fileman_UploadUndo
         $id = (int) $rec->id;
         $dataId = (int) $rec->dataId;
 
-        return (int) fileman_Data::fetchField($dataId, 'links', false) !== 1 ||
-            fileman_Files::fetch(array('#dataId = [#1#] AND #id != [#2#]', $dataId, $id), 'id', false) ||
-            fileman_Versions::fetch(array("#fileHnd = '[#1#]' OR #dataId = [#2#]", $fh, $dataId), 'id', false) ||
+        return self::sharedData($rec) ||
             fileman_Log::fetch(array('#dataId = [#1#] AND #userId != [#2#]', $dataId, $rec->createdBy), 'id', false) ||
             fileman_Download::fetch(array("#fileId = '[#1#]'", $id), 'id', false) ||
             doc_Files::fetch(array("#fileHnd = '[#1#]' OR #dataId = [#2#]", $fh, $dataId), 'id', false) ||
