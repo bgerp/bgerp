@@ -84,6 +84,7 @@ class aida_Commands
      *                          reactivationChecks: класът с проверките за реактивация (getLastChecks, record).
      *                          fileDrafts: класът, който пази черновите на файлове за текущия разговор (виж aida_utility_FileDrafts).
      *                          memories: класът с паметта (remember); memorySource: откъде е новата бележка; noteSources: функциите с бележките към обект (виж aida_utility_ObjectNotes::collect()).
+     *                          scheduledTasks: класовете със задачите по разписание и с изпълненията им.
      *                          rowImports: класът с разписките за няколко реда наведнъж; stopAt: краят на времето за пакетен запис; identity: кой потребител е Аида и кои колеги може да са автори.
      *                          archiveLimits: функция с границите за разархивиране (виж aida_utility_Archive::LIMITS).
      *                          isolated, continuation, worker: как се изпълнява действие с документ (виж aida_DocumentStateRunner).
