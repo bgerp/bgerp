@@ -116,6 +116,46 @@ class aida_command_Documents
                     'required'   => array('docHandle'),
                 ),
             ),
+            // Детайлите на документа, вариантите за добавяне и по 100 реда от вид; rowsAfterId - следващите
+            'documents.getRowTypes' => array(
+                'version' => 1,
+                'write'   => false,
+                'params'  => array(
+                    'type'       => 'object',
+                    'properties' => array('docHandle' => $text, 'detailType' => $text, 'rowsAfterId' => $int),
+                    'required'   => array('docHandle'),
+                ),
+            ),
+            'documents.getRowForm' => array(
+                'version' => 1,
+                'write'   => false,
+                'params'  => array(
+                    'type'       => 'object',
+                    'properties' => array('docHandle' => $text, 'detailType' => $text, 'params' => array('type' => 'object')),
+                    'required'   => array('docHandle', 'detailType'),
+                ),
+            ),
+            // detailId - един ред; detailIds и fields - само тези полета на няколко реда
+            'documents.getRowEditForm' => array(
+                'version' => 1,
+                'write'   => false,
+                'params'  => array(
+                    'type'       => 'object',
+                    'properties' => array('docHandle' => $text, 'detailType' => $text, 'detailId' => $int, 'detailIds' => $list,
+                        'params' => array('type' => 'object'), 'fields' => $list),
+                    'required'   => array('docHandle', 'detailType'),
+                ),
+            ),
+            // token - от поле на коя да е форма; folderHandle - само локациите на този контрагент
+            'documents.findFieldOptions' => array(
+                'version' => 1,
+                'write'   => false,
+                'params'  => array(
+                    'type'       => 'object',
+                    'properties' => array('token' => $text, 'query' => $text, 'limit' => $int, 'folderHandle' => $text),
+                    'required'   => array('token', 'query'),
+                ),
+            ),
             'documents.getLinks' => array(
                 'version' => 1,
                 'write'   => false,
@@ -153,6 +193,10 @@ class aida_command_Documents
             case 'documents.create':
             case 'documents.getEditForm':
             case 'documents.edit':
+            case 'documents.getRowTypes':
+            case 'documents.getRowForm':
+            case 'documents.getRowEditForm':
+            case 'documents.findFieldOptions':
 
                 return $this->runForm($command, $args, $context);
             case 'documents.getLinks':
@@ -170,7 +214,7 @@ class aida_command_Documents
 
 
     /**
-     * Командите за нов документ и за редакция, с избраните от потребителя текущи обекти
+     * Командите за формите на документ и на редовете му, с избраните от потребителя текущи обекти
      */
     protected function runForm($command, $args, $context)
     {
@@ -191,8 +235,24 @@ class aida_command_Documents
                     case 'documents.getEditForm':
                         $res = aida_utility_DocumentEdit::buildDocEditSchema(trim($args['docHandle']), $args['params'] ?? array(), $args);
                         break;
-                    default:
+                    case 'documents.edit':
                         $res = aida_utility_DocumentEdit::edit($args, $identity);
+                        break;
+                    case 'documents.getRowTypes':
+                        $detailType = trim($args['detailType'] ?? '');
+                        $res = aida_utility_DocumentRows::getDocDetailTypes(trim($args['docHandle']), array('detailType' => $detailType, 'afterId' => $args['rowsAfterId'] ?? 0));
+                        if ($detailType !== '' && !isset($res['error'])) $res = array_intersect_key($res, array($detailType => true));
+                        break;
+                    case 'documents.getRowForm':
+                        $res = aida_utility_DocumentRows::getDocDetailCreateSchema($args['docHandle'], $args['detailType'], $args['params'] ?? array());
+                        break;
+                    case 'documents.getRowEditForm':
+                        $res = aida_utility_DocumentRows::getRowEditForm($args);
+                        break;
+                    default:
+                        // Формите, които питащият подготвя сам (виж aida_utility_FieldOptions)
+                        $res = aida_utility_FieldOptions::searchFieldOptions(trim($args['token']), trim($args['query']) ?: null, !empty($args['limit']) ? $args['limit'] : aida_utility_FieldOptions::FIELD_OPTIONS_DEFAULT_LIMIT,
+                            $args['folderHandle'] ?? null, $context['optionForms'] ?? null);
                 }
 
                 return aida_Commands::fromRefusal($res);
