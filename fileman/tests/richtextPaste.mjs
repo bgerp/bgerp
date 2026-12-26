@@ -12,6 +12,7 @@ import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {test} from 'node:test';
 import {runInNewContext} from 'node:vm';
+import {webcrypto} from 'node:crypto';
 
 const script = name => readFileSync(new URL('../js/' + name + '.js', import.meta.url), 'utf8');
 
@@ -61,18 +62,21 @@ function editor(value = '', start = value.length, end = start) {
         '[data-paste-image]': {dataset: {pasteImage: '{"url":"gallery","token":"test-image","maxSize":20,"extensions":["png","jpg","jpe","webp"]}'}}
     };
     const field = Object.assign(new EventTarget(), {
+        name: 'body', focus() { context.document.activeElement = field; },
         value, selectionStart: start, selectionEnd: end, isConnected: true, form: new EventTarget(),
         closest: () => ({appendChild(el) { options['.' + el.className] = el; }, querySelector: key => options[key]}),
         setRangeText(text, from, to) { this.value = this.value.slice(0, from) + text + this.value.slice(to); },
         setSelectionRange(from, to) { this.selectionStart = from; this.selectionEnd = to; }
     });
-    let handler, keydown;
+    let handler, keydown, dropHandler;
     const context = {
-        URL, Event, setTimeout, clearTimeout, AbortController, location: new URL('https://example.test/'), window: new EventTarget(), confirm: () => true,
+        URL, Event, setTimeout, clearTimeout, AbortController, crypto: webcrypto, navigator: {}, location: new URL('https://example.test/'), window: new EventTarget(), confirm: () => true,
         document: {activeElement: field, createElement: tag => tag === 'template' ? template : element()},
         $: () => ({off() { return this; }, on(event, selector, fn) {
             if (event.startsWith('keydown')) keydown = fn;
-            else handler = fn;
+            else if (event.startsWith('paste')) handler = fn;
+            else if (event.startsWith('drop')) dropHandler = fn;
+            return this;
         }}),
         sha256File: async () => 'hash',
         filemanUploadClient: (url, error, token) => ({
@@ -84,10 +88,13 @@ function editor(value = '', start = value.length, end = start) {
             send: async file => url.endsWith('/gallery') ? {ok: true, title: 'photo'} : {ok: true, fh: 'handle', fileName: file.name}
         })
     };
+    runInNewContext(script('uploadManager'), context);
     runInNewContext(script('richtextPaste'), context);
-    context.bindRichtextPaste({tooLarge: 'size', notAllowed: 'access', maxFiles: 20, maxBytes: 500,
+    const messages = {tooLarge: 'size', notAllowed: 'access', maxFiles: 20, maxBytes: 500,
         cancel: 'cancel', retry: 'retry', skip: 'skip', limit: 'limit', queueFull: 'full', uploaded: 'uploaded',
-        deleteImage: 'delete', deleting: 'deleting', deleteError: 'delete failed', dismiss: 'dismiss'});
+        attach: 'attach', resume: 'resume', select: 'select', mismatch: 'mismatch', error: 'error',
+        deleteImage: 'delete', deleting: 'deleting', deleteError: 'delete failed', dismiss: 'dismiss'};
+    context.bindRichtextPaste(messages);
     function paste(text, files = [], html = '') {
         const clipboardData = {files, getData: type => ({'text/plain': text, 'text/html': html})[type] || ''};
         let prevented = false;
@@ -101,7 +108,14 @@ function editor(value = '', start = value.length, end = start) {
         return prevented;
     }
 
-    return {field, paste, uploads, status, rows, options, context, pressV};
+    function drop(files) {
+        let prevented = false;
+        dropHandler.call(field, {originalEvent: {dataTransfer: {files}}, isDefaultPrevented: () => false,
+            preventDefault() { prevented = true; }});
+        return prevented;
+    }
+
+    return {field, paste, drop, uploads, status, rows, options, context, pressV, messages};
 }
 
 test('Обикновен текст, една клетка, неравни редове и готови маркери остават за браузъра', () => {
@@ -276,7 +290,7 @@ test('Само активно поле и адрес от текущия сай�
     }
 });
 
-test('Подменено или заключено поле и неуспешна заявка не губят текст и освобождават формата', async () => {
+test('Подменено поле не спира качването, заключено поле и грешка не губят текст', async () => {
     for (const change of ['isConnected', 'readOnly', 'form', 'error']) {
         const {field, paste, uploads, context} = editor('текст', 0, 3);
         const form = field.form;
@@ -286,7 +300,8 @@ test('Подменено или заключено поле и неуспешн�
         if (change === 'isConnected') field.isConnected = false;
         if (change === 'readOnly') field.readOnly = true;
         await new Promise(resolve => setImmediate(resolve));
-        assert.deepEqual(uploads, []);
+        const missing = change === 'isConnected' || change === 'form';
+        assert.deepEqual(uploads, missing ? [['gallery', 'снимка.jpg']] : []);
         assert.equal(field.value, 'текст');
         assert.equal(form.dispatchEvent(new Event('submit', {cancelable: true})), true);
     }
@@ -420,18 +435,18 @@ test('Задържан клавиш и повторни събития за ед
     assert.equal(pressV(true), false);
 });
 
-test('Различно съдържание под едно име се запазва, опашката ограничава брой и обем', async () => {
+test('Опашката запазва всички файлове над минутната квота и не пропуска следващите при твърде голям файл', async () => {
     const {context, paste, uploads, status} = editor();
     context.sha256File = async file => file.content;
-    paste('', Array.from({length: 21}, (_, n) => ({name:'a.pdf', size:1, content:String(n)})));
+    paste('', Array.from({length: 50}, (_, n) => ({name:'a.pdf', size:1, content:String(n)})));
     await settle();
-    assert.equal(uploads.length, 20);
-    assert.match(status.textContent, /full/);
+    assert.equal(uploads.length, 50);
+    assert.ok(status.removed);
     const second = editor();
-    second.paste('', [{name:'a.pdf',size:300},{name:'b.pdf',size:201}]);
+    second.drop([{name:'a.pdf',size:300},{name:'big.pdf',size:501},{name:'b.pdf',size:201}]);
     await settle();
-    assert.equal(second.uploads.length, 1);
-    assert.match(second.status.textContent, /full/);
+    assert.deepEqual(second.uploads.map(item => item[1]), ['a.pdf', 'b.pdf']);
+    assert.match(second.status.textContent, /big\.pdf.*size/);
 });
 
 test('Картинките се поставят без диалог и всяко качване посочва споделената група', async () => {
@@ -639,7 +654,7 @@ test('Потвърждението придружава всяка част, а 
     }
     const context = {XMLHttpRequest:Xhr};
     runInNewContext(script('chunkedUpload'), context);
-    const client = context.filemanUploadClient('upload','error','token',{sharedGroup:12, timeoutText:'timeout'});
+    const client = context.filemanUploadClient('upload','error','token',{sharedGroup:12, timeoutText:'timeout', target:'a'.repeat(32)});
     const file = {size:3, slice:(start,end)=>'abc'.slice(start,end)};
     const server = await client.init({name:'a.jpg'});
     const result = await client.send(file, server, () => {});
@@ -647,7 +662,182 @@ test('Потвърждението придружава всяка част, а 
     assert.equal(result.resume.nextChunkIndex, 1);
     assert.ok((await client.send(file,result.resume)).ok);
     assert.deepEqual(requests.map(h => h['X-Chunk-Index']), [undefined,'0','1','1']);
+    await client.control('status', server.uploadId);
+    assert.ok(requests.every(h=>h['X-Richtext-Target']==='a'.repeat(32) && h['X-Richtext-Paste']==='token'));
     assert.ok(requests.every(h=>h['X-Richtext-Shared']==='12'));
+});
+
+test('Поставянето подава разписката за файла само на редактора, а снимката остава в галерията', async () => {
+    const {paste, context, field} = editor('преди');
+    const offered = [];
+    context.window.filemanUploadCenter = {offer(...args) { offered.push(args); }};
+    context.filemanUploadClient = url => ({
+        init: async () => ({ok:true, uploadId:'session'}),
+        send: async () => url.endsWith('/gallery') ? {ok:true, title:'photo'} :
+            {ok:true, fh:'handle', fileName:'report.txt', undo:{token:'test'}}
+    });
+    paste('', [{name:'a.png', size:2}, {name:'report.txt', size:3}]);
+    await settle();
+    assert.equal(offered.length, 1);
+    const [target, data, result, previous, callback, inserted] = offered[0];
+    assert.equal(target, field);
+    assert.equal(data.uploadId, 'session');
+    assert.equal(result.undo.token, 'test');
+    assert.match(previous, /\[img=#photo\]/);
+    assert.equal(callback, null);
+    context.filemanRemoveMarker(field, '[file=handle]report.txt[/file]', inserted);
+    assert.equal(field.value, previous);
+});
+
+test('Провлачени файлове се поставят по ред в полето, без да се прихваща обикновен текст', async () => {
+    const {drop, context, uploads, field} = editor('преди');
+    context.document.activeElement = null;
+    assert.equal(drop([]), false);
+    assert.ok(drop([{name: 'a.png', size: 2}, {name: 'b.txt', size: 3}]));
+    await settle();
+    assert.equal(context.document.activeElement, field);
+    assert.deepEqual(uploads, [['gallery', 'a.png'], ['files', 'b.txt']]);
+    assert.match(field.value, /преди.*\[img=#photo\].*\[file=handle\]b.txt/s);
+    field.readOnly = true;
+    drop([{name: 'private.txt'}]);
+    await settle();
+    assert.equal(uploads.length, 2);
+});
+
+function managedPaste() {
+    const records = new Map(), copies = new Map(), requests = [], history = {
+        state: {other: 1}, replaceState(state) { this.state = state; }
+    };
+    let server = {ok: true, fileHash: 'hash', received: 4, nextChunkIndex: 1};
+    let response = {ok: false, error: 'interrupted', interrupted: true};
+    const store = {
+        list: async (owner, bucket) => [...records.values()].filter(item => item.owner === owner && item.bucket === bucket),
+        save: async data => { records.set(data.key, structuredClone(data)); return data.key; },
+        copy: async (key, file) => { copies.set(key, file); return true; },
+        read: async key => copies.get(key),
+        removeCopy: async key => copies.delete(key),
+        remove: async key => { copies.delete(key); records.delete(key); }
+    };
+    function open(name = 'body', token = 'token') {
+        const view = editor('нов текст');
+        const {field, context, options, messages} = view;
+        field.name = name;
+        context.window.history = history;
+        context.document.querySelectorAll = () => [field];
+        context.filemanUploadStore = () => store;
+        options['[data-paste-image]'].dataset.pasteImage = JSON.stringify({
+            url: 'gallery', token, app: 'test', owner: 'user', bucket: 7, sharedGroup: 12, extensions: ['png']
+        });
+        context.filemanUploadClient = (url, error, actualToken, cfg) => {
+            assert.equal(actualToken, token);
+            assert.equal(cfg.sharedGroup, 12);
+            assert.match(cfg.target, /^[0-9a-f]{32}$/);
+            return {
+                init: async () => {
+                    requests.push('init');
+                    return {ok: true, uploadId: 'image', nextChunkIndex: 0};
+                },
+                send: async (file, state) => {
+                    requests.push('send:' + state.nextChunkIndex);
+                    return response;
+                },
+                control: async action => {
+                    requests.push(action);
+                    if (action === 'pending') return {ok: true, jobs: [{uploadId: 'image', complete: !!server.title}]};
+                    return action === 'status' ? server : {ok: true};
+                },
+                cancel() {}
+            };
+        };
+        context.bindRichtextPaste(messages);
+        return view;
+    }
+    function finish() { server = {...server, title: 'photo'}; }
+    return {open, history, requests, records, copies, finish, online: () => { response = {ok: true, title: 'photo'}; }};
+}
+
+test('Снимка без оригинал на диска се възстановява само в същия редактор с нов токен', async () => {
+    const session = managedPaste();
+    const first = session.open();
+    first.paste('', [{name: 'clipboard', size: 10, type: 'image/png'}]);
+    await settle();
+    assert.equal(session.copies.size, 1);
+    assert.equal(session.history.state.other, 1);
+    assert.equal([...session.records.values()][0].name, 'clipboard.png');
+    assert.doesNotMatch(JSON.stringify([...session.records.values()]), /token|gallery|нов текст/);
+    const wrong = session.open('subject');
+    await settle();
+    assert.equal(wrong.rows.length, 0);
+    session.online();
+    const restored = session.open('body', 'new-token');
+    assert.equal(restored.field.form.dispatchEvent(new Event('submit', {cancelable: true})), false, 'guard before status');
+    await settle();
+    assert.deepEqual(session.requests, ['init', 'send:0', 'pending', 'status', 'send:1']);
+    assert.equal(session.copies.size, 0);
+    assert.equal(restored.field.value, 'нов текст');
+    restored.context.confirm = () => false;
+    assert.equal(restored.field.form.dispatchEvent(new Event('submit', {cancelable: true})), false);
+    assert.equal(restored.status.buttons.attach.hidden, false);
+    session.finish();
+    restored.field.selectionStart = restored.field.selectionEnd = 3;
+    restored.status.buttons.attach.onclick();
+    await settle();
+    assert.match(restored.field.value, /^нов.*\[img=#photo\].* текст$/s);
+    assert.ok(restored.status.removed);
+    assert.equal(session.records.size, 0);
+    assert.equal(session.requests.at(-1), 'ack');
+    assert.equal(restored.field.form.deferRichtextRefresh, undefined);
+});
+
+test('Единична провлачена снимка се възстановява автоматично и не дублира маркера след изгубен отговор', async () => {
+    const session = managedPaste();
+    session.open().drop([{name: 'a.png', size: 10}]);
+    await settle();
+    assert.equal(session.copies.size, 1);
+    session.finish();
+    const view = session.open();
+    await settle();
+    view.field.value = 'запазено [img=#photo]';
+    view.status.buttons.attach.onclick();
+    await settle();
+    assert.equal(view.field.value, 'запазено [img=#photo]');
+    assert.equal(session.copies.size, 0);
+    assert.deepEqual(session.requests, ['init', 'send:0', 'pending', 'status', 'status', 'ack']);
+});
+
+test('Поставена снимка се довършва и остава неприкачена при изчезнал редактор', async () => {
+    const session = managedPaste(), first = session.open();
+    session.online();
+    first.paste('', [{name:'photo.png', size:10, type:'image/png'}]);
+    first.field.isConnected = false;
+    await settle();
+    assert.deepEqual(session.requests, ['init', 'send:0']);
+    assert.equal(first.field.value, 'нов текст');
+    assert.equal(first.field.form.deferRichtextRefresh, undefined);
+    assert.equal(session.copies.size, 0);
+    assert.equal([...session.records.values()][0].complete, true);
+    session.finish();
+    const restored = session.open();
+    await settle();
+    assert.equal(restored.field.value, 'нов текст');
+    restored.status.buttons.attach.onclick();
+    await settle();
+    assert.match(restored.field.value, /\[img=#photo\]/);
+    assert.deepEqual(session.requests, ['init', 'send:0', 'pending', 'status', 'status', 'ack']);
+});
+
+test('Възстановена връзка при активно поле довършва същата задача и освобождава формата', async () => {
+    const session = managedPaste();
+    const view = session.open();
+    view.paste('', [{name: 'a.png', size: 10}]);
+    await settle();
+    session.online();
+    view.context.window.dispatchEvent(new Event('online'));
+    await settle();
+    assert.deepEqual(session.requests, ['init', 'send:0', 'status', 'send:1', 'ack']);
+    assert.match(view.field.value, /\[img=#photo\]/);
+    assert.equal(view.field.form.deferRichtextRefresh, undefined);
+    assert.equal(session.copies.size + session.records.size, 0);
 });
 
 test('Отказът прекратява и заявката за начало на качването', async () => {
@@ -666,4 +856,44 @@ test('Отказът прекратява и заявката за начало 
     assert.equal((await pending).ok,false);
     assert.equal(aborted,1);
     assert.equal(calls,1);
+});
+
+test('При качване в друг таб формата изчаква записа и обновяването, но позволява F5', async () => {
+    const session = managedPaste(), {context, field, messages, paste, status} = session.open();
+    messages.large = {threshold: 10, remote: 'отделен таб', heading: 'избор'};
+    field.form.isConnected = true;
+    let finish;
+    context.filemanChooseUpload = async () => 'remote';
+    context.filemanWaitForTab = (job, progress) => {
+        progress(42);
+        return new Promise(resolve => { finish = resolve; });
+    };
+    const refresh = [];
+    context.refreshForm = (form, fields) => refresh.push([...fields]);
+    paste('', [{name: 'big.png', size: 10, type: 'image/png'}]);
+    await settle();
+    assert.match(status.textContent, /отделен таб.*42%/);
+    assert.equal(context.window.dispatchEvent(new Event('beforeunload', {cancelable: true})), true);
+    assert.equal(field.form.dispatchEvent(new Event('submit', {cancelable: true})), false);
+    field.form.deferRichtextRefresh(['attachment']);
+    assert.deepEqual(refresh, []);
+    session.finish();
+    finish(true);
+    await settle();
+    assert.deepEqual(session.requests, ['init', 'status', 'ack']);
+    assert.match(field.value, /\[img=#photo\]/);
+    assert.deepEqual(refresh, [['attachment']]);
+    assert.equal(field.form.dispatchEvent(new Event('submit', {cancelable: true})), true);
+});
+
+test('Отказ от голям файл при поставяне изтрива копието и освобождава редактора', async () => {
+    const session = managedPaste(), {context, field, messages, paste} = session.open();
+    messages.large = {threshold: 10};
+    context.filemanChooseUpload = async () => 'cancel';
+    paste('', [{name: 'big.png', size: 10, type: 'image/png'}]);
+    await settle();
+    assert.equal(field.value, 'нов текст');
+    assert.deepEqual(session.requests, ['init', 'discard']);
+    assert.equal(session.copies.size + session.records.size, 0);
+    assert.equal(field.form.deferRichtextRefresh, undefined);
 });

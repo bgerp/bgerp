@@ -17,6 +17,7 @@ set_error_handler(function ($severity, $message, $file, $line) {
     if (error_reporting() & $severity) throw new ErrorException($message, 0, $severity, $file, $line);
 });
 define('EF_SALT', bin2hex(random_bytes(16)));
+define('EF_APP_NAME', 'test');
 function checkPaste($value, $name) {
     if (!$value) throw new RuntimeException($name);
     ++Fixture::$checks;
@@ -27,6 +28,7 @@ class Fixture
     static $user = 1, $session = 'one', $role = true, $bucket = true, $add = true, $group = true, $active = true;
     static $time = 100, $name = 'sample.png', $risk = 0, $cms = true;
     static $canUpload = true, $canDelete = false, $sharedTo = '', $roles = '', $initSize = null;
+    static $created = false;
 }
 class core_Permanent {
     static $data;
@@ -50,6 +52,7 @@ function expect($value, $message = '') { if (!$value) throw new core_exception_E
 function reportException($e) { throw $e; }
 function haveRole($role) { return $role === 'user' ? Fixture::$role : Fixture::$bucket; }
 function tr($text) { return $text; }
+function sbf($path, $mode = null) { return $path; }
 function getFullPath($file) { return dirname(__DIR__, 2) . '/' . $file; }
 function toUrl($url) { Fixture::$url = $url; return ($url[1] ?? '') === 'delete' ? '/gallery/delete' : '/upload'; }
 class Mode { static function getPermanentKey() { return Fixture::$session; } }
@@ -76,6 +79,10 @@ class cls { static function get($name) { return new $name(); } }
 class type_Varchar { static function escape($value) { return htmlspecialchars($value); } }
 class ET {
     public $html = '';
+    public $assets = array();
+    function __construct($html = '') { $this->html = $html; }
+    function push($path) { $this->assets[] = $path; }
+    function appendOnce($text) { $this->html .= $text; }
     function append($text) { $this->html .= (string) $text; }
     function getContent() { return $this->html; }
     function __toString() { return $this->html; }
@@ -85,6 +92,7 @@ class core_Plugin {}
 require getFullPath('plg/RowTools2.class.php');
 class core_Manager extends core_Mvc
 {
+    function requireRightFor($action) { expect(static::haveRightFor($action)); }
     static function fetch($id) {
         $gallery = is_array($id) || $id == 7;
         return (object) array('id' => $gallery ? 7 : 9, 'name' => $gallery ? 'gallery_Pictures' : 'Comments',
@@ -116,13 +124,18 @@ class cms_GalleryGroups {
 }
 class fileman {
     static function getLinkToSingle() { return 'link'; }
-    static function absorb($path, $bucket, $name) {
+    static function absorb($path, $bucket, $name, $type, $forceNew, &$created) {
+        $created = Fixture::$created;
         Fixture::$file = (object) array('name' => 'stored.png', 'bucketId' => $bucket === 'gallery_Pictures' ? 7 : 9,
             'dataId' => 11, 'id' => 14, 'dangerRate' => Fixture::$risk);
         return 'file01';
     }
 }
+class fileman_UploadUndo {
+    static function offer($rec) { return array('token'=>'undo-' . $rec->id, 'until'=>time() + 300); }
+}
 class fileman_Files {
+    static function getUrlToSingle($fh) { return '/single/' . $fh; }
     static function getExt($name) { return strtolower(pathinfo($name, PATHINFO_EXTENSION)); }
     static function fetchByFh($fh) { return Fixture::$file; }
     static function fetch() { return false; }
@@ -131,14 +144,26 @@ class fileman_Files {
 }
 // Двоичният транспорт има отделни HTTP тестове в raw-upload.mjs.
 class fileman_ChunkedUpload {
+    const DIALOG_SCOPE = 'dialog|';
+    const PASTE_SCOPE = 'paste|';
+    static function getOwner() { return 'owner' . Fixture::$user; }
     static function getContentType() { return Fixture::$initSize === null ? 'application/octet-stream' : 'application/json'; }
-    static function readJson() { return array('init'=>1, 'size'=>Fixture::$initSize, 'sha256'=>'test'); }
+    static function readJson() { return is_array(Fixture::$initSize) ? Fixture::$initSize : array('init'=>1, 'size'=>Fixture::$initSize, 'sha256'=>'test'); }
     static function validateFiles($files) { return $files; }
-    static function begin($files, $context, $scope) { return array('ok'=>true); }
+    static function begin($files, $context, $scope, $beforeCreate = null) {
+        if ($beforeCreate) $beforeCreate();
+        return array('ok'=>true);
+    }
+    static function status($scope, $id, $action) { return array('ok'=>true, 'scope'=>$scope, 'action'=>$action); }
+    static function discardOwned($id) { return array('ok'=>true, 'discarded'=>$id); }
+    static function undo($id, $token) { return $id === 'test' && $token === 'undo-14'; }
     static function receive($scope, $finish) {
         ++Fixture::$received;
         $expected = Request::get('rtKind') === 'image' ? 'richtext|image|7|12' : (Request::get('rtKind') ? 'richtext|file|9|' : 'fileman|9');
-        checkPaste($scope === $expected, 'scope');
+        if (isset($_SERVER['HTTP_X_RICHTEXT_TARGET'])) {
+            $expected = str_replace('richtext|', 'paste|', $expected) . '|' . $_SERVER['HTTP_X_RICHTEXT_TARGET'];
+        }
+        checkPaste($scope === (Request::get('uploadOwner') ? 'dialog|9' : $expected), 'scope');
         return $finish(array('name'=>array(Fixture::$name), 'error'=>array(0), 'tmp_name'=>array(Fixture::$path)),
             array('bucketId'=>Request::get('rtBucketId') ?: Request::get('bucketId'), 'callback'=>Request::get('callback')));
     }
@@ -169,6 +194,25 @@ try {
     Fixture::$user = 0;
     checkPaste(fileman_Upload::getPasteOptions(9) === array(), 'anonymous options');
     Fixture::$user = 1;
+    $parent = new ET();
+    fileman_Upload::addPickerUploadAssets($parent);
+    checkPaste(!array_diff(array('fileman/js/pickerUploads.js', 'fileman/js/uploadManager.js', 'fileman/js/sha256.js',
+        'fileman/js/chunkedUpload.js', 'fileman/js/largeUpload.js', 'fileman/js/uploadCenter.js'), $parent->assets),
+        'parent transport and indicator');
+    checkPaste(strpos($parent->html, 'filemanPicker.configure(') !== false, 'parent picker initialized');
+    fileman_Upload::getUploadUrl(9, 'placeFile_body', 4000, 'owner1');
+    checkPaste(Fixture::$url === array('fileman_Upload','Upload','bucketId'=>9,'callback'=>'placeFile_body',
+        'validUntil'=>4000,'ajax_mode'=>1,'uploadOwner'=>'owner1'), 'managed endpoint bound to owner and field');
+    fileman_Upload::getUploadUrl(9, 'placeFile_body', 4000, null);
+    checkPaste(!isset(Fixture::$url['uploadOwner']), 'public endpoint remains separate');
+    Request::$vars = array('protected' => array('bucketId'=>9, 'callback'=>'placeFile_body', 'validUntil'=>4000));
+    foreach (array(false, true) as $multiple) {
+        $html = (new fileman_Upload())->getProgressTpl($multiple, 104857600)->getContent();
+        checkPaste(strpos($html, 'id="ulfile"') !== false && strpos($html, '"maxSize":104857600') !== false,
+            'upload field retains the bucket limit');
+        checkPaste(strpos($html, 'uploadCopy') === false && strpos($html, 'checkbox') === false &&
+            stripos($html, 'temporary cop') === false, 'no storage controls or copy status in the dialog');
+    }
     $image = cms_GalleryImages::getPasteOptions();
     $gallery = Fixture::$url;
     $file = fileman_Upload::getPasteOptions(9);
@@ -245,16 +289,63 @@ try {
     checkPaste(uploadResult($ordinary, $file['token']) === array('ok'=>true, 'fh'=>'file01', 'fileName'=>'stored.png'), 'final stored name');
     $dialog = uploadResult(array('bucketId'=>9, 'validUntil'=>4000, 'callback'=>'placeFile_test'));
     checkPaste($dialog['fileName'] === 'sample.png' && strpos($dialog['res'], 'placeFile_test') !== false, 'popup');
+    $managed = array('bucketId'=>9, 'validUntil'=>4000, 'callback'=>'placeFile_test', 'uploadOwner'=>'owner1');
+    $receipt = uploadResult($managed);
+    checkPaste($receipt === array('ok'=>true, 'fh'=>'file01', 'fileName'=>'stored.png', 'url'=>'/single/file01'), 'structured dialog receipt without scripts');
+    Fixture::$created = true;
+    $undo = uploadResult($managed)['undo'];
+    checkPaste($undo['token'] === 'undo-14' && $undo['seconds'] > 0 && $undo['seconds'] <= 300, 'new managed file gets an undo token');
+    checkPaste(!isset(uploadResult($ordinary, $file['token'])['undo']), 'legacy upload has no undo');
+    Fixture::$created = false;
+    checkPaste(!uploadResult($ordinary + array('uploadOwner'=>'owner1'), $file['token'])['ok'], 'cannot mix paste and dialog');
+    foreach (array('user'=>0, 'time'=>4100, 'canUpload'=>false, 'bucket'=>false) as $key=>$value) {
+        $old = Fixture::${$key};
+        Fixture::${$key} = $value;
+        checkPaste(!uploadResult($managed)['ok'], 'managed upload checks ' . $key);
+        Fixture::${$key} = $old;
+    }
+    checkPaste(!uploadResult(array_replace($managed, array('uploadOwner'=>'other')))['ok'], 'different upload owner');
     checkPaste(Fixture::$saves === 2, 'one gallery write per image');
+    Fixture::$initSize = array('action'=>'status', 'uploadId'=>str_repeat('c', 32));
+    checkPaste(!uploadResult($ordinary, $file['token'])['ok'], 'legacy paste cannot inspect managed uploads');
+    $_SERVER['HTTP_X_RICHTEXT_TARGET'] = 'bad';
+    checkPaste(!uploadResult($ordinary, $file['token'])['ok'], 'invalid target');
+    $_SERVER['HTTP_X_RICHTEXT_TARGET'] = $target = str_repeat('a', 32);
+    checkPaste(!uploadResult($managed)['ok'], 'dialog cannot restore a paste');
+    checkPaste(!uploadResult($ordinary)['ok'], 'no status without paste token');
+    checkPaste(uploadResult($ordinary, $file['token'])['scope'] === 'paste|file|9||' . $target, 'file target binding');
+    Fixture::$sharedTo = '|1|2|';
+    unset($_SERVER['HTTP_X_RICHTEXT_SHARED']);
+    checkPaste(!uploadResult($gallery, $image['token'])['ok'], 'no status without shared gallery confirmation');
+    $_SERVER['HTTP_X_RICHTEXT_SHARED'] = '12';
+    checkPaste(uploadResult($gallery, $image['token'])['scope'] === 'paste|image|7|12|' . $target, 'gallery target binding');
+    Fixture::$initSize = null;
+    Fixture::$created = true;
+    $result = uploadResult($gallery, $image['token']);
+    checkPaste(isset($result['title']) && !isset($result['undo']), 'managed gallery keeps separate deletion');
+    $result = uploadResult($ordinary, $file['token']);
+    checkPaste($result['fh'] === 'file01' && $result['undo']['token'] === 'undo-14', 'managed file receipt');
+    Fixture::$created = false;
+    Fixture::$initSize = array('uploadId'=>'test');
+    (new fileman_Upload())->act_UndoUpload();
+    checkPaste(!Fixture::$result['ok'], 'missing undo header');
+    $_SERVER['HTTP_X_FILEMAN_UNDO'] = 'undo-14';
+    (new fileman_Upload())->act_UndoUpload();
+    checkPaste(Fixture::$result['ok'], 'undo header and upload id');
+    Fixture::$initSize = null;
+    unset($_SERVER['HTTP_X_RICHTEXT_TARGET']);
     checkPaste(!core_Locks::$locks, 'slots released');
     core_Locks::$locks = array_fill_keys(array('rtPaste|1|0','rtPaste|1|1','rtPaste|1|2'), true);
     checkPaste(!uploadResult($ordinary, $file['token'])['ok'], 'simultaneous uploads');
     core_Locks::$locks = array();
     Fixture::$initSize = 1;
+    $_SERVER['HTTP_X_RICHTEXT_TARGET'] = $target;
     for ($i = 0; $i < fileman_Upload::PASTE_MAX_FILES; ++$i) {
         checkPaste(uploadResult($ordinary, $file['token'])['ok'], 'allowed upload');
     }
-    checkPaste(!uploadResult($gallery, $image['token'])['ok'], 'shared user limit across buckets');
+    $limited = uploadResult($gallery, $image['token']);
+    checkPaste(!$limited['ok'] && $limited['retryAfter'] > 0 && $limited['retryAfter'] <= 60, 'shared user limit across buckets');
+    unset($_SERVER['HTTP_X_RICHTEXT_TARGET']);
     checkPaste(uploadResult(array('bucketId'=>9, 'validUntil'=>4000))['ok'], 'dialog independent');
     Fixture::$initSize = null;
     checkPaste(uploadResult($ordinary, $file['token'])['ok'], 'existing transfer unaffected');
@@ -263,8 +354,33 @@ try {
     checkPaste(uploadResult($ordinary, $file['token'])['ok'], 'exact size and expired entries');
     Fixture::$initSize = 1;
     checkPaste(!uploadResult($ordinary, $file['token'])['ok'], 'cumulative size');
+    Fixture::$initSize = fileman_Upload::PASTE_MAX_BYTES + 1;
+    $tooLarge = uploadResult($ordinary, $file['token']);
+    checkPaste(!$tooLarge['ok'] && !isset($tooLarge['retryAfter']), 'never wait for an impossible reservation');
+    Fixture::$initSize = 1;
     core_Permanent::$data = array_fill(0, 10, array(time(), 2, fileman_Upload::PASTE_MAX_BYTES));
     checkPaste(!uploadResult($ordinary, $file['token'])['ok'] && !core_Locks::$locks, 'installation limit');
+    $tpl = new ET();
+    fileman_Upload::addUploadCenter($tpl);
+    checkPaste(preg_match('/filemanUploadCenter\((.+)\);/', $tpl->html, $match), 'upload center settings');
+    $settings = json_decode($match[1], true);
+    $controller = new fileman_Upload();
+    Fixture::$initSize = array('uploadId'=>str_repeat('a', 32));
+    $_SERVER['HTTP_X_FILEMAN_DISCARD'] = $settings['token'];
+    foreach (array(array('user', 0), array('user', 2), array('session', 'another'), array('canUpload', false)) as list($key, $value)) {
+        $old = Fixture::${$key};
+        Fixture::${$key} = $value;
+        $denied = false;
+        try {
+            $controller->act_Discard();
+        } catch (core_exception_Expect $e) {
+            $denied = true;
+        }
+        checkPaste($denied, 'discard rejected ' . $key);
+        Fixture::${$key} = $old;
+    }
+    $controller->act_Discard();
+    checkPaste(Fixture::$result['discarded'] === Fixture::$initSize['uploadId'], 'owner can discard after navigation');
     echo PHP_VERSION . ' PASS ' . Fixture::$checks . " richtext upload checks\n";
 } finally {
     unlink(Fixture::$path);

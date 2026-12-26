@@ -1,0 +1,540 @@
+// Списъкът се възстановява от IndexedDB. Между табовете обменяме само състояние
+// и команди по случаен ключ. Изборът и прикачването принадлежат на живата форма.
+function filemanUploadCenter(text) {
+    if (filemanUploadCenter.changed) return;
+    const shared = filemanUploadHost(text)?.filemanUploadCenter;
+    if (shared) {
+        // Панелът споделя индикатора и транспорта. Забравяме само връзките с полетата му.
+        window.filemanUploadCenter = shared;
+        window.addEventListener('pagehide', event => {
+            if (!event.persisted) shared.release([], document);
+        });
+        return;
+    }
+    const busName = 'fileman-' + text.app + '-' + text.owner;
+    filemanUploadCenter.scope = busName;
+    const store = filemanUploadStore(text.app);
+    const jobs = new Map(), rows = new Map(), remote = new Map();
+    const progressViews = new Map();
+    // Кога е приключил файлът, за да не го върне по-рано започнало четене на списъка.
+    const ended = new Map();
+    let changes = 0;
+    const recent = filemanRecentUploads(text, () => {
+        if (list) list.shape = null;
+        drawSoon();
+    }, data => {
+        rows.delete(data.key);
+        send({action: 'change', key: data.key, row: null});
+        store.settle(data, false);
+    });
+    filemanUploadCenter.offer = recent.offer;
+    const sender = filemanUploadKey();
+    let channel, badge, dialog, list, drawTimer, refreshTimer;
+    try {
+        channel = new BroadcastChannel(busName);
+        channel.onmessage = event => receive(event.data);
+    } catch (e) {
+        window.addEventListener('storage', event => {
+            if (event.key === busName && event.newValue) receive(JSON.parse(event.newValue));
+        });
+    }
+
+    function send(message) {
+        message.sender = sender;
+        if (channel) channel.postMessage(message);
+        else {
+            try {
+                localStorage.setItem(busName, JSON.stringify(message));
+                localStorage.removeItem(busName);
+            } catch (e) {}
+        }
+    }
+
+    function receive(message) {
+        if (!message || message.sender === sender) return;
+        const {key, action, row} = message;
+        if (action === 'sync') {
+            for (const job of jobs.values()) publish(job);
+        } else if (action === 'leave') {
+            for (const [id, source] of remote) if (source === message.sender) remote.delete(id);
+            refreshSoon();
+        } else if (action === 'change') {
+            if (jobs.has(key) && !jobs.get(key).delegated && !['busy', 'remote'].includes(jobs.get(key).state)) return;
+            ended.set(key, ++changes);
+            if (row) {
+                remote.set(key, message.sender);
+                rows.set(key, row);
+            } else {
+                remote.delete(key);
+                rows.delete(key);
+            }
+            drawSoon();
+        } else if (message.to === sender && ['pause', 'resume', 'cancel', 'retry'].includes(action)) {
+            const job = jobs.get(key);
+            if (job && !job.delegated) job.command(action);
+            else send({action: 'leave'});
+        }
+    }
+
+    function label(name, panelTitle) {
+        return panelTitle ? panelTitle + ' · ' + name : name;
+    }
+
+    function publish(job) {
+        const {key, batch, created, position, size, total, bytes} = job.data;
+        if (job.delegated || job.state === 'busy' || job.state === 'remote') return;
+        const name = label(job.data.name, job.panelTitle);
+        const row = !job.cancelled || (batch && job.acknowledged) ?
+            {key, batch, created, position, size, name, total, bytes,
+                state: job.acknowledged ? 'done' : job.state, percent: job.percent || 0} : null;
+        if (job.cancelled) ended.set(key, ++changes);
+        remote.delete(key);
+        if (row) rows.set(key, row);
+        else rows.delete(key);
+        send({action: 'change', key, row});
+    }
+
+    filemanUploadCenter.inUse = key => jobs.has(key) || remote.has(key);
+    filemanUploadCenter.owns = key => jobs.has(key);
+    filemanUploadCenter.show = () => {
+        if (!document.querySelector('dialog[open]')) {
+            draw();
+            if (badge && !badge.hidden) badge.click();
+        }
+    };
+    filemanUploadCenter.release = (released, leaving) => {
+        if (leaving) {
+            for (const item of recent.items.values()) {
+                if (item.field.ownerDocument === leaving) recent.dismiss(item);
+            }
+        }
+        let changed = false;
+        for (const job of released) {
+            if (jobs.get(job.data.key) !== job) continue;
+            jobs.delete(job.data.key);
+            changed = true;
+        }
+        if (!changed) return;
+        send({action: 'leave'});
+        for (const job of jobs.values()) publish(job);
+        refreshSoon();
+    };
+
+    filemanUploadCenter.changed = job => {
+        if (job.data.owner !== text.owner) return;
+        const key = job.data.key;
+        if (job.cancelled) jobs.delete(key);
+        else jobs.set(key, job);
+        const stamp = [job.state, job.percent, job.data.batch, job.cancelled].join('/');
+        if (job.lastReport === stamp) return;
+        job.lastReport = stamp;
+        publish(job);
+        drawSoon();
+    };
+
+    function refreshSoon() {
+        clearTimeout(refreshTimer);
+        refreshTimer = setTimeout(refresh, 150);
+    }
+
+    async function refresh() {
+        const started = changes;
+        const local = await store.list(text.owner);
+        const keys = new Set(local.map(data => data.key));
+        const active = filemanUploadCenter.inUse;
+        for (const key of rows.keys()) if (!keys.has(key) && !active(key)) rows.delete(key);
+        for (const data of local) {
+            if (active(data.key) || data.cleanup === 'ack' || ended.get(data.key) > started) continue;
+            const state = data.cleanup ? 'cleanup' : data.delivered ? 'done' : data.complete ? 'complete' :
+                data.paused ? 'paused' : 'interrupted';
+            rows.set(data.key, {...data, state});
+            if (data.cleanup === 'discard') discard(data);
+        }
+        drawSoon();
+    }
+
+    // Когато страницата вече я няма, отказваме по номер на текущия потребител.
+    async function discard(data) {
+        if (data.uploadId) {
+            data.cleanup = 'discard';
+            await store.save(data);
+            await store.removeCopy(data.key);
+            try {
+                const response = await fetch(text.url, {method: 'POST', mode: 'same-origin', redirect: 'error',
+                    headers: {'Content-Type': 'application/json', 'X-Fileman-Discard': text.token},
+                    body: JSON.stringify({uploadId: data.uploadId})});
+                const result = await response.json();
+                if (!result.ok && !result.expired && !result.undone) return;
+            } catch (e) {
+                return;
+            }
+        }
+        await store.settle(data, false);
+        ended.set(data.key, ++changes);
+        rows.delete(data.key);
+        send({action: 'change', key: data.key, row: null});
+        drawSoon();
+    }
+
+    async function command(selected, action) {
+        if (action === 'cancel' && !window.confirm(text.confirm)) return;
+        const inactive = [];
+        for (const {key} of selected) {
+            const job = jobs.get(key);
+            if (remote.has(key)) send({action, key, to: remote.get(key)});
+            else if (job) job.command(action);
+            else if (action === 'cancel') {
+                const data = rows.get(key);
+                if (data?.owner === text.owner) {
+                    data.state = 'cleanup';
+                    drawSoon();
+                    inactive.push(data);
+                }
+            }
+        }
+        for (const data of inactive) await discard(data);
+    }
+
+    function node(parent, tag, content, cls) {
+        const el = document.createElement(tag);
+        if (cls) el.className = cls;
+        if (content) el.textContent = content;
+        parent.appendChild(el);
+        return el;
+    }
+    function button(parent, label, fn) {
+        const el = node(parent, 'button', label);
+        el.type = 'button';
+        el.onclick = fn;
+        return el;
+    }
+
+    function setup() {
+        badge = button(document.body, '', () => {
+            list.shape = null;
+            for (const item of recent.items.values()) {
+                if (!item.field.isConnected || item.field.form !== item.form || item.expires <= Date.now() ||
+                    (!item.attached() && !item.undo)) recent.dismiss(item);
+            }
+            if (!dialog.open) {
+                if (dialog.showModal) dialog.showModal();
+                else dialog.setAttribute('open', '');
+            }
+            draw();
+        });
+        badge.className = 'fm-upload-badge';
+        dialog = node(document.body, 'dialog', '', 'fm-upload-center');
+        dialog.onkeydown = event => {
+            if (event.key === 'Escape') event.stopPropagation();
+        };
+        dialog.setAttribute('aria-label', text.title);
+        const header = node(dialog, 'header');
+        node(header, 'strong', text.title);
+        button(header, '×', close).setAttribute('aria-label', text.close);
+        list = node(dialog, 'div', '', 'fm-upload-list');
+    }
+    function close() {
+        if (dialog?.close) dialog.close();
+        else dialog?.removeAttribute('open');
+    }
+
+    function pick(items) {
+        const picker = document.createElement('input');
+        picker.type = 'file';
+        picker.multiple = true;
+        picker.onchange = async () => {
+            const matches = await filemanMatchOriginals(items, picker.files);
+            const matched = new Set(matches.map(([job]) => job));
+            for (const job of items) if (!matched.has(job)) job.report('mismatch');
+            for (const [job, file] of matches) await job.command('select', file);
+        };
+        picker.click();
+    }
+
+    function drawSoon() {
+        if (!drawTimer) drawTimer = setTimeout(draw, 100);
+    }
+
+    function draw() {
+        drawTimer = null;
+        const groups = new Map();
+        for (const row of rows.values()) {
+            const key = row.batch || row.key;
+            if (!groups.has(key)) groups.set(key, []);
+            groups.get(key).push(row);
+        }
+        const all = [];
+        for (const [id, group] of groups) {
+            if (group.every(row => row.state === 'done')) {
+                groups.delete(id);
+                for (const row of group) {
+                    rows.delete(row.key);
+                    remote.delete(row.key);
+                }
+            } else all.push(...group);
+        }
+        if (!all.length && !recent.items.size) {
+            if (badge) badge.hidden = true;
+            close();
+            if (list) {
+                list.replaceChildren();
+                list.shape = '';
+                progressViews.clear();
+            }
+            return;
+        }
+        if (!badge) setup();
+        const summary = filemanUploadSummary(all);
+        badge.hidden = false;
+        badge.textContent = all.length ? '↑ ' + text.title + ' ' + summary.count + ' · ' + summary.percent + '%' :
+            '✓ ' + text.recent + ' (' + recent.items.size + ')';
+        badge.style.setProperty('--fm-percent', summary.percent + '%');
+        if (!dialog.hasAttribute('open')) return;
+        // По време на изпращане пазим бутоните на място и обновяваме само числата.
+        const shape = recent.items.size + '/' + all.map(row => [row.key, row.state, jobs.has(row.key), remote.has(row.key)].join(':')).join('|');
+        if (list.shape === shape) {
+            for (const [id, group] of groups) progressViews.get(id)?.(group);
+            return;
+        }
+        list.shape = shape;
+        progressViews.clear();
+        const focused = document.activeElement;
+        const index = Array.from(list.querySelectorAll('button')).indexOf(focused);
+        const scroll = list.scrollTop;
+        list.replaceChildren();
+        for (const [id, group] of groups) renderGroup(id, group.sort(filemanUploadOrder));
+        if (recent.items.size) renderRecent();
+        list.scrollTop = scroll;
+        if (index >= 0) list.querySelectorAll('button')[index]?.focus({preventScroll: true});
+    }
+
+    function renderRecent() {
+        const section = node(list, 'section');
+        node(section, 'strong', text.recent);
+        node(section, 'small', text.undoHint);
+        for (const item of recent.items.values()) {
+            const row = node(section, 'div', '', 'fm-upload-recent');
+            const title = node(row, 'div', '', 'fm-upload-item');
+            const name = label(item.name, item.field.ownerDocument.defaultView?.frameElement?.title);
+            node(title, 'span', name).title = name;
+            const dismiss = button(title, '×', () => recent.dismiss(item));
+            dismiss.setAttribute('aria-label', text.dismiss + ' ' + name);
+            dismiss.disabled = item.busy;
+            const actions = node(row, 'div', '', 'fm-upload-actions');
+            if (item.attached()) button(actions, text.detach, () => recent.detach(item)).disabled = item.busy;
+            if (item.undo) {
+                const undo = button(actions, item.busy ? '…' : text.undo, () => recent.undo(item));
+                undo.className = 'fm-upload-delete';
+                undo.disabled = item.busy;
+            }
+            if (item.error) node(row, 'small', item.error).setAttribute('role', 'alert');
+        }
+    }
+
+    function renderGroup(id, group) {
+        const section = node(list, 'section');
+        const pending = group.filter(row => row.state !== 'done');
+        const active = pending.filter(row => filemanUploadCenter.inUse(row.key));
+        const local = pending.map(row => jobs.get(row.key)).filter(job => job && !job.delegated && !job.options.transfer);
+        const heading = node(section, 'strong'), percentages = new Map();
+        const bar = node(section, 'progress');
+        bar.max = 100;
+        function paint(items) {
+            const summary = filemanUploadSummary(items);
+            heading.textContent = summary.count + ' · ' + summary.percent + '% · ' + summary.size;
+            bar.value = summary.percent;
+            for (const row of items) {
+                if (percentages.has(row.key)) percentages.get(row.key).textContent = row.percent + '%';
+            }
+        }
+        progressViews.set(id, paint);
+        const actions = node(section, 'div', '', 'fm-upload-actions');
+        const running = active.filter(row => ['queued','checking','copying','sending','waiting','retrying'].includes(row.state));
+        const paused = active.filter(row => row.state === 'paused');
+        const failed = active.filter(row => row.state === 'error' || row.state === 'interrupted');
+        const missing = local.filter(job => ['select','mismatch'].includes(job.state));
+        const complete = local.filter(job => job.state === 'complete');
+        if (running.length) button(actions, text.pause, () => command(running, 'pause'));
+        if (paused.length) button(actions, text.resume, () => command(paused, 'resume'));
+        if (failed.length) button(actions, text.retry, () => command(failed, 'retry'));
+        if (missing.length) button(actions, text.choose, () => pick(missing));
+        if (complete.length && complete.every(job => job.options.multiple !== false)) button(actions, text.attach, async () => {
+            for (const job of complete) await job.command('attach');
+        });
+        const unfinished = pending.filter(row => row.state !== 'complete' && row.state !== 'cleanup');
+        if (group.length > 1 && unfinished.length) button(actions, text.stop, () => command(unfinished, 'cancel'));
+        if (!local.length && pending.every(row => row.state === 'complete')) {
+            node(section, 'small', text.available);
+        } else if (active.length < pending.length || (!local.length && group.some(row => row.state === 'complete'))) {
+            node(section, 'small', text.return);
+        }
+        for (const row of group) {
+            const item = node(section, 'div', '', 'fm-upload-item');
+            node(item, 'span', row.name).title = row.name;
+            const state = row.state;
+            if (state === 'sending') percentages.set(row.key, node(item, 'span'));
+            else node(item, 'span', state === 'done' ? '✓' : text[state] || text.queued);
+            const ready = jobs.get(row.key);
+            if (state === 'complete' && ready?.options.multiple === false && !ready.options.transfer) {
+                button(item, text.attachOne, () => ready.command('attach')).className = 'fm-upload-attach';
+            }
+            if (!['done','cleanup'].includes(state)) {
+                button(item, '×', () => command([row], 'cancel')).setAttribute('aria-label', text.cancel + ' ' + row.name);
+            }
+        }
+        paint(group);
+    }
+
+    window.addEventListener('pagehide', () => send({action: 'leave'}));
+    window.addEventListener('pageshow', event => { if (event.persisted) { send({action: 'sync'}); refresh(); } });
+    window.addEventListener('online', () => {
+        for (const job of jobs.values()) {
+            if (job.state === 'interrupted' && !job.hasTarget()) job.command('retry');
+        }
+        refresh();
+    });
+    document.addEventListener('visibilitychange', () => {
+        if (!document.hidden) {
+            send({action: 'sync'});
+            refresh();
+        }
+    });
+    send({action: 'sync'});
+    refresh();
+}
+
+
+// Разписките остават само в паметта на страницата със съответното поле.
+// Не се пренасят с опашката, между табове или към друга форма при презареждане.
+function filemanRecentUploads(text, changed, removed) {
+    const items = new Map();
+
+    function dismiss(item) {
+        if (item.busy || !items.delete(item.data.key)) return;
+        clearTimeout(item.timer);
+        item.form?.removeEventListener('submit', item.submitted);
+        changed();
+    }
+
+    function offer(field, data, result, previous, callback, inserted) {
+        const {key, owner, batch, uploadId} = data;
+        const {fh, undo} = result;
+        if (owner !== text.owner || !text.undoUrl || !uploadId || !/^[a-z0-9]{4,32}$/i.test(fh) || items.has(key)) return;
+        const rich = field.tagName === 'TEXTAREA';
+        const form = field.form;
+        const name = result.storedName || result.fileName || data.name;
+        const input = /^(placeFile_)?setInputFile(.+)$/.exec(callback);
+        const prefix = '[file=' + fh + ']';
+        let marker;
+        if (rich) {
+            const start = field.value.indexOf(prefix);
+            const end = field.value.indexOf('[/file]', start);
+            if (previous.includes(prefix) || start < 0 || end < 0) return;
+            marker = field.value.slice(start, end + 7);
+        } else if (!input || previous.split(',').includes(fh) || field.id !== input[2] + '_id') return;
+
+        const attached = () => rich ? field.value.includes(marker) : field.value.split(',').includes(fh);
+        if (!attached()) return;
+        const lifetime = undo ? Math.min(300000, undo.seconds * 1000) : 300000;
+        if (!(lifetime > 0)) return;
+        const item = {data: {key, batch, owner}, field, form, name, fh, attached, uploadId,
+            undo: undo?.token, busy: false, expires: Date.now() + lifetime};
+        item.remove = () => {
+            if (!attached() || !field.isConnected || field.form !== form) return;
+            if (rich) return filemanRemoveMarker(field, marker, inserted);
+            const doc = field.ownerDocument || document;
+            if (doc.getElementById(field.id) !== field) return;
+            const win = doc.defaultView || window;
+            if (input[1]) win.unsetOneFile(input[2], fh);
+            else win.unsetInputFile(input[2]);
+            field.dispatchEvent(new Event('input', {bubbles: true}));
+        };
+        item.submitted = event => {
+            if (!event.defaultPrevented && !form.deferRichtextRefresh) dismiss(item);
+        };
+        form?.addEventListener('submit', item.submitted);
+        item.timer = setTimeout(() => dismiss(item), lifetime);
+        items.set(key, item);
+        changed();
+    }
+
+    function valid(item) {
+        const {field, form} = item;
+        return items.has(item.data.key) && !item.busy && field.isConnected && field.form === form &&
+            !field.readOnly && !field.disabled && !form?.inert;
+    }
+
+    function detach(item) {
+        if (!valid(item)) return;
+        item.remove();
+        removed(item.data);
+        dismiss(item);
+    }
+
+    // Включваме незаписаните копия в другите полета на страницата.
+    function referenced(item) {
+        const ref = new RegExp('\\[file=' + item.fh + '(?:-\\d+)?\\]', 'ig');
+        const docs = [document];
+        for (const panel of document.querySelectorAll('iframe[data-dialog-host="parent"]')) {
+            if (panel.contentDocument) docs.push(panel.contentDocument);
+        }
+        for (const doc of docs) {
+            for (const field of doc.querySelectorAll('textarea,input[type=hidden]')) {
+                const count = field.tagName === 'TEXTAREA' ? (field.value.match(ref) || []).length :
+                    field.value.split(',').filter(value => value === item.fh).length;
+                if (count > (field === item.field && item.attached() ? 1 : 0)) return true;
+            }
+        }
+        return false;
+    }
+
+    async function undo(item) {
+        if (!valid(item) || !item.undo) return;
+        if (referenced(item)) {
+            item.error = text.undoBlocked;
+            return changed();
+        }
+        if (!window.confirm(text.confirmUndo + '\n\n' + item.name)) return;
+        item.busy = true;
+        item.error = '';
+        changed();
+        const release = filemanGuardForm(item.form, {busy: true, wait() {}}, text);
+        const controller = new AbortController();
+        const timeout = setTimeout(() => controller.abort(), 15000);
+        try {
+            const response = await fetch(text.undoUrl, {method: 'POST', mode: 'same-origin', redirect: 'error',
+                headers: {'Content-Type': 'application/json', 'X-Fileman-Undo': item.undo},
+                body: JSON.stringify({uploadId: item.uploadId}), signal: controller.signal});
+            if (!response.ok) throw new Error();
+            if ((await response.json()).ok !== true) {
+                item.error = text.undoBlocked;
+                item.undo = null;
+            } else {
+                item.remove();
+                removed(item.data);
+            }
+        } catch (e) {
+            item.error = text.undoUnknown;
+        } finally {
+            clearTimeout(timeout);
+            item.busy = false;
+            if (!item.error || item.expires <= Date.now()) dismiss(item);
+            else changed();
+            release();
+        }
+    }
+    return {items, offer, dismiss, detach, undo};
+}
+
+
+function filemanUploadSummary(rows) {
+    let count = 0, bytes = 0, sent = 0;
+    for (const row of rows) {
+        const complete = row.state === 'complete' || row.state === 'done';
+        if (complete) count++;
+        bytes += row.size;
+        sent += complete ? row.size : row.size * (row.percent || 0) / 100;
+    }
+    return {count: count + '/' + rows.length, size: filemanUploadSize(sent) + ' / ' + filemanUploadSize(bytes),
+        percent: count === rows.length ? 100 : Math.min(99, Math.floor(bytes ? sent * 100 / bytes : 0))};
+}

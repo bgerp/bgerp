@@ -1,0 +1,618 @@
+// node --test fileman/tests/uploadManager.mjs
+import assert from 'node:assert/strict';
+import {test} from 'node:test';
+import {readFile} from 'node:fs/promises';
+import {createHash, webcrypto} from 'node:crypto';
+import vm from 'node:vm';
+
+const scripts = await Promise.all(['sha256', 'chunkedUpload', 'largeUpload', 'uploadManager', 'uploadCenter'].map(name =>
+    readFile(new URL('../js/' + name + '.js', import.meta.url), 'utf8')));
+const hash = text => createHash('sha256').update(text).digest('hex');
+const file = text => Object.assign(new Blob([text]), {name: 'file.txt'});
+const original = file('abcdefghij');
+const remote = {name: original.name, size: original.size, sha256: hash('abcdefghij'), uploadId: 'existing'};
+const result = {ok: true, fh: 'handle', fileName: 'saved.txt'};
+const interrupted = {ok: false, interrupted: true};
+
+function environment() {
+    const context = vm.createContext({crypto: webcrypto, self: {crypto: webcrypto}, navigator: {}, setTimeout, AbortController});
+    for (const script of scripts) vm.runInContext(script, context);
+    return context;
+}
+
+function fixture() {
+    const context = environment();
+    const records = new Map(), copies = new Map(), calls = [], attached = [];
+    const storage = {
+        list: async () => structuredClone([...records.values()]),
+        save: async data => { records.set(data.key, structuredClone(data)); return data.key; },
+        copy: async (key, file) => { copies.set(key, file); return true; },
+        read: async key => copies.get(key),
+        removeCopy: async key => copies.delete(key),
+        remove: async key => { copies.delete(key); records.delete(key); }
+    };
+    const server = {
+        pending: [],
+        status: {ok: true, fileHash: remote.sha256, received: 4, nextChunkIndex: 1},
+        send: () => result
+    };
+    context.filemanUploadStore = () => storage;
+    context.filemanUploadClient = () => ({
+        init: async data => {
+            calls.push('init:' + data.name);
+            server.pending = [{...remote, clientId: data.clientId}];
+            return {ok: true, uploadId: remote.uploadId, nextChunkIndex: 0};
+        },
+        control: async (action, uploadId) => {
+            calls.push(action);
+            if (action === 'pending') return {ok: true, jobs: server.pending};
+            assert.ok(uploadId === remote.uploadId || server.ids?.includes(uploadId));
+            return action === 'status' ? server.status : {ok: true};
+        },
+        send: async (file, state) => {
+            calls.push('send:' + state.nextChunkIndex);
+            return server.send();
+        },
+        cancel() {}
+    });
+    function open(page = 'dialog', owner = 'owner', large, onlyPage = false) {
+        const jobs = new Set();
+        const manager = context.filemanUploadManager({app: 'test', page, owner, bucket: 8, large, onlyPage},
+            (job, state) => state === 'removed' ? jobs.delete(job) : jobs.add(job),
+            (job, receipt) => { attached.push(receipt.fh); return true; });
+        return {...manager, jobs, first: () => [...jobs][0]};
+    }
+    return {open, server, calls, attached, records, copies, storage, context};
+}
+
+test('a deleted attachment is never restored or uploaded again', async () => {
+    const {open, server, calls, attached, copies, records} = fixture();
+    server.send = () => interrupted;
+    await open().add([original], true);
+    server.status = {ok:false, undone:true};
+    const dialog = open();
+    await dialog.ready;
+    await dialog.online();
+    assert.equal(dialog.jobs.size, 0);
+    assert.equal(copies.size + records.size, 0);
+    assert.deepEqual(attached, []);
+    assert.equal(calls.filter(action => action.startsWith('send:')).length, 1);
+    assert.equal(calls.at(-1), 'status');
+});
+
+function recentFixture() {
+    const context = environment();
+    const marker = '[file=handle]saved.txt[/file]';
+    const form = new EventTarget();
+    const field = {tagName:'TEXTAREA', form, isConnected:true, value:marker,
+        setRangeText(value, start, end) { this.value = this.value.slice(0,start) + value + this.value.slice(end); },
+        dispatchEvent(event) { assert.equal(event.type, 'input'); }};
+    const fields = [field], calls = [], removed = [], timers = new Set();
+    const win = Object.assign(new EventTarget(), {confirm:() => true});
+    Object.assign(context, {window:win, document:{querySelectorAll:() => fields, getElementById:() => field},
+        Event, setTimeout:fn => { timers.add(fn); return fn; }, clearTimeout:fn => timers.delete(fn),
+        fetch:async (url, opts) => {
+            calls.push({url, opts, guarded:!!form.deferRichtextRefresh});
+            return {ok:true, json:async () => ({ok:true})};
+        }});
+    const recent = context.filemanRecentUploads({undoUrl:'/undo', owner:'owner', undoBlocked:'blocked', undoUnknown:'retry'},
+        () => {}, data => removed.push(data));
+    const data = {key:'key', owner:'owner', batch:'batch', uploadId:'id'};
+    const receipt = {...result, undo:{token:'token', seconds:300}};
+    const offer = (reply = receipt, previous = '', callback = null) => {
+        recent.offer(field, data, reply, previous, callback);
+        return recent.items.get('key');
+    };
+    return {offer, recent, win, fields, field, marker, form, calls, removed, context, receipt, timers};
+}
+
+test('undo removes just the moved marker after confirmation and never stores the token with the job', async () => {
+    const {offer, recent, field, marker, form, calls, removed, timers} = recentFixture();
+    const item = offer();
+    field.value = 'changed before ' + marker + ' [file=another]saved.txt[/file] after';
+    const request = recent.undo(item);
+    assert.ok(field.value.includes(marker));
+    assert.ok(form.deferRichtextRefresh);
+    await recent.undo(item);
+    await request;
+    assert.equal(calls.length, 1);
+    assert.equal(calls[0].guarded, true);
+    assert.equal(calls[0].url, '/undo');
+    assert.equal(calls[0].opts.headers['X-Fileman-Undo'], 'token');
+    assert.deepEqual(JSON.parse(calls[0].opts.body), {uploadId:'id'});
+    assert.deepEqual({...removed[0]}, {key:'key', batch:'batch', owner:'owner'});
+    assert.equal(field.value, 'changed before  [file=another]saved.txt[/file] after');
+    assert.ok(!form.deferRichtextRefresh && !recent.items.size && !timers.size);
+});
+
+test('copied or edited marker, second field, cancelled confirmation and stale form all block deletion', async () => {
+    const {offer, recent, field, fields, marker, calls, win} = recentFixture();
+    const item = offer();
+    field.value += marker;
+    await recent.undo(item);
+    assert.equal(item.error, 'blocked');
+    field.value = marker.replace('saved', 'updated');
+    await recent.undo(item);
+    field.value = marker;
+    fields.push({tagName:'INPUT', value:'other,handle'});
+    await recent.undo(item);
+    fields.pop();
+    win.confirm = () => false;
+    await recent.undo(item);
+    win.confirm = () => true;
+    field.form = null;
+    await recent.undo(item);
+    assert.equal(calls.length, 0);
+    assert.equal(field.value, marker);
+});
+
+test('a file referenced by both the page and its panel cannot be deleted from either editor', async () => {
+    for (const inPanel of [true, false]) {
+        const {offer, recent, field, marker, calls, context} = recentFixture();
+        const copy = {tagName:'TEXTAREA', value:marker};
+        const panel = {contentDocument:{querySelectorAll:() => [inPanel ? field : copy]}};
+        context.document.querySelectorAll = selector => selector.startsWith('iframe') ? [panel] : [inPanel ? copy : field];
+        const item = offer();
+        await recent.undo(item);
+        assert.equal(item.error, 'blocked');
+        assert.equal(calls.length, 0);
+        copy.value = '';
+        await recent.undo(item);
+        assert.equal(calls.length, 1);
+        assert.equal(field.value, '');
+    }
+});
+
+test('a lost response permits retry, refusal preserves the file and only leaves detach', async () => {
+    const {offer, recent, field, marker, context, removed} = recentFixture();
+    const item = offer();
+    context.fetch = async () => { throw Error('offline'); };
+    await recent.undo(item);
+    assert.equal(item.error, 'retry');
+    assert.ok(item.undo && !item.busy);
+    context.fetch = async () => ({ok:true, json:async () => ({ok:false})});
+    await recent.undo(item);
+    assert.equal(item.error, 'blocked');
+    assert.ok(!item.undo && !item.busy);
+    assert.equal(field.value, marker);
+    recent.detach(item);
+    assert.equal(field.value, '');
+    assert.equal(removed.length, 1);
+    assert.equal(removed[0].key, 'key');
+});
+
+test('reused file, previously attached file, expired receipt, submit and dismissal never delete', async () => {
+    const {offer, recent, field, marker, form, calls, timers} = recentFixture();
+    assert.equal(offer(result, marker), undefined);
+    assert.equal(offer({...result, undo:{token:'old', seconds:0}}), undefined);
+    const reused = offer(result);
+    await recent.undo(reused);
+    recent.dismiss(reused);
+    assert.equal(field.value, marker);
+    const item = offer();
+    form.dispatchEvent(new Event('submit'));
+    await recent.undo(item);
+    assert.ok(!recent.items.size && !timers.size && !calls.length);
+    assert.equal(field.value, marker);
+});
+
+test('single and multiple file fields use the existing removal callbacks, preserving siblings', async () => {
+    for (const multi of [true, false]) {
+        const {offer, recent, field, win, receipt} = recentFixture();
+        Object.assign(field, {tagName:'INPUT', id:'docs_id', value:multi ? 'other,handle' : 'handle'});
+        win.unsetOneFile = (name, fh) => { assert.equal(name, 'docs'); field.value = field.value.replace(',' + fh, ''); };
+        win.unsetInputFile = name => { assert.equal(name, 'docs'); field.value = ''; };
+        const item = offer(receipt, multi ? 'other' : '', (multi ? 'placeFile_' : '') + 'setInputFiledocs');
+        await recent.undo(item);
+        assert.equal(field.value, multi ? 'other' : '');
+    }
+});
+
+test('closed picker only recovers its own field and ignores unrelated server receipts in the same bucket', async () => {
+    const {open, server, calls, attached, records, copies} = fixture();
+    const recover = page => open(page, 'owner', null, true);
+    records.set('other', {...remote, key:'other', page:'other-field', uploadId:'other-id'});
+    server.pending = [{...remote, uploadId:'other-id', complete:true}, {...remote, uploadId:'unknown', complete:true}];
+    await recover('my-field').ready;
+    assert.deepEqual(calls, []);
+    records.set('mine', {...remote, key:'mine', page:'my-field', copied:true});
+    copies.set('mine', original);
+    server.pending.push(remote);
+    const manager = recover('my-field');
+    await manager.ready;
+    await manager.online();
+    assert.deepEqual(calls, ['pending','status','send:1']);
+    assert.deepEqual(attached, []);
+    assert.equal(manager.jobs.size, 1);
+    assert.equal(manager.first().state, 'complete');
+    server.status = {...server.status, ...result};
+    await manager.first().command('attach');
+    assert.deepEqual(attached, ['handle']);
+    assert.deepEqual([...records.keys()], ['other']);
+});
+
+test('restart with copy resumes bytes and requires attachment to the current field', async () => {
+    const {open, server, calls, attached, copies, records} = fixture();
+    server.send = () => interrupted;
+    await open().add([original], true);
+    assert.equal(copies.size, 1);
+    assert.equal([...records.values()][0].uploadId, remote.uploadId);
+    server.send = () => result;
+    const dialog = open();
+    await dialog.ready;
+    await dialog.online();
+    assert.equal(dialog.first().state, 'complete');
+    assert.deepEqual(attached, []);
+    assert.equal(copies.size, 0);
+    server.status = {...server.status, ...result};
+    await dialog.resume(dialog.first());
+    assert.deepEqual(attached, ['handle']);
+    assert.equal(records.size, 0);
+    assert.deepEqual(calls, ['pending', 'init:file.txt', 'send:0', 'pending', 'status', 'send:1', 'status', 'ack']);
+});
+
+test('missing copy, different dialog, wrong bytes and cancelled receipt', async () => {
+    const {open, server, calls, attached, storage, records} = fixture();
+    server.send = () => interrupted;
+    storage.copy = async () => false;
+    await open().add([original], true);
+    server.send = () => result;
+    const dialog = open('another');
+    await dialog.ready;
+    const job = dialog.first();
+    assert.equal(job.state, 'paused');
+    await dialog.resume(job);
+    assert.equal(job.state, 'select');
+    await dialog.resume(job, file('Abcdefghij'));
+    assert.equal(job.state, 'mismatch');
+    await dialog.resume(job, original);
+    assert.equal(job.state, 'complete');
+    assert.deepEqual(calls.filter(s => s.startsWith('send')), ['send:0', 'send:1']);
+    await dialog.cancel(job);
+    assert.equal(records.size, 0);
+    assert.equal(calls.at(-1), 'discard');
+    assert.deepEqual(attached, []);
+});
+
+test('lost final response without local records needs neither bytes nor a second init', async () => {
+    const {open, server, calls, attached} = fixture();
+    server.pending = [{...remote, complete: true}];
+    server.status = {...server.status, ...result};
+    const dialog = open();
+    await dialog.ready;
+    await dialog.online();
+    assert.equal(dialog.first().state, 'complete');
+    await dialog.resume(dialog.first());
+    assert.deepEqual(calls, ['pending', 'status', 'status', 'ack']);
+    assert.deepEqual(attached, ['handle']);
+});
+
+test('reload between init and its response recovers the original session only once', async () => {
+    const {open, server, calls, records} = fixture();
+    const key = 'a'.repeat(32);
+    records.set(key, {key, page: 'dialog', name: remote.name, size: remote.size});
+    server.pending = [{...remote, clientId: key}];
+    const dialog = open();
+    await dialog.ready;
+    await dialog.online();
+    assert.equal(dialog.jobs.size, 1);
+    assert.equal(dialog.first().state, 'select');
+    await dialog.resume(dialog.first(), original);
+    assert.deepEqual(calls, ['pending', 'status', 'status', 'send:1']);
+});
+
+test('network returns while live, duplicate selections attach only once', async () => {
+    const {open, server, calls, attached} = fixture();
+    const dialog = open();
+    server.send = () => interrupted;
+    await dialog.add([original], false);
+    assert.equal(dialog.first().state, 'interrupted');
+    server.status = {...server.status, ...result};
+    await dialog.online();
+    await dialog.add([original], false);
+    assert.deepEqual(calls, ['pending', 'init:file.txt', 'send:0', 'status', 'ack']);
+    assert.deepEqual(attached, ['handle']);
+});
+
+test('public dialog keeps no persistent queue or copy', async () => {
+    const {open, calls, copies, records} = fixture();
+    await open('guest', null).add([original], true);
+    assert.deepEqual(calls, ['init:file.txt', 'send:0']);
+    assert.equal(copies.size + records.size, 0);
+});
+
+test('a second form leaves live jobs with the original form and distinguishes two filenames with equal bytes', async () => {
+    const {open, server, records, attached, context} = fixture();
+    server.send = () => interrupted;
+    const first = open();
+    await first.add([original], true);
+    context.filemanUploadCenter.inUse = key => records.has(key);
+    const second = open('another');
+    await second.ready;
+    assert.equal(second.jobs.size, 0);
+    server.send = () => result;
+    await first.online();
+    await first.add([original, Object.assign(file('abcdefghij'), {name:'other.txt'})], false);
+    assert.equal(attached.length, 2);
+});
+
+test('transport skips received ranges and does not retry an aborted request', async () => {
+    const context = environment(), chunks = [], progress = [];
+    let abort = false;
+    context.XMLHttpRequest = class {
+        upload = {};
+        open() {}
+        setRequestHeader(key, value) { if (key === 'X-Chunk-Index') this.index = Number(value); }
+        async send(bytes) {
+            chunks.push([this.index, await bytes.text()]);
+            this.upload.onprogress({lengthComputable: true, loaded: bytes.size});
+            this.status = abort ? 0 : 200;
+            if (abort) this.onabort();
+            this.responseText = JSON.stringify(this.index === 2 ? result : {ok: true, received: 8});
+            this.onloadend();
+        }
+    };
+    const state = {uploadId: remote.uploadId, chunkSize: 4, received: 4, missing: [[0, 0], [2, 2]]};
+    const send = () => context.filemanUploadClient('/upload', 'error').send(original, state, p => progress.push(p));
+    assert.equal((await send()).fh, result.fh);
+    assert.deepEqual(chunks, [[0, 'abcd'], [2, 'ij']]);
+    assert.deepEqual(progress, [80, 99]);
+    abort = true;
+    assert.equal((await send()).interrupted, true);
+    assert.equal(chunks.length, 3);
+});
+
+test('OPFS copy above 128 MiB uses the current quota and cleans up incomplete writes', async () => {
+    const context = environment();
+    const MiB = 1048576, key = 'a'.repeat(32);
+    let writes = 0, removed = 0, available = 400, actual = 150;
+    const directory = {
+        removeEntry: async () => removed++,
+        getFileHandle: async () => ({
+            createWritable: async () => ({}),
+            getFile: async () => ({size: actual * MiB})
+        })
+    };
+    context.navigator.storage = {
+        getDirectory: async () => directory,
+        estimate: async () => ({quota: 600 * MiB, usage: (600 - available) * MiB})
+    };
+    const storage = context.filemanUploadStore('test');
+    const largeFile = {size: 150 * MiB, stream: () => ({pipeTo: async () => { writes++; }})};
+    assert.equal(await context.filemanCopyLimit(), 195 * MiB);
+    assert.ok(await storage.copy(key, largeFile));
+    available = 309;
+    assert.equal(await storage.copy(key, largeFile), false);
+    assert.equal(writes, 1);
+    available = 400;
+    actual--;
+    assert.equal(await storage.copy(key, largeFile), false);
+    assert.equal(removed, 1);
+    for (available of [9, -5, NaN]) assert.equal(await context.filemanCopyLimit(), 0);
+    context.navigator.storage.estimate = async () => { throw Error('private mode'); };
+    assert.equal(await context.filemanCopyLimit(), 0);
+});
+
+const large = {threshold: original.size, interrupted: 'Tab stopped'};
+test('only an explicit local choice sends bytes in the original window', async () => {
+    for (const choice of ['cancel', 'local']) {
+        const {open, context, calls, attached, copies, records} = fixture();
+        let copied;
+        context.filemanChooseUpload = async job => { copied = job.data.copied; return choice; };
+        await open('dialog', 'user', large).add([original], true);
+        assert.equal(copied, true);
+        assert.deepEqual(calls.slice(2), choice === 'cancel' ? ['discard'] : ['send:0', 'ack']);
+        assert.deepEqual(attached, choice === 'cancel' ? [] : ['handle']);
+        assert.equal(copies.size + records.size, 0);
+    }
+});
+
+test('a remote upload only attaches after server confirmation for the same bytes', async () => {
+    for (const state of ['complete', 'incomplete', 'changed']) {
+        const {open, context, calls, attached, server} = fixture();
+        context.filemanChooseUpload = async job => {
+            job.port = {close() {}};
+            return 'remote';
+        };
+        context.navigator.locks = {request: async (name, opts, run) => run({})};
+        if (state !== 'incomplete') Object.assign(server.status, result);
+        if (state === 'changed') server.status.fileHash = 'different';
+        const dialog = open('dialog', 'user', large);
+        await dialog.add([original], false);
+        assert.deepEqual(calls.slice(0, 3), ['pending', 'init:file.txt', 'status']);
+        assert.deepEqual(attached, state === 'complete' ? ['handle'] : []);
+        assert.equal(calls.some(call => call.startsWith('send:')), false);
+        if (state !== 'complete') assert.equal(dialog.first().state, state === 'incomplete' ? 'interrupted' : 'error');
+    }
+});
+
+test('reload waits for the tab lock even without a file copy, then requires explicit attachment', async () => {
+    const {open, context, server, calls, attached, records} = fixture();
+    const key = 'b'.repeat(32);
+    records.set(key, {...remote, key, page: 'dialog'});
+    server.pending = [remote];
+    let release;
+    const lock = new Promise(resolve => { release = resolve; });
+    context.navigator.locks = {request: async (name, opts, run) => {
+        if (name !== 'fileman-transfer-existing') return run({});
+        if (opts.ifAvailable) return run(null);
+        await lock;
+        return run({});
+    }};
+    const dialog = open('dialog', 'user', large);
+    await dialog.ready;
+    await new Promise(resolve => setImmediate(resolve));
+    assert.equal(dialog.first().state, 'remote');
+    assert.deepEqual(calls, ['pending']);
+    Object.assign(server.status, result);
+    release();
+    await dialog.online();
+    assert.equal(dialog.first().state, 'complete');
+    assert.deepEqual(attached, []);
+    await dialog.resume(dialog.first());
+    assert.deepEqual(attached, ['handle']);
+    assert.deepEqual(calls, ['pending', 'status', 'status', 'ack']);
+});
+
+function chooseTab(open) {
+    const context = environment(), buttons = [];
+    let message;
+    const dialog = {
+        showModal() {}, close() {}, remove() {}, setAttribute() {},
+        appendChild(el) { if (el.tag === 'button') buttons.push(el); if (el.tag === 'p') message = el; }
+    };
+    Object.assign(context, {
+        URL, clearTimeout, location: new URL('https://example.test/'),
+        document: {body: {appendChild() {}}, createElement: tag => tag === 'dialog' ? dialog : {tag, setAttribute() {}}},
+        window: Object.assign(new EventTarget(), {MessageChannel, open})
+    });
+    context.navigator.locks = {};
+    const key = 'c'.repeat(32);
+    const choice = context.filemanChooseUpload({data: {key, name: 'file.txt', size: 10, uploadId: 'private'}},
+        {large: {tabUrl: '/transfer', blocked: 'Blocked'}, owner: 'user', token: 'secret', url: '/signed'});
+    return {context, buttons, key, message, choice};
+}
+
+test('blocked pop-up keeps the dialog usable without sending the file or credentials', async () => {
+    let opened;
+    const {buttons, message, key, choice} = chooseTab(url => { opened = url; return null; });
+    assert.equal(opened, undefined);
+    buttons[1].onclick();
+    assert.equal(opened, 'https://example.test/transfer#' + key);
+    assert.equal(message.textContent, 'Blocked');
+    assert.equal(buttons[0].disabled, false);
+    buttons[0].onclick();
+    assert.equal(await choice, 'local');
+});
+
+test('the file is only handed to the requested window on the same origin and account', async () => {
+    const child = {close() {}}, sent = [];
+    const {buttons, context, message, key, choice} = chooseTab(() => child);
+    const port = {close() {}, postMessage(data) { sent.push(data); }};
+    const connect = (origin, source, owner, id = key) => context.window.dispatchEvent(Object.assign(new Event('message'), {
+        origin, source, ports: [port], data: {type: 'fileman-transfer', key: id, owner}
+    }));
+    buttons[1].onclick();
+    connect('https://other.test', child, 'user');
+    connect(context.location.origin, {}, 'user');
+    connect(context.location.origin, child, 'user', 'wrong');
+    connect(context.location.origin, child, 'another user');
+    assert.equal(message.textContent, 'Blocked');
+    assert.deepEqual(sent, []);
+    buttons[1].onclick();
+    connect(context.location.origin, child, 'user');
+    assert.equal(sent.length, 1);
+    assert.equal(sent[0].id, 'private');
+    port.onmessage({data: 'accepted'});
+    assert.equal(sent[1], 'start');
+    assert.equal(await choice, 'remote');
+});
+
+test('one ordered batch backs up queued files before the active upload finishes', async () => {
+    const {open, server, records, attached, copies, calls} = fixture();
+    const dialog = open();
+    let unblock, signal;
+    const started = new Promise(resolve => { signal = resolve; });
+    server.send = () => new Promise(resolve => { unblock = resolve; signal(); });
+    const files = Array.from({length: 50}, (_, i) => Object.assign(file('payload' + i), {name: i + '.txt'}));
+    const running = dialog.add(files, true);
+    await started;
+    assert.equal(copies.size, 50);
+    const saved = [...records.values()];
+    assert.equal(new Set(saved.map(data => data.batch)).size, 1);
+    assert.match(saved[0].batch, /^[a-f0-9]{32}$/);
+    assert.deepEqual(saved.map(data => data.position), files.map((_, i) => i));
+    assert.equal(calls.filter(action => action.startsWith('init:')).length, 1);
+    server.send = () => result;
+    unblock(result);
+    await running;
+    assert.deepEqual(calls.filter(action => action.startsWith('init:')), files.map(file => 'init:' + file.name));
+    assert.equal(attached.length, 50);
+    assert.equal(records.size + copies.size, 0);
+});
+
+test('pause aborts the request, resumes from server status and cancelling a queued item releases its copy', async () => {
+    const {open, server, records, copies, calls, attached} = fixture();
+    const dialog = open();
+    let unblock, signal;
+    const started = new Promise(resolve => { signal = resolve; });
+    server.send = () => new Promise(resolve => { unblock = resolve; signal(); });
+    const running = dialog.add([original, file('later')], true);
+    await started;
+    const [active, queued] = [...dialog.jobs];
+    active.client.cancel = () => unblock(interrupted);
+    await active.command('pause');
+    await queued.command('cancel');
+    assert.equal(copies.size, 1);
+    assert.equal(records.get(active.data.key).paused, true);
+    server.send = () => result;
+    await active.command('resume');
+    await running;
+    assert.deepEqual(calls, ['pending', 'init:file.txt', 'send:0', 'status', 'send:1', 'ack']);
+    assert.equal(attached.length, 1);
+    assert.equal(records.size + copies.size, 0);
+});
+
+test('the server decides when to retry a quota reservation, cancellation wakes the timer', async () => {
+    for (const cancel of [false, true]) {
+        const {context} = fixture();
+        let attempts = 0, uploaded = 0, wake, cleared, signal;
+        const waiting = new Promise(resolve => { signal = resolve; });
+        const ids = [], delays = [];
+        context.setTimeout = (fn, delay) => { wake = fn; delays.push(delay); signal(); return 42; };
+        context.clearTimeout = id => { cleared = id; };
+        context.filemanUploadClient = () => ({
+            init: async data => {
+                ids.push(data.clientId);
+                return ++attempts === 1 ? {ok:false, retryAfter:37} : {ok:true, uploadId:'active'};
+            },
+            send: async () => result, control: async () => ({ok:true})
+        });
+        const manager = context.filemanUploadManager({app:'test', owner:'owner', token:'token', restore:false},
+            () => {}, () => { uploaded++; return true; });
+        const job = manager.prepare(original, true);
+        const running = manager.run(job);
+        await waiting;
+        assert.equal(job.state, 'waiting');
+        assert.deepEqual(delays, [37000]);
+        if (cancel) await manager.cancel(job);
+        else wake();
+        await running;
+        assert.equal(attempts, cancel ? 1 : 2);
+        assert.equal(uploaded, cancel ? 0 : 1);
+        if (cancel) assert.equal(cleared, 42);
+        else assert.equal(ids[0], ids[1]);
+    }
+});
+
+test('reselection matches same-name originals by hash, preserves order and never reuses a file', async () => {
+    const context = environment();
+    const originals = [file('def'), file('abc'), file('bad')];
+    const jobs = ['abc', 'def', 'abc'].map(text => ({data: {name:'file.txt', size:3, sha256:hash(text)}}));
+    const matches = await context.filemanMatchOriginals(jobs, originals);
+    assert.equal(matches.length, 2);
+    assert.equal(matches[0][1], originals[1]);
+    assert.equal(matches[1][1], originals[0]);
+    const summary = context.filemanUploadSummary([{state:'complete',size:10}, {state:'sending',size:90,percent:50}]);
+    assert.equal(summary.count, '1/2');
+    assert.equal(summary.percent, 55);
+});
+
+test('reload sorts by the saved position and requires explicit attachment even for previous receipts', async () => {
+    const {open, server, records, attached} = fixture();
+    server.status = {...server.status, ...result, acknowledged:true};
+    server.ids = ['id0','id1','id2'];
+    for (const position of [2,0,1]) {
+        records.set(position, {...remote, key:position, position, batch:'batch', delivered:true, page:'dialog',
+            created:1, uploadId:'id' + position});
+    }
+    const restored = open();
+    await restored.ready;
+    const jobs = [...restored.jobs];
+    assert.deepEqual(jobs.map(job => job.data.position), [0,1,2]);
+    await restored.online();
+    assert.deepEqual(attached, []);
+    assert.ok(jobs.every(job => job.state === 'complete'));
+    for (const job of jobs) await job.command('attach');
+    assert.equal(attached.length, 3);
+});

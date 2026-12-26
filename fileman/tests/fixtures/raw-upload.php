@@ -35,8 +35,16 @@ try {
     $scope = $_SERVER['HTTP_X_TEST_SCOPE'] ?? 'test';
     if (fileman_ChunkedUpload::getContentType() === 'application/json') {
         $data = fileman_ChunkedUpload::readJson();
-        $files = fileman_ChunkedUpload::validateFiles($data['files'] ?? null, 1);
-        $result = fileman_ChunkedUpload::begin($files, array(), $scope);
+        if (($data['action'] ?? '') === 'discardOwned') {
+            $result = fileman_ChunkedUpload::discardOwned($data['uploadId']);
+        } elseif (($data['action'] ?? '') === 'pending') {
+            $result = array('ok' => true, 'jobs' => fileman_ChunkedUpload::pending($scope));
+        } elseif (isset($data['action'])) {
+            $result = fileman_ChunkedUpload::status($scope, $data['uploadId'], $data['action']);
+        } else {
+            $files = fileman_ChunkedUpload::validateFiles($data['files'] ?? null, 1);
+            $result = fileman_ChunkedUpload::begin($files, array('clientId' => $data['clientId'] ?? null), $scope);
+        }
     } else {
         // X-Test-Abort включва прекратяването, което PWA използва за анонимната квота
         $abort = empty($_SERVER['HTTP_X_TEST_ABORT']) ? null : function ($context) {

@@ -325,7 +325,7 @@ class fileman_Log extends core_Manager
                 $bucketRec = fileman_Buckets::fetch($bucketId);
 
                 // Вземаме максималния размер за файл в кофата
-                $query->where("#fileSize < '{$bucketRec->maxSize}'");
+                $query->where("#fileSize <= '{$bucketRec->maxSize}'");
                 
                 // Ако има позволени разширения в кофата
                 if ($extensions = $bucketRec->extensions) {
@@ -453,7 +453,8 @@ class fileman_Log extends core_Manager
                 $id = 'last_' . $rec->id;
                 
                 // Атрибутите на линковете
-                $attr = array('onclick' => "if(window.opener.{$callback}('{$fh}','{$fileName}') != true) self.close(); else self.focus();", 'class' => 'file-log-link hyphen');
+                $attr = array('class' => 'file-log-link hyphen', 'data-file-callback' => $callback,
+                    'data-file-handle' => $fh, 'data-file-name' => $fileName);
 
                 // Името на файла да е линк с посочените атрибути
                 $fileNameLink = ht::createLink($fileNameVerb, '#', null, $attr);

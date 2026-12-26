@@ -1,46 +1,28 @@
-var disabledRows = [];
-/**
- * записваме и маркираме добавените от последно файлове
- */
+// „Последни“ запазва избора между страниците само в текущия диалог.
 function lastUsedActions()
 {
     $('.narrow.dialog-window .listRows').height($(window).height() - 200);
-
-    var storedRows = sessionStorage.getItem('disabledRowArr');
-    disabledRows = [];
-    if (storedRows) {
-        $.each(storedRows.split(','), function(index, value) {
-            if (!value) return;
-
-            disabledRows.push(value);
-
-            var row = document.getElementById(value);
-            if (row) {
-                $(row).addClass('disabledRow');
-                $(row).find('a').removeAttr('onclick');
+    const chosen = filemanPicker.host?.chosen || new Set();
+    if (!filemanPicker.embedded) {
+        try {
+            for (const id of (sessionStorage.getItem('disabledRowArr') || '').split(',')) {
+                if (id) chosen.add(id);
             }
-        });
-
-        // Нормализираме и стари стойности, записани със запетая в края
-        sessionStorage.setItem('disabledRowArr', disabledRows.join(','));
+        } catch (error) {}
     }
+    for (const id of chosen) $(document.getElementById(id)).addClass('disabledRow');
 
     $('.filemanLastLog .file-log-link')
         .off('click.lastUsedActions')
         .on('click.lastUsedActions', function(event) {
             event.preventDefault();
-
-            var row = $(this).closest('tr');
-            var rowId = row.attr('id');
-
-            if (rowId && !row.hasClass('disabledRow')) {
-                row.addClass('disabledRow');
-                if ($.inArray(rowId, disabledRows) == -1) {
-                    disabledRows.push(rowId);
-                }
-                row.find('.file-log-link').removeAttr('onclick');
-                sessionStorage.setItem('disabledRowArr', disabledRows.join(','));
+            const row = $(this).closest('tr');
+            const id = row.attr('id');
+            if (!id || row.hasClass('disabledRow') || !filemanPicker.select(this)) return;
+            chosen.add(id);
+            row.addClass('disabledRow');
+            if (!filemanPicker.embedded) {
+                try { sessionStorage.setItem('disabledRowArr', Array.from(chosen).join(',')); } catch (error) {}
             }
         });
-    
 }

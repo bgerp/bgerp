@@ -229,11 +229,13 @@ class fileman_Files extends core_Master
      * @param string|NULL $name   - Името на файла
      * @param string      $type   - Типа
      * @param bool        $forceNew - отделен файл дори при същото име и съдържание
+     * @param bool|null   $created  - дали е създаден нов файлов запис
      *
      * @return string $fh - Манипулатора на файла
      */
-    public static function absorb($path, $bucket, $name = null, $type = 'file', $forceNew = false)
+    public static function absorb($path, $bucket, $name = null, $type = 'file', $forceNew = false, &$created = null)
     {
+        $created = false;
         if ($type == 'file') {
             // Очакваме да има валиден файл
             expect(is_file($path), 'Не е подаден валиден файл.');
@@ -268,6 +270,10 @@ class fileman_Files extends core_Master
             
             // Създаваме запис за файла
             $fh = static::createFile($name, $bucketId, $dataId);
+            $created = (bool) $fh;
+        } else {
+            // Дори повторение от същия потребител в същата секунда е втора употреба.
+            fileman_UploadUndo::claim($fh, true);
         }
         
         // Ако има манипулатор
@@ -1319,15 +1325,17 @@ class fileman_Files extends core_Master
     /**
      * @todo Чака за документация...
      */
-    public static function getUrLForAddFile($bucketId, $callback, $validUntil = null)
+    public static function getUrLForAddFile($bucketId, $callback, $validUntil = null, $uploadOnly = false)
     {
         // Защитаваме променливите
         Request::setProtected('bucketId,callback,validUntil');
 
-        setIfNot($validUntil, dt::addSecs(3600));
+        // Линкът се създава още при показването на формата. Изрично зададеният срок остава в сила.
+        setIfNot($validUntil, dt::addSecs(core_Users::getCurrent() > 0 ? 86400 : 3600));
 
         // Задаваме линка
-        $url = array('fileman_Files', 'AddFile', 'bucketId' => $bucketId, 'callback' => $callback, 'validUntil' => $validUntil);
+        $url = $uploadOnly ? array('fileman_Upload', 'Dialog') : array('fileman_Files', 'AddFile');
+        $url += array('bucketId' => $bucketId, 'callback' => $callback, 'validUntil' => $validUntil);
         
         return toUrl($url);
     }
@@ -1842,9 +1850,9 @@ class fileman_Files extends core_Master
      */
     public function makeBtnToAddFile($title, $bucketId, $callback, $attr = array())
     {
-        $function = $this->getJsFunctionForAddFile($bucketId, $callback);
-        
-        return ht::createFnBtn($title, $function, null, $attr);
+        $attr = self::getPickerAttributes($bucketId, $callback) + arr::make($attr);
+
+        return self::addPickerAssets(ht::createFnBtn($title, '', null, $attr));
     }
     
     
@@ -1853,11 +1861,43 @@ class fileman_Files extends core_Master
      */
     public function makeLinkToAddFile($title, $bucketId, $callback, $attr = array())
     {
-        $attr['onclick'] = $this->getJsFunctionForAddFile($bucketId, $callback);
-        $attr['href'] = $this->getUrLForAddFile($bucketId, $callback);
+        $attr = self::getPickerAttributes($bucketId, $callback) + arr::make($attr);
+        $attr['href'] = $attr['data-file-picker'];
         $attr['target'] = 'addFileDialog';
-        
-        return ht::createElement('a', $attr, $title);
+
+        return self::addPickerAssets(ht::createElement('a', $attr, $title));
+    }
+
+
+    /** Еднакъв избор от файлово поле, връзка и редактор. */
+    public static function getPickerAttributes($bucketId, $callback)
+    {
+        $attr = array(
+            'data-file-picker' => self::getUrLForAddFile($bucketId, $callback),
+            'data-file-callback' => $callback,
+            'data-dialog-title' => tr('Прикачване на файл'),
+            'data-dialog-close' => tr('Готово||Done'),
+            'aria-haspopup' => 'dialog',
+        );
+        if (core_Users::getCurrent() > 0) {
+            $owner = fileman_ChunkedUpload::getOwner();
+            $attr['data-file-scope'] = $owner . '-' . (int) $bucketId;
+            $attr['data-file-resume'] = self::getUrLForAddFile($bucketId, $callback, null, true);
+            $attr['data-file-upload'] = fileman_Upload::getUploadUrl($bucketId, $callback, dt::addSecs(86400), $owner);
+        }
+
+        return $attr;
+    }
+
+
+    public static function addPickerAssets($tpl)
+    {
+        $tpl->push('css/frameDialog.css', 'CSS', true);
+        $tpl->push('js/frameDialog.js', 'JS', true);
+        $tpl->push('fileman/js/filePicker.js', 'JS', true);
+        if (core_Users::getCurrent() > 0) fileman_Upload::addPickerUploadAssets($tpl);
+
+        return $tpl;
     }
     
     
@@ -1876,7 +1916,10 @@ class fileman_Files extends core_Master
             $args = 'width=400,height=530,resizable=yes,scrollbars=yes,status=no,location=no,menubar=no,location=no';
         }
         
-        return "sessionStorage.removeItem('disabledRowArr'); openWindow('{$url}', '{$windowName}', '{$args}'); return false;";
+        $settings = json_encode(array('filePicker' => $url, 'fileCallback' => $callback,
+            'dialogTitle' => tr('Прикачване на файл'), 'dialogClose' => tr('Готово||Done')), JSON_HEX_TAG | JSON_HEX_APOS);
+
+        return "if (window.filemanPicker) { filemanPicker.open(this, {$settings}); } else { openWindow('{$url}', '{$windowName}', '{$args}'); } return false;";
     }
     
     

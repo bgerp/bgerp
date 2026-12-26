@@ -24,6 +24,15 @@ class fileman_FileType extends type_Varchar
      * Дължина на полето в mySql таблица
      */
     public $dbFieldLen = FILEMAN_HANDLER_LEN;
+
+
+    /** Включва и файлове, записани програмно извън документите. */
+    public function toMysql($value, $db, $notNull, $defValue)
+    {
+        fileman_UploadUndo::claim($value);
+
+        return parent::toMysql($value, $db, $notNull, $defValue);
+    }
     
     
     /**
@@ -92,6 +101,7 @@ class fileman_FileType extends type_Varchar
      */
     public function addJavascript($tpl, $name)
     {
+        self::addDownloadLinkScript($tpl);
         $tpl->appendOnce("
             function setInputFile(name, fh, fName) {
                 var divFileName = document.getElementById(name + '_file_name_id');
@@ -103,13 +113,6 @@ class fileman_FileType extends type_Varchar
                 inputFileHnd.value = fh;
             }
 
-            function getDownloadLink(fName, fh) {
-                var url = '" . toUrl(array('fileman_Download', 'Download', 'fh' => '1')) . "';
-                url = url.replace('1', fh);
-                var link = '<a href=\"' + url + '\" target=\"_blank\">' + fName + '</a>';
-
-                return link;
-            }
         ", 'SCRIPTS');
         
         $tpl->appendOnce("
@@ -130,6 +133,22 @@ class fileman_FileType extends type_Varchar
         ", 'SCRIPTS');
 
         $tpl->appendOnce("var focusElements = document.getElementsByClassName('focus'); if (focusElements && focusElements.length) { focusElements[0].focus(); } ", 'SCRIPTS');
+    }
+
+
+    /** Името е текст и в двата вида файлови полета. */
+    public static function addDownloadLinkScript($tpl)
+    {
+        $url = toUrl(array('fileman_Download', 'Download', 'fh' => 'FILEHANDLE'));
+        $tpl->appendOnce("
+            function getDownloadLink(fName, fh) {
+                var link = document.createElement('a');
+                link.href = " . json_encode($url, JSON_HEX_TAG) . ".replace('FILEHANDLE', encodeURIComponent(fh));
+                link.target = '_blank';
+                link.textContent = fName;
+                return link.outerHTML;
+            }
+        ", 'SCRIPTS');
     }
     
     

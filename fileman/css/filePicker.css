@@ -1,0 +1,38 @@
+.ef-dialog-content body.dialog-window {
+    overflow: auto;
+    margin: 0;
+    padding: 10px;
+}
+.ef-dialog-content .filemanUpload .upload-close {
+    display: none;
+}
+.ef-dialog-content .filemanUpload .tab-page,
+.ef-dialog-content .filemanUpload .uploaded-file,
+.ef-dialog-content .filemanUpload .uploadFileBlock {
+    white-space: normal;
+    overflow-wrap: anywhere;
+}
+.ef-dialog-content .filemanUpload input[type=file],
+.ef-dialog-content .filemanUpload input[name=url] {
+    max-width: 100%;
+    box-sizing: border-box;
+}
+.ef-dialog-content .filemanUpload .uploads-holder,
+.ef-dialog-content .filemanUpload .uploaded-filenames {
+    max-height: 34vh;
+}
+.ef-dialog-content .filemanUpload .tab a.tab-title {
+    display: inline-flex;
+    align-items: center;
+    min-height: 32px;
+    margin: 0;
+}
+.ef-dialog-content .filemanUpload .listTopContainer {
+    min-width: 0;
+}
+.ef-dialog-content .filemanUpload .tab:first-child {
+    margin-left: 0 !important;
+}
+.ef-dialog-content .filemanUpload .listRows {
+    overflow: auto;
+}

@@ -26,6 +26,17 @@ class fileman_RichTextPlg extends core_Plugin
     const RENDER_PATTERN = "/\[file=(?'fileHnd'[a-z0-9]{4,32}(?:-[1-9][0-9]*)?)\](?'fileName'.*?)\[\/file\]/is";
 
 
+    /** При предаване на текста на формата файлът вече може да се ползва и извън doc_Files. */
+    public static function on_AfterFromVerbal($mvc, &$res)
+    {
+        if (is_string($res) && preg_match_all(self::$pattern, $res, $matches)) {
+            foreach (array_unique($matches['fileHnd']) as $fh) {
+                fileman_UploadUndo::claim($fh);
+            }
+        }
+    }
+
+
     /**
      * Регулярен израз за текстовия линк към файл (виж fileman_Files::getLink в 'plain' режим):
      * "Файл: име.ext ( https://.../fileman_Download/Download/?fh=XXXXXX&forceDownload=1 )"
@@ -41,24 +52,16 @@ class fileman_RichTextPlg extends core_Plugin
         $id = $attr['id'];
         
         if ($mvc->params['bucket'] ?? null) {
-            $windowName = $callbackName = 'placeFile_' . $id;
+            $callbackName = 'placeFile_' . $id;
             
-            $callback = "function {$callbackName}(fh, fName) { 
+            $callback = "function {$callbackName}(fh, fName, position) {
                 var ta = get$('{$id}');
-                rp('[file=' + fh + ']' + fName + '[/file]', ta, 1);
+                filemanPicker.insertFile(ta, fh, fName, position);
                 
                 return true;
             }";
             
-            if (Mode::is('screenMode', 'narrow')) {
-                $args = 'resizable=yes,scrollbars=yes,status=no,location=no,menubar=no,location=no';
-            } else {
-                $args = 'width=400,height=530,resizable=yes,scrollbars=yes,status=no,location=no,menubar=no,location=no';
-            }
-            
             $bucketId = fileman_Buckets::fetchField(array("#name = '[#1#]'", $mvc->params['bucket'] ?? null), 'id');
-            $url = fileman_Files::getUrLForAddFile($bucketId, $callbackName);
-            $js = "sessionStorage.removeItem('disabledRowArr'); openWindow('{$url}', '{$windowName}', '{$args}'); return false;";
             
             // Ако е регистриран потребител
             if (haveRole('user')) {
@@ -69,8 +72,10 @@ class fileman_RichTextPlg extends core_Plugin
                 $btnTitle = 'Прикачи';
             }
             
-            $paste = ht::escapeAttr(json_encode(fileman_Upload::getPasteOptions($bucketId)));
-            $fileUpload = new ET("<a class=rtbutton data-paste-file='{$paste}' title='" . tr('Прикачване на файл') . "' onclick=\"{$js}\">" . tr($btnTitle) . '</a>');
+            $attrs = fileman_Files::getPickerAttributes($bucketId, $callbackName);
+            $attrs += array('class' => 'rtbutton', 'title' => 'Прикачване на файл', 'role' => 'button', 'tabindex' => 0,
+                'data-paste-file' => json_encode(fileman_Upload::getPasteOptions($bucketId)));
+            $fileUpload = fileman_Files::addPickerAssets(ht::createElement('a', $attrs, tr($btnTitle)));
             
             $fileUpload->appendOnce($callback, 'SCRIPTS');
 
@@ -92,11 +97,10 @@ class fileman_RichTextPlg extends core_Plugin
         }
 
         $tpl->push('fileman/css/richtextPaste.css', 'CSS', true);
-        $tpl->push('fileman/js/sha256.js', 'JS', true);
-        $tpl->push('fileman/js/chunkedUpload.js', 'JS', true);
+        fileman_Upload::addTransportAssets($tpl);
         $tpl->push('fileman/js/richtextPaste.js', 'JS', true);
         $messages = json_encode(array(
-            'maxFiles' => fileman_Upload::PASTE_MAX_FILES,
+            'large' => fileman_Upload::getLargeUploadOptions(),
             'maxBytes' => fileman_Upload::PASTE_MAX_BYTES,
             'prepare' => tr('Подготовка на файл||Preparing file'),
             'uploading' => tr('Качване'),
@@ -107,7 +111,7 @@ class fileman_RichTextPlg extends core_Plugin
             'skip' => tr('Продължи без липсващите файлове||Continue without missing files'),
             'incomplete' => tr('Има некачени файлове. Да продължа ли без тях?||Some files were not uploaded. Continue without them?'),
             'duplicate' => tr('Файлът вече е добавен за качване||File already queued for upload'),
-            'queueFull' => tr('Достигнат е лимитът за брой или общ размер на файловете||File count or total size limit reached'),
+            'paused' => tr('На пауза||Paused'),
             'uploaded' => tr('Качени файлове||Uploaded files'),
             'deleteImage' => tr('Изтрий от галерията||Delete from gallery'),
             'deleting' => tr('Изтриване...||Deleting...'),
@@ -119,6 +123,13 @@ class fileman_RichTextPlg extends core_Plugin
             'limit' => tr('Допустим размер||Maximum size'),
             'notAllowed' => tr('Нямате право за качване тук'),
             'wait' => tr('Изчакайте да приключи качването||Wait for the upload to finish'),
+            'resume' => tr('Продължи качването||Resume upload'),
+            'attach' => tr('Вмъкни при курсора||Insert at cursor'),
+            'select' => tr('Избери оригинала||Select original'),
+            'mismatch' => tr('Избраният файл е различен||The selected file differs'),
+            'expired' => tr('Качването е изтекло. Добавете файла отново.||Upload expired. Add the file again.'),
+            'busy' => tr('Качва се в друг прозорец||Uploading in another window'),
+            'copying' => tr('Подготовка на файл||Preparing file'),
         ));
         jquery_Jquery::run($tpl, "bindRichtextPaste({$messages});");
     }

@@ -201,19 +201,7 @@ class doc_Log extends core_Manager
                 $resArr[$docId]['created'] = $resArr[$docId]['createdOn'] . "\n" . $resArr[$docId]['createdBy'];
                 $resArr[$docId]['created'] = "<div class='upload-doc-created'>" . $resArr[$docId]['created'] . '</div>';
 
-                // Действието, което досега се изпълняваше при клик на хендлъра - сега върху цялата клетка
-                $onClick = "flashDocInterpolation('{$attrId['id']}'); if(window.opener.{$data->callback}('{$handle}') != true) self.close(); else self.focus();";
-
-                // Заглавието на документа - сега отгоре и по-едро
-                $titleHtml = "<div class='addDocTitle' style='font-size:1.02em;font-weight:400;color:#333;'>{$resArr[$docId]['title']}</div>";
-
-                // Хендлъра на документа - сега отдолу (с предишния стил на субтитъла)
-                $handleHtml = "<div class='addDocSubTitle'>{$handle}</div>";
-
-                // Цялата клетка става кликаема: заглавие отгоре, хендлър отдолу
-                $resArr[$docId]['document'] = "<div class='addDocCell file-log-link' style='cursor:pointer;' onclick=\"{$onClick}\">{$titleHtml}{$handleHtml}</div>";
-
-                //bp($resArr);
+                $resArr[$docId]['document'] = self::renderChoice($handle, $resArr[$docId]['title']);
             } catch (core_exception_Expect $e) {
                 continue;
             }
@@ -302,20 +290,8 @@ class doc_Log extends core_Manager
                 $resArr[$folderId]['created'] = $resArr[$folderId]['createdOn'] . "\n" . $resArr[$folderId]['createdBy'];
                 $resArr[$folderId]['created'] = "<div class='upload-doc-created'>" . $resArr[$folderId]['created'] . '</div>';
 
-                // Действието при клик върху цялата клетка - добавя хендлъра на папката
-                $onClick = "flashDocInterpolation('{$attrId['id']}'); if(window.opener.{$data->callback}('{$handle}') != true) self.close(); else self.focus();";
-                $type = cls::get($folderRec->coverClass)->singleTitle;
-
-                // Името на папката - отгоре (както при документа)
-                $titleHtml = "<div class='addDocTitle' style='font-size:1.02em;font-weight:400;color:#333;'>{$resArr[$folderId]['title']}</div>";
-
-                // Хендлъра на папката - отдолу
-                $handleHtml = "<div class='addDocSubTitle'>{$handle} ({$type})</div>";
-
-                // Цялата клетка става кликаема: име отгоре, хендлър отдолу
-                $resArr[$folderId]['document'] = "<div class='addDocCell file-log-link' style='cursor:pointer;' onclick=\"{$onClick}\">{$titleHtml}{$handleHtml}</div>";
-
-                //bp($resArr);
+                $type = cls::get($folderRec->coverClass)->singleTitle ?? '';
+                $resArr[$folderId]['document'] = self::renderChoice($handle, $resArr[$folderId]['title'], $type);
             } catch (core_exception_Expect $e) {
                 continue;
             }
@@ -323,6 +299,19 @@ class doc_Log extends core_Manager
 
         // Добавяме резултатите
         $data->docIdsArr = $resArr;
+    }
+
+
+    /**
+     * Цялата клетка може да се избере и от клавиатурата.
+     */
+    private static function renderChoice($handle, $title, $type = '')
+    {
+        $subtitle = ht::escapeAttr($handle . ($type ? " ({$type})" : ''));
+
+        return ht::createElement('button', array(
+            'type' => 'button', 'class' => 'addDocCell file-log-link', 'data-doc-handle' => $handle,
+        ), "<span class='addDocTitle'>{$title}</span><span class='addDocSubTitle'>{$subtitle}</span>")->getContent();
     }
 
 
@@ -352,6 +341,10 @@ class doc_Log extends core_Manager
     {
         // Вземаме шаблона
         $tpl = getTplFromFile('doc/tpl/DialogAddDoc.shtml');
+        $tpl->replace(ht::escapeAttr($data->callback ?? ''), 'callback');
+        $tpl->push('doc/css/documentPicker.css', 'CSS', true);
+        $tpl->push('js/frameDialog.js', 'JS', true);
+        $tpl->push('doc/js/documentPicker.js', 'JS', true);
 
         // Инстанция на класа за създаване на таблици
         $inst = cls::get('core_TableView');

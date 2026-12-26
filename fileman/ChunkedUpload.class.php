@@ -16,6 +16,12 @@ class fileman_ChunkedUpload
     /** Максимален брой файлове в едно PWA споделяне */
     const MAX_FILES = 20;
 
+    // Само за възстановими качвания. Общото почистване засяга и отделните части.
+    const IDLE_SECONDS = 7200;
+    const MAX_SECONDS = 43200;
+    const DIALOG_SCOPE = 'dialog|';
+    const PASTE_SCOPE = 'paste|';
+
 
     public static function getContentType()
     {
@@ -60,21 +66,220 @@ class fileman_ChunkedUpload
     }
 
 
-    public static function begin($files, $context, $scope)
+    public static function begin($files, $context, $scope, $beforeCreate = null)
     {
         $id = bin2hex(random_bytes(16));
-        $path = rtrim(fileman::getTempDir(), '/') . '/raw-' . $id;
-        expect(mkdir($path, 0700), 'Неуспешно създаване на временна директория');
         $chunkSize = (int) fileman_Setup::get('CHUNK_SIZE');
         expect($chunkSize > 0, 'Невалиден размер на част');
         $meta = array('files' => $files, 'context' => $context, 'scope' => $scope,
             'owner' => self::getOwner(), 'expires' => time() + 3600, 'chunkSize' => $chunkSize);
-        self::saveMeta($path, $meta);
-        expect(core_CallOnTime::setCall(__CLASS__, 'Cleanup', $id, dt::addSecs(3660)),
+        $owner = self::managedOwner($scope);
+        $path = self::getPath($id, $owner);
+        if ($owner) {
+            expect(count($files) === 1);
+            $meta['expires'] = time() + self::IDLE_SECONDS;
+            $meta['deadline'] = time() + self::MAX_SECONDS;
+            $meta['received'] = 0;
+            expect(core_Locks::obtain('uploadQueue|' . $owner, 30, 5, 5), 'Заета опашка');
+        }
+        try {
+            if ($owner) {
+                $pending = self::pending($scope);
+                // При повторен init след изгубен отговор не заделяме втора сесия.
+                if (isset($context['clientId'])) {
+                    $clientId = $context['clientId'];
+                    expect(is_string($clientId) && preg_match('/^[a-f0-9]{32}$/D', $clientId));
+                    foreach ($pending as $job) {
+                        if ($job['clientId'] === $clientId) {
+                            expect($job['sha256'] === $files[0]['sha256'] && $job['name'] === $files[0]['name'] &&
+                                $job['size'] === $files[0]['size'], 'Файлът е променен');
+
+                            return self::status($scope, $job['uploadId']);
+                        }
+                    }
+                }
+                // След F5 или в отделния таб готовите файлове чакат общо потвърждение.
+                // Те вече нямат временни части и не заемат място сред активните качвания.
+                $unfinished = array_filter($pending, function ($job) { return !$job['complete']; });
+                expect(count($unfinished) < self::MAX_FILES, 'Твърде много незавършени качвания');
+            }
+            // Повторен init за същия файл не заема втори път квота за поставяне.
+            if ($beforeCreate) call_user_func($beforeCreate);
+            expect(mkdir($path, 0700, true), 'Неуспешно създаване на временна директория');
+            self::saveMeta($path, $meta);
+        } finally {
+            if ($owner) core_Locks::release('uploadQueue|' . $owner);
+        }
+        $cleanup = $owner ? array($id, $owner) : $id;
+        expect(core_CallOnTime::setCall(__CLASS__, 'Cleanup', $cleanup, dt::addSecs($meta['expires'] - time() + 60)),
             'Неуспешно планиране на почистването');
 
         return array('ok' => true, 'uploadId' => $id, 'chunkSize' => $chunkSize,
-            'exists' => false, 'nextChunkIndex' => 0);
+            'exists' => false, 'nextChunkIndex' => 0, 'expires' => $meta['expires']);
+    }
+
+
+    private static function managedOwner($scope)
+    {
+        if (strpos($scope, self::DIALOG_SCOPE) !== 0 && strpos($scope, self::PASTE_SCOPE) !== 0) return null;
+        expect(core_Users::getCurrent() > 0);
+
+        return self::getOwner();
+    }
+
+
+    private static function getPath($id, $owner)
+    {
+        expect(is_string($id) && preg_match('/^[a-f0-9]{32}$/D', $id), 'Невалидно uploadId');
+        expect($owner === null || preg_match('/^[a-f0-9]{64}$/D', $owner));
+
+        return rtrim(fileman::getTempDir(), '/') . '/raw-' . ($owner ? $owner . '/' : '') . $id;
+    }
+
+
+    private static function readMeta($path, $scope, $owner)
+    {
+        if (!is_file($path . '/meta.json')) return null;
+        $meta = json_decode(@file_get_contents($path . '/meta.json'), true);
+        if (($meta['scope'] ?? '') !== $scope || ($meta['owner'] ?? '') !== $owner ||
+            ($meta['expires'] ?? 0) < time()) return null;
+
+        return $meta;
+    }
+
+
+    /** При загубена локална опашка търсим само в директорията на този потребител и браузър. */
+    public static function pending($scope)
+    {
+        expect($owner = self::managedOwner($scope));
+        $jobs = array();
+        $dir = rtrim(fileman::getTempDir(), '/') . '/raw-' . $owner;
+        foreach (glob($dir . '/*/meta.json') ?: array() as $file) {
+            $meta = self::readMeta(dirname($file), $scope, $owner);
+            if ($meta && empty($meta['acknowledged'])) {
+                $jobs[] = $meta['files'][0] + array('uploadId' => basename(dirname($file)),
+                    'clientId' => $meta['context']['clientId'] ?? null, 'expires' => $meta['expires'],
+                    'complete' => isset($meta['result']));
+            }
+        }
+
+        return $jobs;
+    }
+
+
+    /** От друга страница разрешаваме само отказ от собствена задача в този браузър. */
+    public static function discardOwned($id)
+    {
+        expect(core_Users::getCurrent() > 0);
+        $owner = self::getOwner();
+        $path = self::getPath($id, $owner);
+        if (!is_file($path . '/meta.json')) return array('ok' => false, 'expired' => true);
+        $meta = json_decode(@file_get_contents($path . '/meta.json'), true);
+        if (!$meta) return array('ok' => false, 'expired' => true);
+        expect($meta['owner'] === $owner && self::managedOwner($meta['scope']) === $owner);
+
+        return self::status($meta['scope'], $id, 'discard');
+    }
+
+
+    /** Отмяната запазва разписка без файл, включително при повторение след загубен отговор. */
+    public static function undo($id, $token)
+    {
+        if (core_Users::getCurrent() <= 0 || !is_string($id) || !preg_match('/^[a-f0-9]{32}$/D', $id) ||
+            !is_string($token) || !preg_match('/^[a-f0-9]{64}$/D', $token)) return false;
+        $owner = self::getOwner();
+        $path = self::getPath($id, $owner);
+        $lockId = 'rawUpload|' . $id;
+        if (!core_Locks::obtain($lockId, 120, 10, 10)) return false;
+        try {
+            if (!is_file($path . '/meta.json')) return false;
+            $meta = json_decode(@file_get_contents($path . '/meta.json'), true);
+            if (($meta['owner'] ?? '') !== $owner || ($meta['expires'] ?? 0) < time() ||
+                self::managedOwner($meta['scope'] ?? '') !== $owner) return false;
+            $digest = hash_hmac('sha256', $token, Mode::getPermanentKey());
+            if (isset($meta['undone'])) return hash_equals($meta['undone'], $digest);
+
+            $result = $meta['result'] ?? array();
+            if (empty($result['fh']) || empty($result['undo']['token']) ||
+                !hash_equals($result['undo']['token'], $token)) return false;
+            if (!self::isUndone($meta) &&
+                !fileman_UploadUndo::remove($result['fh'], $meta['context']['bucketId'], $result['undo'])) return false;
+
+            $meta['acknowledged'] = true;
+            $meta['undone'] = $digest;
+            unset($meta['result']);
+            self::saveMeta($path, $meta);
+
+            return true;
+        } finally {
+            core_Locks::release($lockId);
+        }
+    }
+
+
+    /** При прекъсване между изтриването и записа на meta.json не връщаме висящ манипулатор. */
+    private static function isUndone($meta)
+    {
+        return isset($meta['undone']) || (isset($meta['result']['undo']) &&
+            !fileman_Files::fetch(array("#fileHnd = '[#1#]'", $meta['result']['fh']), 'id', false));
+    }
+
+
+    /** Справката не удължава срока. Отказът никога не изтрива вече добавен файл. */
+    public static function status($scope, $id, $action = 'status')
+    {
+        expect($owner = self::managedOwner($scope));
+        $path = self::getPath($id, $owner);
+        $lockId = 'rawUpload|' . $id;
+        expect(core_Locks::obtain($lockId, 120, 10, 10), 'Заето качване');
+        try {
+            $meta = self::readMeta($path, $scope, $owner);
+            if (!$meta) return array('ok' => false, 'expired' => true);
+            if (self::isUndone($meta)) return array('ok' => false, 'undone' => true);
+            if ($action === 'discard' && !isset($meta['result'])) {
+                expect(core_Os::deleteDir($path));
+
+                return array('ok' => true);
+            }
+            if ($action === 'ack' || $action === 'discard') {
+                expect(isset($meta['result']));
+                $meta['acknowledged'] = true;
+                self::saveMeta($path, $meta);
+
+                return array('ok' => true);
+            }
+            expect($action === 'status');
+            $state = array('ok' => true, 'uploadId' => $id, 'expires' => $meta['expires'],
+                'fileHash' => $meta['files'][0]['sha256'], 'chunkSize' => $meta['chunkSize']);
+            if (isset($meta['result'])) {
+                return $state + $meta['result'] + array('acknowledged' => !empty($meta['acknowledged']));
+            }
+
+            $size = $meta['files'][0]['size'];
+            $count = max(1, (int) ceil($size / $meta['chunkSize']));
+            $missing = array();
+            $received = 0;
+            for ($i = 0; $i < $count; $i++) {
+                $part = $path . '/part.0.' . $i;
+                if (is_file($part)) {
+                    $received += filesize($part);
+                } elseif ($missing && $missing[count($missing) - 1][1] === $i - 1) {
+                    $missing[count($missing) - 1][1] = $i;
+                } else {
+                    $missing[] = array($i, $i);
+                }
+            }
+            if ($received !== $meta['received']) {
+                $meta['received'] = $received;
+                self::saveMeta($path, $meta);
+            }
+            // Сглобяването може да е прекъснало след последната част, преди записа на резултата.
+            if (!$missing) $missing[] = array($count - 1, $count - 1);
+
+            return $state + array('received' => $received, 'missing' => $missing, 'nextChunkIndex' => $missing[0][0]);
+        } finally {
+            core_Locks::release($lockId);
+        }
     }
 
 
@@ -87,22 +292,21 @@ class fileman_ChunkedUpload
     {
         expect(self::getContentType() === 'application/octet-stream', 'Очакват се двоични данни');
         $id = $_SERVER['HTTP_X_UPLOAD_ID'] ?? '';
-        expect(preg_match('/^[a-f0-9]{32}$/D', $id), 'Невалидно uploadId');
         $fileIndex = $_SERVER['HTTP_X_FILE_INDEX'] ?? '0';
         $chunkIndex = $_SERVER['HTTP_X_CHUNK_INDEX'] ?? '';
         expect(preg_match('/^(0|[1-9][0-9]{0,8})$/D', $fileIndex) &&
             preg_match('/^(0|[1-9][0-9]{0,8})$/D', $chunkIndex), 'Невалиден номер на част');
         $fileIndex = (int) $fileIndex;
         $chunkIndex = (int) $chunkIndex;
-        $path = rtrim(fileman::getTempDir(), '/') . '/raw-' . $id;
+        $owner = self::managedOwner($scope);
+        $path = self::getPath($id, $owner);
         $lockId = 'rawUpload|' . $id;
         expect(core_Locks::obtain($lockId, 120, 10, 10), 'Заето качване');
         $abortOnError = false;
         try {
-            expect(is_file($path . '/meta.json'), 'Неизвестно качване');
-            $meta = json_decode(file_get_contents($path . '/meta.json'), true);
-            expect(is_array($meta) && ($meta['owner'] ?? '') === self::getOwner() &&
-                ($meta['scope'] ?? '') === $scope && ($meta['expires'] ?? 0) >= time(), 'Изтекло или чуждо качване');
+            $meta = self::readMeta($path, $scope, $owner ?? self::getOwner());
+            expect($meta, 'Изтекло или чуждо качване');
+            if (self::isUndone($meta)) return array('ok' => false, 'undone' => true);
             $abortOnError = $abort && !isset($meta['result']);
             $file = $meta['files'][$fileIndex] ?? null;
             expect(is_array($file), 'Невалиден номер на файл');
@@ -127,7 +331,20 @@ class fileman_ChunkedUpload
                 if (is_resource($output)) fclose($output);
                 if (($written ?? null) !== $expectedSize) @unlink($part . '.tmp');
             }
+            $newPart = !is_file($part);
             expect(rename($part . '.tmp', $part), 'Неуспешен запис на част');
+
+            // При големи файлове не обхождаме всички части при всяка заявка.
+            if (isset($meta['deadline'])) {
+                if ($newPart) {
+                    $meta['received'] += $expectedSize;
+                    $meta['expires'] = min($meta['deadline'], time() + self::IDLE_SECONDS);
+                    self::saveMeta($path, $meta);
+                }
+                if ($meta['received'] < $file['size']) {
+                    return array('ok' => true, 'uploadId' => $id, 'received' => $meta['received'], 'expires' => $meta['expires']);
+                }
+            }
 
             $received = 0;
             $complete = true;
@@ -166,8 +383,16 @@ class fileman_ChunkedUpload
                     fclose($output);
                 }
                 clearstatcache(true, $assembled);
-                expect(filesize($assembled) === $item['size'] && hash_file('sha256', $assembled) === $item['sha256'],
-                    'Несъответствие в SHA-256 или размера на файла');
+                if (filesize($assembled) !== $item['size'] || hash_file('sha256', $assembled) !== $item['sha256']) {
+                    // При несъответствие не знаем коя част е повредена. Не отчитаме фалшив напредък.
+                    if ($owner) {
+                        foreach (glob($path . '/part.*') as $filePath) @unlink($filePath);
+                        @unlink($assembled);
+                        $meta['received'] = 0;
+                        self::saveMeta($path, $meta);
+                    }
+                    expect(false, 'Несъответствие в SHA-256 или размера на файла');
+                }
                 $files['name'][] = $item['name'];
                 $files['type'][] = '';
                 $files['tmp_name'][] = $assembled;
@@ -180,6 +405,7 @@ class fileman_ChunkedUpload
             $abortOnError = false;
             $meta['result'] = $result;
             $meta['result']['uploadId'] = $id;
+            if (isset($meta['deadline'])) $meta['expires'] = time() + self::IDLE_SECONDS;
             self::saveMeta($path, $meta);
             foreach (glob($path . '/part.*') as $filePath) @unlink($filePath);
             foreach (glob($path . '/assembled.*') as $filePath) @unlink($filePath);
@@ -203,21 +429,21 @@ class fileman_ChunkedUpload
 
 
     /** Изоставените части не чакат общото почистване на временните файлове. */
-    public function callback_Cleanup($id)
+    public function callback_Cleanup($data)
     {
-        expect(is_string($id) && preg_match('/^[a-f0-9]{32}$/D', $id), 'Невалидно uploadId');
-        $path = rtrim(fileman::getTempDir(), '/') . '/raw-' . $id;
+        list($id, $owner) = is_array($data) ? $data : array($data, null);
+        $path = self::getPath($id, $owner);
         if (!is_dir($path)) return;
         $lockId = 'rawUpload|' . $id;
         if (!core_Locks::obtain($lockId, 120, 10, 10)) {
-            core_CallOnTime::setCall(__CLASS__, 'Cleanup', $id, dt::addSecs(120));
+            core_CallOnTime::setCall(__CLASS__, 'Cleanup', $data, dt::addSecs(120));
 
             return;
         }
         try {
             $meta = is_file($path . '/meta.json') ? json_decode(file_get_contents($path . '/meta.json'), true) : array();
             if (($meta['expires'] ?? 0) >= time()) {
-                core_CallOnTime::setCall(__CLASS__, 'Cleanup', $id, dt::addSecs($meta['expires'] - time() + 60));
+                core_CallOnTime::setCall(__CLASS__, 'Cleanup', $data, dt::addSecs($meta['expires'] - time() + 60));
             } else {
                 core_Os::deleteDir($path);
             }
@@ -227,7 +453,7 @@ class fileman_ChunkedUpload
     }
 
 
-    private static function getOwner()
+    public static function getOwner()
     {
         return hash('sha256', EF_APP_NAME . '|' . (int) core_Users::getCurrent() . '|' . log_Browsers::getBrid());
     }

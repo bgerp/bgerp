@@ -44,6 +44,7 @@ class fileman_type_Files extends type_Keylist
         $rVal = array();
         
         foreach ($nVal as $fileHnd) {
+            fileman_UploadUndo::claim($fileHnd);
             $fId = fileman_Files::fetchByFh($fileHnd, 'id');
             
             if (!$fId) {
@@ -209,6 +210,7 @@ class fileman_type_Files extends type_Keylist
      */
     public function addJavascript($tpl, $name)
     {
+        fileman_FileType::addDownloadLinkScript($tpl);
         $tpl->appendOnce("
             function placeFile_setInputFile(name, fh, fName) {
 
@@ -227,13 +229,6 @@ class fileman_type_Files extends type_Keylist
                 return true;
             }
 
-            function getDownloadLink(fName, fh) {
-                var url = '" . toUrl(array('fileman_Download', 'Download', 'fh' => '1')) . "';
-                url = url.replace('1', fh);
-                var link = '<a href=\"' + url + '\" target=\"_blank\">' + fName + '</a>';
-
-                return link;
-            }
         ", 'SCRIPTS');
         
         $tpl->appendOnce("

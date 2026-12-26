@@ -1,7 +1,7 @@
 // node fileman/tests/raw-upload.mjs [http://127.0.0.1:PORT]
 import assert from 'node:assert/strict';
 import {createHash, webcrypto} from 'node:crypto';
-import {readFile, mkdtemp, rm, readdir} from 'node:fs/promises';
+import {readFile, writeFile, mkdtemp, rm, readdir} from 'node:fs/promises';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
 import {fileURLToPath} from 'node:url';
@@ -120,6 +120,109 @@ try {
         assert.equal(await readFile(join(directory, 'aborted'), 'utf8'), '1', 'abort runs once');
     }
     console.log('Raw HTTP: multiple files, reordered/duplicate parts, final retry, SHA, size, owner, indices, multipart rejection and abort passed');
+    const dialog = {'X-Test-Scope': 'dialog|7'};
+    const json = (body, extra = {}) => post(JSON.stringify(body), {'Content-Type': 'application/json', ...dialog, ...extra});
+    const start = () => json({files: [file('abcdefghijklmn')]});
+    const request = {files: [file('abcdefghijklmn')], clientId: 'b'.repeat(32)};
+    const {uploadId} = await json(request);
+    assert.equal((await json(request)).uploadId, uploadId, 'lost init response');
+    assert.equal((await json({...request, files: [file('different')]})).ok, false);
+    const control = (action, extra) => json({action, uploadId}, extra);
+    const chunk = (index, bytes) => part(uploadId, index, bytes, 0, dialog);
+    const pending = () => control('pending').then(r => r.jobs);
+    assert.deepEqual((await pending()).map(job => job.uploadId), [uploadId]);
+    assert.equal((await json({action: 'status', uploadId: '../test'})).ok, false);
+    assert.equal((await json({action: 'status', uploadId: done.uploadId})).ok, false);
+    assert.equal((await json({files: [file('x')]}, {'X-Test-User': '0'})).ok, false);
+    for (const extra of [{'X-Test-User': '2'}, {'X-Test-Brid': 'other'}, {'X-Test-Scope': 'dialog|8'}]) {
+        assert.deepEqual((await control('pending', extra)).jobs, []);
+        for (const action of ['status', 'discard', 'ack']) assert.equal((await control(action, extra)).ok, false);
+    }
+    assert.equal((await control('ack')).ok, false, 'no early acknowledgement');
+    const state = await control('status');
+    assert.deepEqual(state.missing, [[0, 3]]);
+    assert.equal(state.fileHash, sha('abcdefghijklmn'));
+    assert.equal(state.chunkSize, 4);
+    await chunk(1, 'efgh');
+    await chunk(3, 'mn');
+    const gaps = await control('status');
+    assert.equal(gaps.received, 6);
+    assert.equal(gaps.nextChunkIndex, 0);
+    assert.deepEqual(gaps.missing, [[0, 0], [2, 2]]);
+    let metaPath;
+    if (directory) {
+        const owner = sha('raw-upload-test|1|test-browser');
+        metaPath = id => join(directory, 'raw-' + owner, id, 'meta.json');
+        const meta = JSON.parse(await readFile(metaPath(uploadId)));
+        meta.expires -= 1800;
+        meta.deadline = meta.expires + 900;
+        await writeFile(metaPath(uploadId), JSON.stringify(meta));
+        assert.equal((await control('status')).expires, meta.expires, 'status cannot renew');
+        assert.equal((await chunk(1, 'efgh')).expires, meta.expires, 'duplicate cannot renew');
+        assert.equal((await chunk(0, 'abcd')).expires, meta.deadline, 'new part renews up to hard limit');
+    } else {
+        await chunk(0, 'abcd');
+    }
+    assert.equal((await control('status')).nextChunkIndex, 2);
+    const receipt = await chunk(2, 'ijkl');
+    assert.deepEqual(receipt.contents, ['abcdefghijklmn']);
+    assert.equal((await control('status')).finished, receipt.finished, 'lost final response');
+    assert.equal((await chunk(2, 'ijkl')).finished, receipt.finished);
+    assert.equal((await pending())[0].complete, true);
+    assert.equal((await control('ack')).ok, true);
+    assert.deepEqual(await pending(), []);
+    assert.equal((await control('status')).acknowledged, true);
+    const cancelled = await start();
+    assert.equal((await json({action: 'discard', uploadId: cancelled.uploadId})).ok, true);
+    assert.equal((await json({action: 'status', uploadId: cancelled.uploadId})).expired, true);
+    const corrupt = await json({files: [file('abcdef')]});
+    await part(corrupt.uploadId, 0, 'Abcd', 0, dialog);
+    assert.equal((await part(corrupt.uploadId, 1, 'ef', 0, dialog)).ok, false);
+    assert.deepEqual((await json({action: 'status', uploadId: corrupt.uploadId})).missing, [[0, 1]]);
+    await json({action: 'discard', uploadId: corrupt.uploadId});
+    if (directory) {
+        const stale = await start();
+        const path = metaPath(stale.uploadId);
+        await writeFile(path, JSON.stringify({...JSON.parse(await readFile(path)), expires: 1}));
+        assert.equal((await json({action: 'status', uploadId: stale.uploadId})).expired, true);
+        assert.equal((await part(stale.uploadId, 0, 'abcd', 0, dialog)).ok, false);
+        assert.deepEqual(await pending(), []);
+    }
+    console.log('Dialog: pending list, identity, missing ranges, expiry, lost response, acknowledgement and cancellation passed');
+    const target = 'a'.repeat(32);
+    const paste = {'X-Test-Scope': 'paste|image|7|12|' + target};
+    const image = await json(request, paste);
+    assert.ok(image.ok && image.uploadId !== uploadId, 'separate from dialog, even with same client id');
+    const inspect = {action: 'status', uploadId: image.uploadId};
+    assert.equal((await part(image.uploadId, 0, 'abcd', 0, paste)).received, 4);
+    assert.equal((await json(inspect, paste)).nextChunkIndex, 1);
+    for (const other of ['dialog|7', 'paste|file|7||' + target, 'paste|image|7|21|' + target, 'paste|image|7|12|' + 'b'.repeat(32)]) {
+        const header = {'X-Test-Scope': other};
+        assert.deepEqual((await json({action: 'pending'}, header)).jobs, []);
+        assert.equal((await json(inspect, header)).ok, false);
+        assert.equal((await json({...inspect, action: 'discard'}, header)).ok, false);
+        assert.equal((await part(image.uploadId, 1, 'efgh', 0, header)).ok, false);
+    }
+    assert.equal((await json({...inspect, action: 'discard'}, paste)).ok, true);
+    console.log('RichText: separate recovery for each editor, gallery group and upload purpose passed');
+    const batchScope = {'X-Test-Scope': 'dialog|10'};
+    const batchStart = () => json({files: [file('abcd')]}, batchScope);
+    for (let i = 0; i < 50; i++) {
+        const job = await batchStart();
+        assert.ok(job.ok, 'completed uploads waiting for attachment do not block the rest');
+        assert.deepEqual((await part(job.uploadId, 0, 'abcd', 0, batchScope)).contents, ['abcd']);
+    }
+    assert.equal((await json({action: 'pending'}, batchScope)).jobs.length, 50);
+    let active;
+    for (let i = 0; i < 20; i++) assert.ok((active = await batchStart()).ok);
+    assert.equal((await batchStart()).ok, false, 'still limited to 20 unfinished sessions');
+    const discard = {action: 'discardOwned', uploadId: active.uploadId};
+    for (const other of [{'X-Test-User': '0'}, {'X-Test-User': '2'}, {'X-Test-Brid': 'another'}]) {
+        assert.equal((await json(discard, other)).ok, false, 'another browser or user cannot discard');
+    }
+    assert.ok((await json(discard)).ok);
+    assert.ok((await batchStart()).ok, 'cancelling from another page releases the slot');
+    console.log('Batch: 50 completed receipts, 20 active slots, cross-page cancellation and owner isolation passed');
 } finally {
     if (server) {
         server.kill();
