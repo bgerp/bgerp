@@ -181,6 +181,50 @@ class ai_DialogExtras
     }
 
 
+    // Паметта, брифовете и визуалните материали
+
+    /** Обектът на бележка, ако потребителят и Аида имат достъп до него; иначе null (виж aida_utility_ObjectNotes::resolve()) */
+    public static function resolveObject($handle, $userId = null)
+    {
+        return aida_utility_ObjectNotes::resolve($handle, $userId);
+    }
+
+
+    /** Имената на уменията, към които може да се върже бележка */
+    public static function getSkillKeys()
+    {
+        return array();
+    }
+
+
+    /** Името, под което се пазят бележките за умението; null, ако няма такова */
+    public static function findSkillKey($name)
+    {
+        return null;
+    }
+
+
+    /** Дали умение ползва визуалната група */
+    public static function isVisualGroupUsed($groupId)
+    {
+        return false;
+    }
+
+
+    /** Дали тук могат да се събират автоматични брифове */
+    public static function canCollectBriefs()
+    {
+        return false;
+    }
+
+
+    /** Адресът на сесиите, събрали брифовете; null, ако потребителят не ги вижда */
+    public static function getBriefReviewsUrl()
+    {
+        return null;
+    }
+
+
     // Текстът за модела и отговорът му
 
     /** Бележките за папката */

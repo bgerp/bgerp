@@ -32,7 +32,7 @@ class aida_Setup extends core_ProtoSetup
     /**
      * Необходими пакети
      */
-    public $depends = 'docstatus=0.1';
+    public $depends = 'docstatus=0.1,export=0.1';
 
 
     /**
@@ -54,6 +54,11 @@ class aida_Setup extends core_ProtoSetup
         'ai_DealDetailImports',
         'ai_FileDrafts',
         'ai_CompanyReactivations',
+        'ai_Memories',
+        'ai_Briefs',
+        'ai_VisualGroups',
+        'ai_VisualMaterials',
+        'presentation_Register',
     );
 
 
@@ -127,7 +132,14 @@ class aida_Setup extends core_ProtoSetup
         $res .= $Plugins->installPlugin('Бутон Аида в документите', 'ai_plg_AidaButton', 'core_Master', 'family');
         $res .= $Plugins->installPlugin('Бутон Аида в папките', 'ai_plg_AidaButton', 'doc_Threads', 'private');
         $res .= $Plugins->installPlugin('Последни файлове без работата на Аида', 'aida_plg_RecentFiles', 'fileman_Log', 'private');
-        $res .= cls::get('fileman_Buckets')->createBucket('aiDialogs', 'Прикачени файлове в разговорите с Аида', null, '100MB', 'user', 'user');
+        $res .= $Plugins->installPlugin('Клиентски презентации в папката', 'presentation_plg_FolderPresentations', 'doc_Threads', 'private');
+        foreach (array('crm_Companies', 'crm_Persons') as $cover) {
+            $res .= $Plugins->installPlugin('Отношения с контрагента ' . $cover, 'ai_plg_ContragentProfile', $cover, 'private');
+        }
+        $Buckets = cls::get('fileman_Buckets');
+        $res .= $Buckets->createBucket('aiDialogs', 'Прикачени файлове в разговорите с Аида', null, '100MB', 'user', 'user');
+        $res .= $Buckets->createBucket('aiVisuals', 'Визуални учебни материали', 'png,jpg,jpeg,webp,gif,svg', '20MB', 'aiMaster,admin', 'ai,aiMaster,admin');
+        $res .= $Buckets->createBucket('aiVisualExports', 'Експорт на визуални материали', 'zip', '100MB', 'aiMaster,admin', 'aiMaster,admin');
 
         return $res;
     }
@@ -141,7 +153,9 @@ class aida_Setup extends core_ProtoSetup
         $res = parent::deinstall();
         if (self::hasSmart()) return $res;
 
-        return $res . bgerp_Menu::remove('ai') . core_Interfaces::deinstallPack('ai') . core_Classes::deinstallPack('ai')
-            . core_Cron::deinstallPack('ai') . core_Plugins::deinstallPack('ai');
+        $res .= bgerp_Menu::remove('ai') . core_Interfaces::deinstallPack('ai') . core_Cron::deinstallPack('ai');
+        foreach (array('ai', 'presentation') as $pack) $res .= core_Classes::deinstallPack($pack) . core_Plugins::deinstallPack($pack);
+
+        return $res;
     }
 }

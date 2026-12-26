@@ -27,6 +27,12 @@ class ai_Wrapper extends plg_ProtoWrapper
     {
         $this->TAB('ai_Dialogs', 'Диалози', 'ai');
 
+        $this->TAB('ai_Memories', 'Памет->Бележки', 'ai,aiMaster,admin');
+        $this->TAB('ai_Briefs', 'Памет->Бриф информация', 'aiMaster,admin');
+        $this->TAB('presentation_Register', 'Памет->Презентации', 'ai,aiMaster,ceo,admin');
+        $this->TAB('ai_VisualMaterials', 'Визуални->Материали', 'ai,aiMaster,admin');
+        $this->TAB('ai_VisualGroups', 'Визуални->Групи', 'ai,aiMaster,admin');
+
         // Вътрешните модели - за програмисти (роля debug)
         $this->TAB('ai_DialogTurns', 'Дебъг->Ходове', 'debug');
         $this->TAB('ai_DialogReferences', 'Дебъг->Връзки', 'debug');
