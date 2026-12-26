@@ -135,6 +135,15 @@ class fileman_RichTextPlg extends core_Plugin
     }
     
     
+    // Преди отделните плъгини да заместят [file] и [img] с техните HTML представяния.
+    public function on_BeforeCatchRichElements($mvc, &$html)
+    {
+        if (stripos($html, '[media=') !== false) {
+            $html = fileman_RichtextMedia::render($mvc, $html);
+        }
+    }
+
+
     /**
      * Обработваме лементите [file=..]...[/file]
      * o [file=fileHandler]upload_name[/file] - хипервръзка сочеща прикачен файл

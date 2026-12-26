@@ -56,7 +56,16 @@ function filemanRemoveMarker(field, marker, inserted) {
     const index = value.indexOf(marker);
     if (index < 0) return;
     let start = index, end = index + marker.length;
-    if (inserted && value.length === inserted.length && value.startsWith(inserted.text, inserted.start)) {
+    const opening = /\[media=(auto|grid|stack)\]\s*$/i.exec(value.slice(0, index));
+    const closing = /^\s*\[\/media\]/i.exec(value.slice(end));
+    if (opening && closing) {
+        start = opening.index;
+        end += closing[0].length;
+    } else if (opening) {
+        end += value.slice(end).match(/^\s*/)[0].length;
+    } else if (closing) {
+        start = value.slice(0, index).trimEnd().length;
+    } else if (inserted && value.length === inserted.length && value.startsWith(inserted.text, inserted.start)) {
         start = inserted.start;
         end = start + inserted.text.length;
     } else if (value[index - 1] === '\n' && inserted?.text.endsWith('\n\n') && value.startsWith('\n\n', end)) {

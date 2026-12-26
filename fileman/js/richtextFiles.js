@@ -1,30 +1,52 @@
 // Всяко срещане в маркирания откъс е отделен ред. Пазим маркерите и
 // разделителите дословно, включително при две препратки към един файл.
-function filemanRichtextFiles(field) {
+function filemanRichtextFiles(field, from = field.selectionStart, to = field.selectionEnd) {
     const form = field.form;
     let value = field.value;
-    const selected = value.slice(field.selectionStart, field.selectionEnd).trim();
+    const selected = value.slice(from, to).trim();
     if (!selected) return;
-    const start = value.indexOf(selected, field.selectionStart);
+    let start = value.indexOf(selected, from);
     let end = start + selected.length;
+    // Маркиране на съдържанието на вече оформен блок го отваря за редакция.
+    const opening = /\[media=(auto|grid|stack)\]$/i.exec(value.slice(0, start));
+    if (opening && /^\[\/media\]/i.test(value.slice(end))) {
+        start -= opening[0].length;
+        end += 8;
+    }
+    const before = value.slice(0, start).toLowerCase();
+    if (before.lastIndexOf('[media=') > before.lastIndexOf('[/media]')) return;
     let prefix = '';
     const items = [], gaps = [];
     // Само цели маркери от RichEdit. При смесен текст и вложено форматиране остава обичайният избор.
     const tag = /\[file=([a-z0-9]{4,32}(?:-[1-9][0-9]*)?)\]([^\[\]\r\n]*)\[\/file\]|\[img=#([^\[\]\r\n]+)\]/iy;
     const space = /\s*/y;
+    const layout = /\[media=(auto|grid|stack)\]/iy;
+    let block;
     let offset = start;
     while (offset < end) {
+        layout.lastIndex = offset;
+        const open = layout.exec(value);
+        if (open) {
+            if (block) return;
+            block = {layout: open[1].toLowerCase()};
+            offset = layout.lastIndex;
+        }
         tag.lastIndex = offset;
         const match = tag.exec(value);
         if (!match || tag.lastIndex > end) return;
         const [marker, fh, label, title] = match;
-        items.push({marker, fh, title, name: title || label || fh, image: !!title, checked: true});
+        items.push({marker, fh, title, name: title || label || fh, image: !!title, checked: true, block});
         offset = tag.lastIndex;
+        if (block && value.slice(offset, offset + 8).toLowerCase() === '[/media]') {
+            block = null;
+            offset += 8;
+        }
         if (offset === end) break;
         space.lastIndex = offset;
         gaps.push(space.exec(value)[0]);
         offset = space.lastIndex;
     }
+    if (block || offset !== end) return;
 
     function valid() {
         return field.isConnected && field.form === form && !field.disabled && !field.readOnly &&
@@ -32,7 +54,11 @@ function filemanRichtextFiles(field) {
     }
 
     function write() {
-        const text = items.map((item, index) => (index ? gaps[index - 1] : prefix) + item.marker).join('');
+        const text = items.map(({marker, block}, index) => {
+            const open = block && block !== items[index - 1]?.block ? '[media=' + block.layout + ']' : '';
+            const close = block && block !== items[index + 1]?.block ? '[/media]' : '';
+            return (index ? gaps[index - 1] : prefix) + open + marker + close;
+        }).join('');
         field.setRangeText(text, start, end, 'end');
         end = start + text.length;
         value = field.value;
@@ -42,6 +68,14 @@ function filemanRichtextFiles(field) {
     return {
         items, valid,
         position: () => ({start: end, end}),
+        format(chosen, layout) {
+            if (!valid() || !['auto', 'grid', 'stack', 'none'].includes(layout) || !chosen.length ||
+                !chosen.every(item => items.includes(item) && item.checked && item.preview)) return false;
+            const block = layout === 'none' ? null : {layout};
+            for (const item of chosen) item.block = block;
+            write();
+            return true;
+        },
         move(item, index) {
             const from = items.indexOf(item);
             if (!valid() || from < 0 || index < 0 || index >= items.length || index === from) return false;

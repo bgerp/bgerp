@@ -681,22 +681,17 @@ class fileman_Upload extends core_Manager
     /** Липсващите и недостъпните препратки остават само с надписа от редактора. */
     private static function getRichtextFileInfo($ref)
     {
-        if (substr($ref, 0, 1) === '#') {
-            if (!core_Packs::isInstalled('cms') || !cms_GalleryImages::haveRightFor('list') ||
-                !preg_match('/^#[^\[\]\r\n]{1,128}$/uD', $ref)) return;
-            $image = cms_GalleryImages::fetch(array("#title = '[#1#]'", substr($ref, 1)));
-            if (empty($image->src) || empty($image->groupId) || !cms_GalleryGroups::haveRightFor('usegroup', $image->groupId)) return;
-            $ref = $image->src;
-        }
-        if (!preg_match('/^[a-z0-9]{4,32}(?:-[1-9][0-9]*)?$/iD', $ref)) return;
-        $file = fileman_Files::fetchByFh($ref);
-        if (!$file || !fileman_Files::haveRightFor('single', $file) || !fileman_Files::haveRightFor('download', $file) ||
-            !fileman_FileSafety::canProcess($file)) return;
+        $source = fileman_RichtextMedia::resolve($ref);
+        if (!$source) return;
+        list($ref, $file) = $source;
 
         $info = array('size' => (int) $file->fileLen, 'url' => fileman_Files::getUrlToSingle($ref));
         if (thumb_Img::isAllowedForThumb($ref)) {
             $thumb = new thumb_Img($ref, 88, 88, 'fileman');
             $info['preview'] = $thumb->getUrl('deferred');
+            // Браузърът заявява по-голямата миниатюра само при отваряне на „Медия“.
+            $preview = new thumb_Img($ref, 620, 620, 'fileman');
+            $info['mediaPreview'] = $preview->getUrl('deferred');
         }
 
         return $info;
@@ -718,8 +713,16 @@ class fileman_Upload extends core_Manager
         self::addTransportAssets($tpl);
         self::addUploadCenter($tpl);
         $tpl->push('fileman/js/richtextFiles.js', 'JS', true);
+        $tpl->push('fileman/js/richtextMedia.js', 'JS', true);
         $tpl->push('fileman/js/pickerUploads.js', 'JS', true);
         $settings = array('app' => EF_APP_NAME, 'owner' => fileman_ChunkedUpload::getOwner(),
+            'media' => array(
+                'title' => tr('Медия||Media'), 'back' => tr('Назад||Back'), 'apply' => tr('Приложи||Apply'),
+                'auto' => tr('Автоматично||Auto'), 'grid' => tr('Решетка||Grid'),
+                'small' => tr('Миниатюра||Thumbnail'), 'stack' => tr('Една под друга||Stacked'),
+                'none' => tr('Без оформление||Original formatting'),
+                'changed' => tr('Текстът е променен. Маркирайте файловете отново.||The text has changed. Select the files again.'),
+            ),
             'large' => self::getLargeUploadOptions(), 'error' => tr('Грешка при качване на файл'),
             'incomplete' => tr('Има некачени файлове. Да продължа ли без тях?||Some files were not uploaded. Continue without them?'));
         $tpl->appendOnce('filemanPicker.configure(' . json_encode($settings, JSON_HEX_TAG) . ');', 'SCRIPTS');

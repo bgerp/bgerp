@@ -3,7 +3,8 @@
 function filemanUploadSelection(list, files, messages, describe, changed, group) {
     const previews = new Map();
     const captions = new WeakMap();
-    const controller = group && new AbortController();
+    const controller = new AbortController();
+    const requested = new WeakSet();
     let dragging;
 
     function release(file) {
@@ -13,16 +14,19 @@ function filemanUploadSelection(list, files, messages, describe, changed, group)
     }
 
     function dispose() {
-        controller?.abort();
+        controller.abort();
         for (const file of previews.keys()) release(file);
     }
 
     // Заявяваме само идентификаторите. Отговорът може да дойде след
     // подреждане или махане на ред, затова пазим връзката с обекта му.
-    async function loadInfo(url) {
-        if (!url || !group?.valid()) return;
+    async function loadInfo(url, source = group) {
+        if (!url || !source?.valid()) return;
         const refs = new Map();
-        for (const item of files) {
+        for (const item of source.items) {
+            if (requested.has(item)) continue;
+            requested.add(item);
+            item.inspected = false;
             const ref = item.fh || '#' + item.title;
             if (!refs.has(ref)) refs.set(ref, []);
             refs.get(ref).push(item);
@@ -35,12 +39,13 @@ function filemanUploadSelection(list, files, messages, describe, changed, group)
                     headers: {'Content-Type': 'application/json'}, body: JSON.stringify(batch), signal: controller.signal});
                 if (!res.ok) return;
                 const info = await res.json();
-                if (!Array.isArray(info) || !group.valid() || controller.signal.aborted) return;
+                if (!Array.isArray(info) || !source.valid() || controller.signal.aborted) return;
                 batch.forEach((key, index) => {
-                    if (!info[index]) return;
-                    const {size, url, preview} = info[index];
                     for (const item of refs.get(key)) {
-                        Object.assign(item, {size, url, preview});
+                        const {size, url, preview, mediaPreview} = info[index] || {};
+                        Object.assign(item, {preview, mediaPreview});
+                        if (info[index]) Object.assign(item, {size, url});
+                        item.inspected = true;
                         captions.get(item)?.();
                     }
                 });
@@ -49,6 +54,7 @@ function filemanUploadSelection(list, files, messages, describe, changed, group)
                 return;
             }
         }
+        if (keys.length) changed();
     }
 
     function element(tag, parent, text, cls) {
@@ -92,7 +98,10 @@ function filemanUploadSelection(list, files, messages, describe, changed, group)
         box.type = 'checkbox';
         box.setAttribute('aria-label', label);
         box.checked = checked;
-        box.onchange = () => select(box.checked);
+        box.onchange = () => {
+            select(box.checked);
+            changed();
+        };
         return box;
     }
 
@@ -112,6 +121,7 @@ function filemanUploadSelection(list, files, messages, describe, changed, group)
             detach.textContent = messages.detach + ' (' + count + ')';
         }
         if (group && files.length) {
+            if (files.length === 1) files[0].checked = true;
             const bar = element('div', list, null, 'fm-in-text-bar');
             if (files.length > 1) {
                 all = check(bar, messages.selectAll, true, on => {

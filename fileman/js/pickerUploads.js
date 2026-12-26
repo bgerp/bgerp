@@ -90,7 +90,10 @@ function filemanPickerUploads(target, options, panel) {
             if (rich && !position) saved.position = {start: field.selectionStart, end: field.selectionEnd};
         }
         window.filemanUploadCenter?.offer?.(field, job.data, result, before, callback);
-        panel.uploaded(job, result, action);
+        const inserted = rich && !group ? {
+            start, text: field.value.slice(start, end + field.value.length - before.length), length: field.value.length
+        } : null;
+        panel.uploaded(job, result, action, inserted);
         return true;
     }
 

@@ -55,6 +55,13 @@ $(function () {
         if (attachedList) attachedList.inert = rows.size > 0;
         if (!embedded || !target || !options.owner) return;
         target.pending([...rows.keys()].some(belongs));
+        if (!rows.size && selection) loadPreviews();
+    }
+
+    function loadPreviews() {
+        if (attachedRows) attachedRows.loadInfo(options.infoUrl);
+        else if (manager.recentGroup) selection.loadInfo(options.infoUrl, manager.recentGroup());
+        target.refresh();
     }
 
     window.addEventListener('beforeunload', event => {
@@ -93,7 +100,10 @@ $(function () {
         if (result.size != null) row.append(' · ' + filemanUploadSize(result.size));
         if (result.detach) {
             const detach = action(messages.detach, () => {
-                if (result.detach()) row.remove();
+                if (result.detach()) {
+                    row.remove();
+                    loadPreviews();
+                }
                 else detach.replaceWith($('<span>').text(messages.detachManually));
             }).addClass('fm-detach');
             row.append(detach);
@@ -259,9 +269,9 @@ $(function () {
         document.getElementById('uploads').before(attachedList);
         attachedRows = filemanUploadSelection(attachedList, manager.group.items, messages, item => item,
             target.refresh, manager.group);
-        attachedRows.loadInfo(options.infoUrl);
     }
     selection = filemanUploadSelection(document.querySelector('.uploaded-filenames'), files, messages, describe, showSelection);
+    if (hosted) loadPreviews();
     input.addEventListener('change', () => {
         if (!singleUpload) selection.select(input.files, input.multiple);
         input.value = '';

@@ -13,7 +13,7 @@
     function panelFor(owner) {
         if (panels.has(owner)) return panels.get(owner);
         const jobs = new Map(), results = [];
-        let view, update, uploadingGroup;
+        let view, update, uploadingGroup, latest, lastValue;
         const editor = owner.tagName === 'TEXTAREA';
         const form = owner.form;
         function attached(item) {
@@ -28,7 +28,11 @@
                 filemanRemoveMarker(owner, item.marker, item.inserted);
             }
             if (attached(item)) return false;
+            const shift = owner.value.length - lastValue.length;
+            for (const other of results) if (other.start > item.start) other.start += shift;
             results.splice(results.indexOf(item), 1);
+            latest = null;
+            lastValue = owner.value;
             update?.();
             return true;
         }
@@ -44,12 +48,16 @@
                 const item = {fileName: result.storedName || result.fileName || job.data.name,
                     size: job.data.size, url: result.url};
                 if (editor) {
-                    item.marker = result.title ? '[img=#' + result.title + ']' : filemanAttachmentMarker(owner, result.fh);
+                    item.marker = inserted?.text.trim() ||
+                        (result.title ? '[img=#' + result.title + ']' : filemanAttachmentMarker(owner, result.fh));
                     if (item.marker) {
+                        if (inserted) item.start = inserted.start + inserted.text.indexOf(item.marker);
                         item.key = job.data.key;
                         item.inserted = inserted;
                         item.detach = () => detach(item);
                     }
+                    lastValue = owner.value;
+                    latest = null;
                 }
                 results.push(item);
                 if (view?.valid()) view.uploaded(item, action);
@@ -71,9 +79,22 @@
                 if (jobs.size && uploadingGroup?.valid()) return uploadingGroup;
                 return window.filemanRichtextFiles?.(owner);
             },
+            // Повторено име или маркер извън качената група никога не е цел за заместване.
+            recentGroup() {
+                if (!editor || jobs.size || !results.length || owner.value !== lastValue) return;
+                if (latest?.valid()) return latest;
+                const last = results[results.length - 1];
+                if (results.some(item => item.start == null || !owner.value.startsWith(item.marker, item.start))) return;
+                const group = filemanRichtextFiles(owner, results[0].start, last.start + last.marker.length);
+                if (group?.items.length !== results.length ||
+                    !group.items.every((item, index) => item.marker === results[index].marker)) return;
+                latest = group;
+                return group;
+            },
             start(group) {
                 if (jobs.size) return;
                 results.length = 0;
+                latest = lastValue = null;
                 uploadingGroup = group;
             },
             get pending() { return jobs.size > 0; },
@@ -227,7 +248,17 @@
         return open(button, button.dataset, false, selection);
     }
 
-    function open(button, data = button.dataset, restore = false, selection) {
+    // „Картинка“ при готова селекция води направо към оформлението.
+    // Без маркирани файлове остава достъпна обичайната галерия.
+    function openMedia(field) {
+        const button = field?.closest('.richEdit')?.querySelector('[data-paste-file]');
+        if (!settings?.media || !button?.dataset.fileResume ||
+            fieldFor(window, button.dataset.fileCallback) !== field || panels.get(field)?.pending) return false;
+        const group = filemanRichtextFiles(field);
+        return !!group && open(button, button.dataset, false, null, group);
+    }
+
+    function open(button, data = button.dataset, restore = false, selection, mediaSelection) {
         const {filePicker, fileCallback, dialogTitle, dialogClose, dialogHide, dialogDone} = data;
         const field = fieldFor(window, fileCallback);
         if (field === null || field?.disabled || field?.readOnly) return;
@@ -236,7 +267,7 @@
         const editor = field?.tagName === 'TEXTAREA';
         const panel = page && panelFor(field || button);
         if (!editor) panel?.start();
-        const group = editor && !restore && !selection ? panel?.selected() : null;
+        const group = mediaSelection || (editor && !restore && !selection ? panel?.selected() : null);
         const upload = restore || selection || group || panel?.pending;
         if (window.efFrameDialog?.open(upload ? data.fileResume : filePicker, {
             title: dialogTitle, closeLabel: dialogClose, restore,
@@ -246,12 +277,13 @@
                 const {attach} = picker;
                 picker.files = selection?.files || [];
                 picker.hasSelection = !!group;
-                let chosen = false, started = panel?.pending;
+                let chosen = false, started = panel?.pending, media;
                 picker.refresh = () => {
                     const done = !picker.files.length && !panel?.pending &&
                         (group ? group.valid() && group.items.length : chosen || panel?.completed);
                     if (!done && !panel?.pending) status.textContent = '';
                     setCloseLabel(panel?.active ? dialogHide : done ? dialogDone : dialogClose);
+                    media?.refresh(done && picker.valid() ? group || panel.recentGroup() : null);
                 };
                 if (panel) {
                     const unwatch = panel.watch(picker.refresh);
@@ -274,8 +306,13 @@
                     const next = {...view, valid: picker.valid, attach, group};
                     const manager = queue.connect(next);
                     const disconnect = panel.connect(next);
+                    if (editor && settings.media) {
+                        media = filemanRichtextMedia(frame, status, settings.media, picker.valid, !!mediaSelection);
+                        mediaSelection = null;
+                    }
                     return {
                         ready: manager.ready,
+                        recentGroup: editor && !group && (() => panel.recentGroup()),
                         group: group && {
                             items: group.items,
                             valid: () => picker.valid() && group.valid(),
@@ -293,7 +330,12 @@
                             if (selection) return selection.start(files);
                             return manager.add(files, copy);
                         },
-                        disconnect() { disconnect(); manager.disconnect(); }
+                        disconnect() {
+                            media?.dispose();
+                            media = null;
+                            disconnect();
+                            manager.disconnect();
+                        }
                     };
                 };
                 picker.chosen = new Set();
@@ -303,7 +345,7 @@
             }
         })) return true;
 
-        if (selection) return false;
+        if (selection || mediaSelection) return false;
         if (restore) return;
         try { sessionStorage.removeItem('disabledRowArr'); } catch (error) {}
         const size = matchMedia('(max-width: 700px)').matches ? '' : 'width=400,height=530,';
@@ -326,7 +368,7 @@
         field.dispatchEvent(new Event('input', {bubbles: true}));
     }
 
-    window.filemanPicker = {open, prepare, panelFor, target, close, select, embedded, host, configure, insertFile};
+    window.filemanPicker = {open, openMedia, prepare, panelFor, target, close, select, embedded, host, configure, insertFile};
 
     document.addEventListener('click', event => {
         const button = event.target.closest('[data-file-picker]');

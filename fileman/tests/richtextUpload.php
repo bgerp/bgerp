@@ -55,7 +55,11 @@ function tr($text) { return $text; }
 function sbf($path, $mode = null) { return $path; }
 function getFullPath($file) { return dirname(__DIR__, 2) . '/' . $file; }
 function toUrl($url) { Fixture::$url = $url; return ($url[1] ?? '') === 'delete' ? '/gallery/delete' : '/upload'; }
-class Mode { static function getPermanentKey() { return Fixture::$session; } }
+class Mode {
+    static $modes = array();
+    static function getPermanentKey() { return Fixture::$session; }
+    static function is($key, $value = true) { return (self::$modes[$key] ?? null) === $value; }
+}
 class core_Users { static function getCurrent() { return Fixture::$user; } }
 class core_Packs { static function isInstalled($name) { return $name === 'cms' && Fixture::$cms; } }
 class core_HackDetector { static function check($value, $level) {} }
@@ -139,6 +143,7 @@ class fileman_UploadUndo {
     static function offer($rec) { return array('token'=>'undo-' . $rec->id, 'until'=>time() + 300); }
 }
 class fileman_Files {
+    static function getLink($fh, $title) { return 'link:' . $fh; }
     static function haveRightFor($action, $rec) { return $action === 'single' || $action === 'download' && Fixture::$download; }
     static function getUrlToSingle($fh) { return '/single/' . $fh; }
     static function getExt($name) { return strtolower(pathinfo($name, PATHINFO_EXTENSION)); }
@@ -150,6 +155,11 @@ class fileman_Files {
 class thumb_Img {
     static function isAllowedForThumb($fh) { return $fh === 'file01'; }
     function getUrl($mode) { return '/thumb/' . $mode; }
+}
+class fancybox_Fancybox {
+    static function getImage($fh, $thumb, $full, $base, $attr, $link) {
+        return 'image:' . $fh . ':' . $thumb[0] . ':' . (!empty($attr['isAbsolute']) ? 'absolute' : 'local') . ':' . $link['rel'];
+    }
 }
 // Двоичният транспорт има отделни HTTP тестове в raw-upload.mjs.
 class fileman_ChunkedUpload {
@@ -183,6 +193,8 @@ require getFullPath('core/Os.class.php');
 require getFullPath('fileman/Buckets.class.php');
 require getFullPath('fileman/Mimes.class.php');
 require getFullPath('fileman/FileSafety.class.php');
+require getFullPath('fileman/RichtextMedia.class.php');
+require getFullPath('fileman/RichTextPlg.class.php');
 require getFullPath('fileman/Upload.class.php');
 require getFullPath('cms/GalleryImages.class.php');
 
@@ -205,7 +217,7 @@ try {
     Fixture::$user = 1;
     $parent = new ET();
     fileman_Upload::addPickerUploadAssets($parent);
-    checkPaste(!array_diff(array('fileman/js/richtextFiles.js', 'fileman/js/pickerUploads.js', 'fileman/js/uploadManager.js', 'fileman/js/sha256.js',
+    checkPaste(!array_diff(array('fileman/js/richtextFiles.js', 'fileman/js/richtextMedia.js', 'fileman/js/pickerUploads.js', 'fileman/js/uploadManager.js', 'fileman/js/sha256.js',
         'fileman/js/chunkedUpload.js', 'fileman/js/uploadCenter.js'), $parent->assets),
         'parent transport and indicator');
     checkPaste(!in_array('fileman/js/largeUpload.js', $parent->assets) &&
@@ -395,20 +407,53 @@ try {
     $controller->act_Discard();
     checkPaste(Fixture::$result['discarded'] === Fixture::$initSize['uploadId'], 'owner can discard after navigation');
     Request::$vars = array('protected'=>array('bucketId'=>9, 'validUntil'=>4000, 'uploadOwner'=>'owner1'));
-    Fixture::$file = (object) array('id'=>14, 'dataId'=>11, 'fileLen'=>58);
+    Fixture::$file = (object) array('id'=>14, 'dataId'=>11, 'fileLen'=>58, 'name'=>'photo.png');
     Fixture::$initSize = array('file01-2', '#demo', '#absent', '<a>', array());
     $controller->act_RichtextFiles();
     checkPaste(Fixture::$result === array(array('size'=>58,'url'=>'/single/file01-2'),
-        array('size'=>58,'url'=>'/single/file01','preview'=>'/thumb/deferred'), null,null,null), 'version and allowed gallery preview');
+        array('size'=>58,'url'=>'/single/file01','preview'=>'/thumb/deferred','mediaPreview'=>'/thumb/deferred'), null,null,null),
+        'version and allowed gallery preview');
+    $render = function ($text) {
+        $mvc = new class {
+            public $_htmlBoard = array();
+            function getPlace() { return 'img' . count($this->_htmlBoard); }
+            function getNotAccessMsg() { return 'no-access'; }
+        };
+        (new fileman_RichTextPlg())->on_BeforeCatchRichElements($mvc, $text);
+        foreach ($mvc->_htmlBoard as $key => $block) $text = str_replace("[#{$key}#]", (string) $block, $text);
+        return $text;
+    };
+    $raw = "[file=file01]text.txt[/file]\n[img=#demo]";
+    $block = "[media=auto]{$raw}[/media]";
+    checkPaste($render($raw) === $raw && $render('[media=unknown]' . $raw . '[/media]') === '[media=unknown]' . $raw . '[/media]',
+        'ordinary tags and unknown formatting are unchanged');
+    $html = $render('before' . $block . 'after');
+    checkPaste(substr_count($html, 'image:file01:620:local:media-img0') === 2 && strpos($html, 'before<div') === 0 &&
+        substr($html, -5) === 'after', 'grouped attachment and gallery photo have one zoom group');
+    checkPaste(strpos($render('[media=grid][file=file01-2]fake.jpg[/file][/media]'), 'link:file01-2') !== false,
+        'a misleading label cannot turn a non-image into a thumbnail');
+    checkPaste(strpos($render('[media=grid][img=#demo][/media]'), 'image:file01:150:local') !== false, 'compact thumbnail');
+    checkPaste($render('[media=auto]text ' . $raw . '[/media]') === 'text ' . $raw, 'keep intervening text');
+    Mode::$modes = array('text'=>'plain');
+    checkPaste($render($block) === "[file=file01]text.txt[/file]\ndemo", 'plain text keeps the link and image title');
+    foreach (array(array('text'=>'xhtml'), array('pdf'=>true), array('printing'=>true)) as $mode) {
+        Mode::$modes = $mode;
+        $html = $render(str_replace('auto', 'stack', $block));
+        checkPaste(substr_count($html, ':absolute:') === 2 && strpos($html, 'display:grid') === false, 'static image layout');
+    }
+    Mode::$modes = array();
     Fixture::$group = false;
+    checkPaste(substr_count($render($block), 'no-access') === 1, 'gallery access checked again when rendering');
     $controller->act_RichtextFiles();
     checkPaste(Fixture::$result[0] && !Fixture::$result[1], 'no metadata for inaccessible gallery');
     Fixture::$group = true;
     Fixture::$download = false;
+    checkPaste(substr_count($render($block), 'no-access') === 2, 'no media on denied download');
     $controller->act_RichtextFiles();
     checkPaste(!array_filter(Fixture::$result), 'no preview without file rights');
     Fixture::$download = true;
     Fixture::$file->dangerRate = 0.1;
+    checkPaste(substr_count($render($block), 'no-access') === 2, 'no media for unsafe files');
     $controller->act_RichtextFiles();
     checkPaste(!array_filter(Fixture::$result), 'no preview for unsafe files');
     foreach (array('user'=>2, 'time'=>4100, 'canUpload'=>false, 'initSize'=>array_fill(0, 33, 'file01')) as $key=>$value) {

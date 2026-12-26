@@ -143,6 +143,44 @@ test('Само цели файлови и картинни маркери от �
     assert.equal(field.value, file + ' \n' + image + file + '\t' + image);
 });
 
+test('Оформлението пази оригиналните маркери, разделителите и непосочените файлове', () => {
+    const file = '[file=abcd-2]снимка.jpg[/file]', image = '[img=#Снимка]', pdf = '[file=doc01]a.pdf[/file]';
+    const {field, group} = selectFiles(file + '\n\n' + image + ' ' + pdf + ' ' + file, file, image);
+    const [first, second, document, last] = group.items;
+    first.preview = second.preview = last.preview = '/thumb';
+    last.checked = false;
+    assert.equal(group.format([document], 'auto'), false);
+    assert.equal(group.format([last], 'auto'), false);
+    assert.equal(group.format([first], 'unknown'), false);
+    assert.ok(group.format([first, second], 'auto'));
+    assert.equal(field.value, file + '[media=auto]' + file + '\n\n' + image + '[/media] ' + pdf + ' ' + file + image);
+    assert.ok(group.format([second], 'stack'));
+    assert.equal(field.value, file + '[media=auto]' + file + '[/media]\n\n[media=stack]' + image + '[/media] ' + pdf + ' ' + file + image);
+    assert.ok(group.format([first, second], 'none'));
+    assert.equal(field.value, file + file + '\n\n' + image + ' ' + pdf + ' ' + file + image);
+    field.value += ' edited';
+    assert.equal(group.format([first], 'auto'), false);
+});
+
+test('Повторното оформление не влага блокове и изтриването на последната снимка маха обвивката', () => {
+    const marker = '[img=#photo]';
+    const {field, group} = selectFiles(marker, 'a [media=auto]', '[/media] b');
+    assert.equal(group.items[0].block.layout, 'auto');
+    group.items[0].preview = '/thumb';
+    assert.ok(group.format(group.items, 'grid'));
+    assert.equal(field.value, 'a [media=grid]' + marker + '[/media] b');
+    assert.ok(group.remove([group.items[0]]));
+    assert.equal(field.value, 'a  b');
+    for (const text of ['[media=grid]' + marker, '[media=grid][media=auto]' + marker + '[/media][/media]', marker + '[/media]']) {
+        assert.equal(selectFiles(text).group, undefined);
+    }
+    const view = editor('a [media=auto]' + marker + '\n[img=#second][/media] b');
+    view.context.filemanRemoveMarker(view.field, marker);
+    assert.equal(view.field.value, 'a [media=auto][img=#second][/media] b');
+    view.context.filemanRemoveMarker(view.field, '[img=#second]');
+    assert.equal(view.field.value, 'a  b');
+});
+
 test('При еднакви маркери се редактира точно избраното срещане и се уведомява само неговото поле', () => {
     const marker = '[file=AB12]снимка.jpg[/file]';
     const {field, group} = selectFiles(marker + '\n' + marker + '\n\n[img=#last]', marker + ' ', ' ' + marker);

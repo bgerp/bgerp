@@ -79,7 +79,7 @@
         filemanUploadOptions.large = {threshold:100000, remote:'Uploading'};
         filemanUploadOptions.callback = filemanPicker.host.callback;
         find('#ulfile').multiple = filemanUploadOptions.callback.includes('placeFile_');
-        if (filemanPicker.host.hasSelection) {
+        if (filemanUploadOptions.callback === 'placeFile_body') {
             filemanUploadOptions.infoUrl = '/mock-file-info';
             const fetchOriginal = window.fetch;
             window.fetch = (url, opts) => {

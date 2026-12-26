@@ -234,6 +234,7 @@ class cms_GalleryRichTextPlg extends core_Plugin
             var url = '{$url}';
             
             var richtext = get$('{$id}');
+            if (window.filemanPicker && filemanPicker.openMedia && filemanPicker.openMedia(richtext)) return false;
             
             var selText = getSelectedText(richtext);
             
