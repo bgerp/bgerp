@@ -172,7 +172,8 @@ class aida_Commands
             'not_offered' => 'conflict', 'blocked' => 'conflict', 'awaiting_approval' => 'conflict', 'not_reached' => 'failed', 'action_error' => 'failed', 'action_failed' => 'internal',
             'inspection_failed' => 'failed', 'not_executed' => 'unavailable',
             'rejected' => 'conflict', 'link_rejected' => 'conflict', 'invoice_draft' => 'conflict', 'no_invoices' => 'conflict', 'fixed_at_creation' => 'conflict',
-            'nothing_to_allocate' => 'conflict', 'fully_allocated' => 'conflict', 'on_delivery' => 'conflict', 'unsupported' => 'unavailable');
+            'nothing_to_allocate' => 'conflict', 'fully_allocated' => 'conflict', 'on_delivery' => 'conflict', 'unsupported' => 'unavailable',
+            'not_draft' => 'conflict', 'not_cited' => 'conflict', 'form_failed' => 'failed', 'check_failed' => 'failed', 'not_shared' => 'failed', 'failed' => 'failed');
         $unknown = !empty($res['outcomeUnknown']);
         $extra = $reason === null ? array() : array('reason' => $reason);
         if ($unknown) $extra['writeOutcome'] = 'unknown';

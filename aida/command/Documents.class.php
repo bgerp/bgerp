@@ -94,6 +94,26 @@ class aida_command_Documents
                 'write'   => true,
                 'params'  => array('type' => 'object', 'properties' => $form + array('force' => $bool, 'author' => $text), 'required' => array('type', 'params')),
             ),
+            // Чернова на бележка в нова нишка; sharedWith - никове, sourceHandle - документът-произход
+            'documents.createNote' => array(
+                'version' => 1,
+                'write'   => true,
+                'params'  => array(
+                    'type'       => 'object',
+                    'properties' => array('folderHandle' => $text, 'title' => $text, 'body' => $text, 'author' => $text, 'sharedWith' => $list, 'sourceHandle' => $text),
+                    'required'   => array('folderHandle', 'title', 'body'),
+                ),
+            ),
+            // Чернова на коментар към документ или нишка; progress - прогрес по задача, 0-100
+            'documents.createComment' => array(
+                'version' => 1,
+                'write'   => true,
+                'params'  => array(
+                    'type'       => 'object',
+                    'properties' => array('where' => $text, 'body' => $text, 'author' => $text, 'sharedWith' => $list, 'progress' => array('type' => 'number')),
+                    'required'   => array('where', 'body'),
+                ),
+            ),
             // Формата на черновата или заявката, а при издаден документ - на "Промяна". docHandle може да е и папка (корицата ѝ)
             'documents.getEditForm' => array(
                 'version' => 1,
@@ -304,6 +324,12 @@ class aida_command_Documents
             case 'documents.addProducts':
 
                 return $this->runForm($command, $args, $context);
+            case 'documents.createNote':
+
+                return aida_Commands::fromRefusal(aida_utility_QuickDocument::createNote($args, $context['identity'] ?? array()));
+            case 'documents.createComment':
+
+                return aida_Commands::fromRefusal(aida_utility_QuickDocument::createComment($args, $context['identity'] ?? array()));
             case 'documents.changeState':
 
                 return aida_Commands::fromRefusal(aida_DocumentStateRunner::call($args, $context));
