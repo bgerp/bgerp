@@ -436,7 +436,7 @@ class aida_SecretFolders
      */
     protected static function getSessionHandles()
     {
-        return null;
+        return aida_Commands::$sessionFiles ? call_user_func(aida_Commands::$sessionFiles) : null;
     }
 
 

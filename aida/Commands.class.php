@@ -37,6 +37,12 @@ class aida_Commands
 
 
     /**
+     * Функция с файловете, посочени в разговора (виж aida_SecretFolders::getSessionHandles()); празно - извън разговор
+     */
+    public static $sessionFiles = null;
+
+
+    /**
      * Името на команда за текст, който я препоръчва
      *
      * @param string $command
@@ -77,6 +83,7 @@ class aida_Commands
      *                          добавя само за четене; types: какво добавя към каталога на типовете; throughAida: функция за филтъра „през Аида“;
      *                          reactivationChecks: класът с проверките за реактивация (getLastChecks, record).
      *                          fileDrafts: класът, който пази черновите на файлове за текущия разговор (виж aida_utility_FileDrafts).
+     *                          memories: класът с паметта (remember); memorySource: откъде е новата бележка; noteSources: функциите с бележките към обект (виж aida_utility_ObjectNotes::collect()).
      *                          rowImports: класът с разписките за няколко реда наведнъж; stopAt: краят на времето за пакетен запис; identity: кой потребител е Аида и кои колеги може да са автори.
      *                          archiveLimits: функция с границите за разархивиране (виж aida_utility_Archive::LIMITS).
      *                          isolated, continuation, worker: как се изпълнява действие с документ (виж aida_DocumentStateRunner).
