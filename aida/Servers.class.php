@@ -251,16 +251,9 @@ class aida_Servers extends core_Manager
     protected static function describeInstallation()
     {
         $company = crm_Companies::fetchOwnCompany();
-        $commands = array();
-        foreach (glob(__DIR__ . '/command/*.class.php') as $file) {
-            $class = 'aida_command_' . basename($file, '.class.php');
-            if (!cls::load($class, true)) continue;
-            foreach (cls::get($class)->getCommands() as $name => $contract) $commands[$name] = (int) ($contract['version'] ?? 1);
-        }
-        ksort($commands);
 
         return array('address' => rtrim(core_App::getBoot(true), '/'), 'serialNo' => (string) core_Setup::getBGERPUniqId(), 'company' => (string) ($company->company ?? ''),
-            'capabilities' => array('commands' => $commands, 'language' => core_Lg::getCurrent(), 'currency' => acc_Periods::getBaseCurrencyCode()));
+            'capabilities' => array('commands' => aida_CommandRuns::getAvailable(), 'language' => core_Lg::getCurrent(), 'currency' => acc_Periods::getBaseCurrencyCode()));
     }
 
 

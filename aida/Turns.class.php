@@ -269,6 +269,7 @@ class aida_Turns extends core_Manager
         if (!in_array($state, self::FINAL_STATES, true)) {
             $rec->state = $state;
             self::save($rec, 'state,sessionId,questionMessageId,progress,lastError');
+            aida_CommandRuns::accept($rec, $res['commands'] ?? null);
 
             return;
         }

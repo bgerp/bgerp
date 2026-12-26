@@ -14,6 +14,14 @@ defIfNot('AIDA_ACTIVATION_CODE', '');
 
 
 /**
+ * Какво може да прави Аида: промяна, изтриване и изпращане навън
+ */
+defIfNot('AIDA_ALLOW_CHANGE', 'yes');
+defIfNot('AIDA_ALLOW_DELETE', 'yes');
+defIfNot('AIDA_ALLOW_SEND', 'yes');
+
+
+/**
  * Пакетът на Аида за инсталация без smart: разговорите с нея и данните им
  *
  * Класовете на разговора са с имена ai_* (папката ai). Когато има пакет ai от smart, той
@@ -59,6 +67,7 @@ class aida_Setup extends core_ProtoSetup
     public $managers = array(
         'aida_Servers',
         'aida_Turns',
+        'aida_CommandRuns',
         'ai_Dialogs',
         'ai_DialogAccess',
         'ai_DialogVisits',
@@ -79,6 +88,16 @@ class aida_Setup extends core_ProtoSetup
         'ai_ScheduledTaskWatches',
         'ai_ScheduledTaskReferences',
         'ai_Reports',
+    );
+
+
+    /**
+     * Какво може да прави Аида тук, каквото и да поиска сървърът ѝ; правата на питащия важат винаги
+     */
+    public $configDescription = array(
+        'AIDA_ALLOW_CHANGE' => array('enum(yes=Да,no=Не)', 'caption=Какво може да прави Аида->Създаване и промяна'),
+        'AIDA_ALLOW_DELETE' => array('enum(yes=Да,no=Не)', 'caption=Какво може да прави Аида->Изтриване'),
+        'AIDA_ALLOW_SEND' => array('enum(yes=Да,no=Не)', 'caption=Какво може да прави Аида->Изпращане навън,hint=Имейли|*, |товарителници|*, |търгове за превоз и бутони на контролери'),
     );
 
 
@@ -116,6 +135,8 @@ class aida_Setup extends core_ProtoSetup
             'controller' => 'ai_ScheduledTaskWatches', 'action' => 'CloseExpired', 'period' => 60, 'offset' => 23, 'timeLimit' => 60),
         array('systemId' => 'Maintain Aida server turns', 'description' => 'Взема отговорите на прекъснатите въпроси до сървъра на Аида и чисти старите',
             'controller' => 'aida_Turns', 'action' => 'Maintain', 'period' => 1, 'offset' => 0, 'timeLimit' => 50),
+        array('systemId' => 'Maintain Aida commands', 'description' => 'Чисти стария журнал на командите на Аида',
+            'controller' => 'aida_CommandRuns', 'action' => 'Maintain', 'period' => 1440, 'offset' => 85, 'timeLimit' => 60),
         array('systemId' => 'Check Aida server', 'description' => 'Проверява връзката на Аида с нейния сървър',
             'controller' => 'aida_Servers', 'action' => 'Check', 'period' => 10, 'offset' => 3, 'timeLimit' => 45),
     );

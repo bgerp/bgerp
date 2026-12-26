@@ -207,6 +207,15 @@ class aida_Commands
     }
 
 
+    /** Отказът на защитата около командата (виж aida_Protection) е с текст в error, а на командата - с обект */
+    public static function fromProtection($res)
+    {
+        if (!is_array($res) || !isset($res['error']) || is_array($res['error'])) return $res;
+
+        return self::error(($res['reason'] ?? null) === 'timeout' ? 'timeout' : 'forbidden', $res['error'], array_diff_key($res, array('error' => 1)));
+    }
+
+
     /**
      * Класът на командата или null
      */

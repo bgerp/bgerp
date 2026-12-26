@@ -210,7 +210,9 @@ class ai_DialogEngine
     /** Сесията, в която се изпълнява текущото действие на Аида */
     public static function getCurrentSession()
     {
-        return null;
+        $id = aida_CommandRuns::getCurrentSessionId();
+
+        return $id ? array('id' => $id, 'rootId' => $id) : null;
     }
 
 
