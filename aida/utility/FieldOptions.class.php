@@ -89,6 +89,9 @@ class aida_utility_FieldOptions extends aida_utility_DocumentRows
         $extra = $extraForms ? call_user_func($extraForms, $contextHnd, $savedParams, $type, $fieldName) : null;
         if ($extra !== null) {
             $sim = $extra;
+        } elseif (strpos((string) $contextHnd, aida_utility_WaybillForm::CONTEXT_PREFIX) === 0) {
+            // Форма за товарителница: документът, куриерът и правата се проверяват наново
+            $sim = aida_utility_WaybillForm::simulateForToken($contextHnd, $savedParams);
         } elseif ($mvc instanceof core_Detail && !$recordContext) {
             $resolved = aida_utility_Handles::getDocument($contextHnd);
             if (isset($resolved->error)) {
