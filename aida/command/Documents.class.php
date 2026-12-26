@@ -185,6 +185,37 @@ class aida_command_Documents
                     'required'   => array('docHandle', 'rows'),
                 ),
             ),
+            // Действията от екрана на документа; само с docHandle - какво предлага той. expectedState - прочетеното състояние
+            'documents.changeState' => array(
+                'version' => 1,
+                'write'   => true,
+                'params'  => array(
+                    'type'       => 'object',
+                    'properties' => array('docHandle' => $text, 'action' => $text, 'expectedState' => $text, 'confirmWarnings' => $bool, 'includeThread' => $bool,
+                        'postingActions' => $list, 'unitPrimeCost' => array('type' => 'number'), 'reopenClosedDeals' => $bool, 'reason' => $text, 'author' => $text),
+                    'required'   => array('docHandle'),
+                ),
+            ),
+            // Обединяване на договори в docHandle; без mergeWith - кои могат да се обединят
+            'documents.merge' => array(
+                'version' => 1,
+                'write'   => true,
+                'params'  => array(
+                    'type'       => 'object',
+                    'properties' => array('docHandle' => $text, 'mergeWith' => $list, 'expectedState' => $text, 'confirmWarnings' => $bool),
+                    'required'   => array('docHandle'),
+                ),
+            ),
+            // Без addTagIds и removeTagIds - сегашните и наличните етикети
+            'documents.tag' => array(
+                'version' => 1,
+                'write'   => true,
+                'params'  => array(
+                    'type'       => 'object',
+                    'properties' => array('docHandle' => $text, 'addTagIds' => $list, 'removeTagIds' => $list),
+                    'required'   => array('docHandle'),
+                ),
+            ),
             // token - от поле на коя да е форма; folderHandle - само локациите на този контрагент
             'documents.findFieldOptions' => array(
                 'version' => 1,
@@ -242,6 +273,17 @@ class aida_command_Documents
             case 'documents.addProducts':
 
                 return $this->runForm($command, $args, $context);
+            case 'documents.changeState':
+
+                return aida_Commands::fromRefusal(aida_DocumentStateRunner::call($args, $context));
+            case 'documents.merge':
+                // Без избрани договори само показва кои могат; действието е „Обединяване“ на основния
+                $args = isset($args['mergeWith']) ? array('action' => 'merge') + $args : array('docHandle' => $args['docHandle']);
+
+                return aida_Commands::fromRefusal(aida_DocumentStateRunner::call($args + array('_merge' => true), $context));
+            case 'documents.tag':
+
+                return aida_Commands::fromRefusal(aida_utility_DocumentTags::change($args));
             case 'documents.getLinks':
                 $res = aida_utility_DocumentLinks::read($args);
                 if (!isset($res['error'])) return $res;

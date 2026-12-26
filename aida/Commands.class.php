@@ -77,6 +77,7 @@ class aida_Commands
      *                          добавя само за четене; types: какво добавя към каталога на типовете; throughAida: функция за филтъра „през Аида“;
      *                          reactivationChecks: функция, която по id-та на фирми връща последните им проверки.
      *                          rowImports: класът с разписките за няколко реда наведнъж; stopAt: краят на времето за пакетен запис; identity: кой потребител е Аида и кои колеги може да са автори.
+     *                          isolated, continuation, worker: как се изпълнява действие с документ (виж aida_DocumentStateRunner).
      *                          Попълва се в самата инсталация, не идва от сървъра
      *                          requestKey: ключът на заявката при запис - повторената заявка връща готовия резултат
      *
@@ -165,7 +166,9 @@ class aida_Commands
         if (!isset($res['error'])) return $res;
         $reason = $res['reason'] ?? null;
         $codes = array('no_rights' => 'forbidden', 'no_access' => 'forbidden', 'missing_document' => 'not_found', 'unknown_param' => 'not_found',
-            'file_not_found' => 'not_found', 'busy' => 'conflict', 'stale_document' => 'conflict', 'stale_row' => 'conflict', 'missing_row' => 'not_found', 'unknown_row' => 'not_found', 'not_available' => 'unavailable', 'timeout' => 'unavailable', 'no_add_rights' => 'forbidden', 'save_failed' => 'internal');
+            'file_not_found' => 'not_found', 'busy' => 'conflict', 'stale_document' => 'conflict', 'stale_row' => 'conflict', 'missing_row' => 'not_found', 'unknown_row' => 'not_found', 'not_available' => 'unavailable', 'timeout' => 'unavailable', 'no_add_rights' => 'forbidden', 'save_failed' => 'internal',
+            'not_offered' => 'conflict', 'blocked' => 'conflict', 'awaiting_approval' => 'conflict', 'not_reached' => 'failed', 'action_error' => 'failed', 'action_failed' => 'internal',
+            'inspection_failed' => 'failed', 'not_executed' => 'unavailable');
         $unknown = !empty($res['outcomeUnknown']);
         $extra = $reason === null ? array() : array('reason' => $reason);
         if ($unknown) $extra['writeOutcome'] = 'unknown';
