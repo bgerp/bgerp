@@ -31,6 +31,20 @@ class backup_StorageIntf
     
     
     /**
+     * Дали файлът със сигурност липсва в сториджа
+     * При проблем с достъпа или връзката връща false
+     *
+     * @param string $fileName
+     *
+     * @return bool
+     */
+    public function isMissing($fileName)
+    {
+        return $this->class->isMissing($fileName);
+    }
+    
+    
+    /**
      * Качва файл в сториджа
      *
      * @param string $fileName

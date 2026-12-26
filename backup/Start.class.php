@@ -37,6 +37,12 @@ class backup_Start extends core_Manager
     
     
     /**
+     * Дали семафорът е вдигнат от текущия процес
+     */
+    private static $hasLock = false;
+    
+    
+    /**
      * Инициализиране на обекта
      */
     public function init($array = array())
@@ -58,7 +64,7 @@ class backup_Start extends core_Manager
         self::$lockFileName = EF_TEMP_PATH . '/backupLock' . substr(md5(EF_USERS_PASS_SALT . EF_SALT), 0, 5) . '.tmp';
         self::$conf = core_Packs::getConfig('backup');
         $now = date('Y_m_d_H_i');
-        self::$backupFileName = self::$conf->BACKUP_PREFIX . '_' . EF_DB_NAME . '_' . $now . '.full';
+        self::$backupFileName = self::$conf->BACKUP_PREFIX . '_' . EF_DB_NAME . '_' . $now . '.full.zst';
         self::$metaFileName = self::$conf->BACKUP_PREFIX . '_bgERP_backup_META';
         self::$confFileName = self::$conf->BACKUP_PREFIX . '_conf.tar.gz';
         self::$storage = core_Cls::get('backup_' . self::$conf->BACKUP_STORAGE_TYPE);
@@ -85,13 +91,35 @@ class backup_Start extends core_Manager
             shutdown();
         }
         
+        // Сваляме мета файла с описанията за бекъпите, преди да блокираме системата
+        $metaPath = EF_TEMP_PATH . '/' . self::$metaFileName;
+        if (self::$storage->getFile(self::$metaFileName, $metaPath)) {
+            $metaArr = @unserialize(file_get_contents($metaPath));
+        } elseif (self::$storage->isMissing(self::$metaFileName)) {
+            // Първи архив
+            $metaArr = array();
+        } else {
+            // Нов мета файл би заличил описанията на старите архиви
+            self::logErr('ГРЕШКА при сваляне на метафайла! Ако това е първи архив в S3, са нужни права s3:ListBucket');
+            self::unLock();
+            
+            shutdown();
+        }
+        
+        if (!is_array($metaArr)) {
+            self::logErr('Лоша информация в метафайла!');
+            self::unLock();
+            
+            shutdown();
+        }
+        
         // Заключваме цялата система
         core_SystemLock::block('Процес на архивиране на данните', 1800); // 30 мин.
         try {
-            self::dumpGzip(array('mysqldump', '-h' . EF_DB_HOST, '--max_allowed_packet=512M',
-                '--lock-tables', '--delete-master-logs', '-u' . self::$conf->BACKUP_MYSQL_USER_NAME,
+            self::dumpZstd(array('mysqldump', '-h' . EF_DB_HOST, '--max_allowed_packet=512M',
+                '--lock-tables', '--flush-logs', '--master-data=2', '-u' . self::$conf->BACKUP_MYSQL_USER_NAME,
                 '-p' . self::$conf->BACKUP_MYSQL_USER_PASS, EF_DB_NAME),
-                EF_TEMP_PATH . '/' . self::$backupFileName . '.gz');
+                EF_TEMP_PATH . '/' . self::$backupFileName);
         } catch (Throwable $e) {
             $failure = $e;
         } finally {
@@ -105,17 +133,17 @@ class backup_Start extends core_Manager
             shutdown();
         }
         
-        // Сваляме мета файла с описанията за бекъпите
-        if (!self::$storage->getFile(self::$metaFileName, EF_TEMP_PATH . '/' . self::$metaFileName)) {
-            // Ако го няма - създаваме го
-            touch(EF_TEMP_PATH . '/' . self::$metaFileName);
-            $metaArr = array();
-        } else {
-            $metaArr = unserialize(file_get_contents(EF_TEMP_PATH . '/' . self::$metaFileName));
-        }
+        $db = self::getDb();
+        $dumpPath = EF_TEMP_PATH . '/' . self::$backupFileName;
         
-        if (!is_array($metaArr)) {
-            self::logErr('Лоша информация в метафайла!');
+        // Binlog-овете преди дъмпа се съдържат в него. Трием ги чак след качването му,
+        // за да може при неуспех да продължи веригата на предишния архив
+        $startBinLog = self::getStartBinLog($dumpPath);
+        $binLogs = self::getBinLogs($db);
+        $startKey = array_search($startBinLog, $binLogs, true);
+        if (!$startBinLog || $startKey === false) {
+            self::logErr('Не може да се определи началният binlog на пълния бекъп!');
+            @unlink($dumpPath);
             self::unLock();
             
             shutdown();
@@ -123,11 +151,11 @@ class backup_Start extends core_Manager
         
         // Ако има дефинирана парола криптираме файловете с данните
         if (self::$conf->BACKUP_CRYPT == 'yes') {
-            self::$backupFileName = self::crypt(self::$backupFileName . ".gz");
+            self::$backupFileName = self::crypt(self::$backupFileName);
         }
         
         // Добавяме нов запис за пълния бекъп
-        $metaArr['backup'][][0] = self::$backupFileName . ".gz";
+        $metaArr['backup'][][0] = self::$backupFileName;
         $metaArr['backupInfo']['CORE_LAST_DB_VERSION'] = core_Setup::get('LAST_DB_VERSION');
         $metaArr['backupInfo']['CORE_CODE_VERSION'] = core_Setup::get('CODE_VERSION');
         $metaArr['backupInfo']['BGERP_GIT_BRANCH'] = BGERP_GIT_BRANCH;
@@ -135,32 +163,37 @@ class backup_Start extends core_Manager
             $metaArr['backupInfo']['PRIVATE_GIT_BRANCH'] = BGERP_PRIVATE_GIT_BRANCH;
         }
         $metaArr['backupInfo']['EF_DB_NAME'] = EF_DB_NAME;
-        $db = cls::get(
-            'core_Db',
-            array('dbUser' => self::$conf->BACKUP_MYSQL_USER_NAME,
-                'dbHost' => EF_DB_HOST,
-                'dbPass' => self::$conf->BACKUP_MYSQL_USER_PASS,
-                'dbName' => 'information_schema')
-            );
         $dbRes = $db->query("SELECT SUM(TABLE_ROWS) AS rowsDb FROM INFORMATION_SCHEMA.TABLES WHERE TABLE_SCHEMA = '" . EF_DB_NAME. "'");
         $tableRows = $db->fetchArray($dbRes);
         $metaArr['backupInfo']['rowsDb'] = $tableRows['rowsDb'];
         $metaArr['backupInfo']['confFileName'] = self::$confFileName;
         
-        // Махаме бинлоговете
-        unset($metaArr['logNames']);
+        // Бинлоговете преди дъмпа не трябва да се архивират към него, дори да не успеем да ги изтрием
+        $metaArr['logNames'] = array_slice($binLogs, 0, $startKey);
         file_put_contents(EF_TEMP_PATH . '/' . self::$metaFileName, serialize($metaArr));
         
-        // Качваме бекъп-а
-        self::$storage->putFile(EF_TEMP_PATH . '/' . self::$backupFileName . ".gz");
-        
-        // Качваме и мета файла
-        self::$storage->putFile(EF_TEMP_PATH . '/' . self::$metaFileName);
+        // Качваме бекъп-а. Мета файлът е след него, за да не сочи към липсващ архив
+        if (!self::upload(self::$backupFileName) || !self::upload(self::$metaFileName)) {
+            self::unLock();
+            
+            shutdown();
+        }
         
         // Изтриваме бекъп-а от temp-a и metata
-        unlink(EF_TEMP_PATH . '/' . self::$backupFileName . ".gz");
+        unlink(EF_TEMP_PATH . '/' . self::$backupFileName);
         unlink(EF_TEMP_PATH . '/' . self::$metaFileName);
-        self::saveConf();
+        
+        try {
+            $db->query("PURGE BINARY LOGS TO '" . $db->escape($startBinLog) . "'");
+        } catch (core_exception_Db $e) {
+            self::logWarning('Архивът е качен, но старите binlog-ове не са изтрити: ' . $e->getMessage());
+        }
+        
+        if (!self::saveConf()) {
+            self::unLock();
+            
+            return 'Грешка при архивиране на конфигурацията!';
+        }
         
         self::logInfo('FULL Backup OK!');
         self::unLock();
@@ -169,64 +202,131 @@ class backup_Start extends core_Manager
     }
     
     
-    // Stream SQL without a shell or a second, uncompressed copy. Publish only a complete dump.
-    private static function dumpGzip($command, $path)
+    /**
+     * Записва изхода на команда, компресиран със zstd
+     * Файлът се появява под крайното си име само ако и двата процеса са успешни
+     *
+     * @param array  $command - команда и аргументите ѝ
+     * @param string $path    - път до крайния файл
+     *
+     * @throws RuntimeException
+     */
+    private static function dumpZstd($command, $path)
     {
         $tmp = $path . '.part';
-        $out = fopen($tmp, 'xb');
-        if (!$out) {
-            throw new RuntimeException('Cannot create temporary archive');
-        }
+        
         try {
-            $gzip = deflate_init(ZLIB_ENCODING_GZIP, array('level' => 1));
             $errors = tmpfile();
-            if (!$gzip || !$errors) {
-                throw new RuntimeException('Cannot initialize compression or error log');
+            $out = fopen($tmp, 'wb');
+            if (!$errors || !$out) {
+                throw new RuntimeException('Не може да се създаде временен файл');
             }
-            $process = proc_open($command, array(0 => array('pipe', 'r'), 1 => array('pipe', 'w'), 2 => $errors), $pipes);
-            if (!$process) {
-                throw new RuntimeException('Cannot start mysqldump');
+            
+            $dump = proc_open($command, array(0 => array('file', '/dev/null', 'r'), 1 => array('pipe', 'w'), 2 => $errors), $pipes);
+            if (!$dump) {
+                throw new RuntimeException("Не може да се стартира {$command[0]}");
             }
-            fclose($pipes[0]);
-            $size = 0;
-            do {
-                $data = fread($pipes[1], 1048576);
-                if ($data === false || ($data === '' && !feof($pipes[1]))) {
-                    throw new RuntimeException('Cannot read mysqldump output');
-                }
-                $size += strlen($data);
-                $last = feof($pipes[1]);
-                $chunk = deflate_add($gzip, $data, $last ? ZLIB_FINISH : ZLIB_NO_FLUSH);
-                if ($chunk === false || fwrite($out, $chunk) !== strlen($chunk)) {
-                    throw new RuntimeException('Cannot write compressed dump');
-                }
-            } while (!$last);
+            
+            $zstd = proc_open(array('zstd', '-q', '-c'), array(0 => $pipes[1], 1 => $out, 2 => $errors), $zstdPipes);
+            
+            // Затваряме нашия край, за да не увисне командата, ако zstd спре преждевременно
             fclose($pipes[1]);
-            $status = proc_close($process);
-            if ($status !== 0 || !$size) {
+            fclose($out);
+            $zstdStatus = $zstd ? proc_close($zstd) : -1;
+            $dumpStatus = proc_close($dump);
+            
+            if ($dumpStatus !== 0 || $zstdStatus !== 0) {
                 rewind($errors);
-                throw new RuntimeException("mysqldump ($status): " . fread($errors, 2048));
+                throw new RuntimeException("{$command[0]} ({$dumpStatus}), zstd ({$zstdStatus}): " . fread($errors, 2048));
             }
-            if (!fflush($out) || !fclose($out) || !rename($tmp, $path)) {
-                throw new RuntimeException('Cannot finalize compressed dump');
+            
+            // Празен вход дава валиден zstd файл от десетина байта
+            if (filesize($tmp) < 32) {
+                throw new RuntimeException("{$command[0]} не върна данни");
+            }
+            
+            if (!rename($tmp, $path)) {
+                throw new RuntimeException('Не може да се запише компресираният файл');
             }
         } finally {
-            if (isset($process) && is_resource($process)) {
-                proc_terminate($process);
-                fclose($pipes[1]);
-                proc_close($process);
-            }
-            if (is_resource($out)) {
-                fclose($out);
-            }
-            if (isset($errors) && is_resource($errors)) {
-                fclose($errors);
-            }
             @unlink($tmp);
         }
     }
-
-
+    
+    
+    /**
+     * Качва файл от временната директория в сториджа
+     * При неуспех логва грешка, а локалният файл остава
+     *
+     * @param string $fileName
+     *
+     * @return bool
+     */
+    private static function upload($fileName)
+    {
+        if (self::$storage->putFile(EF_TEMP_PATH . '/' . $fileName)) {
+            
+            return true;
+        }
+        
+        self::logErr("ГРЕШКА при качване на {$fileName} в backup_" . self::$conf->BACKUP_STORAGE_TYPE);
+        
+        return false;
+    }
+    
+    
+    /**
+     * Връзка към MySQL с потребителя за бекъп
+     *
+     * @return core_Db
+     */
+    private static function getDb()
+    {
+        return cls::get(
+            'core_Db',
+            array('dbUser' => self::$conf->BACKUP_MYSQL_USER_NAME,
+                'dbHost' => EF_DB_HOST,
+                'dbPass' => self::$conf->BACKUP_MYSQL_USER_PASS,
+                'dbName' => 'information_schema')
+        );
+    }
+    
+    
+    /**
+     * Имената на наличните бинлогове, от най-стария към най-новия
+     *
+     * @param core_Db $db
+     *
+     * @return array
+     */
+    private static function getBinLogs($db)
+    {
+        $res = array();
+        $dbRes = $db->query('SHOW MASTER LOGS');
+        while ($logName = $db->fetchArray($dbRes)) {
+            $res[] = $logName['Log_name'];
+        }
+        
+        return $res;
+    }
+    
+    
+    /**
+     * Името на бинлога, от който започват промените след дъмпа
+     * mysqldump --master-data=2 го записва като коментар в началото на файла
+     *
+     * @param string $path
+     *
+     * @return string|null
+     */
+    private static function getStartBinLog($path)
+    {
+        $head = (string) shell_exec('zstd -dc < ' . escapeshellarg($path) . ' 2>/dev/null | head -c 65536');
+        
+        return preg_match("/(?:MASTER|SOURCE)_LOG_FILE='([^']+)'/", $head, $matches) ? $matches[1] : null;
+    }
+    
+    
     /**
      * Взимане на МЕТА данните
      *
@@ -269,41 +369,26 @@ class backup_Start extends core_Manager
             shutdown();
         }
         
-        // Взима бинарния лог
-        $db = cls::get(
-            'core_Db',
-            array('dbUser' => self::$conf->BACKUP_MYSQL_USER_NAME,
-                'dbHost' => EF_DB_HOST,
-                'dbPass' => self::$conf->BACKUP_MYSQL_USER_PASS,
-                'dbName' => 'information_schema')
-        );
-        
         // 2. взима списъка с имената на бинлоговете
-        $resArr = array('logNames' => array());
-        $dbRes = $db->query('SHOW MASTER LOGS');
-        while ($logName = $db->fetchArray($dbRes)) {
-            $resArr['logNames'][] = $logName['Log_name'];
-        }
+        $db = self::getDb();
+        $binLogs = self::getBinLogs($db);
         
-        // Log_name e колоната с имената
         // 3. флъшваме лог-а
         $db->query('FLUSH LOGS');
         
-        $ungetedBinLogs = array_diff((array) $resArr['logNames'], (array) ($metaArr['logNames'] ?? array()));
+        $ungetedBinLogs = array_diff($binLogs, (array) ($metaArr['logNames'] ?? array()));
         
         // 4. взимаме съдържанието на binlogo-вете в temp-a, компресираме го и го качваме в сториджа
         foreach ($ungetedBinLogs as $binLogFileName) {
-            $binLogFileNameGz = self::$conf->BACKUP_PREFIX . '_' . EF_DB_NAME . '_' . $binLogFileName . '.gz';
+            $binLogArchive = self::$conf->BACKUP_PREFIX . '_' . EF_DB_NAME . '_' . $binLogFileName . '.zst';
             
-            $cmdBinLog = 'mysqlbinlog --database=' . EF_DB_NAME . ' --read-from-remote-server -u'
-                . self::$conf->BACKUP_MYSQL_USER_NAME
-                . ' -p' . self::$conf->BACKUP_MYSQL_USER_PASS . " {$binLogFileName} -h"
-                . EF_DB_HOST . ' | gzip -1 > ' . EF_TEMP_PATH . '/' . $binLogFileNameGz;
-            
-            exec($cmdBinLog, $output, $returnVar);
-            
-            if ($returnVar !== 0) {
-                self::logErr('ГРЕШКА при mysqlbinlog!');
+            try {
+                self::dumpZstd(array('mysqlbinlog', '--database=' . EF_DB_NAME, '--read-from-remote-server',
+                    '-u' . self::$conf->BACKUP_MYSQL_USER_NAME, '-p' . self::$conf->BACKUP_MYSQL_USER_PASS,
+                    $binLogFileName, '-h' . EF_DB_HOST),
+                    EF_TEMP_PATH . '/' . $binLogArchive);
+            } catch (RuntimeException $e) {
+                self::logErr('ГРЕШКА при mysqlbinlog: ' . $e->getMessage());
                 self::unLock();
                 
                 shutdown();
@@ -311,23 +396,25 @@ class backup_Start extends core_Manager
             
             // 5. Ако има дефинирана парола криптираме файловете с данните
             if (self::$conf->BACKUP_CRYPT == 'yes') {
-                $binLogFileNameGz = self::crypt($binLogFileNameGz);
+                $binLogArchive = self::crypt($binLogArchive);
             }
             
             // 6. добавя се инфо за бинлога
             $maxKey = max(array_keys($metaArr['backup']));
-            $metaArr['backup'][$maxKey][] = $binLogFileNameGz;
+            $metaArr['backup'][$maxKey][] = $binLogArchive;
             $metaArr['logNames'][] = $binLogFileName;
             file_put_contents(EF_TEMP_PATH . '/' . self::$metaFileName, serialize($metaArr));
             
-            // 7. Качва се binlog-a с подходящо име
-            self::$storage->putFile(EF_TEMP_PATH . '/' . $binLogFileNameGz);
+            // 7. Качва се binlog-a, а след него и мета файла
+            // При неуспех бинлогът не е отбелязан в сториджа и се архивира отново при следващото пускане
+            if (!self::upload($binLogArchive) || !self::upload(self::$metaFileName)) {
+                self::unLock();
+                
+                shutdown();
+            }
             
-            // 8. Качва се и мета файла
-            self::$storage->putFile(EF_TEMP_PATH . '/' . self::$metaFileName);
-            
-            // 9. Изтриваме бекъп-а от temp-a и metata
-            unlink(EF_TEMP_PATH . '/' . $binLogFileNameGz);
+            // 8. Изтриваме бекъп-а от temp-a и metata
+            unlink(EF_TEMP_PATH . '/' . $binLogArchive);
             unlink(EF_TEMP_PATH . '/' . self::$metaFileName);
         }
         
@@ -360,8 +447,12 @@ class backup_Start extends core_Manager
             $keeped['backupInfo'] = $metaArr['backupInfo'];
             file_put_contents(EF_TEMP_PATH . '/' . self::$metaFileName, serialize($keeped));
             
-            // Качваме МЕТАТ-а в сториджа
-            self::$storage->putFile(EF_TEMP_PATH . '/' . self::$metaFileName);
+            // Качваме МЕТАТ-а в сториджа. Ако не успеем, старата мета още сочи към файловете за изтриване
+            if (!self::upload(self::$metaFileName)) {
+                self::unLock();
+                
+                return;
+            }
             
             // Отключваме бекъп-а, защото изтриването на файлове може да е бавна операция
             self::unLock();
@@ -420,9 +511,12 @@ class backup_Start extends core_Manager
             self::$confFileName = self::crypt(self::$confFileName);
         }
         
-        self::$storage->putFile(EF_TEMP_PATH . '/' . self::$confFileName);
+        $res = self::upload(self::$confFileName);
         
+        // Съдържа пароли, а оригиналите са на сървъра - не го оставяме в temp-a
         @unlink(EF_TEMP_PATH . '/' . self::$confFileName);
+        
+        return $res;
     }
     
     
@@ -467,18 +561,25 @@ class backup_Start extends core_Manager
     private static function saveFileMan()
     {
         $unArchived = fileman_Data::getUnArchived(self::$conf->BACKUP_FILEMAN_COUNT_FILES);
+        $failed = array();
         
         foreach ($unArchived as $fileObj) {
             if (file_exists($fileObj->path)) {
                 if (self::$storage->putFile($fileObj->path, BACKUP_FILEMAN_PATH)) {
                     fileman_Data::setArchived($fileObj->id);
                 } else {
-                    self::logErr("backup не записва файл {$fileObj->path} в " . 'backup_' . self::$conf->BACKUP_STORAGE_TYPE);
-                    fileman_Data::setArchived($fileObj->id);
+                    // Остава неархивиран, за да се опита отново при следващото пускане
+                    $failed[] = $fileObj->path;
                 }
             } else {
                 self::logWarning("backup: несъществуващ файл във файлмен-а: {$fileObj->path}");
             }
+        }
+        
+        // Общ запис, за да не се пълни логът, докато сториджът е недостъпен
+        if ($failed) {
+            self::logErr('backup не записва ' . countR($failed) . ' файла в backup_' . self::$conf->BACKUP_STORAGE_TYPE
+                . ', ще се опита отново: ' . implode(', ', array_slice($failed, 0, 5)));
         }
     }
     
@@ -496,7 +597,21 @@ class backup_Start extends core_Manager
             return false;
         }
         
-        return touch(self::$lockFileName);
+        if (!touch(self::$lockFileName)) {
+            
+            return false;
+        }
+        
+        self::$hasLock = true;
+        
+        // finally не се изпълнява при exit и фатална грешка, затова отключваме в края на процеса
+        register_shutdown_function(function () {
+            if (self::$hasLock) {
+                self::unLock();
+            }
+        });
+        
+        return true;
     }
     
     
@@ -509,6 +624,7 @@ class backup_Start extends core_Manager
     {
         self::initialize();
         
+        self::$hasLock = false;
         $res = false;
         
         if (file_exists(self::$lockFileName)) {
@@ -619,7 +735,7 @@ class backup_Start extends core_Manager
     {
         self::initialize();
         
-        return self::saveConf();
+        return self::saveConf() ? 'Конфигурацията е архивирана' : 'Грешка при архивиране на конфигурацията!';
     }
     
     

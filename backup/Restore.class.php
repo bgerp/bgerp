@@ -170,8 +170,9 @@ class backup_Restore extends core_Manager
             $forDelete[] = $zippedNameTmp;
             
             $storage->getFile($fileName, $zippedNameTmp);
-            // Разархивираме файла
-            $cmd = "gunzip -c " . $zippedNameTmp . " > " . $unzippedNameTmp;
+            // Разархивираме файла - по-старите архиви са с gzip
+            $unzip = (substr($fileName, -4) === '.zst') ? 'zstd -dc' : 'gunzip -c';
+            $cmd = $unzip . " < " . $zippedNameTmp . " > " . $unzippedNameTmp;
             exec($cmd, $output, $returnVar);
             if ($returnVar !== 0) {
                 $res['err'][] = "Грешка при разархивиране: " . implode('\n', $output);

@@ -353,7 +353,14 @@ class backup_Setup extends core_ProtoSetup
             return "|*<li class='debug-error'>|mysqldump грешка при свързване!|*</li>";
         }
         
-        // Проверка дали gzip е наличен
+        // Проверка дали zstd е наличен
+        @exec('zstd --version', $output, $returnVar);
+        if ($returnVar !== 0) {
+            
+            return "|*<li class='debug-error'>|Липсва zstd!|*</li>";
+        }
+        
+        // Проверка дали gzip е наличен - за архива на конфигурацията
         @exec('gzip --version', $output, $returnVar);
         if ($returnVar !== 0) {
             

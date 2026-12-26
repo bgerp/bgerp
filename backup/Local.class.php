@@ -65,6 +65,22 @@ class backup_Local extends core_BaseClass
     
     
     /**
+     * Дали файлът със сигурност липсва в сториджа
+     * При проблем с достъпа или връзката връща false
+     *
+     * Част от интерфейса: backup_StorageIntf
+     *
+     * @param string $fileName
+     *
+     * @return bool
+     */
+    public function isMissing($fileName)
+    {
+        return is_dir($this->path) && is_readable($this->path) && !file_exists($this->path . '/' . $fileName);
+    }
+    
+    
+    /**
      * Записва файл в локалния архив
      *
      * Част от интерфейса: backup_StorageIntf
