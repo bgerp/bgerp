@@ -36,6 +36,8 @@ class ai_Wrapper extends plg_ProtoWrapper
         $this->TAB('ai_ScheduledTasks', 'По разписание->Задачи', 'admin,aiMaster');
         $this->TAB('ai_Reports', 'По разписание->Отчети', 'user');
 
+        $this->TAB('aida_Servers', 'Настройки->Връзка', 'admin');
+
         // Вътрешните модели - за програмисти (роля debug)
         $this->TAB('ai_DialogTurns', 'Дебъг->Ходове', 'debug');
         $this->TAB('ai_DialogReferences', 'Дебъг->Връзки', 'debug');

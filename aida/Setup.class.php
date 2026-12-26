@@ -2,6 +2,12 @@
 
 
 /**
+ * Сървърът, който обслужва Аида. Важи само при първото инсталиране: после е записът в aida_Servers
+ */
+defIfNot('AIDA_DEFAULT_SERVER', 'https://smart.bgerp.com');
+
+
+/**
  * Пакетът на Аида за инсталация без smart: разговорите с нея и данните им
  *
  * Класовете на разговора са с имена ai_* (папката ai). Когато има пакет ai от smart, той
@@ -45,6 +51,7 @@ class aida_Setup extends core_ProtoSetup
      * Списък с мениджърите, които съдържа пакета
      */
     public $managers = array(
+        'aida_Servers',
         'ai_Dialogs',
         'ai_DialogAccess',
         'ai_DialogVisits',
@@ -100,6 +107,8 @@ class aida_Setup extends core_ProtoSetup
             'controller' => 'ai_ScheduledTaskDocuments', 'action' => 'DeleteOld', 'period' => 1440, 'offset' => 75, 'timeLimit' => 120),
         array('systemId' => 'Close expired AI document watches', 'description' => 'Спира следенето на документи с изтекъл срок',
             'controller' => 'ai_ScheduledTaskWatches', 'action' => 'CloseExpired', 'period' => 60, 'offset' => 23, 'timeLimit' => 60),
+        array('systemId' => 'Check Aida server', 'description' => 'Проверява връзката на Аида с нейния сървър',
+            'controller' => 'aida_Servers', 'action' => 'Check', 'period' => 10, 'offset' => 3, 'timeLimit' => 45),
     );
 
 
