@@ -42,6 +42,14 @@ function filemanGuardForm(form, job, messages) {
 }
 
 
+function filemanAttachmentMarker(field, fh) {
+    const start = field.value.indexOf('[file=' + fh + ']');
+    if (start < 0) return;
+    const end = field.value.indexOf('[/file]', start);
+    if (end > start) return field.value.slice(start, end + 7);
+}
+
+
 // Търсим маркера на новото му място, без да връщаме предишна версия на целия текст.
 function filemanRemoveMarker(field, marker, inserted) {
     const value = field.value;
@@ -281,7 +289,7 @@ function filemanFormUploadManager(options, onChange, onComplete) {
 
 /**
  * Един транспорт за файл. Преди продължаване сървърът решава какво липсва.
- * onComplete връща true само ако текущото поле е приело файла.
+ * onComplete връща true, когато полето или списъкът е приел файла.
  */
 function filemanUploadManager(options, onChange, onComplete, panel) {
     const {app, owner, bucket, page, error} = options;
@@ -294,13 +302,14 @@ function filemanUploadManager(options, onChange, onComplete, panel) {
     const identity = data => data.name + '|' + data.sha256;
     const jobs = new Set(), attached = new Set();
     const hosted = !!panel;
+    const guardPage = hosted || options.uploadOnly;
     let queue = Promise.resolve();
 
     function hasTarget() {
         return !!onComplete && (!options.hasTarget || options.hasTarget());
     }
 
-    // Смяната на панела е безопасна. Само напускането на основната страница спира транспорта.
+    // При качване от панел или без форма предупреждаваме само при напускане на основната страница.
     function leaving(event) {
         if (![...jobs].some(job => job.state !== 'remote' && (job.busy || job.state === 'queued'))) return;
         event.preventDefault();
@@ -324,7 +333,7 @@ function filemanUploadManager(options, onChange, onComplete, panel) {
         jobs.delete(job);
         if (jobs.size) return;
         panel?.removeEventListener('pagehide', detach);
-        if (hosted) window.removeEventListener('beforeunload', leaving);
+        if (guardPage) window.removeEventListener('beforeunload', leaving);
     }
 
     function release(job) {
@@ -345,7 +354,7 @@ function filemanUploadManager(options, onChange, onComplete, panel) {
     }
 
     function register(job) {
-        if (hosted && !jobs.size) {
+        if (guardPage && !jobs.size) {
             panel?.addEventListener('pagehide', detach);
             window.addEventListener('beforeunload', leaving);
         }
@@ -419,7 +428,9 @@ function filemanUploadManager(options, onChange, onComplete, panel) {
         }
         if (job.cancelled) return;
         if (result.acknowledged && !job.data.delivered) return forget(job, 'ack');
-        if (attach && hasTarget() && onComplete(job, result)) {
+        // В „Моите файлове“ крайният резултат е самият файл, включително след F5.
+        const uploadOnly = options.uploadOnly && job.data.page === page;
+        if ((attach || uploadOnly) && hasTarget() && onComplete(job, result)) {
             if (!options.token) attached.add(identity(job.data));
             await forget(job, 'ack');
             if (job.close) onChange?.(job, 'close');

@@ -99,7 +99,7 @@ class fileman_RichTextPlg extends core_Plugin
         $tpl->push('fileman/css/richtextPaste.css', 'CSS', true);
         fileman_Upload::addTransportAssets($tpl);
         $tpl->push('fileman/js/richtextPaste.js', 'JS', true);
-        $messages = json_encode(array(
+        $messages = json_encode(fileman_Upload::addSelectionAssets($tpl) + array(
             'large' => fileman_Upload::getLargeUploadOptions(),
             'maxBytes' => fileman_Upload::PASTE_MAX_BYTES,
             'prepare' => tr('Подготовка на файл||Preparing file'),

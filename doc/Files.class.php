@@ -834,8 +834,9 @@ class doc_Files extends core_Manager
             if (isset($usersArr)) {
                 $data->query = fileman_Files::getQuery();
 
-                // Новата заявка също чете от репликата, както заявката на списъка
-                $data->query->onReplica = true;
+                // Веднага след качване репликата може още да няма новите файлове.
+                $data->refreshMyFiles = $filter->range === '__myFiles' && Request::get('ajax_mode') && Request::get('refreshMyFiles');
+                $data->query->onReplica = !$data->refreshMyFiles;
 
                 if (isset($filter->search) && preg_match('/\.\w+/ui', $filter->search, $m)) {
                     $data->query->where(array("#name LIKE '%[#1#]'", $m[0]));
@@ -997,17 +998,33 @@ class doc_Files extends core_Manager
             return;
         }
 
+        $attr = fileman_Files::getPickerAttributes($bucketId, self::UPLOAD_CALLBACK);
         $data->toolbar->addFnBtn('Качване', '', array(
             'id' => 'btnUpload',
             'ef_icon' => 'img/16/add.png',
             'title' => 'Качване на файлове',
-            'data-file-picker' => fileman_Files::getUrLForAddFile($bucketId, self::UPLOAD_CALLBACK, null, true),
-            'data-file-callback' => self::UPLOAD_CALLBACK,
+            'data-file-picker' => $attr['data-file-resume'] ?? $attr['data-file-picker'],
+            'data-file-upload-only' => '1',
+            'data-file-refresh' => tr('Обнови списъка||Refresh list'),
             'data-dialog-title' => tr('Качване на файлове'),
-            'data-dialog-close' => tr('Готово||Done'),
-            'aria-haspopup' => 'dialog',
-        ));
+        ) + $attr);
         $data->haveUploadBtn = true;
+    }
+
+
+    /** Използваме същите права, филтри, подредба и страниране като при отваряне на списъка. */
+    public static function on_BeforeRenderList($mvc, &$tpl, $data)
+    {
+        if (empty($data->refreshMyFiles)) {
+
+            return;
+        }
+
+        $data->listTableMvc = clone $mvc;
+        core_App::outputJson(array(
+            'table' => plg_RefreshRows::getContent($mvc->renderListTable($data)),
+            'pager' => (string) $mvc->renderListPager($data),
+        ));
     }
 
 
@@ -1023,20 +1040,7 @@ class doc_Files extends core_Manager
 
         $tpl = new ET($tpl);
         fileman_Files::addPickerAssets($tpl);
-
-        // Списъкът се обновява след затваряне на диалога, за да се качат всички избрани файлове
-        $tpl->appendOnce("
-            function " . self::UPLOAD_CALLBACK . "() {
-                if (!window.myFilesUploaded) {
-                    window.myFilesUploaded = true;
-                    var dialog = document.querySelector('dialog.ef-frame-dialog[open]');
-                    // При затваряне диалогът се връща назад в историята
-                    window.addEventListener(dialog ? 'popstate' : 'focus', function () { location.reload(); }, {once: true});
-                }
-
-                return true;
-            }
-        ", 'SCRIPTS');
+        $tpl->push('doc/js/myFiles.js', 'JS', true);
     }
 
 

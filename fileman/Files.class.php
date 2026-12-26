@@ -1876,7 +1876,9 @@ class fileman_Files extends core_Master
             'data-file-picker' => self::getUrLForAddFile($bucketId, $callback),
             'data-file-callback' => $callback,
             'data-dialog-title' => tr('Прикачване на файл'),
-            'data-dialog-close' => tr('Готово||Done'),
+            'data-dialog-close' => tr('Затвори||Close'),
+            'data-dialog-hide' => tr('Скрий||Hide'),
+            'data-dialog-done' => tr('Готово||Done'),
             'aria-haspopup' => 'dialog',
         );
         if (core_Users::getCurrent() > 0) {
@@ -1917,7 +1919,8 @@ class fileman_Files extends core_Master
         }
         
         $settings = json_encode(array('filePicker' => $url, 'fileCallback' => $callback,
-            'dialogTitle' => tr('Прикачване на файл'), 'dialogClose' => tr('Готово||Done')), JSON_HEX_TAG | JSON_HEX_APOS);
+            'dialogTitle' => tr('Прикачване на файл'), 'dialogClose' => tr('Затвори||Close'),
+            'dialogHide' => tr('Скрий||Hide'), 'dialogDone' => tr('Готово||Done')), JSON_HEX_TAG | JSON_HEX_APOS);
 
         return "if (window.filemanPicker) { filemanPicker.open(this, {$settings}); } else { openWindow('{$url}', '{$windowName}', '{$args}'); } return false;";
     }

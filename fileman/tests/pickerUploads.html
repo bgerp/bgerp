@@ -13,13 +13,21 @@
     <textarea id="body" name="body">start end</textarea>
     <button type="button" data-file-picker="filePicker.html?hosted" data-file-callback="placeFile_body"
         data-file-scope="test-1" data-file-upload="/mock" data-file-resume="filePicker.html?hosted"
-        data-dialog-title="File" data-dialog-close="Done">Files</button>
+        data-dialog-title="File" data-dialog-close="Close" data-dialog-hide="Hide" data-dialog-done="Done">Files</button>
     <input type="hidden" id="source_id" name="source">
     <button type="button" data-file-picker="filePicker.html?hosted" data-file-callback="setInputFilesource"
         data-file-scope="test-1" data-file-upload="/mock" data-file-resume="filePicker.html?hosted"
         data-dialog-title="File" data-dialog-close="Done">Single</button>
     <input name="other" id="other">
 </form>
+<div class="listBlock doc_Files">
+    <input id="filter" value="txt">
+    <div class="top-pager"></div><div class="listRows">Empty</div><div class="bottom-pager"></div>
+    <button type="button" data-file-picker="filePicker.html?hosted" data-file-callback="myFiles_placeFile_"
+        data-file-scope="test-1" data-file-upload="/mock" data-file-resume="filePicker.html?hosted"
+        data-file-upload-only="1" data-file-refresh="Refresh list"
+        data-dialog-title="Upload files" data-dialog-close="Done">My files</button>
+</div>
 <script src="../../jquery/3.7.1/jquery.min.js"></script>
 <script src="../../js/efCommon.js"></script>
 <script src="../../js/frameDialog.js"></script>
@@ -31,6 +39,7 @@
 <script src="../js/pickerUploads.js"></script>
 <script src="../js/richtextPaste.js"></script>
 <script src="../../doc/js/documentPicker.js"></script>
+<script src="../../doc/js/myFiles.js"></script>
 <script>
 const find = selector => document.querySelector(selector);
 const form = find('form'), editor = find('#body'), report = find('#report');
@@ -38,6 +47,16 @@ const options = {owner:'test', app:'parent-upload-test', error:'Error', incomple
 const inPanel = location.search === '?panel';
 if (inPanel) options.large = {threshold:1, heading:'File', local:'Here', tab:'New tab', cancel:'Cancel', hint:'Select tab'};
 const started = [], sent = [], acknowledged = [], discarded = [], blocked = new Map();
+const refreshes = [];
+let failRefresh = false;
+const originalFetch = window.fetch;
+window.fetch = async (url, opts) => {
+    if (opts?.body?.get?.('refreshMyFiles') !== '1') return originalFetch(url, opts);
+    if (url !== location.href || opts.method !== 'POST' || opts.body.get('ajax_mode') !== '1') throw Error('wrong list request');
+    refreshes.push(url);
+    if (failRefresh) return {ok:false};
+    return {ok:true, json:async () => ({table:'<div class="listRows">' + acknowledged.join(' ') + '</div>', pager:'2'})};
+};
 const single = () => find('#source_id');
 const submit = () => form.dispatchEvent(new Event('submit', {bubbles:true, cancelable:true}));
 function setInputFilesource(fh) { single().value = fh; }
@@ -72,7 +91,9 @@ function filemanUploadClient(url) {
             return new Promise(resolve => {
                 const complete = () => {
                     blocked.delete(file.name);
-                    resolve({ok:true, uploadId:file.name, fh:file.name.split('.')[0], fileName:file.name});
+                    const id = file.name.split('.')[0];
+                    resolve(file.name.endsWith('.png') ? {ok:true, uploadId:file.name, title:id} :
+                        {ok:true, uploadId:file.name, fh:id, fileName:file.name});
                 };
                 blocked.set(file.name, complete);
                 cancel = () => { blocked.delete(file.name); resolve({ok:false, interrupted:true}); };
@@ -98,7 +119,8 @@ filemanUploadCenter({...options, title:'Uploads', close:'Close', attach:'Attach 
 filemanPicker.configure(options);
 
 async function open(singleFile = false) {
-    find(singleFile ? '[data-file-callback="setInputFilesource"]' : '[data-file-callback="placeFile_body"]').click();
+    const callback = singleFile === 'list' ? 'myFiles_placeFile_' : singleFile ? 'setInputFilesource' : 'placeFile_body';
+    find('[data-file-callback="' + callback + '"]').click();
     const frame = find('.ef-dialog-frame');
     await waitFor(() => frame.contentDocument?.querySelector('#uploadsTitle')?.textContent.includes('Safe to close'));
     return frame;
@@ -108,6 +130,7 @@ function start(frame, ...names) {
     const data = new child.DataTransfer();
     for (const name of names) data.items.add(new child.File([name], name));
     child.dispatchEvent(new child.ClipboardEvent('paste', {clipboardData:data, cancelable:true}));
+    child.document.querySelector('#uploadBtn').click();
 }
 async function closePicker(back = false) {
     const popped = new Promise(resolve => window.addEventListener('popstate', resolve, {once:true}));
@@ -244,6 +267,9 @@ async function testPanelPaste() {
     const data = new chat.DataTransfer();
     for (const name of ['paste1.txt', 'paste2.txt']) data.items.add(new chat.File([name], name));
     question.dispatchEvent(new chat.ClipboardEvent('paste', {clipboardData:data, bubbles:true, cancelable:true}));
+    await waitFor(() => find('.ef-dialog-frame')?.contentDocument?.querySelectorAll('.fm-choice').length === 2);
+    check(!blocked.size && !sent.length && !panel.contentDocument.querySelector('dialog'), 'panel paste opens one shared preview before upload');
+    find('.ef-dialog-frame').contentDocument.querySelector('#uploadBtn').click();
     await waitFor(() => blocked.has('paste1.txt'));
     panel.remove();
     blocked.get('paste1.txt')();
@@ -346,12 +372,168 @@ async function testStaleRefresh() {
     const badge = find('.fm-upload-badge');
     check(badge.hidden || !badge.textContent.startsWith('↑'), 'late refresh does not bring back an attached file');
 }
+async function testMyFiles() {
+    const original = location.href;
+    history.replaceState(history.state, '', '?range=__myFiles&fileType=txt');
+    const filter = find('#filter'), editorText = editor.value;
+    filter.value = 'unsent filter';
+    const store = filemanUploadStore(options.app);
+    await store.save({key:'foreign', owner:options.owner, bucket:1, page:'another-form', name:'other.txt',
+        created:Date.now(), until:Date.now() + 60000, complete:true, uploadId:'other.txt'});
+    let frame = await open('list');
+    start(frame, 'list1.txt', 'list2.txt', 'list3.txt');
+    await closePicker();
+    await waitFor(() => blocked.has('list1.txt'));
+    check(submit() && !window.dispatchEvent(new Event('beforeunload', {cancelable:true})),
+        'My files guards navigation after Done without blocking an unrelated form');
+    frame = await open('list');
+    check(frame.contentDocument.querySelectorAll('.uploadFileBlock').length === 3, 'reopen shows only the list batch');
+    blocked.get('list1.txt')();
+    await waitFor(() => blocked.has('list2.txt') && frame.contentDocument.querySelector('.uploaded-title'));
+    await closePicker(true);
+    await waitFor(() => find('.listRows').textContent.includes('list1.txt'));
+    check(blocked.has('list2.txt') && refreshes.at(-1) === location.href && find('#filter') === filter &&
+        filter.value === 'unsent filter' && find('.top-pager').textContent === '2' && find('.bottom-pager').textContent === '2',
+        'filtered rows and both pagers refresh without replacing the filter or interrupting the next file');
+    const panel = await center();
+    await waitFor(() => panel.querySelector('button[aria-label="Cancel list3.txt"]'));
+    const confirm = window.confirm;
+    window.confirm = () => true;
+    panel.querySelector('button[aria-label="Cancel list3.txt"]').click();
+    window.confirm = confirm;
+    panel.close();
+    failRefresh = true;
+    blocked.get('list2.txt')();
+    await waitFor(() => find('.doc_Files button:not([data-file-picker])'));
+    const retry = find('.doc_Files button:not([data-file-picker])');
+    check(retry.textContent === 'Refresh list' && acknowledged.includes('list2.txt'),
+        'failed refresh keeps the upload and offers a list retry');
+    failRefresh = false;
+    retry.click();
+    await waitFor(() => find('.listRows').textContent.includes('list2.txt'));
+    check(!retry.isConnected && sent.filter(name => name === 'list2.txt').length === 1, 'retry fetches only the list');
+    check(!started.includes('list3.txt') && editor.value === editorText && !acknowledged.includes('other.txt') &&
+        (await store.list(options.owner)).some(item => item.key === 'foreign') &&
+        window.dispatchEvent(new Event('beforeunload', {cancelable:true})),
+        'cancel only the queued file and leave the other form and its pending attachment alone');
+    await store.remove('foreign');
+    history.replaceState(history.state, '', original);
+}
+function enablePaste() {
+    const trigger = find('[data-file-picker]');
+    trigger.dataset.pasteFile = JSON.stringify({...options, bucket:1, url:'/mock', token:'test-file'});
+    const gallery = document.createElement('span');
+    gallery.dataset.pasteImage = JSON.stringify({...options, bucket:2, url:'/mock', token:'test-img', extensions:['png']});
+    form.append(gallery);
+    bindRichtextPaste({maxBytes:10000, prepare:'Preparing', uploading:'Uploading', error:'Error', attach:'Insert'});
+}
+async function testRichSelection() {
+    enablePaste();
+    editor.value = 'first last';
+    const label = () => find('.ef-frame-dialog button')?.textContent;
+    async function prepare(drop, ...names) {
+        editor.focus();
+        editor.setSelectionRange(5, 5);
+        const data = new DataTransfer();
+        for (const name of names) data.items.add(new File([name], name, {type:name.endsWith('.png') ? 'image/png' : 'text/plain'}));
+        const config = {bubbles:true, cancelable:true};
+        editor.dispatchEvent(drop ? new DragEvent('drop', {...config, dataTransfer:data}) :
+            new ClipboardEvent('paste', {...config, clipboardData:data}));
+        await waitFor(() => find('.ef-dialog-frame')?.contentDocument?.querySelectorAll('.fm-choice').length === names.length);
+        return find('.ef-dialog-frame').contentDocument;
+    }
+    let doc = await prepare(true, 'ignore.txt');
+    check(label() === 'Close' && submit() && !started.includes('ignore.txt'), 'drop previews without submitting, copying or guarding the form');
+    await closePicker();
+    check(editor.value === 'first last' && !started.includes('ignore.txt'), 'Close discards an unstarted selection');
+    doc = await prepare(false, 'photo.png', 'skip.txt', 'order.txt');
+    doc.querySelector('[aria-label="Remove skip.txt"]').click();
+    doc.querySelector('[aria-label="Up order.txt"]').click();
+    check(doc.querySelector('.fm-name').textContent.startsWith('order.txt') && doc.querySelector('.fm-choice img') &&
+        doc.querySelector('.fm-total').textContent.includes('2 files') && !started.includes('photo.png'), 'preview, remove, reorder and recompute size before start');
+    doc.querySelector('#uploadBtn').click();
+    await waitFor(() => blocked.has('order.txt'));
+    check(label() === 'Hide' && !submit() && !started.includes('photo.png'), 'Hide during ordered RichEdit uploads');
+    await closePicker(true);
+    blocked.get('order.txt')();
+    await waitFor(() => blocked.has('photo.png'));
+    let frame = await open();
+    check(frame.contentDocument.querySelectorAll('.uploadFileBlock').length === 1 && label() === 'Hide',
+        'reopened picker follows pending gallery uploads');
+    blocked.get('photo.png')();
+    await waitFor(() => label() === 'Done' && acknowledged.includes('photo.png'));
+    check(editor.value.indexOf('[file=order]') > 0 && editor.value.indexOf('[img=#photo]') > editor.value.indexOf('[file=order]') &&
+        !started.includes('skip.txt') && submit(), 'mixed ordered results inserted once before Done');
+    const remove = frame.contentDocument.querySelectorAll('.fm-detach');
+    remove[1].click();
+    check(editor.value.includes('[file=order]') && !editor.value.includes('[img=#photo]'), 'detach only the selected image from the text');
+    const original = editor.value;
+    const repeated = original + '[file=order]another name[/file]';
+    editor.value = repeated;
+    remove[0].click();
+    check(editor.value === repeated && frame.contentDocument.querySelector('#add-success-info').textContent.includes('Check in text'),
+        'never choose between references to the same file with different names');
+    editor.value = original;
+    await closePicker();
+    frame = await open();
+    frame.contentDocument.querySelector('.fm-detach').click();
+    check(!editor.value.includes('[file=order]') && label() === 'Close', 'detach file also updates the dialog');
+    await closePicker();
+    doc = await prepare(true, 'kept.txt', 'stop1.txt', 'stop2.txt');
+    doc.querySelector('#uploadBtn').click();
+    await waitFor(() => blocked.has('kept.txt'));
+    blocked.get('kept.txt')();
+    await waitFor(() => blocked.has('stop1.txt'));
+    doc.defaultView.confirm = () => false;
+    doc.querySelector('.fm-stop-batch').click();
+    check(blocked.has('stop1.txt') && label() === 'Hide', 'declining Stop keeps the batch running');
+    doc.defaultView.confirm = () => true;
+    doc.querySelector('.fm-stop-batch').click();
+    await waitFor(() => discarded.includes('stop1.txt') && !form.deferRichtextRefresh);
+    check(!blocked.size && !started.includes('stop2.txt') && editor.value.includes('[file=kept]') &&
+        doc.querySelectorAll('.fm-choice').length === 2 && doc.querySelector('#uploadBtn').textContent === 'Upload again',
+        'Stop keeps completed attachments and offers only cancelled originals for retry');
+    doc.querySelector('#uploadBtn').click();
+    await waitFor(() => blocked.has('stop1.txt'));
+    blocked.get('stop1.txt')();
+    await waitFor(() => blocked.has('stop2.txt'));
+    blocked.get('stop2.txt')();
+    await waitFor(() => label() === 'Done' && submit());
+    check(started.filter(name => name === 'kept.txt').length === 1 && editor.value.includes('[file=stop2]') &&
+        doc.querySelectorAll('.fm-detach').length === 3, 'retry skips completed files and keeps them in the dialog');
+    await closePicker();
+    doc = await prepare(false, 'reloadPaste.txt');
+    doc.querySelector('#uploadBtn').click();
+    await waitFor(() => blocked.has('reloadPaste.txt'));
+    await closePicker();
+    sessionStorage.setItem('paste-test-log', report.textContent);
+    location.reload();
+}
 async function run() {
     if (inPanel) return;
+    const pasted = sessionStorage.getItem('paste-test-log');
+    if (pasted) {
+        sessionStorage.removeItem('paste-test-log');
+        report.textContent = pasted;
+        enablePaste();
+        await waitFor(() => find('.richtext-paste-status')?.textContent.includes('Insert') &&
+            find('.fm-upload-badge:not([hidden])')?.textContent.includes('1/1'));
+        const frame = await open();
+        await waitFor(() => frame.contentDocument.querySelector('#uploads button'));
+        check(!editor.value.includes('[file=') && !started.length, 'reload after Hide recovers paste without automatic insertion or resending');
+        frame.contentDocument.querySelector('#uploads button').click();
+        await waitFor(() => acknowledged.includes('reloadPaste.txt') && submit());
+        check(editor.value.split('[file=reloadPaste]').length === 2, 'recovered file inserted once by explicit command');
+        await closePicker();
+        report.textContent += '\nPASS';
+        return;
+    }
     const log = sessionStorage.getItem('parent-test-log');
     if (log) {
         report.textContent = log;
         sessionStorage.removeItem('parent-test-log');
+        await waitFor(() => find('.listRows').textContent.includes('myReload.txt'));
+        check(acknowledged.join() === 'myReload.txt', 'My files finishes after reload without an Attach step');
         await waitFor(() => find('.fm-upload-badge:not([hidden])')?.textContent.includes('1/1'));
         check(!find('.ef-dialog-frame') && !single().value && !started.length, 'closed dialog stays closed after reload, no implicit attachment');
         const panel = await center();
@@ -365,7 +547,8 @@ async function run() {
         await testSecondSelection(true);
         await testRecentSelection();
         await testStaleRefresh();
-        report.textContent += '\nPASS';
+        await testMyFiles();
+        await testRichSelection();
         return;
     }
     const store = filemanUploadStore(options.app);
@@ -472,6 +655,11 @@ async function run() {
     frame.contentDocument.dispatchEvent(new KeyboardEvent('keydown', {key:'Escape'}));
     await waitFor(() => !find('.ef-dialog-frame') && !history.state.efDialog);
     check(!form.querySelector('iframe') && form.deferRichtextRefresh, 'Escape leaves the job with the parent');
+    frame = await open('list');
+    start(frame, 'myReload.txt');
+    await closePicker();
+    await waitFor(() => blocked.has('myReload.txt'));
+    check(blocked.has('fresh1.txt'), 'My files and a field can upload to the same bucket independently');
     sessionStorage.setItem('parent-test-log', report.textContent);
     location.reload();
 }

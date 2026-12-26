@@ -1,11 +1,82 @@
-// Изборът и потвърждението са синхронни. Мениджърът изпраща ack едва след
-// прикачване в същото поле. В рамката няма произволен избор на функция в родителя.
+// Мениджърът изпраща ack след потвърждение от същото поле или от списъка.
+// В рамката няма произволен избор на функция в родителя.
 (function () {
     if (window.filemanPicker) return;
     const embedded = window.efFrameDialog?.embedded;
     const host = embedded && window.frameElement.filemanPicker;
     const queues = new WeakMap();
+    const panels = new WeakMap();
     let settings;
+
+    // Един изглед за обикновените прикачвания и смесените групи от RichEdit.
+    // Тук остават само текущите задачи и имената на последно вмъкнатите файлове.
+    function panelFor(owner) {
+        if (panels.has(owner)) return panels.get(owner);
+        const jobs = new Map(), results = [];
+        let view, update;
+        const editor = owner.tagName === 'TEXTAREA';
+        const form = owner.form;
+        function attached(item) {
+            return !editor || item.marker && owner.value.includes(item.marker);
+        }
+        function detach(item) {
+            if (!editor || !view?.valid() || owner.form !== form || !results.includes(item) || !attached(item)) return false;
+            // Една и съща препратка може да има различни надписи в текста.
+            const ref = item.marker.slice(0, item.marker.indexOf(']') + 1);
+            if (owner.value.indexOf(ref) !== owner.value.lastIndexOf(ref)) return false;
+            if (!window.filemanUploadCenter?.detach?.(owner, item.key)) {
+                filemanRemoveMarker(owner, item.marker, item.inserted);
+            }
+            if (attached(item)) return false;
+            results.splice(results.indexOf(item), 1);
+            update?.();
+            return true;
+        }
+        const panel = {
+            changed(job, state, detail) {
+                if (state === 'removed') jobs.delete(job);
+                else jobs.set(job, {state, detail});
+                update?.();
+                if (view?.valid()) view.changed(job, state, detail);
+            },
+            uploaded(job, result, action, inserted) {
+                const item = {fileName: result.storedName || result.fileName || job.data.name,
+                    size: job.data.size, url: result.url};
+                if (editor) {
+                    item.marker = result.title ? '[img=#' + result.title + ']' : filemanAttachmentMarker(owner, result.fh);
+                    if (item.marker) {
+                        item.key = job.data.key;
+                        item.inserted = inserted;
+                        item.detach = () => detach(item);
+                    }
+                }
+                results.push(item);
+                if (view?.valid()) view.uploaded(item, action);
+            },
+            watch(fn) {
+                update = fn;
+                update();
+                return () => { if (update === fn) update = null; };
+            },
+            connect(next) {
+                view = next;
+                for (const [job, row] of jobs) next.changed(job, row.state, row.detail);
+                for (const item of results) if (attached(item)) next.uploaded(item);
+                return () => { if (view === next) view = null; };
+            },
+            start() { if (!jobs.size) results.length = 0; },
+            get pending() { return jobs.size > 0; },
+            get active() {
+                for (const {state} of jobs.values()) {
+                    if (!['complete', 'expired', 'error', 'mismatch', 'select', 'interrupted'].includes(state)) return true;
+                }
+                return false;
+            },
+            get completed() { return results.some(attached); }
+        };
+        panels.set(owner, panel);
+        return panel;
+    }
 
     function fieldFor(win, callback) {
         const input = /^(?:placeFile_)?setInputFile(.+)$/.exec(callback);
@@ -67,11 +138,18 @@
         return !!result;
     }
 
+    // Само изрично обозначен бутон може да качва без поле. Липсващо поле е null.
+    function uploadOnly(button, field) {
+        return field === undefined && button.dataset.fileUploadOnly === '1';
+    }
+
     // Не пазим URL, сесийни данни или имена на файлове в историята.
     function fieldKey(button) {
         const {fileScope, fileCallback} = button.dataset;
+        if (!fileScope) return null;
         const field = fieldFor(window, fileCallback);
-        if (!fileScope || !field) return null;
+        if (uploadOnly(button, field)) return JSON.stringify([fileScope, location.pathname, 'upload', fileCallback]);
+        if (!field) return null;
         return JSON.stringify([fileScope, location.pathname, Array.from(document.forms).indexOf(field.form),
             field.name || field.id, field.type]);
     }
@@ -95,18 +173,21 @@
         if (!settings || !page || !fileUpload || !fileScope?.startsWith(settings.owner + '-')) return;
         const target = bind(window, fileCallback);
         const {field} = target;
-        if (!field || !target.valid()) return;
+        const standalone = uploadOnly(button, field);
+        const owner = standalone ? button : field;
+        if (!owner || !target.valid()) return;
         const bucket = Number(fileScope.slice(settings.owner.length + 1));
         if (!Number.isInteger(bucket) || bucket <= 0) return;
-        const current = queues.get(field);
+        const current = queues.get(owner);
         if (current && !current.idle()) {
             if (current.page === page && current.valid()) return current;
             return;
         }
-        const options = {...settings, page, onlyPage, bucket, url: fileUpload,
-            multiple: fileCallback.startsWith('placeFile_')};
-        const queue = filemanPickerUploads(target, options);
-        queues.set(field, queue);
+        // Списъкът не бива да потвърждава чакащи прикачвания от други форми в същата кофа.
+        const options = {...settings, page, onlyPage: onlyPage || standalone, bucket, url: fileUpload,
+            uploadOnly: standalone, multiple: standalone || fileCallback.startsWith('placeFile_')};
+        const queue = filemanPickerUploads(target, options, panelFor(owner));
+        queues.set(owner, queue);
         return queue;
     }
 
@@ -127,36 +208,81 @@
         else recover();
     }
 
-    function open(button, data = button.dataset, restore = false) {
-        const {filePicker, fileCallback, dialogTitle, dialogClose} = data;
+    function prepare(button, field, selection) {
+        if (!button?.dataset.fileResume || !settings || !window.efFrameDialog ||
+            fieldFor(window, button.dataset.fileCallback) !== field || !bind(window, button.dataset.fileCallback).valid()) return false;
+        // Резервираме идентификаторите в историята на редактора преди pushState на диалога.
+        selection.reserve();
+        return open(button, button.dataset, false, selection);
+    }
+
+    function open(button, data = button.dataset, restore = false, selection) {
+        const {filePicker, fileCallback, dialogTitle, dialogClose, dialogHide, dialogDone} = data;
         const field = fieldFor(window, fileCallback);
         if (field === null || field?.disabled || field?.readOnly) return;
         const key = data.fileResume && fieldKey(button);
         const page = uploadPage(key, button);
         const editor = field?.tagName === 'TEXTAREA';
-        if (window.efFrameDialog?.open(restore ? data.fileResume : filePicker, {
+        const panel = page && panelFor(field || button);
+        if (!editor) panel?.start();
+        const upload = restore || selection || panel?.pending;
+        if (window.efFrameDialog?.open(upload ? data.fileResume : filePicker, {
             title: dialogTitle, closeLabel: dialogClose, restore,
             returnFocus: editor ? field : button,
-            onFrame(frame, status, saveState) {
+            onFrame(frame, status, saveState, setCloseLabel) {
                 const picker = frame.filemanPicker = bind(window, fileCallback, status);
                 const {attach} = picker;
+                picker.files = selection?.files || [];
+                let chosen = false, started = panel?.pending;
+                picker.refresh = () => {
+                    const done = !picker.files.length && !panel?.pending && (chosen || panel?.completed);
+                    if (!done && !panel?.pending) status.textContent = '';
+                    setCloseLabel(panel?.active ? dialogHide : done ? dialogDone : dialogClose);
+                };
+                if (panel) {
+                    const unwatch = panel.watch(picker.refresh);
+                    status.closest('dialog').addEventListener('close', unwatch, {once: true});
+                }
                 // Качванията на същото поле трябва да знаят за избора от „Последни“ и „От URL“.
                 picker.attach = (...choice) => {
                     const queue = picker.field && queues.get(picker.field);
-                    return queue ? queue.choose(() => attach(...choice)) : attach(...choice);
+                    const action = queue ? queue.choose(() => attach(...choice)) : attach(...choice);
+                    if (action) chosen = true;
+                    picker.refresh();
+                    return action;
                 };
                 picker.page = page || frame.name;
                 if (page) picker.connect = (owner, bucket, view) => {
                     if (!picker.valid() || owner !== settings?.owner || data.fileScope !== owner + '-' + bucket) return;
-                    return queueFor(button, page)?.connect({...view, valid: picker.valid, attach});
+                    const queue = queueFor(button, page);
+                    if (!queue) return;
+                    const next = {...view, valid: picker.valid, attach};
+                    const manager = queue.connect(next);
+                    const disconnect = panel.connect(next);
+                    return {
+                        ready: manager.ready,
+                        describe: selection?.describe,
+                        add(files, copy, separate) {
+                            if (!picker.valid()) return;
+                            if (!started) {
+                                panel.start();
+                                view.clear();
+                            }
+                            started = true;
+                            if (selection) return selection.start(files, separate);
+                            return manager.add(files, copy, separate);
+                        },
+                        disconnect() { disconnect(); manager.disconnect(); }
+                    };
                 };
                 picker.chosen = new Set();
                 picker.pending = active => {
                     if (key) saveState({filemanPicker: active ? key : null});
                 };
             }
-        })) return;
+        })) return true;
 
+        if (selection) return false;
         if (restore) return;
         try { sessionStorage.removeItem('disabledRowArr'); } catch (error) {}
         const size = matchMedia('(max-width: 700px)').matches ? '' : 'width=400,height=530,';
@@ -179,7 +305,7 @@
         field.dispatchEvent(new Event('input', {bubbles: true}));
     }
 
-    window.filemanPicker = {open, target, close, select, embedded, host, configure, insertFile};
+    window.filemanPicker = {open, prepare, panelFor, target, close, select, embedded, host, configure, insertFile};
 
     document.addEventListener('click', event => {
         const button = event.target.closest('[data-file-picker]');

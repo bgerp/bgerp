@@ -85,8 +85,45 @@ function bindRichtextPaste(messages) {
         if (clipboard) handled.add(field);
         const fileOptions = fileButton && readOptions(fileButton.dataset.pasteFile);
         const imageOptions = imageButton && readOptions(imageButton.dataset.pasteImage);
-        const pending = uploads.get(field) || createUpload(field);
-        pending.add(files, fileOptions, imageOptions);
+        const form = field.form;
+        // Мобилната клавиатура може да премести курсора при отваряне на диалога.
+        let place = {value: field.value, start: field.selectionStart, end: field.selectionEnd};
+        const describeUpload = file => describe(file, fileOptions, imageOptions);
+        const selection = {
+            files,
+            describe(file) {
+                const {name, image, error} = describeUpload(file);
+                return {name, image, error};
+            },
+            reserve() {
+                if (fileOptions?.url) getManager(field, fileOptions, false);
+                if (imageOptions?.url) getManager(field, imageOptions, true);
+            },
+            start(ordered, separate) {
+                if (!field.isConnected || field.form !== form || field.readOnly || field.disabled || form?.inert) return;
+                const pending = uploads.get(field) || createUpload(field);
+                pending.add(ordered, describeUpload, separate, place);
+                place = null;
+            }
+        };
+        if (!window.filemanPicker?.prepare(fileButton, field, selection)) {
+            // Редактор само с галерия или браузър без вграден файлов диалог.
+            filemanUploadSelection.fallback(selection, messages);
+        }
+    }
+
+    function describe(file, fileOptions, imageOptions) {
+        let name = file.name || 'clipboard';
+        if (!name.includes('.') && /^image\/[a-z0-9]+$/i.test(file.type)) name += '.' + file.type.slice(6);
+        const ext = name.includes('.') ? name.split('.').pop().toLowerCase() : '';
+        const image = Array.isArray(imageOptions?.extensions) && imageOptions.extensions.includes(ext);
+        const options = image ? imageOptions : fileOptions;
+        if (image && ext === 'jpe' && options.extensions.includes('jpg')) name = name.slice(0, -3) + 'jpg';
+        const limit = Math.min(options?.maxSize || Infinity, messages.maxBytes);
+        let error;
+        if (!options?.url) error = messages.notAllowed;
+        else if (file.size > limit) error = messages.tooLarge + ' (' + sizeText(file.size) + ', ' + messages.limit + ' ' + sizeText(limit) + ')';
+        return {name, image, options, error};
     }
 
     // При F5 само полетата със започнати качвания правят справка, с новите адреси и токени.
@@ -395,6 +432,7 @@ function bindRichtextPaste(messages) {
             }
         }
 
+        const panel = window.filemanPicker?.panelFor?.(field);
         const manager = filemanFormUploadManager({
             ...options, image, target, page: target, bucket: 'richtext|' + target, large: messages.large,
             restore: !!previous, error: messages.error, timeoutText: messages.timeout,
@@ -402,6 +440,7 @@ function bindRichtextPaste(messages) {
             cancelled: job => job.context.cancelled(),
             duplicate: job => job.context.duplicate(job.data.sha256)
         }, (job, state, detail) => {
+            panel?.changed(job, state, detail);
             if (job.live) job.context.changed(state, detail);
             else recoveredUpload(field, form, manager, job, state, detail);
         }, (job, result) => {
@@ -418,6 +457,7 @@ function bindRichtextPaste(messages) {
             pos.inserted = true;
             if (image && result.deleteUrl) offerImageDelete(field, id, marker, inserted, result.deleteUrl);
             if (!image) window.filemanUploadCenter?.offer?.(field, job.data, result, previous, null, inserted);
+            panel?.uploaded(job, result, 'keep', inserted);
             return true;
         });
         if (previous) {
@@ -565,27 +605,21 @@ function bindRichtextPaste(messages) {
             release();
         }
 
-        function add(files, fileOptions, imageOptions) {
-            const start = field.selectionStart, end = field.selectionEnd;
+        function add(files, describe, separate, place) {
+            const saved = place && place.value === field.value;
+            const start = saved ? place.start : field.selectionStart;
+            const end = saved ? place.end : place ? start : field.selectionEnd;
             const batch = [];
             const pos = [...positions].find(p => p.start === start && p.end === end) || {start, end, hashes: new Set()};
             for (const file of files) {
-                let name = file.name || 'clipboard';
-                if (!name.includes('.') && /^image\/[a-z0-9]+$/i.test(file.type)) name += '.' + file.type.slice(6);
-                const ext = name.includes('.') ? name.split('.').pop().toLowerCase() : '';
-                const image = !!(imageOptions && Array.isArray(imageOptions.extensions) && imageOptions.extensions.includes(ext));
-                const options = image ? imageOptions : fileOptions;
-                if (image && ext === 'jpe' && options.extensions.includes('jpg')) name = name.slice(0, -3) + 'jpg';
+                const {name, image, options, error} = describe(file);
                 const size = file.size || 0, key = name + '|' + size;
                 if (queue.some(item => item.pos === pos && item.file === file)) {
                     duplicate = true;
                     continue;
                 }
-                const limit = Math.min(options?.maxSize || Infinity, messages.maxBytes);
-                if (!options || !options.url) {
-                    errors.set(key, {error: name + ' - ' + messages.notAllowed});
-                } else if (size > limit) {
-                    errors.set(key, {error: name + ' - ' + messages.tooLarge + ' (' + sizeText(size) + ', ' + messages.limit + ' ' + sizeText(limit) + ')'});
+                if (error) {
+                    errors.set(key, {error: name + ' - ' + error});
                 } else {
                     positions.add(pos);
                     const manager = getManager(field, options, image);
@@ -629,7 +663,7 @@ function bindRichtextPaste(messages) {
                     queue.push(item);
                 }
             }
-            filemanUploadBatch(batch);
+            filemanUploadBatch(batch, separate);
             if (job.busy) show();
             else if (queue.length) run();
             else finish();

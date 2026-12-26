@@ -1,10 +1,10 @@
-// Прикачването принадлежи на конкретно поле от живата форма. Рамката е временен изглед.
+// Опашката принадлежи на полето или на бутона за качване. Рамката е временен изглед.
 // Тя не предоставя адреси за качване или функция за запис в полето.
-function filemanPickerUploads(target, options) {
+function filemanPickerUploads(target, options, panel) {
     const {field, callback} = target;
-    const form = field.form;
+    const form = field?.form;
     const jobs = new Map();
-    const rich = field.tagName === 'TEXTAREA';
+    const rich = field?.tagName === 'TEXTAREA';
     let view, anchor, ready = false;
 
     function current() {
@@ -16,7 +16,7 @@ function filemanPickerUploads(target, options) {
         let row = jobs.get(job);
         if (state === 'removed') {
             jobs.delete(job);
-            current()?.changed(job, state);
+            panel.changed(job, state);
             row?.release?.();
             if (!jobs.size) window.removeEventListener('online', online);
             return;
@@ -35,16 +35,15 @@ function filemanPickerUploads(target, options) {
                 }, options);
             }
         }
-        row.state = state;
-        row.detail = detail;
         // При AJAX подмяна запазваме готовия резултат за изрично прикачване от новата форма.
         if (state === 'complete' && !target.valid()) {
             jobs.delete(job);
+            panel.changed(job, 'removed');
             row.release?.();
             if (!jobs.size) window.removeEventListener('online', online);
             return;
         }
-        current()?.changed(job, state, detail);
+        panel.changed(job, state, detail);
     }
 
     // Вмъкнатото от нас не е редакция на потребителя. Следващите избори остават след него.
@@ -60,11 +59,16 @@ function filemanPickerUploads(target, options) {
 
     function attached(job, result) {
         if (!target.valid()) return false;
-        const before = field.value;
         const name = result.storedName || result.fileName;
+        const active = current();
+        if (options.uploadOnly) {
+            const action = (active || target).attach(result.fh, name);
+            if (action) panel.uploaded(job, result, action);
+            return !!action;
+        }
+        const before = field.value;
         if (!job.live && rich && before.includes('[file=' + result.fh + ']')) return true;
         const saved = jobs.get(job)?.anchor;
-        const active = current();
         // Не презаписваме редакции или нов единичен избор, направени през това време.
         if (saved && !job.explicitAttach && (rich || !options.multiple) && before !== saved.value) return false;
         let position;
@@ -82,7 +86,7 @@ function filemanPickerUploads(target, options) {
             if (rich && !position) saved.position = {start: field.selectionStart, end: field.selectionEnd};
         }
         window.filemanUploadCenter?.offer?.(field, job.data, result, before, callback);
-        active?.uploaded(result, action);
+        panel.uploaded(job, result, action);
         return true;
     }
 
@@ -109,21 +113,15 @@ function filemanPickerUploads(target, options) {
 
     function connect(next) {
         view = next;
-        // Преизползваме задачите при повторно отваряне и при връщане от „Последни“.
-        for (const [job, row] of jobs) next.changed(job, row.state, row.detail);
         return {
             ready: manager.ready,
             add(files, copy, separate) {
                 if (current() !== next || !target.valid()) return;
-                anchor = {value: field.value, position: {start: field.selectionStart, end: field.selectionEnd}};
+                if (field) anchor = {value: field.value, position: {start: field.selectionStart, end: field.selectionEnd}};
                 const pending = manager.add(files, copy, separate);
                 anchor = null;
                 return pending;
             },
-            resume(job, file) {
-                if (current() === next) return manager.resume(job, file);
-            },
-            cancel: manager.cancel,
             disconnect() {
                 if (view === next) view = null;
             }

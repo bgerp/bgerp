@@ -691,9 +691,23 @@ class fileman_Upload extends core_Manager
     }
 
 
-    /**
-     * @todo Чака за документация...
-     */
+    /** Изборът и подреждането са общи за диалога и редакторите само с галерия. */
+    public static function addSelectionAssets($tpl)
+    {
+        $tpl->push('fileman/css/uploadSelection.css', 'CSS', true);
+        $tpl->push('fileman/js/uploadSelection.js', 'JS', true);
+
+        return array(
+            'file' => tr('файл||file'), 'files' => tr('файла||files'),
+            'upload' => tr('Качи||Upload'), 'close' => tr('Затвори||Close'),
+            'up' => tr('Премести нагоре||Move up'), 'down' => tr('Премести надолу||Move down'),
+            'remove' => tr('Махни от избора||Remove from selection'),
+            'inlineImage' => tr('Снимка в текста||Inline image'),
+            'attachment' => tr('Прикачен файл||Attachment'),
+        );
+    }
+
+
     public function getProgressTpl($allowMultiUpload = false, $maxAllowedFileSize = 0)
     {
         $multiple = $allowMultiUpload ? 'multiple' : '';
@@ -705,8 +719,10 @@ class fileman_Upload extends core_Manager
                 <div id="uploadsTitle" style="display: none;"><b><i>' . tr('Качване') . '</i></b></div>
             </div>
             <form id="uploadform" method="post">
-                <span class="uploaded-filenames"></span>
-                <input type="button" name="Upload" value="' . tr('Качване') . '" class="linkWithIcon button hidden" id="uploadBtn"/>' . $tabButton . '
+                <div class="uploaded-filenames"></div>
+                <div class="fm-selection-actions">
+                    <input type="button" name="Upload" value="' . tr('Качи') . '" class="linkWithIcon button hidden" id="uploadBtn"/>' . $tabButton . '
+                </div>
                 <div class="uploadBox">
                     <input id="ulfile" class="ulfile" name="ulfile[]" ' . $multiple . ' type="file" size="1" [#ACCEPT#]>
                     <span class="uploadMessage">' . tr('Изберете, поставете (Ctrl+V) или провлачете файл') . '</span>
@@ -722,12 +738,19 @@ class fileman_Upload extends core_Manager
             'large' => $owner ? self::getLargeUploadOptions() : null,
             'url' => $url, 'callback' => $callback, 'cross' => sbf('img/16/delete.png', ''),
             'maxSize' => (int) $maxAllowedFileSize, 'error' => tr('Грешка при качване на файл'),
-            'messages' => array(
+            'messages' => self::addSelectionAssets($tpl) + array(
                 'oversize' => tr('Файлът е над допустимия размер'),
+                'interrupt' => tr('Прекъсни||Stop upload'),
+                'detach' => tr('Махни от текста||Remove from text'),
+                'detachManually' => tr('Проверете файла в текста||Check the file in the text'),
+                'uploadAgain' => tr('Качи отново||Upload again'),
+                'confirmInterrupt' => tr('Да прекъсна ли оставащите качвания? Готовите файлове ще се запазят.||Stop the remaining uploads? Completed files will be kept.'),
+                'retrying' => tr('Повторен опит||Retrying'),
+                'waiting' => tr('Изчаква||Waiting'),
                 'incomplete' => tr('Има некачени файлове. Да продължа ли без тях?||Some files were not uploaded. Continue without them?'),
                 'queued' => tr('Изчаква||Queued'),
                 'wait' => tr('Изчакайте качването или го откажете от списъка.||Wait for the upload or cancel it in the list.'),
-                'continues' => tr('Можете да затворите диалога. Следете напредъка от „Качвания“ във формата.||You can close the dialog. Track progress under Uploads in the form.'),
+                'continues' => tr('Качването продължава и след „Скрий“.||Uploads continue after you hide the dialog.'),
                 'checking' => tr('Проверка на файла||Checking file'),
                 'copying' => tr('Подготовка||Preparing'),
                 'paused' => tr('На пауза||Paused'),

@@ -1,0 +1,129 @@
+/* Изборът преди качване се използва и от RichEdit само с галерия. */
+.fm-selection-dialog {
+    width: min(94vw, 560px);
+    box-sizing: border-box;
+    border: 0;
+    border-radius: 12px;
+    padding: 16px;
+}
+.fm-selection-dialog::backdrop {
+    background: rgba(15, 23, 42, .45);
+}
+.fm-selection-dialog .uploaded-filenames {
+    max-height: 60vh;
+    overflow-y: auto;
+}
+.fm-selection-dialog > button {
+    min-height: 42px;
+    padding: 6px 12px;
+}
+.fm-choice {
+    display: grid;
+    grid-template-columns: 44px minmax(0, 1fr) auto;
+    align-items: center;
+    gap: 10px;
+    padding: 9px 0;
+    border-bottom: 1px solid #dce3ec;
+    white-space: normal;
+    font: 14px/1.35 system-ui, sans-serif;
+}
+.fm-choice[draggable=true] { cursor: grab; }
+.fm-choice > img, .fm-choice > .fm-ext {
+    display: grid;
+    place-items: center;
+    width: 44px;
+    height: 44px;
+    border-radius: 6px;
+    object-fit: cover;
+    font-size: 11px;
+    font-weight: 600;
+    color: #215e9e;
+    background-color: #e8f2ff;
+}
+.fm-choice .fm-name, .filemanUpload .uploaded-title {
+    overflow-wrap: anywhere;
+    white-space: normal;
+}
+.fm-choice small {
+    display: block;
+    margin-top: 3px;
+    color: #52657a;
+    font-size: 12px;
+    font-variant-numeric: tabular-nums;
+}
+.fm-choice small.red { color: #a9292e; }
+.fm-choice .fm-actions { display: flex; }
+.fm-choice .fm-actions button {
+    margin: 0;
+    padding: 0 !important;
+    width: 36px;
+    min-width: 0;
+    height: 38px;
+    background: transparent;
+    color: #295e94;
+    font: 20px/1 system-ui, sans-serif;
+    border: none;
+    border-radius: 5px;
+    cursor: pointer;
+}
+.fm-choice .fm-actions button:disabled { opacity: .3; cursor: default; }
+.fm-choice .fm-actions button:last-child { color: #a9292e; }
+.fm-choice .fm-actions button:enabled:hover { background: #e8f2ff; }
+.fm-total {
+    position: sticky;
+    bottom: 0;
+    background: white;
+    color: #31455b;
+    padding: 8px 0;
+    font: 600 14px/1.4 system-ui, sans-serif;
+    font-variant-numeric: tabular-nums;
+}
+.filemanUpload .fm-selection-actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+}
+.filemanUpload #uploadform #uploadBtn {
+    width: auto;
+    max-width: 100%;
+    min-height: 42px;
+    background-color: var(--ui-accent-strong, #2a6db0);
+    padding: 5px 14px 5px 36px !important;
+    margin: 6px 0;
+    border-radius: 7px;
+}
+.filemanUpload #uploadTabBtn[hidden] { display: none; }
+.filemanUpload button.fm-detach {
+    background: transparent;
+    border: 0;
+    color: #295e94;
+    font: inherit;
+    cursor: pointer;
+    text-decoration: underline;
+    min-height: 36px;
+    margin-left: 6px;
+}
+.filemanUpload button.fm-stop-batch {
+    color: #a9292e;
+    background: white;
+    border: 1px solid #dbb2b5;
+    border-radius: 6px;
+    margin: 8px 0;
+    padding: 6px 12px;
+    min-height: 40px;
+    cursor: pointer;
+}
+.filemanUpload .uploaded-filenames:not(:empty) ~ .uploadBox {
+    padding: 20px 14px;
+    background-image: none;
+}
+@media (pointer: coarse) {
+    .fm-choice .fm-actions button { width: 44px; height: 44px; }
+}
+@media (max-width: 430px) {
+    .fm-choice { gap: 6px; grid-template-columns: 36px minmax(0, 1fr); }
+    .fm-choice > img, .fm-choice > .fm-ext { width: 36px; height: 36px; }
+    .fm-choice .fm-actions { grid-column: 2; justify-self: end; }
+}

@@ -28,6 +28,12 @@ function filemanUploadCenter(text) {
         store.settle(data, false);
     });
     filemanUploadCenter.offer = recent.offer;
+    filemanUploadCenter.detach = (field, key) => {
+        const item = recent.items.get(key);
+        if (!item || item.field !== field) return false;
+        recent.detach(item);
+        return true;
+    };
     const sender = filemanUploadKey();
     let channel, badge, dialog, list, drawTimer, refreshTimer;
     try {
@@ -424,13 +430,10 @@ function filemanRecentUploads(text, changed, removed) {
         const form = field.form;
         const name = result.storedName || result.fileName || data.name;
         const input = /^(placeFile_)?setInputFile(.+)$/.exec(callback);
-        const prefix = '[file=' + fh + ']';
         let marker;
         if (rich) {
-            const start = field.value.indexOf(prefix);
-            const end = field.value.indexOf('[/file]', start);
-            if (previous.includes(prefix) || start < 0 || end < 0) return;
-            marker = field.value.slice(start, end + 7);
+            marker = filemanAttachmentMarker(field, fh);
+            if (!marker || previous.includes('[file=' + fh + ']')) return;
         } else if (!input || previous.split(',').includes(fh) || field.id !== input[2] + '_id') return;
 
         const attached = () => rich ? field.value.includes(marker) : field.value.split(',').includes(fh);

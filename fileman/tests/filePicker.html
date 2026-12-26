@@ -58,7 +58,7 @@
             find('main').insertAdjacentHTML('beforeend', '<span hidden class="fileman-url-result" data-file-callback="placeFile_setInputFilemany" data-file-handle="B456" data-file-name="test.txt"></span>');
         } else {
             find('main').insertAdjacentHTML('beforeend', '<div id="add-error-info"></div><div id="add-success-info"></div>' +
-                '<div id="uploads"><span id="uploadsTitle"></span></div><input id="ulfile" type="file">' +
+                '<div id="uploads"><span id="uploadsTitle"></span></div><div class="uploaded-filenames"></div><input id="ulfile" type="file">' +
                 '<button id="uploadBtn">Upload</button>');
         }
     }
@@ -66,13 +66,17 @@
 <script src="../js/filePicker.js"></script>
 <script src="../js/lastUsed.js"></script>
 <script src="../js/uploadManager.js"></script>
+<script src="../js/uploadSelection.js"></script>
 <script>
     const filemanUploadOptions = {app: 'filePickerTest', owner: 'test', bucket: 1, callback: 'setInputFilesource',
-        messages: {wait: 'Wait', attach: 'Attach', cancel: 'Cancel', copying: 'Preparing'}};
+        messages: {wait: 'Wait', attach: 'Attach', cancel: 'Cancel', copying: 'Preparing', queued:'Queued',
+            upload:'Upload', files:'files', file:'file', remove:'Remove', up:'Up', down:'Down', interrupt:'Stop',
+            confirmInterrupt:'Stop remaining uploads?', inlineImage:'Image', attachment:'Attachment',
+            detach:'Remove from text', detachManually:'Check in text', uploadAgain:'Upload again'}};
     if (location.search === '?hosted') {
         filemanUploadOptions.large = {threshold:100000, heading:'File', remote:'In another tab'};
         filemanUploadOptions.callback = filemanPicker.host.callback;
-        find('#ulfile').multiple = filemanUploadOptions.callback.startsWith('placeFile_');
+        find('#ulfile').multiple = filemanUploadOptions.callback.includes('placeFile_');
         filemanUploadOptions.messages.continues = 'Safe to close';
     }
     // Fake the server and queue. Leave the actual selection, upload UI, guard and acknowledgement in place.
@@ -173,6 +177,8 @@
         const data = new DataTransfer();
         data.items.add(new File(['file'], 'file.txt'));
         child.dispatchEvent(new ClipboardEvent('paste', {clipboardData: data, cancelable: true}));
+        check(submit() && !child.copyAttempted && !child.completeUpload, 'paste prepares the file without starting a transfer');
+        child.document.querySelector('#uploadBtn').click();
         check(!submit() && history.state.filemanPicker, 'busy form and recovery state');
         find('dialog button').click();
         frame.contentDocument.querySelector('.tab-title').click();
@@ -180,7 +186,7 @@
         child.document.dispatchEvent(new KeyboardEvent('keydown', {key: 'Escape'}));
         await waitFor(() => child.completeUpload);
         check(child.copyAttempted === 'file.txt' && !child.document.querySelector('#uploads').textContent.includes('undefined'),
-            'paste starts without prompting when local storage is unavailable');
+            'confirmed upload works when local storage is unavailable');
         back = once(window, 'popstate');
         history.back();
         await back;

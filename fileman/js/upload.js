@@ -6,12 +6,28 @@ $(function () {
     const options = filemanUploadOptions;
     const {messages, callback} = options;
     options.multiple = input.multiple;
-    const selected = new Set(), rows = new Map();
+    const rows = new Map();
     const button = $('#uploadBtn');
-    let singleUpload = false;
+    let singleUpload = false, selection, accepted = [];
     const target = filemanPicker.target(callback);
     const field = target?.field;
     const embedded = filemanPicker.embedded;
+    const belongs = job => job.live || job.data.page === options.page || job.options.target;
+    const unfinished = () => [...rows.keys()].filter(job => belongs(job) &&
+        !job.cancelled && !['complete', 'busy', 'expired'].includes(job.state));
+    const stopped = new WeakSet();
+    const interrupt = action(messages.interrupt, () => {
+        if (confirm(messages.confirmInterrupt)) {
+            // Оригиналите остават за нов избор само в този диалог и със същия начин на прикачване.
+            const retry = [];
+            for (const job of unfinished()) {
+                if (job.file && !!job.options.token === !!manager.describe) retry.push(job.file);
+                job.command('cancel');
+            }
+            for (const file of retry) stopped.add(file);
+            if (retry.length) selection.select(retry, input.multiple);
+        }
+    }).addClass('fm-stop-batch').hide().insertAfter('#uploads');
     let hosted = false;
     if (embedded) {
         options.page = target?.page;
@@ -35,8 +51,9 @@ $(function () {
     }
 
     function pending() {
+        interrupt.toggle(unfinished().length > 0);
         if (!embedded || !target || !options.owner) return;
-        target.pending([...rows.keys()].some(job => job.live || job.data.page === options.page));
+        target.pending([...rows.keys()].some(belongs));
     }
 
     window.addEventListener('beforeunload', event => {
@@ -50,7 +67,8 @@ $(function () {
         }
     });
     window.addEventListener('pagehide', () => {
-        manager.disconnect?.();
+        manager?.disconnect?.();
+        selection?.dispose();
         for (const row of rows.values()) row.release?.();
     });
 
@@ -59,12 +77,27 @@ $(function () {
     }
 
     function link(result) {
-        return $('<a target="_blank" rel="noopener">').attr('href', result.url).text(result.fileName);
+        const label = result.fileName || result.title;
+        if (!result.url) return $('<span>').text(label);
+        return $('<a target="_blank" rel="noopener">').attr('href', result.url).text(label);
     }
 
-    function uploaded(result, action) {
-        $('#add-success-info').append($('<div class="uploaded-title">').append(link(result)));
-        if (action === 'close') filemanPicker.close();
+    function uploaded(result, after) {
+        const row = $('<div class="uploaded-title">').append(link(result));
+        if (result.size != null) row.append(' · ' + filemanUploadSize(result.size));
+        if (result.detach) {
+            const detach = action(messages.detach, () => {
+                if (result.detach()) row.remove();
+                else detach.replaceWith($('<span>').text(messages.detachManually));
+            }).addClass('fm-detach');
+            row.append(detach);
+        }
+        $('#add-success-info').append(row);
+        if (after === 'close') filemanPicker.close();
+    }
+
+    function clear() {
+        $('#add-success-info').empty();
     }
 
     function attached(job, result) {
@@ -111,11 +144,11 @@ $(function () {
         if (!row) {
             const block = $('<div class="uploadFileBlock">').appendTo('#uploads');
             const table = $('<table><tbody><tr><td class="fileNameRow"></td><td class="cancelButton"></td></tr></tbody></table>').appendTo(block);
-            table.find('.fileNameRow').text(getFileName(job.data.name)).attr('title', job.data.name);
+            table.find('.fileNameRow').text(getFileName(job.data.name) + ' · ' + filemanUploadSize(job.data.size)).attr('title', job.data.name);
             const cancel = $('<a href="#">').attr('title', messages.cancel)
                 .append($('<img>').attr({src: options.cross, alt: messages.cancel})).on('click', e => {
                     e.preventDefault();
-                    manager.cancel(job);
+                    job.command('cancel');
                 });
             table.find('.cancelButton').append(cancel);
             const bar = $('<div class="progressBarBlock"><span class="percent"></span></div>').appendTo(block);
@@ -135,7 +168,7 @@ $(function () {
                 get busy() { return job.busy || job.state === 'queued'; },
                 get remote() { return job.state === 'remote'; },
                 wait() { window.focus(); },
-                skip() { manager.cancel(job); }
+                skip() { job.command('cancel'); }
             }, messages);
         }
         const progress = (job.percent || 0) + '%';
@@ -143,6 +176,7 @@ $(function () {
         row.bar.css('width', Math.max(12, job.percent || 0) + '%').find('.percent').text(progress);
         if ((state === 'sending' || state === 'remote') && row.state === state) return;
         row.state = state;
+        interrupt.toggle(unfinished().length > 0);
         row.cancel.toggle(state !== 'busy');
         const info = row.info.empty();
         if (state === 'sending') return;
@@ -150,7 +184,7 @@ $(function () {
             info.text(state === 'remote' ? options.large.remote : options.large.heading);
         } else if (state === 'select' || state === 'mismatch') {
             const picker = $('<input type="file" hidden>').attr('accept', input.accept).on('change', function () {
-                if (this.files.length) manager.resume(job, this.files[0]);
+                if (this.files.length) job.command('select', this.files[0]);
                 this.value = '';
             });
             if (state === 'mismatch') info.append($('<div class="red">').text(messages.mismatch));
@@ -158,14 +192,14 @@ $(function () {
         } else if (state === 'complete') {
             info.append(link(detail), ' ');
             if (canAttach() || !callback) {
-                info.append(action(messages.attach, () => manager.resume(job)));
+                info.append(action(messages.attach, () => job.command('attach')));
             } else {
                 info.append($('<div>').text(messages.complete + '. ' + messages.noTarget));
             }
         } else {
             info.text(state === 'error' || state === 'interrupted' ? detail || messages[state] : messages[state]);
             if (['paused', 'interrupted', 'error', 'busy'].includes(state)) {
-                info.append(' ', action(messages.resume, () => manager.resume(job)));
+                info.append(' ', action(messages.resume, () => job.command(state === 'paused' ? 'resume' : state === 'busy' ? 'check' : 'retry')));
             }
         }
     }
@@ -175,11 +209,17 @@ $(function () {
     let manager;
     if (embedded && options.owner && target?.connect) {
         hosted = true;
-        manager = target.connect(options.owner, options.bucket, {changed, uploaded});
+        manager = target.connect(options.owner, options.bucket, {changed, uploaded, clear});
         hosted = !!manager;
         if (hosted) $('#uploadsTitle').append($('<div role="status">').text(messages.continues));
     }
     if (!hosted) {
+        // Предварителният избор е за конкретно поле, кофа и потребител.
+        if (embedded && target?.files?.length) {
+            $('#uploadform').hide();
+            $('<div class="red" role="alert">').text(messages.noTarget).prependTo('#add-error-info');
+            return;
+        }
         manager = filemanUploadManager(options, changed, attached);
         window.addEventListener('online', manager.online);
     }
@@ -189,48 +229,39 @@ $(function () {
         return limitLen(name, 32);
     }
 
-    function showSelection() {
-        const list = $('.uploaded-filenames').empty();
-        for (const file of selected) {
-            const remove = $('<a href="#">').append($('<img>').attr({src: options.cross, alt: messages.cancel}));
-            remove.on('click', e => {
-                e.preventDefault();
-                selected.delete(file);
-                showSelection();
-            });
-            list.append($('<span class="uploaded-file">').text(getFileName(file.name)).append(' ', remove));
+    function showSelection(next, label) {
+        if (next) {
+            accepted = next;
+            const text = next.length && next.every(file => stopped.has(file)) ? messages.uploadAgain : label;
+            button.val(text);
+            if (button.is('button')) button.text(text);
         }
-        button.toggleClass('hidden', !selected.size).toggleClass('only-one-file', !input.multiple);
+        button.toggleClass('hidden', !accepted.length).toggleClass('only-one-file', !input.multiple);
         const tab = document.getElementById('uploadTabBtn');
-        if (tab) tab.hidden = selected.size < 2;
-        $(input).toggleClass('hidden-input', singleUpload || (!input.multiple && !!selected.size));
+        if (tab) tab.hidden = accepted.length < 2;
+        $(input).closest('.uploadBox').toggle(!singleUpload && (input.multiple || !accepted.length));
+        target?.refresh?.();
     }
 
-    function select(files) {
-        if (singleUpload || !files || !files.length) return;
-        $('#add-success-info, #add-error-info').empty();
-        if (!input.multiple) selected.clear();
-        for (const file of files) {
-            if (options.maxSize && file.size > options.maxSize) {
-                $('#add-error-info').append($('<div class="upload-error">').text(messages.oversize + ' — ' + file.name));
-            } else {
-                selected.add(file);
-            }
-            if (!input.multiple) break;
-        }
-        showSelection();
+    function describe(file) {
+        if (manager.describe) return manager.describe(file);
+        const error = options.maxSize && file.size > options.maxSize ? messages.oversize : '';
+        return {name: file.name, error};
     }
 
+    const files = hosted && target.files || [];
+    selection = filemanUploadSelection(document.querySelector('.uploaded-filenames'), files, messages, describe, showSelection);
     input.addEventListener('change', () => {
-        select(input.files);
+        if (!singleUpload) selection.select(input.files, input.multiple);
         input.value = '';
     });
     $('#uploadBtn, #uploadTabBtn').on('click', event => {
-        if (!selected.size) return;
+        if (!accepted.length || singleUpload || (callback && target && !canAttach())) return;
+        if (!hosted && !rows.size) clear();
         singleUpload = !input.multiple;
-        manager.add(Array.from(selected), !!options.owner, event.currentTarget.id === 'uploadTabBtn');
-        selected.clear();
-        showSelection();
+        manager.add(accepted, !!options.owner, event.currentTarget.id === 'uploadTabBtn');
+        for (const file of accepted) stopped.delete(file);
+        selection.submitted(accepted);
     });
     window.addEventListener('dragover', e => e.preventDefault());
     for (const type of ['paste', 'drop']) {
@@ -239,8 +270,7 @@ $(function () {
             if (type === 'drop') e.preventDefault();
             if (!data || !data.files.length) return;
             e.preventDefault();
-            select(data.files);
-            button.trigger('click');
+            if (!singleUpload) selection.select(data.files, input.multiple);
         });
     }
 });

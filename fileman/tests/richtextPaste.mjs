@@ -88,6 +88,11 @@ function editor(value = '', start = value.length, end = start) {
             send: async file => url.endsWith('/gallery') ? {ok: true, title: 'photo'} : {ok: true, fh: 'handle', fileName: file.name}
         })
     };
+    // Тези проверки са за транспорта и вмъкването след натискане на „Качи“.
+    context.window.filemanPicker = {prepare(button, editor, selection) {
+        selection.start(selection.files);
+        return true;
+    }};
     runInNewContext(script('uploadManager'), context);
     runInNewContext(script('richtextPaste'), context);
     const messages = {tooLarge: 'size', notAllowed: 'access', maxFiles: 20, maxBytes: 500,
@@ -117,6 +122,27 @@ function editor(value = '', start = value.length, end = start) {
 
     return {field, paste, drop, uploads, status, rows, options, context, pressV, messages};
 }
+
+test('Поставянето изчаква „Качи“ и пази позицията, дори ако диалогът премести курсора', async () => {
+    const {context, field, paste, uploads, status} = editor('преди след', 5);
+    let choice;
+    context.window.filemanPicker.prepare = (button, target, selection) => {
+        assert.equal(target, field);
+        choice = selection;
+        return true;
+    };
+    assert.equal(paste('', [{name: 'first.png', size: 1}, {name: 'second.txt', size: 2}]), true);
+    await settle();
+    assert.equal(status.removed, true);
+    assert.deepEqual(uploads, []);
+    assert.equal(field.value, 'преди след');
+    assert.equal(field.form.dispatchEvent(new Event('submit', {cancelable: true})), true);
+    field.selectionStart = field.selectionEnd = field.value.length;
+    choice.start([...choice.files].reverse());
+    await settle();
+    assert.deepEqual(uploads, [['files', 'second.txt'], ['gallery', 'first.png']]);
+    assert.match(field.value, /^преди\s+\[file=handle\]second.txt\[\/file\]\s+\[img=#photo\]\s+след$/);
+});
 
 test('Обикновен текст, една клетка, неравни редове и готови маркери остават за браузъра', () => {
     const {paste, uploads} = editor();
@@ -449,7 +475,7 @@ test('Опашката запазва всички файлове над мин�
     assert.match(second.status.textContent, /big\.pdf.*size/);
 });
 
-test('Картинките се поставят без диалог и всяко качване посочва споделената група', async () => {
+test('След „Качи“ картинките не искат второ потвърждение и посочват споделената група', async () => {
     const {context, paste, options, field, uploads, rows} = editor('текст');
     const image = options['[data-paste-image]'].dataset;
     image.pasteImage = JSON.stringify({...JSON.parse(image.pasteImage), sharedGroup:12});

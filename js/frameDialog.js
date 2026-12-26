@@ -96,7 +96,7 @@
             if (history.state?.efDialog !== id) return;
             entry = {...history.state, ...changes};
             history.replaceState(entry, '');
-        });
+        }, label => { if (label) done.textContent = label; });
         window.addEventListener('popstate', back);
         view.addEventListener('message', receive);
         if (root !== document) window.addEventListener('pagehide', remove);
