@@ -71,7 +71,7 @@ class ai_DialogEngine
     /** Собствената фирма за промпта */
     public static function ownCompanyValues()
     {
-        return array();
+        return aida_utility_OwnCompany::getValues();
     }
 
 

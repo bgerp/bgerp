@@ -726,11 +726,12 @@ class ai_Memories extends core_Manager
      *
      * @param int   $userId
      * @param array $folderIds
-     * @param array $skillKeys
+     * @param array|null $skillKeys  null - към което и да е умение
+     * @param int   $limit
      *
      * @return array  id => rec
      */
-    public static function getMatching($userId, $folderIds, $skillKeys)
+    public static function getMatching($userId, $folderIds, $skillKeys, $limit = self::DELIVERY_LIMIT)
     {
         $userId = (int) $userId;
         if (!self::isAiUser($userId)) return array();
@@ -744,10 +745,10 @@ class ai_Memories extends core_Manager
         $query->where("#userId IS NULL OR #userId = {$userId}");
         $query->orderBy('modifiedOn', 'DESC');
         $res = array();
-        while (count($res) < self::DELIVERY_LIMIT && ($rec = $query->fetch())) {
+        while (count($res) < $limit && ($rec = $query->fetch())) {
             if (!empty($rec->objectKey)) continue;
             if (!empty($rec->folderId) && !in_array((int) $rec->folderId, $folderIds, true)) continue;
-            if (!empty($rec->skillKey) && !in_array($rec->skillKey, (array) $skillKeys, true)) continue;
+            if (!empty($rec->skillKey) && $skillKeys !== null && !in_array($rec->skillKey, (array) $skillKeys, true)) continue;
             if (self::canAccess($rec, $userId)) $res[(int) $rec->id] = $rec;
         }
 

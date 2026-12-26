@@ -68,20 +68,21 @@ class ai_DialogExtras
     /** Служебният потребител на Аида; 0, ако го няма */
     public static function getAidaId()
     {
-        return 0;
+        return aida_ServiceUser::getId();
     }
 
 
-    /** Името на Аида */
+    /** Името на Аида като връзка към профила ѝ */
     public static function getAidaLink()
     {
-        return tr('Аида');
+        return aida_ServiceUser::getId() ? aida_ServiceUser::getLink() : tr('Аида');
     }
 
 
     /** Аида работи: никът ѝ се оцветява като на активен потребител */
     public static function touchAida()
     {
+        aida_ServiceUser::touchActivity();
     }
 
 
@@ -280,28 +281,35 @@ class ai_DialogExtras
     /** Бележките за папката */
     public static function getFolderNotes($folderId)
     {
-        return '';
+        $target = aida_utility_ObjectNotes::resolve('#F' . (int) $folderId);
+        $notes = $target ? aida_utility_ObjectNotes::collect(array($target), array(array('ai_Briefs', 'getNotes')), array(), true) : array();
+
+        return aida_utility_ObjectNotes::formatFolder($folderId, $notes[$target['key'] ?? ''] ?? array());
     }
 
 
     /** Бележките за контрагентите с тези папки */
     public static function getCounterpartyNotes($folderIds, $limit)
     {
-        return '';
+        $sections = array_filter(array_map(array(__CLASS__, 'getFolderNotes'), aida_utility_ObjectNotes::filterCounterparties($folderIds)));
+
+        return implode('', array_slice($sections, 0, $limit));
     }
 
 
     /** Дали за обекта има бележки */
     public static function hasNotes($handle)
     {
-        return false;
+        $target = aida_utility_ObjectNotes::resolve($handle);
+
+        return $target && aida_utility_ObjectNotes::collect(array($target), array(array('ai_Briefs', 'getNotes'), array('ai_Memories', 'getNotes'), array('aida_utility_ObjectNotes', 'getStatusNotes')));
     }
 
 
-    /** Описва връзките към системата в текста: не е нужно, докато въпросите не се изпращат */
+    /** Описва връзките към системата в текста */
     public static function describeLinks($text)
     {
-        return '';
+        return aida_ContextLinks::describeText($text);
     }
 
 

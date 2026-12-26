@@ -96,4 +96,48 @@ class aida_utility_ObjectNotes
 
         return $notes;
     }
+
+
+    /** Статусите на документите като бележки */
+    public static function getStatusNotes($targets)
+    {
+        $notes = array();
+        $containers = array_filter(array_column($targets, 'containerId'));
+        if (!$containers) return $notes;
+        $uid = (int) core_Users::getCurrent();
+        $statuses = docstatus_Notes::getQuery();
+        $statuses->in('containerId', $containers);
+        $statuses->where("#state = 'active'");
+        while ($status = $statuses->fetch()) {
+            if (docstatus_Notes::canSee($status, $uid)) {
+                $notes['doc:' . $status->containerId][] = array('status' => $status->severity, 'text' => $status->text);
+            }
+        }
+
+        return $notes;
+    }
+
+
+    /** Бележките за папката като раздел от текст; '' - няма */
+    public static function formatFolder($folderId, $notes)
+    {
+        $lines = array();
+        foreach ($notes as $note) {
+            $sources = isset($note['section'], $note['sources']) ? ' (' . implode(', ', $note['sources']) . ', ' . $note['reviewed'] . ')' : '';
+            $lines[] = (isset($note['section']) ? $note['section'] . ' — ' : '') . $note['text'] . $sources;
+        }
+
+        return $lines ? "\n\nInternal notes for #F" . (int) $folderId . ":\n" . implode("\n", $lines) : '';
+    }
+
+
+    /** От изброените папки - тези на фирми и лица, всяка по веднъж */
+    public static function filterCounterparties($folderIds)
+    {
+        $covers = array((int) crm_Companies::getClassId(), (int) crm_Persons::getClassId());
+
+        return array_values(array_filter(array_unique(array_map('intval', (array) $folderIds)), function ($folderId) use ($covers) {
+            return $folderId > 0 && in_array((int) doc_Folders::fetchField($folderId, 'coverClass'), $covers, true);
+        }));
+    }
 }

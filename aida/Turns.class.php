@@ -67,6 +67,10 @@ class aida_Turns extends core_Manager
     const OVERRUN_GRACE = 240;
 
 
+    /** Най-многото бележки от паметта към един въпрос */
+    const MAX_MEMORIES = 300;
+
+
     /** Паузите между опитите при прекъсната връзка */
     const RETRY = array(2, 4, 8, 15, 30);
 
@@ -98,6 +102,7 @@ class aida_Turns extends core_Manager
         $this->FLD('sessionId', 'int', 'caption=Сесия при сървъра');
         $this->FLD('state', 'enum(new=Неизпратен,accepted=Приет,running=Изпълнява се,completed=Готов,waiting=Чака потребителя,cancelled=Спрян,failed=Провален)', 'caption=Състояние,notNull,value=new');
         $this->FLD('params', 'blob(serialize,compress)', 'caption=Заявка,input=none,column=none');
+        $this->FLD('folders', 'blob(serialize)', 'caption=Папки на разговора,input=none,column=none');
         $this->FLD('deadline', 'datetime', 'caption=Срок');
         $this->FLD('cancelOn', 'datetime', 'caption=Поискано спиране');
         $this->FLD('questionMessageId', 'int', 'caption=Въпрос при сървъра,column=none');
@@ -196,11 +201,72 @@ class aida_Turns extends core_Manager
         $rec = (object) array('turnKey' => bin2hex(random_bytes(32)), 'dialogKey' => $dialogKey, 'kind' => $kind, 'state' => 'new',
             'sessionId' => $request['sessionId'] ?? null, 'deadline' => date('Y-m-d H:i:s', $deadline), 'progress' => array(),
             'params' => array('initiatorId' => (int) ($request['userId'] ?? core_Users::getCurrent()), 'request' => $data));
+        if ($kind === 'chat') {
+            $rec->folders = self::getFolders($rec->sessionId, $request['folderIds'] ?? array());
+            $rec->params['request']['memory'] = self::getMemory($rec->params['initiatorId'], $rec->folders);
+        }
         self::save($rec);
 
         return self::fetch($rec->id, '*', false);
     }
 
+
+    // Паметта
+
+    /** Папките, чиито бележки важат в разговора: от въпроса или от предишните въпроси, и прочетените от Аида */
+    protected static function getFolders($sessionId, $folderIds)
+    {
+        $last = $sessionId ? self::getLast($sessionId) : null;
+        $known = (array) ($last->folders ?? array());
+
+        return array('question' => array_map('intval', $folderIds ?: (array) ($known['question'] ?? array())), 'read' => (array) ($known['read'] ?? array()));
+    }
+
+
+    /**
+     * Бележките от паметта, които важат за питащия. Тези за умения отиват всички: кое е заредено, знае сървърът
+     *
+     * @param int   $userId
+     * @param array $folders виж getFolders()
+     *
+     * @return array
+     */
+    protected static function getMemory($userId, $folders)
+    {
+        $folderIds = array_merge($folders['question'], $folders['read']);
+        $recs = ai_Memories::getMatching($userId, $folderIds, array()) + ai_Memories::getMatching($userId, $folderIds, null, self::MAX_MEMORIES);
+        $res = array();
+        foreach (array_slice($recs, 0, self::MAX_MEMORIES, true) as $rec) {
+            $res[] = array('id' => (int) $rec->id, 'text' => (string) $rec->text, 'personal' => !empty($rec->userId), 'folderId' => (int) $rec->folderId ?: null,
+                'skill' => $rec->skillKey ?: null, 'modifiedOn' => $rec->modifiedOn ?: $rec->createdOn);
+        }
+
+        return $res;
+    }
+
+
+    /**
+     * Аида е прочела корицата на папка: бележките ѝ важат до края на разговора
+     *
+     * @return array бележките за нея и общите (виж getMemory())
+     */
+    public static function addFolder($id, $folderId)
+    {
+        $rec = self::fetch($id, '*', false);
+        $userId = (int) ($rec->params['initiatorId'] ?? 0);
+        if (!$rec || !doc_Folders::haveRightFor('single', $folderId, $userId)) return array();
+        $folders = (array) ($rec->folders ?? array()) + array('question' => array(), 'read' => array());
+        if (!in_array((int) $folderId, $folders['read'], true)) {
+            $folders['read'][] = (int) $folderId;
+            $rec->folders = $folders;
+            self::save($rec, 'folders');
+        }
+
+        return self::getMemory($userId, $folders);
+    }
+
+
+    // Обмен
 
     /**
      * Една заявка за хода: изпращане, спиране или проверка според състоянието му

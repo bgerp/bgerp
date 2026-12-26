@@ -448,10 +448,9 @@ class aida_CommandRuns extends core_Manager
 
                 return array('classId' => (int) core_Classes::getId('ai_Dialogs'), 'objectId' => $dialogId);
             },
-            'fileDrafts' => 'ai_FileDrafts', 'memories' => 'ai_Memories', 'memorySource' => $source, 'noteSources' => array(array('ai_Briefs', 'getNotes'), array('ai_Memories', 'getNotes')),
+            'fileDrafts' => 'ai_FileDrafts', 'memories' => 'ai_Memories', 'memorySource' => $source, 'noteSources' => array(array('ai_Briefs', 'getNotes'), array('ai_Memories', 'getNotes'), array('aida_utility_ObjectNotes', 'getStatusNotes')),
             'scheduledTasks' => array('ai_ScheduledTasks', 'ai_ScheduledTaskRuns'), 'dialogs' => array('ai_Dialogs', 'ai_DialogTurns', 'ai_DialogComments', 'ai_Reports'),
-            // Докато Аида няма свой потребител в инсталацията, документите ѝ са от името на питащия
-            'identity' => array('aidaId' => array('core_Users', 'getCurrent')),
+            'identity' => array('aidaId' => array('aida_ServiceUser', 'getId')),
             'visuals' => array('ai_VisualGroups', 'ai_VisualMaterials'), 'presentations' => 'presentation_Register', 'rowImports' => 'ai_DealDetailImports',
             // Остава време и за сумите, и за отговора
             'stopAt' => microtime(true) + min(180, max(1, strtotime($rec->deadline) - time() - 30)));
@@ -560,8 +559,9 @@ class aida_CommandRuns extends core_Manager
     protected static function send($rec, $retry = aida_Turns::RETRY)
     {
         $turn = aida_Turns::fetch($rec->turnId, 'turnKey', false);
+        $result = array('ref' => $rec->ref, 'result' => $rec->result) + self::getFolderMemory($rec);
         for ($attempt = 0; ; $attempt++) {
-            $res = aida_Servers::call('commands.results', array('turnKey' => $turn->turnKey ?? '', 'results' => array(array('ref' => $rec->ref, 'result' => $rec->result))));
+            $res = aida_Servers::call('commands.results', array('turnKey' => $turn->turnKey ?? '', 'results' => array($result)));
             // Окончателен отказ: сървърът вече не чака резултата
             if (empty($res['error']['retryable'])) break;
             if ($attempt >= count($retry)) return;
@@ -574,6 +574,26 @@ class aida_CommandRuns extends core_Manager
         // Паролата на архив не остава в журнала
         if (isset($args['password'])) $rec->args = json_encode(array_diff_key($args, array('password' => 1)), JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
         self::save($rec, 'sentOn,result,args');
+    }
+
+
+    /** Бележките за папка, чиято корица Аида е прочела */
+    protected static function getFolderMemory($rec)
+    {
+        if ($rec->command !== 'folders.getCover' || $rec->error !== null || $rec->state !== 'done') return array();
+        $handle = json_decode($rec->args, true)['folderHandle'] ?? '';
+        if (!preg_match('/^#F([1-9][0-9]*)$/iD', trim($handle), $match)) return array();
+        try {
+            $memory = aida_Turns::addFolder($rec->turnId, (int) $match[1]);
+        } catch (core_exception_Redirect $e) {
+            throw $e;
+        } catch (Throwable $e) {
+            // Без бележките резултатът пак е верен
+            reportException($e);
+            $memory = array();
+        }
+
+        return $memory ? array('memory' => $memory) : array();
     }
 
 
