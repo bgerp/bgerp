@@ -66,9 +66,11 @@ MAP = {
     'doc-note': 'note', 'memo': 'note', 'script': 'file-code', 'template': 'template', 'article': 'article',
     'article2': 'article', 'blog': 'news', 'blog_post': 'news', 'book': 'book', 'book_open': 'book-2',
     'duplicate': 'copy', 'copy16': 'copy', 'clone': 'copy', 'concatenate': 'arrows-join',
-    'to_do_list': 'list-check', 'text_list_bullets': 'list', 'legend': 'report-money', 'action_log': 'list-details',
+    'to_do_list': 'pencil', 'text_list_bullets': 'list', 'legend': 'report-money', 'action_log': 'list-details',
     'btn-order': 'list-numbers', 'application_view_list': 'list', 'application_view_tile': 'layout-grid',
     'application_view_columns': 'columns', 'application_view_xp_terminal': 'terminal-2', 'layout': 'layout',
+    # world е преди code: при съвпадение по префикс печели по-късната група, а world_go е code
+    'world': 'world', 'globe': 'world', 'world_go': 'code', 'Maps-Globe-Earth-icon': 'world',
     'layout_join_vertical': 'layout-rows', 'ui_saccordion': 'layout-list', 'html-icon': 'code',
     'text_allcaps': 'letter-case-upper', 'font': 'typography',
     # хора и контрагенти
@@ -135,7 +137,6 @@ MAP = {
     'safe-icon': 'lock', 'xxx': 'tool', 'shield-icon': 'shield', 'cog': 'settings', 'settings': 'settings',
     'customize': 'settings', 'monitor': 'device-desktop', 'Monitor-icon': 'device-desktop',
     'system-monitor': 'device-desktop', 'mobile-icon': 'device-mobile', 'mobile2': 'device-mobile', 'pwa': 'device-mobile',
-    'world': 'world', 'globe': 'world', 'world_go': 'world', 'Maps-Globe-Earth-icon': 'world',
     'domain_names_advanced': 'world-www', 'network-ethernet-icon': 'network', 'server': 'server',
     'database': 'database', 'repository': 'database', 'plug': 'plug', 'distro': 'cloud-download',
     'bug': 'bug', 'bug-icon': 'bug', 'debug_bug': 'bug', 'testing': 'flask', 'github': 'brand-github',
