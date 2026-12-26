@@ -176,7 +176,7 @@ class aida_Commands
             'not_draft' => 'conflict', 'not_cited' => 'conflict', 'form_failed' => 'failed', 'check_failed' => 'failed', 'not_shared' => 'failed', 'failed' => 'failed',
             'not_supported' => 'unavailable', 'not_active' => 'conflict', 'unknown_courier' => 'not_found', 'courier_inactive' => 'unavailable', 'no_courier' => 'conflict', 'no_account' => 'forbidden',
             'courier_not_chosen' => 'conflict', 'form_warning' => 'conflict', 'no_price' => 'failed', 'exists' => 'conflict', 'pending_check' => 'conflict', 'exception' => 'failed', 'redirect' => 'failed',
-            'not_found' => 'not_found', 'invalid_folder' => 'not_found');
+            'not_found' => 'not_found', 'invalid_folder' => 'not_found', 'not_unique' => 'conflict', 'not_saved' => 'failed', 'needs_current' => 'conflict');
         $unknown = !empty($res['outcomeUnknown']);
         $extra = $reason === null ? array() : array('reason' => $reason);
         if ($unknown) $extra['writeOutcome'] = 'unknown';

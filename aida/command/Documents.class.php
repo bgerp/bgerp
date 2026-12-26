@@ -25,7 +25,7 @@ class aida_command_Documents
         $int = array('type' => 'integer');
         $bool = array('type' => 'boolean');
         $list = array('type' => 'array');
-        $form = array('type' => $text, 'contextHandle' => $text, 'sourceHandle' => $text, 'sourceAction' => $text, 'params' => array('type' => 'object'), 'current' => $list);
+        $form = array('type' => $text, 'contextHandle' => $text, 'sourceHandle' => $text, 'sourceAction' => $text, 'clone' => $bool, 'params' => array('type' => 'object'), 'current' => $list);
 
         return array(
             'documents.get' => array(
@@ -82,7 +82,7 @@ class aida_command_Documents
                     'required'   => array('contextHandle'),
                 ),
             ),
-            // sourceHandle и sourceAction - документ-източник и бутонът му; params - вече избраните стойности
+            // sourceHandle и sourceAction - документ-източник и бутонът му; clone - "Клониране" на sourceHandle; params - вече избраните стойности
             'documents.getCreateForm' => array(
                 'version' => 1,
                 'write'   => false,
@@ -114,13 +114,14 @@ class aida_command_Documents
                     'required'   => array('where', 'body'),
                 ),
             ),
-            // Формата на черновата или заявката, а при издаден документ - на "Промяна". docHandle може да е и папка (корицата ѝ)
+            // Формата на черновата или заявката, а при издаден документ - на "Промяна". docHandle може да е и папка (корицата ѝ).
+            // form - форма на друг бутон: transport, template или signatures
             'documents.getEditForm' => array(
                 'version' => 1,
                 'write'   => false,
                 'params'  => array(
                     'type'       => 'object',
-                    'properties' => array('docHandle' => $text, 'params' => array('type' => 'object'), 'fields' => $list, 'textView' => $text,
+                    'properties' => array('docHandle' => $text, 'form' => $text, 'params' => array('type' => 'object'), 'fields' => $list, 'textView' => $text,
                         'textRange' => array('type' => 'object'), 'current' => $list),
                     'required'   => array('docHandle'),
                 ),
@@ -131,7 +132,7 @@ class aida_command_Documents
                 'write'   => true,
                 'params'  => array(
                     'type'       => 'object',
-                    'properties' => array('docHandle' => $text, 'params' => array('type' => 'object'), 'textEdits' => array('type' => 'object'),
+                    'properties' => array('docHandle' => $text, 'form' => $text, 'params' => array('type' => 'object'), 'textEdits' => array('type' => 'object'),
                         'expectedVersion' => $text, 'force' => $bool, 'current' => $list),
                     'required'   => array('docHandle'),
                 ),
@@ -378,16 +379,18 @@ class aida_command_Documents
                         $res = aida_utility_DocumentForm::getCreatableTypes($args['contextHandle']);
                         break;
                     case 'documents.getCreateForm':
-                        $res = aida_utility_DocumentForm::getCreateForm($args);
+                        $res = empty($args['clone']) ? aida_utility_DocumentForm::getCreateForm($args)
+                            : aida_utility_CloneForm::buildSchema($args['sourceHandle'] ?? '', $args['params'] ?? array(), $args['type']);
                         break;
                     case 'documents.create':
-                        $res = aida_utility_DocumentForm::create($args, $identity);
+                        $res = empty($args['clone']) ? aida_utility_DocumentForm::create($args, $identity)
+                            : aida_utility_CloneForm::create($args['sourceHandle'] ?? '', $args['params'], !empty($args['force']), $args['author'] ?? null, $identity, $args['type']);
                         break;
                     case 'documents.getEditForm':
-                        $res = aida_utility_DocumentEdit::buildDocEditSchema(trim($args['docHandle']), $args['params'] ?? array(), $args);
+                        $res = isset($args['form']) ? $this->runButtonForm($args, false) : aida_utility_DocumentEdit::buildDocEditSchema(trim($args['docHandle']), $args['params'] ?? array(), $args);
                         break;
                     case 'documents.edit':
-                        $res = aida_utility_DocumentEdit::edit($args, $identity);
+                        $res = isset($args['form']) ? $this->runButtonForm($args, true) : aida_utility_DocumentEdit::edit($args, $identity);
                         break;
                     case 'documents.getRowTypes':
                         $detailType = trim($args['detailType'] ?? '');
@@ -422,6 +425,31 @@ class aida_command_Documents
 
             return aida_Commands::error('failed', $isWrite ? 'A problem occurred while saving the document' : 'A problem occurred while retrieving the information');
         }
+    }
+
+
+    /**
+     * Формата на бутона „Транспорт“, „Шаблон“ или „Подпис“ на документа
+     *
+     * @param array $args
+     * @param bool  $isWrite false - само схемата
+     *
+     * @return array
+     */
+    protected function runButtonForm($args, $isWrite)
+    {
+        $classes = array('transport' => 'aida_utility_TransportForm', 'template' => 'aida_utility_TemplateForm', 'signatures' => 'aida_utility_SignatureForm');
+        $class = $classes[$args['form']] ?? null;
+        if (!$class) return array('error' => 'Unknown form: omit form for the edit form.', 'reason' => 'invalid_params');
+        if (!empty($args['textEdits']) || !empty($args['textView']) || !empty($args['textRange'])) {
+            return array('error' => "form={$args['form']} takes only " . $class::ARGS . '.', 'reason' => 'invalid_params');
+        }
+
+        $target = $class::resolve(trim($args['docHandle']));
+        if (isset($target->error)) return array('error' => $target->error, 'reason' => $target->reason ?? 'invalid_document');
+        $params = $args['params'] ?? array();
+
+        return $isWrite ? $class::submit($target, $params, $args['expectedVersion'] ?? null, !empty($args['force'])) : $class::buildSchema($target, $params, $args['fields'] ?? array());
     }
 
 

@@ -52,6 +52,23 @@ class aida_utility_FieldOptions extends aida_utility_DocumentRows
 
 
     /**
+     * Класът на формата, която се отваря от свой бутон (товарителница, транспорт, шаблон, клониране), по контекста на токена
+     *
+     * @param string $contextHandle
+     *
+     * @return string|null
+     */
+    protected static function getButtonForm($contextHandle)
+    {
+        foreach (array('aida_utility_WaybillForm', 'aida_utility_TransportForm', 'aida_utility_TemplateForm', 'aida_utility_CloneForm') as $class) {
+            if (strpos((string) $contextHandle, $class::CONTEXT_PREFIX) === 0) return $class;
+        }
+
+        return null;
+    }
+
+
+    /**
      * Търси опциите на полето от токена (виж searchFieldOptions()).
      *
      * @param array  $meta  координатите на полето от токена
@@ -89,9 +106,9 @@ class aida_utility_FieldOptions extends aida_utility_DocumentRows
         $extra = $extraForms ? call_user_func($extraForms, $contextHnd, $savedParams, $type, $fieldName) : null;
         if ($extra !== null) {
             $sim = $extra;
-        } elseif (strpos((string) $contextHnd, aida_utility_WaybillForm::CONTEXT_PREFIX) === 0) {
-            // Форма за товарителница: документът, куриерът и правата се проверяват наново
-            $sim = aida_utility_WaybillForm::simulateForToken($contextHnd, $savedParams);
+        } elseif ($formClass = self::getButtonForm($contextHnd)) {
+            // Форма на бутон: документът и правата се проверяват наново
+            $sim = $formClass::simulateForToken($contextHnd, $savedParams);
         } elseif ($mvc instanceof core_Detail && !$recordContext) {
             $resolved = aida_utility_Handles::getDocument($contextHnd);
             if (isset($resolved->error)) {

@@ -562,7 +562,10 @@ class aida_utility_FormValues extends core_BaseClass
         }
 
         // type_Keylist::fromVerbal_() приема само масив - низ "|11|" се губи без грешка
-        return array_values($list);
+        // Ключът е самото id: в списък [1] единицата иначе се чете като отметка на позиция 0
+        $list = array_values(array_filter($list, 'is_scalar'));
+
+        return countR($list) ? array_combine($list, $list) : array();
     }
 
 

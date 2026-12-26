@@ -3845,6 +3845,17 @@ class aida_utility_FormSimulation extends aida_utility_FormValues
 
 
     /**
+     * Текст от HTML на форма или на драйвера ѝ
+     */
+    protected static function htmlToText($html)
+    {
+        $html = is_object($html) ? $html->getContent() : (string) $html;
+
+        return trim(preg_replace('/[\s\x{00A0}]+/u', ' ', html_entity_decode(strip_tags($html), ENT_QUOTES, 'UTF-8')));
+    }
+
+
+    /**
      * Какво пречи попълнената форма да се запише; null - може да се запише
      *
      * @return array|null error и reason или needsConfirmation и warnings
