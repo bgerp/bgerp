@@ -86,6 +86,7 @@ class aida_Commands
      *                          memories: класът с паметта (remember); memorySource: откъде е новата бележка; noteSources: функциите с бележките към обект (виж aida_utility_ObjectNotes::collect()).
      *                          scheduledTasks: класовете със задачите по разписание и с изпълненията им.
      *                          dialogs: класовете с разговорите, ходовете, бележките и отчетите.
+     *                          sessions: класът със сесиите на модела, за източник на статус извън разговор.
      *                          visuals: класовете с групите и с визуалните материали.
      *                          presentations: класът с регистъра на презентациите.
      *                          isDrawing: функция, която познава рисунките по хендлъра им.
@@ -195,7 +196,7 @@ class aida_Commands
             'unknown_document' => 'not_found', 'not_registered' => 'not_found', 'unknown_file' => 'not_found', 'unknown_repository' => 'not_found', 'folder_unavailable' => 'not_found',
             'access_denied' => 'forbidden', 'not_allowed' => 'conflict', 'needs_choice' => 'conflict', 'nothing_to_generate' => 'conflict', 'no_open_job' => 'conflict', 'generator_failed' => 'failed',
             'missing_indicator' => 'not_found', 'missing_record' => 'not_found', 'unsupported_port' => 'unavailable', 'unverified' => 'failed', 'not_button' => 'conflict', 'stale_button' => 'conflict', 'audit_failed' => 'internal',
-            'not_processed' => 'failed', 'not_authorized' => 'forbidden');
+            'not_processed' => 'failed', 'unknown_user' => 'not_found', 'not_authorized' => 'forbidden');
         $unknown = !empty($res['outcomeUnknown']);
         $extra = $reason === null ? array() : array('reason' => $reason);
         if ($unknown) $extra['writeOutcome'] = 'unknown';
