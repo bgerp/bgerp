@@ -50,6 +50,8 @@ class fileman_Upload extends core_Manager
         $settings = array(
             'app' => EF_APP_NAME, 'owner' => $owner,
             'url' => toUrl(array('fileman_Upload', 'Discard', 'ajax_mode' => 1)),
+            'resumeUrl' => toUrl(array('fileman_Upload', 'Resume', 'ajax_mode' => 1)),
+            'resumeToken' => self::pasteToken('resume', 0, $owner),
             'undoUrl' => toUrl(array('fileman_Upload', 'UndoUpload', 'ajax_mode' => 1)),
             'recent' => tr('Току-що качени||Recently uploaded'),
             'detach' => tr('Махни от полето||Remove from field'),
@@ -92,7 +94,7 @@ class fileman_Upload extends core_Manager
             'interrupted' => tr('Прекъснато||Interrupted'),
             'cleanup' => tr('Изчаква отказ на сървъра||Waiting for server cancellation'),
         );
-        $tpl->push('fileman/js/uploadManager.js', 'JS', true);
+        self::addTransportAssets($tpl);
         $tpl->push('fileman/js/uploadCenter.js', 'JS', true);
         $tpl->push('fileman/css/uploadCenter.css', 'CSS', true);
         $tpl->appendOnce('filemanUploadCenter(' . json_encode($settings, JSON_HEX_TAG) . ');', 'SCRIPTS');
@@ -108,6 +110,71 @@ class fileman_Upload extends core_Manager
         expect(hash_equals($token, $_SERVER['HTTP_X_FILEMAN_DISCARD'] ?? ''));
         $data = fileman_ChunkedUpload::readJson();
         core_App::outputJson(fileman_ChunkedUpload::discardOwned($data['uploadId'] ?? null));
+    }
+
+
+    /** Сървърът запомня вече провереното предназначение, включително за чакащите файлове. */
+    private static function prepareContinuation($bucketId, $kind, $groupId, $target)
+    {
+        $until = min(Request::get('validUntil', 'datetime'), dt::addSecs(fileman_ChunkedUpload::MAX_SECONDS));
+        $shared = $groupId && cms_GalleryImages::isSharedPasteGroup($groupId);
+        $context = compact('bucketId', 'kind', 'groupId', 'target', 'shared', 'until');
+        $id = bin2hex(random_bytes(16));
+        expect(core_Permanent::set(self::continuationKey($id), $context, fileman_ChunkedUpload::MAX_SECONDS / 60));
+
+        return array('ok' => true, 'continuation' => $id);
+    }
+
+
+    private static function continuationKey($id)
+    {
+        $scope = fileman_ChunkedUpload::getOwner() . '|' . $id;
+
+        return 'filemanResume|' . self::pasteToken('resume', 0, $scope);
+    }
+
+
+    /** Нова страница получава адрес само за същия профил, браузър, сесия и първоначален срок. */
+    public function act_Resume()
+    {
+        expect(core_Users::getCurrent() > 0 && ($_SERVER['REQUEST_METHOD'] ?? '') === 'POST');
+        $this->requireRightFor('add');
+        $owner = fileman_ChunkedUpload::getOwner();
+        $session = self::pasteToken('resume', 0, $owner);
+        expect(hash_equals($session, $_SERVER['HTTP_X_FILEMAN_RESUME'] ?? ''));
+        $data = fileman_ChunkedUpload::readJson();
+        $id = $data['continuation'] ?? null;
+        expect(is_string($id) && preg_match('/^[a-f0-9]{32}$/D', $id));
+        $context = core_Permanent::get(self::continuationKey($id));
+        $options = self::continuationOptions($context, $owner);
+
+        return core_App::outputJson($options ? array('ok' => true) + $options : array('ok' => false));
+    }
+
+
+    private static function continuationOptions($context, $owner)
+    {
+        if (!$context || self::checkLinkValidity($context['until'])) return;
+
+        $bucketId = $context['bucketId'];
+        $until = $context['until'];
+        $kind = $context['kind'];
+        if (!$kind) {
+            if (!self::canUpload($bucketId)) return;
+
+            return array('bucket' => (int) $bucketId, 'url' => self::getUploadUrl($bucketId, null, $until, $owner));
+        }
+
+        $groupId = $context['groupId'];
+        if ($kind === 'image' && (!core_Packs::isInstalled('cms') || cms_GalleryImages::getPasteGroupId($bucketId) != $groupId ||
+            $context['shared'] !== cms_GalleryImages::isSharedPasteGroup($groupId))) return;
+        $options = self::getPasteOptions($bucketId, $kind, $until, $groupId);
+        if (!$options) return;
+        if ($context['shared']) $options['sharedGroup'] = (int) $groupId;
+        $options['target'] = $context['target'];
+        $options['image'] = $kind === 'image';
+
+        return $options;
     }
 
 
@@ -235,15 +302,17 @@ class fileman_Upload extends core_Manager
     /**
      * Адресът за поставяне не е валиден за диалога. Сесийното потвърждение не влиза в URL-а.
      */
-    public static function getPasteOptions($bucketId, $kind = 'file')
+    public static function getPasteOptions($bucketId, $kind = 'file', $until = null, $groupId = null)
     {
         if (core_Users::getCurrent() <= 0 || !haveRole('user') || !self::canUpload($bucketId)) {
             return array();
         }
 
-        Request::setProtected('rtBucketId,rtKind,validUntil');
-        $until = dt::addSecs(3600);
+        Request::setProtected('rtBucketId,rtKind,rtGroupId,validUntil');
+        $until = $until ?? dt::addSecs(3600);
         $url = array('fileman_Upload', 'upload', 'rtBucketId' => $bucketId, 'rtKind' => $kind, 'validUntil' => $until, 'ajax_mode' => 1);
+
+        if ($groupId) $url['rtGroupId'] = $groupId;
 
         return array('url' => toUrl($url), 'token' => self::pasteToken($kind, $bucketId, $until),
             'app' => EF_APP_NAME, 'owner' => fileman_ChunkedUpload::getOwner(), 'bucket' => (int) $bucketId,
@@ -326,7 +395,7 @@ class fileman_Upload extends core_Manager
      */
     public function act_Upload()
     {
-        Request::setProtected('callback, bucketId, validUntil, rtBucketId, rtKind, uploadOwner');
+        Request::setProtected('callback, bucketId, validUntil, rtBucketId, rtKind, rtGroupId, uploadOwner');
         $owner = Request::get('uploadOwner');
         $kind = Request::get('rtKind');
         $bucketId = Request::get($kind ? 'rtBucketId' : 'bucketId', 'int');
@@ -350,6 +419,8 @@ class fileman_Upload extends core_Manager
                 if ($kind === 'image') {
                     expect(core_Packs::isInstalled('cms'));
                     expect($groupId = cms_GalleryImages::getPasteGroupId($bucketId));
+                    $originalGroup = Request::get('rtGroupId', 'int');
+                    if ($originalGroup) expect($originalGroup == $groupId);
                     if (cms_GalleryImages::isSharedPasteGroup($groupId)) {
                         expect(($_SERVER['HTTP_X_RICHTEXT_SHARED'] ?? '') === (string) $groupId);
                     }
@@ -373,7 +444,9 @@ class fileman_Upload extends core_Manager
             if (fileman_ChunkedUpload::getContentType() === 'application/json') {
                 $data = fileman_ChunkedUpload::readJson();
                 if ($managed && isset($data['action'])) {
-                    if ($data['action'] === 'pending') {
+                    if ($data['action'] === 'continuation') {
+                        $result = self::prepareContinuation($bucketId, $kind, $groupId, $target);
+                    } elseif ($data['action'] === 'pending') {
                         $result = array('ok' => true, 'jobs' => fileman_ChunkedUpload::pending($scope));
                     } else {
                         $result = fileman_ChunkedUpload::status($scope, $data['uploadId'] ?? null, $data['action']);

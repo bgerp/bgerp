@@ -95,7 +95,7 @@ $(function () {
     window.addEventListener('beforeunload', event => {
         if (hosted) return;
         for (const [job, row] of rows) {
-            if ((embedded || row.large) && job.busy && job.state !== 'remote') {
+            if ((embedded || row.large) && job.busy && !job.canLeave()) {
                 event.preventDefault();
                 event.returnValue = '';
                 return;
@@ -246,7 +246,7 @@ $(function () {
         if (!hosted && (embedded || row.large) && !row.release && field?.form && canAttach() && (job.live || job.data.page === options.page)) {
             row.release = filemanGuardForm(field.form, {
                 get busy() { return job.busy || job.state === 'queued'; },
-                get remote() { return job.state === 'remote'; },
+                get canLeave() { return job.canLeave(); },
                 wait() { window.focus(); },
                 skip() { job.command('cancel'); }
             }, messages);

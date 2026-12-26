@@ -34,9 +34,13 @@ class Fixture
     static $created = false, $download = true, $slick = false;
 }
 class core_Permanent {
-    static $data;
-    static function get($key) { return self::$data; }
-    static function set($key, $data, $ttl) { self::$data = $data; return 1; }
+    static $data, $contexts = array();
+    static function get($key) { return $key === 'filemanRichtextPaste' ? self::$data : (self::$contexts[$key] ?? null); }
+    static function set($key, $data, $ttl) {
+        if ($key === 'filemanRichtextPaste') self::$data = $data;
+        else self::$contexts[$key] = $data;
+        return 1;
+    }
 }
 class core_Locks {
     static $locks = array();
@@ -184,6 +188,7 @@ class fancybox_Fancybox {
 }
 // Двоичният транспорт има отделни HTTP тестове в raw-upload.mjs.
 class fileman_ChunkedUpload {
+    const MAX_SECONDS = 43200;
     const DIALOG_SCOPE = 'dialog|';
     const PASTE_SCOPE = 'paste|';
     static function getOwner() { return 'owner' . Fixture::$user; }
@@ -412,6 +417,54 @@ try {
     checkPaste(preg_match('/filemanUploadCenter\((.+)\);/', $tpl->html, $match), 'upload center settings');
     $settings = json_decode($match[1], true);
     $controller = new fileman_Upload();
+    $resume = function ($id) use ($controller) {
+        Fixture::$initSize = array('continuation'=>$id, 'bucketId'=>77, 'callback'=>'wrong');
+        $controller->act_Resume();
+        return Fixture::$result;
+    };
+    $_SERVER['HTTP_X_FILEMAN_RESUME'] = $settings['resumeToken'];
+    Fixture::$initSize = array('action'=>'continuation');
+    checkPaste(!uploadResult($ordinary, $file['token'])['ok'], 'no continuation without paste target');
+    $continuation = uploadResult($managed);
+    checkPaste($continuation['ok'] && !isset($continuation['url']), 'queue receives only an id');
+    $id = $continuation['continuation'];
+    $options = $resume($id);
+    checkPaste($options['ok'] && $options['bucket'] === 9 && empty(Fixture::$url['callback']) &&
+        Fixture::$url['validUntil'] === 4000 && Fixture::$url['uploadOwner'] === 'owner1', 'same bucket and deadline, no target');
+    checkPaste(!$resume(str_repeat('b', 32))['ok'], 'unknown continuation');
+    foreach (array('bucket'=>false, 'time'=>4100, 'session'=>'another', 'user'=>2) as $key=>$value) {
+        $old = Fixture::${$key};
+        Fixture::${$key} = $value;
+        $changed = new ET();
+        fileman_Upload::addUploadCenter($changed);
+        preg_match('/filemanUploadCenter\((.+)\);/', $changed->html, $m);
+        $_SERVER['HTTP_X_FILEMAN_RESUME'] = json_decode($m[1], true)['resumeToken'];
+        checkPaste(!$resume($id)['ok'], 'new page cannot reuse a queue after change of ' . $key);
+        Fixture::${$key} = $old;
+    }
+    $_SERVER['HTTP_X_FILEMAN_RESUME'] = $settings['token'];
+    $denied = false;
+    try { $resume($id); } catch (core_exception_Expect $e) { $denied = true; }
+    checkPaste($denied, 'discard header cannot authorize continuation');
+    $_SERVER['HTTP_X_FILEMAN_RESUME'] = $settings['resumeToken'];
+    $_SERVER['HTTP_X_RICHTEXT_TARGET'] = $target;
+    Fixture::$initSize = array('action'=>'continuation');
+    $pasteId = uploadResult($ordinary, $file['token'])['continuation'];
+    $imageId = uploadResult($gallery, $image['token'])['continuation'];
+    $options = $resume($pasteId);
+    checkPaste($options['ok'] && !$options['image'] && $options['token'] === $file['token'] &&
+        $options['target'] === $target && Fixture::$url['validUntil'] === $ordinary['validUntil'], 'paste target, token and expiry');
+    $options = $resume($imageId);
+    checkPaste($options['ok'] && $options['image'] && $options['sharedGroup'] === 12 &&
+        $options['target'] === $target && Fixture::$url['rtGroupId'] === 12, 'preserve explicit shared group');
+    Fixture::$active = false;
+    checkPaste(!$resume($imageId)['ok'], 'inactive gallery');
+    Fixture::$active = true;
+    Fixture::$sharedTo = Fixture::$roles = '';
+    checkPaste(!$resume($imageId)['ok'], 'changed gallery visibility');
+    Fixture::$initSize = array('action'=>'status', 'uploadId'=>'test');
+    checkPaste(!uploadResult($gallery + array('rtGroupId'=>13), $image['token'])['ok'], 'changed gallery while resuming');
+    unset($_SERVER['HTTP_X_RICHTEXT_TARGET'], $_SERVER['HTTP_X_FILEMAN_RESUME']);
     Fixture::$initSize = array('uploadId'=>str_repeat('a', 32));
     $_SERVER['HTTP_X_FILEMAN_DISCARD'] = $settings['token'];
     foreach (array(array('user', 0), array('user', 2), array('session', 'another'), array('canUpload', false)) as list($key, $value)) {

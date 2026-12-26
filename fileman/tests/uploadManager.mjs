@@ -65,6 +65,209 @@ function fixture() {
     return {open, server, calls, attached, records, copies, storage, context};
 }
 
+
+// Истинските мениджър и опашка с отделни страници на един и същ таб.
+function navigationTest() {
+    const f = fixture();
+    const {context, storage, calls} = f;
+    context.self.crypto = null; // Хеширането да приключи в същата итерация на цикъла.
+    const session = new Map(), jobs = new Map(), requests = [], options = new Map();
+    const text = {app:'test', owner:'owner', resumeUrl:'/resume', resumeToken:'test-session'};
+    context.sessionStorage = {
+        getItem: key => session.get(key) || null, setItem: (key, value) => session.set(key, value),
+        removeItem: key => session.delete(key)
+    };
+    context.document = {readyState:'loading'};
+    context.fetch = async (url, request) => {
+        assert.equal(url, '/resume');
+        assert.equal(request.headers['X-Fileman-Resume'], text.resumeToken);
+        const {continuation} = JSON.parse(request.body);
+        requests.push(continuation);
+        return {ok:true, json:async () => options.get(continuation)};
+    };
+    const client = context.filemanUploadClient;
+    context.filemanUploadClient = () => {
+        const transport = client();
+        const {control} = transport;
+        transport.control = async (action, uploadId) => {
+            if (action !== 'continuation') return control(action, uploadId);
+            calls.push(action);
+            return {ok:true, continuation:'id'};
+        };
+        return transport;
+    };
+    const center = context.filemanUploadCenter;
+    center.changed = job => job.cancelled ? jobs.delete(job.data.key) : jobs.set(job.data.key, job);
+    center.release = released => released.forEach(job => jobs.delete(job.data.key));
+    function page(owner = text.owner) {
+        const events = {};
+        context.window = {addEventListener: (key,fn) => events[key] = fn, removeEventListener() {}};
+        jobs.clear();
+        center.navigation = context.filemanUploadNavigation({...text,owner}, storage, jobs, key => jobs.has(key));
+        return events;
+    }
+    options.set('id', {ok:true, bucket:8, url:'/new-protected'});
+    return {...f, page, jobs, requests, session, options};
+}
+
+const tick = () => new Promise(resolve => setImmediate(resolve));
+
+test('navigation resumes at the first missing byte in another page, without attachment or credentials in storage', async () => {
+    const {page, open, server, calls, requests, records, attached, jobs, session} = navigationTest();
+    const previous = page();
+    server.send = () => interrupted;
+    await open().add([original], true);
+    const [active] = jobs.values();
+    assert.ok(active.canLeave());
+    assert.equal(session.size, 0);
+    previous.pagehide({persisted:true});
+    assert.ok(active.suspended);
+    assert.deepEqual(JSON.parse([...session.values()][0]), {owner:'owner',entries:[[active.data.key,'id']]});
+    server.send = () => result;
+    await page().load();
+    await tick();
+    assert.deepEqual(requests,['id']);
+    assert.deepEqual(calls,['continuation','pending','init:file.txt','send:0','status','send:1']);
+    assert.equal(records.get(active.data.key).complete,true);
+    assert.equal(jobs.size,0);
+    assert.deepEqual(attached,[]);
+    assert.equal(session.size,0);
+});
+
+test('leaving is guarded while any file is still being copied, even before its first request', async () => {
+    const {page, open, storage, server, jobs} = navigationTest();
+    const current = page(), manager = open();
+    const copy = storage.copy;
+    let finishCopy;
+    storage.copy = (key, file) => new Promise(resolve => { finishCopy = () => resolve(copy(key, file)); });
+    server.send = () => interrupted;
+    const upload = manager.add([original], true);
+    await tick();
+    const [active] = jobs.values();
+    function guarded() {
+        let warned = false;
+        current.beforeunload({preventDefault: () => { warned = true; }});
+        return warned;
+    }
+    assert.equal(active.state, 'copying');
+    assert.ok(guarded());
+    finishCopy();
+    await upload;
+    assert.equal(active.state, 'interrupted');
+    assert.equal(guarded(), false);
+    await manager.cancel(active);
+});
+
+test('a quick second navigation hands off pending work without starting a second transfer', async () => {
+    const {page, session, context, calls, records, jobs} = navigationTest();
+    session.set('fileman-next-test', JSON.stringify({owner:'owner', entries:[['one','id']]}));
+    records.set('one', {...remote, key:'one', owner:'owner', bucket:8, page:'form'});
+    const next = page(), fetch = context.fetch;
+    let reply;
+    context.fetch = (...args) => new Promise(resolve => { reply = () => resolve(fetch(...args)); });
+    const first = next.load();
+    await tick();
+    next.pagehide({});
+    reply();
+    await first;
+    assert.equal(jobs.size, 0);
+    context.fetch = fetch;
+    await page().load();
+    await tick();
+    assert.deepEqual(calls, ['status']);
+    assert.equal(jobs.get('one').state, 'select');
+});
+
+test('blocked tab storage keeps the original form in charge', async () => {
+    const {context, page, open, server, calls, jobs} = navigationTest();
+    context.sessionStorage.getItem = () => { throw Error('unavailable'); };
+    page();
+    server.send = () => interrupted;
+    const manager = open();
+    await manager.add([original], true);
+    const [active] = jobs.values();
+    assert.equal(active.canLeave(), false);
+    assert.deepEqual(calls, ['pending','init:file.txt','send:0']);
+    await manager.cancel(active);
+});
+
+test('retry on reconnect drops jobs cancelled while requesting the destination', async () => {
+    const {page, session, context, calls, records} = navigationTest();
+    session.set('fileman-next-test', JSON.stringify({owner:'owner', entries:[['a','id'],['b','id']]}));
+    for (const key of ['a','b']) records.set(key, {...remote, key, owner:'owner', bucket:8, page:'form'});
+    const next = page(), fetch = context.fetch;
+    context.fetch = async () => { throw Error('offline'); };
+    await next.load();
+    assert.deepEqual(calls, []);
+    context.fetch = (...args) => {
+        records.delete('a');
+        return fetch(...args);
+    };
+    await next.online();
+    await tick();
+    assert.deepEqual(calls, ['status']);
+    next.pagehide({});
+    assert.deepEqual(JSON.parse([...session.values()][0]).entries, [['b','id']]);
+});
+
+test('navigation preserves the queue, pause, original selection and cancellation across two pages', async () => {
+    const {page, records, jobs, copies, calls, requests, session} = navigationTest();
+    const entries = [];
+    for (const key of ['paused','copy','missing','cancelled','done','settled']) {
+        entries.push([key,'id']);
+        records.set(key, {key, page:'form', bucket:8, owner:'owner', name:key, size:original.size,
+            copied:key==='copy', paused:key==='paused', cleanup:key==='cancelled'?'discard':undefined,
+            complete:key==='done', delivered:key==='settled'});
+    }
+    copies.set('copy',original);
+    session.set('fileman-next-test', JSON.stringify({owner:'owner',entries}));
+    const second = page();
+    await second.load();
+    await tick();
+    assert.deepEqual(calls,['init:copy','send:0']);
+    assert.equal(jobs.get('paused').state,'paused');
+    assert.equal(jobs.get('missing').state,'select');
+    assert.deepEqual(requests,['id']);
+    await jobs.get('missing').command('cancel');
+    second.pagehide({});
+    await page().load();
+    await tick();
+    assert.deepEqual([...jobs.keys()],['paused']);
+    assert.equal(jobs.get('paused').state,'paused');
+    assert.equal(records.has('missing'),false);
+    assert.deepEqual(calls,['init:copy','send:0']);
+});
+
+test('same form, other profile, denied destination and wrong bucket cannot take over a task', async () => {
+    for (const reason of ['form','other','denied','bucket']) {
+        const {page, session, context, jobs, records, calls, requests, options} = navigationTest();
+        session.set('fileman-next-test', JSON.stringify({owner:'owner',entries:[['one','id']]}));
+        records.set('one', {...remote, key:'one', owner:'owner', bucket:8, page:'form'});
+        const next = page(reason === 'other' ? 'someone' : 'owner');
+        if (reason === 'form') context.filemanUploadCenter.navigation.claim('form');
+        if (reason === 'denied') options.set('id',{ok:false});
+        if (reason === 'bucket') options.set('id',{ok:true,bucket:7});
+        await next.load();
+        await tick();
+        assert.equal(jobs.size,0);
+        assert.deepEqual(calls,[]);
+        assert.equal(requests.length, ['form','other'].includes(reason) ? 0 : 1);
+    }
+});
+
+test('gallery upload lost its final reply, continues only with its target and never resends', async () => {
+    const {page, session, records, server, options, calls, attached} = navigationTest();
+    session.set('fileman-next-test', JSON.stringify({owner:'owner',entries:[['one','id']]}));
+    records.set('one', {...remote, key:'one', owner:'owner', bucket:'richtext|field', page:'field'});
+    options.set('id',{ok:true, target:'field', image:true, token:'paste', sharedGroup:12, url:'/paste'});
+    server.status = {...server.status,title:'gallery'};
+    await page().load();
+    await tick();
+    assert.equal(records.get('one').complete,true);
+    assert.deepEqual(calls,['status']);
+    assert.deepEqual(attached,[]);
+});
+
 test('a deleted attachment is never restored or uploaded again', async () => {
     const {open, server, calls, attached, copies, records} = fixture();
     server.send = () => interrupted;

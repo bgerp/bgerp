@@ -20,7 +20,7 @@ function filemanGuardForm(form, job, messages) {
             for (const current of jobs) current.wait();
         }
         function leaving(event) {
-            if ([...jobs].every(current => current.remote || current.hosted)) return;
+            if ([...jobs].every(current => current.remote || current.hosted || current.canLeave)) return;
             event.preventDefault();
             event.returnValue = '';
         }
@@ -314,6 +314,9 @@ function filemanFormUploadManager(options, onChange, onComplete) {
 function filemanUploadManager(options, onChange, onComplete, panel) {
     const {app, owner, bucket, page, error} = options;
     const store = owner && filemanUploadStore(app);
+    const navigation = store && !options.transfer && typeof filemanUploadCenter === 'function' &&
+        filemanUploadCenter.navigation;
+    if (navigation && page) navigation.claim(page);
     const client = job => filemanUploadClient(options.url, error, options.token, {
         timeout: 120000, timeoutText: options.timeoutText, sharedGroup: options.sharedGroup,
         target: options.target, onRetry: options.token && job && (attempt => update(job, 'retrying', attempt))
@@ -322,16 +325,16 @@ function filemanUploadManager(options, onChange, onComplete, panel) {
     const identity = data => data.name + '|' + data.sha256;
     const jobs = new Set(), attached = new Set();
     const hosted = !!panel;
-    const guardPage = hosted || options.uploadOnly;
+    const guardPage = hosted || options.uploadOnly || !!navigation;
     let queue = Promise.resolve();
 
     function hasTarget() {
         return !!onComplete && (!options.hasTarget || options.hasTarget());
     }
 
-    // При качване от панел или без форма предупреждаваме само при напускане на основната страница.
+    // Предупреждението при напускане остава, докато не са готови и копието, и прехвърлянето.
     function leaving(event) {
-        if (![...jobs].some(job => job.state !== 'remote' && (job.busy || job.state === 'queued'))) return;
+        if (![...jobs].some(job => !job.canLeave() && (job.busy || job.state === 'queued' || job.state === 'copying'))) return;
         event.preventDefault();
         event.returnValue = '';
     }
@@ -380,7 +383,21 @@ function filemanUploadManager(options, onChange, onComplete, panel) {
         }
         jobs.add(job);
         job.options = options;
+        if (navigation && page && job.data.page === page && !job.data.cleanup && !job.data.complete && !job.data.delivered) {
+            navigation.prepare(options, () => client().control('continuation'));
+        }
         job.hasTarget = hasTarget;
+        job.canLeave = () => job.state === 'remote' || !!(options.continuation && job.data.copied &&
+            !job.copyController && job.state !== 'error');
+        job.suspend = () => {
+            // В кеша на браузъра старата страница не бива да довърши задачата повторно.
+            job.suspended = job.cancelled = true;
+            job.client?.cancel?.();
+            job.copyController?.abort();
+            job.wake?.();
+            unregister(job);
+            onChange?.(job, 'removed');
+        };
         job.panelTitle = options.panelTitle;
         job.report = (state, detail) => update(job, state, detail);
         job.notify = () => {
@@ -469,12 +486,12 @@ function filemanUploadManager(options, onChange, onComplete, panel) {
         if (!data.paused) update(job, 'copying');
         job.copyController = new AbortController();
         data.copied = await store.copy(data.key, job.file, job.copyController.signal);
-        job.copyController = null;
         if (job.cancelled) return store.removeCopy(data.key);
         if (data.copied && !(await store.save(data))) {
             data.copied = false;
             await store.removeCopy(data.key);
         }
+        job.copyController = null;
         if (!data.paused) update(job, 'queued');
     }
 
@@ -552,7 +569,7 @@ function filemanUploadManager(options, onChange, onComplete, panel) {
             if (failed(server)) return;
             data.uploadId = server.uploadId;
             if (job.cancelled) {
-                if (store) await client().control('discard', data.uploadId);
+                if (store && !job.suspended) await client().control('discard', data.uploadId);
                 return;
             }
             // Записваме идентификатора преди изпращането на първия байт.
@@ -606,7 +623,7 @@ function filemanUploadManager(options, onChange, onComplete, panel) {
 
     async function restore() {
         if (!store) return;
-        if (options.transfer) return;
+        if (options.transfer || options.detached) return;
         if (options.restore === false) {
             // Почисти изтеклите копия и при първо поставяне в нова форма.
             await store.list(owner, bucket);
@@ -715,7 +732,7 @@ function filemanUploadManager(options, onChange, onComplete, panel) {
 
     function adopt(data, file) {
         const job = register({data, file, local: true});
-        update(job, 'queued');
+        update(job, data.paused ? 'paused' : 'queued');
         return job;
     }
 

@@ -389,7 +389,7 @@ function filemanUploadCenter(text) {
         if (group.length > 1 && unfinished.length) button(actions, text.stop, () => command(unfinished, 'cancel'));
         if (!local.length && pending.every(row => row.state === 'complete')) {
             node(section, 'small', text.available);
-        } else if (active.length < pending.length || (!local.length && group.some(row => row.state === 'complete'))) {
+        } else if (unfinished.some(row => !filemanUploadCenter.inUse(row.key))) {
             node(section, 'small', text.return);
         }
         for (const row of group) {
@@ -409,6 +409,9 @@ function filemanUploadCenter(text) {
         paint(group);
     }
 
+    if (text.resumeUrl && window === window.top) {
+        filemanUploadCenter.navigation = filemanUploadNavigation(text, store, jobs, filemanUploadCenter.inUse);
+    }
     window.addEventListener('pagehide', () => send({action: 'leave'}));
     window.addEventListener('pageshow', event => { if (event.persisted) { send({action: 'sync'}); refresh(); } });
     window.addEventListener('online', () => {
@@ -425,6 +428,122 @@ function filemanUploadCenter(text) {
     });
     send({action: 'sync'});
     refresh();
+}
+
+
+// Само при напускане предаваме номерата на незавършените задачи на следващата
+// страница в този таб. Нито адреси, нито сесийни токени се записват в браузъра.
+function filemanUploadNavigation(text, store, jobs, inUse) {
+    const key = 'fileman-next-' + text.app;
+    const pages = new Set(), preparing = new WeakSet();
+    let leaving = false, recovering = false;
+
+    function take() {
+        try {
+            const previous = JSON.parse(sessionStorage.getItem(key));
+            sessionStorage.removeItem(key);
+            return new Map(previous?.owner === text.owner ? previous.entries : []);
+        } catch (e) {
+            // При забранено sessionStorage остава възстановяването от самата форма.
+        }
+    }
+
+    let pending = take();
+    if (!pending) return;
+
+    function prepare(options, request) {
+        if (options.continuation || preparing.has(options)) return;
+        preparing.add(options);
+        request().then(result => {
+            if (result?.ok && result.continuation) options.continuation = result.continuation;
+        }).catch(() => {}).finally(() => preparing.delete(options));
+    }
+
+    window.addEventListener('pagehide', event => {
+        leaving = true;
+        const entries = new Map(pending);
+        for (const [id, job] of jobs) {
+            const {data, options, state} = job;
+            if (!options.continuation || data.cleanup || data.delivered || data.complete || job.cancelled ||
+                ['expired', 'error', 'busy', 'remote'].includes(state)) continue;
+            entries.set(id, options.continuation);
+            if (event.persisted) {
+                job.suspend();
+                jobs.delete(id);
+            }
+        }
+        try {
+            if (entries.size) sessionStorage.setItem(key, JSON.stringify({owner: text.owner, entries: [...entries]}));
+            else sessionStorage.removeItem(key);
+        } catch (e) {}
+    });
+
+    window.addEventListener('pageshow', event => {
+        if (!event.persisted) return;
+        pages.clear();
+        leaving = false;
+        pending = take() || new Map();
+        recover();
+    });
+
+    async function destination(continuation) {
+        try {
+            const response = await fetch(text.resumeUrl, {method: 'POST', mode: 'same-origin', redirect: 'error',
+                headers: {'Content-Type': 'application/json', 'X-Fileman-Resume': text.resumeToken},
+                body: JSON.stringify({continuation})});
+            if (response.ok) return await response.json();
+        } catch (e) {}
+    }
+
+    async function remaining() {
+        const records = await store.list(text.owner);
+        const tasks = records.filter(data => pending.has(data.key) && data.owner === text.owner &&
+            !data.complete && !data.delivered && !data.cleanup && !pages.has(data.page) && !inUse(data.key));
+        const keys = new Set(tasks.map(data => data.key));
+        for (const id of pending.keys()) if (!keys.has(id)) pending.delete(id);
+        return tasks;
+    }
+
+    async function recover() {
+        if (leaving || recovering || !pending.size) return;
+        recovering = true;
+        try {
+            // При F5 формата и RichEdit възстановяват собствената опашка с новите си адреси.
+            const destinations = new Map();
+            for (const data of await remaining()) {
+                const id = pending.get(data.key);
+                if (!destinations.has(id)) destinations.set(id, destination(id));
+            }
+            if (!destinations.size) return;
+            await Promise.all(destinations.values());
+
+            // В друг таб или от самия индикатор междувременно може да има отказ или пауза.
+            const managers = new Map();
+            for (const data of await remaining()) {
+                const id = pending.get(data.key);
+                const config = await destinations.get(id);
+                if (leaving || !config) continue;
+                pending.delete(data.key);
+                const bucket = config.target ? 'richtext|' + config.target : config.bucket;
+                if (!config.ok || bucket !== data.bucket) continue;
+                if (!managers.has(id)) {
+                    managers.set(id, filemanUploadManager({...config, app: text.app, owner: text.owner,
+                        bucket, error: text.error, continuation: id, detached: true}));
+                }
+                const manager = managers.get(id);
+                const job = manager.adopt(data);
+                if (!data.paused) manager.run(job);
+            }
+        } finally {
+            recovering = false;
+        }
+    }
+
+    // Изчакваме инициализацията на всички полета, включително вградения редактор.
+    if (document.readyState === 'complete') recover();
+    else window.addEventListener('load', recover, {once: true});
+    window.addEventListener('online', recover);
+    return {claim: page => pages.add(page), prepare};
 }
 
 

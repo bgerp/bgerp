@@ -494,7 +494,8 @@ function bindRichtextPaste(messages) {
             const row = job.row = statusRow(field);
             row.line = document.createElement('span');
             row.status.appendChild(row.line);
-            row.guard = {busy: true, hosted: manager.hosted, wait() {}, skip: () => manager.cancel(job)};
+            row.guard = {busy: true, hosted: manager.hosted, get canLeave() { return job.canLeave(); },
+                wait() {}, skip: () => manager.cancel(job)};
             row.release = guardForm(form, row.guard);
             row.online = () => {
                 if (field.isConnected && job.state === 'interrupted') manager.resume(job);
@@ -513,7 +514,6 @@ function bindRichtextPaste(messages) {
             button(row.status, messages.cancel, row.guard.skip);
         }
         const row = job.row;
-        row.guard.remote = state === 'remote';
         row.guard.busy = ['checking', 'queued', 'copying', 'sending', 'remote', 'retrying', 'waiting'].includes(state);
         row.retry.hidden = !['error', 'busy', 'interrupted', 'paused'].includes(state);
         row.attach.hidden = state !== 'complete';
@@ -537,9 +537,9 @@ function bindRichtextPaste(messages) {
         const job = {
             add, busy: false,
             get hosted() { return queue.length > 0 && queue.every(item => item.manager.hosted); },
-            get remote() {
+            get canLeave() {
                 const pending = queue.filter(item => !item.upload.cancelled);
-                return !errors.size && pending.length > 0 && pending.every(item => item.upload.state === 'remote');
+                return !errors.size && pending.length > 0 && pending.every(item => item.upload.canLeave());
             },
             wait() { if (job.busy) show(messages.wait); },
             skip() {

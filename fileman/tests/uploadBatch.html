@@ -19,6 +19,7 @@
 <script>
 const app = 'batch-test', owner = 'test', page = 'form', bucket = 7;
 const settings = {app, owner, title: 'Uploads', close: 'Close', waiting: 'Waiting', pause: 'Pause', paused: 'Paused',
+    resumeUrl: '/resume', resumeToken: 'test-session', available: 'Available in Recent',
     recent: 'Recently uploaded', detach: 'Remove from field', undo: 'Delete file', undoUrl: '/undo', dismiss: 'Dismiss',
     undoHint: 'Only new, unused files can be deleted within 5 minutes.', confirmUndo: 'Delete this test file?',
     undoBlocked: 'File in use', undoUnknown: 'Please retry',
@@ -42,9 +43,12 @@ function filemanUploadClient() {
         },
         send: async (file, state, progress) => {
             if (await sha256File(file) !== state.fileHash) throw Error('Wrong file');
-            for (let n = 0; n < 10; n++) {
+            for (let n = state.nextChunkIndex || 0; n < 10; n++) {
                 await wait(100);
                 if (stopped) return {ok:false, interrupted:true};
+                state.nextChunkIndex = n + 1;
+                state.received = Math.floor(file.size * (n + 1) / 10);
+                put(state.uploadId, state);
                 progress(n * 10);
             }
             const result = {...state, fh: state.uploadId, fileName: state.name};
@@ -52,6 +56,7 @@ function filemanUploadClient() {
             return result;
         },
         control: async (action, id) => {
+            if (action === 'continuation') return {ok:true, continuation:'test-continuation'};
             if (action === 'pending') return {ok:true, jobs:[]};
             if (action === 'ack') put(id, {...get(id), acknowledged:true});
             if (action === 'discard') localStorage.removeItem('mock-' + id);
@@ -61,6 +66,10 @@ function filemanUploadClient() {
     };
 }
 window.fetch = async (url, opts) => {
+    if (url === '/resume') {
+        const ok = opts.headers['X-Fileman-Resume'] === 'test-session' && JSON.parse(opts.body).continuation === 'test-continuation';
+        return {ok:true, json:async () => ({ok, bucket, url:'/mock'})};
+    }
     const id = JSON.parse(opts.body).uploadId;
     if (url === '/undo') {
         await wait(300);

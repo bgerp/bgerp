@@ -29,7 +29,7 @@ function filemanPickerUploads(target, options, panel) {
                 row.release = filemanGuardForm(form, {
                     hosted: manager.hosted,
                     get busy() { return job.busy || job.state === 'queued'; },
-                    get remote() { return job.state === 'remote'; },
+                    get canLeave() { return job.canLeave(); },
                     wait() { if (!current()) window.filemanUploadCenter?.show?.(); },
                     skip() { manager.cancel(job); }
                 }, options);
