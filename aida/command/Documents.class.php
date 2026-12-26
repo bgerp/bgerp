@@ -412,9 +412,8 @@ class aida_command_Documents
                         $res = $this->writeRow($command, $args, $identity);
                         break;
                     default:
-                        // Формите, които питащият подготвя сам (виж aida_utility_FieldOptions)
                         $res = aida_utility_FieldOptions::searchFieldOptions(trim($args['token']), trim($args['query']) ?: null, !empty($args['limit']) ? $args['limit'] : aida_utility_FieldOptions::FIELD_OPTIONS_DEFAULT_LIMIT,
-                            $args['folderHandle'] ?? null, $context['optionForms'] ?? null);
+                            $args['folderHandle'] ?? null, $context['conversation'] ?? null);
                 }
 
                 return aida_Commands::fromRefusal($res);

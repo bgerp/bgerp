@@ -22,12 +22,11 @@ class aida_utility_FieldOptions extends aida_utility_DocumentRows
      * @param string $query  текст за търсене
      * @param int    $limit  максимален брой резултати
      * @param string|null $folderHandle само локациите на контрагента от тази папка
-     * @param callable|null $extraForms подготвя форма извън тези на модела: function($contextHandle, $params, $type, $fieldName),
-     *                                  връща като simulateDocForm() плюс modes и withoutTitle, или null, ако токенът не е неин
+     * @param array|callable|null $conversation разговорът, към който са вградените обекти (виж aida_utility_EmbeddedMedia)
      *
      * @return array
      */
-    public static function searchFieldOptions($token, $query, $limit = self::FIELD_OPTIONS_DEFAULT_LIMIT, $folderHandle = null, $extraForms = null)
+    public static function searchFieldOptions($token, $query, $limit = self::FIELD_OPTIONS_DEFAULT_LIMIT, $folderHandle = null, $conversation = null)
     {
         $token = trim((string) $token);
         if (!strlen($token)) {
@@ -45,8 +44,8 @@ class aida_utility_FieldOptions extends aida_utility_DocumentRows
         }
 
         // Формата се пресъздава със същия текущ обект като схемата, от която е токенът
-        return aida_utility_CurrentContext::run($meta['current'] ?? null, function () use ($meta, $query, $limit, $folderHandle, $extraForms) {
-            return self::searchTokenOptions($meta, $query, $limit, $folderHandle, $extraForms);
+        return aida_utility_CurrentContext::run($meta['current'] ?? null, function () use ($meta, $query, $limit, $folderHandle, $conversation) {
+            return self::searchTokenOptions($meta, $query, $limit, $folderHandle, $conversation);
         });
     }
 
@@ -75,12 +74,11 @@ class aida_utility_FieldOptions extends aida_utility_DocumentRows
      * @param string $query
      * @param int    $limit
      * @param string|null $folderHandle само локациите на контрагента от тази папка
-     * @param callable|null $extraForms подготвя форма извън тези на модела: function($contextHandle, $params, $type, $fieldName),
-     *                                  връща като simulateDocForm() плюс modes и withoutTitle, или null, ако токенът не е неин
+     * @param array|callable|null $conversation разговорът, към който са вградените обекти (виж aida_utility_EmbeddedMedia)
      *
      * @return array
      */
-    protected static function searchTokenOptions($meta, $query, $limit, $folderHandle = null, $extraForms = null)
+    protected static function searchTokenOptions($meta, $query, $limit, $folderHandle = null, $conversation = null)
     {
         $type        = $meta['documentType'] ?? null;
         $contextHnd  = $meta['contextHandle'] ?? null;
@@ -103,9 +101,8 @@ class aida_utility_FieldOptions extends aida_utility_DocumentRows
         $masterMvc = null;
         $masterId  = null;
         $recordContext = strpos((string) $contextHnd, aida_utility_RecordForm::RECORD_CONTEXT_PREFIX) === 0;
-        $extra = $extraForms ? call_user_func($extraForms, $contextHnd, $savedParams, $type, $fieldName) : null;
-        if ($extra !== null) {
-            $sim = $extra;
+        if ($type === 'cms_Library' && strpos((string) $contextHnd, aida_utility_EmbeddedMedia::CONTEXT_PREFIX) === 0) {
+            $sim = aida_utility_EmbeddedMedia::prepareOptionForm($contextHnd, $savedParams, $fieldName, $conversation);
         } elseif ($formClass = self::getButtonForm($contextHnd)) {
             // Форма на бутон: документът и правата се проверяват наново
             $sim = $formClass::simulateForToken($contextHnd, $savedParams);
