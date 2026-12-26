@@ -52,7 +52,7 @@
                 if (view?.valid()) view.changed(job, state, detail);
             },
             uploaded(job, result, action, inserted) {
-                const item = {fileName: result.storedName || result.fileName || job?.data.name,
+                const item = {fh: result.fh, fileName: result.storedName || result.fileName || job?.data.name,
                     size: job?.data.size, url: result.url};
                 if (editor) {
                     item.marker = inserted?.text.trim() ||
@@ -123,7 +123,8 @@
                 }
                 return false;
             },
-            get completed() { return results.some(attached); }
+            get completed() { return results.some(attached); },
+            get handles() { return results.filter(attached).map(item => item.fh); }
         };
         panels.set(owner, panel);
         return panel;
@@ -372,7 +373,8 @@
                 picker.refresh = () => {
                     const done = !picker.files.length && !panel?.pending &&
                         (group ? group.valid() && group.items.length : chosen || panel?.completed);
-                    if (!done && !panel?.pending) status.textContent = '';
+                    if (group || !done && !panel?.pending) status.textContent = '';
+                    picker.syncRecent?.();
                     setCloseLabel(panel?.active ? dialogHide : done ? dialogDone : dialogClose);
                     media?.refresh(done && picker.valid() ? group || panel.recentGroup() : null);
                 };
@@ -381,6 +383,14 @@
                     status.closest('dialog').addEventListener('close', unwatch, {once: true});
                 }
                 if (editor && panel) {
+                    // Списъкът се зарежда отново при търсене и смяна на страница.
+                    // Източник за отметките е текущата група в редактора.
+                    picker.watchRecent = refresh => {
+                        const sync = () => refresh(new Set(group ? group.items.map(item => item.fh) : panel.handles));
+                        picker.syncRecent = sync;
+                        sync();
+                        return () => { if (picker.syncRecent === sync) picker.syncRecent = null; };
+                    };
                     picker.deletion = items => {
                         const action = window.filemanUploadCenter?.deletion?.(field, items.map(item => item.marker));
                         if (!action) return;
@@ -563,7 +573,7 @@
             frame.title = link.textContent;
             frame.name = window.name + '-source-' + frames.size;
             frame.filemanPicker = {source:true, callback:host.callback, attach:host.attach,
-                chosen:host.chosen, picture:host.picture};
+                chosen:host.chosen, watchRecent:host.watchRecent, picture:host.picture};
             frame.src = link.href;
             frames.set(button, frame);
             page.append(frame);

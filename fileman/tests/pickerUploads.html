@@ -489,6 +489,12 @@ async function testExistingSelection() {
     link.click();
     const withRecent = before + image + '\n\n' + file + '\n[file=old123]old.txt[/file]';
     check(editor.value === withRecent + after, 'Recent adds to the range without replacing its files');
+    check(link.getAttribute('aria-disabled') === 'true', 'Recent marks a file already in the current group');
+    row(2).querySelector('button:last-child').click();
+    check(!link.hasAttribute('aria-disabled') && !link.closest('tr').classList.contains('disabledRow'),
+        'detaching a file restores the choice in Recent');
+    link.click();
+    check(editor.value === withRecent + after && items().length === 3, 'a detached file can be selected again exactly once');
     sourceButton(frame, 'Upload').click();
     await waitFor(() => items().length === 3);
     start(frame, 'extra41.txt');

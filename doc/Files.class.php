@@ -68,32 +68,6 @@ class doc_Files extends core_Manager
 
 
     /**
-     * Групи разширения за филтъра по тип
-     */
-    protected static $typeGroups = array(
-        'Картинки' => 'jpg,jpeg,png,gif,webp,bmp,tif,tiff,heic,svg,ico',
-        'Документи' => 'pdf,doc,docx,odt,rtf,txt',
-        'Таблици' => 'xls,xlsx,xlsm,ods,csv',
-        'Презентации' => 'ppt,pptx,odp,pps,ppsx',
-        'Дизайн и чертежи' => 'ai,eps,cdr,psd,indd,ps,dwg,dxf,evd,cf2,ard,dae',
-        'Архиви' => 'zip,rar,7z,tar,gz,tgz',
-        'Видео и аудио' => 'mp4,mov,avi,mkv,webm,wmv,mp3,wav,ogg,m4a',
-        'Имейли' => 'eml,msg',
-    );
-
-
-    /**
-     * Граници в MB за филтъра по размер: от (включително), до
-     */
-    protected static $sizeRanges = array(
-        'small' => array(null, 1),
-        'medium' => array(1, 10),
-        'large' => array(10, 100),
-        'huge' => array(100, null),
-    );
-
-
-    /**
      * JS функция след качване в „Моите файлове“. „placeFile_“ в името разрешава няколко файла,
      * но не е в началото, защото тогава диалогът търси поле във форма.
      */
@@ -748,18 +722,7 @@ class doc_Files extends core_Manager
         $data->listFilter->FNC('search', 'varchar', 'caption=Ключови думи,input,silent,recently,inputmode=search');
         $data->listFilter->FNC('range', 'varchar', 'caption=Обхват,input,silent,autoFilter');
         
-        $data->listFilter->FNC('fileType', 'varchar(64)', 'caption=Тип,input,silent,autoFilter,placeholder=Тип');
-        $data->listFilter->FNC('fileSize', 'enum(,small=до 1 MB,medium=1 - 10 MB,large=10 - 100 MB,huge=над 100 MB)', 'caption=Размер,input,silent,autoFilter,placeholder=Размер');
-
-        $typeArr = array('' => '');
-        foreach (array_keys(self::$typeGroups) as $group) {
-            $group = tr($group);
-            $typeArr[$group] = $group;
-        }
-        foreach (array('pdf', 'docx', 'xlsx', 'jpg', 'png', 'ai', 'eps', 'cdr', 'zip') as $ext) {
-            $typeArr[$ext] = $ext;
-        }
-        $data->listFilter->setSuggestions('fileType', $typeArr);
+        fileman_FileFilter::addFields($data->listFilter);
 
         $data->listFilter->setOptions('range', $suggArr);
         $data->listFilter->setDefault('range', key($suggArr));
@@ -773,7 +736,7 @@ class doc_Files extends core_Manager
         $usersArr = null;
         $filter = $data->listFilter->rec;
 
-        $extArr = self::getExtensions($filter->fileType ?? '');
+        $extArr = fileman_FileFilter::getExtensions($filter->fileType ?? '');
         $showHidden = $extArr && array_intersect($extArr, array('eml', 'html'));
 
         $data->query->where("#show = 'yes'");
@@ -868,7 +831,7 @@ class doc_Files extends core_Manager
             $data->query->notIn('dataId', $ourImgArr);
         }
 
-        self::filterByTypeAndSize($data->query, $extArr, $filter->fileSize ?? null);
+        fileman_FileFilter::apply($data->query, $extArr, $filter->fileSize ?? null);
 
         // Налагане на условията за търсене
         if (!empty($filter->search)) {
@@ -878,73 +841,6 @@ class doc_Files extends core_Manager
         }
 
         $data->query->orderBy('id', 'DESC');
-    }
-
-
-    /**
-     * Разширенията от филтъра по тип: име на група или разширения, разделени със запетая или интервал
-     *
-     * @param string $type
-     *
-     * @return array|null - null, ако не се филтрира
-     */
-    protected static function getExtensions($type)
-    {
-        $type = mb_strtolower(trim($type));
-        if ($type === '') {
-
-            return null;
-        }
-
-        foreach (self::$typeGroups as $group => $extensions) {
-            if ($type == mb_strtolower($group) || $type == mb_strtolower(tr($group))) {
-
-                return explode(',', $extensions);
-            }
-        }
-
-        // Същите знаци като във fileman_Files::getExt()
-        preg_match_all('/[a-z0-9_$]+/', $type, $matches);
-
-        return $matches[0];
-    }
-
-
-    /**
-     * Ограничава по тип и размер. Свързва другите таблици само при избран филтър.
-     *
-     * @param core_Query  $query  - към doc_Files или fileman_Files
-     * @param array|null  $extArr
-     * @param string|null $size   - ключ от $sizeRanges
-     */
-    protected static function filterByTypeAndSize($query, $extArr, $size)
-    {
-        if (isset($extArr)) {
-            if (!$extArr) {
-                $query->where('1 = 0');
-
-                return;
-            }
-
-            $nameField = 'name';
-            if (!($query->mvc instanceof fileman_Files)) {
-                $nameField = 'fileName';
-                $query->EXT($nameField, 'fileman_Files', 'externalName=name,externalKey=fileHnd,externalFieldName=fileHnd');
-            }
-            $list = "'" . implode("','", $extArr) . "'";
-            $query->where("LOWER(SUBSTRING_INDEX(#{$nameField}, '.', -1)) IN ({$list})");
-        }
-
-        if (isset(self::$sizeRanges[$size])) {
-            list($from, $to) = self::$sizeRanges[$size];
-            $query->EXT('dataLen', 'fileman_Data', 'externalName=fileLen,externalKey=dataId');
-            if (isset($from)) {
-                $query->where('#dataLen >= ' . $from * 1048576);
-            }
-            if (isset($to)) {
-                $query->where('#dataLen < ' . $to * 1048576);
-            }
-        }
     }
 
 
