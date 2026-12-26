@@ -3,7 +3,7 @@
 
 /**
  * Команди за типовете и записите от менюто: какво може потребителят, лист с филтри и суми, един запис,
- * формата му, запис през нея и изтриване. Връщат данни.
+ * формата му, запис през нея, изтриване и експорт на лист. Връщат данни.
  * Класът минава в bgerp, затова не ползва ai_* и llm_*.
  *
  * @category  bgerp
@@ -79,6 +79,17 @@ class aida_command_Records
                     'required'   => array('type', 'params'),
                 ),
             ),
+            // action: describe - драйверите и формата им, export - създава файла; paramSearch е само за артикули
+            'records.export' => array(
+                'version' => 1,
+                'write'   => true,
+                'params'  => array(
+                    'type'       => 'object',
+                    'properties' => array('type' => $text, 'action' => $text, 'current' => $list, 'filter' => $object, 'search' => $list, 'where' => $list, 'sort' => $list,
+                        'rejected' => $bool, 'driver' => $text, 'params' => $object, 'ids' => $list, 'paramSearch' => $object, 'fileName' => $text, 'maxSeconds' => array('type' => 'number')),
+                    'required'   => array('type', 'action'),
+                ),
+            ),
             'records.delete' => array(
                 'version' => 1,
                 'write'   => true,
@@ -124,7 +135,7 @@ class aida_command_Records
                 aida_utility_ListView::$maxSeconds = $args['maxSeconds'] ?? null;
                 aida_utility_ListView::$throughAida = $context['throughAida'] ?? null;
 
-                return aida_utility_ListView::withSelection($args);
+                return $command === 'records.export' ? aida_utility_ListExport::run($args) : aida_utility_ListView::withSelection($args);
             }, $writes);
         } catch (core_exception_Expect $e) {
             wp('AIDA_RECORDS_ERR', $e);

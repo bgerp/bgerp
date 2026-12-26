@@ -14,6 +14,10 @@
  */
 class aida_utility_FileInfo extends core_BaseClass
 {
+    /** Най-дългото име на създаден файл, с разширението */
+    const MAX_NAME_LEN = 120;
+
+
     public static function describe($rec)
     {
         $fh = $rec->fileHnd ?? '';
@@ -94,5 +98,34 @@ class aida_utility_FileInfo extends core_BaseClass
         } finally {
             if ($stream) fclose($stream);
         }
+    }
+
+
+    /**
+     * Почиства име на файл и осигурява разширение
+     *
+     * @param string $name
+     * @param string $defaultExt
+     * @param string $kind
+     * @param bool   $forceExt - разширението да е точно $defaultExt
+     *
+     * @return string|array - името или ['error' => ...]
+     */
+    public static function cleanName($name, $defaultExt, $kind, $forceExt = false)
+    {
+        if (!preg_match('//u', (string) $name)) return array('error' => 'file_name must be valid UTF-8 text.');
+        // Само последният елемент на пътя (basename() е зависима от локала и реже кирилица)
+        $parts = preg_split('~[\\\\/]+~', (string) $name);
+        $name = trim(preg_replace('/[\x00-\x1F:*?"<>|]+/u', ' ', end($parts)));
+        $name = trim($name, '. ');
+        $ext = strtolower(pathinfo($name, PATHINFO_EXTENSION));
+        $base = pathinfo($name, PATHINFO_FILENAME);
+        if ($base === '') $base = $kind === 'spreadsheet' ? 'table' : 'file';
+        if ($forceExt || $ext === '' || ($kind === 'spreadsheet' && !in_array($ext, array('xlsx', 'csv'), true))) {
+            $ext = $defaultExt;
+        }
+        $base = mb_substr($base, 0, self::MAX_NAME_LEN - strlen($ext) - 1);
+
+        return $base . '.' . $ext;
     }
 }
