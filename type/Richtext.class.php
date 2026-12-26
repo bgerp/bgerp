@@ -1542,14 +1542,14 @@ class type_Richtext extends type_Blob
             $toolbarArr->add('</span>', 'TBL_GROUP1');
             $toolbarArr->add('</span>', 'TBL_GROUP1');
             
-            $toolbarArr->add("<a class=rtbutton style='font-weight:bold;text-indent:1px' title='" . tr('Удебелен текст') .  "' onclick=\"s('[b]', '[/b]', document.getElementById('{$formId}'))\">B</a>", 'TBL_GROUP2');
+            $toolbarArr->add("<a class=rtbutton style='font-weight:bold;text-indent:1px' data-rt-icon='bold' title='" . tr('Удебелен текст') .  "' onclick=\"s('[b]', '[/b]', document.getElementById('{$formId}'))\">B</a>", 'TBL_GROUP2');
             
-            $toolbarArr->add("<a class=rtbutton style='font-weight:bold;font-style:italic;text-indent:2px;' title='" . tr('Наклонен текст') .  "' onclick=\"s('[i]', '[/i]', document.getElementById('{$formId}'))\">I</a>", 'TBL_GROUP2');
+            $toolbarArr->add("<a class=rtbutton style='font-weight:bold;font-style:italic;text-indent:2px;' data-rt-icon='italic' title='" . tr('Наклонен текст') .  "' onclick=\"s('[i]', '[/i]', document.getElementById('{$formId}'))\">I</a>", 'TBL_GROUP2');
             
-            $toolbarArr->add("<a class=rtbutton style='font-weight:bold;text-decoration:underline;text-indent:2px;' title='" . tr('Подчертан текст') .  "' onclick=\"s('[u]', '[/u]', document.getElementById('{$formId}'))\">U</a>", 'TBL_GROUP2');
+            $toolbarArr->add("<a class=rtbutton style='font-weight:bold;text-decoration:underline;text-indent:2px;' data-rt-icon='underline' title='" . tr('Подчертан текст') .  "' onclick=\"s('[u]', '[/u]', document.getElementById('{$formId}'))\">U</a>", 'TBL_GROUP2');
             
             $toolbarArr->add("<span class='richtext-relative-group'>", 'TBL_GROUP2');
-            $toolbarArr->add("<a class='rtbutton richtext-group-title' style='font-weight:bold; color:blue' title='" . tr('Цвят на буквите') .  "' onclick=\"toggleRichtextGroups('{$attr['id']}-group2', event)\">А</a>", 'TBL_GROUP2');
+            $toolbarArr->add("<a class='rtbutton richtext-group-title' style='font-weight:bold; color:blue' data-rt-icon='text-color' title='" . tr('Цвят на буквите') .  "' onclick=\"toggleRichtextGroups('{$attr['id']}-group2', event)\">А</a>", 'TBL_GROUP2');
             $emot2 = 'richtext-holder-group-after';
             $toolbarArr->add("<span id='{$attr['id']}-group2' class='richtext-emoticons2 richtext-holder-group {$emot2}'>", 'TBL_GROUP2');
             $toolbarArr->add("<a class=rtbutton style='font-weight:bold; color:blue' title='" . tr('Сини букви') .  "' onclick=\"s('[color=blue]', '[/color]', document.getElementById('{$formId}'))\">A</a>", 'TBL_GROUP2');
@@ -1561,7 +1561,7 @@ class type_Richtext extends type_Blob
             $toolbarArr->add('</span>', 'TBL_GROUP2');
             
             $toolbarArr->add("<span class='richtext-relative-group'>", 'TBL_GROUP2');
-            $toolbarArr->add("<a class=rtbutton style='font-weight:bold;' title='" . tr('Цвят на фона') .  "' onclick=\"toggleRichtextGroups('{$attr['id']}-group3', event)\"><span style=' background: yellow;'>A</span></a>", 'TBL_GROUP2');
+            $toolbarArr->add("<a class=rtbutton style='font-weight:bold;' data-rt-icon='highlight' title='" . tr('Цвят на фона') .  "' onclick=\"toggleRichtextGroups('{$attr['id']}-group3', event)\"><span style=' background: yellow;'>A</span></a>", 'TBL_GROUP2');
             $emot3 = 'richtext-holder-group-after';
             $toolbarArr->add("<span id='{$attr['id']}-group3' class='richtext-emoticons3 richtext-holder-group {$emot3}'>", 'TBL_GROUP2');
             $toolbarArr->add("<a class=rtbutton style='font-weight:bold;' title='" . tr('Жълт фон') .  "' onclick=\"s('[bg=yellow]', '[/bg]', document.getElementById('{$formId}'))\"><span style=' background: yellow;'>A</span></a>", 'TBL_GROUP2');
@@ -1585,7 +1585,7 @@ class type_Richtext extends type_Blob
 
             
             $toolbarArr->add("<span class='richtext-relative-group'>", 'TBL_GROUP2');
-            $toolbarArr->add("<a class='rtbutton richtext-group-title' title='" . tr('Заглавия') . "' onclick=\"toggleRichtextGroups('{$attr['id']}-group4', event)\"><b>H</b></a>", 'TBL_GROUP2');
+            $toolbarArr->add("<a class='rtbutton richtext-group-title' data-rt-icon='heading' title='" . tr('Заглавия') . "' onclick=\"toggleRichtextGroups('{$attr['id']}-group4', event)\"><b>H</b></a>", 'TBL_GROUP2');
             $emot4 = 'richtext-holder-group-after';
             $toolbarArr->add("<span id='{$attr['id']}-group4' class='richtext-emoticons4 richtext-holder-group {$emot4}'>", 'TBL_GROUP2');
             $toolbarArr->add("<a class=rtbutton title='" . tr('Заглавие') . ' 1' .  "' onclick=\"s('[h1]', '[/h1]', document.getElementById('{$formId}'),1)\">H1</a>", 'TBL_GROUP2');
@@ -1598,7 +1598,7 @@ class type_Richtext extends type_Blob
             $toolbarArr->add('</span>', 'TBL_GROUP2');
             
             
-            $toolbarArr->add("<a class=rtbutton  title='" . tr('Списък') .  "' onclick=\"s('* ','', document.getElementById('{$formId}'), 1,0,0,1)\">&#9679;</a>", 'TBL_GROUP2');
+            $toolbarArr->add("<a class=rtbutton data-rt-icon='list' title='" . tr('Списък') .  "' onclick=\"s('* ','', document.getElementById('{$formId}'), 1,0,0,1)\">&#9679;</a>", 'TBL_GROUP2');
             $emot7 = 'richtext-holder-group-after';
             $toolbarArr->add("<span class='richtext-relative-group'>", 'TBL_GROUP2');
             $toolbarArr->add("<a class='open-popup-link rtbutton'  title='" . tr('Таблица') .  "' onclick=\"toggleRichtextGroups('{$attr['id']}-group7', event); \"><img src=" . sbf("img/{$size}/table.png") . " height='15' width='15' alt='Table'></a>", 'TBL_GROUP2');

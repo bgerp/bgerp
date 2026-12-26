@@ -489,6 +489,10 @@ class core_Manager extends core_Mvc
         $tpl = $this->renderWrapping($tpl, $data);
         
         if (!Request::get('ajax_mode')) {
+            // Обвивката на страницата вижда приложения филтър на основния списък,
+            // включително запомнените стойности и тези по подразбиране.
+            Mode::set('pageListFilter', $data->listFilter ?? null);
+
             // Записваме, че потребителя е разглеждал този списък
             $this->logInAct('Листване', null, 'read');
         }

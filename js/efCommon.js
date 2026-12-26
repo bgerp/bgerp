@@ -742,12 +742,16 @@ function getIEVersion() {
  *
  * @param string id
  * @param string selectId
+ * @param object [ajaxOptions]
  */
-function comboBoxInit(id, selectId) {
+function comboBoxInit(id, selectId, ajaxOptions) {
     var txtCombo = get$(id);
     var selCombo = get$(selectId);
 
     if (txtCombo && selCombo) {
+        if (ajaxOptions && document.body.classList.contains('modern-v2')) {
+            txtCombo.comboSearchOptions = ajaxOptions;
+        }
         // Repeated initialization must measure the original responsive input,
         // not the reduced pixel width left by the previous initialization.
         if (!txtCombo.comboOriginalStyle) {
@@ -773,9 +777,8 @@ function comboBoxInit(id, selectId) {
         selCombo.style.clip = 'rect(auto, auto, auto, ' + (width - arrow + clipPadding) + 'px)';
         txtCombo.style.paddingRight = '2px';
 
-        // In the commerce theme the input draws one complete field; only the
-        // native select arrow overlays it, keeping typed and suggested values.
-        if (document.body.classList.contains('commerce-theme')) {
+        // The input draws the entire field. Only the select arrow overlays it.
+        if (document.body.classList.contains('commerce-theme') || document.body.classList.contains('modern-v2')) {
             txtCombo.style.width = (width + 1) + 'px';
             txtCombo.style.marginRight = '0';
             txtCombo.style.paddingRight = '28px';
@@ -905,21 +908,25 @@ function focusSelect(event, id) {
     }
 }
 
+// При списък от получатели или кодове търсим само по последния започнат елемент.
+function comboSearchText(input) {
+    return input.dataset.role === 'list' ? input.value.split(/[,;]/).pop().trim() : input.value;
+}
+
 // Обновява опциите в комбобокс, като извлича новите под условие от сървъра
 function ajaxAutoRefreshOptions(id, selectId, input, params) {
 
-    if (typeof (input.savedValue) != 'undefined') {
-        if (input.savedValue == input.value) return;
-    }
-
-    params.q = get$(id).value;
+    params.q = input.comboSearchOptions ? comboSearchText(input) : get$(id).value;
+    if (input.savedValue === params.q || input.pendingComboQuery === params.q) return;
 
     // При изчистено поле се връщат първоначалните опции, а чакащите отговори се пренебрегват
     if (params.q == '') {
         if (typeof (input.initialOptions) != 'undefined') {
             input.ajaxReqId = (input.ajaxReqId || 0) + 1;
+            delete input.pendingComboQuery;
             setSelectInnerHtml(get$(selectId), input.initialOptions);
             input.savedValue = '';
+            if (input.comboSearchOptions) $(input).trigger('comboOptionsUpdated');
         }
         return;
     }
@@ -959,22 +966,22 @@ function ajaxAutoRefreshOptions(id, selectId, input, params) {
 
     xmlHttpReq.open('GET', urlget, true);
 
+    if (input.comboSearchOptions) input.pendingComboQuery = reqQ;
     xmlHttpReq.onreadystatechange = function () {
+        if (xmlHttpReq.readyState !== 4 || reqId !== input.ajaxReqId || get$(id) !== input) return;
+        delete input.pendingComboQuery;
+        if (input.comboSearchOptions && comboSearchText(input) !== reqQ) return;
 
-        if (xmlHttpReq.readyState == 4) {
-
-
-            if (xmlHttpReq.responseText.length > 0) {
-                if (reqId != input.ajaxReqId) return;
-                jsonGetContent(xmlHttpReq.responseText, function (c) {
-                    setSelectInnerHtml(get$(selectId), c);
-
-                    // Запомня се търсеното, за да тръгне ново търсене, ако полето е дописано междувременно
-                    input.savedValue = reqQ;
-                    input.onchange();
-                });
-            }
+        if (xmlHttpReq.responseText.length > 0) {
+            jsonGetContent(xmlHttpReq.responseText, function (c) {
+                setSelectInnerHtml(get$(selectId), c);
+                input.savedValue = reqQ;
+                if (!input.comboSearchOptions) input.onchange();
+            });
         }
+
+        // Във v2 търсенето обновява само списъка, без да задейства промяна на формата.
+        if (input.comboSearchOptions) $(input).trigger('comboOptionsUpdated');
     }
 
     xmlHttpReq.send(null);
@@ -1465,8 +1472,18 @@ function prepareContextMenu() {
     // AJAX refresh). Do not abort the remaining document-ready callbacks.
     if (typeof $.fn.contextMenu !== 'function') return;
 
+    var modernRows = $('body').hasClass('modern-v2');
     jQuery.each($('.more-btn'), function (i, val) {
         if ($(this).hasClass('nojs')) return;
+
+        var act = $(this).hasClass('iw-mTrigger') ? 'update' : 'popup';
+        if (modernRows && $(this).hasClass('toolbar-btn')) {
+            var rowMenu = $(this).prev('.rowtoolsGroup');
+            if (rowMenu.length) {
+                $(this).contextMenu(act, rowMenu, {displayAround: 'dropdown'});
+                return;
+            }
+        }
 
         var el = $(this).parent().find('.modal-toolbar');
         var position = el.attr('data-position');
@@ -1478,12 +1495,6 @@ function prepareContextMenu() {
 
         if (!sizeStyle || sizeStyle != 'context') {
             sizeStyle = 'auto'
-        }
-
-        var act = 'popup';
-
-        if ($(this).hasClass('iw-mTrigger')) {
-            act = 'update';
         }
 
         var vertAdjust = $(this).outerHeight();
@@ -7056,6 +7067,9 @@ function focusOnce(id, force) {
     var elem = $(id);
 
     if (!elem.length) return;
+
+    // В страничния панел фокусът се задава само при изрично отваряне от потребителя.
+    if (document.documentElement.classList.contains('v2-embed') && elem.is('textarea[name="question"]')) return;
 
     var pendingTwoColsFilter = elem.closest('.wide .twoColsFilter:not(.twoColsFilterReady)');
 

@@ -3,7 +3,11 @@
  * сгъваем ляв панел, падащи менюта в горната лента, търсене.
  * Акордеонът на навигацията и отметките се ползват от modernTheme.js.
  */
-function v2Init() {
+function v2Init(comboLabels) {
+    v2InitIcons();
+    v2InitUserAvatar();
+    v2InitComboSuggestions(comboLabels);
+    document.addEventListener('pointerdown', v2StartTableDrag);
     var $app = $('#main-container');
     var isNarrow = function () {
         return $('body').hasClass('narrow') || $(window).width() < 900;
@@ -20,6 +24,11 @@ function v2Init() {
     setTimeout(function () {
         $app.addClass('v2-ready');
     }, 50);
+
+    // След Escape полето запазва фокуса и следващият клик не предизвиква focus.
+    $(document).on('click', 'input.is-datepick:not(.combo), input.hasDatepick:not(.combo)', function () {
+        if (!this.disabled && !this.readOnly) $(this).datepick('show');
+    });
 
     $('.v2-sidebar-toggle').on('click', function (e) {
         e.preventDefault();
@@ -136,53 +145,15 @@ function v2Init() {
         }
     }
 
-    // Панел с Аида: отваря се от потребителското меню, iframe-ът се зарежда при първото отваряне
-    var isEmbed = document.documentElement.className.indexOf('v2-embed') > -1;
-    var $aida = $('#v2-aida');
-    if ($aida.length && !isEmbed) {
-        var loadAida = function () {
-            var $frame = $aida.find('.v2-aida-frame');
-            if (!$frame.attr('src')) {
-                $frame.attr('src', $frame.data('src'));
-            }
-        };
-        var setAida = function (open) {
-            $app.toggleClass('v2-aida-open', open);
-            if (open) loadAida();
-            try {
-                localStorage.setItem('v2AidaOpen', open ? '1' : '0');
-            } catch (e) {}
-            setMaxWidth();
-        };
-        $(document).on('click', '.v2-aida-toggle', function (e) {
-            e.preventDefault();
-            $('.v2-dropdown').removeClass('open');
-            setAida(!$app.hasClass('v2-aida-open'));
-        });
-        $aida.on('click', '.v2-aida-close', function (e) {
-            e.preventDefault();
-            setAida(false);
-        });
-        // Нов разговор: панелът се връща на формата за нов въпрос
-        $aida.on('click', '.v2-aida-new', function (e) {
-            e.preventDefault();
-            var $frame = $aida.find('.v2-aida-frame');
-            $frame.attr('src', $frame.data('src'));
-        });
-        // запомненото отворено състояние се възстановява само на широк екран - на тесен панелът покрива всичко
-        try {
-            if (!isNarrow() && localStorage.getItem('v2AidaOpen') == '1') {
-                setAida(true);
-            }
-        } catch (e) {}
-    }
+    var isEmbed = document.documentElement.classList.contains('v2-embed');
+    if (!isEmbed) v2InitSidePanel($app, isNarrow);
 
-    // Вграден режим (страница в панела с Аида): линковете извън Аида се отварят в основния прозорец
+    // В панела остават само действията по разговора. Другите диалози и списъците се четат на цял екран.
     if (isEmbed) {
         $(document).on('click', 'a[href]', function () {
             var href = $(this).attr('href') || '';
             if (this.target || href.charAt(0) == '#' || href.indexOf('javascript:') === 0) return;
-            if (/\/ai_[A-Za-z]+\//.test(href) || href.indexOf('ai_Dialogs') > -1) return;
+            if (this.matches('.aiChat-fork, .aiChat-retry a, #aiVoiceStopAgent, #aiChatTurns a.pager, [download]')) return;
             this.target = '_top';
         });
     }
@@ -196,55 +167,790 @@ function v2Init() {
 
     setMaxWidth();
 
-    if ($('.narrow .alphabet .tab-row .row-holder .tab.selected').length) {
-        var scrollLeft = parseInt($('.narrow .alphabet .tab-row .row-holder .tab.selected').offset().left) - 30;
-        if (scrollLeft) {
-            $('.narrow .alphabet .tab-row .row-holder').scrollLeft(scrollLeft);
+    if ($('body').hasClass('narrow')) {
+        v2InitTabRows();
+    }
+}
+
+
+/** При липсващ аватар за Retina браузърът не опитва сам обикновения src. */
+function v2InitUserAvatar() {
+    var img = document.querySelector('.v2-user .v2-dropdown-toggle img');
+    if (!img) return;
+
+    function checkImage() {
+        // thumb_Img може да върне прозрачен пиксел вместо снимка.
+        if (!img.complete || img.naturalWidth > 1) return;
+        if (img.hasAttribute('srcset') && img.currentSrc !== img.src) {
+            img.removeAttribute('srcset');
+            return;
         }
+        var nick = $('.v2-user .profile').first().text().trim();
+        $('<span class="v2-avatar-initial">').text(nick.charAt(0).toUpperCase() || '?').replaceAll(img);
+    }
+
+    $(img).on('load error', checkImage);
+    checkImage();
+}
+
+
+/** Местим само реда на отрязания таб, без вертикално превъртане на страницата. */
+function v2InitTabRows() {
+    function revealSelected(root) {
+        $(root).find('.tab-row .tab.selected').each(function () {
+            // При основните табове се превърта .tab-row, при вътрешните – .row-holder.
+            var row = this.closest('.tab-row');
+            var scroller = this.closest('.ef-drag-scroll, .row-holder');
+            if (!scroller || scroller.scrollWidth <= scroller.clientWidth) scroller = row;
+            var width = scroller.clientWidth;
+            if (!width || scroller.scrollWidth <= width) return;
+
+            var tab = this.getBoundingClientRect();
+            var left = tab.left - scroller.getBoundingClientRect().left - scroller.clientLeft;
+            if (left < 0 || left + tab.width > width) {
+                scroller.scrollLeft += left - Math.max(0, (width - tab.width) / 2);
+            }
+        });
+    }
+
+    var viewportWidth = window.innerWidth;
+    revealSelected(document);
+    $(window).on('pageshow', function () {
+        revealSelected(document);
+    });
+    $(window).smartresize(function () {
+        // Показването на клавиатурата или адресната лента не отменя ръчното плъзгане.
+        if (viewportWidth === window.innerWidth) return;
+        viewportWidth = window.innerWidth;
+        revealSelected(document);
+    });
+    // updateTab() подменя заглавията и съдържанието без нова страница.
+    $(document).on('ajaxSuccess', function (event, xhr, settings) {
+        var id = settings.headers && settings.headers['Html-Part-Id'];
+        var page = id && document.getElementById(id);
+        if (page) revealSelected(page.closest('.tab-control'));
+    });
+}
+
+
+/**
+ * Фокусът остава в INPUT, а съседният SELECT запазва предложенията и обработката на избора.
+ */
+function v2InitComboSuggestions(labels) {
+    var fields = 'select.combo + input.combo';
+    var list = $('<div id="v2-combo-options" role="listbox"></div>');
+    var input, select, active, filtering;
+
+    function close() {
+        if (!input) return;
+        $(input).attr('aria-expanded', 'false').removeAttr('aria-controls aria-activedescendant');
+        list.detach().empty();
+        input = select = active = null;
+        document.removeEventListener('scroll', position, true);
+        $(window).off('resize', position);
+        $(window.visualViewport).off('resize scroll', position);
+    }
+
+    function position(e) {
+        if (!input || (e && e.target === list[0])) return;
+        if (!input.isConnected || !input.offsetWidth) return close();
+        var rect = input.getBoundingClientRect();
+        var view = window.visualViewport;
+        var left = view ? view.offsetLeft : 0;
+        var top = view ? view.offsetTop : 0;
+        var right = left + (view ? view.width : document.documentElement.clientWidth);
+        var bottom = top + (view ? view.height : window.innerHeight);
+        if (rect.bottom <= top || rect.top >= bottom || rect.right <= left || rect.left >= right) return close();
+
+        var above = rect.top - top - 12;
+        var below = bottom - rect.bottom - 12;
+        // До седем цели реда, с избраната стойност по средата.
+        var height = Math.min(list[0].scrollHeight + 2, 7 * list[0].firstElementChild.offsetHeight + 10);
+        var up = below < height && above > below;
+        list.css({
+            maxHeight: Math.max(0, Math.min(height, up ? above : below)),
+            top: up ? 'auto' : rect.bottom + 5,
+            bottom: up ? window.innerHeight - rect.top + 5 : 'auto',
+            left: Math.max(left + 6, Math.min(rect.left, right - list.outerWidth() - 6))
+        });
+    }
+
+    function highlight(row) {
+        if (active) active.classList.remove('active');
+        active = row;
+        row.classList.add('active');
+        input.setAttribute('aria-activedescendant', row.id);
+        var panel = list[0];
+        if (row.offsetTop < panel.scrollTop) panel.scrollTop = row.offsetTop;
+        if (row.offsetTop + row.offsetHeight > panel.scrollTop + panel.clientHeight) {
+            panel.scrollTop = row.offsetTop + row.offsetHeight - panel.clientHeight;
+        }
+    }
+
+    function render(searchFinished) {
+        if (!input) return;
+        var query = filtering ? comboSearchText(input) : '';
+        // Сървърът вече е филтрирал резултатите, включително по транслитерация.
+        var fromServer = query && input.savedValue === query;
+        var words = query.toLowerCase().trim().split(/\s+/).filter(Boolean);
+        var previous = searchFinished && active ? active.option.value : null;
+        var selected, highlighted, rows = document.createDocumentFragment();
+        active = null;
+        input.removeAttribute('aria-activedescendant');
+        $.each(select.options, function (index, option) {
+            if (option.hidden || option.parentElement.hidden || option.matches(':disabled')) return;
+            var label = option.label.trim() || option.value;
+            if (!label && (!input.value || words.length || input.dataset.role === 'list')) return;
+            var group = option.parentElement.label || '';
+            var text = (group + ' ' + label + ' ' + option.value).toLowerCase();
+            if (!fromServer && !words.every(function (word) { return text.indexOf(word) !== -1; })) return;
+
+            var current = input.dataset.role !== 'list' && option.value === input.value;
+            var row = document.createElement('div');
+            row.id = 'v2-combo-option-' + index;
+            row.setAttribute('role', 'option');
+            row.setAttribute('aria-selected', String(current));
+            row.textContent = (group ? group + ' › ' : '') + (label || labels.clear);
+            row.option = option;
+            rows.appendChild(row);
+            if (current && option.value) selected = row;
+            if (option.value === previous) highlighted = row;
+        });
+        list.empty().append(rows);
+        if (!list[0].childElementCount) {
+            var searching = query && input.comboSearchOptions && !fromServer && !searchFinished;
+            $('<div role="status"></div>').text(searching ? labels.searching : labels.empty).appendTo(list);
+        }
+        list.css({minWidth: Math.min(Math.max(108, input.offsetWidth), document.documentElement.clientWidth - 12), maxHeight: ''});
+        position();
+        if (!input) return;
+        list[0].scrollTop = selected ? selected.offsetTop - (list[0].clientHeight - selected.offsetHeight) / 2 : 0;
+        if (highlighted) highlight(highlighted);
+        else if (selected && !filtering) highlight(selected);
+    }
+
+    function open(field, filter) {
+        if (field.readOnly || field.disabled || !field.previousElementSibling.matches('select.combo:enabled')) return;
+        if (input !== field) {
+            close();
+            input = field;
+            select = field.previousElementSibling;
+            $(field).attr({'aria-expanded': 'true', 'aria-controls': list[0].id});
+            list.appendTo(document.body);
+            document.addEventListener('scroll', position, true);
+            $(window).on('resize', position);
+            $(window.visualViewport).on('resize scroll', position);
+        }
+        filtering = filter;
+        render();
+    }
+
+    function choose(row) {
+        var source = select;
+        if (!source.contains(row.option)) return;
+        // comboSelectOnChange добавя избора след вече въведените получатели или кодове.
+        if (filtering && input.dataset.role === 'list') {
+            input.value = input.value.replace(/(?:^|[,;])[^,;]*$/, '').trimEnd();
+        }
+        source.selectedIndex = row.option.index;
+        close();
+        $(source).trigger('change');
+    }
+
+    list.on('mousedown', function (e) {
+        e.preventDefault();
+    }).on('click', '[role="option"]', function () {
+        choose(this);
+    });
+
+    $(document).on('focusin', fields, function () {
+        $(this).removeAttr('list').attr({role: 'combobox', 'aria-autocomplete': 'list', 'aria-expanded': 'false'});
+    }).on('click', fields, function (e) {
+        if (this.classList.contains('jqDateInput')) {
+            var fromRight = this.getBoundingClientRect().right - e.clientX;
+            if (fromRight >= 28 && fromRight <= 48) {
+                close();
+                if (!this.readOnly && !this.disabled) $(this).datepick('show');
+                return;
+            }
+            $(this).datepick('hide');
+        }
+        if (input !== this) open(this, false);
+    }).on('input', fields, function () {
+        if (this.classList.contains('jqDateInput')) $(this).datepick('hide');
+        if (this.comboSearchOptions) {
+            var field = this;
+            clearTimeout(field.proc);
+            field.proc = setTimeout(function () {
+                if (!field.isConnected) return;
+                ajaxAutoRefreshOptions(field.id, field.previousElementSibling.id, field, field.comboSearchOptions);
+            }, comboSearchText(field) ? 250 : 0);
+        }
+        open(this, true);
+    }).on('comboOptionsUpdated', fields, function () {
+        if (input === this) render(true);
+    }).on('focusout', fields, function () {
+        if (input === this) close();
+    }).on('keydown', fields, function (e) {
+        if (e.originalEvent && e.originalEvent.isComposing) return;
+        if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+            if (input !== this) open(this, false);
+            if (input !== this || !list[0].querySelector('[role="option"]')) return;
+            e.preventDefault();
+            var down = e.key === 'ArrowDown';
+            var next = active && (down ? active.nextElementSibling : active.previousElementSibling);
+            highlight(next || (down ? list[0].firstElementChild : list[0].lastElementChild));
+        } else if (input === this && e.key === 'Enter') {
+            if (active) {
+                e.preventDefault();
+                choose(active);
+            } else {
+                close();
+            }
+        } else if (input === this && e.key === 'Escape') {
+            e.preventDefault();
+            e.stopPropagation();
+            close();
+        }
+    });
+}
+
+
+/**
+ * Вдясно има един панел. Запомняме отделно предпочитанията за чата и отметките.
+ */
+function v2InitSidePanel($app, isNarrow) {
+    var $panel = $app.children('.v2-side-panel');
+    if (!$panel.length) return;
+
+    var frame = $panel.find('.v2-aida-frame')[0];
+    var $title = $panel.find('.v2-aida-title');
+    var subjectText = $title.children('span')[0];
+    var subjectToggle = $title.children('button')[0];
+    var defaultTitle = subjectText && subjectText.textContent;
+    var newDialog = $panel.find('.v2-aida-new')[0];
+    var dialogList = $panel.hasClass('v2-aida-list');
+    var subjectLinks = '.ai_Dialogs .listRows td > a[href], .ai_Dialogs .listRows td > strong > a[href]';
+    var activeDialog;
+    var $expand = $panel.find('.v2-aida-expand');
+    var expanded = false;
+    var storageKey = frame ? 'v2AidaOpen' : 'v2BookmarksOpen';
+    var chatKey = frame && 'v2Aida:' + frame.dataset.session;
+    var singlePath = frame && new URL(frame.dataset.single, document.baseURI).pathname;
+    var resume;
+    var $toggle = $('#framecontentTop > .v2-panel-toggle');
+    var focusOnLoad = false;
+    var opener;
+
+    function field() {
+        return frame && frame.contentDocument && frame.contentDocument.querySelector('textarea[name="question"]');
+    }
+
+    function focusQuestion() {
+        var input = field();
+        if (input && $app.hasClass('v2-panel-open')) {
+            input.focus({preventScroll: true});
+            input.scrollIntoView({block: 'nearest'});
+        }
+    }
+
+    function setOpen(open, remember) {
+        $app.toggleClass('v2-panel-open', open);
+        document.documentElement.classList.toggle('v2-panel-visible', open);
+        $toggle.attr('aria-expanded', open ? 'true' : 'false');
+        if (open) {
+            $app.removeClass('v2-sidebar-open');
+            $('.v2-dropdown').removeClass('open');
+        } else {
+            focusOnLoad = false;
+            if (subjectToggle) subjectToggle.setAttribute('aria-expanded', 'false');
+            if (expanded) setExpanded(false);
+        }
+        if (remember) {
+            try { localStorage.setItem(storageKey, open ? '1' : '0'); } catch (e) {}
+        }
+        setMaxWidth();
+    }
+
+    // Променяме размера на същия iframe, за да запазим разговора и редактора.
+    function setExpanded(value) {
+        expanded = value;
+        var title = $expand.attr(value ? 'data-shrink' : 'data-expand');
+        $expand.attr({'aria-pressed': String(value), 'aria-label': title, title: title});
+        document.documentElement.classList.toggle('v2-aida-expanded', value);
+        $app.children('.v2-main, .v2-sidebar').prop('inert', value);
+        fitSubject();
+    }
+
+    function shrinkOnEscape(e) {
+        if (e.key !== 'Escape' || e.defaultPrevented) return false;
+        if (subjectToggle && subjectToggle.getAttribute('aria-expanded') === 'true') {
+            e.preventDefault();
+            subjectToggle.setAttribute('aria-expanded', 'false');
+            return true;
+        }
+        if (!expanded) return false;
+        e.preventDefault();
+        setExpanded(false);
+        return true;
+    }
+
+    // В раздела пазим защитеното id, не произволен адрес или съдържанието на разговора.
+    function chatUrl(state) {
+        if (state && /^\d[a-zA-Z0-9]*$/.test(state.dialog || '')) {
+            return new URL(singlePath + state.dialog + '?aidaPanel=1#aiChatEnd', document.baseURI).href;
+        }
+        var url = new URL(frame.getAttribute('data-src'), document.baseURI);
+        ['containerId', 'folderId'].forEach(function (key) {
+            if (state && /^\d+$/.test(state[key])) url.searchParams.set(key, state[key]);
+        });
+        return url.href;
+    }
+
+    function readChat() {
+        try { return JSON.parse(sessionStorage.getItem(chatKey)); } catch (e) { return null; }
+    }
+
+    function dialogId(link) {
+        if (link.origin !== location.origin || link.pathname.indexOf(singlePath) !== 0) return null;
+        var id = link.pathname.slice(singlePath.length).replace(/\/$/, '');
+        return /^\d[a-zA-Z0-9]*$/.test(id) ? id : null;
+    }
+
+    function markActiveDialog() {
+        $app.find(subjectLinks).each(function () {
+            var id = dialogId(this);
+            if (!id) return;
+            if (id === activeDialog) this.setAttribute('aria-current', 'true');
+            else this.removeAttribute('aria-current');
+        });
+    }
+
+    function saveChat(state) {
+        var id = state && state.dialog;
+        if (dialogList && id !== activeDialog) {
+            activeDialog = id;
+            markActiveDialog();
+        }
+        newDialog.hidden = !id;
+        try {
+            if (state) sessionStorage.setItem(chatKey, JSON.stringify(state));
+            else sessionStorage.removeItem(chatKey);
+        } catch (e) {}
+    }
+
+    function currentChat() {
+        var doc = frame.contentDocument;
+        if (!doc) return null;
+        var id = dialogId(doc.location);
+        if (id && doc.getElementById('aiChatTurns')) return {dialog: id};
+        var form = doc.querySelector('form.aiChat-newDialog');
+        if (!form) return null;
+        var container = form.elements.containerId;
+        var folder = form.elements.folderId;
+        if (container) return {containerId: container.value};
+        return folder ? {folderId: folder.value} : {};
+    }
+
+    // Мерим в свито състояние. Бутонът покрива заглавието, без да отнема място от текста.
+    function fitSubject() {
+        subjectToggle.setAttribute('aria-expanded', 'false');
+        // При някои шрифтове scrollHeight включва още 1-2 px дори за напълно видим ред.
+        var halfLine = parseFloat(getComputedStyle(subjectText).lineHeight) / 2;
+        subjectToggle.hidden = !$title.attr('title') || subjectText.scrollHeight - subjectText.clientHeight < halfLine;
+    }
+
+    function setSubject(subject) {
+        subject = (subject || '').trim();
+        if (($title.attr('title') || '') === subject) return;
+        $title.attr('title', subject || null);
+        subjectText.textContent = subject || defaultTitle;
+        fitSubject();
+    }
+
+    // Вземаме пълната тема от разговора, тъй като в списъка тя е съкратена.
+    function watchSubject(doc) {
+        var turns = doc.getElementById('aiChatTurns');
+        if (!turns) return;
+        var heading = doc.querySelector('.aiChat > h2');
+        function update() {
+            var messages = turns.querySelector('.aiChat-turns');
+            setSubject((messages && messages.dataset.subject) || (heading && heading.textContent));
+        }
+        update();
+        new MutationObserver(update).observe(turns, {childList: true});
+    }
+
+    function showPanel(source, context) {
+        var input = field();
+        var fresh = source && source.hasAttribute('data-aida-new');
+        var url = frame && chatUrl(context);
+        var stored = frame && !frame.hasAttribute('src') && readChat();
+        var reload = frame && (fresh || !frame.hasAttribute('src') ||
+            (context && (!input || chatUrl(currentChat()) !== url)));
+        var restore = !fresh && stored && (!context || chatUrl(stored) === url);
+        if (reload && !restore && ((input && input.value.trim()) || (stored && stored.draft))
+            && !window.confirm($panel.attr('data-discard'))) return;
+
+        if (source !== newDialog) opener = source || $toggle[0];
+        setOpen(true, !!source);
+        // При скриване на натиснатия бутон фокусът остава в панела, докато се зареди формата.
+        if (fresh || source === $toggle[0]) $panel.find('.v2-panel-close')[0].focus({preventScroll: true});
+        if (!frame) return;
+        focusOnLoad = !!source;
+        // От списъка на мобилен отваряме разговора за четене, без да извикваме клавиатурата.
+        if (dialogList && context && context.dialog && isNarrow()) {
+            setExpanded(true);
+            $expand[0].focus({preventScroll: true});
+            focusOnLoad = false;
+        }
+        if (reload) {
+            resume = restore ? stored : null;
+            if (!resume) {
+                saveChat(null);
+                setSubject('');
+            }
+            frame.src = resume ? chatUrl(resume) : url;
+        } else if (focusOnLoad && input) {
+            focusOnLoad = false;
+            focusQuestion();
+        }
+    }
+
+    function closePanel() {
+        setOpen(false, true);
+        if (opener && $(opener).is(':visible')) opener.focus({preventScroll: true});
+    }
+
+    $toggle.on('click', function (e) {
+        e.preventDefault();
+        showPanel(this);
+    });
+    $panel.on('click', '.v2-panel-close', function (e) {
+        e.preventDefault();
+        closePanel();
+    });
+    $expand.on('click', function () { setExpanded(!expanded); });
+    $(document).on('keydown', function (e) {
+        if (shrinkOnEscape(e)) return;
+        if (e.key === 'Escape' && $app.hasClass('v2-panel-open') && (isNarrow() || $panel[0].contains(e.target))) closePanel();
+    });
+
+    function saveDraft() {
+        var state = currentChat();
+        if (!state) return;
+        var input = field();
+        if (input && !input.disabled && input.value.trim() && input.form.elements.answerTo) {
+            state.draft = input.value;
+            state.answerTo = input.form.elements.answerTo.value;
+        }
+        saveChat(state);
+    }
+
+    if (frame) {
+        subjectToggle.addEventListener('click', function () {
+            this.setAttribute('aria-expanded', this.getAttribute('aria-expanded') !== 'true');
+        });
+        var viewportWidth = window.innerWidth;
+        $(window).smartresize(function () {
+            if (viewportWidth === window.innerWidth) return;
+            viewportWidth = window.innerWidth;
+            fitSubject();
+        });
+        if (dialogList) {
+            // plg_RefreshRows подменя таблицата след ново съобщение.
+            var rows = $app.find('.ai_Dialogs .rowsContainerClass')[0];
+            if (rows) new MutationObserver(markActiveDialog).observe(rows, {childList: true});
+            // Менюто спира разпространението на клика. Прихващаме „Разглеждане“
+            // преди него, но оставяме самото меню да се затвори както обикновено.
+            var dialogLinks = subjectLinks + ', .ai_Dialogs .listRows .rowtoolsGroup a[href]';
+            $app[0].addEventListener('click', function (e) {
+                if (e.defaultPrevented || e.ctrlKey || e.metaKey || e.shiftKey || e.altKey) return;
+                var link = e.target.closest(dialogLinks);
+                if (!link || link.target) return;
+                var id = dialogId(link);
+                if (!id) return;
+                e.preventDefault();
+                showPanel(link, {dialog: id});
+            }, true);
+            $panel.on('click', '.v2-aida-all', function (e) {
+                if (e.ctrlKey || e.metaKey || e.shiftKey || e.altKey) return;
+                e.preventDefault();
+                if (expanded) setExpanded(false);
+                if (window.innerWidth < 1300) closePanel();
+            });
+        }
+        window.addEventListener('pagehide', saveDraft);
+        // При Назад/Напред браузърът може да върне цялата стара страница заедно
+        // с предишното съдържание на iframe-а, дори след вече изпратен въпрос.
+        window.addEventListener('pageshow', function (e) {
+            if (!e.persisted || !frame.hasAttribute('src')) return;
+            resume = readChat();
+            frame.contentWindow.location.replace(chatUrl(resume).split('#')[0]);
+        });
+        $(frame).on('load', function () {
+            var doc = frame.contentDocument;
+            if (!doc || doc.location.href === 'about:blank') return;
+            doc.addEventListener('keydown', shrinkOnEscape);
+            var state = currentChat();
+            var input = field();
+            // Обичайният „Отказ“ зарежда списъка с диалози. Тук прибираме само панела.
+            var cancel = doc.querySelector('[data-aida-cancel]');
+            if (cancel) cancel.onclick = function () {
+                closePanel();
+                return false;
+            };
+            // Историята на браузъра пази отделна, по-стара чернова за всяка страница.
+            if (input) {
+                input.autocomplete = 'off';
+                // Два раздела могат да получат еднаква кеширана форма. Ключът е за
+                // едно зареждане на формата и остава същият при повторно изпращане.
+                var clientKey = input.form.elements.clientKey;
+                if (state && state.dialog && clientKey && doc.location.search === '?aidaPanel=1') {
+                    var bytes = window.crypto.getRandomValues(new Uint8Array(16));
+                    clientKey.value = Array.from(bytes, function (n) { return n.toString(16).padStart(2, '0'); }).join('');
+                }
+                input.addEventListener('input', saveDraft);
+            }
+            saveChat(state);
+            if (state && state.dialog) watchSubject(doc);
+            else setSubject('');
+            // При първия гласов въпрос диалогът се появява без презареждане на iframe.
+            var startForm = doc.querySelector('form.aiChat-newDialog');
+            if (startForm && !doc.getElementById('aiChatTurns')) {
+                var started = new MutationObserver(function () {
+                    if (!doc.getElementById('aiChatTurns')) return;
+                    started.disconnect();
+                    saveChat(currentChat());
+                    watchSubject(doc);
+                });
+                started.observe(startForm.parentNode, {childList: true});
+            }
+            if (input && !input.value && state && resume && resume.draft && chatUrl(state) === chatUrl(resume)
+                && input.form.elements.answerTo && input.form.elements.answerTo.value === resume.answerTo) {
+                input.value = resume.draft;
+                input.dispatchEvent(new Event('input', {bubbles: true}));
+            }
+            resume = null;
+            // Също при гласов въпрос (FormData). Не променяме URL, заглавието или началния обект.
+            doc.addEventListener('formdata', function (e) {
+                if (!e.target.querySelector('.aiChat-askFields textarea[name="question"]')) return;
+                var data = e.formData;
+                // Гласовият режим използва повторно първата форма, след като вече има разговор.
+                if (e.target.matches('.aiChat-newDialog') && doc.getElementById('aiChatTurns')) {
+                    ['containerId', 'threadId', 'folderId'].forEach(function (key) { data.delete(key); });
+                }
+                if (frame.dataset.pageHint && !data.has('containerId') && !data.has('folderId')) {
+                    data.set('aidaPage', frame.dataset.pageHint);
+                }
+            });
+            if (input && !input.placeholder) input.placeholder = frame.getAttribute('data-placeholder');
+            if (focusOnLoad) focusQuestion();
+            focusOnLoad = false;
+        });
+        // Преди вградения onclick на ht::createBtn. Без панел остава обичайното отваряне.
+        document.addEventListener('click', function (e) {
+            var button = e.target.closest('[data-aida-new], [data-aida-container], [data-aida-folder]');
+            if (!button || button.disabled) return;
+            var container = button.getAttribute('data-aida-container');
+            var folder = button.getAttribute('data-aida-folder');
+            var context = container ? {containerId: container} : folder ? {folderId: folder} : null;
+            e.preventDefault();
+            e.stopPropagation();
+            showPanel(button, context);
+        }, true);
+    }
+
+    // Списъкът с диалози и разговорът се виждат един до друг. Другите табове ползват цялата ширина.
+    var browsingAida = frame && !dialogList && $app.find('.v2-content .ai-workspace').length;
+    var saved = null;
+    try { saved = localStorage.getItem(storageKey); } catch (e) {}
+    var hasBookmarks = !frame && $panel.find('.bookmark-links li').length;
+    if (!browsingAida && window.innerWidth >= 1300 && (saved === '1' || ((dialogList || hasBookmarks) && saved === null))) {
+        showPanel(null);
+    } else {
+        $toggle.attr('aria-expanded', 'false');
     }
 }
 
 
 /**
- * Замества setMaxWidth() от modernTheme.js: ширината на съдържанието
- * се определя от главната колона, а не от "избутващите" менюта.
+ * Извличаме името веднъж при промяна на иконата. Така при всяко преизчисляване
+ * на стиловете не се претърсва целият style/src за всяка от стотиците икони.
  */
+function v2InitIcons() {
+    if (typeof v2IconGroups === 'undefined' || document.getElementById('v2-icon-styles')) return;
+
+    var styles = document.createElement('style');
+    styles.id = 'v2-icon-styles';
+    document.head.appendChild(styles);
+    var byName = Object.create(null);
+    var used = [];
+    v2IconGroups.forEach(function (group, id) {
+        group.names.forEach(function (name) { byName[name] = id; });
+    });
+
+    // В страницата влизат само правилата за действително срещнатите икони.
+    function addRules(id) {
+        var group = v2IconGroups[id];
+        var name = group.names[0];
+        var size = name.indexOf('img/24/') === 0 ? 24 : 16;
+        var sizeRule = name.indexOf('img/') === 0 ? 'background-size:' + size + 'px ' + size + 'px !important;' : '';
+        function image(color, shapes) {
+            var svg = "<svg xmlns='http://www.w3.org/2000/svg' width='" + size + "' height='" + size +
+                "' viewBox='0 0 24 24' fill='none' stroke='" + color +
+                "' stroke-width='2' stroke-linecap='round' stroke-linejoin='round' >" + shapes + "</svg>";
+            return 'url("data:image/svg+xml,' + svg.replace(/</g, '%3C').replace(/>/g, '%3E').replace(/#/g, '%23') + '")';
+        }
+        var url = image(group.color, group.shapes);
+        var bg = '[data-v2-bg="' + id + '"]';
+        styles.sheet.insertRule('.modern-v2 ' + bg + '{background-image:' + url + ' !important;' + sizeRule + '}');
+        styles.sheet.insertRule('.modern-v2 img[data-v2-src="' + id + '"]{content:' + url + '}');
+        if (name.indexOf('img/16/') === 0) {
+            var white = image('#ffffff', group.shapes.replace(/ stroke='[^']*'/g, ''));
+            styles.sheet.insertRule('.modern-v2 form[method="post"] input[type="submit"]' + bg +
+                ', .modern-v2 .core-pack-state-draft .btns a' + bg + '{background-image:' + white + ' !important;}');
+        }
+        used[id] = true;
+    }
+
+    var pattern = /(?:^|\/)((?:img\/(?:16|24|32)|fileman\/icons\/16)\/[\w.-]+?)(?:_\d{10})?\.png(?=$|[?#"')])/;
+
+    function mark(el, attr, url) {
+        var match = url && url.match(pattern);
+        // На Retina ядрото използва img/32 за същата икона от img/16.
+        var key = match ? match[1].replace(/^img\/32\//, 'img/16/') : null;
+        // jqcolorpicker добавя собствен GIF след полето за цвят.
+        if (!key && url && /\/jquery\.colourPicker(?:_\d{10})?\.gif(?:[?#]|$)/.test(url)) key = 'img/16/palette';
+        // Някои контроли нямат URL на икона.
+        if (!key && el.tagName === 'A') {
+            if (el.dataset.rtIcon) key = 'richtext/' + el.dataset.rtIcon;
+            else if (el.classList.contains('datepick-cmd-prev')) key = 'img/16/arrow_left';
+            else if (el.classList.contains('datepick-cmd-next')) key = 'img/16/arrow_right';
+            else if (el.id && el.matches('.elem-holder .btns a')) {
+                if (el.id.endsWith('-config')) key = 'img/16/settings';
+                else if (el.id.endsWith('-install')) {
+                    var pack = el.closest('.elem-holder');
+                    if (pack.classList.contains('core-pack-state-draft')) key = 'img/16/download';
+                    else if (pack.classList.contains('core-pack-state-closed')) key = 'img/16/control_play';
+                    else key = 'img/16/arrow_refresh';
+                }
+            }
+        }
+        if (!key && el.tagName === 'INPUT') {
+            if (el.dataset.navArrow) key = 'img/16/arrow_' + el.dataset.navArrow;
+            else if (el.classList.contains('timeOfDay')) key = 'img/16/clock';
+        }
+        // Запазваме съвпаденията по префикс, напр. folder_user използва folder.
+        var id = byName[key];
+        while (key && key.indexOf('_') !== -1) {
+            key = key.slice(0, key.lastIndexOf('_'));
+            // При няколко съвпадения последната група има предимство, както в CSS.
+            if (id === undefined || byName[key] > id) id = byName[key];
+        }
+        if (id === undefined) {
+            if (el.hasAttribute(attr)) el.removeAttribute(attr);
+            return;
+        }
+        if (!used[id]) addRules(id);
+        if (el.getAttribute(attr) !== String(id)) el.setAttribute(attr, id);
+    }
+
+    function update(el) {
+        if (el.tagName === 'IMG') mark(el, 'data-v2-src', el.getAttribute('src'));
+        if (el.style) mark(el, 'data-v2-bg', el.style.backgroundImage);
+    }
+
+    function scan(root) {
+        if (root.nodeType !== 1) return;
+        update(root);
+        root.querySelectorAll('img, [style], [data-v2-bg], [data-rt-icon], [data-nav-arrow], .datepick-cmd-prev, .datepick-cmd-next, .elem-holder .btns a').forEach(update);
+    }
+
+    scan(document.body);
+    // AJAX може да замени както целия ред, така и само иконата му.
+    if (!window.MutationObserver) return;
+    new MutationObserver(function (changes) {
+        changes.forEach(function (change) {
+            if (change.type === 'attributes') update(change.target);
+            else change.addedNodes.forEach(scan);
+        });
+    }).observe(document.body, {subtree: true, childList: true, attributeFilter: ['src', 'style']});
+}
+
+
+/** Хоризонтално влачене с мишка. На сензорен екран браузърът управлява и двете посоки. */
+function v2StartTableDrag(start) {
+    if (start.pointerType !== 'mouse' || start.button !== 0 || start.defaultPrevented ||
+        start.ctrlKey || start.metaKey || start.shiftKey || start.altKey) return;
+
+    var table = start.target.closest('table');
+    if (!table || !table.closest('.v2-content') || start.target.closest(
+        'input, textarea, select, button, label, [contenteditable], [draggable="true"], .ui-sortable, .ui-draggable, .toolbar-btn, .ef-drag-scroll'
+    )) return;
+
+    // Вложените детайли може да имат собствен скрол или да ползват този на документа.
+    var holder = table.parentElement;
+    while (holder && !holder.classList.contains('v2-content')) {
+        if (holder.scrollWidth > holder.clientWidth && /^(auto|scroll)$/.test(getComputedStyle(holder).overflowX)) break;
+        holder = holder.parentElement;
+    }
+    if (!holder || holder.classList.contains('v2-content')) return;
+
+    var left = holder.scrollLeft;
+    var dragging = false;
+    var listeners = new AbortController();
+    var options = {capture: true, signal: listeners.signal};
+
+    function stop() {
+        holder.classList.remove('v2-table-dragging');
+        listeners.abort();
+    }
+
+    function blockClick(e) {
+        e.preventDefault();
+        e.stopImmediatePropagation();
+    }
+
+    document.addEventListener('pointermove', function (e) {
+        if (e.pointerId !== start.pointerId) return;
+        if (!(e.buttons & 1)) return stop();
+        var dx = e.clientX - start.clientX;
+        if (!dragging) {
+            // Задържането преди движение оставя възможност за маркиране на текст.
+            if (e.timeStamp - start.timeStamp > 500) return stop();
+            var dy = e.clientY - start.clientY;
+            if (Math.max(Math.abs(dx), Math.abs(dy)) < 5) return;
+            if (Math.abs(dx) <= Math.abs(dy)) return stop();
+
+            dragging = true;
+            holder.setPointerCapture(start.pointerId);
+            holder.classList.add('v2-table-dragging');
+            var selection = window.getSelection();
+            if (selection && holder.contains(selection.anchorNode)) selection.removeAllRanges();
+            holder.addEventListener('click', blockClick, options);
+            holder.addEventListener('dblclick', blockClick, options);
+        }
+        e.preventDefault();
+        holder.scrollLeft = left - dx;
+    }, options);
+
+    // Връзките и картинките иначе започват собствено влачене.
+    holder.addEventListener('dragstart', function (e) { e.preventDefault(); }, options);
+    document.addEventListener('pointerup', function (e) {
+        if (e.pointerId !== start.pointerId) return;
+        if (dragging) setTimeout(stop, 0); // click се изпраща веднага след pointerup
+        else stop();
+    }, options);
+    document.addEventListener('pointercancel', stop, options);
+    window.addEventListener('blur', stop, {signal: listeners.signal});
+}
+
+
+/** Ширината на таблиците следва контейнера им, включително докато се движат панелите. */
 function setMaxWidth() {
     if ($('body').hasClass('narrow')) {
-        $('.folder-cover .scrolling-holder').css('max-width', $(window).width() - 45);
-    } else {
-        if ($('.single-thread .listTable').length) return;
-
-        $('#packWrapper').css('width', '');
-        // Без display:table - иначе блокът се свива до таблицата и филтърът излиза от панела си
-        $('.listBlock').css({'max-width': '', 'overflow-x': '', 'display': ''});
-        $('.listRows > .listTable > tbody > tr > td:last-child').css('min-width', '');
-        $('.document').css('width', '');
-        $('.document .scrolling-holder').removeClass('overflow-scroll');
-
-        // Налична ширина за съдържанието: колоната без отстъпите ѝ и без отстъпите/рамката на картата
-        var $content = $('.v2-content');
-        var $card = $('#packWrapper');
-        var contentWidth;
-        if ($content.length) {
-            contentWidth = $content.width();
-            if ($card.length) {
-                contentWidth -= ($card.outerWidth() - $card.width());
-            }
-        } else {
-            contentWidth = $(window).width() - 100;
-        }
-        if (contentWidth < $('.listTable').first().width()) {
-            $('#packWrapper').width(contentWidth);
-            $('.listBlock').css({
-                'max-width': contentWidth,
-                'overflow-x': 'auto',
-                'display': 'block'
-            });
-            $('.listRows > .listTable > tbody > tr > td:last-child').css('min-width', 0);
-            $('.document').css('width', contentWidth - 3);
-            $('.document .scrolling-holder').addClass('overflow-scroll');
-        }
+        $('.folder-cover .scrolling-holder').css('max-width', $('.v2-main').width() - 45);
     }
 
     if (typeof scheduleTwoColsFilterModeUpdate == 'function') {

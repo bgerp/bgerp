@@ -488,7 +488,7 @@ class acc_Balances extends core_Master
         }
 
         $form->toolbar->addSbBtn('Преизчисли', 'save', 'ef_icon = img/16/arrow_refresh.png, title = Преизчисляване, class=submitBtn');
-        $form->toolbar->addBtn('Назад', getRetUrl(), 'ef_icon = img/16/close-red.png, title=Прекратяване на действията');
+        $form->toolbar->addBtn('Назад', getRetUrl(), 'ef_icon = img/16/arrow_left.png, title=Прекратяване на действията');
 
         return $this->renderWrapping($form->renderHtml());
     }

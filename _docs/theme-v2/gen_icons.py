@@ -1,22 +1,23 @@
 #!/usr/bin/env python3
 """
-Генерира css/modern-v2-icons.css: плоски едноцветни SVG иконки (Tabler Icons, MIT,
+Генерира js/modernV2Icons.js: плоски SVG иконки (Tabler Icons, MIT,
 https://tabler.io/icons) вместо PNG иконките img/16/*.png, които bgERP слага чрез ef_icon
 като background-image на бутони и линкове.
 
 Употреба:
     npm pack @tabler/icons   (или изтеглете пакета) и разархивирайте
-    python3 _docs/theme-v2/gen_icons.py /път/до/tabler/package/icons/outline [ползвани-имена.txt] [разширения.txt] > css/modern-v2-icons.css
+    python3 _docs/theme-v2/gen_icons.py /път/до/tabler/package/icons/outline [ползвани-имена.txt] [разширения.txt] > js/modernV2Icons.js
 
-Подмяната в CSS е по името на PNG файла в инлайн стила на елемента; PNG файловете остават.
+modernV2.js извлича пътя без времевия суфикс на SBF. PNG файловете остават.
 MAP: име на bgERP иконата (без .png) -> име на Tabler икона.
 """
+import json
 import os
+import re
 import sys
 from collections import OrderedDict
 
 COLOR_DEFAULT = '#4b5563'
-COLOR_PRIMARY = '#ffffff'
 
 MAP = {
     'task-low': 'checklist', 'task-high': 'checklist', 'task-critical': 'checklist', 'task-blue': 'checklist', 'task-red': 'checklist', 'task-red-blue': 'checklist',
@@ -109,7 +110,7 @@ MAP = {
     # задачи, календар, състояния
     'task-normal': 'checklist', 'task': 'checklist', 'task-option': 'checklist', 'task-add': 'list-check',
     'sport_shuttlecock': 'checklist', 'calendar5': 'calendar', 'calendar_1': 'calendar', 'calendar_2': 'calendar',
-    'reminders.png': 'bell', 'bell': 'bell', 'no-bell': 'bell-off', 'control_play': 'player-play',
+    'reminders': 'bell', 'bell': 'bell', 'no-bell': 'bell-off', 'control_play': 'player-play',
     'control_pause': 'player-pause', 'stop': 'player-stop', 'gantt-arr-up': 'arrow-up', 'gantt-arr-down': 'arrow-down',
     'sick': 'first-aid-kit', 'leaves': 'leaf', 'death': 'skull', 'heart': 'heart', 'heart-red': 'heart',
     'heart_empty': 'heart', 'emotion_smile': 'mood-smile', 'emotion_alert_yellow': 'alert-triangle',
@@ -124,7 +125,7 @@ MAP = {
     'application_go': 'arrow-right', 'arrow_out': 'arrow-up-right', 'arrow_up': 'arrow-up', 'up16': 'arrow-up',
     'arrow_down': 'chevron-down', 'down16': 'arrow-down', 'toggle1': 'chevron-down', 'toggle2': 'chevron-up',
     'arrow_switch': 'arrows-exchange', 'arrow_switch2': 'arrows-exchange', 'shape_move_back': 'arrow-back',
-    'rowtools-btn': 'dots', 'rowtools-btn-grey-orange': 'dots', 'dots': 'dots', 'door_in': 'door-enter',
+    'rowtools-btn': 'caret-down', 'rowtools-btn-grey-orange': 'dots', 'dots': 'dots', 'door_in': 'door-enter',
     'logout': 'logout', 'logout-white': 'logout', 'open': 'folder-open', 'pin': 'pin',
     # папки, система
     'folder-y': 'folder', 'folder-g': 'folder', 'folder': 'folder', 'folder-icon': 'folder',
@@ -139,6 +140,11 @@ MAP = {
     'database': 'database', 'repository': 'database', 'plug': 'plug', 'distro': 'cloud-download',
     'bug': 'bug', 'bug-icon': 'bug', 'debug_bug': 'bug', 'testing': 'flask', 'github': 'brand-github',
     'agents': 'robot', 'cms_menu': 'menu-2', 'EN': 'truck-loading', 'table': 'table', 'bgerp': 'circle-letter-b',
+    # Редактор на форматиран текст
+    'align-left': 'align-left', 'align-center': 'align-center', 'align-right': 'align-right',
+    'align-justify': 'align-justified', 'quote': 'quote', 'paper-clip': 'paperclip',
+    'dialog_ok': 'circle-check', 'dialog_hint': 'bulb', 'dialog_help': 'help-circle',
+    'dialog_info': 'info-circle', 'dialog_warning': 'alert-triangle', 'script_code_red': 'code',
 }
 
 # евристика по ключова дума за неописани имена
@@ -286,20 +292,16 @@ HINTS = [
     ('label', 'tag'), ('barcode', 'barcode'), ('key', 'key'), ('arrow', 'arrow-right'),
 ]
 
-def load_svg(outline_dir, name, color, accent=None, size=16):
+def load_shapes(outline_dir, name, accent=None):
     path = os.path.join(outline_dir, name + '.svg')
     if not os.path.exists(path):
         return None
     s = open(path).read()
-    # премахваме празния фон и класовете, фиксираме цвета
+    # Общата SVG обвивка и белият вариант за бутоните се добавят от modernV2.js.
     s = s.replace('<path stroke="none" d="M0 0h24v24H0z" fill="none" />', '')
     s = ' '.join(s.split())
     s = s.replace('> <', '><')
-    s = s.replace('stroke="currentColor"', 'stroke="%s"' % color)
-    import re
-    s = re.sub(r'\s*class="[^"]*"', '', s)
-    # собствен размер 16px: така <img> без width/height и фонове без background-size остават 16px
-    s = re.sub(r'\s*width="24"\s*height="24"', ' width="%d" height="%d"' % (size, size), s)
+    s = re.search(r'<svg\b[^>]*>(.*)</svg>', s).group(1)
     if accent:
         paths = re.findall(r'<path\b[^>]*/>', s)
         if len(paths) == 1:
@@ -309,8 +311,13 @@ def load_svg(outline_dir, name, color, accent=None, size=16):
             for ptag in paths:
                 if ptag is not longest:
                     s = s.replace(ptag, ptag.replace('<path', '<path stroke="%s"' % accent, 1), 1)
-    s = s.replace('<', '%3C').replace('>', '%3E').replace('#', '%23').replace('"', "'")
-    return 'url("data:image/svg+xml,' + s + '")'
+    return s.replace('"', "'")
+
+
+def render_icons(groups):
+    rows = (json.dumps(group, ensure_ascii=False) for group in groups)
+    return ('/* Tabler Icons (MIT) - _docs/theme-v2/TABLER-ICONS-LICENSE. Generated by gen_icons.py. */\n'
+            'var v2IconGroups = [\n    ' + ',\n    '.join(rows) + '\n];\n')
 
 def main():
     if len(sys.argv) < 2:
@@ -345,47 +352,36 @@ def main():
     if unmapped:
         sys.stderr.write('Без съответствие (остават PNG): ' + ', '.join(unmapped) + '\n')
 
-    out = ["/* Тема v2: плоски едноцветни иконки (Tabler Icons, MIT - https://tabler.io/icons) вместо PNG иконките img/16/*.png.",
-           "   Генериран файл - виж _docs/theme-v2/gen_icons.py. Подмяната е по името на файла в инлайн стила (ef_icon); PNG файловете остават. */"]
-    def emit(prefix, names, uri, uri_w, extra=''):
-        sels, psels, isels = [], [], []
-        # на retina екрани (мобилни) ядрото подменя img/16/ с img/32/ за същото име (core_Master::getIcon_)
-        prefixes = (prefix, prefix.replace('/img/16/', '/img/32/')) if prefix == '/img/16/' else (prefix,)
-        for n in names:
-            for pre in prefixes:
-                for suffix in ('_', '.png'):
-                    sels.append('.modern-v2 [style*="%s%s%s"]' % (pre, n, suffix))
-                    psels.append('.modern-v2 form[method="post"] input[type="submit"][style*="%s%s%s"]' % (pre, n, suffix))
-                    isels.append('.modern-v2 img[src*="%s%s%s"]' % (pre, n, suffix))
-        if prefix == '/img/16/':
-            extra += ' background-size: 16px 16px !important;'
-        out.append(',\n'.join(sels) + ' {\n    background-image: %s !important;%s\n}' % (uri, extra))
-        if uri_w:
-            out.append(',\n'.join(psels) + ' {\n    background-image: %s !important;\n}' % uri_w)
-        out.append(',\n'.join(isels) + ' {\n    content: %s;\n}' % uri)
+    groups = []
+    def emit(prefix, names, target, color, accent=None):
+        groups.append(dict(names=[prefix + n for n in names], color=color, shapes=load_shapes(outline, target, accent)))
 
     for target, items in mapping.items():
         plain = [n for n in items if n not in DOC_GROUPS]
         if plain:
-            emit('/img/16/', plain, load_svg(outline, target, COLOR_DEFAULT), load_svg(outline, target, COLOR_PRIMARY))
+            emit('img/16/', plain, target, COLOR_DEFAULT)
         # документи и корици: черен контур + цвят на групата
         by_group = OrderedDict()
         for n in items:
             if n in DOC_GROUPS:
                 by_group.setdefault(DOC_GROUPS[n], []).append(n)
         for group, names in by_group.items():
-            emit('/img/16/', names, load_svg(outline, target, COLOR_INK, GROUP_COLORS[group]),
-                 load_svg(outline, target, COLOR_PRIMARY))
+            emit('img/16/', names, target, COLOR_INK, GROUP_COLORS[group])
 
-    out.append('/* икони на кориците в заглавията (img/24) */')
     for n, (target, group) in COVER24.items():
         if not os.path.exists(os.path.join(outline, target + '.svg')):
             sys.stderr.write('Липсва Tabler икона за корица: %s -> %s\n' % (n, target))
             continue
-        emit('/img/24/', [n], load_svg(outline, target, COLOR_INK, GROUP_COLORS[group], 24), None,
-             ' background-size: 24px 24px !important;')
+        emit('img/24/', [n], target, COLOR_INK, GROUP_COLORS[group])
 
-    out.append('/* файлови типове (fileman/icons/16/<ext>.png): контур + цвят по вида на файла */')
+    # Текстовите бутони на редактора нямат PNG. Ключът идва от data-rt-icon.
+    colors = {'text-color': '#2563eb', 'highlight': '#b76a04'}
+    for name in ('bold', 'italic', 'underline', 'text-color', 'highlight', 'heading', 'list'):
+        if not os.path.exists(os.path.join(outline, name + '.svg')):
+            sys.stderr.write('Липсва Tabler икона за редактора: %s\n' % name)
+            continue
+        emit('richtext/', [name], name, colors.get(name, COLOR_DEFAULT))
+
     seen = set()
     for exts, target, group in FILE_TYPES:
         if not os.path.exists(os.path.join(outline, target + '.svg')):
@@ -393,13 +389,13 @@ def main():
             continue
         names = [e for e in exts if e not in seen]
         seen.update(names)
-        emit('fileman/icons/16/', names, load_svg(outline, target, COLOR_INK, FILE_COLORS[group]), None)
+        emit('fileman/icons/16/', names, target, COLOR_INK, FILE_COLORS[group])
     # всички останали разширения - общата икона
     if len(sys.argv) > 3:
         rest = [l.strip() for l in open(sys.argv[3]) if l.strip() and l.strip() not in seen]
         if rest:
-            emit('fileman/icons/16/', rest, load_svg(outline, 'file', COLOR_INK, FILE_COLORS['other']), None)
-    sys.stdout.write('\n'.join(out) + '\n')
+            emit('fileman/icons/16/', rest, 'file', COLOR_INK, FILE_COLORS['other'])
+    sys.stdout.write(render_icons(groups))
     sys.stderr.write('Иконки: %d имена -> %d Tabler икони\n' % (sum(len(v) for v in mapping.values()), len(mapping)))
 
 if __name__ == '__main__':

@@ -165,7 +165,7 @@ class doc_plg_SelectFolder extends core_Plugin
         $form->setField('folderId', array('attr' => array('onchange' => 'clearSelect(this, "clearSelect");')));
         
         $form->title = '|*' . tr('Избор на папка||Select a folder') . ' ' . tr('за създаване на||to create a new') . ' ' . mb_strtolower(tr($mvc->singleTitle));
-        $form->toolbar->addSbBtn('Напред', 'refresh', array('class' => 'btn-next fright'), 'ef_icon = img/16/move.png, title=Продължи нататък');
+        $form->toolbar->addSbBtn('Напред', 'refresh', array('class' => 'btn-next fright'), 'ef_icon = img/16/arrow_right.png, title=Продължи нататък');
         
         $retUrlOrg = Request::getParams();
         unset($retUrlOrg['virtual_url']);

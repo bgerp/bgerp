@@ -204,7 +204,7 @@ class plg_Current extends core_Plugin
                     }
                 }
                 
-                $form->toolbar->addSbBtn('Напред', 'choice', array('class' => 'fright'), 'ef_icon = img/16/move.png');
+                $form->toolbar->addSbBtn('Напред', 'choice', array('class' => 'fright'), 'ef_icon = img/16/arrow_right.png');
             }
             
             $form->toolbar->addBtn('Отказ', $retUrl, 'ef_icon = img/16/close-red.png');

@@ -229,6 +229,7 @@ class type_Time extends type_Varchar
         }
         
         $this->params['size'] = 13;
+        $attr['class'] = ($attr['class'] ?? '') . ' timeDuration';
         
         $uom = $this->params['uom'] ?? null;
         unset($this->params['uom']);

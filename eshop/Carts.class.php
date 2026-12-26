@@ -2658,7 +2658,7 @@ class eshop_Carts extends core_Master
         
         // Добавяне на бутони
         $form->toolbar->addSbBtn('Обобщение||Submit', 'save', 'ef_icon = img/16/move.png, title = Запис на данните за поръчката, class=submitBtn');
-        $form->toolbar->addBtn('Назад', getRetUrl(), 'ef_icon = img/16/close-red.png, title=Прекратяване на действията');
+        $form->toolbar->addBtn('Назад', getRetUrl(), 'ef_icon = img/16/arrow_left.png, title=Прекратяване на действията');
         
         if (($form->cmd ?? null) == 'refresh') {
             $form->renderLayout();
@@ -3419,7 +3419,7 @@ class eshop_Carts extends core_Master
             }
         }
         
-        $form->toolbar->addSbBtn('Напред', 'save', 'ef_icon = img/16/move.png, title = Създаване на нова продажба');
+        $form->toolbar->addSbBtn('Напред', 'save', 'ef_icon = img/16/arrow_right.png, title = Създаване на нова продажба');
         $form->toolbar->addBtn('Отказ', getRetUrl(), 'ef_icon = img/16/close-red.png, title=Прекратяване на действията');
         $tpl = $this->renderWrapping($form->renderHtml());
         core_Form::preventDoubleSubmission($tpl, $form);

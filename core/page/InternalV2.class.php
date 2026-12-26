@@ -45,9 +45,6 @@ class core_page_InternalV2 extends core_page_InternalModern
     protected function pushThemeStyles()
     {
         $this->push('css/modern-v2.css', 'CSS');
-        
-        // Плоски SVG иконки вместо най-ползваните PNG (генериран файл, виж _docs/theme-v2/gen_icons.py)
-        $this->push('css/modern-v2-icons.css', 'CSS');
     }
     
     
@@ -99,6 +96,7 @@ class core_page_InternalV2 extends core_page_InternalModern
         
         // JS: помощните функции от старата тема + поведението на новия лейаут
         $this->push('js/modernTheme.js', 'JS');
+        $this->push('js/modernV2Icons.js', 'JS');
         $this->push('js/modernV2.js', 'JS');
         
         // Хедъри за контрол на кеша
@@ -134,7 +132,12 @@ class core_page_InternalV2 extends core_page_InternalModern
         // Вкарваме съдържанието
         $this->replace(static::getTemplate(), 'PAGE_CONTENT');
         
-        jquery_Jquery::run($this, 'v2Init();');
+        $comboLabels = array(
+            'clear' => tr('Изчисти||Clear'),
+            'searching' => tr('Търсене…||Searching…'),
+            'empty' => tr('Няма съвпадения||No matches'),
+        );
+        jquery_Jquery::run($this, 'v2Init(' . json_encode($comboLabels) . ');');
         jquery_Jquery::run($this, 'scrollToHash();');
         
         if (Mode::is('screenMode', 'narrow')) {
@@ -158,51 +161,116 @@ class core_page_InternalV2 extends core_page_InternalModern
         // Един линк: камбанката е фон на линка с броя (#nCntLink), който efae обновява
         $this->replace($nLink, 'NOTIFICATIONS_CNT');
         
-        // Панел за разговор с Аида (отваря се от потребителското меню)
-        $this->prepareAidaPanel();
+        $hasAida = $this->canUseAida();
+        $menu = bgerp_Menu::getMenuObject();
+        // В тази тема списъкът с диалози е достъпен от панела на Аида.
+        foreach ($menu as $key => $item) {
+            if ($item->ctr === 'ai_Dialogs') unset($menu[$key]);
+        }
+        $this->replace(self::renderMenu($menu), 'V2_MENU');
+        $this->prepareSidePanel($hasAida);
+    }
+
+
+    /**
+     * Достъпът до Аида се определя от пакета, независимо от избраната тема.
+     */
+    protected function canUseAida()
+    {
+        return core_Packs::isInstalled('ai') && cls::load('ai_Setup', true)
+            && ai_Setup::canUseAi() && cls::load('ai_Dialogs', true) && ai_Dialogs::haveRightFor('ask');
     }
     
     
     /**
-     * Добавя линк "Аида" в потребителското меню и страничен панел с чата,
-     * ако пакетът ai е инсталиран и потребителят има право на разговори
+     * Съдържанието на панела зависи от потребителя и страницата.
+     * Избира се след зареждането на общия кеширан шаблон.
      */
-    protected function prepareAidaPanel()
+    protected function prepareSidePanel($hasAida)
     {
-        if (!core_Packs::isInstalled('ai') || !cls::load('ai_Dialogs', true) || !cls::load('ai_Setup', true)) {
-            
-            return;
-        }
-        
-        if (!ai_Setup::canUseAi() || !ai_Dialogs::haveRightFor('ask')) {
-            
-            return;
-        }
-        
-        // Панелът отваря нов разговор; списъкът с разговорите се отваря в цял прозорец
-        $url = toUrl(array('ai_Dialogs', 'ask'));
-        $listUrl = toUrl(array('ai_Dialogs', 'default'));
-        
-        $link = ht::createLink(tr('Аида'), '#', null, array('class' => 'v2-aida-toggle', 'ef_icon' => 'img/16/chat.png', 'title' => 'Разговор с Аида в страничен панел'));
-        $this->replace($link, 'AIDA_LINK');
-        
-        $title = tr('Аида');
-        $newTitle = tr('Нов разговор');
-        $openTitle = tr('Всички разговори в цял прозорец');
+        $bookmarks = new ET("<div class='v2-bookmarks'>[#bgerp_Bookmark::renderBookmarks#]</div>");
         $closeTitle = tr('Затваряне');
+        $close = "<a href='#' class='v2-icon-btn v2-panel-close' title='{$closeTitle}' aria-label='{$closeTitle}'>&#x2715;</a>";
+
+        if (!$hasAida) {
+            $title = tr('Отметки');
+            $empty = tr('Все още нямате отметки.');
+            $hint = tr('Със звездата горе можете да добавите текущата страница.');
+            $this->replace(new ET("<aside id='v2-bookmark-panel' class='v2-side-panel v2-bookmark-panel' aria-label='{$title}'>
+                                {$close}[#RIGHT_BOOKMARKS#]
+                                <div class='v2-bookmarks-empty'>{$empty}<span>{$hint}</span></div>
+                            </aside>"), 'SIDE_PANEL');
+            $this->replace($bookmarks, 'RIGHT_BOOKMARKS');
+            $this->replace(ht::createLink($title, '#', null, array('class' => 'v2-panel-toggle',
+                'ef_icon' => 'img/16/star_2.png', 'title' => 'Отметки', 'aria-controls' => 'v2-bookmark-panel')), 'PANEL_TOGGLE');
+
+            return;
+        }
+
+        $this->replace($bookmarks, 'LEFT_BOOKMARKS');
+        // Пълният разговор и неговият iframe нямат втори панел.
+        $isDialogs = strtolower((string) Request::get('Ctr')) === 'ai_dialogs';
+        $action = strtolower((string) Request::get('Act'));
+        if ($isDialogs && in_array($action, array('ask', 'single'), true)) {
+            return;
+        }
+        $dialogList = $isDialogs && in_array($action, array('', 'default', 'list'), true) && Request::get('kind', 'varchar') !== 'docAssist';
+        $panelClass = $dialogList ? ' v2-aida-list' : '';
+
+        $url = toUrl(array('ai_Dialogs', 'ask'));
+        $context = cls::load('ai_DialogContext', true) && method_exists('ai_DialogContext', 'getPageContext')
+            ? ai_DialogContext::getPageContext() : array();
+        $pageHint = $context ? ht::escapeAttr(json_encode($context)) : '';
+        $single = ht::escapeAttr(rtrim(toUrl(array('ai_Dialogs', 'single')), '/') . '/');
+        $session = hash('sha256', 'v2Aida|' . core_Users::getCurrent() . '|' . Mode::getPermanentKey());
+        $title = tr('Аида');
+        $this->replace(ht::createLink($title, '#', null, array('class' => 'v2-panel-toggle v2-aida-toggle',
+            'ef_icon' => 'img/16/chat.png', 'title' => 'Разговор с Аида в страничен панел', 'aria-controls' => 'v2-aida')), 'PANEL_TOGGLE');
+
+        $newTitle = tr('Нов диалог||New dialog');
+        $newDialog = ht::createLink(ht::createElement('img', array('src' => sbf('img/16/plus.png', ''), 'alt' => '')), '#', null,
+            array('class' => 'v2-icon-btn v2-aida-new', 'title' => $newTitle, 'aria-label' => $newTitle, 'data-aida-new' => '1', 'hidden' => 'hidden'));
+        $allDialogs = '';
+        if (ai_Dialogs::haveRightFor('list')) {
+            $allTitle = tr('Всички диалози||All dialogs');
+            $listIcon = ht::createElement('img', array('src' => sbf('img/16/application_view_list.png', ''), 'alt' => ''));
+            $allDialogs = ht::createLink($listIcon . "<span>{$allTitle}</span>", array('ai_Dialogs', 'list'), null,
+                array('class' => 'v2-icon-btn v2-aida-all', 'title' => $allTitle, 'aria-label' => $allTitle));
+        }
+
+        $fullSubject = ht::escapeAttr(tr('Пълна тема на разговора||Full conversation subject'));
+        $expand = ht::escapeAttr(tr('Разширяване на цял екран||Expand to full screen'));
+        $shrink = ht::escapeAttr(tr('Връщане в страничния панел||Return to side panel'));
+        $discard = ht::escapeAttr(tr('Имате неизпратен въпрос. Да го изтрием и да сменим разговора?'));
+        $question = ht::escapeAttr(tr('Какво искате да попитате?'));
         $urlEsc = ht::escapeAttr($url);
-        $listUrlEsc = ht::escapeAttr($listUrl);
         
-        $panel = "<aside id='v2-aida' class='v2-aida'>
+        $panel = "<aside id='v2-aida' class='v2-side-panel v2-aida{$panelClass}' data-discard='{$discard}'>
                     <div class='v2-aida-head'>
-                        <span class='v2-aida-title'>{$title}</span>
-                        <a class='v2-icon-btn v2-aida-new' title='{$newTitle}'>&#x2b;</a>
-                        <a class='v2-icon-btn v2-aida-full' href='{$listUrlEsc}' target='_blank' title='{$openTitle}'>&#x2197;</a>
-                        <a class='v2-icon-btn v2-aida-close' title='{$closeTitle}'>&#x2715;</a>
+                        <span class='v2-aida-title'>
+                            <span id='v2-aida-subject' aria-live='polite'>{$title}</span>
+                            <button type='button' hidden aria-label='{$fullSubject}' aria-controls='v2-aida-subject' aria-expanded='false'></button>
+                        </span>
+                        {$allDialogs}
+                        {$newDialog}
+                        <button type='button' class='v2-icon-btn v2-aida-expand' title='{$expand}' aria-label='{$expand}'
+                                data-expand='{$expand}' data-shrink='{$shrink}' aria-pressed='false'>
+                            <svg width='20' height='20' viewBox='0 0 24 24' fill='none' stroke='currentColor'
+                                 stroke-width='2' stroke-linecap='round' stroke-linejoin='round' aria-hidden='true'>
+                                <path d='M4 9V4h5 M15 4h5v5 M20 15v5h-5 M9 20H4v-5'/>
+                                <path d='M9 4v5H4 M20 9h-5V4 M15 20v-5h5 M4 15h5v5'/>
+                            </svg>
+                        </button>
+                        {$close}
                     </div>
-                    <iframe name='v2AidaFrame' class='v2-aida-frame' data-src='{$urlEsc}' title='{$title}'></iframe>
+                    <iframe name='v2AidaFrame' class='v2-aida-frame' data-dialog-host='parent' data-src='{$urlEsc}' data-single='{$single}'
+                            data-session='{$session}' data-page-hint='{$pageHint}'
+                            data-placeholder='{$question}' title='{$title}'></iframe>
                 </aside>";
-        $this->replace($panel, 'AIDA_PANEL');
+        $this->replace($panel, 'SIDE_PANEL');
+        // Диалозите и транспортът остават в страницата и при смяна на разговора.
+        $this->push('css/frameDialog.css', 'CSS', true);
+        fileman_Upload::addTransportAssets($this);
     }
     
     
@@ -234,8 +302,8 @@ class core_page_InternalV2 extends core_page_InternalModern
                                 <div class='logoText'>[#PORTAL#]</div>
                                 <a class='v2-sidebar-toggle v2-icon-btn v2-sidebar-close' title='{$menuTitle}'>" . $menuImg . "</a>
                             </div>
-                            <nav class='v2-nav'>[#core_page_InternalModern::renderMenu#]</nav>
-                            <div class='v2-bookmarks'>[#bgerp_Bookmark::renderBookmarks#]</div>
+                            <nav class='v2-nav'>[#V2_MENU#]</nav>
+                            [#LEFT_BOOKMARKS#]
                         </aside>";
             
             $topbar = "<header id='framecontentTop' class='v2-topbar'>
@@ -258,11 +326,11 @@ class core_page_InternalV2 extends core_page_InternalModern
                                     [#ABOUT_BTN#]
                                     [#DEBUG_BTN#]
                                     [#PROFILE_MENU_ITEM#]
-                                    <!--ET_BEGIN AIDA_LINK-->[#AIDA_LINK#]<!--ET_END AIDA_LINK-->
                                     <div class='menuDivider'></div>
                                     [#SIGN_OUT#]
                                 </div>
                             </div>
+                            [#PANEL_TOGGLE#]
                         </header>";
             
             // Във вградения режим (iframe на панела с Аида) оформлението се скрива още преди рендирането
@@ -280,7 +348,7 @@ class core_page_InternalV2 extends core_page_InternalModern
                         "<main class='v2-content'>[#PAGE_CONTENT#]</main>" .
                         '[#DEBUG#]' .
                     '</div>' .
-                    '<!--ET_BEGIN AIDA_PANEL-->[#AIDA_PANEL#]<!--ET_END AIDA_PANEL-->' .
+                    '[#SIDE_PANEL#]' .
                 '</div>'
             );
             

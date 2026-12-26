@@ -52,7 +52,7 @@
     $.fn.contextMenu.defaults = {
         triggerOn: 'click', //avaliable options are all event related mouse plus enter option
         subMenuTriggerOn: 'hover click',
-        displayAround: 'cursor', // cursor or trigger
+        displayAround: 'cursor', // cursor, trigger or dropdown
         mouseClick: 'left',
         verAdjust: 0,
         horAdjust: 0,
@@ -259,23 +259,22 @@
                 } else {
                     menuId = baseTrigger.data('iw-menuData').menuId;
                 }
-                //create clone menu to calculate exact height and width.
-                var cloneMenu = menu.clone();
-                cloneMenu.appendTo('body');
-
                 menuData = {
                     'menuId': menuId,
-                    'menuWidth': cloneMenu.outerWidth(true),
-                    'menuHeight': cloneMenu.outerHeight(true),
                     'noTrigger': 1,
                     'trigger': trigger
                 };
 
+                // Dropdowns are measured in place when opened, after table styles apply.
+                if (option.displayAround != 'dropdown') {
+                    var cloneMenu = menu.clone().appendTo('body');
+                    menuData.menuWidth = cloneMenu.outerWidth(true);
+                    menuData.menuHeight = cloneMenu.outerHeight(true);
+                    cloneMenu.remove();
+                }
 
                 //to set data on selector
                 menu.data('iw-menuData', menuData).attr('menuId', menuId);
-                //remove clone menu
-                cloneMenu.remove();
             } else {
                 menuData.noTrigger++;
                 menu.data('iw-menuData', menuData);
@@ -324,8 +323,49 @@
                 e.stopPropagation();
             });
 
+            if (option.displayAround == 'dropdown') {
+                menu.on('click.contextMenu', 'a', function (e) {
+                    if (option.closeOnClick) iMethods.closeContextMenu(option, trigger, menu, e);
+                });
+            }
+
             menu.delegate('li', 'click', function (e) {
                 if (option.closeOnClick && !$.single(this).hasClass('iw-has-submenu')) iMethods.closeContextMenu(option, trigger, menu, e);
+            });
+        },
+        hideMenus: function () {
+            $('.iw-dropdown-open').each(function () {
+                if (this.hidePopover) this.hidePopover();
+                $(this).removeClass('iw-dropdown-open iw-dropdown-up');
+            });
+            $('.iw-contextMenu').css('display', 'none');
+        },
+        positionDropdown: function (trigger, menu) {
+            var button = trigger[0].getBoundingClientRect(),
+                viewport = window.visualViewport,
+                edge = 8, gap = 5,
+                x = viewport ? viewport.offsetLeft : 0,
+                y = viewport ? viewport.offsetTop : 0,
+                width = viewport ? viewport.width : document.documentElement.clientWidth,
+                height = viewport ? viewport.height : document.documentElement.clientHeight,
+                above = button.top - gap - y - edge,
+                below = y + height - edge - button.bottom - gap;
+
+            // The top layer keeps the menu out of clipped or transformed table containers.
+            if (menu[0].showPopover) {
+                menu.attr('popover', 'manual');
+                menu[0].showPopover();
+            }
+            menu.addClass('iw-dropdown-open').css({
+                position: 'fixed', display: 'block', left: 0, top: 0,
+                maxHeight: '', maxWidth: Math.min(280, width - 2 * edge) + 'px'
+            }).scrollTop(0);
+            var up = menu[0].getBoundingClientRect().height > below && above > below;
+            menu.toggleClass('iw-dropdown-up', up).css('maxHeight', Math.max(0, up ? above : below) + 'px');
+            var rect = menu[0].getBoundingClientRect();
+            menu.css({
+                left: Math.max(x + edge, Math.min(button.left, x + width - edge - rect.width)),
+                top: up ? button.top - gap - rect.height : button.bottom + gap
             });
         },
         eventHandler: function (e) {
@@ -335,37 +375,26 @@
                 menu = trgrData.menu,
                 menuData = menu.data('iw-menuData'),
                 option = trgrData.option,
-                cntnmnt = option.containment,
                 clbckData = {
                     trigger: trigger,
                     menu: menu
                 },
                 //check conditions
-                cntWin = cntnmnt == window,
                 btChck = option.baseTrigger.index(trigger) == -1;
-            
-            if($(this).is('[data-id]')) {
-                var el = $('#' + $(this).attr('data-id')).first(); 
-            } else {
-                var el = trigger.parent().find('.modal-toolbar');
-            }
- 
-            var isHidden;
-            if(el.css('display') == 'none'){
-                isHidden = true;
-            } else {
-                isHidden = false;
+
+            var el = menu;
+            if (option.displayAround != 'dropdown') {
+                el = trigger.is('[data-id]') ? $('#' + trigger.attr('data-id')).first() : trigger.parent().find('.modal-toolbar');
             }
 
-            //to close previous open menu.
-            if (!btChck && option.closeOther) {
-                $('.iw-contextMenu').css('display', 'none');
-            }
-
-            if(isHidden != true) {
+            if (el.css('display') != 'none') {
                 // bgERP: toggle-close must also release keyboard and AJAX state.
                 iMethods.closeContextMenu(option, trigger, menu, e);
                 return;
+            }
+
+            if (!btChck && option.closeOther) {
+                iMethods.hideMenus();
             }
 
             //to reset already selected menu item
@@ -374,7 +403,36 @@
             //call open callback
             option.onOpen.call(this, clbckData, e);
 
+            if (option.displayAround == 'dropdown') {
+                iMethods.positionDropdown(trigger, menu);
+            } else {
+                iMethods.positionMenu(trigger, menu, menuData, option, e);
+            }
 
+            //to call after open call back
+            option.afterOpen.call(this, clbckData, e);
+
+            if (trigger.closest('.iw-contextMenu').length == 0) {
+                $('.iw-curMenu').removeClass('iw-curMenu');
+                menu.addClass('iw-curMenu');
+            }
+
+            var dataParm = {
+                trigger: trigger,
+                menu: menu,
+                option: option,
+                method: trgrData.method
+            };
+            $('html').unbind('click', iMethods.clickEvent).click(dataParm, iMethods.clickEvent);
+            $(document).unbind('keydown', iMethods.keyEvent).keydown(dataParm, iMethods.keyEvent);
+            if (option.winEventClose) {
+                $(window).unbind('scroll resize', iMethods.scrollEvent).bind('scroll resize', dataParm, iMethods.scrollEvent);
+            }
+        },
+        positionMenu: function (trigger, menu, menuData, option, e) {
+            var cntnmnt = option.containment,
+                cntWin = cntnmnt == window,
+                btChck = option.baseTrigger.index(trigger) == -1;
             var cObj = $(cntnmnt),
                 cHeight = cObj.innerHeight(),
                 cWidth = cObj.innerWidth(),
@@ -529,29 +587,6 @@
             cssObj.top = top + va + 'px';
 
             menu.css(cssObj);
-
-            //to call after open call back
-            option.afterOpen.call(this, clbckData, e);
-
-
-            //to add current menu class
-            if (trigger.closest('.iw-contextMenu').length == 0) {
-                $('.iw-curMenu').removeClass('iw-curMenu');
-                menu.addClass('iw-curMenu');
-            }
-
-
-            var dataParm = {
-                trigger: trigger,
-                menu: menu,
-                option: option,
-                method: trgrData.method
-            };
-            $('html').unbind('click', iMethods.clickEvent).click(dataParm, iMethods.clickEvent);
-            $(document).unbind('keydown', iMethods.keyEvent).keydown(dataParm, iMethods.keyEvent);
-            if (option.winEventClose) {
-                $(window).bind('scroll resize', dataParm, iMethods.scrollEvent);
-            }
         },
 
         scrollEvent: function (e) {
@@ -566,6 +601,8 @@
             }
         },
         keyEvent: function (e) {
+            // Let Enter activate a focused row action through the same click as a tap.
+            if (e.keyCode == 13 && e.data.option.displayAround == 'dropdown' && e.data.menu.has(e.target).length) return;
             e.preventDefault();
             var menu = e.data.menu,
                 option = e.data.option,
@@ -651,7 +688,7 @@
             $(document).unbind('keydown', iMethods.keyEvent);
             $('html').unbind('click', iMethods.clickEvent);
             $(window).unbind('scroll resize', iMethods.scrollEvent);
-            $('.iw-contextMenu').css('display', 'none');
+            iMethods.hideMenus();
             $(document).focus();
 
             //call close function

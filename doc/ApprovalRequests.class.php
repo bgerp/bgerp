@@ -627,7 +627,7 @@ class doc_ApprovalRequests extends core_Manager
         }
 
         $form->toolbar->addSbBtn('Запис', 'save', 'ef_icon = img/16/disk.png, title = Запис на решението');
-        $form->toolbar->addBtn('Назад', $retUrl, 'ef_icon = img/16/close-red.png, title = Прекратяване на действията');
+        $form->toolbar->addBtn('Назад', $retUrl, 'ef_icon = img/16/arrow_left.png, title = Прекратяване на действията');
         $formHtml = $form->renderHtml();
 
         return $this->renderWrapping($formHtml);
