@@ -55,6 +55,7 @@ class fileman_DialogWrapper extends core_Plugin
             }
             
             $tabArr = $this->getTabsArr();
+            cls::get('fileman_Files')->invoke('AfterPrepareAddFileTabs', array(&$tabArr, $bucketId));
 
             $url = array(
                 'bucketId' => $bucketId,
