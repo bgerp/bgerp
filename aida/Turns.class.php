@@ -294,7 +294,17 @@ class aida_Turns extends core_Manager
             $operation = 'turn.poll';
             $params += array('wait' => $wait, 'known' => (string) ($rec->progress['version'] ?? ''));
         }
+        // Уменията на фирмата: само отпечатъкът им, а при разлика първо се качват
+        $withSkills = $operation === 'turn.submit' && $rec->kind === 'chat';
+        if ($withSkills) $params['skills'] = aida_Skills::getSetHash();
         $res = aida_Servers::call($operation, $params);
+        if ($withSkills && ($res['error']['code'] ?? null) === 'sync_required') {
+            // И без качените умения въпросът получава отговор
+            $params['skills'] = aida_Skills::sync() ? aida_Skills::getSetHash() : null;
+            $res = aida_Servers::call($operation, $params);
+            // Променени са точно сега: следващият опит ги качва пак
+            if (($res['error']['code'] ?? null) === 'sync_required') $res['error']['retryable'] = true;
+        }
         if (isset($res['result'])) {
             self::apply($rec, $res['result'], $operation === 'turn.cancel');
 

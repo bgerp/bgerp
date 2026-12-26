@@ -1,0 +1,55 @@
+<div class="singleView">
+    [#SingleToolbar#]
+    <div class="info-table">
+        <h2 style="line-height:30px" class="[#STATE_CLASS#]">[#SingleTitle#]</h2>
+
+        <!--ET_BEGIN name-->
+        <div>|Име|*: <b>[#name#]</b></div>
+        <!--ET_END name-->
+
+        <!--ET_BEGIN state-->
+        <div>|Статус|*: <b>[#state#]</b></div>
+        <!--ET_END state-->
+
+        <!--ET_BEGIN description-->
+        <fieldset class="detail-info">
+            <legend class="groupTitle">|Кога се ползва|*</legend>
+            [#description#]
+        </fieldset>
+        <!--ET_END description-->
+
+        <!--ET_BEGIN content-->
+        <fieldset class="detail-info">
+            <legend class="groupTitle">|Указания|*</legend>
+            [#content#]
+        </fieldset>
+        <!--ET_END content-->
+
+        <fieldset class="detail-info">
+            <legend class="groupTitle">|Модифициране|*</legend>
+            <ul>
+                <!--ET_BEGIN modifiedOn-->
+                <li class="info">
+                    <span class="gray-title">|На|*: </span> [#modifiedOn#]
+                </li>
+                <!--ET_END modifiedOn-->
+                <!--ET_BEGIN modifiedBy-->
+                <li class="info">
+                    <span class="gray-title">|От|*: </span> [#modifiedBy#]
+                </li>
+                <!--ET_END modifiedBy-->
+                <!--ET_BEGIN createdOn-->
+                <li class="info">
+                    <span class="gray-title">|Създаване|*: </span> [#createdOn#]
+                </li>
+                <!--ET_END createdOn-->
+                <!--ET_BEGIN createdBy-->
+                <li class="info">
+                    <span class="gray-title">|Създал|*: </span> [#createdBy#]
+                </li>
+                <!--ET_END createdBy-->
+            </ul>
+        </fieldset>
+
+    </div>
+</div>

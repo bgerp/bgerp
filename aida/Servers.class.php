@@ -253,7 +253,7 @@ class aida_Servers extends core_Manager
         $company = crm_Companies::fetchOwnCompany();
 
         return array('address' => rtrim(core_App::getBoot(true), '/'), 'serialNo' => (string) core_Setup::getBGERPUniqId(), 'company' => (string) ($company->company ?? ''),
-            'capabilities' => array('commands' => aida_CommandRuns::getAvailable(), 'language' => core_Lg::getCurrent(), 'currency' => acc_Periods::getBaseCurrencyCode()));
+            'capabilities' => array('commands' => aida_CommandRuns::getAvailable(), 'packs' => array_values(core_Packs::getUsedPacksNamesArr()), 'language' => core_Lg::getCurrent(), 'currency' => acc_Periods::getBaseCurrencyCode()));
     }
 
 

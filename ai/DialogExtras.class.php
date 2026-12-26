@@ -216,14 +216,23 @@ class ai_DialogExtras
     /** Имената на уменията, към които може да се върже бележка */
     public static function getSkillKeys()
     {
-        return array();
+        return aida_Skills::getKeys();
     }
 
 
     /** Името, под което се пазят бележките за умението; null, ако няма такова */
     public static function findSkillKey($name)
     {
-        return null;
+        return in_array($name, aida_Skills::getKeys(), true) ? $name : null;
+    }
+
+
+    /** Името на умението за показване. За уменията на сървъра тук има само номер */
+    public static function getSkillTitle($key)
+    {
+        $prefix = aida_utility_SkillSet::PREFIX;
+
+        return strpos($key, $prefix) === 0 ? substr($key, strlen($prefix)) : tr('Умение на Аида');
     }
 
 

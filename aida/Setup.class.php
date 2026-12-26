@@ -74,6 +74,7 @@ class aida_Setup extends core_ProtoSetup
         'aida_Servers',
         'aida_Turns',
         'aida_CommandRuns',
+        'aida_Skills',
         'ai_Dialogs',
         'ai_DialogAccess',
         'ai_DialogVisits',

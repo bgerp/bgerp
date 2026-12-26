@@ -616,7 +616,7 @@ class ai_Memories extends core_Manager
         if (!empty($old->skillKey)) $skills[$old->skillKey] = true;
         ksort($skills, SORT_STRING);
         $skillKeys = array_keys($skills);
-        $form->setOptions('skillKey', array('' => '') + array_combine($skillKeys, $skillKeys));
+        $form->setOptions('skillKey', array('' => '') + array_combine($skillKeys, array_map(array('ai_DialogExtras', 'getSkillTitle'), $skillKeys)));
         $form->info = 'Попълнените полета за обхват трябва да съвпадат едновременно. Оставете и трите празни за глобална бележка.';
         $mvc->invoke('AfterPrepareClientForm', array($form));
     }
@@ -784,6 +784,7 @@ class ai_Memories extends core_Manager
         } else {
             unset($row->sourceSessionId);
         }
+        if (!empty($rec->skillKey)) $row->skillKey = core_Type::escape(ai_DialogExtras::getSkillTitle($rec->skillKey));
         if ($mvc->haveRightFor('approve', $rec)) {
             $row->state = ($row->state ?? '') . ' ' . ht::createLink('Одобри', array($mvc, 'approve', $rec->id ?? null, 'ret_url' => true), 'Одобряване на обща бележка?');
         }
