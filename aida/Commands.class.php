@@ -87,6 +87,8 @@ class aida_Commands
      *                          scheduledTasks: класовете със задачите по разписание и с изпълненията им.
      *                          dialogs: класовете с разговорите, ходовете, бележките и отчетите.
      *                          visuals: класовете с групите и с визуалните материали.
+     *                          presentations: класът с регистъра на презентациите.
+     *                          isDrawing: функция, която познава рисунките по хендлъра им.
      *                          rowImports: класът с разписките за няколко реда наведнъж; stopAt: краят на времето за пакетен запис; identity: кой потребител е Аида и кои колеги може да са автори.
      *                          archiveLimits: функция с границите за разархивиране (виж aida_utility_Archive::LIMITS).
      *                          isolated, continuation, worker: как се изпълнява действие с документ (виж aida_DocumentStateRunner).
@@ -189,7 +191,9 @@ class aida_Commands
             'not_supported' => 'unavailable', 'not_active' => 'conflict', 'unknown_courier' => 'not_found', 'courier_inactive' => 'unavailable', 'no_courier' => 'conflict', 'no_account' => 'forbidden',
             'courier_not_chosen' => 'conflict', 'form_warning' => 'conflict', 'no_price' => 'failed', 'exists' => 'conflict', 'pending_check' => 'conflict', 'exception' => 'failed', 'redirect' => 'failed',
             'not_found' => 'not_found', 'conflict' => 'conflict', 'unavailable' => 'unavailable', 'invalid_folder' => 'not_found', 'not_unique' => 'conflict', 'not_saved' => 'failed', 'needs_current' => 'conflict',
-            'not_accessible' => 'forbidden', 'stale_cursor' => 'conflict', 'limit' => 'conflict', 'group_not_found' => 'not_found', 'operation_failed' => 'failed');
+            'not_accessible' => 'forbidden', 'stale_cursor' => 'conflict', 'limit' => 'conflict', 'group_not_found' => 'not_found', 'operation_failed' => 'failed',
+            'unknown_document' => 'not_found', 'not_registered' => 'not_found', 'unknown_file' => 'not_found', 'unknown_repository' => 'not_found', 'folder_unavailable' => 'not_found',
+            'access_denied' => 'forbidden', 'not_allowed' => 'conflict', 'needs_choice' => 'conflict', 'nothing_to_generate' => 'conflict', 'no_open_job' => 'conflict', 'generator_failed' => 'failed');
         $unknown = !empty($res['outcomeUnknown']);
         $extra = $reason === null ? array() : array('reason' => $reason);
         if ($unknown) $extra['writeOutcome'] = 'unknown';

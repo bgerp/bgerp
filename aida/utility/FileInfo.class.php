@@ -34,6 +34,24 @@ class aida_utility_FileInfo extends core_BaseClass
     }
 
 
+    /**
+     * Файлът за списък: хендлър, име, размер и маркер
+     *
+     * @param string $fh
+     *
+     * @return array|null
+     */
+    public static function getReference($fh)
+    {
+        $rec = $fh ? fileman_Files::fetchByFh($fh) : null;
+        if (!$rec) return null;
+        $size = isset($rec->fileLen) ? (int) $rec->fileLen : null;
+
+        return array('fileHandle' => $fh, 'fileName' => $rec->name, 'size' => $size,
+            'marker' => fileman_RichTextPlg::getLlmTag($fh, str_replace(array('[', ']'), '', (string) $rec->name), $size));
+    }
+
+
     public static function describe($rec)
     {
         $fh = $rec->fileHnd ?? '';

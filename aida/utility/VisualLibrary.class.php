@@ -68,7 +68,7 @@ class aida_utility_VisualLibrary
                 if (!self::canRead($rec)) continue;
                 $items[] = array('materialId' => (int) $rec->id, 'title' => $rec->title, 'path' => self::$groups::getPath($rec->groupId, $tree),
                     'kind' => $rec->kind, 'principle' => mb_substr($rec->principle, 0, 500), 'tags' => $rec->tags,
-                    'rights' => $rec->rights, 'image' => self::describeFile($rec->fileHnd));
+                    'rights' => $rec->rights, 'image' => aida_utility_FileInfo::getReference($rec->fileHnd));
             }
             // Advance by scanned rows so inaccessible files cannot hide later results.
             return array('materials' => $items, 'nextOffset' => $scanned > $limit ? $offset + $limit : null);
@@ -102,8 +102,8 @@ class aida_utility_VisualLibrary
         if (!$rec || !$path || !self::canRead($rec)) return array('error' => 'Visual material is missing, inactive or inaccessible.', 'reason' => 'not_found');
         $result = array('materialId' => (int) $rec->id, 'path' => $path);
         foreach (array('code', 'title', 'kind', 'description', 'principle', 'usageNotes', 'tags', 'sourceUrl', 'rights', 'rightsNotes') as $field) $result[$field] = $rec->{$field};
-        $result['image'] = self::describeFile($rec->fileHnd);
-        if (!empty($rec->beforeFile)) $result['beforeImage'] = self::describeFile($rec->beforeFile);
+        $result['image'] = aida_utility_FileInfo::getReference($rec->fileHnd);
+        if (!empty($rec->beforeFile)) $result['beforeImage'] = aida_utility_FileInfo::getReference($rec->beforeFile);
         return $result;
     }
 
@@ -140,15 +140,5 @@ class aida_utility_VisualLibrary
         }
         self::$materials::logWrite($id ? 'Обновен визуален материал' : 'Записан визуален материал', $saved->id);
         return array('materialId' => (int) $saved->id, 'saved' => true, 'created' => !$id && (int) ($rec->id ?? 0) === (int) $saved->id);
-    }
-
-
-    protected static function describeFile($fh)
-    {
-        $file = fileman_Files::fetchByFh($fh);
-        $size = isset($file->fileLen) ? (int) $file->fileLen : null;
-
-        return array('fileHandle' => $fh, 'fileName' => $file->name, 'size' => $size,
-            'marker' => fileman_RichTextPlg::getLlmTag($fh, str_replace(array('[', ']'), '', (string) $file->name), $size));
     }
 }
