@@ -57,6 +57,79 @@ class aida_command_Files
                     'properties' => array('docHandle' => $text, 'fh' => $text, 'keys' => $list, 'offset' => $int, 'maxContentLength' => $int),
                 ),
             ),
+            'files.listArchive' => array(
+                'version' => 1,
+                'write'   => false,
+                'params'  => array(
+                    'type'       => 'object',
+                    'properties' => array('fh' => $text, 'offset' => $int, 'limit' => $int, 'password' => $text),
+                    'required'   => array('fh'),
+                ),
+            ),
+            'files.extractArchive' => array(
+                'version' => 1,
+                'write'   => true,
+                'params'  => array(
+                    'type'       => 'object',
+                    'properties' => array('fh' => $text, 'entryIds' => $list, 'password' => $text),
+                    'required'   => array('fh', 'entryIds'),
+                ),
+            ),
+            // Без fh - нов архив. files: fh и path; променя се копие, а не самият архив
+            'files.writeArchive' => array(
+                'version' => 1,
+                'write'   => true,
+                'params'  => array(
+                    'type'       => 'object',
+                    'properties' => array('fh' => $text, 'file_name' => $text, 'files' => $list, 'remove' => $list, 'password' => $text, 'new_password' => $text),
+                ),
+            ),
+            'files.getVersionNotes' => array(
+                'version' => 1,
+                'write'   => false,
+                'params'  => array('type' => 'object', 'properties' => array('fh' => $text), 'required' => array('fh')),
+            ),
+            'files.addVersionNote' => array(
+                'version' => 1,
+                'write'   => true,
+                'params'  => array(
+                    'type'       => 'object',
+                    'properties' => array('versionHandle' => $text, 'revision' => $text, 'text' => $text),
+                    'required'   => array('versionHandle', 'revision', 'text'),
+                ),
+            ),
+            'files.addOfficeComment' => array(
+                'version' => 1,
+                'write'   => true,
+                'packs'   => 'eurooffice',
+                'params'  => array(
+                    'type'       => 'object',
+                    'properties' => array('fh' => $text, 'commentRevision' => $text, 'text' => $text, 'replyTo' => $text, 'sheet' => $text,
+                        'cell' => $text, 'quote' => $text, 'paragraph' => $int),
+                    'required'   => array('fh', 'commentRevision', 'text'),
+                ),
+            ),
+            'files.readForm' => array(
+                'version' => 1,
+                'write'   => false,
+                'packs'   => 'pdfform',
+                'params'  => array(
+                    'type'       => 'object',
+                    'properties' => array('fh' => $text, 'page' => $int),
+                    'required'   => array('fh'),
+                ),
+            ),
+            // Попълва нов файл. fields: име => стойност; items: какво да се напише на страниците (виж pdfform_Api::fill())
+            'files.fillForm' => array(
+                'version' => 1,
+                'write'   => true,
+                'packs'   => 'pdfform',
+                'params'  => array(
+                    'type'       => 'object',
+                    'properties' => array('fh' => $text, 'fields' => array('type' => 'object'), 'items' => $list, 'flatten' => array('type' => 'boolean'), 'file_name' => $text),
+                    'required'   => array('fh'),
+                ),
+            ),
         );
     }
 
@@ -72,6 +145,9 @@ class aida_command_Files
      */
     public function run($command, $args, $context)
     {
+        $res = $this->work($command, $args, $context);
+        if ($res !== null) return $res;
+
         Mode::push('textDateFormat', 'Y-m-d');
         try {
             switch ($command) {
@@ -93,6 +169,31 @@ class aida_command_Files
         } finally {
             Mode::pop('textDateFormat');
         }
+    }
+
+
+    /**
+     * Архиви, бележки към версиите, коментари в Office и формуляри; null - друга команда
+     *
+     * @return array|null
+     */
+    protected function work($command, $args, $context)
+    {
+        $run = array(
+            'files.listArchive' => function () use ($args) { return aida_utility_Archive::run($args); },
+            'files.extractArchive' => function () use ($args, $context) { return aida_utility_Archive::run($args, true, isset($context['archiveLimits']) ? call_user_func($context['archiveLimits']) : array()); },
+            'files.writeArchive' => function () use ($args) { return aida_utility_ArchiveWriter::run($args); },
+            'files.getVersionNotes' => function () use ($args) { return aida_utility_FileVersionNotes::read($args); },
+            'files.addVersionNote' => function () use ($args) { return aida_utility_FileVersionNotes::add($args); },
+            'files.addOfficeComment' => function () use ($args) { return aida_utility_OfficeCommentWriter::add($args); },
+            'files.readForm' => function () use ($args) { return aida_utility_PdfForms::read($args); },
+            'files.fillForm' => function () use ($args) { return aida_utility_PdfForms::fill($args); },
+        )[$command] ?? null;
+        if (!$run) return null;
+
+        return aida_utility_CurrentContext::run(null, function () use ($run) {
+            return aida_Commands::fromRefusal($run());
+        }, $this->getCommands()[$command]['write']);
     }
 
 

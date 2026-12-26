@@ -18,6 +18,22 @@ class aida_utility_FileInfo extends core_BaseClass
     const MAX_NAME_LEN = 120;
 
 
+    /**
+     * Файлът, ако текущият потребител го вижда и не е от секретна папка
+     *
+     * @param string $fh
+     *
+     * @return stdClass|null
+     */
+    public static function fetchReadable($fh)
+    {
+        $rec = fileman_Files::fetchByFh($fh);
+        if (!$rec || !fileman_Files::haveRightFor('single', $rec)) return null;
+
+        return aida_SecretFolders::allowsContext(array('objectClassId' => fileman_Files::getClassId(), 'objectId' => $rec->id)) ? $rec : null;
+    }
+
+
     public static function describe($rec)
     {
         $fh = $rec->fileHnd ?? '';
