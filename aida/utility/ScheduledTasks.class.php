@@ -141,4 +141,156 @@ class aida_utility_ScheduledTasks
 
         return array('taskId' => (int) $task->id, 'documents' => $items, 'modifiedUntil' => $until, 'nextAfterId' => $more ? $lastId : null);
     }
+
+
+    /**
+     * Въпросът към собственика преди записа: какво точно ще се създаде или промени
+     *
+     * @param string   $tasks моделът със задачите
+     * @param stdClass $rec   подготвеният запис
+     * @param bool     $isNew
+     *
+     * @return string
+     */
+    public static function getQuestion($tasks, $rec, $isNew)
+    {
+        $type = $rec->scheduleType ?? '';
+        if ($type === 'once') {
+            $schedule = $rec->runAt ?? '';
+        } elseif ($type === 'interval') {
+            $window = $tasks::describeWindow($rec);
+            $schedule = 'през ' . ($rec->intervalMinutes ?? '') . ' минути'
+                . ($window !== '' ? ', ' . $window . ' (' . ($rec->timezone ?? '') . ')' : '');
+        } else {
+            $labels = array('daily' => 'всеки ден', 'weekly' => 'всяка седмица, ден ' . ($rec->weekday ?? ''),
+                'workdays' => 'всеки работен ден по общия календар',
+                'monthly' => ($rec->monthDay ?? '') === 'last' ? 'в последния ден на всеки месец' : 'всеки месец на ' . ($rec->monthDay ?? '') . '-о число (при по-кратък месец - последния ден)');
+            $schedule = ($labels[$type] ?? '') . ' в ' . ($rec->timeOfDay ?? '') . ' (' . ($rec->timezone ?? '') . ')';
+        }
+        $folders = array();
+        foreach ($tasks::folderHandles($rec->watchFolders ?? null) as $handle) {
+            $folders[] = $handle . ' ' . (doc_Folders::getByHandle($handle)->title ?? '');
+        }
+        $filter = array();
+        if (($rec->watchScope ?? 'all') === 'watched') $filter[] = 'само документите, следени в тази задача';
+        if ($types = $tasks::docTypeNames($rec->watchDocTypes ?? null)) $filter[] = 'видове ' . implode(', ', $types);
+        if (($rec->watchThreadStart ?? 'no') === 'yes') $filter[] = 'само начало на нишка';
+        if (!empty($rec->watchSearch)) $filter[] = 'думи „' . $rec->watchSearch . '“';
+        if (!empty($rec->watchAuthor)) $filter[] = 'автор ' . core_Users::getNick($rec->watchAuthor);
+        if (!empty($rec->watchStates)) {
+            $filter[] = 'състояния ' . implode(', ', array_intersect_key(doc_DocumentPlg::$stateArr, array_flip(explode(',', $rec->watchStates))));
+        }
+        if ($tags = $tasks::tagNames($rec->watchTags ?? null)) $filter[] = 'тагове ' . implode(', ', $tags);
+        if (($rec->watchMode ?? 'changes') === 'new') $filter[] = 'само новопостъпили, по реда на постъпване; до 100 на изпълнение; до 3 опита за документ';
+        if (($rec->watchMode ?? 'changes') === 'activated') $filter[] = 'по първото активиране; до 100 на изпълнение; до 3 опита за документ';
+        if ($filter) {
+            $labels = array('new' => 'Само при новопостъпили документи', 'activated' => 'Само при активирани документи', 'changes' => 'Само при променени документи');
+            $watch = "\n" . $labels[$rec->watchMode ?? 'changes'] . ' ('
+                . implode('; ', $filter) . ')' . ($folders ? ' в папките: ' . implode('; ', $folders) : ' във всички достъпни папки');
+        } else {
+            $watch = $folders ? "\nСамо при промени в папките: " . implode('; ', $folders) : '';
+        }
+        return ($isNew ? 'Да създам ли задача' : 'Да променя ли задачата') . ' „' . $rec->title . '“?'
+            . "\nРазписание: {$schedule}. Следващо: {$rec->nextRunOn}." . ($watch ? ' Следващата проверка е тогава.' : '')
+            . $watch
+            . (($skills = $tasks::skillNames($rec->skills ?? null)) ? "\nУмения: " . implode(', ', $skills) : '')
+            . "\nРазрешения: " . (!empty($rec->permissions)
+                ? implode(', ', array_intersect_key($tasks::PERMISSIONS, array_flip(explode(',', $rec->permissions)))) . ' - само по инструкциите'
+                : 'няма')
+            . (($roles = $tasks::roleNames($rec->extraRoles ?? null)) ? "\nДопълнителни роли: " . implode(', ', $roles) : '')
+            . (($authors = $tasks::authorNicks($rec->docAuthors ?? null)) ? "\nДокументи и от името на: " . implode(', ', $authors) : '')
+            . (!empty($rec->reasoningLevel) ? "\nУсилие: " . $tasks::REASONING_LEVELS[$rec->reasoningLevel] : '')
+            . "\nМаксимум изпълнения: " . ($rec->maxRuns ?? 'без ограничение') . '; краен срок: ' . ($rec->expiresOn ?? 'няма')
+            . "\nИнструкции:\n" . $rec->instructions;
+    }
+
+
+    /**
+     * Включва или спира следенето на документ само в тази задача
+     *
+     * @param string   $tasks моделът със задачите
+     * @param stdClass $task
+     * @param array    $params docHandle, expiresOn
+     * @param bool     $watching
+     *
+     * @return array
+     */
+    public static function setWatching($tasks, $task, $params, $watching)
+    {
+        $doc = doc_Containers::getDocumentByHandle(trim($params['docHandle']));
+        if (!$doc) return aida_Commands::error('not_found', 'Unknown document.');
+        $rec = $tasks::setWatching((int) $task->id, (int) $doc->fetchField('containerId'), $watching, $watching ? ($params['expiresOn'] ?? null) : null);
+
+        return array('taskId' => (int) $task->id, 'docHandle' => '#' . $doc->getHandle(), 'watching' => $watching,
+            'startedOn' => $watching ? ($rec->startedOn ?? null) : null, 'expiresOn' => $watching ? ($rec->expiresOn ?? null) : null,
+            'watchScope' => $task->watchScope ?? 'all');
+    }
+
+
+    /**
+     * Известява собственика за ново бизнес събитие, а друго само записва в отчета. Едно събитие се известява веднъж
+     *
+     * @param string   $tasks  моделът със задачите
+     * @param string   $runs   моделът с изпълненията
+     * @param stdClass $task
+     * @param array    $params message, kind, eventKey, documentDelivered, source - номерът на изпълняваната сесия
+     *
+     * @return array
+     */
+    public static function notify($tasks, $runs, $task, $params)
+    {
+        $message = $params['message'];
+        if ($message === '' || mb_strlen($message) > 1000) return aida_Commands::error('invalid_params', 'Supply 1 to 1000 characters.');
+        $run = $runs::fetchBySession($params['source'] ?? null);
+        if (!in_array($params['kind'] ?? null, array('decision_required', 'business_exception'), true)
+            || ($params['documentDelivered'] ?? true) !== false || ($task->state ?? null) !== 'active') {
+            if (!$tasks::notifyOwner($task, $message, 'normal', $run->id ?? null)) return aida_Commands::error('failed', 'Report update failed.');
+            return array('notified' => false, 'recorded' => true, 'reason' => 'Quiet report: no new business event requiring notification, document already delivers it, or task is stopped.');
+        }
+        $eventKey = (string) ($params['eventKey'] ?? '');
+        if (!preg_match('~\A[A-Za-z0-9_.:/#-]{1,160}\z~D', $eventKey)) return aida_Commands::error('invalid_params', 'Supply a stable business eventKey (1-160 ASCII characters).');
+        if (!($lock = $tasks::lock('notifyTask:' . $task->id, 1))) return aida_Commands::error('conflict', 'Another notification is being processed.');
+        try {
+            $event = 'aiScheduleEvent_' . hash('sha256', $task->id . ':' . $task->ownerId . ':' . $eventKey);
+            $receipt = core_Permanent::get($event);
+            if ($receipt) return $receipt === 'sent' ? array('notified' => false, 'duplicate' => true, 'previouslyNotified' => true)
+                : aida_Commands::error('internal', 'This business event was attempted but delivery was not confirmed.', array('writeOutcome' => 'unknown'));
+            $key = 'aiScheduleNotify_' . ($params['source'] ?? 0);
+            $sent = core_Permanent::get($key) ?: array();
+            $callKey = hash('sha256', $eventKey);
+            if (isset($sent[$callKey])) return $sent[$callKey] === 'sent' ? array('notified' => false, 'duplicate' => true, 'previouslyNotified' => true)
+                : aida_Commands::error('internal', 'This notification was attempted but delivery was not confirmed.', array('writeOutcome' => 'unknown'));
+            if (count($sent) >= 5) return aida_Commands::error('conflict', 'At most five notifications per execution.');
+            $sent[$callKey] = 'attempted';
+            core_Permanent::set($key, $sent, 10080);
+            core_Permanent::set($event, 'attempted', core_Permanent::FOREVER_VALUE);
+            if (!$tasks::notifyOwner($task, $message, 'normal', $run->id ?? null, true)) return aida_Commands::error('failed', 'Notification delivery failed.');
+            core_Permanent::set($event, 'sent', core_Permanent::FOREVER_VALUE);
+            $sent[$callKey] = 'sent';
+            core_Permanent::set($key, $sent, 10080);
+            return array('notified' => true);
+        } finally {
+            $tasks::unlock($lock);
+        }
+    }
+
+
+    /**
+     * Обяснението на отказ, който моделът на задачите е дал с expect(); то иначе остава скрито зад общата грешка.
+     * Обясненията от ядрото остават скрити
+     *
+     * @param Throwable $e
+     * @param string    $tasks моделът със задачите
+     *
+     * @return string|null
+     */
+    public static function getReason($e, $tasks)
+    {
+        if (!$e instanceof core_exception_Expect) return null;
+        $file = str_replace('\\', '/', $e->getTrace()[0]['file'] ?? '');
+        $dir = str_replace('\\', '/', dirname((new ReflectionClass($tasks))->getFileName())) . '/';
+        $text = strpos($file, $dir) === 0 ? ($e->getDump()[0] ?? null) : null;
+
+        return is_string($text) && $text !== '' ? $text : null;
+    }
 }
