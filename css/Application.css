@@ -343,6 +343,9 @@ div.folder-cover {
     border: solid 1px #dddddd;
     padding: 3px;
     padding: 10px; }
+  div.folder-cover .fm-media-grid .fancybox img,
+  div.folder-cover .fm-media-auto .fancybox img {
+    box-sizing: border-box; }
   div.folder-cover .block_title {
     border-bottom: solid 1px #dddddd;
     padding: 7px;
