@@ -2279,6 +2279,29 @@ function isTouchDevice() {
 
 
 /**
+ * В публичния сайт при неуспешна снимка за плътен екран опитваме стандартния
+ * src веднъж. При липсваща миниатюра thumb_Img може да върне прозрачен пиксел.
+ */
+function initPublicImageFallback() {
+    function check(img) {
+        if (!img.complete || img.naturalWidth > 1 || !img.src || img.currentSrc === img.src) return;
+        // Само единичен вариант за по-висока плътност, без <picture> и галерии със сменен адрес.
+        if (/^\S+\s+\d+(?:\.\d+)?x$/.test(img.srcset) && !img.closest('picture')) {
+            img.removeAttribute('srcset');
+        }
+    }
+
+    // Включително отложените снимки и добавените с AJAX след зареждането.
+    function onImage(event) {
+        if (event.target.tagName === 'IMG' && event.target.srcset) check(event.target);
+    }
+    document.addEventListener('error', onImage, true);
+    document.addEventListener('load', onImage, true);
+    document.querySelectorAll('img[srcset]').forEach(check);
+}
+
+
+/**
  * Задава минимална височина на контента във външната част
  */
 function setMinHeightExt() {

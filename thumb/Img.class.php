@@ -339,6 +339,8 @@ class thumb_Img
                     $param = $this->source;
                     break;
                 case 'fileman':
+                    // При разпознаване на формата уточняваме и размера преди хеширането.
+                    $this->getThumbFormat();
                     $param = 'fileman' . $this->source;
                      break;
                 case 'path':
@@ -506,8 +508,45 @@ class thumb_Img
     }
 
 
+    /** Четем само заглавната част, по веднъж за всички размери в заявката. */
+    private static function getImageInfo($path)
+    {
+        static $sizes = array();
+        if (!isset($sizes[$path])) {
+            $sizes[$path] = @getimagesize($path);
+        }
+
+        return $sizes[$path];
+    }
+
+
     /**
-     * Връща името на умаленото изображение
+     * Еднаквите умаления на един файл ползват една рамка и в отложения URL.
+     * Не променяме именувани превюта, изрично зададени формати или ротации.
+     */
+    private function normalizeFilemanBox($size)
+    {
+        if ($this->mode != 'small-no-change' || $this->possibleRotation || $this->verbalName || $this->rotation
+            || empty($size[0]) || empty($size[1])) {
+            return;
+        }
+
+        list($this->width, $this->height) = $size;
+        list($width, $height) = self::scaleSize($this->width, $this->height, $this->boxWidth, $this->boxHeight);
+        // Запазваме съществуващите квадратни ключове, включително за неквадратни снимки.
+        $side = min(max($this->width, $this->height), max($width, $height));
+        list($squareWidth, $squareHeight) = self::scaleSize($this->width, $this->height, $side, $side);
+        if ($squareWidth == $width && $squareHeight == $height) {
+            $this->boxWidth = $this->boxHeight = $side;
+        } else {
+            $this->boxWidth = min($this->boxWidth, $width);
+            $this->boxHeight = min($this->boxHeight, $height);
+        }
+    }
+
+
+    /**
+     * Връща формата на умаленото изображение
      */
     public function getThumbFormat($isForSave = false)
     {
@@ -527,8 +566,14 @@ class thumb_Img
 
             // Ако от името не можем да опрределим формата - пробваме съдържанието
             if (strlen($uri ?? '') && is_readable($uri)) {
-                $fimg = new thumb_FastImageSize($uri);
-                $format = $fimg->getType();
+                $info = $this->sourceType == 'fileman' ? self::getImageInfo($uri) : false;
+                if ($info && in_array($info[2], array(IMAGETYPE_JPEG, IMAGETYPE_PNG, IMAGETYPE_GIF, IMAGETYPE_BMP, IMAGETYPE_WEBP))) {
+                    $this->normalizeFilemanBox($info);
+                    $format = image_type_to_extension($info[2], false);
+                } else {
+                    $fimg = new thumb_FastImageSize($uri);
+                    $format = $fimg->getType();
+                }
                 if ($format) {
                     $this->format = $format;
                 }
@@ -658,14 +703,19 @@ class thumb_Img
     }
 
 
-    /**
-     * Връща УРЛ към  картинката, което е с отложено изпълнение
-     * Картинката, ако липсва ще се генерира, когато URL-то се покаже
-     */
-    protected function getDeferredUrl()
+    /** При пропуснато фоново генериране адресът създава картинката при поискване. */
+    protected function getDeferredUrl($warmUp = false)
     {
         foreach (arr::make(self::$argumentList) as $i => $argName) {
             $state[$argName] = $this->{$argName};
+        }
+
+        if ($warmUp && $this->sourceType == 'fileman' && $this->expirationTime > 0
+            && !Mode::is('text', 'xhtml') && !Mode::is('printing') && !Mode::is('pdf')) {
+            $path = $state['thumbPath'];
+            unset($state['thumbPath']);
+            cls::get('thumb_M')->queueThumbnail($path, $state);
+            $state['redirectToStatic'] = true;
         }
 
         $id = core_Crypt::encodeVar($state, thumb_Img::getCryptKey()) . '.' . $this->getThumbFormat();
@@ -677,6 +727,27 @@ class thumb_Img
         }
 
         return toUrl(array('thumb_M', 'R', 't' => $id), $type);
+    }
+
+
+    /** Като при качване в галерията оставяме място за оригинала и работно копие. */
+    public function canWarmUp()
+    {
+        if ($this->sourceType != 'fileman' || $this->getPreviewUrlOverride() !== null) {
+            return false;
+        }
+        $path = fileman_Files::fetchByFh($this->source, 'path');
+        if (!$path || !is_readable($path)) {
+            return false;
+        }
+        $info = self::getImageInfo($path);
+        if (empty($info[0]) || empty($info[1])) {
+            return false;
+        }
+        $limit = core_Os::getBytesFromMemoryLimit();
+        $pixels = max($info[0] * $info[1], $this->boxWidth * $this->boxHeight);
+
+        return $limit <= 0 || $pixels * 8 + filesize($path) <= $limit - memory_get_usage(true);
     }
 
 
@@ -726,9 +797,7 @@ class thumb_Img
 
         if (!file_exists($path) || (filemtime($path) + $this->expirationTime < time())) {
             if (($this->sourceType != 'gdRes') && ($mode == 'deferred' || ($mode == 'auto' && !Mode::is('text', 'xhtml')))) {
-                $url = $this->getDeferredUrl();
-
-                return $url;
+                return $this->getDeferredUrl(true);
             }
             $this->saveThumb();
         }
@@ -781,34 +850,36 @@ class thumb_Img
                 $newGdRes = $gdRes;
             }
 
-            if ($newGdRes) {
-                core_Os::forceDir(dirname($path));
-                switch ($this->getThumbFormat()) {
-                    case 'webp':
-                        imagewebp($newGdRes, $path, $this->quality);
-                        break;
-                    case 'jpg':
-                        imagejpeg($newGdRes, $path, $this->quality);
-                        break;
-                    case 'gif':
-                        imagegif($newGdRes, $path);
-                        break;
-                    default:
-
-                        $pngQuality = ($this->quality - 100) / 11.111111;
-                        $pngQuality = round(abs($pngQuality));
-
-                        imagepng($newGdRes, $path, $pngQuality);
+            $type = $this->getThumbFormat();
+            core_Os::forceDir(dirname($path));
+            // Браузърът не трябва да види и кешира недовършен файл.
+            $tmp = dirname($path) . '/thumb-' . bin2hex(random_bytes(12)) . '.tmp';
+            try {
+                if (!$newGdRes) {
+                    $data = $this->getAsString();
+                    $ok = $data && file_put_contents($tmp, $data) === strlen($data);
+                } elseif ($type == 'webp') {
+                    $ok = imagewebp($newGdRes, $tmp, $this->quality);
+                } elseif ($type == 'jpg') {
+                    $ok = imagejpeg($newGdRes, $tmp, $this->quality);
+                } elseif ($type == 'gif') {
+                    $ok = imagegif($newGdRes, $tmp);
+                } else {
+                    $pngQuality = round(abs(($this->quality - 100) / 11.111111));
+                    $ok = imagepng($newGdRes, $tmp, $pngQuality);
                 }
-                imagedestroy($newGdRes);
-            } else {
-                if ($asString = $this->getAsString()) {
-                    core_Os::forceDir(dirname($path));
-                    file_put_contents($path, $asString);
+
+                if (!$ok || !is_file($tmp) || !filesize($tmp) || !rename($tmp, $path)) {
+                    return;
+                }
+            } finally {
+                if ($newGdRes) {
+                    imagedestroy($newGdRes);
+                }
+                if (is_file($tmp)) {
+                    unlink($tmp);
                 }
             }
-
-            $type = $this->getThumbFormat();
 
             if (!$type && $path) {
                 $type = fileman_Files::getExt($path);
@@ -825,14 +896,8 @@ class thumb_Img
     /**
      * Записва умалените изображения (1x и 2x) още сега, ако още ги няма.
      *
-     * Без това getUrl() в режим 'auto' връща отложен /thumb_M/R/?t=... адрес,
-     * когато файлът още го няма. Отложеният адрес се самозаписва при първото
-     * дръпване от браузър, но ако генерираният HTML попадне в кеш преди това,
-     * адресът остава там и всяко показване минава през декриптиране и GD
-     * вместо през статичен файл.
-     *
-     * Нарочно не връща нищо и не хвърля: ако записът не успее, createImg()
-     * се държи както досега и връща отложения адрес.
+     * За HTML, който трябва да се кешира със статични адреси още при първия
+     * показ. Фоновото генериране не може да промени вече записан HTML.
      */
     public function warmUp()
     {
@@ -935,8 +1000,9 @@ class thumb_Img
                 $rotate = true;
             }
         }
-        $newHeight = ceil($ratio * $height);
-        $newWidth = ceil($ratio * $width);
+        // Премахваме грешката на плаващата запетая преди ceil (383 / 1240 * 1240 > 383).
+        $newHeight = ceil(round($ratio * $height, 9));
+        $newWidth = ceil(round($ratio * $width, 9));
 
         return array($newWidth, $newHeight, $ratio ?? null, $rotate ?? null, $rK ?? null, $nK ?? null);
     }

@@ -17,6 +17,12 @@
  */
 class thumb_M extends core_Mvc
 {
+    const WARM_UP_SECONDS = 2;
+
+    /** Пазим само параметрите, без оригиналите и GD ресурсите. */
+    private $pendingThumbnails = array();
+
+
     /**
      * Масив с файлове за оптимизиране от външни програми
      *
@@ -29,6 +35,12 @@ class thumb_M extends core_Mvc
      * Имидж, който е бил зареден през екшъна
      */
     protected $thumb;
+
+
+    public function queueThumbnail($path, $arguments)
+    {
+        $this->pendingThumbnails[$path] = $arguments;
+    }
     
     
     public function act_R()
@@ -47,6 +59,15 @@ class thumb_M extends core_Mvc
         if ($url !== null) {
             return new Redirect($url);
         }
+
+        // Отложеният адрес може да е останал в кеширан HTML и след фоновия запис.
+        if (!empty($arguments['redirectToStatic'])) {
+            self::addTypeHeader($ext);
+            $path = $thumb->getThumbPath();
+
+            return new Redirect(is_file($path) ? $thumb->getUrl('forced') : $this->generateThumbnail($thumb, $path));
+        }
+
         $this->thumb = $thumb;
         
         if (file_exists($file = $this->thumb->getThumbPath())) {
@@ -61,6 +82,66 @@ class thumb_M extends core_Mvc
             
             return new Redirect($this->thumb->getUrl('forced'));
         }
+    }
+
+
+    /**
+     * Браузърът може да поиска същата снимка, докато я подготвяме след отговора.
+     */
+    private function generateThumbnail($thumb, $path, $background = false)
+    {
+        $lock = 'thumb_' . md5($path);
+        $acquired = core_Locks::obtain($lock, 30, 0, 0);
+        if (!$acquired) {
+            if ($background) {
+                return;
+            }
+
+            // При неуспешна фонова задача запазваме генерирането при поискване.
+            $until = microtime(true) + 1;
+            while (!is_file($path) && microtime(true) < $until) {
+                usleep(20000);
+                clearstatcache(true, $path);
+            }
+        }
+
+        try {
+            clearstatcache(true, $path);
+
+            return $thumb->getUrl('forced');
+        } finally {
+            if ($acquired) {
+                core_Locks::release($lock);
+            }
+        }
+    }
+
+
+    private function warmUpThumbnails()
+    {
+        $until = microtime(true) + self::WARM_UP_SECONDS;
+        $limit = (int) ini_get('max_execution_time');
+        if ($limit > 0) {
+            $until = min($until, microtime(true) + $limit - core_Debug::getExecutionTime() - 2);
+        }
+
+        foreach ($this->pendingThumbnails as $path => $arguments) {
+            if (microtime(true) >= $until) {
+                break;
+            }
+
+            try {
+                $thumb = new thumb_Img($arguments);
+                if (!$thumb->canWarmUp() || $thumb->getThumbPath() !== $path) {
+                    continue;
+                }
+                $this->generateThumbnail($thumb, $path, true);
+            } catch (Throwable $e) {
+                // Грешка в едно превю не бива да спира останалите shutdown обработчици.
+                log_System::add('thumb_M', 'Грешка при фоново умаляване: ' . get_class($e), null, 'warning');
+            }
+        }
+        $this->pendingThumbnails = array();
     }
     
     
@@ -84,6 +165,10 @@ class thumb_M extends core_Mvc
     {
         if (isset($mvc->thumb)) {
             $mvc->thumb->getUrl('forced');
+        }
+
+        if ($mvc->pendingThumbnails) {
+            $mvc->warmUpThumbnails();
         }
         
         if (countR($mvc->forOptimization)) {
