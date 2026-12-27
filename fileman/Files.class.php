@@ -2545,11 +2545,10 @@ class fileman_Files extends core_Master
 
         // Само вътрешните потребители могат да преминат към текущата версия.
         if (!empty($rec->_version)) {
-            $row->fileName .= ' (' . tr('версия') . ' ' . $rec->_version;
+            $row->fileName .= ' (' . tr('версия') . ' ' . $rec->_version . ')';
             if (core_Users::isPowerUser()) {
-                $row->fileName .= ', ' . ht::createLink(tr('текуща'), array($mvc, 'single', $rec->_fileHnd ?? null));
+                $row->fileName .= ' &middot; ' . ht::createLink(tr('Към текущата версия||Go to current version'), array($mvc, 'single', $rec->_fileHnd ?? null));
             }
-            $row->fileName .= ')';
         }
         
         // Показваме и източника на файла
@@ -2627,6 +2626,7 @@ class fileman_Files extends core_Master
         // Добавяме табовете в шаблона
         $tpl->append($fileInfo, 'fileDetail');
         
+        $tpl->push('fileman/css/fileSingle.css', 'CSS');
         jquery_Jquery::run($tpl, 'setFilemanPreviewSize()');
         
         // Отбелязваме като разгледан

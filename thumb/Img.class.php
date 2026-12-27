@@ -341,8 +341,9 @@ class thumb_Img
                 case 'fileman':
                     // При разпознаване на формата уточняваме и размера преди хеширането.
                     $this->getThumbFormat();
-                    $param = 'fileman' . $this->source;
-                     break;
+                    // При редакция и манипулаторът, и номерът на версията могат да останат същите.
+                    $param = 'fileman' . $this->source . '|' . fileman_Files::fetchByFh($this->source, 'dataId');
+                    break;
                 case 'path':
                     $param =  $this->source . filemtime($this->source);
                     break;

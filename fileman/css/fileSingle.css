@@ -1,0 +1,95 @@
+.narrow .fileSingle > .toolbar > .toolbar-first {
+    flex-wrap: wrap;
+    row-gap: 4px;
+}
+
+.fileVersions .versionPrefix {
+    display: none;
+}
+
+.wide .fileVersions th,
+.wide .fileVersions td {
+    padding: 5px 10px;
+}
+
+.fileVersions th:first-child,
+.fileVersions td:first-child {
+    white-space: nowrap;
+    text-align: left !important;
+}
+
+.fileVersions td:first-child a {
+    display: inline-block;
+    padding: 6px 4px;
+    font-weight: bold;
+}
+
+.fileVersions .versionActions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0 12px;
+}
+
+.fileVersions .versionActions a {
+    display: inline-flex;
+    align-items: center;
+    min-height: 32px;
+    white-space: nowrap;
+}
+
+.fileVersions a:focus-visible {
+    outline: 2px solid currentColor;
+    outline-offset: 1px;
+}
+
+/* На телефон данните и действията са на отделни редове за всяка версия. */
+.narrow .fileVersions,
+.narrow .fileVersions tbody {
+    display: block;
+    width: 100%;
+}
+
+.narrow .fileVersions thead,
+.narrow .fileVersions td:empty {
+    display: none;
+}
+
+.narrow .fileVersions tr {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 4px 12px;
+    padding: 6px 8px;
+    border-bottom: 1px solid #ccc;
+}
+
+.narrow .fileVersions td {
+    border: 0;
+    padding: 0;
+    min-width: 0;
+    white-space: normal;
+    overflow-wrap: anywhere;
+}
+
+.narrow .fileVersions td:first-child,
+.narrow .fileVersions td:nth-child(n+5) {
+    flex-basis: 100%;
+}
+
+.narrow .fileVersions .versionPrefix {
+    display: inline;
+}
+
+.narrow .fileVersions td:first-child a {
+    padding-left: 0;
+}
+
+.narrow .fileVersions .versionActions {
+    column-gap: 8px;
+    font-size: clamp(14px, 4.2vw, 16px);
+}
+
+.narrow .fileVersions .versionActions a {
+    min-height: 42px;
+}

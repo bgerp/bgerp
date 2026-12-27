@@ -75,10 +75,15 @@ require dirname(__DIR__, 2) . '/core/BaseClass.class.php';
 class core_Mvc extends core_BaseClass {}
 class fileman_Files extends core_BaseClass
 {
-    public static $source, $reads = 0;
+    public static $source, $reads = 0, $dataId = 1;
     public function __construct($policy = false) { if ($policy) $this->_plugins = array(new PreviewPolicy()); }
     public static function getExt($name) { return pathinfo($name, PATHINFO_EXTENSION); }
-    public static function fetchByFh($fh, $field) { return $field === 'name' ? 'test.png' : self::$source; }
+    public static function fetchByFh($fh, $field)
+    {
+        if ($field === 'dataId') return $fh === 'logo-1' ? 1 : self::$dataId;
+
+        return $field === 'name' ? 'test.png' : self::$source;
+    }
     public static function getContent($fh)
     {
         self::$reads++;
@@ -129,6 +134,18 @@ try {
     checkPreview($plain->getPreviewUrlOverride() === null, 'Without a policy there is no override');
     $oldUrl = $plain->getUrl();
     checkPreview(strpos($oldUrl, '/sbf/thumb/') === 0, 'Without a policy existing public cache behavior remains');
+    $preview = function ($fh) {
+        return (new thumb_Img($fh, 848, 600, 'fileman', null, 'png'))->getThumbPath();
+    };
+    $original = $preview('logo');
+    $history = $preview('logo-1');
+    fileman_Files::$dataId = 2;
+    $changed = $preview('logo');
+    checkPreview($original !== $changed && $changed === $preview('logo'), 'New contents at the same handle get their own stable preview');
+    fileman_Files::$dataId = 3;
+    checkPreview($changed !== $preview('logo') && $history === $preview('logo-1'), 'Editing in place refreshes only the current preview');
+    fileman_Files::$dataId = 1;
+    checkPreview($preview('logo') === $original && !fileman_Files::$reads, 'Restoring the original reuses its cache without reading the image');
     cls::$files = new fileman_Files(true);
     foreach (array(false, true) as $absolute) {
         foreach (array('auto', 'deferred', 'forced', 'forceDeferred') as $mode) {

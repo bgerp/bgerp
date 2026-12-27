@@ -201,17 +201,25 @@ class fileman_VersionNotes extends core_Manager
             $lines[] = "<div style='overflow-wrap:anywhere'><small class='quiet'>{$by}, {$date}</small><br>{$text}</div>";
         }
         if ($canAdd) {
-            Request::setProtected('noteHandle,noteRevision');
-            try {
-                $handle = $version->fileHnd . fileman_Versions::HND_SEPARATOR . $version->version;
-                $url = array(get_called_class(), 'note', 'noteHandle' => $handle, 'noteRevision' => self::revision($version));
-                $lines[] = ht::createLink(tr('Добави||Add'), $url, null, array('ef_icon' => 'img/16/comment_add.png', 'title' => tr('Добавяне на вътрешна бележка||Add internal note')));
-            } finally {
-                Request::removeProtected('noteHandle,noteRevision');
-            }
+            $lines[] = self::getAddLink($version);
         }
 
         return implode('', $lines);
+    }
+
+
+    /** Връзка към бележка за точното съдържание на версията. */
+    public static function getAddLink($version)
+    {
+        Request::setProtected('noteHandle,noteRevision');
+        try {
+            $handle = $version->fileHnd . fileman_Versions::HND_SEPARATOR . $version->version;
+            $url = array(get_called_class(), 'note', 'noteHandle' => $handle, 'noteRevision' => self::revision($version));
+
+            return ht::createLink(tr('Бележка||Note'), $url, null, array('ef_icon' => 'img/16/comment_add.png', 'title' => tr('Добавяне на вътрешна бележка||Add internal note')));
+        } finally {
+            Request::removeProtected('noteHandle,noteRevision');
+        }
     }
 
 

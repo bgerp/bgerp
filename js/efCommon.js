@@ -6939,6 +6939,35 @@ function setFilemanPreviewSize() {
         image.addEventListener('load', fitBackground);
         fitBackground();
     }
+
+    // Скриваме само стрелките над прегледа. Действията в съдържанието остават видими.
+    $('.webdrvFieldset').each(function () {
+        var arrows = $(this).children('a.prevLink, a.nextLink');
+        if (!arrows.length) return;
+
+        var timer;
+        function showArrows() {
+            clearTimeout(timer);
+            arrows.css('opacity', 0.6);
+        }
+        function hideAfter(delay) {
+            clearTimeout(timer);
+            timer = setTimeout(function () {
+                if (!arrows.is(':focus')) arrows.css('opacity', 0);
+            }, delay);
+        }
+
+        $(this).mouseenter(function () {
+            showArrows();
+            hideAfter(5000);
+        }).mouseleave(function () {
+            hideAfter(1000);
+        });
+        arrows.on('mouseenter focus', showArrows).on('mouseleave blur', function () {
+            hideAfter(5000);
+        });
+    });
+
     calcFilemanSize();
     $(window).resize(function () {
         calcFilemanSize();
@@ -6982,33 +7011,6 @@ function calcFilemanSize() {
     if (!frame && $('.webdrvFieldset').width() < width) {
         $('.webdrvFieldset').css('width', width);
     }
-
-    var timer;
-    $('.webdrvFieldset').mouseenter(function () {
-        $('.webdrvFieldset a.linkWithIcon').css("opacity", "0.6");
-        clearTimeout(timer);
-        timer = setTimeout(function () {
-            $('.webdrvFieldset a.linkWithIcon').css("opacity", 0);
-        }, 5000);
-    });
-
-    $('a.linkWithIcon').mouseover(function () {
-        $('.webdrvFieldset a.linkWithIcon').css("opacity", "0.6");
-        clearTimeout(timer);
-    });
-
-    $('a.linkWithIcon').mouseleave(function () {
-        timer = setTimeout(function () {
-            $('.webdrvFieldset a.linkWithIcon').css("opacity", 0);
-        }, 5000);
-    });
-
-    $('.webdrvFieldset').mouseleave(function () {
-        clearTimeout(timer);
-        timer = setTimeout(function () {
-            $('.webdrvFieldset a.linkWithIcon').css("opacity", 0);
-        }, 1000);
-    });
 
     // Стартиране на отзивчивото скролиране
     dragToScroll.run();
