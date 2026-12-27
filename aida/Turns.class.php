@@ -2,7 +2,7 @@
 
 
 /**
- * Клас 'aida_Turns' - въпросите, изпратени до сървъра на Аида, и полученото за тях
+ * Клас 'aida_Turns' - въпросите и задачите по разписание, изпратени до сървъра на Аида, и полученото за тях
  *
  * Изпращачът чака отговора със заявки от тук към сървъра. Ключът на хода е случаен и е записан преди изпращането:
  * след прекъсване същият ключ намира същия ход и нищо не се изпълнява втори път.
@@ -38,7 +38,7 @@ class aida_Turns extends core_Manager
     /**
      * Полета, които ще се показват в листов изглед
      */
-    public $listFields = 'id,kind,dialogKey,sessionId,state,lastError,createdOn,createdBy,lastPollOn,finishedOn';
+    public $listFields = 'id,kind,taskId,dialogKey,sessionId,state,lastError,createdOn,createdBy,lastPollOn,finishedOn';
 
 
     /**
@@ -71,6 +71,22 @@ class aida_Turns extends core_Manager
     const MAX_MEMORIES = 300;
 
 
+    /** Най-дългото изпълнение на задача по разписание в секунди; сървърът може да определи по-кратко */
+    const TASK_SECONDS = 3600;
+
+
+    /** Толкова секунди без връзка задачата чака изпращането си; после изпълнението е неуспешно */
+    const TASK_SUBMIT_SECONDS = 600;
+
+
+    /** За колко секунди чакащият процес заключва изпълнението; подновява го при всяка проверка */
+    const WAIT_LEASE = 150;
+
+
+    /** Хук за тестове: вика се вместо пускането на чакащ процес */
+    public static $waitHandler;
+
+
     /** Паузите между опитите при прекъсната връзка */
     const RETRY = array(2, 4, 8, 15, 30);
 
@@ -98,7 +114,10 @@ class aida_Turns extends core_Manager
         $this->FLD('turnKey', 'varchar(64)', 'caption=Ключ,input=none,column=none');
         // Ключът на хода в разговора (виж ai_DialogTurns::getTurnKey()); празен при темата на разговора
         $this->FLD('dialogKey', 'varchar(64)', 'caption=Ход');
-        $this->FLD('kind', 'enum(chat=Въпрос,subject=Тема)', 'caption=Вид,notNull,value=chat');
+        $this->FLD('kind', 'enum(chat=Въпрос,subject=Тема,task=Задача по разписание)', 'caption=Вид,notNull,value=chat');
+        $this->FLD('taskId', 'key(mvc=ai_ScheduledTasks,select=title,allowEmpty)', 'caption=Задача');
+        // Каквото задачата трябва да знае за изпълнението и не отива при сървъра (виж ai_TaskEngine::open())
+        $this->FLD('task', 'blob(serialize,compress)', 'caption=Изпълнение,input=none,column=none');
         $this->FLD('sessionId', 'int', 'caption=Сесия при сървъра');
         $this->FLD('state', 'enum(new=Неизпратен,accepted=Приет,running=Изпълнява се,completed=Готов,waiting=Чака потребителя,cancelled=Спрян,failed=Провален)', 'caption=Състояние,notNull,value=new');
         $this->FLD('params', 'blob(serialize,compress)', 'caption=Заявка,input=none,column=none');
@@ -119,6 +138,7 @@ class aida_Turns extends core_Manager
         $this->setDbIndex('sessionId');
         $this->setDbIndex('answerMessageId');
         $this->setDbIndex('state');
+        $this->setDbIndex('taskId');
     }
 
 
@@ -137,11 +157,21 @@ class aida_Turns extends core_Manager
         $rec = self::fetchByDialogKey($request['turnKey']);
         if ($rec) return self::getReply(self::refresh($rec));
 
-        $rec = self::create('chat', $request, $request['deadline'], $request['turnKey']);
-        $wasOpen = !empty($request['sessionId']);
+        return self::wait(self::create('chat', $request, $request['deadline'], $request['turnKey']), $onStep);
+    }
+
+
+    /** Чака края на хода; при прекъсната връзка опитва пак до срока му */
+    protected static function wait($rec, $onStep = null)
+    {
+        $wasOpen = !empty($rec->sessionId);
         $isAccepted = false;
         $attempt = 0;
         while (!self::isFinal($rec)) {
+            if ($rec->kind === 'task') {
+                core_App::setTimeLimit(self::WAIT_LEASE + 60);
+                if (!self::holdWait($rec->id)) break;
+            }
             $error = self::exchange($rec, self::WAIT);
             if ($onStep && !$wasOpen && $rec->sessionId) {
                 $wasOpen = true;
@@ -156,8 +186,9 @@ class aida_Turns extends core_Manager
                 $attempt = 0;
                 continue;
             }
-            if (time() > strtotime($rec->deadline) + self::OVERRUN_GRACE + (int) ($rec->progress['credit'] ?? 0)) {
-                self::finish($rec, 'failed', 'Няма връзка със сървъра на Аида. Въпросът не е повторен автоматично.');
+            $isLate = $rec->kind === 'task' && $rec->state === 'new' && time() > strtotime($rec->createdOn) + self::TASK_SUBMIT_SECONDS;
+            if ($isLate || time() > strtotime($rec->deadline) + self::OVERRUN_GRACE + (int) ($rec->progress['credit'] ?? 0)) {
+                self::finish($rec, 'failed', $rec->kind === 'task' ? 'Няма връзка със сървъра на Аида.' : 'Няма връзка със сървъра на Аида. Въпросът не е повторен автоматично.');
                 break;
             }
             sleep(self::RETRY[min($attempt++, count(self::RETRY) - 1)]);
@@ -181,6 +212,87 @@ class aida_Turns extends core_Manager
     }
 
 
+    // Задачите по разписание (виж ai_TaskEngine)
+
+    /**
+     * Записва изпълнение на задача, без да го изпраща
+     *
+     * @param string $key       срещу двойно стартиране
+     * @param array  $request   за сървъра: values и task
+     * @param array  $task      само за тази инсталация: taskId, userId и описаното в ai_TaskEngine::open()
+     * @param int[]  $folderIds папките, чиито бележки важат
+     *
+     * @return stdClass
+     */
+    public static function openTask($key, $request, $task, $folderIds)
+    {
+        return self::create('task', $request + array('userId' => $task['userId'], 'folderIds' => $folderIds), time() + self::TASK_SECONDS, $key, $task);
+    }
+
+
+    /** Пуска процеса, който изпраща изпълнението и чака края му */
+    public static function startTask($rec)
+    {
+        if (self::isFinal($rec) || core_Locks::isLocked(self::getWaitLock($rec->id))) return;
+        if (self::$waitHandler) {
+            call_user_func(self::$waitHandler, (int) $rec->id);
+
+            return;
+        }
+        try {
+            core_Url::start(toUrl(array(__CLASS__, 'Wait', 'turnId' => $rec->id, 'token' => self::getWaitToken($rec)), 'absolute-force'));
+        } catch (core_exception_Redirect $e) {
+            throw $e;
+        } catch (Throwable $e) {
+            // Следващото минаване по разписание опитва пак (виж cron_Maintain())
+            reportException($e);
+        }
+    }
+
+
+    /** Вход през уеб сървъра: заявката се освобождава веднага */
+    public function act_Wait()
+    {
+        $rec = self::fetch((int) Request::get('turnId', 'int'), '*', false);
+        expect($rec && $rec->kind === 'task' && hash_equals(self::getWaitToken($rec), (string) Request::get('token', 'varchar')));
+        core_Session::$mute = true;
+        core_App::flushAndClose(false);
+        self::waitTask($rec->id);
+        core_App::shutdown(false);
+    }
+
+
+    /** Изпраща изпълнението и чака края му; вторият процес за същото не прави нищо */
+    public static function waitTask($id)
+    {
+        if (core_Locks::isLocked(self::getWaitLock($id)) || !self::holdWait($id)) return;
+        try {
+            self::wait(self::fetch($id, '*', false));
+        } finally {
+            core_Locks::release(self::getWaitLock($id));
+        }
+    }
+
+
+    protected static function holdWait($id)
+    {
+        return core_Locks::obtain(self::getWaitLock($id), self::WAIT_LEASE, 0, 0, false);
+    }
+
+
+    protected static function getWaitLock($id)
+    {
+        return 'aida_wait_' . (int) $id;
+    }
+
+
+    /** Ключът на хода не излиза в адреса */
+    protected static function getWaitToken($rec)
+    {
+        return hash_hmac('sha256', 'aida_Turns', $rec->turnKey);
+    }
+
+
     /** Готовата тема; null - още се работи, празен текст - няма да има */
     public static function getSubject($id)
     {
@@ -194,14 +306,18 @@ class aida_Turns extends core_Manager
 
 
     /** Нов запис със случаен ключ, преди да се изпрати каквото и да е */
-    protected static function create($kind, $request, $deadline, $dialogKey = null)
+    protected static function create($kind, $request, $deadline, $dialogKey = null, $task = null)
     {
         // Сървърът определя модела, агента и правата; папките и „Дебъг“ нямат смисъл там
         $data = array_diff_key($request, array_flip(array('turnKey', 'deadline', 'folderIds', 'userId', 'debug', 'maxRunSeconds')));
         $rec = (object) array('turnKey' => bin2hex(random_bytes(32)), 'dialogKey' => $dialogKey, 'kind' => $kind, 'state' => 'new',
             'sessionId' => $request['sessionId'] ?? null, 'deadline' => date('Y-m-d H:i:s', $deadline), 'progress' => array(),
             'params' => array('initiatorId' => (int) ($request['userId'] ?? core_Users::getCurrent()), 'request' => $data));
-        if ($kind === 'chat') {
+        if ($task) {
+            $rec->taskId = $task['taskId'];
+            $rec->task = $task;
+        }
+        if ($kind !== 'subject') {
             $rec->folders = self::getFolders($rec->sessionId, $request['folderIds'] ?? array());
             $rec->params['request']['memory'] = self::getMemory($rec->params['initiatorId'], $rec->folders);
         }
@@ -295,7 +411,7 @@ class aida_Turns extends core_Manager
             $params += array('wait' => $wait, 'known' => (string) ($rec->progress['version'] ?? ''));
         }
         // Уменията на фирмата: само отпечатъкът им, а при разлика първо се качват
-        $withSkills = $operation === 'turn.submit' && $rec->kind === 'chat';
+        $withSkills = $operation === 'turn.submit' && $rec->kind !== 'subject';
         if ($withSkills) $params['skills'] = aida_Skills::getSetHash();
         $res = aida_Servers::call($operation, $params);
         if ($withSkills && ($res['error']['code'] ?? null) === 'sync_required') {
@@ -340,7 +456,7 @@ class aida_Turns extends core_Manager
         if (!empty($res['sessionId'])) $rec->sessionId = (int) $res['sessionId'];
         if (!empty($res['questionMessageId'])) $rec->questionMessageId = (int) $res['questionMessageId'];
         $rec->progress = array('cancelSent' => $isCancel || !empty(self::fetchField($rec->id, 'progress', false)['cancelSent']), 'version' => (string) ($res['version'] ?? ''), 'credit' => (int) ($res['credit'] ?? 0),
-            'activity' => is_array($res['activity'] ?? null) ? $res['activity'] : array('step' => 'none'), 'continuable' => !empty($res['continuable']),
+            'answered' => !empty($res['answered']), 'activity' => is_array($res['activity'] ?? null) ? $res['activity'] : array('step' => 'none'), 'continuable' => !empty($res['continuable']),
             'context' => is_array($res['context'] ?? null) ? $res['context'] : null, 'costs' => is_array($res['costs'] ?? null) ? $res['costs'] : array());
         if (!in_array($state, self::FINAL_STATES, true)) {
             $rec->state = $state;
@@ -368,7 +484,7 @@ class aida_Turns extends core_Manager
             return;
         }
         $rec->state = $state;
-        $rec->reply = array('error' => $state === 'failed' ? ($error ?: 'Аида не успя да отговори. Задайте въпроса отново.') : null) + $reply;
+        $rec->reply = array('error' => $state === 'failed' ? ($error ?: ($rec->kind === 'task' ? 'Аида не успя да изпълни задачата.' : 'Аида не успя да отговори. Задайте въпроса отново.')) : null) + $reply;
         $rec->finishedOn = dt::now();
         self::save($rec, 'state,sessionId,questionMessageId,answerMessageId,progress,reply,sources,lastError,finishedOn');
         // Без потвърждение сървърът сам изчиства хода след няколко дни
@@ -482,8 +598,13 @@ class aida_Turns extends core_Manager
     /** Публичните страници, ползвани в отговора */
     public static function getSources($messageId)
     {
-        $rec = $messageId ? self::fetch(array('#answerMessageId = [#1#]', (int) $messageId), 'id,sources') : null;
+        return self::filterSources($messageId ? self::fetch(array('#answerMessageId = [#1#]', (int) $messageId), 'id,sources') : null);
+    }
 
+
+    /** Източниците на записан ход, които могат да се покажат като връзки */
+    public static function filterSources($rec)
+    {
         return array_values(array_filter((array) ($rec->sources ?? array()), function ($source) {
             return is_array($source) && is_string($source['title'] ?? null) && is_string($source['url'] ?? null) && preg_match('~^https?://~i', $source['url']);
         }));
@@ -497,6 +618,11 @@ class aida_Turns extends core_Manager
         $query->in('state', array('new', 'accepted', 'running'));
         $query->limit(20);
         while ($rec = $query->fetch()) {
+            // Изпълнението на задача има нужда от чакащ процес: командите му идват една след друга
+            if ($rec->kind === 'task' && time() <= strtotime($rec->deadline) + self::OVERRUN_GRACE) {
+                if (time() - strtotime($rec->lastPollOn ?: $rec->createdOn) > self::STALE) self::startTask($rec);
+                continue;
+            }
             self::refresh($rec);
             // Изгубена връзка за дълго: разговорът вече е приключил хода
             if (!self::isFinal($rec) && time() > strtotime($rec->deadline) + 86400) self::finish($rec, 'failed');

@@ -198,12 +198,14 @@ class ai_DialogEngine
     }
 
 
-    // Чия е сесията - за правата върху чуждите разговори. Тук сесии няма
+    // Чия е сесията - за правата върху чуждите разговори. Тук са само номерата на сесиите на разговорите
 
     /** Собствеността на сесия */
     public static function getOwnership($sessionId)
     {
-        return null;
+        $dialog = $sessionId ? ai_Dialogs::fetchBySession((int) $sessionId) : null;
+
+        return $dialog ? (object) array('id' => (int) $sessionId, 'createdBy' => $dialog->createdBy) : null;
     }
 
 

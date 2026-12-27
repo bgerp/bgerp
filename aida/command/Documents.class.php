@@ -133,7 +133,7 @@ class aida_command_Documents
                 'params'  => array(
                     'type'       => 'object',
                     'properties' => array('docHandle' => $text, 'form' => $text, 'params' => array('type' => 'object'), 'textEdits' => array('type' => 'object'),
-                        'expectedVersion' => $text, 'force' => $bool, 'current' => $list),
+                        'expectedVersion' => $text, 'force' => $bool, 'current' => $list, 'author' => $text),
                     'required'   => array('docHandle'),
                 ),
             ),

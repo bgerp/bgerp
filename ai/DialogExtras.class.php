@@ -236,31 +236,44 @@ class ai_DialogExtras
     }
 
 
-    /** Типът на полето с уменията на задача по разписание: имената им, защото записите не са в тази инсталация */
+    /** Типът на полето с уменията на задача по разписание: само собствените. Общите Аида намира сама при изпълнението */
     public static function getSkillsType()
     {
-        return 'text';
+        return 'aida_type_Skills';
     }
 
 
     /** Уменията за зареждане при старт: стойността за записа и грешка */
     public static function parseSkills($value)
     {
-        return array(null, $value === null || $value === '' || $value === array() ? null : 'Уменията не са достъпни в тази инсталация.');
+        $keys = aida_Skills::getKeys();
+        $res = array();
+        foreach (is_array($value) ? $value : explode(',', (string) $value) as $name) {
+            $name = trim((string) $name);
+            if ($name === '') continue;
+            $key = in_array($name, $keys, true) ? $name : aida_utility_SkillSet::PREFIX . $name;
+            if (!in_array($key, $keys, true)) return array(null, "Няма собствено умение {$name}. Общите умения не се избират: Аида ги намира сама при всяко изпълнение.");
+            $res[$key] = $key;
+        }
+
+        return array($res ? implode(',', $res) : null, null);
     }
 
 
     /** Имената на записаните умения */
     public static function getSkillNames($value)
     {
-        return array();
+        return array_values(array_intersect(explode(',', (string) $value), aida_Skills::getKeys()));
     }
 
 
     /** Уменията за избор във формата */
     public static function getSkillOptions($value)
     {
-        return array('options' => array(), 'value' => null);
+        $keys = aida_Skills::getKeys();
+
+        return array('options' => $keys ? array_combine($keys, array_map(array(__CLASS__, 'getSkillTitle'), $keys)) : array(),
+            'value' => implode(',', self::getSkillNames($value)) ?: null);
     }
 
 

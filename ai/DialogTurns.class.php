@@ -2344,7 +2344,7 @@ class ai_DialogTurns extends core_Detail
 
 
     /** Източниците под отговора; адресите идват от модела, затова само http(s) става връзка */
-    protected static function renderSources($sources)
+    public static function renderSources($sources)
     {
         $items = '';
         foreach ($sources as $source) {

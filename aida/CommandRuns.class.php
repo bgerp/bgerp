@@ -60,6 +60,14 @@ class aida_CommandRuns extends core_Manager
     const LIMITS = array('CHANGE' => 'creating and changing records', 'DELETE' => 'deleting', 'SEND' => 'sending and actions outside the system');
 
 
+    /** Командите за една задача: в нейно изпълнение тя се определя тук, каквото и да е поискал сървърът */
+    const TASK_COMMANDS = array('schedules.getRuns', 'schedules.getWatched', 'schedules.watch', 'schedules.unwatch', 'schedules.notifyOwner', 'schedules.markDocuments');
+
+
+    /** Командите, които съществуват само в изпълнение на задача */
+    const RUN_COMMANDS = array('schedules.notifyOwner', 'schedules.markDocuments');
+
+
     /** Командите, които свързват документ с разговора: прочетен, създаден или променен */
     const LINKS = array('documents.get' => 'source', 'documents.create' => 'created', 'documents.createNote' => 'created', 'documents.createComment' => 'created', 'emails.create' => 'created',
         'documents.addRow' => 'modified', 'documents.addProducts' => 'modified', 'documents.editRow' => 'modified', 'documents.deleteRow' => 'modified', 'documents.edit' => 'modified',
@@ -160,6 +168,13 @@ class aida_CommandRuns extends core_Manager
     protected static function hasOpen($turnId)
     {
         return (bool) self::fetch(array('#turnId = [#1#] AND #sentOn IS NULL', (int) $turnId), 'id', false);
+    }
+
+
+    /** Изпълнява ли се в момента команда на въпроса */
+    public static function isWorking($turnId)
+    {
+        return (bool) self::fetch(array("#turnId = [#1#] AND #state = 'running'", (int) $turnId), 'id', false) && core_Locks::isLocked(self::getLock($turnId));
     }
 
 
@@ -355,6 +370,11 @@ class aida_CommandRuns extends core_Manager
         if (($limit = self::getLimit($rec->command, $contract)) !== null) {
             return aida_Commands::error('forbidden', 'The administrator of this system does not allow Aida ' . self::LIMITS[$limit] . '. Nothing was executed.', array('reason' => 'not_allowed_here'));
         }
+        // Задача се записва само с потвърждение от собственика в самия разговор
+        if ($contract && in_array($rec->command, array('schedules.create', 'schedules.update'), true) && !empty(json_decode($rec->args, true)['save'])) {
+            return aida_Commands::error('forbidden', 'A task is saved only after its owner confirms it. Nothing was executed.');
+        }
+        if ($turn->kind !== 'task' && in_array($rec->command, self::RUN_COMMANDS, true)) return aida_Commands::error('forbidden', 'Only a scheduled run can do this. Nothing was executed.');
         $user = core_Users::fetch($rec->userId);
 
         return $user && $user->state === 'active' ? null : aida_Commands::error('forbidden', 'The asking user is not active. Nothing was executed.');
@@ -403,18 +423,37 @@ class aida_CommandRuns extends core_Manager
         $args = json_decode($rec->args, true);
         if (!is_array($args)) return aida_Commands::error('invalid_params', 'The arguments are not valid JSON.');
         self::nameCommands();
+        $actorSudo = null;
         $sudo = core_Users::sudo($rec->userId);
         try {
             $turn = aida_Turns::fetch($rec->turnId, '*', false);
-            if ($rec->command === 'docStatuses.add') $args += array_filter(array('dialogId' => self::getDialogId($turn)));
+            if ($turn->kind === 'task') {
+                ai_TaskEngine::authorizeTool($turn->id, $rec->command, $args);
+                if (in_array($rec->command, self::TASK_COMMANDS, true)) $args = array('taskId' => (int) $turn->taskId) + $args;
+                if (in_array($rec->command, self::RUN_COMMANDS, true)) $args = array('source' => (int) $turn->id) + $args;
+                // Резултатът на задачата стига до колегите със самия статус
+                if ($rec->command === 'docStatuses.add') $args['quiet'] = true;
+                aida_TaskGrants::set(aida_TaskGrants::forRun($turn));
+                $actor = aida_TaskGrants::actorFor($rec->command, $args);
+                if ($actor === false) return aida_Commands::error('forbidden', 'author: not a colleague that the scheduled task allows. Nothing was executed.');
+                if ($actor) $actorSudo = core_Users::sudo($actor);
+            } elseif ($rec->command === 'docStatuses.add') {
+                $args += array_filter(array('dialogId' => self::getDialogId($turn)));
+            }
             $res = aida_Commands::fromProtection(aida_Protection::run($rec->command, function () use ($rec, $args, $turn) {
                 return aida_Commands::run($rec->command, (int) $rec->version, $args, self::getContext($rec, $turn));
             }));
             if (!is_array($res)) return aida_Commands::error('internal', 'The command returned no data.', self::getOutcome($rec));
             aida_utility_DeferredUpdates::flush();
+            if ($actorSudo !== null) {
+                core_Users::exitSudo($actorSudo);
+                $actorSudo = null;
+            }
             self::link($rec, $turn, $args, $res);
 
             return self::describeFile($res);
+        } catch (aida_exception_Refusal $e) {
+            return aida_Commands::error('forbidden', $e->getMessage() . ' Nothing was executed.');
         } catch (core_exception_Redirect $e) {
             return aida_Commands::error('failed', 'The system asked for another screen instead of finishing the command.', self::getOutcome($rec));
         } catch (Throwable $e) {
@@ -423,6 +462,8 @@ class aida_CommandRuns extends core_Manager
             // Текстът на вътрешна грешка може да носи данни, до които питащият няма достъп
             return aida_Commands::error('internal', 'The command failed in the system of the user (' . get_class($e) . ').', self::getOutcome($rec));
         } finally {
+            if ($actorSudo !== null) core_Users::exitSudo($actorSudo);
+            aida_TaskGrants::set(null);
             core_Users::exitSudo($sudo);
         }
     }
@@ -450,7 +491,7 @@ class aida_CommandRuns extends core_Manager
             },
             'fileDrafts' => 'ai_FileDrafts', 'memories' => 'ai_Memories', 'memorySource' => $source, 'noteSources' => array(array('ai_Briefs', 'getNotes'), array('ai_Memories', 'getNotes'), array('aida_utility_ObjectNotes', 'getStatusNotes')),
             'scheduledTasks' => array('ai_ScheduledTasks', 'ai_ScheduledTaskRuns'), 'dialogs' => array('ai_Dialogs', 'ai_DialogTurns', 'ai_DialogComments', 'ai_Reports'),
-            'identity' => array('aidaId' => array('aida_ServiceUser', 'getId')),
+            'identity' => array('aidaId' => array('aida_ServiceUser', 'getId'), 'authorId' => array('aida_TaskGrants', 'authorId')),
             'visuals' => array('ai_VisualGroups', 'ai_VisualMaterials'), 'presentations' => 'presentation_Register', 'rowImports' => 'ai_DealDetailImports',
             // Остава време и за сумите, и за отговора
             'stopAt' => microtime(true) + min(180, max(1, strtotime($rec->deadline) - time() - 30)));
@@ -505,9 +546,15 @@ class aida_CommandRuns extends core_Manager
         $rec->objects = mb_substr(implode(', ', $handles), 0, 255) ?: null;
         $kind = self::LINKS[$rec->command] ?? null;
         $isCreated = isset($res['error']['data']['document']);
-        if (!$kind || !$turn->sessionId || (isset($res['error']) && !$isCreated) || ($kind === 'modified' && ($res['changed'] ?? null) === false)
+        if (!$kind || (isset($res['error']) && !$isCreated) || ($kind === 'modified' && ($res['changed'] ?? null) === false)
             || (!empty($res['needsConfirmation']) && $kind !== 'source')) return;
         try {
+            if ($turn->kind === 'task') {
+                ai_TaskEngine::collectReferences($turn->id, $kind, array_values($handles), $args);
+
+                return;
+            }
+            if (!$turn->sessionId) return;
             if ($kind === 'source') {
                 ai_DialogReferences::observeContainer($turn->sessionId, $res['containerId'] ?? null, $res['version'] ?? null);
             }
