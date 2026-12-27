@@ -14,6 +14,17 @@
  */
 class aida_utility_Query
 {
+    /** Измервания само в процеса, който ги е поискал. Не влизат в отговора на командата. */
+    public static $listTrace = null;
+
+
+    /** Начало на етап от каталога или листа, например преди заявката за редовете. */
+    public static function markListStage($stage)
+    {
+        if (self::$listTrace !== null) self::$listTrace->marks[$stage] ??= hrtime(true);
+    }
+
+
     /**
      * Състоянието от заявката, проверено срещу позволените
      *

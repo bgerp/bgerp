@@ -78,16 +78,25 @@ class aida_utility_TypeCatalog
     {
         $kind = in_array($kind, array('documents', 'records'), true) ? $kind : 'all';
         $search = mb_strtolower(str::utf2ascii(trim((string) $search)));
+        aida_utility_Query::markListStage('menu');
         $menuTypes = self::getMenuTypes();
 
         $rows = array();
         if ($kind !== 'records') {
+            aida_utility_Query::markListStage('documents');
             $templates = self::getTemplateNames();
-            foreach (core_Classes::getOptionsByInterface('doc_DocumentIntf') as $id => $className) {
-                $cRec = core_Classes::fetch($id);
-                if (!$cRec || $cRec->state != 'active' || !cls::load($className, true)) continue;
+            $classes = (array) core_Classes::getOptionsByInterface('doc_DocumentIntf');
+            // Една заявка за актуалните непреведени заглавия и състояния, включително при студен кеш.
+            if ($classes) {
+                $query = core_Classes::getQuery();
+                $query->in('id', array_keys($classes));
+                $classes = $query->fetchAll("#state = 'active'", 'id,name,title');
+            }
+            foreach ($classes as $id => $cRec) {
+                $className = $cRec->name ?? '';
+                if ($className === '') continue;
 
-                $title = (string) $cRec->title;
+                $title = (string) ($cRec->title ?? '');
                 if (!empty($templates[$id])) {
                     $title .= ' · ' . implode(', ', $templates[$id]);
                 }
@@ -95,26 +104,21 @@ class aida_utility_TypeCatalog
                 if (isset($menuTypes[$className])) {
                     $row['menu'] = $menuTypes[$className]['menu'];
                 }
-                $can = array();
-                if (isset($menuTypes[$className]) && self::canList($className)) {
-                    $can[] = 'list';
-                }
-                $can[] = 'view';
-                $row['can'] = implode(', ', $can);
                 $rows[$className] = $row;
             }
         }
 
         if ($kind !== 'documents') {
+            aida_utility_Query::markListStage('records');
             foreach ($menuTypes as $className => $info) {
                 if ($info['isDocument'] || isset($rows[$className])) continue;
                 $rows[$className] = array('type' => $className, 'title' => $info['title'], 'kind' => 'record',
-                    'menu' => $info['menu'], 'can' => implode(', ', self::getRecordCapabilities($className)),
-                    'titleOrig' => $info['titleOrig'] ?? '');
+                    'menu' => $info['menu'], 'titleOrig' => $info['titleOrig'] ?? '');
             }
         }
 
         if ($search !== '') {
+            aida_utility_Query::markListStage('search');
             $rows = array_filter($rows, function ($row) use ($search) {
                 // И по непреведеното заглавие - иначе при английски интерфейс „навла“ не намира нищо
                 $haystack = mb_strtolower(str::utf2ascii($row['type'] . ' ' . $row['title'] . ' ' . ($row['titleOrig'] ?? '') . ' ' . ($row['menu'] ?? '')));
@@ -122,9 +126,21 @@ class aida_utility_TypeCatalog
                 return strpos($haystack, $search) !== false;
             });
         }
-        ksort($rows, SORT_STRING);
-        foreach ($rows as &$row) unset($row['titleOrig']);
+        // Правата за действията са скъпи. Проверяваме ги само за намерените типове, със същото меню.
+        aida_utility_Query::markListStage('rights');
+        foreach ($rows as $className => &$row) {
+            if ($row['kind'] === 'document' && !cls::load($className, true)) {
+                unset($rows[$className]);
+                continue;
+            }
+            unset($row['titleOrig']);
+            $canList = self::getMenuListBlock($className, $menuTypes) === null;
+            $row['can'] = $row['kind'] === 'document' ? ($canList ? 'list, view' : 'view')
+                : implode(', ', self::getRecordCapabilities($className, $canList));
+        }
         unset($row);
+        ksort($rows, SORT_STRING);
+        aida_utility_Query::markListStage('format');
 
         return array_values($rows);
     }
@@ -140,12 +156,22 @@ class aida_utility_TypeCatalog
      */
     public static function getListBlock($className)
     {
+        $block = self::getMenuListBlock($className);
+        if ($block !== null) return $block;
+
+        return aida_utility_Query::isBigTable(cls::get($className)->getQuery()) ? 'big' : null;
+    }
+
+
+    /** Размерът на таблицата ограничава самата заявка, но не променя възможността за листване. */
+    protected static function getMenuListBlock($className, $menuTypes = null)
+    {
         // Native filters record portal visits and clear notifications. Use the dedicated readers.
         if (in_array(strtolower($className), array('doc_threads', 'doc_containers', 'colab_threads'), true)) {
             return 'portal';
         }
 
-        $menuTypes = self::getMenuTypes();
+        $menuTypes = $menuTypes ?? self::getMenuTypes();
         if (!isset($menuTypes[$className])) {
 
             return 'not_in_menu';
@@ -154,11 +180,6 @@ class aida_utility_TypeCatalog
 
             return 'large';
         }
-        if (aida_utility_Query::isBigTable(cls::get($className)->getQuery())) {
-
-            return 'big';
-        }
-
         return null;
     }
 
@@ -168,7 +189,7 @@ class aida_utility_TypeCatalog
      */
     public static function canList($className)
     {
-        return in_array(self::getListBlock($className), array(null, 'big'), true);
+        return self::getMenuListBlock($className) === null;
     }
 
 
@@ -195,13 +216,14 @@ class aida_utility_TypeCatalog
      * Възможностите на тип запис за текущия потребител; edit и delete зависят и от записа
      *
      * @param string $className
+     * @param bool $canList
      *
      * @return array
      */
-    protected static function getRecordCapabilities($className)
+    protected static function getRecordCapabilities($className, $canList)
     {
         $can = array();
-        if (self::canList($className)) {
+        if ($canList) {
             $can[] = 'list';
         }
         $mvc = cls::get($className);
@@ -274,6 +296,9 @@ class aida_utility_TypeCatalog
         $userId = core_Users::getCurrent();
         $handler = md5($key . '|' . $userId . '|' . core_Lg::getCurrent() . '|' . core_Users::getRoles($userId));
         $types = core_Cache::get('aida_TypeCatalog', $handler);
+        if (aida_utility_Query::$listTrace !== null && (aida_utility_Query::$listTrace->cache ?? 'none') === 'none') {
+            aida_utility_Query::$listTrace->cache = is_array($types) ? 'hit' : 'miss';
+        }
         if (!is_array($types)) {
             self::$withAdminRoles = $withAdminRoles;
             try {

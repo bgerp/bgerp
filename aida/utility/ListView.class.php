@@ -84,6 +84,7 @@ class aida_utility_ListView
      */
     public static function withSelection($params, ?callable $callback = null)
     {
+        aida_utility_Query::markListStage('resolve');
         $params = is_array($params) ? $params : array();
         $type = is_string($params['type'] ?? null) ? trim($params['type']) : '';
         if ($type === '' || !cls::load($type, true)) {
@@ -93,6 +94,7 @@ class aida_utility_ListView
         $type = cls::getClassName($type);
         $mvc = cls::get($type);
 
+        aida_utility_Query::markListStage('access');
         $block = aida_utility_TypeCatalog::getListBlock($type);
         if ($block === 'portal') {
             return array('error' => 'Threads and containers have no list view here.', 'hint' => 'threads');
@@ -111,6 +113,8 @@ class aida_utility_ListView
             return array('error' => "{$type} has no list view for the executing user.", 'reason' => 'no_rights', 'hint' => 'canList');
         }
 
+        aida_utility_Query::markListStage('validate');
+        if (aida_utility_Query::$listTrace !== null) aida_utility_Query::$listTrace->type = get_class($mvc);
         $opts = self::normalize($mvc, $params);
         if (isset($opts['error'])) {
             if (empty($params['describe'])) return $opts;
@@ -139,6 +143,7 @@ class aida_utility_ListView
         Mode::push('renderForLlm', true);
         try {
             return self::withStatementTimeout($mvc->db, function () use ($mvc, $opts, $callback) {
+                aida_utility_Query::markListStage('filter');
                 if (isset($opts['error'])) {
                     // При ранна грешка подготвяме само формата, без невалидните параметри и без редове.
                     $data = self::prepareListData($mvc, array(), array());
@@ -346,9 +351,11 @@ class aida_utility_ListView
 
     protected static function execute($mvc, $data, $opts)
     {
+        aida_utility_Query::markListStage('describe');
         $res = self::describeSelection($mvc, $data, $opts);
 
         if (countR($opts['aggregate'])) {
+            aida_utility_Query::markListStage('aggregate');
             // Условията преди извличане (напр. без оттеглените) важат и за тоталите, както за редовете
             $aggData = clone $data;
             $aggData->query = clone $data->query;
@@ -363,9 +370,11 @@ class aida_utility_ListView
         }
 
         if ($opts['rows']) {
+            aida_utility_Query::markListStage('fetch');
             $res = array_merge($res, self::fetchPage($mvc, $data, $opts));
         }
 
+        aida_utility_Query::markListStage('format');
         return $res;
     }
 
@@ -723,6 +732,7 @@ class aida_utility_ListView
         $hasMore = countR($recs) > $perPage;
         $data->recs = array_slice($recs, 0, $perPage, true);
 
+        aida_utility_Query::markListStage('render');
         $mvc->prepareListRows($data);
         self::verbalizeIconCells($mvc, $data);
         // Заглавията отпреди рендера (сортирането им добавя връзки), колоните - след него
