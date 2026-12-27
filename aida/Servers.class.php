@@ -4,7 +4,8 @@
 /**
  * Клас 'aida_Servers' - сървърът, който обслужва Аида в инсталация без smart, и връзката с него
  *
- * Връзката се отваря винаги оттук. Без въведен токън навън не се изпраща нищо.
+ * Връзката се отваря винаги оттук. Без въведен токън навън не се изпраща нищо. Първият запис е основният сървър, а
+ * вторият - резервният: на него минават новите разговори, докато основният не отговаря.
  *
  * @category  bgerp
  * @package   aida
@@ -61,6 +62,17 @@ class aida_Servers extends core_Manager
     public $canCheck = 'admin';
     public $canDisconnect = 'admin';
     public $canMoved = 'admin';
+
+
+    /** Втора връзка, със собствен адрес и токън */
+    public $canAddbackup = 'admin';
+
+
+    /**
+     * Номерата на сесиите и съобщенията от резервния сървър започват тук оттук нататък: двата сървъра броят
+     * независимо и без това еднакъв номер би смесил два разговора
+     */
+    const BACKUP_BASE = 1000000000;
 
 
     /** Отказите, след които връзката чака нов токън */
@@ -128,6 +140,67 @@ class aida_Servers extends core_Manager
     }
 
 
+    /** Резервният сървър; null - няма */
+    public static function getBackup()
+    {
+        $query = self::getQuery();
+        $query->orderBy('id', 'ASC');
+        $query->limit(2);
+        $query->fetch();
+
+        return $query->fetch() ?: null;
+    }
+
+
+    /** Сървърът, на който е сесията; null - основният */
+    public static function getIdBySession($sessionId)
+    {
+        return self::isBackupNumber($sessionId) ? (self::getBackup()->id ?? null) : null;
+    }
+
+
+    /** Сървърът за нов разговор: резервният само докато за основния се знае, че не отговаря. null - основният */
+    public static function getIdForNew()
+    {
+        $main = self::getDefault();
+        if (!$main || $main->state !== 'approved' || !$main->lastError) return null;
+        $backup = self::getBackup();
+
+        return $backup && !$backup->lastError ? self::getOtherId(null) : null;
+    }
+
+
+    /** Другият свързан сървър; без него - същият */
+    public static function getOtherId($serverId)
+    {
+        $other = $serverId ? self::getDefault() : self::getBackup();
+        if (!$other || $other->state !== 'approved' || !strlen($other->token ?? '')) return $serverId;
+
+        return $serverId ? null : (int) $other->id;
+    }
+
+
+    /** Дали номерът на сесия или съобщение е от резервния сървър */
+    public static function isBackupNumber($number)
+    {
+        return (int) $number > self::BACKUP_BASE;
+    }
+
+
+    /** Номер от сървъра -> номерът му тук */
+    public static function toLocalNumber($serverId, $number)
+    {
+        return (int) $number + ($serverId ? self::BACKUP_BASE : 0);
+    }
+
+
+    /** Номерът тук -> номерът при сървъра */
+    public static function toServerNumber($number)
+    {
+        return (int) $number - (self::isBackupNumber($number) ? self::BACKUP_BASE : 0);
+    }
+
+
     /**
      * По какво се познава, че инсталацията е копирана или преместена
      *
@@ -158,6 +231,7 @@ class aida_Servers extends core_Manager
         } else {
             $res = aida_ServerLink::call($rec->address, $rec->token, 'status', self::describeInstallation());
             $rec->lastCheckOn = dt::now();
+            if (isset($res['result'])) core_Permanent::set('aidaCapabilities' . $rec->id, self::getCapabilitiesHash(), 100000);
         }
 
         $code = $res['error']['code'] ?? null;
@@ -198,17 +272,25 @@ class aida_Servers extends core_Manager
     /**
      * Заявка към сървъра за работа на Аида. Отказът на самата връзка се записва и администраторът го вижда
      *
+     * @param int|null $serverId null - основният сървър
+     *
      * @return array виж aida_ServerLink::call()
      */
-    public static function call($operation, $params)
+    public static function call($operation, $params, $serverId = null)
     {
-        $rec = self::getDefault();
+        $rec = $serverId ? self::fetch((int) $serverId, '*', false) : self::getDefault();
         if (!$rec || !strlen($rec->token ?? '')) return array('error' => array('code' => 'auth_failed', 'retryable' => false));
         // Копието не бива да се представя за инсталацията
         if (!empty($rec->envFingerprint) && $rec->envFingerprint !== self::getFingerprint()) return array('error' => array('code' => 'copied', 'retryable' => false));
         $res = aida_ServerLink::call($rec->address, $rec->token, $operation, $params);
         $code = $res['error']['code'] ?? null;
-        if ($code === 'suspended' || in_array($code, self::NEEDS_TOKEN, true)) self::check($rec);
+        if ($code === 'suspended' || in_array($code, self::NEEDS_TOKEN, true)) {
+            self::check($rec);
+        } elseif (!empty($res['error']['notSent']) ? $rec->lastError !== $code : $code === null && $rec->lastError) {
+            // Докато за основния сървър се знае, че не отговаря, новите разговори не го чакат
+            if ($code) self::logWarning('Проблем с връзката на Аида: ' . $code, $rec->id);
+            self::save((object) array('id' => $rec->id, 'lastError' => $code), 'lastError');
+        }
 
         return $res;
     }
@@ -240,9 +322,10 @@ class aida_Servers extends core_Manager
     protected static function warnExpiring($rec)
     {
         if (!$rec->tokenExpiresOn || $rec->tokenExpiresOn > dt::addDays(self::WARN_DAYS) || $rec->tokenExpiresOn <= dt::now()) return;
-        if (core_Permanent::get('aidaTokenWarning') === dt::today()) return;
-        core_Permanent::set('aidaTokenWarning', dt::today(), 2880);
-        $msg = '|Връзката на Аида спира на|* ' . dt::mysql2verbal($rec->tokenExpiresOn, 'd.m.Y') . '. |Нужен е нов токън';
+        $key = 'aidaTokenWarning' . $rec->id;
+        if (core_Permanent::get($key) === dt::today()) return;
+        core_Permanent::set($key, dt::today(), 2880);
+        $msg = '|Връзката на Аида със|* ' . $rec->name . ' |спира на|* ' . dt::mysql2verbal($rec->tokenExpiresOn, 'd.m.Y') . '. |Нужен е нов токън';
         foreach (core_Users::getByRole('admin') as $userId) bgerp_Notifications::add($msg, array('aida_Servers', 'list'), $userId, 'warning');
     }
 
@@ -254,6 +337,13 @@ class aida_Servers extends core_Manager
 
         return array('address' => rtrim(core_App::getBoot(true), '/'), 'serialNo' => (string) core_Setup::getBGERPUniqId(), 'company' => (string) ($company->company ?? ''),
             'capabilities' => array('commands' => aida_CommandRuns::getAvailable(), 'packs' => array_values(core_Packs::getUsedPacksNamesArr()), 'language' => core_Lg::getCurrent(), 'currency' => acc_Periods::getBaseCurrencyCode()));
+    }
+
+
+    /** Отпечатъкът на командите и пакетите, които сървърът знае */
+    protected static function getCapabilitiesHash()
+    {
+        return md5(json_encode(array(aida_CommandRuns::getAvailable(), array_values(core_Packs::getUsedPacksNamesArr()))));
     }
 
 
@@ -271,6 +361,7 @@ class aida_Servers extends core_Manager
     {
         // Със smart Аида работи в същия процес и таблицата я няма
         if (!core_Packs::isInstalled('aida')) $roles = 'no_one';
+        if ($action === 'addbackup' && $roles !== 'no_one' && (!strlen(self::getDefault()->token ?? '') || self::getBackup())) $roles = 'no_one';
         if (!$rec) return;
         $hasToken = strlen($rec->token ?? '') > 0;
         $isCopied = ($rec->lastError ?? null) === 'copied';
@@ -285,6 +376,7 @@ class aida_Servers extends core_Manager
      */
     protected static function on_AfterRecToVerbal($mvc, &$row, $rec)
     {
+        if (($main = self::getDefault()) && $rec->id != $main->id) $row->name .= ' (' . tr('резервен') . ')';
         if ($rec->lastError) $row->lastError = core_Type::escape(self::getErrorText($rec->lastError));
         $links = array();
         foreach (array('connect' => strlen($rec->token ?? '') ? 'Нов токън' : 'Въвеждане на токън', 'check' => 'Проверка', 'moved' => 'Инсталацията е преместена', 'disconnect' => 'Прекъсване') as $action => $caption) {
@@ -294,22 +386,32 @@ class aida_Servers extends core_Manager
     }
 
 
-    /** Въвеждане на токъна; връзката се проверява веднага */
+    protected static function on_AfterPrepareListToolbar($mvc, &$data)
+    {
+        if ($mvc->haveRightFor('addbackup')) $data->toolbar->addBtn('Резервен сървър', array($mvc, 'connect'), 'ef_icon=img/16/add.png,title=Поема новите разговори|*, |докато основният сървър не отговаря');
+    }
+
+
+    /** Въвеждане на токъна; връзката се проверява веднага. Без номер на запис се добавя резервният сървър */
     public function act_Connect()
     {
-        $this->requireRightFor('connect');
-        expect($rec = self::fetch(Request::get('id', 'int')));
-        $this->requireRightFor('connect', $rec);
+        $id = Request::get('id', 'int');
+        $this->requireRightFor($id ? 'connect' : 'addbackup');
+        $rec = (object) array('id' => null, 'address' => null);
+        if ($id) {
+            expect($rec = self::fetch($id));
+            $this->requireRightFor('connect', $rec);
+        }
 
         $form = $this->getForm();
-        $form->title = 'Свързване на Аида';
+        $form->title = $id ? 'Свързване на Аида' : 'Резервен сървър на Аида';
         $form->setDefault('id', $rec->id);
         $form->setDefault('address', $rec->address);
         $form->input();
         if ($form->isSubmitted()) {
             $address = rtrim(trim($form->rec->address), '/');
             if (!aida_ServerLink::isAllowed($address)) $form->setError('address', self::ERRORS['bad_address']);
-            if (self::fetch(array("#address = '[#1#]' AND #id != [#2#]", $address, $rec->id), 'id', false)) $form->setError('address', 'Вече има сървър с този адрес');
+            if (self::fetch(array("#address = '[#1#]' AND #id != [#2#]", $address, (int) $rec->id), 'id', false)) $form->setError('address', 'Вече има сървър с този адрес');
             if (!$form->gotErrors()) {
                 // Нов токън е и решението за копирана инсталация, затова отпечатъкът започва отначало
                 $given = trim($form->rec->token);
@@ -317,10 +419,10 @@ class aida_Servers extends core_Manager
                 $new = (object) array('id' => $rec->id, 'address' => $address, 'name' => parse_url($address, PHP_URL_HOST), 'token' => $isCode ? '' : $given,
                     'state' => 'pending', 'lastError' => null, 'envFingerprint' => null, 'installationRef' => null, 'tokenExpiresOn' => null, 'statusMinutes' => null);
                 self::save($new);
-                $this->logWrite('Въвеждане на токън за връзката на Аида', $rec->id);
+                $this->logWrite('Въвеждане на токън за връзката на Аида', $new->id);
                 if ($isCode && ($error = self::activate($new, $given))) return new Redirect(array($this, 'list'), self::getErrorText($error), 'error');
 
-                return $this->checkAndRedirect($rec->id);
+                return $this->checkAndRedirect($new->id);
             }
         }
         $form->toolbar->addSbBtn('Свързване', 'save', 'ef_icon=img/16/disk.png');
@@ -384,9 +486,11 @@ class aida_Servers extends core_Manager
     /** Редовната проверка; спряна или прекъсната връзка се проверява при всяко пускане */
     public function cron_Check()
     {
+        $mainId = self::getDefault()->id ?? null;
         $query = self::getQuery();
         while ($rec = $query->fetch()) {
-            $code = trim((string) aida_Setup::get('ACTIVATION_CODE'));
+            // Кодът от конфигурацията е за основния сървър
+            $code = $rec->id == $mainId ? trim((string) aida_Setup::get('ACTIVATION_CODE')) : '';
             if (!strlen($rec->token ?? '') && $code !== '' && !in_array($rec->lastError, self::NEEDS_TOKEN, true)) {
                 if (self::activate($rec, $code)) continue;
                 $rec = self::fetch($rec->id, '*', false);
@@ -394,7 +498,9 @@ class aida_Servers extends core_Manager
             self::warnExpiring($rec);
             // Без токън, с отказан токън и при копие решава администраторът
             if (!strlen($rec->token ?? '') || in_array($rec->lastError, self::NEEDS_TOKEN, true) || $rec->lastError === 'copied') continue;
-            if ($rec->state === 'approved' && !$rec->lastError && $rec->lastCheckOn && dt::addSecs(60 * ($rec->statusMinutes ?: 60), $rec->lastCheckOn) > dt::now()) continue;
+            // Нов пакет или собствен инструмент се съобщава веднага
+            $isKnown = core_Permanent::get('aidaCapabilities' . $rec->id) === self::getCapabilitiesHash();
+            if ($isKnown && $rec->state === 'approved' && !$rec->lastError && $rec->lastCheckOn && dt::addSecs(60 * ($rec->statusMinutes ?: 60), $rec->lastCheckOn) > dt::now()) continue;
             self::check($rec);
         }
     }

@@ -11,6 +11,10 @@
         <div>|Статус|*: <b>[#state#]</b></div>
         <!--ET_END state-->
 
+        <!--ET_BEGIN source-->
+        <div>|От файл|*: [#source#]</div>
+        <!--ET_END source-->
+
         <!--ET_BEGIN description-->
         <fieldset class="detail-info">
             <legend class="groupTitle">|Кога се ползва|*</legend>
@@ -24,6 +28,13 @@
             [#content#]
         </fieldset>
         <!--ET_END content-->
+
+        <!--ET_BEGIN tools-->
+        <fieldset class="detail-info">
+            <legend class="groupTitle">|Инструменти|*</legend>
+            [#tools#]
+        </fieldset>
+        <!--ET_END tools-->
 
         <fieldset class="detail-info">
             <legend class="groupTitle">|Модифициране|*</legend>

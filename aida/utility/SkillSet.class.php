@@ -25,12 +25,15 @@ class aida_utility_SkillSet
     const MAX_NAME = 100;
     const MAX_DESCRIPTION = 800;
     const MAX_CONTENT = 60000;
+    /** Собствените инструменти в едно умение и описанията им като JSON */
+    const MAX_TOOLS = 30;
+    const MAX_TOOLS_JSON = 60000;
 
 
-    /** Отпечатъкът на едно умение */
-    public static function getHash($name, $description, $content)
+    /** Отпечатъкът на едно умение; $tools са описанията на собствените му инструменти (виж aida_OwnTools::describe()) */
+    public static function getHash($name, $description, $content, $tools = array())
     {
-        return hash('sha256', json_encode(array((string) $name, (string) $description, (string) $content), JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_INVALID_UTF8_SUBSTITUTE));
+        return hash('sha256', json_encode(array_merge(array((string) $name, (string) $description, (string) $content), $tools ? array($tools) : array()), JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_INVALID_UTF8_SUBSTITUTE));
     }
 
 

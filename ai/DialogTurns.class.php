@@ -918,7 +918,7 @@ class ai_DialogTurns extends core_Detail
 
                 return true;
             }
-            core_Url::start(toUrl(array('ai_DialogTurns', 'Run', 'turnId' => $turn->id, 'token' => $turn->runToken), 'absolute-force'));
+            aida_utility_BackgroundRequest::start(toUrl(array('ai_DialogTurns', 'Run', 'turnId' => $turn->id, 'token' => $turn->runToken), 'absolute-force'));
 
             return true;
         } catch (core_exception_Redirect $e) {

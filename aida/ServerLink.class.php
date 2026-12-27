@@ -58,7 +58,7 @@ class aida_ServerLink
      * @param string $operation
      * @param array  $params
      *
-     * @return array result или error с code, retryable и, когато е от сървъра, requestId
+     * @return array result или error с code, retryable, notSent - заявката не е тръгнала, и, когато е от сървъра, requestId
      */
     public static function call($address, $token, $operation, $params)
     {
@@ -91,9 +91,10 @@ class aida_ServerLink
         $errno = curl_errno($curl);
 
         // 35 - няма общ протокол; 51, 58, 60, 77, 83 - сертификатът или собственият списък с издатели
-        if (in_array($errno, array(35, 51, 58, 60, 77, 83), true)) return self::error('certificate');
+        $isNotSent = $errno && !curl_getinfo($curl, CURLINFO_REQUEST_SIZE) ? array('notSent' => true) : array();
+        if (in_array($errno, array(35, 51, 58, 60, 77, 83), true)) return self::error('certificate', false, $isNotSent);
         if ($errno === 23) return self::error('bad_response');
-        if ($errno) return self::error('unreachable', true);
+        if ($errno) return self::error('unreachable', true, $isNotSent);
 
         $response = json_decode($body, true, 128);
         if (is_array($response['result'] ?? null)) return array('result' => $response['result']);
@@ -105,8 +106,8 @@ class aida_ServerLink
     }
 
 
-    protected static function error($code, $retryable = false)
+    protected static function error($code, $retryable = false, $extra = array())
     {
-        return array('error' => array('code' => $code, 'retryable' => $retryable));
+        return array('error' => array('code' => $code, 'retryable' => $retryable) + $extra);
     }
 }

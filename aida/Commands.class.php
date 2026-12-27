@@ -22,6 +22,10 @@ class aida_Commands
     const ISO_DATES = array('documents', 'files', 'threads', 'media');
 
 
+    /** Началото на командите за собствените инструменти на инсталацията (виж aida_OwnTools) */
+    const OWN = 'own.';
+
+
     /**
      * Колко минути се помни резултатът на записваща команда с ключ
      */
@@ -229,6 +233,7 @@ class aida_Commands
      */
     protected static function getClass($command)
     {
+        if (is_string($command) && strpos($command, self::OWN) === 0) return 'aida_command_Own';
         if (!is_string($command) || !preg_match('/^([a-z][a-zA-Z0-9]*)\.[a-z][a-zA-Z0-9]*$/D', $command, $m)) return null;
         $class = 'aida_command_' . ucfirst($m[1]);
 

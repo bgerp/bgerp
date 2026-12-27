@@ -188,7 +188,7 @@ class aida_CommandRuns extends core_Manager
             return;
         }
         try {
-            core_Url::start(toUrl(array(__CLASS__, 'Work', 'turnId' => $turn->id, 'token' => self::getToken($turn)), 'absolute-force'));
+            aida_utility_BackgroundRequest::start(toUrl(array(__CLASS__, 'Work', 'turnId' => $turn->id, 'token' => self::getToken($turn)), 'absolute-force'));
         } catch (core_exception_Redirect $e) {
             throw $e;
         } catch (Throwable $e) {
@@ -385,7 +385,7 @@ class aida_CommandRuns extends core_Manager
     protected static function getLimit($command, $contract)
     {
         if (empty($contract['write'])) return null;
-        $limit = in_array($command, self::SENDING, true) ? 'SEND' : (in_array($command, self::DELETING, true) ? 'DELETE' : 'CHANGE');
+        $limit = in_array($command, self::SENDING, true) || !empty($contract['sends']) ? 'SEND' : (in_array($command, self::DELETING, true) ? 'DELETE' : 'CHANGE');
 
         return aida_Setup::get('ALLOW_' . $limit) === 'no' ? $limit : null;
     }
@@ -608,10 +608,10 @@ class aida_CommandRuns extends core_Manager
     /** Предава резултата на сървъра и след потвърждението маха копието му */
     protected static function send($rec, $retry = aida_Turns::RETRY)
     {
-        $turn = aida_Turns::fetch($rec->turnId, 'turnKey', false);
+        $turn = aida_Turns::fetch($rec->turnId, 'turnKey,serverId', false);
         $result = array('ref' => $rec->ref, 'result' => $rec->result) + self::getFolderMemory($rec);
         for ($attempt = 0; ; $attempt++) {
-            $res = aida_Servers::call('commands.results', array('turnKey' => $turn->turnKey ?? '', 'results' => array($result)));
+            $res = aida_Servers::call('commands.results', array('turnKey' => $turn->turnKey ?? '', 'results' => array($result)), $turn->serverId ?? null);
             // Окончателен отказ: сървърът вече не чака резултата
             if (empty($res['error']['retryable'])) break;
             if ($attempt >= count($retry)) return;

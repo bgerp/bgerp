@@ -268,6 +268,7 @@ class ai_TaskEngine
     /** Разрешението на собственика, което иска командата; null - никое */
     protected static function requiredPermission($name, $args)
     {
+        if (strpos($name, 'own.') === 0 && !empty(aida_OwnTools::getAll()[substr($name, 4)]['sends'])) return 'send';
         // Товарителницата е истинска пратка, която фирмата плаща; отказът при куриера е необратим
         if ($name === 'emails.send' || $name === 'waybills.cancel' || ($name === 'waybills.submit' && ($args['action'] ?? null) === 'create')) return 'send';
         // Бележката от името на потребителя остава чернова

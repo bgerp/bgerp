@@ -147,6 +147,8 @@ class aida_Setup extends core_ProtoSetup
             'controller' => 'aida_CommandRuns', 'action' => 'Maintain', 'period' => 1440, 'offset' => 85, 'timeLimit' => 60),
         array('systemId' => 'Check Aida server', 'description' => 'Проверява връзката на Аида с нейния сървър',
             'controller' => 'aida_Servers', 'action' => 'Check', 'period' => 10, 'offset' => 3, 'timeLimit' => 45),
+        array('systemId' => 'Load Aida skill files', 'description' => 'Обновява уменията на Аида от файловете на пакетите',
+            'controller' => 'aida_Skills', 'action' => 'LoadFiles', 'period' => 10, 'offset' => 2, 'timeLimit' => 45),
     );
 
 

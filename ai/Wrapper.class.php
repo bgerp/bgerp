@@ -51,6 +51,13 @@ class ai_Wrapper extends plg_ProtoWrapper
     }
 
 
+    /** Разговорът продължава на сървъра, на който е започнал: вижда се, когато е резервният */
+    public static function on_AfterPrepareClientRow($mvc, &$row, $rec)
+    {
+        if (isset($row->chatMeta) && aida_Servers::isBackupNumber($rec->sessionId ?? null)) $row->chatMeta .= ' · ' . tr('На резервния сървър');
+    }
+
+
     /** Вместо формата за въпрос се показва защо Аида не отговаря */
     public static function on_GetQuestionBlock($mvc, &$message, $userId = null, $repeatTurn = null, &$retryHint = null)
     {
