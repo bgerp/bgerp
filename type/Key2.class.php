@@ -259,6 +259,28 @@ class type_Key2 extends type_Int
     
     
     /**
+     * При forceAjax знаем само текущия избор. Пазим зададените размери и автоматичния w100.
+     */
+    public function setFieldWidth(&$attr, $size = null, $options = null)
+    {
+        $originalClass = $attr['class'] ?? '';
+        parent::setFieldWidth($attr, $size, $options);
+
+        if (empty($this->params['forceAjax']) || !empty($this->params['isHorizontal']) || !empty($attr['#keepWidth'])) {
+            return;
+        }
+
+        // При изричен клас родителят не добавя клас за ширина.
+        if (($attr['class'] ?? '') === $originalClass || $size || !empty($this->params['size']) || !empty($this->params[0])
+            || !empty($this->params['width']) || !empty($attr['width']) || preg_match('/(?:^|;)\s*width\s*:/i', $attr['style'] ?? '')) {
+            return;
+        }
+
+        $attr['class'] = preg_replace('/\bw(25|50)$/', 'w75', $attr['class']) . ' key2AutoWidth';
+    }
+
+
+    /**
      * Рендира HTML поле за въвеждане на данни чрез форма
      */
     public function renderInput_($name, $value = '', &$attr = array())
@@ -294,6 +316,10 @@ class type_Key2 extends type_Int
         
         if (!($this->params['forceAjax'] ?? null)) {
             $options = $this->getOptions($maxSuggestions);
+            // Кешираното търсене може да включи AJAX, но вече имаме опции за измерване.
+            if (!empty($this->params['forceAjax'])) {
+                $attr['#keepWidth'] = true;
+            }
         }
         if ($this->isKeyValue($value)) {
             $currentOpt = $this->getOptions(1, '', $value, true);

@@ -817,6 +817,7 @@ class core_Form extends core_FieldSet
             $fieldsLayout = $this->renderFieldsLayout($fields, $vars);
             $haveErrors = $this->gotErrors();
             $firstError = false;
+            $inlineTargets = array_column($fields, 'inlineTo');
 
             // Създаваме input - елементите
             foreach ($fields as $name => $field) {
@@ -972,6 +973,11 @@ class core_Form extends core_FieldSet
                 // Рендиране на select или input полето
                 $optionsCount = countR($options);
                 $type->params['isHorizontal'] = $isHorizontal;
+                if ($type instanceof type_Key2) {
+                    // И вертикалните филтри са GET. При общ ред пазим размера и на двете полета.
+                    $attr['#keepWidth'] = $isGet || !empty($field->width) || !empty($field->inlineTo)
+                        || in_array($name, $inlineTargets, true);
+                }
                 if(!empty($type->params['allowEmpty'])){
                     $attr['_isAllowEmpty'] = true;
                 }
