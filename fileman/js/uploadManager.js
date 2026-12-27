@@ -249,17 +249,36 @@ function filemanUploadBatch(jobs) {
 }
 
 
+// До init размерът е подсказка. При продължаване важат условията на съществуващата сесия.
+// Пазим само хешове при живата задача, извън данните за IndexedDB.
+async function filemanHashUpload(file, cancelled, managed, server) {
+    const hint = managed && typeof filemanUploadCenter === 'function' && filemanUploadCenter.partHashing;
+    const chunkSize = server ? server.chunkSize : hint?.chunkSize;
+    let parts = null;
+    if (hint && (!server || server.matchParts > 0) && Number.isSafeInteger(chunkSize) && chunkSize > 0 &&
+        file.size > chunkSize && file.size <= hint.maxParts * chunkSize) {
+        parts = {chunkSize, missing: server?.missing, hashes: []};
+    }
+    const sha256 = await sha256File(file, cancelled, parts);
+    return {file, sha256, parts};
+}
+
+
 // При еднакво име и размер сверяваме съдържанието, ако вече сме го прочели.
 async function filemanMatchOriginals(jobs, files) {
     const remaining = Array.from(files);
     const hashes = new Map(), matches = [];
+    const cancelled = () => jobs.every(job => job.cancelled);
     for (const job of jobs) {
+        if (job.cancelled) continue;
         const {name, size, sha256, modified} = job.data;
         for (const file of remaining) {
             if (file.size !== size || file.name !== name) continue;
             if (sha256) {
-                if (!hashes.has(file)) hashes.set(file, await sha256File(file));
-                if (hashes.get(file) !== sha256) continue;
+                if (!hashes.has(file)) hashes.set(file, await filemanHashUpload(file, cancelled, true));
+                if (job.cancelled) break;
+                if (hashes.get(file).sha256 !== sha256) continue;
+                job.verified = hashes.get(file);
             } else if (modified && file.lastModified !== modified) continue;
             matches.push([job, file]);
             remaining.splice(remaining.indexOf(file), 1);
@@ -319,6 +338,7 @@ function filemanUploadManager(options, onChange, onComplete, panel) {
     if (navigation && page) navigation.claim(page);
     const client = job => filemanUploadClient(options.url, error, options.token, {
         timeout: 120000, timeoutText: options.timeoutText, sharedGroup: options.sharedGroup,
+        getPartHashes: file => job?.verified?.file === file ? job.verified.parts : null,
         target: options.target, onRetry: options.token && job && (attempt => update(job, 'retrying', attempt))
     });
     const receipt = result => options.image ? result.title : result.fh;
@@ -435,6 +455,7 @@ function filemanUploadManager(options, onChange, onComplete, panel) {
         if (job.cancelled) return;
         const {data} = job;
         job.cancelled = true;
+        job.verified = null;
         job.acknowledged = action === 'ack';
         job.wake?.();
         unregister(job);
@@ -553,15 +574,15 @@ function filemanUploadManager(options, onChange, onComplete, panel) {
 
         update(job, 'checking');
         const file = job.file;
-        if (job.verified !== file) {
-            const sha = await sha256File(file, cancelled);
+        if (job.verified?.file !== file) {
+            const verified = await filemanHashUpload(file, cancelled, !!store, server);
             if (cancelled()) return;
-            if (file.size !== data.size || (data.sha256 && data.sha256 !== sha)) {
-                job.file = null;
+            if (file.size !== data.size || (data.sha256 && data.sha256 !== verified.sha256)) {
+                job.file = job.verified = null;
                 return update(job, 'mismatch');
             }
-            data.sha256 = sha;
-            job.verified = file;
+            data.sha256 = verified.sha256;
+            job.verified = verified;
         }
         if (!server && !job.checkedDuplicate) {
             if (attached.has(identity(data)) || (job.live && options.duplicate?.(job))) return forget(job, 'discard');

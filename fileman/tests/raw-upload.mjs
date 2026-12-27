@@ -323,7 +323,15 @@ try {
         }});
         vm.runInContext(hashSource, context);
         vm.runInContext(await readFile(new URL('../js/chunkedUpload.js', import.meta.url), 'utf8'), context);
-        const result = await context.filemanUploadClient(url, 'error').send(new Blob([content]), initial, p => progress.push(p));
+        const source = new Blob([content]);
+        const parts = {chunkSize:initial.chunkSize, missing:initial.missing, hashes:[]};
+        const read = context.readBlobBuffer;
+        let bytes = 0;
+        context.readBlobBuffer = blob => { bytes += blob.size; return read(blob); };
+        assert.equal(await context.sha256File(source, null, parts), sha(content));
+        const client = context.filemanUploadClient(url, 'error', null, {getPartHashes: () => parts});
+        const result = await client.send(source, initial, p => progress.push(p));
+        assert.equal(bytes, source.size, 'one read for part matching, including any transport retry');
         assert.ok(result?.ok, JSON.stringify(result));
         assert.deepEqual(Array.from(result.contents), [content]);
         assert.ok(progress.every(p => p >= 0 && p <= 99));

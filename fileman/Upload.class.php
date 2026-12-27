@@ -49,6 +49,7 @@ class fileman_Upload extends core_Manager
         $owner = fileman_ChunkedUpload::getOwner();
         $settings = array(
             'app' => EF_APP_NAME, 'owner' => $owner,
+            'partHashing' => array('chunkSize' => (int) fileman_Setup::get('CHUNK_SIZE'), 'maxParts' => fileman_ChunkHashes::MAX_PARTS),
             'url' => toUrl(array('fileman_Upload', 'Discard', 'ajax_mode' => 1)),
             'resumeUrl' => toUrl(array('fileman_Upload', 'Resume', 'ajax_mode' => 1)),
             'resumeToken' => self::pasteToken('resume', 0, $owner),

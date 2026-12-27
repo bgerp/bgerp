@@ -83,6 +83,8 @@ function filemanUploadClient(url, errorText, pasteToken, options = {}) {
         // Сървърът предлага сравнение само за възстановими файлове с повече от една част.
         const limit = Number.isInteger(server.matchParts) && typeof sha256File === 'function'
             ? Math.min(server.matchParts, 32) : 0;
+        const cached = limit > 0 && options.getPartHashes?.(file);
+        const hashes = cached?.chunkSize === size ? cached.hashes : null;
         let result, range = 0, received = server.received == null ? first * size : server.received;
         let checked = -1, matched = new Set();
         const report = loaded => onProgress?.(Math.min(99, file.size ? (received + loaded) * 100 / file.size : 99));
@@ -102,7 +104,7 @@ function filemanUploadClient(url, errorText, pasteToken, options = {}) {
                 const end = Math.min(index + limit, missing[range][1] + 1);
                 const parts = [];
                 for (let i = index; i < end; i++) {
-                    const digest = await sha256File(file.slice(i * size, (i + 1) * size), cancelled);
+                    const digest = hashes?.[i] || await sha256File(file.slice(i * size, (i + 1) * size), cancelled);
                     if (stopped || cancelled?.()) return null;
                     parts.push([i, digest]);
                 }

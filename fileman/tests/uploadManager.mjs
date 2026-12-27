@@ -715,6 +715,161 @@ test('transport skips received ranges and does not retry an aborted request', as
     assert.equal(chunks.length, 3);
 });
 
+function measureReads(context) {
+    const read = context.readBlobBuffer, sizes = [];
+    context.readBlobBuffer = blob => { sizes.push(blob.size); return read(blob); };
+    return sizes;
+}
+
+test('whole and part hashes share a read with native, failed and unavailable Web Crypto', async () => {
+    const MiB = 1048576;
+    const bytes = Buffer.alloc(17 * MiB + 57);
+    for (let i = 0; i < bytes.length; i++) bytes[i] = i % 251;
+    for (const [crypto, size, chunkSize] of [
+        [webcrypto, 129, 63], [webcrypto, bytes.length, 2 * MiB],
+        [webcrypto, bytes.length, 2 * MiB + 3], [undefined, 213, 7],
+        [undefined, 3 * MiB + 55, MiB + 19], [{subtle:{digest() { throw Error('disabled'); }}}, MiB + 56, 1001]
+    ]) {
+        const context = environment();
+        context.self.crypto = crypto;
+        context.matchMedia = () => ({matches:true});
+        context.filemanUploadCenter.partHashing = {chunkSize, maxParts:8192};
+        const reads = measureReads(context), source = bytes.subarray(0, size);
+        const verified = await context.filemanHashUpload(file(source), () => false, true);
+        assert.equal(verified.sha256, hash(source));
+        assert.equal(reads.reduce((sum, n) => sum + n, 0), size);
+        if (size > 16 * MiB || !crypto) assert.ok(Math.max(...reads) <= MiB);
+        assert.equal(verified.parts.hashes.length, Math.ceil(size / chunkSize));
+        for (const [i, digest] of verified.parts.hashes.entries()) {
+            assert.equal(digest, hash(source.subarray(i * chunkSize, (i + 1) * chunkSize)));
+        }
+    }
+});
+
+test('only managed multi-part uploads within the index limit precompute part hashes', async () => {
+    const context = environment();
+    const check = (managed, server) => context.filemanHashUpload(original, () => false, managed, server);
+    assert.equal((await check(true)).parts, null);
+    context.filemanUploadCenter.partHashing = {chunkSize:4, maxParts:3};
+    assert.equal((await check(false)).parts, null);
+    assert.equal((await check(true, {chunkSize:4})).parts, null);
+    for (const chunkSize of [0, 3, 10, 11]) {
+        context.filemanUploadCenter.partHashing.chunkSize = chunkSize;
+        assert.equal((await check(true)).parts, null);
+    }
+    const {parts} = await check(true, {chunkSize:4, matchParts:32, missing:[[0,0],[2,2]]});
+    assert.equal(parts.chunkSize, 4);
+    assert.deepEqual(Array.from(parts.hashes), [hash('abcd'), undefined, hash('ij')]);
+});
+
+test('the negotiated chunk size wins and the transport reads only absent hashes', async () => {
+    for (const chunkSize of [4, 3]) {
+        const context = environment(), reads = measureReads(context), probes = [];
+        context.filemanUploadCenter.partHashing = {chunkSize:4, maxParts:8192};
+        context.filemanUploadStore = () => ({list:async () => [], save:async () => true, remove:async () => {}});
+        context.XMLHttpRequest = class {
+            open() {}
+            setRequestHeader() {}
+            send(body) {
+                const request = JSON.parse(body);
+                let reply = {ok:true};
+                if (request.init) {
+                    assert.equal(request.sha256, remote.sha256);
+                    assert.equal(request.parts, undefined);
+                    Object.assign(reply, {uploadId:remote.uploadId, chunkSize, matchParts:2});
+                } else if (request.action === 'parts') {
+                    probes.push(...request.parts);
+                    const received = Math.min(original.size, probes.length * chunkSize);
+                    Object.assign(reply, {matched:request.parts.map(([i]) => i), received});
+                    if (received === original.size) Object.assign(reply, result);
+                }
+                this.status = 200;
+                this.responseText = JSON.stringify(reply);
+                this.onloadend();
+            }
+        };
+        let attached;
+        const manager = context.filemanUploadManager({app:'test', owner:'owner', restore:false},
+            null, (job, receipt) => { attached = receipt.fh; return true; });
+        await manager.add([original], false);
+        assert.equal(attached, result.fh);
+        assert.deepEqual(reads, chunkSize === 4 ? [10] : [10, 3, 3, 3, 1]);
+        const text = await original.text();
+        assert.equal(probes.length, Math.ceil(text.length / chunkSize));
+        for (const [i, digest] of probes) assert.equal(digest, hash(text.slice(i * chunkSize, (i + 1) * chunkSize)));
+    }
+});
+
+test('pause during hashing drops incomplete results, pause during transfer preserves them', async () => {
+    const {context, open, server, calls, records} = fixture();
+    context.filemanUploadCenter.partHashing = {chunkSize:4, maxParts:8192};
+    context.self.crypto = null;
+    const dialog = open(), job = dialog.prepare(original, false);
+    const read = context.readBlobBuffer, sizes = [];
+    context.readBlobBuffer = async blob => {
+        sizes.push(blob.size);
+        if (sizes.length === 1) await job.command('pause');
+        return read(blob);
+    };
+    server.send = () => interrupted;
+    const running = dialog.run(job);
+    await tick();
+    assert.equal(job.state, 'paused');
+    assert.ok(!job.verified);
+    assert.deepEqual(calls, ['pending']);
+    await job.command('resume');
+    await running;
+    assert.equal(job.state, 'interrupted');
+    assert.deepEqual(sizes, [4, 4, 4, 2]);
+    assert.equal(job.verified.parts.hashes[1], hash('efgh'));
+    assert.equal(JSON.stringify([...records.values()]).includes(hash('efgh')), false);
+    await job.command('pause');
+    server.send = () => result;
+    await job.command('resume');
+    assert.deepEqual(sizes, [4, 4, 4, 2]);
+    assert.equal(job.verified, null);
+});
+
+test('recovery uses the original session size and hashes only missing parts after reload', async () => {
+    const {context, open, server, records, copies} = fixture();
+    const reads = measureReads(context), key = 'a'.repeat(32);
+    context.filemanUploadCenter.partHashing = {chunkSize:3, maxParts:8192};
+    records.set(key, {...remote, key, page:'dialog', copied:true});
+    copies.set(key, original);
+    Object.assign(server.status, {chunkSize:4, matchParts:32, missing:[[1,2]]});
+    server.send = () => interrupted;
+    const dialog = open();
+    await dialog.ready;
+    await dialog.online();
+    const job = dialog.first();
+    assert.deepEqual(Array.from(job.verified.parts.hashes), [undefined, hash('efgh'), hash('ij')]);
+    assert.deepEqual(reads, [10]);
+    await dialog.cancel(job);
+    assert.equal(job.verified, null);
+});
+
+test('selecting originals shares verification with resume but never with a replacement file', async () => {
+    const {context, open, server} = fixture();
+    const reads = measureReads(context);
+    context.filemanUploadCenter.partHashing = {chunkSize:4, maxParts:8192};
+    server.pending = [remote];
+    server.send = () => interrupted;
+    const dialog = open();
+    await dialog.ready;
+    const job = dialog.first();
+    await dialog.resume(job);
+    assert.equal(job.state, 'select');
+    const [[matched, selected]] = await context.filemanMatchOriginals([job], [original]);
+    await matched.command('select', selected);
+    assert.equal(job.state, 'interrupted');
+    assert.equal(job.verified.parts.hashes[0], hash('abcd'));
+    assert.deepEqual(reads, [10]);
+    await dialog.resume(job, file('Abcdefghij'));
+    assert.equal(job.state, 'mismatch');
+    assert.equal(job.verified, null);
+    assert.deepEqual(reads, [10, 10]);
+});
+
 test('OPFS copy above 128 MiB uses the current quota and cleans up incomplete writes', async () => {
     const context = environment();
     const MiB = 1048576, key = 'a'.repeat(32);

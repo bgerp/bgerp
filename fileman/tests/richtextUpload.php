@@ -201,6 +201,9 @@ class fancybox_Fancybox {
     }
 }
 // Двоичният транспорт има отделни HTTP тестове в raw-upload.mjs.
+class fileman_Setup {
+    static function get($key) { return $key === 'CHUNK_SIZE' ? 524288 : null; }
+}
 class fileman_ChunkedUpload {
     const MAX_SECONDS = 43200;
     const DIALOG_SCOPE = 'dialog|';
@@ -247,6 +250,7 @@ require getFullPath('fileman/FileSafety.class.php');
 require getFullPath('fileman/Download.class.php');
 require getFullPath('fileman/RichtextMedia.class.php');
 require getFullPath('fileman/RichTextPlg.class.php');
+require getFullPath('fileman/ChunkHashes.class.php');
 require getFullPath('fileman/Upload.class.php');
 require getFullPath('cms/GalleryImages.class.php');
 
@@ -472,6 +476,8 @@ try {
     fileman_Upload::addUploadCenter($tpl);
     checkPaste(preg_match('/filemanUploadCenter\((.+)\);/', $tpl->html, $match), 'upload center settings');
     $settings = json_decode($match[1], true);
+    checkPaste($settings['partHashing'] === array('chunkSize'=>524288, 'maxParts'=>fileman_ChunkHashes::MAX_PARTS),
+        'upload center advertises configured part size and index limit before init');
     $controller = new fileman_Upload();
     $resume = function ($id) use ($controller) {
         Fixture::$initSize = array('continuation'=>$id, 'bucketId'=>77, 'callback'=>'wrong');

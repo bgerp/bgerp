@@ -13,6 +13,7 @@ function filemanUploadCenter(text) {
     }
     const busName = 'fileman-' + text.app + '-' + text.owner;
     filemanUploadCenter.scope = busName;
+    filemanUploadCenter.partHashing = text.partHashing;
     const store = filemanUploadStore(text.app);
     const jobs = new Map(), rows = new Map(), remote = new Map();
     const progressViews = new Map();
