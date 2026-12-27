@@ -5,7 +5,7 @@
  */
 function v2Init(comboLabels, cellLabels) {
     v2InitIcons();
-    v2InitUserAvatar();
+    v2InitUserAvatars();
     v2InitComboSuggestions(comboLabels);
     v2InitCellPreviews(cellLabels);
     document.addEventListener('pointerdown', v2StartTableDrag);
@@ -174,24 +174,32 @@ function v2Init(comboLabels, cellLabels) {
 }
 
 
-/** При липсващ аватар за Retina браузърът не опитва сам обикновения src. */
-function v2InitUserAvatar() {
-    var img = document.querySelector('.v2-user .v2-dropdown-toggle img');
-    if (!img) return;
+/** При липсваща снимка опитваме обикновения src преди да покажем инициалите. */
+function v2InitUserAvatars() {
+    var selector = 'img[data-avatar-initials]';
 
-    function checkImage() {
+    function checkImage(img) {
         // thumb_Img може да върне прозрачен пиксел вместо снимка.
         if (!img.complete || img.naturalWidth > 1) return;
         if (img.hasAttribute('srcset') && img.currentSrc !== img.src) {
             img.removeAttribute('srcset');
             return;
         }
-        var nick = $('.v2-user .profile').first().text().trim();
-        $('<span class="v2-avatar-initial">').text(nick.charAt(0).toUpperCase() || '?').replaceAll(img);
+        var initials = document.createElement('span');
+        initials.className = 'v2-avatar-initial';
+        initials.textContent = img.dataset.avatarInitials;
+        if (img.style.width) initials.style.setProperty('--avatar-width', img.style.width);
+        (img.closest('a.fancybox') || img).replaceWith(initials);
     }
 
-    $(img).on('load error', checkImage);
-    checkImage();
+    // Събитията на изображенията не се разпространяват нагоре. Слушаме и за добавени с AJAX аватари.
+    function onImage(event) {
+        if (event.target.tagName === 'IMG' && event.target.matches(selector)) checkImage(event.target);
+    }
+
+    document.addEventListener('load', onImage, true);
+    document.addEventListener('error', onImage, true);
+    document.querySelectorAll(selector).forEach(checkImage);
 }
 
 

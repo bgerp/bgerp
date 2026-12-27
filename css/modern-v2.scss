@@ -904,6 +904,26 @@ $v2-bell-red: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' 
     }
 }
 
+/* Инициали при липсваща снимка */
+.v2-avatar-initial {
+    --avatar-size: var(--avatar-width, 100px);
+    display: inline-block;
+    width: var(--avatar-size);
+    height: var(--avatar-size);
+    line-height: var(--avatar-size);
+    font-size: unquote("calc(var(--avatar-size) * 0.4)");
+    font-weight: 600;
+    text-align: center;
+    text-shadow: none;
+    border-radius: 50%;
+    background: var(--ui-accent-soft);
+    color: var(--ui-accent-dark);
+}
+.profile-image .v2-avatar-initial {
+    --avatar-size: 100px;
+    display: block;
+}
+
 /* падащо меню (потребител) */
 .v2-dropdown {
     position: relative;
@@ -916,18 +936,11 @@ $v2-bell-red: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' 
         border-radius: 20px;
         background: transparent url('../img/16/arrow_down3.png') right 3px center no-repeat;
         transition: background-color 0.15s ease;
-        img, .v2-avatar-initial {
+        img {
             width: 32px;
             height: 32px;
             border-radius: 50%;
             display: block;
-        }
-        .v2-avatar-initial {
-            background: var(--ui-accent-soft);
-            color: var(--ui-accent-dark);
-            font-weight: 600;
-            line-height: 32px;
-            text-align: center;
         }
         &:hover {
             background-color: $ui-bg-hover;
@@ -4305,10 +4318,11 @@ html.v2-embed {
         .wide-profile-info, .wide-profile-info > tbody, .wide-profile-info > tbody > tr, .wide-profile-info > tbody > tr > td {
             display: contents;
         }
-        .gravatar-box img {
+        .gravatar-box img, .gravatar-box .v2-avatar-initial {
+            --avatar-size: 52px;
             order: -1;
-            width: 52px !important;
-            height: 52px !important;
+            width: var(--avatar-size) !important;
+            height: var(--avatar-size) !important;
             min-height: 0 !important;
             border-radius: 50%;
             object-fit: cover;
@@ -4316,7 +4330,7 @@ html.v2-embed {
             margin-bottom: 6px;
             box-shadow: 0 0 0 2px #fff, 0 1px 3px rgba(16, 24, 40, 0.15);
         }
-        .gravatar-box img[src*="/img/1x1"] {
+        .gravatar-box img[src*="/img/1x1"]:not([data-avatar-initials]) {
             display: none;
         }
         .name-box {
@@ -4444,9 +4458,8 @@ html.v2-embed {
         border-right: none !important;
         border-bottom: 1px solid $ui-border !important;
         text-align: left;
-        .gravatar-box img {
-            width: 32px !important;
-            height: 32px !important;
+        .gravatar-box img, .gravatar-box .v2-avatar-initial {
+            --avatar-size: 32px;
             margin: 0;
         }
         ul.history.summary {

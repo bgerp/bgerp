@@ -762,6 +762,27 @@ h3 {
         background-color: #fee2e2; }
 
 /*
+ * Инициали при липсваща снимка
+ */
+.v2-avatar-initial {
+  --avatar-size: var(--avatar-width, 100px);
+  display: inline-block;
+  width: var(--avatar-size);
+  height: var(--avatar-size);
+  line-height: var(--avatar-size);
+  font-size: calc(var(--avatar-size) * 0.4);
+  font-weight: 600;
+  text-align: center;
+  text-shadow: none;
+  border-radius: 50%;
+  background: var(--ui-accent-soft);
+  color: var(--ui-accent-dark); }
+
+.profile-image .v2-avatar-initial {
+  --avatar-size: 100px;
+  display: block; }
+
+/*
  * падащо меню (потребител)
  */
 .v2-dropdown {
@@ -775,18 +796,11 @@ h3 {
     border-radius: 20px;
     background: rgba(0, 0, 0, 0) url('../img/16/arrow_down3.png') right 3px center no-repeat;
     transition: background-color 0.15s ease; }
-    .v2-dropdown .v2-dropdown-toggle img,
-    .v2-dropdown .v2-dropdown-toggle .v2-avatar-initial {
+    .v2-dropdown .v2-dropdown-toggle img {
       width: 32px;
       height: 32px;
       border-radius: 50%;
       display: block; }
-    .v2-dropdown .v2-dropdown-toggle .v2-avatar-initial {
-      background: var(--ui-accent-soft);
-      color: var(--ui-accent-dark);
-      font-weight: 600;
-      line-height: 32px;
-      text-align: center; }
     .v2-dropdown .v2-dropdown-toggle:hover {
       background-color: #f3f4f6; }
   .v2-dropdown .v2-dropdown-menu {
@@ -4656,17 +4670,19 @@ html.v2-embed {
     .doc_Containers > .single-thread > .listRows > table.listTable > tbody > tr > td:first-child .wide-profile-info > tbody > tr,
     .doc_Containers > .single-thread > .listRows > table.listTable > tbody > tr > td:first-child .wide-profile-info > tbody > tr > td {
       display: contents; }
-    .doc_Containers > .single-thread > .listRows > table.listTable > tbody > tr > td:first-child .gravatar-box img {
+    .doc_Containers > .single-thread > .listRows > table.listTable > tbody > tr > td:first-child .gravatar-box img,
+    .doc_Containers > .single-thread > .listRows > table.listTable > tbody > tr > td:first-child .gravatar-box .v2-avatar-initial {
+      --avatar-size: 52px;
       order: -1;
-      width: 52px !important;
-      height: 52px !important;
+      width: var(--avatar-size) !important;
+      height: var(--avatar-size) !important;
       min-height: 0 !important;
       border-radius: 50%;
       object-fit: cover;
       display: block;
       margin-bottom: 6px;
       box-shadow: 0 0 0 2px white, 0 1px 3px rgba(16, 24, 40, 0.15); }
-    .doc_Containers > .single-thread > .listRows > table.listTable > tbody > tr > td:first-child .gravatar-box img[src*="/img/1x1"] {
+    .doc_Containers > .single-thread > .listRows > table.listTable > tbody > tr > td:first-child .gravatar-box img[src*="/img/1x1"]:not([data-avatar-initials]) {
       display: none; }
     .doc_Containers > .single-thread > .listRows > table.listTable > tbody > tr > td:first-child .name-box {
       font-weight: 600;
@@ -4784,9 +4800,9 @@ html.v2-embed {
     border-right: none !important;
     border-bottom: 1px solid #e4e7ec !important;
     text-align: left; }
-    .narrow .doc_Containers > .single-thread > .listRows > table.listTable > tbody > tr > td:first-child .gravatar-box img {
-      width: 32px !important;
-      height: 32px !important;
+    .narrow .doc_Containers > .single-thread > .listRows > table.listTable > tbody > tr > td:first-child .gravatar-box img,
+    .narrow .doc_Containers > .single-thread > .listRows > table.listTable > tbody > tr > td:first-child .gravatar-box .v2-avatar-initial {
+      --avatar-size: 32px;
       margin: 0; }
     .narrow .doc_Containers > .single-thread > .listRows > table.listTable > tbody > tr > td:first-child ul.history.summary {
       margin: 0; }
