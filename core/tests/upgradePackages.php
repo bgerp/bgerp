@@ -13,7 +13,7 @@ mkdir(EF_TEMP_PATH);
 define('EF_SETUP_LOG_PATH', EF_TEMP_PATH . '/setup.html');
 register_shutdown_function(function () {
     foreach (glob(EF_TEMP_PATH . '/*.html') as $path) unlink($path);
-    foreach (array('.worker', '.result') as $suffix) {
+    foreach (array('.lock', '.result') as $suffix) {
         if (is_file(EF_SETUP_LOG_PATH . $suffix)) unlink(EF_SETUP_LOG_PATH . $suffix);
     }
     rmdir(EF_TEMP_PATH);
@@ -248,6 +248,13 @@ checkSetup(readSetupResult() === 'failed', 'Interrupted worker cannot look succe
 $worker = lockSetupWorker();
 checkSetup(readSetupResult() === 'running', 'Keep waiting for a running worker');
 checkSetup($worker && !lockSetupWorker(), 'Only one update worker may run');
+if (DIRECTORY_SEPARATOR === '/') {
+    // Програма, останала да работи след инициализацията, не бива да спира следващата
+    pclose(popen('nohup sleep 5 > /dev/null 2>&1 &', 'r'));
+    fclose($worker);
+    $worker = lockSetupWorker();
+    checkSetup(is_resource($worker), 'Background program must not keep the update lock');
+}
 fclose($worker);
 function setupUnlock() {}
 $begin = strpos($source, '    $setupFlag = true;', strpos($source, "if (\$step == 'start')"));

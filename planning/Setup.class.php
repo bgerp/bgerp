@@ -592,8 +592,8 @@ class planning_Setup extends core_ProtoSetup
     {
         $res = parent::loadSetupData($itr);
 
-        $showIndTimeRoles = core_Packs::getConfigValue('planning', 'PLANNING_SHOW_IND_TIME_ROLES') ?? '';
-        if (strlen($showIndTimeRoles) === 0) {
+        $config = core_Packs::getConfig('planning');
+        if (!$config->isConfigured('PLANNING_SHOW_IND_TIME_ROLES')) {
             core_Packs::setConfig('planning', array('PLANNING_SHOW_IND_TIME_ROLES' => core_Roles::getRolesAsKeylist('hr,task,manager,ceo')));
         }
 

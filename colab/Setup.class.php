@@ -287,7 +287,7 @@ class colab_Setup extends core_ProtoSetup
     {
         $res = '';
         $config = core_Packs::getConfig('colab');
-        if (strlen($config->COLAB_CREATABLE_DOCUMENTS_LIST) === 0) {
+        if (!$config->isConfigured('COLAB_CREATABLE_DOCUMENTS_LIST')) {
             $res = self::forceCreatableDocuments();
         }
 

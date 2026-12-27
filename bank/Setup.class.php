@@ -150,7 +150,7 @@ class bank_Setup extends core_ProtoSetup
      */
     public function setPostalTransferAccounts2645()
     {
-        if (!empty(core_Packs::getConfigValue('bank', 'BANK_POSTAL_TRANSFER_ACCOUNTS'))) return;
+        if (core_Packs::getConfig('bank')->isConfigured('BANK_POSTAL_TRANSFER_ACCOUNTS')) return;
 
         $accounts = array();
         $query = bank_OwnAccounts::getQuery();

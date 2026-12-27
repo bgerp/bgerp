@@ -1731,7 +1731,8 @@ function contentFlush($content)
  */
 function lockSetupWorker()
 {
-    $file = fopen(EF_SETUP_LOG_PATH . '.worker', 'c');
+    // 'e' - външните програми, пуснати при инициализацията (напр. Office), не наследяват ключалката
+    $file = fopen(EF_SETUP_LOG_PATH . '.lock', 'ce');
     if ($file && flock($file, LOCK_EX | LOCK_NB)) {
         return $file;
     }

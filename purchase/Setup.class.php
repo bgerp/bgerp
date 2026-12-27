@@ -283,7 +283,7 @@ class purchase_Setup extends core_ProtoSetup
         
         // Добавяне на дефолтни роли за бутоните
         foreach (array('PURCHASE_ADD_BY_PRODUCT_BTN', 'PURCHASE_ADD_BY_LIST_BTN') as $const) {
-            if (strlen($config->{$const}) === 0) {
+            if (!$config->isConfigured($const)) {
                 $keylist = core_Roles::getRolesAsKeylist('purchase,ceo');
                 core_Packs::setConfig('purchase', array($const => $keylist));
             }
@@ -305,7 +305,8 @@ class purchase_Setup extends core_ProtoSetup
 
         // Системният артикул "ДДС по внос" по подразбиране за митническите декларации
         $config = core_Packs::getConfig('purchase');
-        if (empty($config->PURCHASE_IMPORT_VAT_PRODUCT_ID)) {
+        // Конфигурацията се чете през __get(). empty() без __isset() пропуска избрания артикул.
+        if (!$config->PURCHASE_IMPORT_VAT_PRODUCT_ID) {
             $importVatId = cat_Products::fetchField("#code = 'importVat'", 'id');
             if ($importVatId) {
                 core_Packs::setConfig('purchase', array('PURCHASE_IMPORT_VAT_PRODUCT_ID' => $importVatId));
