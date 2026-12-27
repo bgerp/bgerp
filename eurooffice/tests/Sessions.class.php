@@ -90,7 +90,11 @@ class eurooffice_tests_Sessions extends unit_Class
         self::check(fileman_Versions::count(array("#fileHnd = '[#1#]'", $fh)) == 0, 'no version on connect');
 
         // Два записа в сесията: една нова версия
-        self::check(!eurooffice_Sessions::saveContent($s, 'invalid', array(1)), 'invalid editor output refused');
+        $risky = self::docx();
+        $marked = fileman_Files::fetchByFh(fileman::absorbStr($risky, self::$bucket, 'eurooffice-risk.docx'));
+        $marked->dangerRate = 0.000001;
+        fileman_Files::save($marked, 'dangerRate');
+        self::check(!eurooffice_Sessions::saveContent($s, $risky, array(1)), 'content with a virus risk refused');
         self::check(fileman_Versions::count(array("#fileHnd = '[#1#]'", $fh)) == 0, 'refusal did not create a version');
         eurooffice_Sessions::saveContent($s, self::docx(), array(1));
         $v = $s->versionId;
@@ -249,6 +253,40 @@ class eurooffice_tests_Sessions extends unit_Class
         $file->dangerRate = 0.000001;
         fileman_Files::save($file, 'dangerRate');
         self::check(!eurooffice_Access::openSource($ticket), 'positive risk after issuing the ticket');
+    }
+
+
+    /** Картинката се дава само с връзка за картинка, а другите файлове не могат да се вмъкнат. */
+    public static function test_insertImage($mvc)
+    {
+        $bytes = base64_decode('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==');
+        $image = fileman_Files::fetchByFh(fileman::absorbStr($bytes, self::$bucket, 'eurooffice-image.png'));
+        $doc = fileman_Files::fetchByFh(fileman::absorbStr(self::docx(), self::$bucket, 'eurooffice-image.docx'));
+        $member = eurooffice_Access::current(true);
+
+        self::check(eurooffice_Sessions::canInsertImage($image), 'image accepted');
+        self::check(!eurooffice_Sessions::canInsertImage($doc), 'document refused as an image');
+        $rejected = clone $image;
+        $rejected->state = 'rejected';
+        self::check(!eurooffice_Sessions::canInsertImage($rejected), 'withdrawn image refused');
+
+        $data = eurooffice_Sessions::getImageData($image, 'fill', $member);
+        $signed = eurooffice_Jwt::decode($data['token'], eurooffice_Setup::get('SECRET'));
+        self::check($data['c'] === 'fill' && $data['images'][0]['fileType'] === 'png', 'image parameters');
+        self::check(($signed['images'] ?? null) === $data['images'] && ($signed['exp'] ?? 0) === $member['until'], 'signed parameters');
+        $other = eurooffice_Sessions::getImageData($image, 'unknown', $member);
+        self::check($other['c'] === 'add', 'unknown command replaced');
+
+        self::check(preg_match('/[a-f0-9]{48}/', $data['images'][0]['url'], $match), 'ticket in the address');
+        $download = eurooffice_Access::openSource($match[0] ?? '');
+        self::check($download && stream_get_contents($download['stream']) === $bytes, 'image bytes');
+        if ($download) {
+            fclose($download['stream']);
+        }
+        self::check(!eurooffice_Access::openSource(eurooffice_Access::sourceTicket($image, $member)), 'image refused as a document source');
+        self::check(!eurooffice_Access::openSource(eurooffice_Access::sourceTicket($doc, $member, true)), 'document refused as an image source');
+        $expired = array('until' => time() - 1) + $member;
+        self::check(!eurooffice_Access::openSource(eurooffice_Access::sourceTicket($image, $expired, true)), 'expired login');
     }
 
 

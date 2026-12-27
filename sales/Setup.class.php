@@ -662,7 +662,7 @@ class sales_Setup extends core_ProtoSetup
             'SALES_ADD_BY_LIST_BTN',
             'SALES_ADD_BY_IMPORT_BTN'
         ) as $const) {
-            if (strlen($config->{$const}) === 0) {
+            if (!$config->isConfigured($const)) {
                 $keylist = core_Roles::getRolesAsKeylist('sales,ceo');
                 core_Packs::setConfig('sales', array(
                     $const => $keylist
@@ -671,7 +671,7 @@ class sales_Setup extends core_ProtoSetup
         }
         
         // Ако няма посочени от потребителя сметки за синхронизация
-        if (strlen($config->SALES_TRANSPORT_PRODUCTS_ID) === 0) {
+        if (!$config->isConfigured('SALES_TRANSPORT_PRODUCTS_ID')) {
             $transportId = cat_Products::fetchField("#code = 'transport'", 'id');
             if ($transportId) {
                 $products = array(

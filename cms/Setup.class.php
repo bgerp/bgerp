@@ -207,8 +207,11 @@ class cms_Setup extends core_ProtoSetup
         $Bucket = cls::get('fileman_Buckets');
         $html .= $Bucket->createBucket('cms_Audio', 'Аудио файлове', 'mp3,ogg,wav', '60MB', 'user', 'every_one');
 
-        $disableFor = keylist::addKey('', core_Roles::fetchByName('powerUser'));
-        core_Packs::setConfig('cms', array('CMS_COPY_DISABLE_FOR' => $disableFor));
+        $config = core_Packs::getConfig('cms');
+        if (!$config->isConfigured('CMS_COPY_DISABLE_FOR')) {
+            $disableFor = keylist::addKey('', core_Roles::fetchByName('powerUser'));
+            core_Packs::setConfig('cms', array('CMS_COPY_DISABLE_FOR' => $disableFor));
+        }
         
         // Зареждаме мениджъра на плъгините
         $Plugins = cls::get('core_Plugins');

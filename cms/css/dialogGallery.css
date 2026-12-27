@@ -1,3 +1,41 @@
+.ef-dialog-content .cssGallery .dialog-close {
+    display: none;
+}
+.ef-dialog-content .cssGallery .tab a.tab-title {
+    display: inline-flex;
+    align-items: center;
+    min-height: 32px;
+    margin: 0;
+}
+
+.ef-dialog-content .cssGallery .tab:first-child {
+    margin-left: 0 !important;
+}
+.ef-dialog-content .cssGallery .fileman_Upload {
+    background-image: url('../../img/16/upload.png');
+}
+.ef-dialog-content .cssGallery .tab-title {
+    background-position: left center;
+}
+.ef-dialog-content body.dialog-window {
+    overflow: auto;
+}
+@media (max-width: 600px) {
+    .ef-dialog-content .cssGallery .formElement .notAllowEmptyRadioHolder,
+    .ef-dialog-content .cssGallery .notAllowEmptyRadioHolder .keylist,
+    .ef-dialog-content .cssGallery .notAllowEmptyRadioHolder tbody {
+        display: block;
+        max-width: 100%;
+    }
+    .ef-dialog-content .cssGallery .notAllowEmptyRadioHolder tr {
+        display: flex;
+        flex-wrap: wrap;
+    }
+    .ef-dialog-content .cssGallery .notAllowEmptyRadioHolder td {
+        padding: 6px 4px;
+    }
+}
+
 .galleryListTable{
 	max-height: 460px;
 	overflow: auto;

@@ -2,37 +2,20 @@
 
 
 /**
- * Клас 'codemirror_Setup'
- *
- * Исталиране/деинсталиране на Apachetika
- *
- *
- * @category  bgerp
- * @package   codemirror
- *
- * @author    Gabriela Petrova <gab4eto@gmail.com>
- * @copyright 2006 - 2015 Experta OOD
- * @license   GPL 3
- *
- * @since     v 0.1
- * @link
+ * CodeMirror 6 за текстови полета и редактори на файлове.
  */
 class codemirror_Setup extends core_ProtoSetup
 {
-    /**
-     * Версия на пакета
-     */
-    public $version = '0.1';
-    
-    
-    /**
-     * Описание на модула
-     */
-    public $info = 'Гъвкав текстов редактор за код';
-    
-    
-    /**
-     * Пакет без инсталация
-     */
-    public $noInstall = true;
+    public $version = '6.0';
+
+    public $info = 'Текстов редактор CodeMirror 6';
+
+
+    public function install()
+    {
+        $html = parent::install();
+        $html .= core_Plugins::installPlugin('CodeMirror за текстови полета', 'codemirror_Plugin', 'type_Text', 'private');
+
+        return $html;
+    }
 }

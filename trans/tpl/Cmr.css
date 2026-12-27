@@ -110,6 +110,7 @@
 @page cmr {
     size: A4 portrait;
     margin: 10mm;
+    @bottom-right { content: ''; }
 }
 
 @media print {

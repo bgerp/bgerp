@@ -1,0 +1,162 @@
+<div class="singleView">
+    [#SingleToolbar#]
+    <div class="info-table">
+        <h2 style="line-height:30px" class="[#STATE_CLASS#]">[#SingleTitle#]</h2>
+
+        <!--ET_BEGIN pauseReason-->
+        <div class="formError" style="margin-bottom:10px;"><b>|Причина за пауза|*:</b> [#pauseReason#]</div>
+        <!--ET_END pauseReason-->
+
+        <fieldset class="detail-info">
+            <legend class="groupTitle">|Изпълнение|*</legend>
+            <!--ET_BEGIN state-->
+            <div>|Състояние|*: <b>[#state#]</b></div>
+            <!--ET_END state-->
+            <!--ET_BEGIN nextRunOn-->
+            <div>|Следващо изпълнение|*: <b>[#nextRunOn#]</b></div>
+            <!--ET_END nextRunOn-->
+            <!--ET_BEGIN lastRunOn-->
+            <div>|Последно изпълнение|*: <b>[#lastRunOn#]</b></div>
+            <!--ET_END lastRunOn-->
+            <!--ET_BEGIN lastSuccessOn-->
+            <div>|Последно успешно|*: <b>[#lastSuccessOn#]</b></div>
+            <!--ET_END lastSuccessOn-->
+            <!--ET_BEGIN runsCount-->
+            <div>|Изпълнения|*: <b>[#runsCount#]</b></div>
+            <!--ET_END runsCount-->
+            <!--ET_BEGIN consecutiveFailures-->
+            <div>|Поредни грешки|*: <b>[#consecutiveFailures#]</b></div>
+            <!--ET_END consecutiveFailures-->
+            <!--ET_BEGIN lastSessionId-->
+            <div>|Последна сесия|*: <b>[#lastSessionId#]</b></div>
+            <!--ET_END lastSessionId-->
+        </fieldset>
+
+        <fieldset class="detail-info">
+            <legend class="groupTitle">|Разписание|*</legend>
+            <!--ET_BEGIN scheduleType-->
+            <div>|Вид|*: <b>[#scheduleType#]</b></div>
+            <!--ET_END scheduleType-->
+            <!--ET_BEGIN runAt-->
+            <div>|Дата и час|*: <b>[#runAt#]</b></div>
+            <!--ET_END runAt-->
+            <!--ET_BEGIN intervalMinutes-->
+            <div>|Интервал|*: <b>[#intervalMinutes#]</b></div>
+            <!--ET_END intervalMinutes-->
+            <!--ET_BEGIN weekday-->
+            <div>|Ден|*: <b>[#weekday#]</b></div>
+            <!--ET_END weekday-->
+            <!--ET_BEGIN monthDay-->
+            <div>|Ден от месеца|*: <b>[#monthDay#]</b></div>
+            <!--ET_END monthDay-->
+            <!--ET_BEGIN timeOfDay-->
+            <div>|Час|*: <b>[#timeOfDay#]</b></div>
+            <!--ET_END timeOfDay-->
+            <!--ET_BEGIN activeHours-->
+            <div>|Активно|*: <b>[#activeHours#]</b></div>
+            <!--ET_END activeHours-->
+            <!--ET_BEGIN activeWeekdays-->
+            <div>|Дни|*: <b>[#activeWeekdays#]</b></div>
+            <!--ET_END activeWeekdays-->
+            <!--ET_BEGIN timezone-->
+            <div>|Часова зона|*: <b>[#timezone#]</b></div>
+            <!--ET_END timezone-->
+            <!--ET_BEGIN maxRuns-->
+            <div>|Брой изпълнения|*: <b>[#maxRuns#]</b></div>
+            <!--ET_END maxRuns-->
+            <!--ET_BEGIN expiresOn-->
+            <div>|Краен срок|*: <b>[#expiresOn#]</b></div>
+            <!--ET_END expiresOn-->
+        </fieldset>
+
+        <!--ET_BEGIN watchBlock-->
+        <fieldset class="detail-info">
+            <legend class="groupTitle">|Условие|*</legend>
+            <!--ET_BEGIN watchFolders-->
+            <div>|Промени в папки|*: <b>[#watchFolders#]</b></div>
+            <!--ET_END watchFolders-->
+            <!--ET_BEGIN watchDocTypes-->
+            <div>|Видове документи|*: <b>[#watchDocTypes#]</b></div>
+            <!--ET_END watchDocTypes-->
+            <!--ET_BEGIN watchMode-->
+            <div>|Обработка|*: <b>[#watchMode#]</b></div>
+            <!--ET_END watchMode-->
+            <!--ET_BEGIN watchScope-->
+            <div>|Обхват|*: <b>[#watchScope#]</b></div>
+            <!--ET_END watchScope-->
+            <!--ET_BEGIN watchThreadStart-->
+            <div>|Нишки|*: <b>[#watchThreadStart#]</b></div>
+            <!--ET_END watchThreadStart-->
+            <!--ET_BEGIN watchSearch-->
+            <div>|Ключови думи|*: <b>[#watchSearch#]</b></div>
+            <!--ET_END watchSearch-->
+            <!--ET_BEGIN watchAuthor-->
+            <div>|Автор|*: <b>[#watchAuthor#]</b></div>
+            <!--ET_END watchAuthor-->
+            <!--ET_BEGIN watchStates-->
+            <div>|Състояния|*: <b>[#watchStates#]</b></div>
+            <!--ET_END watchStates-->
+            <!--ET_BEGIN watchTags-->
+            <div>|Тагове|*: [#watchTags#]</div>
+            <!--ET_END watchTags-->
+            <!--ET_BEGIN watchSince-->
+            <div>|Промени след|*: <b>[#watchSince#]</b></div>
+            <!--ET_END watchSince-->
+        </fieldset>
+        <!--ET_END watchBlock-->
+
+        <fieldset class="detail-info">
+            <legend class="groupTitle">|Разрешения|*</legend>
+            <!--ET_BEGIN ownerId-->
+            <div>|Собственик|*: <b>[#ownerId#]</b></div>
+            <!--ET_END ownerId-->
+            <!--ET_BEGIN permissions-->
+            <div>|Действия|*: <b>[#permissions#]</b></div>
+            <!--ET_END permissions-->
+            <!--ET_BEGIN extraRoles-->
+            <div>|Допълнителни роли|*: <b>[#extraRoles#]</b></div>
+            <!--ET_END extraRoles-->
+            <!--ET_BEGIN docAuthors-->
+            <div>|Документи от името на|*: <b>[#docAuthors#]</b></div>
+            <!--ET_END docAuthors-->
+            <!--ET_BEGIN sessionAccess-->
+            <div>|Достъп до сесиите|*: <b>[#sessionAccess#]</b></div>
+            <!--ET_END sessionAccess-->
+            <!--ET_BEGIN reasoningLevel-->
+            <div>|Усилие|*: <b>[#reasoningLevel#]</b></div>
+            <!--ET_END reasoningLevel-->
+            <!--ET_BEGIN skills-->
+            <div>|Умения|*: <b>[#skills#]</b></div>
+            <!--ET_END skills-->
+        </fieldset>
+
+        <!--ET_BEGIN instructions-->
+        <fieldset class="detail-info">
+            <legend class="groupTitle">|Инструкции|*</legend>
+            [#instructions#]
+        </fieldset>
+        <!--ET_END instructions-->
+
+        <!--ET_BEGIN lastResult-->
+        <fieldset class="detail-info">
+            <legend class="groupTitle">|Последен резултат|*</legend>
+            [#lastResult#]
+        </fieldset>
+        <!--ET_END lastResult-->
+
+        <fieldset class="detail-info">
+            <legend class="groupTitle">|Модифициране|*</legend>
+            <!--ET_BEGIN revision-->
+            <div>|Версия|*: <b>[#revision#]</b></div>
+            <!--ET_END revision-->
+            <!--ET_BEGIN createdOn-->
+            <div>|Създаване|*: <b>[#createdOn#]</b> |от|* [#createdBy#]</div>
+            <!--ET_END createdOn-->
+            <!--ET_BEGIN modifiedOn-->
+            <div>|Модифициране|*: <b>[#modifiedOn#]</b> |от|* [#modifiedBy#]</div>
+            <!--ET_END modifiedOn-->
+        </fieldset>
+    </div>
+    <div class="clearfix21"></div>
+    <div class="ai-task-details">[#DETAILS#]</div>
+</div>

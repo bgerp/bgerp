@@ -5,7 +5,6 @@
     <meta http-equiv="Content-Type" content="text/html;charset=UTF-8">
     <meta name="robots" content="noindex,nofollow">
     <title>[#httpStatusCode#] [#httpStatusMsg#]</title>
-    <script src="https://ajax.googleapis.com/ajax/libs/jquery/1.11.1/jquery.min.js"></script>
     <style>
         .dump {
             font-family: Consolas, Courier New, monospace;
@@ -170,19 +169,16 @@ div.simpleTabsContent.currentTab {
             </div>
     </!details>
     <script>
-        $('document').ready(function() {
-            $('.trigger').click(function(event) {
-                var obj = $(this).parent().children('ul')[0];
-                var sp = $(this);
-                if ($(obj).hasClass('hidden')) {
-                    $(sp).css('border-bottom', 'none');
-                    $(obj).removeClass('hidden').slideDown();
-                } else {
-                    $(sp).css('border-bottom', 'dotted 1px #bbb');
-                    $(obj).addClass('hidden').slideUp();
-                }
-                event.stopPropagation();
-            });
+        document.addEventListener('click', function (event) {
+            var trigger = event.target.closest('.trigger');
+            if (!trigger) return;
+
+            var list = trigger.nextElementSibling;
+            if (!list || list.tagName !== 'UL') return;
+
+            var hidden = list.classList.toggle('hidden');
+            list.style.display = hidden ? 'none' : '';
+            trigger.style.borderBottom = hidden ? 'dotted 1px #bbb' : 'none';
         });
 
         /**

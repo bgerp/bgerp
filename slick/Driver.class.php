@@ -43,6 +43,30 @@ class slick_Driver extends core_BaseClass
     }
     
     
+    /** Общи ресурси за библиотеката и прегледа в редактора. */
+    public static function getCoreAssets()
+    {
+        $ver = slick_Setup::get('VERSION');
+
+        return array('js' => "slick/{$ver}/js/slick.js", 'css' => "slick/{$ver}/css/slick.css");
+    }
+
+
+    public static function addAssets($tpl, $theme = true)
+    {
+        $assets = self::getCoreAssets();
+        $tpl->push($assets['js'], 'JS', true);
+        $tpl->push($assets['css'], 'CSS', true);
+        if ($theme) {
+            $ver = slick_Setup::get('VERSION');
+            $tpl->push("slick/{$ver}/css/slick-theme.css", 'CSS');
+            if ($ver === '2.0.1') {
+                $tpl->push('slick/lib/bgerp.css', 'CSS');
+            }
+        }
+    }
+
+
     /**
      * Връща HTML представянето на обекта
      *
@@ -102,19 +126,8 @@ class slick_Driver extends core_BaseClass
             $style = ' style="display:none;"';
         }
         
-        // Вземаме актуалната версия
-        $ver = slick_Setup::get('VERSION');
-        
-        // Включваме необходимия JS
-        $tpl->push("slick/{$ver}/js/slick.js", 'JS');
-        
-        // Включваме необходимия CSS
-        $tpl->push("slick/{$ver}/css/slick.css", 'CSS');
-        $tpl->push("slick/{$ver}/css/slick-theme.css", 'CSS');
-        if ($ver === '2.0.1') {
-            $tpl->push('slick/lib/bgerp.css', 'CSS');
-        }
-        
+        self::addAssets($tpl);
+
         $options = array(
             'slidesToShow' => 1,
             'adaptiveHeight' => true,

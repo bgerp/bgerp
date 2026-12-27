@@ -1315,6 +1315,7 @@ class core_Mvc extends core_FieldSet
                             }
                         }
                     } catch (core_exception_Expect $e) {
+                        core_ProtoSetup::$setupFailed = true;
                         reportException($e);
                         
                         if ($mfAttr->field) {
@@ -1408,6 +1409,7 @@ class core_Mvc extends core_FieldSet
                             $html .= "<li class=\"{$cssClass}\">{$act} индекс '<b>{$indRec->type}</b>' '<b>{$name}</b>' на полетата '<b>{$fieldsList}</b>'</li>";
                         }
                     } catch (core_exception_Expect $e) {
+                        core_ProtoSetup::$setupFailed = true;
                         reportException($e);
                         
                         $html .= "<li class='debug-error'>Проблем при {$act} индекс '<b>{$indRec->type}</b>' '<b>{$name}</b>' на полетата '<b>{$fieldsList}</b>', {$e->getMessage()}</li>";

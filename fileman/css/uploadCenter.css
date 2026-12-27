@@ -1,0 +1,74 @@
+.fm-upload-badge,
+.fm-upload-center {
+    font: 14px/1.45 system-ui, sans-serif;
+    color: #172f42;
+    background: white;
+    box-sizing: border-box;
+    box-shadow: 0 5px 24px #0e253432;
+    border: 1px solid #bdcdd5;
+    border-radius: 12px;
+}
+button.fm-upload-badge {
+    position: fixed;
+    z-index: 9999;
+    inset-inline-start: max(12px, env(safe-area-inset-left));
+    bottom: max(12px, env(safe-area-inset-bottom));
+    background: linear-gradient(to right,#087775 var(--fm-percent), #254760 var(--fm-percent));
+    border-color: #fff;
+    color: white;
+    padding: 9px 14px;
+    cursor: pointer;
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+}
+.fm-upload-badge[hidden], .fm-upload-center:not([open]) { display: none !important; }
+dialog.fm-upload-center[open] {
+    position: fixed;
+    inset: 0;
+    margin: auto;
+    z-index: 10000;
+    width: min(94vw, 35rem);
+    height: fit-content;
+    padding: 0;
+    overflow: hidden;
+}
+.fm-upload-center::backdrop { background: #10273a66; }
+.fm-upload-center header, .fm-upload-center .fm-upload-item, .fm-upload-center .fm-upload-actions {
+    display: flex;
+    gap: 8px;
+    align-items: center;
+}
+.fm-upload-center header {
+    justify-content: space-between;
+    font-size: 17px;
+    padding: 8px 14px;
+    background: #eff5f8;
+}
+.fm-upload-center .fm-upload-list { max-height: 70vh; max-height: 70dvh; overflow: auto; overscroll-behavior: contain; }
+.fm-upload-center section { padding: 14px; border-top: 1px solid #dfe8ed; }
+.fm-upload-center progress { width: 100%; accent-color: #087775; display: block; margin: 6px 0; }
+.fm-upload-center .fm-upload-actions { flex-wrap: wrap; }
+.fm-upload-center small { display: block; color: #486474; margin: 6px 0; }
+.fm-upload-center .fm-upload-item { font-size: 13px; border-top: 1px solid #e8eef1; min-height: 38px; }
+.fm-upload-center .fm-upload-item span:first-child { flex: 1; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.fm-upload-center .fm-upload-item span + span { color: #416077; max-width: 46%; }
+.fm-upload-center button {
+    border: 0;
+    background: transparent;
+    border-radius: 8px;
+    min-width: 36px;
+    min-height: 36px;
+    color: #254760;
+    cursor: pointer;
+    font: 20px system-ui, sans-serif;
+}
+.fm-upload-center .fm-upload-actions button { padding: 5px 10px; font-size: 14px; background: #e6f3f4; color: #005b5c; }
+.fm-upload-center button:hover { background: #d3e6ee; }
+.fm-upload-center .fm-upload-recent { padding-bottom: 10px; }
+.fm-upload-center .fm-upload-actions .fm-upload-delete { background: #fff0ed; color: #992c20; }
+.fm-upload-center .fm-upload-recent [role=alert] { color: #992c20; }
+.fm-upload-center button:disabled { opacity: .6; cursor: wait; }
+.fm-upload-center button.fm-upload-attach { font-size: 14px; color: #005b5c; background: #e6f3f4; }
+@media print {
+    .fm-upload-center, .fm-upload-badge { display: none !important; }
+}

@@ -96,7 +96,7 @@ class doc_plg_BusinessDoc extends core_Plugin
         }
         
         $form->title = 'Избор на папка';
-        $form->toolbar->addSbBtn('Напред', 'default', array('class' => 'btn-next fright'), 'ef_icon = img/16/move.png, title=Продължи нататък');
+        $form->toolbar->addSbBtn('Напред', 'default', array('class' => 'btn-next fright'), 'ef_icon = img/16/arrow_right.png, title=Продължи нататък');
         
         $form = $form->renderHtml();
         $tpl = $mvc->renderWrapping($form);

@@ -265,7 +265,29 @@ class doc_UnsortedFolders extends core_Master
             $form->FNC('cloneFolderSettings', 'enum(yes=Да,no=Не)', 'mandatory,caption=Клониране на настройките на папката->Избор,input,after=taskCloneState');
             $form->setDefault('cloneFolderSettings', (($mvc->cloneFolderSettings) ? 'yes' : 'no'));
             $form->setDefault('newStartDate', dt::now());
+        } elseif (empty($rec->id) && !empty($rec->contragentFolderId) && (empty($form->cmd) || Request::get('fixedContragent', 'int'))) {
+            // Контрагентът идва от линка, а не е избран във формата - показва се в заглавието
+            $form->setHidden('contragentFolderId');
+            $form->setHidden('fixedContragent', 1);
+            $data->contragentInTitle = true;
         }
+    }
+    
+    
+    /**
+     * Подготвя заглавието на формата
+     *
+     * @param stdClass $data
+     */
+    public function prepareEditTitle_($data)
+    {
+        if (empty($data->contragentInTitle)) {
+            
+            return parent::prepareEditTitle_($data);
+        }
+        
+        $Cover = doc_Folders::getCover($data->form->rec->contragentFolderId);
+        $data->form->title = '|*' . tr('Нов проект към контрагент||New project for counterparty') . ' ' . $Cover->getInstance()->getFormTitleLink($Cover->that);
     }
     
     

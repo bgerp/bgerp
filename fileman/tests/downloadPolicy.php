@@ -125,6 +125,9 @@ class core_Os
 class fileman_Files
 {
     public static $records = array(), $fetchCalls = 0, $blockedId = 0;
+    public static function haveRightFor($action, $file) {
+        return in_array($action, array('single', 'download'), true) && fileman_Versions::canReadVersion($file);
+    }
     public static function fetch($condition, $fields, $cache)
     {
         expect(!$cache, 'Read the current risk');
@@ -163,7 +166,8 @@ class core_Users
 {
     const SYSTEM_USER = -1;
     public static $role = 'partner';
-    public static function getCurrent() { return 2; }
+    public static $current = 2;
+    public static function getCurrent() { return self::$current; }
     public static function isPowerUser($userId = null) { return ($userId ?? self::getCurrent()) === 1; }
 }
 
@@ -190,6 +194,14 @@ class DownloadDocument
     public function haveRightFor($action, $userId) { return $action === 'single' && $userId === $this->reader; }
 }
 class ServeBodyReached extends RuntimeException {}
+// Спираме в началото на sendDownload(), преди изхода и приключването на PHP.
+class core_Session { public static function pause() { throw new ServeBodyReached(); } }
+class Redirect { public $url; public function __construct($url) { $this->url = $url; } }
+class fileman_Log
+{
+    public static $recent = array();
+    public static function updateLogInfo($file, $action) { self::$recent[] = array($file->fileHnd ?? null, $action); }
+}
 class fileman
 {
     public static $lastUse = array(), $extracted = array();
@@ -220,6 +232,7 @@ class DownloadPolicy
     }
 }
 require $framework . '/fileman/Download.class.php';
+require $framework . '/fileman/RichtextMedia.class.php';
 function failedDownloadOperation($call, $message)
 {
     $failed = false;
@@ -244,6 +257,34 @@ try {
     fileman_Files::$records['synthetic-handler'] = (object) array('id' => 11, 'fileHnd' => 'synthetic-handler',
         'name' => 'report.txt', 'path' => $original, 'fileLen' => filesize($original), 'dataId' => 101, 'state' => 'active',
         'modifiedOn' => '2025-01-01 00:00:00');
+    // Бутонът „Сваляне“ не трябва да отваря публично изображение в текущия прозорец.
+    cls::$instance = new fileman_Download(array(new DownloadPolicy()));
+    core_Users::$current = 1;
+    $image = clone fileman_Files::$records['synthetic-handler'];
+    $image->name = 'preview.webp';
+    $image->fileHnd = $imageFh = 'synthetic-image';
+    fileman_Files::$records[$imageFh] = $image;
+    Request::$values = array('fh' => $imageFh, 'forceDownload' => 1);
+    $streamed = false;
+    try {
+        cls::$instance->act_Download();
+    } catch (ServeBodyReached $done) {
+        unset($done); // Стекът на изключението задържа отворения файл под Windows.
+        $streamed = true;
+    }
+    verifyDownload($streamed && !core_Manager::$records && (DownloadPolicy::$headers['Content-Type'] ?? '') === 'image/webp'
+        && strpos(DownloadPolicy::$headers['Content-Disposition'] ?? '', 'attachment; filename="preview.webp"') === 0
+        && fileman_Log::$recent === array(array('synthetic-image', 'preview')), 'An explicit download streams an attachment for internal readers');
+    DownloadPolicy::$override = true;
+    DownloadPolicy::$result = '/authenticated/image';
+    verifyDownload((cls::$instance->act_Download()->url ?? null) === DownloadPolicy::$result && !core_Manager::$records,
+        'An explicit download honors a protected address from a plugin');
+    DownloadPolicy::$result = false;
+    failedDownloadOperation(function () { cls::$instance->act_Download(); }, 'A plugin may refuse an explicit download');
+    DownloadPolicy::$override = false;
+    unset(fileman_Files::$records[$imageFh]);
+    Request::$values = array();
+    core_Users::$current = 2;
     cls::$instance = new fileman_Download();
     verifyDownload(fileman_Download::getDownloadUrl('https://example.invalid/plain', 1, 'url') === 'https://example.invalid/plain',
         'A URL source remains unchanged without a plugin');
@@ -399,6 +440,10 @@ try {
     verifyDownload(DownloadPolicy::$headers === $expectedHeaders, 'Unmodified serve headers retain every native value');
     $expectedHeaders['Cache-Control'] = 'private, no-store';
     $expectedHeaders['Pragma'] = 'no-cache';
+    Request::$values['preview'] = 1;
+    serveDownloadFixture();
+    verifyDownload(DownloadPolicy::$headers === $expectedHeaders, 'The first inline preview cannot outlive an edit of the same handle');
+    unset(Request::$values['preview']);
     DownloadVersions::setVersions(array_slice($versions, 0, 2, true));
     $file->dataId = 102;
     serveDownloadFixture();
@@ -467,6 +512,42 @@ try {
         verifyDownload(($headers['Content-Type'] ?? '') === $type && strpos($headers['Content-Disposition'] ?? '', 'attachment;') === 0
             && ($headers['Cache-Control'] ?? '') === 'private, no-store', 'Download type and disposition: ' . $ext);
     }
+    doc_Containers::$documents[10]->state = 'active';
+    $recording = clone $old;
+    $recording->name = 'clip.mp4';
+    fileman_Files::$records['clip01-1'] = $recording;
+    DownloadVersions::setVersions($versions);
+    $_SERVER['REQUEST_METHOD'] = 'GET';
+    $_SERVER['HTTP_RANGE'] = 'bytes=2-5';
+    $play = fileman_Download::openPlayback('clip01-1', 'video');
+    verifyDownload($play['status'] === 206 && $play['headers']['Content-Type'] === 'video/mp4'
+        && $play['headers']['Content-Length'] === 4 && $play['headers']['Accept-Ranges'] === 'bytes'
+        && strpos($play['headers']['Content-Disposition'], 'inline;') === 0
+        && stream_get_contents($play['stream'], 4, $play['offset']) === 'ared',
+        'Playback seeks in the exact shared version without publishing it');
+    fclose($play['stream']);
+    doc_Containers::$documents[10]->state = 'rejected';
+    failedDownloadOperation(function () { fileman_Download::openPlayback('clip01-1', 'video'); }, 'Recheck rights on every range');
+    doc_Containers::$documents[10]->state = 'active';
+    failedDownloadOperation(function () { fileman_Download::openPlayback('clip01-1', 'audio'); }, 'Reject a different media type');
+    $recording->name = 'clip.html';
+    failedDownloadOperation(function () { fileman_Download::openPlayback('clip01-1', 'video'); }, 'Never serve arbitrary files inline');
+    $recording->name = 'clip.m4a';
+    $_SERVER['REQUEST_METHOD'] = 'HEAD';
+    $play = fileman_Download::openPlayback('clip01-1', 'audio');
+    verifyDownload($play['status'] === 200 && $play['headers']['Content-Type'] === 'audio/mp4'
+        && $play['headers']['Content-Length'] === filesize($snapshot) && $rows === serialize(core_Manager::$records),
+        'HEAD uses audio type without making a public link');
+    fclose($play['stream']);
+    $_SERVER = $server;
+    DownloadPolicy::$deny = true;
+    failedDownloadOperation(function () { fileman_Download::openPlayback('clip01-1', 'audio'); }, 'Playback honors the serving policy');
+    DownloadPolicy::$deny = false;
+    $recording->dangerRate = 1;
+    failedDownloadOperation(function () { fileman_Download::openPlayback('clip01-1', 'audio'); }, 'A late risk verdict stops playback');
+    unset(fileman_Files::$records['clip01-1']);
+    doc_Containers::$documents[10]->state = 'pending';
+    DownloadVersions::setVersions(array());
     DownloadPolicy::$override = true;
     DownloadPolicy::$result = false;
     failedDownloadOperation(function () use ($old) { fileman_Download::openDownload($old); }, 'Honor the download policy');

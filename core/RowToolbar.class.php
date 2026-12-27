@@ -30,6 +30,17 @@ class core_RowToolbar extends core_BaseClass
 
 
     /**
+     * При свиване в браузъра запазваме цялото заглавие за преглед.
+     */
+    public static function getSingleFieldTitle($value, $fields)
+    {
+        $title = strip_tags($value ?? '');
+
+        return empty($fields['-fullSingleField']) ? str::limitLen($title, 70) : $title;
+    }
+
+
+    /**
      * Добавя бутон, който прехвърля към хипервръзка
      *
      * @param string       $title

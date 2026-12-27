@@ -35,11 +35,28 @@ class type_Richtext extends type_Blob
         'smile' => ' :) ',
         'bigsmile' => ' :D ',
         'cool' => ' ;) ',
+        'sad' => ' :( ',
         'beer' => ' [beer] ',
         'question' => ' [?] ',
         'heart' => ' [love] ',
         'ok' => ' [ok] ',
+        'alert' => ' [!] ',
         'think' => ' :-? '
+    );
+
+
+    // В менюто и при показване използваме един и същ символ за запазения [em=...] код.
+    private const EMOJI = array(
+        'smile' => array('😊', 'Усмивка'),
+        'bigsmile' => array('😁', 'Широка усмивка'),
+        'cool' => array('😎', 'Супер!'),
+        'sad' => array('🙁', 'Тъжен'),
+        'beer' => array('🍺', 'Бира'),
+        'question' => array('❓', 'Въпрос?'),
+        'heart' => array('❤️', 'Сърце'),
+        'ok' => array('👍', 'OK'),
+        'alert' => array('⚠️', 'Предупреждение'),
+        'think' => array('🤔', 'Мисля'),
     );
     
     
@@ -1251,22 +1268,25 @@ class type_Richtext extends type_Blob
      */
     public function _catchEmoticons($match)
     {
-        $em = type_Varchar::escape($match[2]);
-        
-        $path = "img/16/emotion_{$em}.png";
-        
-        if (!getFullPath($path)) {
-            $path = 'img/16/emotion_smile.png';
-        }
-        
-        if (Mode::is('text', 'xhtml')) {
-            $iconFile = sbf($path, '"', true);
-            $res = "<img src={$iconFile} style='margin-left:1px; margin-right:1px;position: relative;top: 2px;' height=16 width=16>";
-        } elseif (Mode::is('text', 'plain')) {
+        $em = type_Varchar::escape($match[2] ?? 'smile');
+        if (Mode::is('text', 'plain')) {
             $res = self::$emoticons[$em] ?? "[{$em}]";
         } else {
-            $iconFile = sbf($path);
-            $res = "<img src={$iconFile} style='margin-left:1px; margin-right:1px; position: relative;top: 2px;' height=16 width=16>";
+            $emoji = self::EMOJI[$em][0] ?? null;
+            $xhtml = Mode::is('text', 'xhtml');
+            $path = "img/16/emotion_{$em}.png";
+
+            // Запазваме допълнителните иконки и PDF изгледа без зависимост от шрифтовете на сървъра.
+            if ((!$emoji || Mode::is('pdf')) && preg_match('/^[a-z0-9_-]+$/iD', $em) && getFullPath($path)) {
+                $iconFile = sbf($path, '"', $xhtml);
+                $res = "<img src={$iconFile} style='margin-left:1px; margin-right:1px; position: relative;top: 2px;' height=16 width=16>";
+            } else {
+                $res = $emoji ?? self::EMOJI['smile'][0];
+                if ($xhtml) {
+                    // При изпращане с кодировка, различна от UTF-8, символите остават в HTML-а.
+                    $res = mb_encode_numericentity($res, array(0x80, 0x10FFFF, 0, 0x1FFFFF), 'UTF-8');
+                }
+            }
         }
         
         $place = $this->getPlace();
@@ -1526,30 +1546,22 @@ class type_Richtext extends type_Blob
 
             $toolbarArr->add("<span class='richtext-relative-group'>", 'TBL_GROUP1');
             $toolbarArr->add("<a class='rtbutton richtext-group-title'  title='" . tr('Усмивки') .  "' onclick=\"toggleRichtextGroups('{$attr['id']}-group1', event)\"><img src=" . sbf("img/{$size}/emotion_smile.png") . " height='15' width='15'  alt='smile'></a>", 'TBL_GROUP1');
-            $emot1 = 'richtext-holder-group-after';
-            $toolbarArr->add("<span id='{$attr['id']}-group1' class='richtext-emoticons richtext-holder-group {$emot1}'>", 'TBL_GROUP1');
-            $toolbarArr->add("<a class='rtbutton' title='" . tr('Усмивка') .  "' onclick=\"rp('[em=smile]', document.getElementById('{$formId}'),0)\"><img src=" . sbf("img/{$size}/emotion_smile.png") . " height='15' width='15'  alt='smile'></a>", 'TBL_GROUP1');
-            $toolbarArr->add("<a class='rtbutton' title='" . tr('Широка усмивка') .  "' onclick=\"rp('[em=bigsmile]', document.getElementById('{$formId}'),0)\"><img src=" . sbf("img/{$size}/emotion_bigsmile.png") . " height='15' width='15' alt='bigsmile'></a>", 'TBL_GROUP1');
-            $toolbarArr->add("<a class='rtbutton' title='" . tr('Супер!') .  "' onclick=\"rp('[em=cool]', document.getElementById('{$formId}'),0)\"><img src=" . sbf("img/{$size}/emotion_cool.png") . " height='15' width='15' alt='cool'></a>", 'TBL_GROUP1');
-            $toolbarArr->add("<a class='rtbutton' title='" . tr('Тъжен') .  "' onclick=\"rp('[em=sad]', document.getElementById('{$formId}'),0)\"><img src=" . sbf("img/{$size}/emotion_sad.png") . " height='15' width='15' alt='Тъжен'></a>", 'TBL_GROUP1');
-            $toolbarArr->add("<a class='rtbutton' title='" . tr('Бира') .  "' onclick=\"rp('[em=beer]', document.getElementById('{$formId}'),0)\"><img alt='Бира' src=" . sbf("img/{$size}/emotion_beer.png") . " height='15' width='15'></a><span class='clearfix21'></span>", 'TBL_GROUP1');
-            $toolbarArr->add("<a class='rtbutton' title='" . tr('Въпрос?') .  "' onclick=\"rp('[em=question]', document.getElementById('{$formId}'),0)\"><img alt='Въпрос?' src=" . sbf("img/{$size}/emotion_question.png") . " height='15' width='15' ></a>", 'TBL_GROUP1');
-            $toolbarArr->add("<a class='rtbutton' title='" . tr('Сърце') .  "' onclick=\"rp('[em=heart]', document.getElementById('{$formId}'),0)\"><img alt='Сърце' src=" . sbf("img/{$size}/emotion_heart.png")  . " height='15' width='15'></a>", 'TBL_GROUP1');
-            $toolbarArr->add("<a class='rtbutton' title='" . tr('OK') .  "' onclick=\"rp('[em=ok]', document.getElementById('{$formId}'),0)\"><img alt='OK' src=" . sbf("img/{$size}/emotion_ok.png")  . " height='15' width='15'></a>", 'TBL_GROUP1');
-            $toolbarArr->add("<a class='rtbutton' title='" . tr('Предупреждение') .  "' onclick=\"rp('[em=alert]', document.getElementById('{$formId}'),0)\"><img alt='Предупреждение' src=" . sbf("img/{$size}/emotion_alert.png")  . " height='15' width='15'></a>", 'TBL_GROUP1');
-            $toolbarArr->add("<a class='rtbutton' title='" . tr('Мисля') .  "' onclick=\"rp('[em=think]', document.getElementById('{$formId}'),0)\"><img alt='Мисля' src=" . sbf("img/{$size}/emotion_think.png")  . " height='15' width='15'></a>", 'TBL_GROUP1');
+            $toolbarArr->add("<span id='{$formId}-group1' class='richtext-emoticons richtext-holder-group richtext-holder-group-after'>", 'TBL_GROUP1');
+            $toolbarArr->add("<span style='display:grid;grid-template-columns:repeat(5,2.25em);font-size:16px'>", 'TBL_GROUP1');
+            foreach (self::EMOJI as $code => list($emoji, $title)) {
+                $title = ht::escapeAttr(tr($title));
+                $toolbarArr->add("<a class='rtbutton' title='{$title}' aria-label='{$title}' onclick=\"rp('[em={$code}]', document.getElementById('{$formId}'),0)\">{$emoji}</a>", 'TBL_GROUP1');
+            }
+            $toolbarArr->add('</span></span></span>', 'TBL_GROUP1');
             
-            $toolbarArr->add('</span>', 'TBL_GROUP1');
-            $toolbarArr->add('</span>', 'TBL_GROUP1');
+            $toolbarArr->add("<a class=rtbutton style='font-weight:bold;text-indent:1px' data-rt-icon='bold' title='" . tr('Удебелен текст') .  "' onclick=\"s('[b]', '[/b]', document.getElementById('{$formId}'))\">B</a>", 'TBL_GROUP2');
             
-            $toolbarArr->add("<a class=rtbutton style='font-weight:bold;text-indent:1px' title='" . tr('Удебелен текст') .  "' onclick=\"s('[b]', '[/b]', document.getElementById('{$formId}'))\">B</a>", 'TBL_GROUP2');
+            $toolbarArr->add("<a class=rtbutton style='font-weight:bold;font-style:italic;text-indent:2px;' data-rt-icon='italic' title='" . tr('Наклонен текст') .  "' onclick=\"s('[i]', '[/i]', document.getElementById('{$formId}'))\">I</a>", 'TBL_GROUP2');
             
-            $toolbarArr->add("<a class=rtbutton style='font-weight:bold;font-style:italic;text-indent:2px;' title='" . tr('Наклонен текст') .  "' onclick=\"s('[i]', '[/i]', document.getElementById('{$formId}'))\">I</a>", 'TBL_GROUP2');
-            
-            $toolbarArr->add("<a class=rtbutton style='font-weight:bold;text-decoration:underline;text-indent:2px;' title='" . tr('Подчертан текст') .  "' onclick=\"s('[u]', '[/u]', document.getElementById('{$formId}'))\">U</a>", 'TBL_GROUP2');
+            $toolbarArr->add("<a class=rtbutton style='font-weight:bold;text-decoration:underline;text-indent:2px;' data-rt-icon='underline' title='" . tr('Подчертан текст') .  "' onclick=\"s('[u]', '[/u]', document.getElementById('{$formId}'))\">U</a>", 'TBL_GROUP2');
             
             $toolbarArr->add("<span class='richtext-relative-group'>", 'TBL_GROUP2');
-            $toolbarArr->add("<a class='rtbutton richtext-group-title' style='font-weight:bold; color:blue' title='" . tr('Цвят на буквите') .  "' onclick=\"toggleRichtextGroups('{$attr['id']}-group2', event)\">А</a>", 'TBL_GROUP2');
+            $toolbarArr->add("<a class='rtbutton richtext-group-title' style='font-weight:bold; color:blue' data-rt-icon='text-color' title='" . tr('Цвят на буквите') .  "' onclick=\"toggleRichtextGroups('{$attr['id']}-group2', event)\">А</a>", 'TBL_GROUP2');
             $emot2 = 'richtext-holder-group-after';
             $toolbarArr->add("<span id='{$attr['id']}-group2' class='richtext-emoticons2 richtext-holder-group {$emot2}'>", 'TBL_GROUP2');
             $toolbarArr->add("<a class=rtbutton style='font-weight:bold; color:blue' title='" . tr('Сини букви') .  "' onclick=\"s('[color=blue]', '[/color]', document.getElementById('{$formId}'))\">A</a>", 'TBL_GROUP2');
@@ -1561,7 +1573,7 @@ class type_Richtext extends type_Blob
             $toolbarArr->add('</span>', 'TBL_GROUP2');
             
             $toolbarArr->add("<span class='richtext-relative-group'>", 'TBL_GROUP2');
-            $toolbarArr->add("<a class=rtbutton style='font-weight:bold;' title='" . tr('Цвят на фона') .  "' onclick=\"toggleRichtextGroups('{$attr['id']}-group3', event)\"><span style=' background: yellow;'>A</span></a>", 'TBL_GROUP2');
+            $toolbarArr->add("<a class=rtbutton style='font-weight:bold;' data-rt-icon='highlight' title='" . tr('Цвят на фона') .  "' onclick=\"toggleRichtextGroups('{$attr['id']}-group3', event)\"><span style=' background: yellow;'>A</span></a>", 'TBL_GROUP2');
             $emot3 = 'richtext-holder-group-after';
             $toolbarArr->add("<span id='{$attr['id']}-group3' class='richtext-emoticons3 richtext-holder-group {$emot3}'>", 'TBL_GROUP2');
             $toolbarArr->add("<a class=rtbutton style='font-weight:bold;' title='" . tr('Жълт фон') .  "' onclick=\"s('[bg=yellow]', '[/bg]', document.getElementById('{$formId}'))\"><span style=' background: yellow;'>A</span></a>", 'TBL_GROUP2');
@@ -1585,7 +1597,7 @@ class type_Richtext extends type_Blob
 
             
             $toolbarArr->add("<span class='richtext-relative-group'>", 'TBL_GROUP2');
-            $toolbarArr->add("<a class='rtbutton richtext-group-title' title='" . tr('Заглавия') . "' onclick=\"toggleRichtextGroups('{$attr['id']}-group4', event)\"><b>H</b></a>", 'TBL_GROUP2');
+            $toolbarArr->add("<a class='rtbutton richtext-group-title' data-rt-icon='heading' title='" . tr('Заглавия') . "' onclick=\"toggleRichtextGroups('{$attr['id']}-group4', event)\"><b>H</b></a>", 'TBL_GROUP2');
             $emot4 = 'richtext-holder-group-after';
             $toolbarArr->add("<span id='{$attr['id']}-group4' class='richtext-emoticons4 richtext-holder-group {$emot4}'>", 'TBL_GROUP2');
             $toolbarArr->add("<a class=rtbutton title='" . tr('Заглавие') . ' 1' .  "' onclick=\"s('[h1]', '[/h1]', document.getElementById('{$formId}'),1)\">H1</a>", 'TBL_GROUP2');
@@ -1598,7 +1610,7 @@ class type_Richtext extends type_Blob
             $toolbarArr->add('</span>', 'TBL_GROUP2');
             
             
-            $toolbarArr->add("<a class=rtbutton  title='" . tr('Списък') .  "' onclick=\"s('* ','', document.getElementById('{$formId}'), 1,0,0,1)\">&#9679;</a>", 'TBL_GROUP2');
+            $toolbarArr->add("<a class=rtbutton data-rt-icon='list' title='" . tr('Списък') .  "' onclick=\"s('* ','', document.getElementById('{$formId}'), 1,0,0,1)\">&#9679;</a>", 'TBL_GROUP2');
             $emot7 = 'richtext-holder-group-after';
             $toolbarArr->add("<span class='richtext-relative-group'>", 'TBL_GROUP2');
             $toolbarArr->add("<a class='open-popup-link rtbutton'  title='" . tr('Таблица') .  "' onclick=\"toggleRichtextGroups('{$attr['id']}-group7', event); \"><img src=" . sbf("img/{$size}/table.png") . " height='15' width='15' alt='Table'></a>", 'TBL_GROUP2');

@@ -256,8 +256,7 @@ class store_Setup extends core_ProtoSetup
             $res .= "<li style='color:green'>Дефолт счетодовни сметки за синхронизация на продуктите<b>" . implode(',', $accArray) . '</b></li>';
         }
 
-        $repairAccountsDefault = core_Packs::getConfigValue('store', 'STORE_ALLOW_NEGATIVE_SHIPMENT_ROLES');
-        if (strlen($repairAccountsDefault) === 0) {
+        if (!$config->isConfigured('STORE_ALLOW_NEGATIVE_SHIPMENT_ROLES')) {
             core_Packs::setConfig('store', array('STORE_ALLOW_NEGATIVE_SHIPMENT_ROLES' => core_Roles::getRolesAsKeylist('contoNegativeQuantities')));
         }
 

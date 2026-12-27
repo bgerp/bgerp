@@ -1,0 +1,50 @@
+<main id="mp-editor" data-options="[#OPTIONS#]">
+    <header>
+        <a id="mp-back">← |Назад||Back|*</a>
+        <strong id="mp-name">miniPaint</strong>
+        <span id="mp-status" role="status"></span>
+        <button id="mp-save" disabled>|Запази||Save|*</button>
+        <button id="mp-copy" disabled>|Запази като||Save as|*…</button>
+    </header>
+    <iframe title="miniPaint" sandbox="allow-scripts allow-downloads allow-modals"></iframe>
+    <template>
+        <style>
+            .main_menu > ul.menu_bar { overflow-x: auto; scrollbar-width: none; }
+            .main_menu > ul.menu_bar > li { flex: none; white-space: nowrap; }
+            @media (max-width: 700px) {
+                #main_menu { left: 50px; right: 50px; }
+                #main_menu > .menu_bar { padding: 0; touch-action: pan-x; }
+                #main_menu > .menu_bar > li > a { padding-inline: 8px; }
+                #main_menu > .menu_dropdown { max-width: 96vw; }
+                .main_menu > ul.menu_dropdown .shortcut { display: none; }
+            }
+        </style>
+        [#CANVAS#]
+    </template>
+    <dialog aria-labelledby="mp-title">
+        <form method="dialog">
+            <h1 id="mp-title"></h1>
+            <div class="mp-row">
+                <label>|Име||Name|*<input name="filename" maxlength="150" required autofocus></label>
+                <label>|Формат||Format|*<select name="format"></select></label>
+            </div>
+            <fieldset>
+                <div class="mp-row">
+                    <label>|Ширина||Width|* (px)<input name="width" type="number" min="1" max="16384" value="1200" required></label>
+                    <label>|Височина||Height|* (px)<input name="height" type="number" min="1" max="16384" value="800" required></label>
+                </div>
+                <label>|Фон||Background|*
+                    <select name="background">
+                        <option value="white">|Бял||White|*</option>
+                        <option value="transparent">|Прозрачен||Transparent|*</option>
+                        <option value="black">|Черен||Black|*</option>
+                    </select>
+                </label>
+            </fieldset>
+            <div class="mp-actions">
+                <button type="button" id="mp-cancel">|Отказ||Cancel|*</button>
+                <button type="submit" class="mp-primary" value="ok"></button>
+            </div>
+        </form>
+    </dialog>
+</main>

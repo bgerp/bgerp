@@ -159,9 +159,11 @@ class core_Html
             $r = rtrim($r ?? '', ']');
             $selectId = $l . $suffix . $r;
             
+            $ajaxOptions = '';
             if (!empty($attr['ajaxAutoRefreshOptions'])) {
+                $ajaxOptions = ', ' . $attr['ajaxAutoRefreshOptions'];
                 $attr['onkeydown'] = ($attr['onkeydown'] ?? '') . "focusSelect(event, '{$selectId}');";
-                $attr['onkeyup'] = ($attr['onkeyup'] ?? '') . "  if(typeof(this.proc) != 'undefined') {clearTimeout(this.proc); delete this.proc;} this.proc = setTimeout( \"  $('#" . $id . "').change();\", 1500); ";
+                $attr['onkeyup'] = ($attr['onkeyup'] ?? '') . "if (!this.comboSearchOptions) {clearTimeout(this.proc); this.proc = setTimeout(function () { $(get$('{$id}')).change(); }, 1500);}";
                 if (!empty($attr['onchange'])) {
                     $attr['onchange'] = "if(isOptionExists('" . $selectId . "', this.value)) {" . $attr['onchange'] . '} ';
                 }
@@ -178,7 +180,7 @@ class core_Html
             
             $attr['onchange'] = "comboSelectOnChange('" . $attr['id'] . "', this.value, '{$selectId}');";
             
-            jquery_Jquery::run($tpl, "comboBoxInit('{$attr['id']}', '{$selectId}');", true);
+            jquery_Jquery::run($tpl, "comboBoxInit('{$attr['id']}', '{$selectId}'{$ajaxOptions});", true);
             
             $attr['id'] = $selectId;
             
@@ -784,16 +786,7 @@ class core_Html
             $attr['style'] = ($attr['style'] ?? '') . 'color:#888;';
         }
         
-        // Добавяме икона на бутона, ако има
-        if (!Mode::is('screenMode', 'narrow')) {
-            $attr = self::addBackgroundIcon($attr);
-        } else {
-            if (trim($title)) {
-                unset($attr['ef_icon']);
-            } else {
-                $attr = self::addBackgroundIcon($attr);
-            }
-        }
+        $attr = self::addButtonIcon($attr, !trim($title));
         
         // Ако нямаме JavaScript правим хипервръзка
         if (Mode::is('javascript', 'no')) {
@@ -879,12 +872,7 @@ class core_Html
             $attr['class'] = 'button';
         }
         
-        // Добавяме икона на бутона, ако има
-        if (!Mode::is('screenMode', 'narrow')) {
-            $attr = self::addBackgroundIcon($attr);
-        } else {
-            unset($attr['ef_icon']);
-        }
+        $attr = self::addButtonIcon($attr);
         
         $btn = self::createElement('input', $attr);
         
@@ -918,12 +906,7 @@ class core_Html
         $class = $attr['class'] ?? '';
         $attr['class'] = $class . ($class ? ' ' : '') . 'button';
         
-        // Добавяме икона на бутона, ако има
-        if (!Mode::is('screenMode', 'narrow')) {
-            $attr = self::addBackgroundIcon($attr);
-        } else {
-            unset($attr['ef_icon']);
-        }
+        $attr = self::addButtonIcon($attr);
         
         $btn = self::createElement('input', $attr);
         
@@ -2062,6 +2045,27 @@ class core_Html
     }
     
     
+    /**
+     * В тесен изглед темата може да покаже посоката и при бутон с надпис.
+     */
+    private static function addButtonIcon($attr, $iconOnly = false)
+    {
+        if ($iconOnly || !Mode::is('screenMode', 'narrow')) {
+            return self::addBackgroundIcon($attr);
+        }
+
+        $icon = $attr['ef_icon'] ?? null;
+        if ($icon === 'img/16/arrow_right.png') {
+            $attr['data-nav-arrow'] = 'right';
+        } elseif (in_array($icon, array('img/16/arrow_left.png', 'img/16/back16.png', 'img/16/back.png'), true)) {
+            $attr['data-nav-arrow'] = 'left';
+        }
+        unset($attr['ef_icon']);
+
+        return $attr;
+    }
+
+
     /**
      * Добавя икона като бекграунд в атрибутите
      */

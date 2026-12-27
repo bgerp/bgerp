@@ -231,19 +231,25 @@ class cms_GalleryRichTextPlg extends core_Plugin
             
             // JS фунцкията, която отваря прозореца
             $js = "
-            var url = '{$url}';
-            
             var richtext = get$('{$id}');
-            
-            var selText = getSelectedText(richtext);
-            
-            url += '&selText=' + encodeURIComponent(selText);
-            
+            if (window.filemanPicker && filemanPicker.openMedia(richtext, this)) return false;
+            var url = this.dataset.galleryAdd + '&selText=' + encodeURIComponent(getSelectedText(richtext));
             openWindow(url, '{$windowName}', '{$args}'); return false;";
             
-            $paste = ht::escapeAttr(json_encode(cms_GalleryImages::getPasteOptions()));
-            $documentUpload = new ET("<a class=rtbutton data-paste-image='{$paste}' title='" . tr('Добавяне на картинка') . "' onclick=\"{$js}\">" . tr('Картинка') . '</a>');
-            
+            $documentUpload = ht::createElement('a', array(
+                'class' => 'rtbutton', 'title' => 'Добавяне на картинка', 'onclick' => $js,
+                'role' => 'button', 'tabindex' => 0, 'aria-haspopup' => 'dialog',
+                'data-paste-image' => json_encode(cms_GalleryImages::getPasteOptions()),
+                'data-dialog-title' => tr('Добавяне на картинка'),
+                'data-dialog-close' => tr('Затвори||Close'), 'data-dialog-done' => tr('Готово||Done'),
+                'data-gallery-add' => $url,
+                'data-gallery-picker' => toUrl(array('cms_GalleryImages', 'galleryDialog',
+                    'callback' => $callbackName, 'selectedTab' => 'galleryGallery')),
+                'data-gallery-label' => tr('Галерия||Gallery'),
+                'data-upload-label' => tr('Качване||Upload'),
+            ), tr('Картинка'));
+            fileman_Files::addPickerAssets($documentUpload, false);
+
             // JS функцията
             $callback = "function {$callbackName}(title) {
                 var ta = get$('{$id}');

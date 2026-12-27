@@ -149,6 +149,15 @@ abstract class embed_Manager extends core_Master
      */
     public static function getAvailableDriverOptions($userId = null)
     {
+        return static::findAvailableDriverOptions($userId, false);
+    }
+
+
+    /**
+     * При проверка за право на добавяне е достатъчен първият разрешен драйвер.
+     */
+    protected static function findAvailableDriverOptions($userId, $firstOnly)
+    {
         // Ако не е подаден потребител това е текущия
         if (!$userId) {
             $userId = core_Users::getCurrent();
@@ -158,7 +167,7 @@ abstract class embed_Manager extends core_Master
         $me = cls::get(get_called_class());
         $interfaces = core_Classes::getOptionsByInterface($me->driverInterface, 'title');
         if (countR($interfaces)) {
-            foreach ($interfaces as $id => $int) {
+            foreach ($interfaces as $id => $title) {
                 if (!cls::load($id, true)) {
                     continue;
                 }
@@ -168,11 +177,13 @@ abstract class embed_Manager extends core_Master
                 // Ако потребителя не може да го избира, махаме го от масива
                 if (cls::existsMethod($driver, 'canSelectDriver') && !$driver->canSelectDriver($userId)) {
                     unset($interfaces[$id]);
+                } elseif ($firstOnly) {
+                    return array($id => $title);
                 }
             }
         }
         
-        return $interfaces;
+        return $firstOnly ? array() : $interfaces;
     }
     
     

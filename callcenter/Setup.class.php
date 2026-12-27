@@ -183,20 +183,22 @@ class callcenter_Setup extends core_ProtoSetup
     public function checkConfig()
     {
         $conf = core_Packs::getConfig('callcenter');
+        $service = $conf->CALLCENTER_SMS_SERVICE;
+        $sender = $conf->CALLCENTER_SMS_SENDER;
         
         // Ако не е зададена услуга или изпращач
-        if (empty($conf->CALLCENTER_SMS_SERVICE) || empty($conf->CALLCENTER_SMS_SENDER)) {
+        if (!$service || $sender === '') {
 
             return ;
         }
         
-        if (!cls::load($conf->CALLCENTER_SMS_SERVICE, true)) {
+        if (!cls::load($service, true)) {
             
             return ;
         }
         
         // Инстанция на услугата
-        $inst = cls::get($conf->CALLCENTER_SMS_SERVICE);
+        $inst = cls::get($service);
         
         // Параметри на услугата
         $paramsArr = $inst->getParams();
@@ -208,7 +210,7 @@ class callcenter_Setup extends core_ProtoSetup
         }
 
         // Ако изпращача не е в допустимите
-        if (empty($paramsArr['allowedUserNames'][$conf->CALLCENTER_SMS_SENDER])) {
+        if (!isset($paramsArr['allowedUserNames'][$sender])) {
             
             // Стринг с позволените
             $allowedUsers = implode(', ', $paramsArr['allowedUserNames']);

@@ -351,7 +351,10 @@ class bgerp_Setup extends core_ProtoSetup
             } catch (Exception $t) {
             } catch (Throwable $t) {
             }
+        }
 
+        // Активните допълнителни пакети се обновяват и при липсващи стандартни разширения.
+        if (!$isFirstSetup) {
             $packs = arr::make($packs, true);
             $pQuery = $Packs->getQuery();
             $pQuery->where("#state = 'active'");
@@ -404,16 +407,8 @@ class bgerp_Setup extends core_ProtoSetup
                         $html .= $Packs->setupPack($p);
                         $isSetup[$p] = true;
                         
-                        // Махаме грешките, които са възникнали, но все пак
-                        // са се поправили в не дебъг режим
-                        if (!isDebug()) {
-                            unset($haveError[$p]);
-                        }
+                        unset($haveError[$p]);
                     } catch (core_exception_Expect $exp) {
-                        $force = true;
-                        $Packs->alreadySetup[$p . $force] = false;
-                        
-                        //$haveError = TRUE;
                         file_put_contents(EF_TEMP_PATH . '/' . date('H-i-s') . '.log.html', ht::mixedToHtml($exp->getTrace()) . "\n\n", FILE_APPEND);
                         $haveError[$p] = ($haveError[$p] ?? '') . "<h3 class='debug-error'>Грешка при инсталиране на пакета {$p}<br>" . $exp->getMessage() . ' ' . date('H:i:s') . '</h3>';
                         reportException($exp);
@@ -423,29 +418,18 @@ class bgerp_Setup extends core_ProtoSetup
             
             // Форсираме системния потребител
             core_Users::forceSystemUser();
-            
-            // Първа итерация за захранване с данни
-            $this->loadSetupDataProc($packs, $haveError, $html);
-            
-            // Втора итерация за захранване с данни
-            $this->loadSetupDataProc($packs, $haveError, $html, '2');
-            
-            // Де-форсираме системния потребител
-            core_Users::cancelSystemUser();
+            try {
+                $this->loadSetupDataProc($packs, $haveError, $html);
+                $this->loadSetupDataProc($packs, $haveError, $html, '2');
+            } finally {
+                core_Users::cancelSystemUser();
+            }
         } while (!empty($haveError) && ($loop < 5));
 
-        if ($isFirstSetup) {
-            $currentVersion = core_setup::CURRENT_VERSION;
-        } else {
-            $currentVersion = core_Updates::getNewVersionTag();
+        if ($haveError) {
+            core_ProtoSetup::$setupFailed = true;
         }
 
-        // Записваме в конфигурацията, че базата е мигрирана към текущата версия
-        if ($currentVersion) {
-            core_Packs::setConfig('core', array('CORE_LAST_DB_VERSION' => $currentVersion));
-        }
-        
-        // Започваме пак да записваме дебъг съобщенията
         core_Debug::$isLogging = true;
 
         core_SystemLock::block('Finishing bgERP Installation');
@@ -518,6 +502,14 @@ class bgerp_Setup extends core_ProtoSetup
 
         $html .= parent::install();
         
+        // Записваме версията само след завършените промени на схемата и данните.
+        if (!core_ProtoSetup::$setupFailed) {
+            $currentVersion = $isFirstSetup ? core_setup::CURRENT_VERSION : core_Updates::getNewVersionTag();
+            if ($currentVersion) {
+                core_Packs::setConfig('core', array('CORE_LAST_DB_VERSION' => $currentVersion));
+            }
+        }
+
         core_SystemLock::remove();
         
         return $html;
@@ -553,6 +545,11 @@ class bgerp_Setup extends core_ProtoSetup
             if (cls::load($p . '_Setup', true) && !isset($isLoad[$p])) {
                 $packsInst[$p] = cls::get($p . '_Setup');
                 
+                // Инсталирането и двете зареждания се повтарят и отчитат независимо.
+                $errorKey = $p . ':load' . $itr;
+                if (isset($haveError[$p])) {
+                    continue;
+                }
                 if (method_exists($packsInst[$p], 'loadSetupData')) {
                     try {
                         $loadRes = $packsInst[$p]->loadSetupData($itr);
@@ -566,35 +563,11 @@ class bgerp_Setup extends core_ProtoSetup
                         
                         $isLoad[$p] = true;
                         
-                        // Махаме грешките, които са възникнали, но все пак са се поправили
-                        // в не дебъг режим
-                        if (!isDebug()) {
-                            unset($haveError[$p]);
-                        }
+                        unset($haveError[$errorKey]);
                     } catch (core_exception_Expect $exp) {
-                        //$haveError = TRUE;
                         file_put_contents(EF_TEMP_PATH . '/' . date('H-i-s') . '.log.html', ht::mixedToHtml($exp->getTrace()) . "\n\n", FILE_APPEND);
-                        $haveError[$p] = ($haveError[$p] ?? '') . "<h3 class='debug-error'>Грешка при зареждане данните на пакета {$p} <br>" . $exp->getMessage() . ' ' . date('H:i:s') . '</h3>';
+                        $haveError[$errorKey] = "<h3 class='debug-error'>Грешка при зареждане данните на пакета {$p} (етап " . ($itr ?: '1') . ") <br>" . $exp->getMessage() . ' ' . date('H:i:s') . '</h3>';
                         reportException($exp);
-                    }
-                    
-                    global $setupFlag;
-                    
-                    if ($setupFlag) {
-                        // Махаме <h2> тага на заглавието
-                        // $res = substr($res, strpos($res, "</h2>"), strlen($res));
-
-                        $res = '';
-
-                        do {
-                            $res = @file_put_contents(EF_SETUP_LOG_PATH, $res, FILE_APPEND | LOCK_EX);
-                            if ($res !== false) {
-                                break;
-                            }
-                            usleep(1000);
-                        } while ($i++ < 100);
-                        
-                        unset($res);
                     }
                 }
             }

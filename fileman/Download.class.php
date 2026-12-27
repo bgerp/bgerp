@@ -420,10 +420,51 @@ class fileman_Download extends core_Manager
     }
 
 
+    /** Поддържани типове и при обичайно сваляне, и при възпроизвеждане. */
+    private const MEDIA_TYPES = array(
+        'mp4' => 'video/mp4', 'webm' => 'video/webm', 'ogv' => 'video/ogg',
+        'mp3' => 'audio/mpeg', 'wav' => 'audio/wav', 'oga' => 'audio/ogg', 'ogg' => 'audio/ogg', 'aac' => 'audio/aac',
+    );
+
+
+    /** Само изрично поддържаните аудио и видео формати могат да се подадат вградено. */
+    public static function getPlaybackMime($name)
+    {
+        $extraTypes = array(
+            'm4v' => 'video/mp4', 'mov' => 'video/quicktime', 'm4a' => 'audio/mp4', 'flac' => 'audio/flac',
+        );
+
+        $ext = fileman::getExt($name);
+
+        return self::MEDIA_TYPES[$ext] ?? $extraTypes[$ext] ?? null;
+    }
+
+
+    /** Проверяваме правата за конкретната версия и при всяко превъртане на записа. */
+    public static function openPlayback($fh, $kind)
+    {
+        expect404(is_string($fh) && substr($fh, 0, 1) !== '#' && in_array($kind, array('audio', 'video'), true));
+        $source = fileman_RichtextMedia::resolve($fh);
+        expect404($source);
+        $mime = self::getPlaybackMime($source[1]->name);
+        expect404($mime && strpos($mime, $kind . '/') === 0);
+
+        return self::openDownloadStream($source[1], null, false, $mime);
+    }
+
+
+    public function act_Play()
+    {
+        expect404(in_array($_SERVER['REQUEST_METHOD'] ?? '', array('GET', 'HEAD'), true));
+
+        return self::sendDownload(self::openPlayback(Request::get('fh', 'varchar'), Request::get('kind', 'varchar')));
+    }
+
+
     /**
      * Рисков файл може да се свали за проверка само директно, без публично копие.
      */
-    private static function openDownloadStream($file, $publication, $allowRisk = false)
+    private static function openDownloadStream($file, $publication, $allowRisk = false, $playbackMime = null, $allowRedirect = false)
     {
         if ($allowRisk) {
             expect404($allowRisk === true && $publication === null && haveRole('admin, debug'));
@@ -438,20 +479,25 @@ class fileman_Download extends core_Manager
         $mvc = cls::get(get_called_class());
         $url = null;
         // Плъгин може да забрани стандартното сваляне или да изисква собствен защитен адрес.
-        expect404($mvc->invoke('BeforeGetDownloadUrl', array(&$url, $fh, 1, 'handler', true)) !== false);
+        if ($mvc->invoke('BeforeGetDownloadUrl', array(&$url, $fh, 1, 'handler', true)) === false) {
+            expect404($allowRedirect && $url);
+
+            return array('redirect' => $url);
+        }
 
         $archive = self::needsArchive($name);
+        expect404(!$playbackMime || !$archive);
         $downloadName = $archive ? $name . '.zip' : $name;
         $fallback = preg_replace('/[^a-zA-Z0-9._ -]/', '_', $downloadName);
         // Запазваме типовете за изображения, звук и видео от fileman/tpl/htaccessDL.txt.
+        $ext = fileman::getExt($downloadName);
         $mediaTypes = array(
             'jpg' => 'image/jpeg', 'jpeg' => 'image/jpeg', 'png' => 'image/png', 'gif' => 'image/gif', 'webp' => 'image/webp',
-            'ogv' => 'video/ogg', 'mp4' => 'video/mp4', 'webm' => 'video/webm', 'flv' => 'video/x-flv',
-            'wav' => 'audio/wav', 'mp3' => 'audio/mpeg', 'oga' => 'audio/ogg', 'ogg' => 'audio/ogg', 'aac' => 'audio/aac',
+            'flv' => 'video/x-flv',
         );
         $headers = array(
-            'Content-Type' => $mediaTypes[fileman::getExt($downloadName)] ?? 'application/octet-stream',
-            'Content-Disposition' => 'attachment; filename="' . $fallback . '"; filename*=UTF-8\'\'' . rawurlencode($downloadName),
+            'Content-Type' => $playbackMime ?? self::MEDIA_TYPES[$ext] ?? $mediaTypes[$ext] ?? 'application/octet-stream',
+            'Content-Disposition' => ($playbackMime ? 'inline' : 'attachment') . '; filename="' . $fallback . '"; filename*=UTF-8\'\'' . rawurlencode($downloadName),
             'Cache-Control' => 'private, no-store',
             'Pragma' => 'no-cache',
             'X-Content-Type-Options' => 'nosniff',
@@ -578,106 +624,36 @@ class fileman_Download extends core_Manager
         // Очакваме да има такъв запис
         expect($fRec, 'Няма такъв запис.');
         expect404(fileman_Versions::canReadVersion($fRec));
+        $forceDownload = Request::get('forceDownload');
+        $blocked = fileman_FileSafety::isBlocked($fRec);
+        $allowRedirect = !$blocked && core_Users::isPowerUser();
         $download = null;
-        $link = null;
-        if (fileman_FileSafety::isBlocked($fRec)) {
-            $download = self::openDownload($fRec, true);
-        } elseif (core_Users::isPowerUser()) {
+        if ($allowRedirect && !$forceDownload) {
             $link = $this->getDownloadUrl($fh, 1);
             expect404($link);
         } else {
-            $download = self::openDownload($fRec);
+            // „Сваляне“ изисква attachment и когато уеб сървърът показва публичните копия в браузъра.
+            if ($allowRedirect) {
+                expect404(($fRec->state ?? '') === 'active');
+            }
+            $download = self::openDownloadStream($fRec, null, $blocked, null, $allowRedirect);
+            $link = $download['redirect'] ?? null;
         }
-        
+
         // Изричното сваляне влиза в последните файлове на потребителя, вградените картинки в писмата - не
-        if (Request::get('forceDownload')) {
+        if ($forceDownload) {
             fileman_Log::updateLogInfo($fRec, 'preview');
         } else {
             fileman::updateLastUse($fRec);
         }
-        
-        if ($download) {
+
+        if (!$link) {
             return self::sendDownload($download);
         }
 
-        // Ако искам да форсираме свалянето
-//        if (Request::get('forceDownload')) {
-//
-//            // Големина на файла
-//            $fileLen = fileman_Data::fetchField($fRec->dataId, 'fileLen');
-//
-//            // 1024*1024
-//            $chunksize = 1048576;
-//
-//            // Големината на файловете, над която ще се игнорира forceDownload
-//            $chunksizeOb = 30 * $chunksize;
-//
-//            // Ако файла е по - малък от $chunksizeOb
-//            if ($fileLen < $chunksizeOb) {
-//
-//                // Задаваме хедърите
-//                header('Content-Description: File Transfer');
-//                header('Content-Type: application/octet-stream');
-//                header('Content-Disposition: attachment; filename='.basename($link));
-//                header('Content-Transfer-Encoding: binary');
-//                header('Expires: 0');
-//                header('Cache-Control: must-revalidate');
-//                header('Content-Length: ' . $fileLen);
-//                header("Connection: close");
-//
-        ////                header('Pragma: public'); //TODO Нужен е когато се използва SSL връзка в браузъри на IE <= 8 версия
-        ////                header("Pragma: "); // TODO ако има проблеми с някои версии на IE
-        ////                header("Cache-Control: "); // TODO ако има проблеми с някои версии на IE
-//
-//                // Ако е файла по - малък от 1 MB
-//                if ($fileLen < $chunksize) {
-//
-//                    // Предизвикваме сваляне на файла
-//                    readfile($link);
-//                } else {
-//
-//                    // Стартираме нов буфер
-//                    ob_start();
-//
-//                    // Вземаме манипулатора на файла
-//                    $handle = fopen($link, 'rb');
-//                    $buffer = '';
-//
-//                    // Докато стигнем края на файла
-//                    while (!feof($handle)) {
-//
-//                        // Вземаме част от файла
-//                        $buffer = fread($handle, $chunksize);
-//
-//                        // Показваме го на екрана
-//                        echo $buffer;
-//
-//                        // Изчистваме буфера
-//                        ob_flush();
-//                        flush();
-//                    }
-//
-//                    // Затваряме файла
-//                    fclose($handle);
-//
-//                    // Спираме буфера, който сме стартирали
-//                    ob_end_clean();
-//                }
-//
-//                // Прекратяваме изпълнението на скрипта
-//                shutdown();
-//            }
-//        }
+        fileman::logRead('Сваляне', $fRec->id ?? null);
 
-        fileman::logRead('Сваляне', $fRec->id);
-
-        if (Request::get('forceDownload')) {
-            redirect($link);
-        } else {
-            
-            // Редиректваме към линка
-            return new Redirect($link);
-        }
+        return new Redirect($link);
     }
 
 
@@ -721,7 +697,8 @@ class fileman_Download extends core_Manager
             'Cache-Control' => 'public, max-age=3600',
             'Pragma' => 'public',
         );
-        if (fileman_Versions::getList($fRec->_fileHnd ?? $fh)) {
+        // След първата редакция същият манипулатор вече сочи ново съдържание.
+        if (Request::get('preview') || fileman_Versions::getList($fRec->_fileHnd ?? $fh)) {
             $headers['Cache-Control'] = 'private, no-store';
             $headers['Pragma'] = 'no-cache';
         }
@@ -931,7 +908,7 @@ class fileman_Download extends core_Manager
         expect(is_string($sourcePath) && is_file($sourcePath), 'Невалиден изходен файл');
         $sourcePath = realpath($sourcePath);
         $root = realpath(EF_DOWNLOAD_DIR);
-        expect($sourcePath !== false && ($root === false || strpos($sourcePath . '/', $root . '/') !== 0), 'Невалиден изходен файл');
+        expect($sourcePath !== false && ($root === false || strpos($sourcePath . DIRECTORY_SEPARATOR, $root . DIRECTORY_SEPARATOR) !== 0), 'Невалиден изходен файл');
         $size = filesize($sourcePath);
         $hash = md5_file($sourcePath);
         expect($size !== false && $hash !== false, 'Недостъпен изходен файл');
@@ -977,7 +954,7 @@ class fileman_Download extends core_Manager
             return null;
         }
         expect(is_dir($root), 'Невалидна директория за сваляне');
-        $dir = $root . '/' . $prefix;
+        $dir = $root . DIRECTORY_SEPARATOR . $prefix;
         expect(!is_link($dir), 'Невалидна директория за сваляне');
         if (file_exists($dir)) expect(is_dir($dir) && realpath($dir) === $dir, 'Невалидна директория за сваляне');
 

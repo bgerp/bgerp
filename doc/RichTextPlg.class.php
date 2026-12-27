@@ -766,7 +766,7 @@ class doc_RichTextPlg extends core_Plugin
 
 
     /**
-     * Добавя бутон за качване на документ
+     * Добавя бутон за избор на документи и папки
      *
      * @param core_Mvc              $mvc
      * @param core_ObjectCollection $toolbarArr
@@ -774,48 +774,23 @@ class doc_RichTextPlg extends core_Plugin
      */
     public function on_AfterGetToolbar($mvc, &$toolbarArr, &$attr)
     {
-        // Ако има права за добавяне
-        if (doc_Containers::haveRightFor('adddoc')) {
-
-            // id
-            $id = $attr['id'] ?? null;
-
-            // Име на функцията и на прозореца
-            $windowName = $callbackName = 'placeDoc_' . $id;
-
-            // Ако е мобилен/тесем режим
-            if (Mode::is('screenMode', 'narrow')) {
-
-                // Парамтери към отварянето на прозореца
-                $args = 'resizable=yes,scrollbars=yes,status=no,location=no,menubar=no,location=no';
-            } else {
-                $args = 'width=600,height=600,resizable=yes,scrollbars=yes,status=no,location=no,menubar=no,location=no';
-            }
-
-            // URL за добавяне на документи
-            $url = doc_Containers::getUrLForAddDoc($callbackName);
-
-            // JS фунцкията, която отваря прозореца
-            $js = "openWindow('{$url}', '{$windowName}', '{$args}'); return false;";
-
-            // Бутон за отвяряне на прозореца
-            $documentUpload = new ET("<a class=rtbutton title='" . tr('Добавяне на документ/и от системата') . "' onclick=\"{$js}\">" . tr('Документ') . '</a>');
-
-
-            // JS функцията
-            $callback = "function {$callbackName}(docHnd) {
-                var ta = get$('{$id}');
-                rp(docHnd, ta, 1);
-                
-                return true;
-            }";
-
-            // Добавяме скрипта
-            $documentUpload->appendOnce($callback, 'SCRIPTS');
-
-            // Добавяне в групата за добавяне на документ
-            $toolbarArr->add($documentUpload, 'filesAndDoc', 1000.020);
+        if (empty($attr['id']) || !doc_Containers::haveRightFor('adddoc')) {
+            return;
         }
+
+        $callback = 'placeDoc_' . $attr['id'];
+        $button = ht::createElement('a', array(
+            'class' => 'rtbutton', 'role' => 'button', 'tabindex' => 0, 'aria-haspopup' => 'dialog',
+            'title' => 'Добавяне на документ/и от системата',
+            'data-doc-picker' => doc_Containers::getUrLForAddDoc($callback),
+            'data-editor' => $attr['id'],
+            'data-dialog-title' => tr('Документи и папки||Documents and folders'),
+            'data-dialog-close' => tr('Готово||Done'),
+        ), tr('Документ'));
+        $button->push('css/frameDialog.css', 'CSS', true);
+        $button->push('js/frameDialog.js', 'JS', true);
+        $button->push('doc/js/documentPicker.js', 'JS', true);
+        $toolbarArr->add($button, 'filesAndDoc', 1000.020);
     }
 
 

@@ -92,6 +92,16 @@ class core_ObjectConfiguration extends core_BaseClass
     
     
     /**
+     * Преди задаване на начална стойност в setup пазим и записаното празно
+     * поле, както и стойност от конфигурационния файл, различна от фабричната.
+     */
+    public function isConfigured($name, $default = '')
+    {
+        return array_key_exists($name, $this->_data) || (defined($name) && constant($name) !== $default);
+    }
+
+
+    /**
      * Връща броя на описаните константи
      */
     public function getConstCnt()

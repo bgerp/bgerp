@@ -10,6 +10,7 @@
  */
 function bindRichtextPaste(messages) {
     const uploads = bindRichtextPaste.uploads || (bindRichtextPaste.uploads = new WeakMap());
+    const managers = bindRichtextPaste.managers || (bindRichtextPaste.managers = new WeakMap());
     const selector = '.richEdit > textarea';
     const handled = new WeakSet();
     const plainText = new WeakSet();
@@ -50,6 +51,23 @@ function bindRichtextPaste(messages) {
             return;
         }
 
+        addFiles(this, event, data, true);
+    });
+
+    $(document).off('dragover.filemanRichtext drop.filemanRichtext')
+        .on('dragover.filemanRichtext', selector, function (event) {
+            const data = event.originalEvent?.dataTransfer;
+            if (data && Array.from(data.types || []).includes('Files')) event.preventDefault();
+        }).on('drop.filemanRichtext', selector, function (event) {
+            const data = event.originalEvent?.dataTransfer;
+            if (!data || event.isDefaultPrevented() || !data.files?.length) return;
+            event.preventDefault();
+            if (!this.isConnected || this.readOnly || this.disabled || this.form?.inert) return;
+            this.focus();
+            addFiles(this, event, data, false);
+        });
+
+    function addFiles(field, event, data, clipboard) {
         const files = Array.from(data.files || []);
         if (!files.length && data.items) {
             for (const item of data.items) {
@@ -58,18 +76,69 @@ function bindRichtextPaste(messages) {
             }
         }
         if (!files.length) return;
-        const editor = this.closest('.richEdit');
+        const editor = field.closest('.richEdit');
         const fileButton = editor.querySelector('[data-paste-file]');
         const imageButton = editor.querySelector('[data-paste-image]');
         if (!fileButton && !imageButton) return;
 
         event.preventDefault();
-        handled.add(this);
+        if (clipboard) handled.add(field);
         const fileOptions = fileButton && readOptions(fileButton.dataset.pasteFile);
         const imageOptions = imageButton && readOptions(imageButton.dataset.pasteImage);
-        const pending = uploads.get(this) || createUpload(this);
-        pending.add(files, fileOptions, imageOptions);
-    });
+        const form = field.form;
+        // Мобилната клавиатура може да премести курсора при отваряне на диалога.
+        let place = {value: field.value, start: field.selectionStart, end: field.selectionEnd};
+        const describeUpload = file => describe(file, fileOptions, imageOptions);
+        const selection = {
+            files,
+            describe(file) {
+                const {name, image, error} = describeUpload(file);
+                return {name, image, error};
+            },
+            reserve() {
+                if (fileOptions?.url) getManager(field, fileOptions, false);
+                if (imageOptions?.url) getManager(field, imageOptions, true);
+            },
+            start(ordered) {
+                if (!field.isConnected || field.form !== form || field.readOnly || field.disabled || form?.inert) return;
+                const pending = uploads.get(field) || createUpload(field);
+                pending.add(ordered, describeUpload, place);
+                place = null;
+            }
+        };
+        if (!window.filemanPicker?.prepare(fileButton, field, selection)) {
+            // Редактор само с галерия или браузър без вграден файлов диалог.
+            filemanUploadSelection.fallback(selection, messages);
+        }
+    }
+
+    function describe(file, fileOptions, imageOptions) {
+        let name = file.name || 'clipboard';
+        if (!name.includes('.') && /^image\/[a-z0-9]+$/i.test(file.type)) name += '.' + file.type.slice(6);
+        const ext = name.includes('.') ? name.split('.').pop().toLowerCase() : '';
+        const image = Array.isArray(imageOptions?.extensions) && imageOptions.extensions.includes(ext);
+        const options = image ? imageOptions : fileOptions;
+        if (image && ext === 'jpe' && options.extensions.includes('jpg')) name = name.slice(0, -3) + 'jpg';
+        const limit = Math.min(options?.maxSize || Infinity, messages.maxBytes);
+        let error;
+        if (!options?.url) error = messages.notAllowed;
+        else if (file.size > limit) error = messages.tooLarge + ' (' + sizeText(file.size) + ', ' + messages.limit + ' ' + sizeText(limit) + ')';
+        return {name, image, options, error};
+    }
+
+    // При F5 само полетата със започнати качвания правят справка, с новите адреси и токени.
+    if (window.history?.state?.filemanTargets) {
+        for (const field of document.querySelectorAll(selector)) {
+            if (field.readOnly || field.disabled || field.form?.inert) continue;
+            const editor = field.closest('.richEdit');
+            for (const image of [false, true]) {
+                const button = editor.querySelector(image ? '[data-paste-image]' : '[data-paste-file]');
+                if (!button) continue;
+                const options = readOptions(image ? button.dataset.pasteImage : button.dataset.pasteFile);
+                if (options.url) getManager(field, options, image, true);
+            }
+        }
+    }
 
     function readOptions(json) {
         try {
@@ -226,46 +295,8 @@ function bindRichtextPaste(messages) {
         return {pos, start, text, length: field.value.length};
     }
 
-    // Всички редактори в една форма изчакват една обща заявка за обновяване.
     function guardForm(form, job) {
-        if (!form) return () => {};
-        if (!form.deferRichtextRefresh) {
-            const jobs = new Set(), removed = new Set();
-            let refresh = false;
-            const defer = fields => {
-                refresh = true;
-                for (const name of fields || []) removed.add(name);
-                for (const current of jobs) current.wait();
-            };
-            function submit(event) {
-                if (![...jobs].some(current => current.busy) && confirm(messages.incomplete)) {
-                    for (const current of jobs) current.skip();
-                    if (!refresh) return;
-                }
-                event.preventDefault();
-                event.stopImmediatePropagation();
-                for (const current of jobs) current.wait();
-            }
-            function leaving(event) {
-                event.preventDefault();
-                event.returnValue = '';
-            }
-            form.addEventListener('submit', submit, {capture: true});
-            window.addEventListener('beforeunload', leaving);
-            form.deferRichtextRefresh = defer;
-            defer.jobs = jobs;
-            defer.finish = current => {
-                jobs.delete(current);
-                if (jobs.size) return;
-                form.removeEventListener('submit', submit, {capture: true});
-                window.removeEventListener('beforeunload', leaving);
-                delete form.deferRichtextRefresh;
-                if (refresh && form.isConnected) refreshForm(form, Array.from(removed));
-            };
-        }
-        const guard = form.deferRichtextRefresh;
-        guard.jobs.add(job);
-        return () => guard.finish(job);
+        return filemanGuardForm(form, job, messages);
     }
 
     function sizeText(bytes) {
@@ -318,24 +349,6 @@ function bindRichtextPaste(messages) {
         return btn;
     }
 
-    function removeImageMarker(field, marker, inserted) {
-        const value = field.value;
-        const index = value.indexOf(marker);
-        if (index < 0) return;
-
-        // Ако текстът е променен, търсим маркера на новото му място.
-        let start = index, end = index + marker.length;
-        if (value.length === inserted.length && value.startsWith(inserted.text, inserted.start)) {
-            start = inserted.start;
-            end = start + inserted.text.length;
-        } else if (value[index - 1] === '\n' && inserted.text.endsWith('\n\n') && value.startsWith('\n\n', end)) {
-            // При поредица оставяме само един разделител между останалите блокове.
-            end += 2;
-        }
-        field.setRangeText('', start, end, 'preserve');
-        field.dispatchEvent(new Event('input', {bubbles: true}));
-    }
-
     function offerImageDelete(field, title, marker, inserted, url) {
         const form = field.form;
         const {status, remove} = statusRow(field);
@@ -344,7 +357,7 @@ function bindRichtextPaste(messages) {
         label.textContent = title;
         label.title = marker;
         status.appendChild(label);
-        const del = button(status, messages.deleteImage, deleteImage);
+        const del = button(status, messages.deleteImage, () => deleteImage(true));
         del.className = 'delete-image';
         del.setAttribute('aria-label', messages.deleteImage + ' ' + title);
         const dismiss = button(status, '×', close);
@@ -354,6 +367,7 @@ function bindRichtextPaste(messages) {
         status.onmousedown = event => {
             if (document.activeElement === field && event.target.type === 'button') event.preventDefault();
         };
+        const expires = Date.now() + 30000;
         let timer = setTimeout(close, 30000);
         form?.addEventListener('submit', onSubmit);
 
@@ -367,8 +381,13 @@ function bindRichtextPaste(messages) {
             remove();
         }
 
-        async function deleteImage() {
-            if (del.disabled || !status.isConnected || field.form !== form || field.readOnly || field.disabled || form?.inert) return;
+        function available() {
+            return Date.now() < expires && !del.disabled && status.isConnected && field.isConnected &&
+                field.form === form && !field.readOnly && !field.disabled && !form?.inert;
+        }
+
+        async function deleteImage(removeMarker) {
+            if (!available()) return false;
             clearTimeout(timer);
             del.disabled = dismiss.disabled = true;
             del.textContent = messages.deleting;
@@ -379,19 +398,130 @@ function bindRichtextPaste(messages) {
                 const response = await fetch(url, {method: 'POST', mode: 'same-origin', redirect: 'error', signal: controller.signal});
                 if (!response.ok || (await response.json()).ok !== true) throw new Error();
 
-                if (field.isConnected && field.form === form) removeImageMarker(field, marker, inserted);
+                if (removeMarker && field.isConnected && field.form === form) filemanRemoveMarker(field, marker, inserted);
                 close();
+                return true;
             } catch (error) {
                 label.textContent = title + ' - ' + messages.deleteError;
                 status.className = 'pasted-image red';
                 del.remove();
                 dismiss.disabled = false;
                 timer = setTimeout(close, 10000);
+                return false;
             } finally {
                 clearTimeout(timeout);
                 release();
             }
         }
+
+        // Само редакторът знае адреса за изтриване и живота на командата.
+        return {expires, available, remove: () => deleteImage(false)};
+    }
+
+    function getManager(field, options, image, restoreOnly = false) {
+        const form = field.form;
+        const key = JSON.stringify([options.owner, options.bucket, options.sharedGroup, image,
+            location.pathname, Array.from(document.forms || []).indexOf(form), field.name || field.id]);
+        const entries = window.history?.state?.filemanTargets || {};
+        const previous = entries[key];
+        if (restoreOnly && !previous) return;
+
+        let byKind = managers.get(field);
+        if (!byKind) managers.set(field, byKind = new Map());
+        const current = byKind.get(image);
+        if (current && current.key === key && current.form === form &&
+            current.url === options.url && current.token === options.token) return current.manager;
+
+        // Две нови форми на един и същ адрес имат различни записи в историята.
+        // В тях остават само идентификатори. Адресите и правата се вземат от живата форма.
+        const target = options.owner && (previous || filemanUploadKey());
+        if (target && !previous) {
+            try {
+                window.history.replaceState({...window.history.state, filemanTargets: {...entries, [key]: target}}, '');
+            } catch (error) {
+                // Без достъп до историята продължаваме в текущата страница.
+            }
+        }
+
+        const panel = window.filemanPicker?.panelFor?.(field);
+        const manager = filemanFormUploadManager({
+            ...options, image, target, page: target, bucket: 'richtext|' + target, large: messages.large,
+            restore: !!previous, error: messages.error, timeoutText: messages.timeout,
+            hasTarget: () => field.isConnected && field.form === form && !field.readOnly && !field.disabled && !form?.inert,
+            cancelled: job => job.context.cancelled(),
+            duplicate: job => job.context.duplicate(job.data.sha256)
+        }, (job, state, detail) => {
+            panel?.changed(job, state, detail);
+            if (job.live) job.context.changed(state, detail);
+            else recoveredUpload(field, form, manager, job, state, detail);
+        }, (job, result) => {
+            if (job.live && job.context.cancelled()) return false;
+            const id = image ? result.title : result.fh;
+            if (typeof id !== 'string' || !id || /[\[\]\r\n]/.test(id)) throw new Error(messages.error);
+            const title = (result.fileName || job.data.name).replace(/\[/g, '(').replace(/\]/g, ')').replace(/[\r\n]/g, ' ');
+            const marker = image ? '[img=#' + id + ']' : '[file=' + id + ']' + title + '[/file]';
+            if (!job.live && field.value.includes(image ? marker : '[file=' + id + ']')) return true;
+            const pos = job.live ? job.context.position() : {start: field.selectionStart, end: field.selectionStart};
+            const previous = field.value;
+            const inserted = insertText(field, pos.start, pos.end, marker, false, pos.inserted);
+            pos.start = pos.end = inserted.pos;
+            pos.inserted = true;
+            const gallery = image && result.deleteUrl && offerImageDelete(field, id, marker, inserted, result.deleteUrl);
+            // Индикаторът разпознава и [img], но изтриването му принадлежи на галерията.
+            window.filemanUploadCenter?.offer?.(field, job.data, image ? {title:id} : result, previous, null, inserted, gallery);
+            panel?.uploaded(job, result, 'keep', inserted);
+            return true;
+        });
+        if (previous) {
+            // Не допускаме запис между презареждането и откриването на задачите за полето.
+            const release = guardForm(form, {busy: true, hosted: manager.hosted, wait() {}});
+            manager.ready.then(release, release);
+        }
+        byKind.set(image, {key, form, url: options.url, token: options.token, manager});
+        return manager;
+    }
+
+    // При възстановяване не знаем дали незаписаният текст е същият. Вмъкваме само по команда.
+    function recoveredUpload(field, form, manager, job, state, detail) {
+        if (state === 'removed' || !field.isConnected || field.form !== form) {
+            if (job.row) window.removeEventListener('online', job.row.online);
+            job.row?.remove();
+            job.row?.release();
+            job.row = null;
+            return;
+        }
+        if (!job.row) {
+            const row = job.row = statusRow(field);
+            row.line = document.createElement('span');
+            row.status.appendChild(row.line);
+            row.guard = {busy: true, hosted: manager.hosted, get canLeave() { return job.canLeave(); },
+                wait() {}, skip: () => manager.cancel(job)};
+            row.release = guardForm(form, row.guard);
+            row.online = () => {
+                if (field.isConnected && job.state === 'interrupted') manager.resume(job);
+            };
+            window.addEventListener('online', row.online);
+            row.select = button(row.status, messages.select, () => {
+                const picker = document.createElement('input');
+                picker.type = 'file';
+                picker.onchange = () => {
+                    if (picker.files.length) manager.resume(job, picker.files[0]);
+                };
+                picker.click();
+            });
+            row.retry = button(row.status, messages.resume, () => manager.resume(job));
+            row.attach = button(row.status, messages.attach, () => manager.resume(job));
+            button(row.status, messages.cancel, row.guard.skip);
+        }
+        const row = job.row;
+        row.guard.busy = ['checking', 'queued', 'copying', 'sending', 'remote', 'retrying', 'waiting'].includes(state);
+        row.retry.hidden = !['error', 'busy', 'interrupted', 'paused'].includes(state);
+        row.attach.hidden = state !== 'complete';
+        row.select.hidden = state !== 'select' && state !== 'mismatch';
+        const label = state === 'remote' ? messages.large.remote : state === 'waiting' ? messages.large.waiting :
+            state === 'error' || state === 'interrupted' ? detail :
+            state === 'sending' ? (job.percent || 0) + '%' : state === 'select' ? '' : messages[state];
+        row.line.textContent = job.data.name + ' ' + (label || '') + ' ';
     }
 
     function createUpload(field) {
@@ -399,13 +529,26 @@ function bindRichtextPaste(messages) {
         const {status, remove} = statusRow(field);
 
         const queue = [], errors = new Map(), positions = new Set();
-        let previous = field.value, client, stopped = false, uploaded = 0, bytes = 0;
+        let previous = field.value, stopped = false, uploaded = 0;
         let progress = '', duplicate = false;
-        const cancelled = () => stopped || !field.isConnected || field.readOnly || field.disabled || field.form !== form;
+        const missing = () => !field.isConnected || field.form !== form;
+        // Отпадането на полето не е команда за прекратяване на качването.
+        const cancelled = () => stopped || (!missing() && (field.readOnly || field.disabled));
         const job = {
             add, busy: false,
+            get hosted() { return queue.length > 0 && queue.every(item => item.manager.hosted); },
+            get canLeave() {
+                const pending = queue.filter(item => !item.upload.cancelled);
+                return !errors.size && pending.length > 0 && pending.every(item => item.upload.canLeave());
+            },
             wait() { if (job.busy) show(messages.wait); },
-            skip() { errors.clear(); finish(); }
+            skip() {
+                for (const failed of errors.values()) {
+                    if (failed.upload) failed.manager.cancel(failed.upload);
+                }
+                errors.clear();
+                finish();
+            }
         };
         uploads.set(field, job);
         const release = guardForm(form, job);
@@ -414,16 +557,22 @@ function bindRichtextPaste(messages) {
         status.appendChild(line);
         const cancel = button(status, messages.cancel, () => {
             stopped = true;
-            if (client) client.cancel();
+            for (const item of queue) {
+                if (!item.upload.cancelled) item.manager.cancel(item.upload);
+            }
         });
-        const retry = button(status, messages.retry, () => {
+        function retryFailed(interruptedOnly, only) {
+            if ((job.busy && !only) || !field.isConnected || field.form !== form || field.readOnly || field.disabled || form?.inert) return;
             for (const [key, failed] of errors) {
-                if (!failed.file) continue;
+                if (!failed.file || (only && failed !== only) || (interruptedOnly && failed.upload.state !== 'interrupted')) continue;
                 errors.delete(key);
                 queue.push(failed);
             }
-            if (queue.length) run();
-        });
+            if (!job.busy && queue.length) run();
+        }
+        const retry = button(status, messages.retry, () => retryFailed(false));
+        const online = () => retryFailed(true);
+        window.addEventListener('online', online);
         const skip = button(status, messages.skip, job.skip);
 
         // Докато потребителят пише, всяко място на поставяне следва промените в текста.
@@ -446,7 +595,7 @@ function bindRichtextPaste(messages) {
             status.className = errors.size ? 'red' : '';
             const failed = [...errors.values()];
             const lines = failed.map(item => item.error);
-            if (uploaded && errors.size && !job.busy && !errors.has('limit')) lines.unshift(messages.uploaded + ' ' + uploaded + '/' + (uploaded + errors.size));
+            if (uploaded && errors.size && !job.busy) lines.unshift(messages.uploaded + ' ' + uploaded + '/' + (uploaded + errors.size));
             if (duplicate) lines.push(messages.duplicate);
             if (text) lines.unshift(text);
             line.textContent = lines.join(' · ') + ' ';
@@ -462,42 +611,70 @@ function bindRichtextPaste(messages) {
                 return;
             }
             uploads.delete(field);
+            window.removeEventListener('online', online);
             field.removeEventListener('input', trackPosition);
             remove();
             release();
         }
 
-        function add(files, fileOptions, imageOptions) {
-            const start = field.selectionStart, end = field.selectionEnd;
+        function add(files, describe, place) {
+            const saved = place && place.value === field.value;
+            const start = saved ? place.start : field.selectionStart;
+            const end = saved ? place.end : place ? start : field.selectionEnd;
+            const batch = [];
             const pos = [...positions].find(p => p.start === start && p.end === end) || {start, end, hashes: new Set()};
             for (const file of files) {
-                let name = file.name || 'clipboard';
-                if (!name.includes('.') && /^image\/[a-z0-9]+$/i.test(file.type)) name += '.' + file.type.slice(6);
-                const ext = name.includes('.') ? name.split('.').pop().toLowerCase() : '';
-                const image = imageOptions && Array.isArray(imageOptions.extensions) && imageOptions.extensions.includes(ext);
-                const options = image ? imageOptions : fileOptions;
-                if (image && ext === 'jpe' && options.extensions.includes('jpg')) name = name.slice(0, -3) + 'jpg';
+                const {name, image, options, error} = describe(file);
                 const size = file.size || 0, key = name + '|' + size;
                 if (queue.some(item => item.pos === pos && item.file === file)) {
                     duplicate = true;
                     continue;
                 }
-                const tooLarge = options && options.maxSize && size > options.maxSize;
-                if (queue.length >= messages.maxFiles || (errors.size >= messages.maxFiles && !errors.has(key)) ||
-                    (!tooLarge && bytes + size > messages.maxBytes)) {
-                    errors.set('limit', {error: messages.queueFull + ' (' + messages.maxFiles + ', ' + sizeText(messages.maxBytes) + ')'});
-                    break;
-                }
-                if (!options || !options.url) {
-                    errors.set(key, {error: name + ' - ' + messages.notAllowed});
-                } else if (tooLarge) {
-                    errors.set(key, {error: name + ' - ' + messages.tooLarge + ' (' + sizeText(size) + ', ' + messages.limit + ' ' + sizeText(options.maxSize) + ')'});
+                if (error) {
+                    errors.set(key, {error: name + ' - ' + error});
                 } else {
                     positions.add(pos);
-                    bytes += size;
-                    queue.push({file, name, image, options, pos});
+                    const manager = getManager(field, options, image);
+                    const item = {file, name, pos, manager, key};
+                    const context = {
+                        cancelled,
+                        retry() { retryFailed(false, item); },
+                        removed() {
+                            if (errors.get(item.key) === item) {
+                                errors.delete(item.key);
+                                finish();
+                            }
+                        },
+                        position() { trackPosition(); return pos; },
+                        duplicate(sha) {
+                            item.key = name + '|' + sha;
+                            if (pos.hashes.has(item.key)) {
+                                duplicate = item.duplicate = true;
+                                return true;
+                            }
+                            pos.hashes.add(item.key);
+                            return false;
+                        },
+                        changed(state, detail) {
+                            if (state === 'error' || state === 'interrupted') item.error = detail;
+                            if (!item.label || cancelled() || missing()) return;
+                            if (state === 'checking' || state === 'copying') show(messages.prepare + ' ' + item.label());
+                            if (state === 'retrying') show(messages.retrying + ' ' + detail + ' - ' + item.label());
+                            if (state === 'waiting') show(messages.large.waiting + ' · ' + item.label());
+                            if (state === 'paused') show(messages.paused + ' · ' + item.label());
+                            if (state === 'remote') show(messages.large.remote + ' · ' + item.label() + ' ' + (item.upload.percent || 0) + '%');
+                            if (state === 'sending') {
+                                const percent = item.upload.percent || 0;
+                                show((percent === 99 ? messages.processing : messages.uploading) + ' ' + item.label() + ' ' + percent + '%');
+                            }
+                        }
+                    };
+                    item.upload = manager.prepare(file, !!options.owner, name, context);
+                    batch.push(item.upload);
+                    queue.push(item);
                 }
             }
+            filemanUploadBatch(batch);
             if (job.busy) show();
             else if (queue.length) run();
             else finish();
@@ -509,66 +686,30 @@ function bindRichtextPaste(messages) {
             try {
                 for (const [index, item] of queue.entries()) {
                     if (cancelled()) break;
-                    const {file, name, image, options, pos} = item;
-                    const label = () => (index + 1) + '/' + queue.length + ' ' + name;
-                    let reason = messages.error;
-                    let key = name + '|' + (file.size || 0);
-                    try {
-                        show(messages.prepare + ' ' + label());
-                        const sha256 = item.sha256 || await sha256File(file, cancelled);
-                        if (cancelled()) break;
-                        item.sha256 = sha256;
-                        key = name + '|' + sha256;
-                        if (pos.hashes.has(key)) {
-                            duplicate = true;
-                            continue;
-                        }
-                        pos.hashes.add(key);
-                        client = filemanUploadClient(options.url, messages.error, options.token, {
-                            sharedGroup: image && options.sharedGroup,
-                            timeoutText: messages.timeout,
-                            onRetry: n => show(messages.retrying + ' ' + n + ' - ' + label())
-                        });
-                        show(messages.uploading + ' ' + label());
-                        const server = item.resume || await client.init({name, size: file.size, sha256});
-                        if (cancelled()) break;
-                        let percent = 0;
-                        const result = server.ok ? await client.send(file, server, value => {
-                            percent = Math.max(percent, Math.round(value));
-                            show((percent === 99 ? messages.processing : messages.uploading) + ' ' + label() + ' ' + percent + '%');
-                        }, cancelled) : server;
-                        if (cancelled()) break;
-                        const id = image ? result.title : result.fh;
-                        if (!result.ok || typeof id !== 'string' || !id || /[\[\]\r\n]/.test(id)) {
-                            item.resume = result.resume;
-                            reason = result.error || messages.error;
-                            throw new Error(reason);
-                        }
-                        const title = (result.fileName || name).replace(/\[/g, '(').replace(/\]/g, ')').replace(/[\r\n]/g, ' ');
-                        const marker = image ? '[img=#' + id + ']' : '[file=' + id + ']' + title + '[/file]';
-                        trackPosition();
-                        const inserted = insertText(field, pos.start, pos.end, marker, false, pos.inserted);
-                        pos.start = pos.end = inserted.pos;
-                        pos.inserted = true;
-                        errors.delete(key);
+                    item.label = () => (index + 1) + '/' + queue.length + ' ' + item.name;
+                    item.error = '';
+                    if (!missing()) show(messages.prepare + ' ' + item.label());
+                    await item.manager.run(item.upload);
+                    item.label = null;
+                    if (cancelled()) break;
+                    if (missing() || item.duplicate || (item.upload.cancelled && !item.upload.acknowledged)) continue;
+                    if (item.upload.acknowledged) {
                         uploaded++;
-                        if (image && result.deleteUrl) offerImageDelete(field, id, marker, inserted, result.deleteUrl);
-                    } catch (error) {
-                        if (cancelled()) break;
-                        errors.set(key, {...item, error: name + ' - ' + reason});
+                        errors.delete(item.key);
+                    } else {
+                        const reason = item.error || messages[item.upload.state] || messages.error;
+                        item.error = item.name + ' - ' + reason;
+                        errors.set(item.key, item);
                         show('');
-                    } finally {
-                        client = null;
                     }
                 }
             } finally {
-                queue.length = bytes = 0;
+                queue.length = 0;
                 positions.clear();
                 for (const failed of errors.values()) {
                     if (failed.file) {
                         failed.pos.hashes.clear();
                         positions.add(failed.pos);
-                        bytes += failed.file.size || 0;
                     }
                 }
                 duplicate = job.busy = false;

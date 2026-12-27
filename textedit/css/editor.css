@@ -1,0 +1,63 @@
+#textedit {
+    position: fixed;
+    inset: 0;
+    display: flex;
+    flex-direction: column;
+    background: white;
+    color: #202733;
+    font: 14px/1.4 system-ui, sans-serif;
+}
+#textedit header {
+    display: flex;
+    align-items: center;
+    gap: 8px 16px;
+    padding: 8px 14px;
+    min-height: 36px;
+    background: #f5f7fa;
+    border-bottom: 1px solid #d5dbe2;
+}
+#textedit .textedit-name {
+    font-weight: 600;
+    flex: 1;
+    overflow-wrap: anywhere;
+}
+#textedit .textedit-status, #textedit .textedit-encoding {
+    color: #506072;
+    font-size: 13px;
+}
+#textedit .textedit-status.error {
+    color: #a32d12;
+}
+#textedit .textedit-save {
+    border: 0;
+    border-radius: 4px;
+    background: #205b92;
+    color: white;
+    font: inherit;
+    padding: 8px 18px;
+    cursor: pointer;
+}
+#textedit header [hidden] { display: none; }
+#textedit .textedit-status { overflow-wrap: anywhere; }
+#textedit header a { color: #205b92; text-decoration: underline; }
+#textedit .textedit-save:disabled {
+    background: #dde4ec;
+    color: #435465;
+    cursor: default;
+}
+#textedit .textedit-content {
+    min-height: 0;
+    flex: 1;
+    font: 15px/1.55 monospace;
+}
+#textedit .cm-editor.cm-focused { outline: none; }
+#textedit .cm-content { padding-inline: 10px; }
+#textedit .cm-line { line-height: 1.5; }
+#textedit .cm-panels { font: 14px system-ui, sans-serif; }
+@media (max-width: 640px) {
+    #textedit header { flex-wrap: wrap; gap: 4px 10px; padding: 6px 10px; }
+    #textedit .textedit-content { font-size: 16px; }
+    #textedit .textedit-status { flex-basis: 100%; order: 1; }
+    #textedit header a { order: 2; padding-block: 6px; }
+    #textedit .textedit-save { min-height: 40px; }
+}

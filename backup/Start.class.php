@@ -64,7 +64,7 @@ class backup_Start extends core_Manager
         self::$lockFileName = EF_TEMP_PATH . '/backupLock' . substr(md5(EF_USERS_PASS_SALT . EF_SALT), 0, 5) . '.tmp';
         self::$conf = core_Packs::getConfig('backup');
         $now = date('Y_m_d_H_i');
-        self::$backupFileName = self::$conf->BACKUP_PREFIX . '_' . EF_DB_NAME . '_' . $now . '.full.zst';
+        self::$backupFileName = self::$conf->BACKUP_PREFIX . '_' . EF_DB_NAME . '_' . $now . '.full.' . self::getCompressor();
         self::$metaFileName = self::$conf->BACKUP_PREFIX . '_bgERP_backup_META';
         self::$confFileName = self::$conf->BACKUP_PREFIX . '_conf.tar.gz';
         self::$storage = core_Cls::get('backup_' . self::$conf->BACKUP_STORAGE_TYPE);
@@ -116,7 +116,7 @@ class backup_Start extends core_Manager
         // Заключваме цялата система
         core_SystemLock::block('Процес на архивиране на данните', 1800); // 30 мин.
         try {
-            self::dumpZstd(array('mysqldump', '-h' . EF_DB_HOST, '--max_allowed_packet=512M',
+            self::dumpCompressed(array('mysqldump', '-h' . EF_DB_HOST, '--max_allowed_packet=512M',
                 '--lock-tables', '--flush-logs', '--master-data=2', '-u' . self::$conf->BACKUP_MYSQL_USER_NAME,
                 '-p' . self::$conf->BACKUP_MYSQL_USER_PASS, EF_DB_NAME),
                 EF_TEMP_PATH . '/' . self::$backupFileName);
@@ -203,7 +203,25 @@ class backup_Start extends core_Manager
     
     
     /**
-     * Записва изхода на команда, компресиран със zstd
+     * С какво се компресират архивите: zstd, а ако го няма на сървъра - gzip
+     *
+     * @return string - разширението на файла: zst или gz
+     */
+    private static function getCompressor()
+    {
+        static $ext;
+        
+        if (!isset($ext)) {
+            @exec('zstd --version 2>&1', $output, $returnVar);
+            $ext = ($returnVar === 0) ? 'zst' : 'gz';
+        }
+        
+        return $ext;
+    }
+    
+    
+    /**
+     * Записва изхода на команда, компресиран според разширението на файла (zst или gz)
      * Файлът се появява под крайното си име само ако и двата процеса са успешни
      *
      * @param array  $command - команда и аргументите ѝ
@@ -211,8 +229,9 @@ class backup_Start extends core_Manager
      *
      * @throws RuntimeException
      */
-    private static function dumpZstd($command, $path)
+    private static function dumpCompressed($command, $path)
     {
+        $compress = (substr($path, -4) === '.zst') ? array('zstd', '-q', '-c') : array('gzip', '-1', '-c');
         $tmp = $path . '.part';
         
         try {
@@ -227,20 +246,20 @@ class backup_Start extends core_Manager
                 throw new RuntimeException("Не може да се стартира {$command[0]}");
             }
             
-            $zstd = proc_open(array('zstd', '-q', '-c'), array(0 => $pipes[1], 1 => $out, 2 => $errors), $zstdPipes);
+            $zip = proc_open($compress, array(0 => $pipes[1], 1 => $out, 2 => $errors), $zipPipes);
             
-            // Затваряме нашия край, за да не увисне командата, ако zstd спре преждевременно
+            // Затваряме нашия край, за да не увисне командата, ако компресирането спре преждевременно
             fclose($pipes[1]);
             fclose($out);
-            $zstdStatus = $zstd ? proc_close($zstd) : -1;
+            $zipStatus = $zip ? proc_close($zip) : -1;
             $dumpStatus = proc_close($dump);
             
-            if ($dumpStatus !== 0 || $zstdStatus !== 0) {
+            if ($dumpStatus !== 0 || $zipStatus !== 0) {
                 rewind($errors);
-                throw new RuntimeException("{$command[0]} ({$dumpStatus}), zstd ({$zstdStatus}): " . fread($errors, 2048));
+                throw new RuntimeException("{$command[0]} ({$dumpStatus}), {$compress[0]} ({$zipStatus}): " . fread($errors, 2048));
             }
             
-            // Празен вход дава валиден zstd файл от десетина байта
+            // Празен вход дава валиден архив от десетина-двайсет байта
             if (filesize($tmp) < 32) {
                 throw new RuntimeException("{$command[0]} не върна данни");
             }
@@ -321,7 +340,8 @@ class backup_Start extends core_Manager
      */
     private static function getStartBinLog($path)
     {
-        $head = (string) shell_exec('zstd -dc < ' . escapeshellarg($path) . ' 2>/dev/null | head -c 65536');
+        $unzip = (substr($path, -4) === '.zst') ? 'zstd -dc' : 'gunzip -c';
+        $head = (string) shell_exec($unzip . ' < ' . escapeshellarg($path) . ' 2>/dev/null | head -c 65536');
         
         return preg_match("/(?:MASTER|SOURCE)_LOG_FILE='([^']+)'/", $head, $matches) ? $matches[1] : null;
     }
@@ -380,10 +400,10 @@ class backup_Start extends core_Manager
         
         // 4. взимаме съдържанието на binlogo-вете в temp-a, компресираме го и го качваме в сториджа
         foreach ($ungetedBinLogs as $binLogFileName) {
-            $binLogArchive = self::$conf->BACKUP_PREFIX . '_' . EF_DB_NAME . '_' . $binLogFileName . '.zst';
+            $binLogArchive = self::$conf->BACKUP_PREFIX . '_' . EF_DB_NAME . '_' . $binLogFileName . '.' . self::getCompressor();
             
             try {
-                self::dumpZstd(array('mysqlbinlog', '--database=' . EF_DB_NAME, '--read-from-remote-server',
+                self::dumpCompressed(array('mysqlbinlog', '--database=' . EF_DB_NAME, '--read-from-remote-server',
                     '-u' . self::$conf->BACKUP_MYSQL_USER_NAME, '-p' . self::$conf->BACKUP_MYSQL_USER_PASS,
                     $binLogFileName, '-h' . EF_DB_HOST),
                     EF_TEMP_PATH . '/' . $binLogArchive);

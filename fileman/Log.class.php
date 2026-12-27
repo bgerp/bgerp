@@ -78,7 +78,7 @@ class fileman_Log extends core_Manager
     /**
      * Броя на записите при странициране в диалоговия прозорец
      */
-    const DIALOG_LIST_ITEMS_PER_PAGE = 5;
+    const DIALOG_LIST_ITEMS_PER_PAGE = 50;
     
     
     /**
@@ -230,6 +230,7 @@ class fileman_Log extends core_Manager
         // Вземаме шаблона
         $tpl = $this->getTpl();
         
+        $tpl->push('fileman/css/recent.css', 'CSS');
         $tpl->push('fileman/js/lastUsed.js', 'JS');
         jquery_Jquery::run($tpl, 'lastUsedActions();');
 
@@ -314,6 +315,7 @@ class fileman_Log extends core_Manager
         
         // По - новите да са по - напред
         $query->orderBy('#lastOn', 'DESC');
+        $query->orderBy('#id', 'DESC');
         
         // Ако е отворен в диалоговия прозорец
         if (Mode::get('dialogOpened')) {
@@ -325,7 +327,7 @@ class fileman_Log extends core_Manager
                 $bucketRec = fileman_Buckets::fetch($bucketId);
 
                 // Вземаме максималния размер за файл в кофата
-                $query->where("#fileSize < '{$bucketRec->maxSize}'");
+                $query->where("#fileSize <= '{$bucketRec->maxSize}'");
                 
                 // Ако има позволени разширения в кофата
                 if ($extensions = $bucketRec->extensions) {
@@ -367,22 +369,28 @@ class fileman_Log extends core_Manager
         // В хоризонтален вид
         $form->view = 'horizontal';
         
-        // Добавяме бутон за филтриране
-        $form->toolbar->addSbBtn('Филтрирай', 'default', 'id=filter', 'ef_icon = img/16/funnel.png');
-        
-        $form->FNC('search', 'varchar', 'caption=Търсене,input,silent,recently,refreshForm');
-        
-        // Показваме полетата
-        $form->showFields = 'search, Protected';
-        
-        // Инпутваме стойностите
-        $form->input('search, Protected', 'silent');
-        
-        // Ако има текст за търсене
-        if ($search = trim($form->rec->search ?? '')) {
-            $data->query->EXT('searchKeywords', 'fileman_Data', 'externalKey=dataId');
-            plg_Search::applySearch($search, $data->query, 'searchKeywords');
-        } else {
+        $dialog = Mode::get('dialogOpened');
+        $form->toolbar->addSbBtn($dialog ? 'Търси' : 'Филтрирай', 'default', 'id=filter', $dialog ? array() : 'ef_icon = img/16/funnel.png');
+        $form->FNC('search', 'varchar', 'caption=Търсене,input,silent,recently,inputmode=search' . ($dialog ? '' : ',refreshForm'));
+        $form->showFields = 'search,Protected';
+        if ($dialog) {
+            fileman_FileFilter::addFields($form, true);
+            $form->setField('search', array('placeholder' => 'Име, текст или .pdf||Name, text or .pdf'));
+            $form->setFieldTypeParams('sizeRange', array('select2MinItems' => 6));
+            $form->setFieldAttr('search', array('aria-label' => tr('Търсене'), 'type' => 'search'));
+            $form->setFieldAttr('fileType', array('aria-label' => tr('Разширение или тип файл')));
+            $form->setFieldAttr('sizeRange', array('aria-label' => tr('Размер')));
+            $form->showFields .= ',fileType,sizeRange';
+        }
+        $form->input($form->showFields, 'silent');
+
+        $search = trim($form->rec->search ?? '');
+        $keywords = $dialog ? fileman_FileFilter::applyRecent($query, $form->rec) : $search;
+        if ($keywords !== '') {
+            $query->EXT('searchKeywords', 'fileman_Data', 'externalKey=dataId');
+            plg_Search::applySearch($keywords, $query, 'searchKeywords');
+        }
+        if ($search === '' && trim($form->rec->fileType ?? '') === '') {
             // Ако няма търсене, скриваме html и eml файловете
             foreach (array('html', 'eml') as $ext) {
                 $query->where(array("LOWER(#fileName) NOT LIKE '%.[#1#]'", $ext));
@@ -421,11 +429,22 @@ class fileman_Log extends core_Manager
      */
     public static function on_AfterPrepareListRows($mvc, $res, &$data)
     {
-        // "Последни" използва основния манипулатор, който вече може да сочи несподелени данни.
-        if (!core_Users::isPowerUser()) {
-            foreach ((array) ($data->recs ?? array()) as $key => $rec) {
-                $file = !empty($rec->fileId) ? fileman_Files::fetch((int) $rec->fileId) : null;
-                if (!$file || ($file->dataId ?? null) != ($rec->dataId ?? null) || !fileman_Versions::canReadVersion($file)) {
+        // Зареждаме записите за цялата страница наведнъж, включително за проверката на версията.
+        $power = core_Users::isPowerUser();
+        $files = array();
+        if (!empty($data->recs) && (Mode::get('dialogOpened') || !$power)) {
+            $ids = array_filter(array_column($data->recs, 'fileId'));
+            if ($ids) {
+                $query = fileman_Files::getQuery();
+                $query->in('id', $ids);
+                $files = $query->fetchAll();
+            }
+
+            // Основният манипулатор вече може да сочи несподелени данни.
+            foreach ($data->recs as $key => $rec) {
+                $file = $files[$rec->fileId ?? 0] ?? null;
+                $visible = $file && ($power || (($file->dataId ?? null) == ($rec->dataId ?? null) && fileman_Versions::canReadVersion($file)));
+                if (!$visible) {
                     unset($data->recs[$key], $data->rows[$key]);
                 }
             }
@@ -435,49 +454,29 @@ class fileman_Log extends core_Manager
         if (Mode::get('dialogOpened')) {
             
             $callback = Mode::get('callback');
-            
-            // Обхождаме записите
             foreach ((array) $data->recs as $key => $rec) {
-                // Името на файла
-                $fileName = $rec->fileName;
-                
-                // Манипулатора на файла
-                $fh = fileman_Files::fetchField($data->recs[$key]->fileId, 'fileHnd');
-                
-                // Вербалното име на файла
-                $fileNameVerb = static::getVerbal($rec, 'fileName');
-                
-                // Съкращаваме дължината на името
-                $fileNameVerb = str::limitLen($fileNameVerb, 30);
-                
-                $id = 'last_' . $rec->id;
-                
-                // Атрибутите на линковете
-                $attr = array('onclick' => "if(window.opener.{$callback}('{$fh}','{$fileName}') != true) self.close(); else self.focus();", 'class' => 'file-log-link hyphen');
+                $file = $files[$rec->fileId];
+                $fh = $file->fileHnd;
+                $attr = array('class' => 'file-log-link', 'data-file-callback' => $callback,
+                    'data-file-handle' => $fh, 'data-file-name' => $rec->fileName);
+                $name = ht::createLink(static::getVerbal($rec, 'fileName'), '#', null, $attr);
+                $icon = ht::createLink(static::getIcon($fh), '#', null, $attr + array('tabindex' => '-1', 'aria-hidden' => 'true'));
+                $created = fileman::getVerbal($file, 'createdBy') . ' · ' . fileman::getVerbal($file, 'createdOn');
+                $size = $rec->fileSize == 0 ? '0&nbsp;B' : static::getVerbal($rec, 'fileSize');
+                $open = ht::createLink('↗', array('fileman_Files', 'single', $fh), null, array(
+                    'class' => 'fm-open-file', 'target' => '_blank', 'rel' => 'noopener', 'title' => 'Към изгледа на файла',
+                    'aria-label' => tr('Към изгледа на файла') . ' ' . $rec->fileName));
 
-                // Името на файла да е линк с посочените атрибути
-                $fileNameLink = ht::createLink($fileNameVerb, '#', null, $attr);
-                
-                // Взеамаме иконата с линка за съответния файл
-                $img = static::getIcon($fh);
-                
-                // Добавяме иконата
-                $data->rows[$key]->FileIcon = ht::createLink($img, '#', null, $attr);
-                
-                // Вземаме иконата с линка към сингъла на файла
-                $nameStr = $fileNameLink . "<br /><span class='fileman-log-action-date'>" . fileman::getVerbal($rec->fileId, 'createdBy') . ' ' . fileman::getVerbal($rec->fileId, 'createdOn') . '</span>';
-                
-                // Вземаме иконата с линка към сингъл на файла
-                $nameLink = ht::createLinkRef($nameStr, array('fileman_Files', 'single', $fh), null, array('target' => '_blank', 'title' => 'Към изгледа на файла'));
-                
-                // Добавяме името на файла
-                $data->rows[$key]->Name = $nameLink;
-                
-                // Добавяме id в атрибутите на файла
-                $data->rows[$key]->ROW_ATTR['id'] = $id;
-                $data->rows[$key]->ROW_ATTR['class'] = 'filemanLastLog';
+                $row = $data->rows[$key];
+                $row->FileIcon = $icon;
+                $row->Name = new ET("<div class='fm-recent-file'>[#1#]<div class='fm-recent-meta'>"
+                    . "<span class='fm-recent-size' data-bytes='[#5#]'>[#3#]</span>"
+                    . "<span class='fileman-log-action-date'>[#2#]</span></div>[#4#]</div>",
+                    $name, $created, $size, $open, (int) $rec->fileSize);
+                $row->ROW_ATTR['id'] = 'last_' . $rec->id;
+                $row->ROW_ATTR['class'] = 'filemanLastLog';
             }
-            
+
             // Да не се извикат останалите
             return false;
         }
@@ -513,7 +512,7 @@ class fileman_Log extends core_Manager
             $imgInst = new thumb_Img($fh, $size, $size, 'fileman');
             
             // Вземаме файла
-            $img = $imgInst->createImg();
+            $img = $imgInst->createImg(array('loading' => 'lazy', 'decoding' => 'async'));
         } else {
             
             //Иконата на файла, в зависимост от разширението на файла

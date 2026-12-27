@@ -423,7 +423,7 @@ class sync_Setup extends core_ProtoSetup
 
         // Старото единично поле се използва и от ръчния product sync на client-а.
         $companyGroups = self::getLegacyConfigValue($conf, 'SYNC_COMPANY_GROUPS');
-        if (!$companyGroups && ($companyGroup = self::getLegacyConfigValue($conf, 'SYNC_COMPANY_GROUP'))) {
+        if (!$conf->isConfigured('SYNC_COMPANY_GROUPS') && ($companyGroup = self::getLegacyConfigValue($conf, 'SYNC_COMPANY_GROUP'))) {
             $companyGroups = "|{$companyGroup}|";
             expect(
                 core_Packs::setConfig('sync', array('SYNC_COMPANY_GROUPS' => $companyGroups)),
@@ -443,13 +443,16 @@ class sync_Setup extends core_ProtoSetup
         // sync_Settings запис; тя се идентифицира пред master-а с ID и парола.
         $exportUrl = trim((string) self::getLegacyConfigValue($conf, 'SYNC_EXPORT_URL'));
         if ($exportUrl !== '') {
-            expect(
-                core_Packs::setConfig('sync', array(
-                    'SYNC_AUTO_SYNC_TIME' => '05:33',
-                    'SYNC_UPDATE_EXISTING' => 'no',
-                )),
-                'Не може да се настрои дневната sync синхронизация'
-            );
+            $defaults = array();
+            if (!$conf->isConfigured('SYNC_AUTO_SYNC_TIME')) {
+                $defaults['SYNC_AUTO_SYNC_TIME'] = '05:33';
+            }
+            if (!$conf->isConfigured('SYNC_UPDATE_EXISTING', 'no')) {
+                $defaults['SYNC_UPDATE_EXISTING'] = 'no';
+            }
+            if ($defaults) {
+                expect(core_Packs::setConfig('sync', $defaults), 'Не може да се настрои дневната sync синхронизация');
+            }
 
             return;
         }
@@ -464,13 +467,12 @@ class sync_Setup extends core_ProtoSetup
 
         // Запазваме export филтрите. Връзката изисква задаване на общи ID и
         // парола в двете системи; миграцията не разрешава достъп само по IP.
-        $rec = sync_Settings::fetch("#offlineSysId = '__legacy__'");
-        if (!$rec) {
-            $rec = new stdClass();
+        // Повторно изпълнение не трябва да активира спрян клиент или да подменя неговите ограничения.
+        if (sync_Settings::fetch("#offlineSysId = '__legacy__'")) {
+            return;
         }
-        if (empty($rec->pass)) {
-            $rec->pass = str::getRand(str_repeat('*', 32));
-        }
+        $rec = new stdClass();
+        $rec->pass = str::getRand(str_repeat('*', 32));
         $rec->offlineSysId = '__legacy__';
         $rec->authType = 'credentials';
         $rec->allowedIps = $allowedIps;

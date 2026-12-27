@@ -57,8 +57,6 @@
 <div class='line-detail'>
 	[#TOTAL#]
 	<div class="scrolling-holder">
-		<table class="listTable">
-			<thead>
 			<table class="listTable lineSummary">
 				<thead>
 				<tr>
@@ -102,8 +100,6 @@
 	<div class="scrolling-holder">
 		[#trans_LineDetails#]
 	</div>
-</div>
-</div>
 </div>
 <div class='footerDocBlock'>
 	[#/doc/tpl/Copyright.shtml#]

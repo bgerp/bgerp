@@ -529,7 +529,7 @@ class email_Mime extends core_BaseClass
         if ($this->firstHtmlIndex) {
             $p = $this->parts[$this->firstHtmlIndex];
             
-            $html = i18n_Charset::convertToUtf8($p->data, $p->charset, true);
+            $html = self::toUtf8($p->data, $p->charset, true);
         }
         
         return $html;
@@ -545,7 +545,7 @@ class email_Mime extends core_BaseClass
         if ($this->firstTextIndex) {
             $p = $this->parts[$this->firstTextIndex];
 
-            $text = i18n_Charset::convertToUtf8($p->data, $p->charset, true);
+            $text = self::toUtf8($p->data, $p->charset, true);
         }
 
         return $text;
@@ -887,6 +887,60 @@ class email_Mime extends core_BaseClass
 
     
     /**
+     * Действителната кодировка, когато обявената в писмото е сигурно грешна; иначе - обявената
+     *
+     * @param string      $text
+     * @param string|null $charset
+     *
+     * @return string|null
+     */
+    public static function getRealCharset($text, $charset)
+    {
+        $canonical = i18n_Charset::getCanonical($charset);
+        // В многобайтовите азиатски кодировки кратък текст може случайно да е и валиден UTF-8
+        if (!$canonical || i18n_Charset::is7Bit($text) || !preg_match('/^(US-ASCII|ISO-8859-|CP125|KOI8|CP866|MIK|MAC)/', $canonical)) {
+
+            return $charset;
+        }
+        if (preg_match('//u', $text)) {
+
+            return 'UTF-8';
+        }
+
+        // Като в браузърите: 0x80-0x9F в ISO-8859-1 са невидими, а в CP1252 са „€“, „–“, „’“
+        return ($canonical == 'ISO-8859-1' && preg_match('/[\x80-\x9F]/', $text)) ? 'CP1252' : $charset;
+    }
+
+
+    /**
+     * Текст от писмото в UTF-8. Правилният UTF-8 остава непроменен и под чужд етикет
+     *
+     * @param string      $text
+     * @param string|null $charset Обявената кодировка
+     * @param bool        $isHtml
+     *
+     * @return string
+     */
+    public static function toUtf8($text, $charset = null, $isHtml = false)
+    {
+        $text = $text ?? '';
+        $realCharset = self::getRealCharset($text, $charset);
+        if ($realCharset !== 'UTF-8' || $realCharset === $charset) {
+
+            return i18n_Charset::convertToUtf8($text, $realCharset, $isHtml);
+        }
+
+        // Двойно кодираната кирилица също е валиден UTF-8, но трябва да се поправи
+        $detected = i18n_Charset::detect($text, array(), $isHtml);
+        if (in_array($detected, array('ISO-8859-1|CP1251', 'CP819|866', 'CP1251_REP_UTF8', 'CP1252_REP_UTF8', 'ISO-8859-1_REP_UTF8'), true)) {
+            $text = i18n_Charset::iconv($text, $detected, 'UTF-8//IGNORE');
+        }
+
+        return $text;
+    }
+
+
+    /**
      * Декодира стойност на MIME хедър; липсваща стойност се обработва като празен низ.
      *
      * @param string|null $val     Стойност на хедъра
@@ -906,16 +960,16 @@ class email_Mime extends core_BaseClass
                 $imapDecodeArr = self::fixDocedeArr($imapDecodeArr);
                 foreach ($imapDecodeArr as $header) {
                     if(isset($header->charset) && $header->charset != '' && $header->charset != 'default') {
-                        $decoded .= @iconv($header->charset, 'utf-8', $header->text);
+                        $decoded .= @iconv(self::getRealCharset($header->text, $header->charset), 'utf-8', $header->text);
                     } else {
-                        $decoded .= i18n_Charset::convertToUtf8($header->text, $charset);
+                        $decoded .= self::toUtf8($header->text, $charset);
                     }
                 }
             } else {
-                $decoded = i18n_Charset::convertToUtf8($val, $charset);
+                $decoded = self::toUtf8($val, $charset);
             }
         } else {
-            $decoded = i18n_Charset::convertToUtf8($val, $charset);
+            $decoded = self::toUtf8($val, $charset);
         }
 
         return $decoded;
@@ -1117,7 +1171,7 @@ class email_Mime extends core_BaseClass
             
             // Конвертиране към UTF-8
             if (($p->type ?? null) == 'TEXT' && (($p->subType ?? null) == 'PLAIN' || ($p->subType ?? null) == 'HTML') && (($p->attachment ?? null) != 'attachment')) {
-                $text = i18n_Charset::convertToUtf8($data, $p->charset ?? null, ($p->subType ?? null) == 'HTML');
+                $text = self::toUtf8($data, $p->charset ?? null, ($p->subType ?? null) == 'HTML');
                 
                 // Текстовата част, без да се гледа HTML частта
                 if ($p->subType == 'PLAIN') {

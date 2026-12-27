@@ -83,12 +83,24 @@ class page_Print extends page_Html
 			}
          ', 'STYLES');
         
+        // Зададените полета на листа спират адреса, титлата и датата, които браузърът добавя при печат
+        if (Mode::get('runPrinting') !== false) {
+            $this->append("\n@page { @top-left { content: ''; } @bottom-left { content: ''; } }", 'STYLES');
+        }
+        
         jquery_Jquery::enable($this);
         $this->push('js/efCommon.js', 'JS');
         
         $this->appendOnce("\n<link  rel=\"shortcut icon\" href=\"" . getBoot(true, true, true) . '/favicon.ico"' . ' type="image/x-icon">', 'HEAD');
         
-        $this->prepend($conf->EF_APP_TITLE, 'PAGE_TITLE');
+        // Титлата на документ става име на файла: името на приложението (домейнът) и хендлърът, напр. BAGS_BG_INV1234
+        $printTitle = Mode::get('printTitle');
+        if ($printTitle) {
+            $printTitle = trim(preg_replace('/[^\pL\d]+/u', '_', $conf->EF_APP_TITLE . '_' . $printTitle), '_');
+            $this->replace(core_Type::escape(mb_strtoupper($printTitle)), 'PAGE_TITLE');
+        } else {
+            $this->prepend($conf->EF_APP_TITLE, 'PAGE_TITLE');
+        }
         
         $this->replace(new ET("<div class='printing'>[#PAGE_CONTENT#]</div>"), 'PAGE_CONTENT');
     }

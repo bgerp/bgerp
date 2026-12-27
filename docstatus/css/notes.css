@@ -1,0 +1,24 @@
+/* Статуси на документи - редовете под хендъла на документа */
+.docstatus-block { margin: 4px 0 6px; font-size: 0.92em; }
+.docstatus-row { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 10px; padding: 3px 8px; margin-bottom: 2px; border-left: 4px solid #999; border-radius: 3px; background: #f4f4f4; }
+.docstatus-message { border-left-color: #5b8def; background: #eef4ff; }
+.docstatus-warning { border-left-color: #e0a800; background: #fff8e1; }
+.docstatus-error { border-left-color: #d9534f; background: #fdecea; }
+/* Разговор с Аида - тъмносин ред; върху него никовете и датите са със забити светли цветове вместо с ролевите и времевите си */
+.docstatus-chat { border-left-color: #14306e; background: #1f3a93; color: #fff; }
+.docstatus-chat a, .docstatus-chat a.profile, .docstatus-chat .timeSpan { color: #fff !important; }
+.docstatus-chat .docstatus-meta, .docstatus-chat .docstatus-meta a, .docstatus-chat .docstatus-meta .timeSpan { color: #c9d6ff !important; }
+.docstatus-chat a:hover { text-decoration: underline; }
+.docstatus-text { flex: 1 1 auto; min-width: 0; word-break: break-word; }
+.docstatus-text .richtext { display: inline; }
+.docstatus-text .richtext p, .docstatus-text .richtext div { display: inline; margin: 0; }
+.docstatus-meta { color: #666; font-size: 0.9em; white-space: nowrap; }
+.docstatus-actions { display: inline-flex; align-items: center; gap: 8px; margin-left: auto; }
+.docstatus-close, .docstatus-reject { min-height: 20px; opacity: 0.6; }
+.docstatus-close:hover, .docstatus-reject:hover { opacity: 1; }
+.docstatus-rejected { border-left-color: #aaa; background: #f4f4f4; color: #777; }
+.docstatus-rejected .docstatus-text { text-decoration: line-through; }
+.docstatus-more-holder { font-size: 0.9em; padding: 2px 8px; }
+.docstatus-list-error td { background-color: #fdecea; }
+.docstatus-list-warning td { background-color: #fff8e1; }
+@media (max-width: 640px) { .docstatus-meta { white-space: normal; } }

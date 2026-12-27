@@ -491,11 +491,11 @@ class cat_Setup extends core_ProtoSetup
 
         $arr = array('GROUPS_WITH_PRICE_UPDATE_RULES' => array('msg' => 'Дефолтна продуктова група за ценови правила', 'sysId' => 'priceGroup'),
                      'GROUPS_WITH_OVERHEAD_COSTS' => array('msg' => 'Дефолтна продуктова група за режийни разходи', 'sysId' => 'products'));
+        $config = core_Packs::getConfig('cat');
         foreach ($arr as $const => $constArr){
 
             // Ако константата няма стойност
-            $groupsWithUpdateRules = cat_Setup::get($const);
-            if (strlen($groupsWithUpdateRules) === 0) {
+            if (!$config->isConfigured("CAT_{$const}")) {
 
                 // Има ли запис на дефолтната група
                 if($priceGroupRec = cat_Groups::fetch("#sysId = '{$constArr['sysId']}'", 'name,id')){

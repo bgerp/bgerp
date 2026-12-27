@@ -74,6 +74,7 @@ class cms_page_External extends core_page_Active
         
         $this->replace(new ET($pageTpl), 'PAGE_CONTENT');
         cms_ProtoTheme::prepareSkin($skin, $this);
+        jquery_Jquery::run($this, 'initPublicImageFallback();');
 
         // Скрипт за генериране на min-height, според устройството
         jquery_Jquery::run($this, 'setMinHeightExt();');

@@ -1,0 +1,229 @@
+<!doctype html>
+<!-- Serve this checkout over local HTTP and open /fileman/tests/filePicker.html. No uploads leave the browser. -->
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>bgERP file picker test</title>
+<link rel="stylesheet" href="../../css/common.css">
+<link rel="stylesheet" href="../../css/modern-v2.css">
+<link rel="stylesheet" href="../../css/frameDialog.css">
+<link rel="stylesheet" href="../css/uploadSelection.css">
+<link rel="stylesheet" href="../css/filePicker.css">
+<body class="modern-theme modern-v2">
+<main id="main-container">
+    <pre id="report">Running…</pre>
+    <form>
+        <textarea id="one" name="first">first</textarea>
+        <textarea id="two" name="second">begin end</textarea>
+        <a role="button" class="rtbutton" data-file-picker="?recent" data-file-callback="placeFile_two"
+           data-dialog-title="File" data-dialog-close="Done">File</a>
+        <input type="hidden" name="source" id="source_id">
+        <input type="button" data-file-picker="?upload" data-file-callback="setInputFilesource"
+           data-file-scope="test" data-file-resume="?upload" data-dialog-title="File" data-dialog-close="Done">
+        <input type="hidden" name="many" id="many_id">
+        <input type="button" data-file-picker="?url" data-file-callback="placeFile_setInputFilemany"
+           data-dialog-title="File" data-dialog-close="Done">
+    </form>
+</main>
+<script src="../../jquery/3.7.1/jquery.min.js"></script>
+<script src="../../js/efCommon.js"></script>
+<script src="../../js/frameDialog.js"></script>
+<script>
+    const find = selector => document.querySelector(selector);
+    const once = (target, type) => new Promise(resolve => target.addEventListener(type, resolve, {once: true}));
+    async function waitFor(test) {
+        const start = Date.now();
+        while (!test()) {
+            if (Date.now() - start > 5000) throw Error('Timeout ' + test);
+            await new Promise(resolve => setTimeout(resolve, 20));
+        }
+    }
+    function placeFile_two(handle, name) {
+        rp('[file=' + handle + ']' + name + '[/file]', find('#two'), true);
+        return true;
+    }
+    function setInputFilesource(handle) { find('#source_id').value = handle; }
+    function placeFile_setInputFilemany(handle) {
+        find('#many_id').value += handle + ',';
+        return true;
+    }
+    if (location.search) {
+        document.body.className = 'dialog-window';
+        find('main').className = 'filemanUpload';
+        find('main').innerHTML = '<div class="tab"><a href="?recent" class="tab-title">Recent</a></div>';
+        if (new URLSearchParams(location.search).has('gallery')) {
+            find('main').className = 'cssGallery';
+            find('main').innerHTML = '<div class="tab"><span class="tab-title">Pictures</span></div>' +
+                '<button type="button" class="choose-image">Select</button>';
+            find('.choose-image').onclick = () => filemanPicker.selectImage('placeImg_body', 'photo123');
+        } else if (location.search === '?recent') {
+            find('main').insertAdjacentHTML('beforeend', '<table><tr id="last_1" class="filemanLastLog"><td>' +
+                '<a class="file-log-link" data-file-callback="placeFile_two" data-file-handle="A123" ' +
+                'data-file-name="&lt;img&gt; &amp; &quot;test&quot;.txt">Choose</a></td></tr></table><a class="pager" href="?recent">2</a>');
+        } else if (location.search === '?source-url') {
+            find('main').insertAdjacentHTML('beforeend', '<span hidden class="fileman-url-result" data-file-callback="placeFile_body" data-file-handle="url123" data-file-name="from-url.jpg"></span>');
+        } else if (location.search === '?url') {
+            find('main').insertAdjacentHTML('beforeend', '<span hidden class="fileman-url-result" data-file-callback="placeFile_setInputFilemany" data-file-handle="B456" data-file-name="test.txt"></span>');
+        } else {
+            find('main').insertAdjacentHTML('beforeend', '<div id="add-error-info"></div><div id="add-success-info"></div>' +
+                '<div id="uploads"><span id="uploadsTitle"></span></div><div class="uploaded-filenames"></div><input id="ulfile" type="file">' +
+                '<button id="uploadBtn">Upload</button>');
+        }
+    }
+</script>
+<script src="../js/filePicker.js"></script>
+<script src="../js/lastUsed.js"></script>
+<script src="../js/uploadManager.js"></script>
+<script src="../js/uploadSelection.js"></script>
+<script>
+    const filemanUploadOptions = {app: 'filePickerTest', owner: 'test', bucket: 1, callback: 'setInputFilesource',
+        messages: {wait: 'Wait', attach: 'Attach', cancel: 'Cancel', copying: 'Preparing', queued:'Queued',
+            upload:'Upload', files:'files', file:'file', remove:'Remove', up:'Up', down:'Down', interrupt:'Stop',
+            confirmInterrupt:'Stop remaining uploads?', inlineImage:'Image', attachment:'Attachment',
+            inText:'In the text', selectAll:'Select all', selectionChanged:'Text changed',
+            detach:'Remove from text', detachManually:'Check in text', uploadAgain:'Upload again'}};
+    if (location.search === '?hosted') {
+        find('main').innerHTML = '<div class="tab-row"><div class="tab"><a href="?hosted" class="tab-title fileman_Upload">Upload</a></div>' +
+            '<div class="tab"><a href="?source-url" class="tab-title fileman_Get">From URL</a></div>' +
+            '<div class="tab"><a href="?recent" class="tab-title fileman_Log">Recent</a></div></div>' +
+            '<div class="tab-page"><div id="add-file-info"><div id="add-error-info"></div><div id="add-success-info"></div></div>' +
+            '<div id="uploads" class="uploads-holder"><span id="uploadsTitle"></span></div><form id="uploadform">' +
+            '<div class="uploaded-filenames"></div><button id="uploadBtn" type="button">Upload</button>' +
+            '<div class="uploadBox"><input id="ulfile" type="file"></div></form></div>';
+        filemanUploadOptions.large = {threshold:100000, remote:'Uploading'};
+        filemanUploadOptions.callback = filemanPicker.host.callback;
+        find('#ulfile').multiple = filemanUploadOptions.callback.includes('placeFile_');
+        if (filemanUploadOptions.callback === 'placeFile_body') {
+            filemanUploadOptions.infoUrl = '/mock-file-info';
+            const fetchOriginal = window.fetch;
+            window.fetch = (url, opts) => {
+                if (url !== filemanUploadOptions.infoUrl) return fetchOriginal(url, opts);
+                window.infoRefs = JSON.parse(opts.body);
+                return new Promise(resolve => {
+                    window.sendInfo = info => resolve({ok:true, json:async () => info});
+                });
+            };
+        }
+    }
+    // Fake the server and queue. Leave the actual selection, upload UI, guard and acknowledgement in place.
+    const receipt = {ok: true, fh: 'C789', fileName: 'file.txt', url: '#', fileHash: 'hash', undo: {token:'test'}};
+    let offered;
+    window.filemanUploadCenter = {offer(field, data, result, previous, callback) {
+        offered = {field, id:data.uploadId, token:result.undo.token, previous, callback};
+    }};
+    const queueKey = 'file-picker-test-job';
+    filemanUploadStore = () => ({
+        list: async () => JSON.parse(sessionStorage.getItem(queueKey) || '[]'),
+        save: async data => { sessionStorage.setItem(queueKey, JSON.stringify([data])); return data.key; },
+        copy: async (key, file) => { window.copyAttempted = file.name; return false; },
+        remove: async () => sessionStorage.removeItem(queueKey)
+    });
+    function sha256File() { return 'hash'; }
+    filemanUploadClient = () => ({
+        control: async action => action === 'status' ? receipt : {ok: true, jobs: []},
+        init: async () => ({ok: true, uploadId: 'session'}),
+        send: () => new Promise(resolve => { window.completeUpload = () => resolve(receipt); })
+    });
+</script>
+<script src="../js/upload.js"></script>
+<script>
+    async function run() {
+        if (location.search) {
+            if (location.search === '?recent') lastUsedActions();
+            return;
+        }
+        const output = find('#report');
+        const results = [];
+        function check(ok, label) {
+            if (!ok) throw Error(label);
+            results.push('OK ' + label);
+            output.textContent = results.join('\n');
+        }
+        const trigger = key => find('[data-file-callback="' + key + '"]');
+        const open = async key => {
+            trigger(key).click();
+            const frame = find('dialog iframe');
+            await once(frame, 'load');
+            return frame;
+        };
+        const editor = find('#two');
+        const form = editor.form;
+        const submit = () => form.dispatchEvent(new Event('submit', {bubbles: true, cancelable: true}));
+        if (history.state?.filemanPicker) {
+            const frame = find('dialog iframe');
+            await waitFor(() => frame.contentDocument.querySelector('#uploads button'));
+            const attach = frame.contentDocument.querySelector('#uploads button');
+            check(attach?.textContent === 'Attach' && !find('#source_id').value, 'reload waits for explicit attachment');
+            const back = once(window, 'popstate');
+            attach.click();
+            await back;
+            check(!find('dialog') && find('#source_id').value === 'C789', 'single file attaches and closes');
+            check(offered?.field === find('#source_id') && offered.id === 'session' && offered.token === 'test' &&
+                offered.previous === '' && offered.callback === 'setInputFilesource', 'undo stays with original field after closing the dialog');
+            check(!sessionStorage.getItem(queueKey) && submit(), 'acknowledgement and form release');
+            check(history.state?.other === 7, 'unrelated history state preserved');
+            output.textContent = sessionStorage.getItem('file-picker-test-log') + '\n' + output.textContent + '\nPASS';
+            sessionStorage.removeItem('file-picker-test-log');
+            return;
+        }
+        history.replaceState({other: 7}, '');
+        sessionStorage.removeItem(queueKey);
+        editor.setSelectionRange(5, 5);
+        let frame = await open('placeFile_two');
+        const choose = () => frame.contentDocument.querySelector('.file-log-link').click();
+        check(frame.contentDocument.documentElement.classList.contains('ef-dialog-content'), 'embedded file picker');
+        check(!frame.contentWindow.filemanPicker.target('placeFile_setInputFilemany'), 'cannot redirect a selection to another field');
+        choose();
+        choose();
+        const expected = 'begin\n[file=A123]<img> & "test".txt[/file] end';
+        check(editor.value === expected && find('#one').value === 'first', 'recent file inserted once at caret');
+        check(!find('dialog output img') && find('dialog output').textContent.includes('<img>'), 'filename is plain text');
+        const paged = once(frame, 'load');
+        frame.contentDocument.querySelector('.pager').click();
+        await paged;
+        choose();
+        check(editor.value === expected, 'no repeat after paging');
+        const oldTarget = frame.contentWindow.filemanPicker.target('placeFile_two');
+        let back = once(window, 'popstate');
+        frame.contentDocument.dispatchEvent(new KeyboardEvent('keydown', {key: 'Escape'}));
+        await back;
+        check(!find('dialog') && document.activeElement === editor, 'Escape returns focus');
+        check(!oldTarget.attach('X555', 'late.txt') && editor.value === expected, 'late response from closed frame ignored');
+        frame = await open('placeFile_setInputFilemany');
+        check(find('#many_id').value === 'B456,' && !!find('dialog'), 'URL result keeps multiple selection open');
+        const old = find('#many_id');
+        old.replaceWith(old.cloneNode());
+        check(!frame.contentWindow.filemanPicker.select(frame.contentDocument.querySelector('span')), 'replaced field rejected');
+        back = once(window, 'popstate');
+        find('dialog button').click();
+        await back;
+        frame = await open('setInputFilesource');
+        const child = frame.contentWindow;
+        await new Promise(resolve => child.$(() => resolve()));
+        const data = new DataTransfer();
+        data.items.add(new File(['file'], 'file.txt'));
+        child.dispatchEvent(new ClipboardEvent('paste', {clipboardData: data, cancelable: true}));
+        check(submit() && !child.copyAttempted && !child.completeUpload, 'paste prepares the file without starting a transfer');
+        child.document.querySelector('#uploadBtn').click();
+        check(!submit() && history.state.filemanPicker, 'busy form and recovery state');
+        find('dialog button').click();
+        frame.contentDocument.querySelector('.tab-title').click();
+        check(find('dialog') && frame.contentDocument.querySelector('#add-error-info').textContent === 'Wait', 'busy close and tab change blocked');
+        child.document.dispatchEvent(new KeyboardEvent('keydown', {key: 'Escape'}));
+        await waitFor(() => child.completeUpload);
+        check(child.copyAttempted === 'file.txt' && !child.document.querySelector('#uploads').textContent.includes('undefined'),
+            'confirmed upload works when local storage is unavailable');
+        back = once(window, 'popstate');
+        history.back();
+        await back;
+        check(find('dialog') && history.state.filemanPicker && !submit(), 'busy Back leaves the upload intact');
+        check(child.completeUpload && JSON.parse(sessionStorage.getItem(queueKey))[0].uploadId, 'in-flight upload started');
+        sessionStorage.setItem('file-picker-test-log', results.join('\n'));
+        location.reload();
+    }
+    window.addEventListener('load', () => run().catch(error => {
+        find('#report').textContent += '\nFAIL ' + error.message;
+    }));
+</script>
+</body>
+</html>

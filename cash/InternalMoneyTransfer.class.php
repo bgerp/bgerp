@@ -304,7 +304,7 @@ class cash_InternalMoneyTransfer extends core_Master
         $form->FNC('ret_url', 'varchar(1024)', 'input=hidden,silent');
         $form->input(null, 'silent');
         $form->title = 'Нов вътрешен касов трансфер';
-        $form->toolbar->addSbBtn('Напред', '', 'ef_icon = img/16/move.png, title=Продължете напред');
+        $form->toolbar->addSbBtn('Напред', '', 'ef_icon = img/16/arrow_right.png, title=Продължете напред');
 
         $retUrl = getRetUrl();
         if (empty($retUrl)) {

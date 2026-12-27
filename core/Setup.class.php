@@ -138,6 +138,12 @@ defIfNot('CORE_COOKIE_SECURE', 'no');
 
 
 /**
+ * Ключ, с който външно наблюдение чете състоянието на системата (core_Health)
+ */
+defIfNot('CORE_HEALTH_TOKEN', '');
+
+
+/**
  * Колко секунди след последното действие на потребителя ще се пази неговата сесия
  */
 defIfNot('EF_USERS_SESS_TIMEOUT', 3600);
@@ -434,6 +440,8 @@ class core_Setup extends core_ProtoSetup
         'CORE_COOKIE_LIFETIME' => array('time(suggestions=1 месец|2 месеца|3 месеца|1 година)', 'caption=Време на живот на кукитата->Време'),
 
         'CORE_COOKIE_SECURE' => array('enum(no=Не,yes=Да)', 'caption=Сигурност на кукитата->Само през HTTPS,hint=За brid и сесията. При задължителен HTTPS винаги е включено.'),
+
+        'CORE_HEALTH_TOKEN' => array('password(show)', 'caption=Наблюдение на състоянието->Ключ,hint=Поне 24 знака. С него външна система чете състоянието от адреса /core_Health/. Празно - адресът е изключен.'),
 
         'EF_USERS_SESS_TIMEOUT' => array('time(min=300,suggestions=30 мин|1 час|2 часа|3 часа|4 часа|8 часа)', 'caption=Сесия на потребителя->Изход след неактивност'),
 

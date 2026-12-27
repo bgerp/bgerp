@@ -232,7 +232,7 @@ class remote_BgerpDriver extends core_Mvc
         $form->setHidden('Fw', $Fw);
         $form->FNC('captcha', 'captcha_Type', 'caption=Разпознаване,hint=Въведи кода от картинката,input');
         
-        $form->toolbar->addSbBtn('Напред', 'default', array('class' => 'fright'), 'ef_icon = img/16/move.png');
+        $form->toolbar->addSbBtn('Напред', 'default', array('class' => 'fright'), 'ef_icon = img/16/arrow_right.png');
         $form->toolbar->addBtn('Отказ', toUrl(array('Portal')), 'ef_icon = img/16/close-red.png');
         
         $r = $form->input();

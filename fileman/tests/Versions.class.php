@@ -405,6 +405,15 @@ class fileman_tests_Versions extends unit_Class
         self::check($label($note, $one) === '', 'single version - no label');
         
         // Разделът „Версии“ с връзка към старата версия
+        $html = self::getVersionsHtml($fRec);
+        $handle = doc_Containers::getDocument($note->containerId ?? null)->getHandle();
+        self::check(strpos($html, "{$fh}-1") !== false && strpos($html, $handle) !== false, 'versions tab with the old version and its document');
+        self::check(self::getVersionsHtml($one) === null, 'no tab for a single version');
+    }
+
+
+    private static function getVersionsHtml($fRec)
+    {
         $data = (object) array('rec' => $fRec, 'tabs' => array('info' => new stdClass()));
         Request::push(array('currentTab' => 'versions'));
         try {
@@ -412,14 +421,8 @@ class fileman_tests_Versions extends unit_Class
         } finally {
             Request::pop();
         }
-        $tab = $data->tabs['versions'] ?? null;
-        $html = isset($tab->html) ? $tab->html->getContent() : '';
-        $handle = doc_Containers::getDocument($note->containerId ?? null)->getHandle();
-        self::check(strpos($html, "{$fh}-1") !== false && strpos($html, $handle) !== false, 'versions tab with the old version and its document');
-        
-        $data = (object) array('rec' => $one, 'tabs' => array('info' => new stdClass()));
-        fileman_Versions::prepareFileTab($data);
-        self::check(!isset($data->tabs['versions']), 'no tab for a single version');
+
+        return isset($data->tabs['versions']) ? $data->tabs['versions']->html->getContent() : null;
     }
     
     
@@ -607,6 +610,12 @@ class fileman_tests_Versions extends unit_Class
         self::check(($first['author'] ?? null) === core_Users::getNick(core_Users::getCurrent()) && !empty($first['createdOn']) && ($first['source'] ?? '') === 'user', 'author and date');
         $html = fileman_VersionNotes::renderNotes($v, $notes[2] ?? array(), false);
         self::check(strpos($html, '&lt;b&gt;') !== false && strpos($html, '[#TEST#]') === false, 'plain text in the versions table');
+        $tab = self::getVersionsHtml($file);
+        self::check(strpos($tab, $html) !== false, 'notes remain visible next to their version');
+        $actions = strip_tags($tab);
+        $common = tr('Свали||Download') . ' ' . tr('Бележка||Note');
+        self::check(substr_count($actions, $common) === 2 && substr_count($actions, tr('Възстанови||Restore')) === 1,
+            'labelled download and note actions on both rows and one restore action');
         $rejected = clone $file;
         $rejected->state = 'rejected';
         self::check(fileman_VersionNotes::getForFile($rejected) === null && !fileman_VersionNotes::canAccess($rejected, true), 'rejected file inaccessible');

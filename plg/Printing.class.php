@@ -201,10 +201,21 @@ class plg_Printing extends core_Plugin
     /**
      * Извиква се преди рендирането на 'опаковката'
      */
-    public static function on_BeforeRenderWrapping($mvc, &$res, $tpl)
+    public static function on_BeforeRenderWrapping($mvc, &$res, $tpl, $data = null)
     {
         if (Request::get('Printing')) {
             $tpl->prepend(tr($mvc->title) . ' « ', 'PAGE_TITLE');
+            
+            // При печат на няколко документа наведнъж общата номерация и титла биха били подвеждащи
+            if ($data && !Mode::is('printsinglesfromlist')) {
+                $tpl->append("\n@page { @bottom-right { content: counter(page) ' / ' counter(pages); font: 8pt Arial, sans-serif; } }", 'STYLES');
+                
+                // Браузърът кръщава файла по титлата - за документ тя е само хендлърът му
+                $recId = $data->rec->id ?? null;
+                if ($recId && cls::haveInterface('doc_DocumentIntf', $mvc)) {
+                    Mode::set('printTitle', rtrim($mvc->getHandle($recId) ?? '', doc_RichTextPlg::$identEnd));
+                }
+            }
             
             $res = $tpl;
             

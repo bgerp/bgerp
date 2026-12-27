@@ -403,6 +403,9 @@ div.folder-cover {
 		padding: 3px;
 		padding: 10px;
 	}
+	.fm-media-grid .fancybox img, .fm-media-auto .fancybox img {
+		box-sizing: border-box;
+	}
 	.block_title {
 		border-bottom: solid 1px $gray3;
 		padding: 7px;

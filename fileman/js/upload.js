@@ -1,453 +1,373 @@
-// Брояч на бутона, който е добавен
-var btnCntId = 0;
-// Масив с премахнатите файлове от multiple поле
-var ignoreFilePath = [];
-var succShaArr = [];
+// Изборът и прикачването принадлежат на този прозорец. Транспортът не зависи от DOM.
+$(function () {
+    const input = document.getElementById('ulfile');
+    if (!input) return;
 
+    const options = filemanUploadOptions;
+    const {messages, callback} = options;
+    options.multiple = input.multiple;
+    const rows = new Map();
+    const button = $('#uploadBtn');
+    let singleUpload = false, selection, attachedList, attachedRows, accepted = [];
+    const target = filemanPicker.target(callback);
+    const field = target?.field;
+    if (target?.picture && !input.accept) input.accept = 'image/*';
+    const embedded = filemanPicker.embedded;
+    const belongs = job => job.live || job.data.page === options.page || job.options.target;
+    const unfinished = () => [...rows.keys()].filter(job => belongs(job) &&
+        !job.cancelled && !['complete', 'busy', 'expired'].includes(job.state));
+    const stopped = new WeakSet();
+    const interrupt = action(messages.interrupt, () => {
+        if (confirm(messages.confirmInterrupt)) {
+            // Оригиналите остават за нов избор само в този диалог и със същия начин на прикачване.
+            const retry = [];
+            for (const job of unfinished()) {
+                const canRetry = job.file && !!job.options.token === !!manager.describe;
+                if (canRetry) retry.push(job.file);
+                job.command(canRetry && job.options.owner ? 'stop' : 'cancel');
+            }
+            for (const file of retry) stopped.add(file);
+            if (retry.length) selection.select(retry, input.multiple);
+        }
+    }).addClass('fm-stop-batch').hide().insertAfter('#uploads');
+    let hosted = false, deleting = false;
+    if (embedded) {
+        const frame = window.frameElement;
+        const dialog = frame.closest('dialog');
 
-/**
- * След избиране на файл, добавя бутон за нов файл и показва името на файла
- *
- * @param inputInst
- * @param multiUpload
- * @param maxFileSize
- */
-async function afterSelectFile(inputInst, multiUpload, maxFileSize)
-{
-    // Нулираме предишните стойности
-    $('#add-success-info').html('');
-    $('#add-error-info').html('');
+        // Рамката не предава естествената височина на съдържанието си на диалога.
+        // Добавяме и скритите редове, а CSS ограничава резултата до екрана.
+        function fitDialog() {
+            if (!frame.offsetHeight) return;
+            if (document.querySelector('.fm-other-source')) {
+                dialog.style.setProperty('--ef-dialog-height', dialog.ownerDocument.documentElement.clientHeight);
+                return;
+            }
+            let height = dialog.offsetHeight - frame.offsetHeight + document.body.offsetHeight;
+            for (const list of document.querySelectorAll('.tab-page, #add-file-info, .fm-in-text, #uploads, .uploaded-filenames')) {
+                height += list.scrollHeight - list.clientHeight;
+            }
+            // Оставяме 1 px, за да отчетем и следващо нарастване на body до 100vh.
+            dialog.style.setProperty('--ef-dialog-height', height + 1);
+        }
+        const resizeObserver = new ResizeObserver(() => requestAnimationFrame(fitDialog));
+        resizeObserver.observe(document.body);
+        window.addEventListener('pagehide', () => {
+            resizeObserver.disconnect();
+            dialog.style.removeProperty('--ef-dialog-height');
+        });
 
-    // Пътя до файла
-    var filePath = $(inputInst).val();
-
-    var filesArr = $(inputInst)[0]['files'];
-
-    var filePathArr = [];
-
-    if (filesArr) {
-        $(filesArr).each(function(index, fileVal) {
-            filePath = fileVal['name'];
-
-            if (!filePath.length) return true;
-
-            filePathArr.push(filePath);
+        options.page = target?.page;
+        document.addEventListener('efdialogbeforeleave', event => {
+            if (deleting) event.preventDefault();
+            if (hosted) return;
+            if (![...rows.keys()].some(job => job.state !== 'remote' && (job.busy || job.state === 'queued'))) return;
+            event.preventDefault();
+            if (!$('#upload-wait').length) {
+                $('<div id="upload-wait" role="alert">').text(messages.wait).prependTo('#add-error-info');
+            }
         });
     } else {
-        // Ако няма път
-        if (!filePath.length) {
+        try {
+            // Отделният прозорец има собствен запис в историята.
+            const state = history.state || {};
+            options.page = state.filemanPage || Date.now() + '-' + Math.random();
+            history.replaceState({...state, filemanPage: options.page}, '');
+        } catch (error) {
+            options.page = null;
+        }
+    }
 
-            // Връщаме
+    function pending() {
+        interrupt.toggle(unfinished().length > 0);
+        if (attachedList) attachedList.inert = rows.size > 0;
+        for (const btn of document.querySelectorAll('.fm-delete')) btn.disabled = rows.size > 0;
+        if (!embedded || !target || !options.owner) return;
+        target.pending([...rows.keys()].some(belongs));
+        if (!rows.size && selection) loadPreviews();
+    }
+
+    function loadPreviews() {
+        if (attachedRows) attachedRows.loadInfo(options.infoUrl);
+        else if (manager.recentGroup) selection.loadInfo(options.infoUrl, manager.recentGroup());
+        target.refresh();
+    }
+
+    window.addEventListener('beforeunload', event => {
+        if (hosted) return;
+        for (const [job, row] of rows) {
+            if ((embedded || row.large) && job.busy && !job.canLeave()) {
+                event.preventDefault();
+                event.returnValue = '';
+                return;
+            }
+        }
+    });
+    window.addEventListener('pagehide', () => {
+        manager?.disconnect?.();
+        selection?.dispose();
+        attachedRows?.dispose();
+        for (const row of rows.values()) row.release?.();
+    });
+
+    function canAttach() {
+        return target?.valid();
+    }
+
+    function link(result) {
+        const label = result.fileName || result.title;
+        if (!result.url) return $('<span>').text(label);
+        return $('<a target="_blank" rel="noopener">').attr('href', result.url).text(label);
+    }
+
+    // Една команда за отметнатите препратки или за отделен ред от клипборда.
+    // „Махни от текста“ винаги запазва оригинала.
+    function showDeletion(container, selected, refresh) {
+        const previous = container.querySelector('.fm-delete');
+        if (previous) {
+            clearTimeout(previous.expiry);
+            previous.remove();
+        }
+        const command = target?.deletion?.(selected);
+        if (!command) return;
+        const btn = action(command.label, async () => {
+            if (deleting || rows.size) return;
+            deleting = true;
+            document.body.inert = true;
+            btn.setAttribute('aria-busy', 'true');
+            btn.textContent = '…';
+            const errors = $('#add-error-info');
+            errors.find('.fm-delete-error').remove();
+            try {
+                const error = await command.run();
+                if (error) $('<div class="red fm-delete-error" role="alert">').text(error).appendTo(errors);
+            } finally {
+                deleting = document.body.inert = false;
+                refresh();
+                loadPreviews();
+            }
+        }).addClass('fm-delete').appendTo(container)[0];
+        btn.disabled = rows.size > 0;
+        btn.expiry = setTimeout(() => btn.remove(), Math.max(0, command.expires - Date.now()));
+    }
+
+    function uploaded(result, after) {
+        if (attachedRows) {
+            attachedRows.render();
             return;
         }
-
-        filePathArr.push(filePath);
-    }
-
-    if (!filePathArr.length) return ;
-
-    // id на инпута
-    var inputId = $(inputInst).attr('id');
-
-    // Скриваме input за избор на файлове
-    $('#' + inputId).addClass('hidden-input');
-
-    // id на бутона
-    var btnId = '#btn-' + inputId;
-
-    // Скриваме бутона
-    $(btnId).hide();
-
-    // Линк за премахване на файла
-    var crossImg = '<img src="' + crossImgPng + '" align="absmiddle" alt="">';
-
-    $(filePathArr).each(function(index, filePath) {
-
-        // id на качения файл
-        var uploadedFileId = 'uploaded-file';
-
-        // Ако брояча е по - голям от нула
-        if (btnCntId !== 0) {
-
-            // Добавяме номера след id' то
-            uploadedFileId += btnCntId;
-        }
-
-        // Името на класа за качения файл
-        var uploadedFileClass = 'uploaded-file';
-
-        var uploadedFileTitle = '';
-
-        try {
-            // Ако браузъра поддъжа fileApi
-            if (typeof FileReader !== 'undefined') {
-
-                // Размера на файла
-                var fileSize = inputInst.files[index].size;
-
-                // Ако размера на файла е над допусмите
-                if (maxFileSize && fileSize > maxFileSize) {
-
-                    // Добавяме класа за грешка
-                    uploadedFileClass += ' error-filesize';
-
-                    // Титлата на спана
-                    uploadedFileTitle = ' title="' + fileSizeErr + '"';
+        const row = $('<div class="uploaded-title">').append(link(result));
+        if (result.size != null) row.append(' · ' + filemanUploadSize(result.size));
+        if (result.detach) {
+            const detach = action(messages.detach, () => {
+                if (result.detach()) {
+                    row.remove();
+                    loadPreviews();
                 }
+                else detach.replaceWith($('<span>').text(messages.detachManually));
+            }).addClass('fm-detach');
+            row.append(detach);
+            function refresh() {
+                if (field.value.includes(result.marker)) showDeletion(row[0], [result], refresh);
+                else row.remove();
             }
-        } catch(err) {
-            getEO().log(err);
+            refresh();
         }
-
-        // Името на файла
-        var fileName = getFileName(filePath);
-
-        // Името идва от файловата система и може да съдържа HTML и кавички
-        var filePathEsc = escapeUploadHtml(JSON.stringify(filePath));
-
-        var crossImgLink = ' <a style="color:red;" href="#" onclick="unsetFile(' + btnCntId + ', ' + multiUpload + ', ' + filePathArr.length + ', ' + filePathEsc + ')">' + crossImg + '</a>';
-
-        // В държача за качени файлове добавяме името на файла и линк за премахване
-        $('.uploaded-filenames').append('<span' + uploadedFileTitle + ' class="' + uploadedFileClass + '" id="' + uploadedFileId + '">' + escapeUploadHtml(fileName) + crossImgLink +' </span>');
-
-        if (multiUpload) {
-            btnCntId++;
-        }
-    });
-
-    // Ако е зададен качване на много файлове едновременно
-    if (multiUpload != 0) {
-
-        // Текста на бутона
-        var btnText = $(btnId).text();
-
-        // Стойносста на accept
-        var accept = $(inputInst).attr("accept");
-
-        // Създаваме нов бутон
-        var newBtnInput = '<input class="ulfile" id="ulfile' + btnCntId + '" name="ulfile[]" multiple type="file" size="1"  onchange="afterSelectFile(this, ' + multiUpload + ', ' + maxFileSize + ');"';
-
-        // Ако има accept
-        if (accept) {
-
-            // Добавяме към бътона
-            newBtnInput += 'accept=' + accept;
-        }
-
-        // Добавяме бутона
-        newBtnInput += ' > ';
-
-        // Добавяме новия бутон
-        $(inputInst).parent().prepend(newBtnInput);
-    } else {
-
-        // Добавяме класа
-        $('#uploadBtn').addClass('only-one-file');
+        $('#add-success-info').append(row);
+        if (after === 'close') filemanPicker.close();
     }
 
-    // Показваме бутона за качване
-    $('#uploadBtn').removeClass('hidden');
-
-    // Скролира до последния качен файл
-    $('.uploaded-filenames').scrollTop($(this).height());
-}
-
-
-/**
- * Връща името на файла от подадени път
- *
- * @param filePath
- */
-function getFileName(filePath)
-{
-    // Ако е подаден път
-    if (filePath) {
-
-        // Разделяме името от пътя
-        var fileNameArray = filePath.split('\\');
-
-        // Вземаме името на файл
-        var string = fileNameArray[fileNameArray.length-1];
-
-        // Лимитираме дължината и връщаме
-        return limitLen(string, 32);
-    }
-}
-
-
-/**
- * Ескейпва текст за HTML съдържание и атрибути
- *
- * @param str
- */
-function escapeUploadHtml(str)
-{
-    return String(str).replace(/[&<>"']/g, function(ch) {
-        return {'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'}[ch];
-    });
-}
-
-
-/**
- * Показва грешка при качване на файла
- *
- * @param error - HTML съобщение от сървъра
- * @param fileName
- */
-function showUploadError(error, fileName)
-{
-    $('#add-error-info').append('<div class="upload-error">' + error + '<div><b>' + escapeUploadHtml(fileName) + '</b></div></div>');
-
-    $('#add-file-info').animate({
-        scrollTop: $("#add-error-info").prop('scrollHeight') - $(".upload-error").prop('scrollHeight')
-    }, 2000);
-}
-
-
-/**
- * Премахва посочения файл
- *
- * @param id
- * @param multiUpload
- * @param len
- * @param filePath
- */
-function unsetFile(id, multiUpload, len, filePath)
-{
-    var btnIdName = '#btn-ulfile';
-    var inputIdName = '#ulfile';
-    var uploadedFileIdName = '#uploaded-file';
-
-    // id на променливите
-    var btnId = btnIdName;
-    var inputId = inputIdName;
-    var uploadedFileId = uploadedFileIdName;
-
-    // Ако има id, добавяме номера след имената на константите
-    if (id != 0) {
-        btnId += id;
-        inputId += id;
-        uploadedFileId += id;
+    function clear() {
+        $('#add-success-info').empty();
     }
 
-    // Скриваме бавно качения файл
-    $(uploadedFileId).hide('slow', function() {
+    function attached(job, result) {
+        if (!options.owner && !embedded) {
+            // Старите публични прозорци получават HTML с извикване на window.opener.
+            $('#add-success-info').append(result.res);
+            return true;
+        }
+        if (callback) {
+            if (!job.live && field?.tagName === 'TEXTAREA' && field.value.includes('[file=' + result.fh + ']')) return true;
+            const previous = field?.value;
+            const action = target?.attach(result.fh, result.storedName || result.fileName);
+            if (!action) return false;
+            if (field && options.owner) {
+                field.ownerDocument.defaultView.filemanUploadCenter?.offer?.(field, job.data, result, previous, callback);
+            }
+            if (action === 'close') job.close = true;
+            else if (!embedded) window.focus();
+        }
+        uploaded(result);
+        return true;
+    }
 
-        $(this).remove();
+    function action(text, handler) {
+        return $('<button type="button">').text(text).on('click', handler);
+    }
 
-        // Дали да се деактивира бутона
-        var disableBtn = 'yes';
+    function changed(job, state, detail) {
+        let row = rows.get(job);
+        if (state === 'close') return filemanPicker.close();
+        if (state === 'removed') {
+            row?.release?.();
+            if (row) row.block.remove();
+            rows.delete(job);
+            pending();
+            if (!rows.size) $('#upload-wait').remove();
+            if (!input.multiple && job.live) {
+                singleUpload = false;
+                showSelection();
+            }
+            $('#uploadsTitle').toggle(rows.size > 0);
+            return;
+        }
+        if (!row) {
+            const block = $('<div class="uploadFileBlock">').appendTo('#uploads');
+            const table = $('<table><tbody><tr><td class="fileNameRow"></td><td class="cancelButton"></td></tr></tbody></table>').appendTo(block);
+            table.find('.fileNameRow').text(getFileName(job.data.name) + ' · ' + filemanUploadSize(job.data.size)).attr('title', job.data.name);
+            const cancel = $('<a href="#">').attr('title', messages.cancel)
+                .append($('<img>').attr({src: options.cross, alt: messages.cancel})).on('click', e => {
+                    e.preventDefault();
+                    job.command('cancel');
+                });
+            table.find('.cancelButton').append(cancel);
+            const bar = $('<div class="progressBarBlock"><span class="percent"></span></div>').appendTo(block);
+            row = {block, bar, cancel, info: $('<div role="status">').appendTo(block)};
+            row.large = options.large && job.data.size >= options.large.threshold;
+            rows.set(job, row);
+            if (hosted && !input.multiple && job.live) {
+                singleUpload = true;
+                showSelection();
+            }
+            pending();
+            $('#uploadsTitle').show();
+        }
 
-        // Ако е зададено множество качаване
-        if (multiUpload) {
-
-            $(btnId).remove();
-
-            // Ако в един инпут има повече от един файл, не се премахва инпута
-            // Добавяме файла в масив с игнориране, които няма да се качат
-            if (len > 1) {
-                ignoreFilePath.push(filePath);
+        if (!hosted && (embedded || row.large) && !row.release && field?.form && canAttach() && (job.live || job.data.page === options.page)) {
+            row.release = filemanGuardForm(field.form, {
+                get busy() { return job.busy || job.state === 'queued'; },
+                get canLeave() { return job.canLeave(); },
+                wait() { window.focus(); },
+                skip() { job.command('cancel'); }
+            }, messages);
+        }
+        const progress = (job.percent || 0) + '%';
+        row.bar.toggle(state === 'sending' || !!job.percent && state !== 'complete');
+        row.bar.css('width', Math.max(12, job.percent || 0) + '%').find('.percent').text(progress);
+        if ((state === 'sending' || state === 'remote') && row.state === state) return;
+        row.state = state;
+        interrupt.toggle(unfinished().length > 0);
+        row.cancel.toggle(state !== 'busy');
+        const info = row.info.empty();
+        if (state === 'sending') return;
+        if (state === 'remote') {
+            info.text(options.large.remote);
+        } else if (state === 'select' || state === 'mismatch') {
+            const picker = $('<input type="file" hidden>').attr('accept', input.accept).on('change', function () {
+                if (this.files.length) job.command('select', this.files[0]);
+                this.value = '';
+            });
+            if (state === 'mismatch') info.append($('<div class="red">').text(messages.mismatch));
+            info.append(picker, action(messages.select, () => picker[0].click()));
+        } else if (state === 'complete') {
+            info.append(link(detail), ' ');
+            if (canAttach() || !callback) {
+                info.append(action(messages.attach, () => job.command('attach')));
             } else {
-                $(inputId).remove();
+                info.append($('<div>').text(messages.complete + '. ' + messages.noTarget));
             }
         } else {
-            // Показваме бутона
-            $(btnId).show();
-
-            // Премахваме стойността на input'а и класа за скриване
-            $(inputId).val('').removeClass('hidden-input');
-        }
-
-        // Ако няма нито един избран файл
-        if (!$('.uploaded-file').length) {
-
-            // Скриваме бутона
-            $('#uploadBtn').addClass('hidden').removeClass('only-one-file');
-        }
-    });
-}
-
-
-// След като се зареди
-$(document).ready(function() {
-    // Прихваща натискането на бутона за качване
-    $('#uploadBtn').on('click', async function() {
-        // Хеширането без crypto.subtle е по-бавно - да не стартира повторно междувременно
-        if (this.disabled) return;
-        this.disabled = true;
-
-        const preparation = $('#uploadPreparation');
-        const preparationTimer = setTimeout(() => preparation.prop('hidden', false), 1000);
-        const metas = [];
-        const client = filemanUploadClient(uploadUrl, uploadErrStr);
-        const shaArr = [];
-        var stopUploadHash = [];
-
-        const inputs = $('input[type=file]').toArray();
-        // обхождаме всички <input type="file">
-        // const allFiles = [];
-        for (const input of inputs) {
-            // this = текущият <input>
-            for (const file of input.files) {
-                // Ако файлът съществува в масива с премахнатите, да не се качва
-                if (ignoreFilePath.length) {
-                    var indexOf = ignoreFilePath.indexOf(file.name);
-                    if (indexOf !== -1) {
-                        ignoreFilePath.splice(indexOf, 1);
-
-                        continue;
-                    }
-                }
-
-                preparation.children('b').text(getFileName(file.name));
-                let sha;
-                try {
-                    sha = await sha256File(file);
-                } catch (error) {
-                    // Файлът може да е изтрит или променен след избирането
-                    showUploadError(uploadErrStr, file.name);
-
-                    continue;
-                }
-                const meta = {
-                    name: file.name,
-                    size: file.size,
-                    sha256: sha,
-                };
-                if (shaArr[sha] || succShaArr[sha]) {
-
-                    continue;
-                }
-                shaArr[sha] = true;
-
-                var initOnServer = await client.init(meta);
-
-                if (!initOnServer.ok) {
-                    showUploadError(initOnServer.error, file.name);
-
-                    continue;
-                }
-
-                input.block = $('<div class="uploadFileBlock"></div>');
-
-                // Премахваме всички инпут полета
-                $('.uploaded-file').each(function() {
-                    $(this).hide().remove();
-                });
-
-                // Скриваме бутона за качване
-                $('#uploadBtn').addClass('hidden');
-                $('#inputDiv').hide();
-
-                // За всеки файл, добавяме по една таблица
-                input.fileTable = $('<table data-sha="' + sha + '"><tbody></tbody></table>');
-
-                // Променлива за име на файл
-                input.fileName = getFileName(file.name);
-                var td11 = $('<td class="fileNameRow"></td>');
-                td11.text(input.fileName);
-
-                // Линк за спиране на качването по време на качване
-                var crossImg = '<img src="' + crossImgPng + '" align="absmiddle" alt="">';
-                var cancelButton = $('<a data-sha="' + sha + '" style="color:red;" href="#">' + crossImg + '</a>');
-
-                var that = this;
-                cancelButton.on('click', function(){
-                    var cancelSha = $(this).data('sha');
-                    stopUploadHash[cancelSha] = cancelSha;
-
-                    $("table[data-sha='" + cancelSha + "']").remove();
-
-                    // console.log('stopUploadHash', stopUploadHash);
-                    // that.upload.cancel();
-                });
-
-                var td12 = $('<td class="cancelButton"></td>');
-                td12.append(cancelButton);
-
-                tr1 = $('<tr></tr>');
-                tr1.append(td11);
-                tr1.append(td12);
-
-                input.fileTable.append(tr1);
-
-                // Втория ред на таблицата
-
-                // Променлива за прогрес бара
-                input.progressBar = $('<div class="progressBarBlock" data-sha="' + sha + '"></div>');
-                // Процентите на прогрес бара
-                input.progressBarPercent = $('<span class="percent" data-sha="' + sha + '">0%</span>');
-                input.progressBar.append(input.progressBarPercent);
-
-                var tr2 = $('<tr></tr>');
-                var td21 = $('<td colspan=2></td>');
-                td21.append(input.progressBar);
-                tr2.append(td21);
-                input.fileTable.append(tr2);
-
-                input.block.append(input.fileTable);
-
-                $('#uploads').append(input.block);
-
-                if (initOnServer.exists) {
-                    // @todo - ако съществува, да се покаже в успех
-                    // $('#add-success-info').append(data.res);
-                    //
-                    // $('#add-file-info').animate({
-                    //     scrollTop: $("#add-file-info").prop('scrollHeight')
-                    // }, 2000);
-                }
-
-                metas.push({file, server: initOnServer});
+            info.text(state === 'error' || state === 'interrupted' ? detail || messages[state] : messages[state]);
+            if (['paused', 'interrupted', 'error', 'busy'].includes(state)) {
+                info.append(' ', action(messages.resume, () => job.command(state === 'paused' ? 'resume' : state === 'busy' ? 'check' : 'retry')));
             }
-        };
-
-        clearTimeout(preparationTimer);
-        preparation.prop('hidden', true);
-        $('#uploadsTitle').toggle(metas.length > 0);
-
-        for (const {file, server} of metas) {
-            server.chunkSize = server.chunkSize || CHUNK_SIZE_DEFAULT;
-            const result = await client.send(file, server, progress => {
-                if (progress >= 10) {
-                    $('div.progressBarBlock[data-sha="' + server.fileHash + '"]').width(progress + '%');
-                }
-                $('span.percent[data-sha="' + server.fileHash + '"]').text(Math.round(progress) + '%');
-            }, () => stopUploadHash[server.fileHash]);
-
-            if (!result) continue;
-            $("table[data-sha='" + server.fileHash + "']").remove();
-            if (!result.ok) {
-                showUploadError(result.error, file.name);
-            } else if (result.res) {
-                $('#add-success-info').append(result.res);
-                $('#add-file-info').animate({
-                    scrollTop: $("#add-file-info").prop('scrollHeight')
-                }, 2000);
-                succShaArr[server.fileHash] = server.fileHash;
-            }
-        }
-
-        await showButtonsAfterUpload();
-        this.disabled = false;
-    });
-});
-
-
-/**
- * Показва скритите бутона за качване и добавяне на файлове
- */
-async function showButtonsAfterUpload()
-{
-    // Ако няма файлове за качване
-    if (!$('.progressBarBlock').length) {
-        $('#inputDiv').show();
-        $('#uploadsTitle').css('display', 'none');
-
-        if (!allowMultiupload) {
-            $('#uploadBtn').addClass('hidden').removeClass('only-one-file');
-            $('#ulfile').removeClass('hidden-input');
-            $("#btn-ulfile").show();
         }
     }
-}
+
+    // Вградената форма е само изглед към задачите на полето. Публичните качвания и
+    // самостоятелните прозорци запазват собствен транспорт и защитата при затваряне.
+    let manager;
+    if (embedded && options.owner && target?.connect) {
+        hosted = true;
+        manager = target.connect(options.owner, options.bucket, {changed, uploaded, clear, updateList() {
+            attachedRows?.render();
+            if (!rows.size) loadPreviews();
+        }});
+        hosted = !!manager;
+    }
+    if (!hosted) {
+        // Предварителният избор е за конкретно поле, кофа и потребител.
+        if (embedded && (target?.files?.length || target?.hasSelection)) {
+            $('#uploadform').hide();
+            $('<div class="red" role="alert">').text(messages.noTarget).prependTo('#add-error-info');
+            return;
+        }
+        manager = filemanUploadManager(options, changed, attached);
+        window.addEventListener('online', manager.online);
+    }
+    manager.ready.then(pending);
+
+    function getFileName(name) {
+        return limitLen(name, 32);
+    }
+
+    function showSelection(next, label) {
+        if (next) {
+            accepted = next;
+            const text = next.length && next.every(file => stopped.has(file)) ? messages.uploadAgain : label;
+            button.val(text);
+            if (button.is('button')) button.text(text);
+        }
+        button.toggleClass('hidden', !accepted.length).toggleClass('only-one-file', !input.multiple);
+        $(input).closest('.uploadBox').toggle(!singleUpload && (input.multiple || !accepted.length));
+        target?.refresh?.();
+    }
+
+    function describe(file) {
+        if (manager.describe) return manager.describe(file);
+        const error = options.maxSize && file.size > options.maxSize ? messages.oversize : '';
+        return {name: file.name, error};
+    }
+
+    const files = hosted && target.files || [];
+    if (manager.group) {
+        attachedList = document.createElement('div');
+        attachedList.className = 'fm-in-text';
+        document.getElementById('uploads').before(attachedList);
+        manager.group.showDeletion = showDeletion;
+        attachedRows = filemanUploadSelection(attachedList, manager.group.items, messages, item => item,
+            target.refresh, manager.group);
+    }
+    selection = filemanUploadSelection(document.querySelector('.uploaded-filenames'), files, messages, describe, showSelection);
+    if (hosted) {
+        loadPreviews();
+        filemanPicker.sources();
+    }
+    input.addEventListener('change', () => {
+        if (!singleUpload) selection.select(input.files, input.multiple);
+        input.value = '';
+    });
+    button.on('click', () => {
+        if (!accepted.length || singleUpload || (callback && target && !canAttach())) return;
+        if (!hosted && !rows.size) clear();
+        singleUpload = !input.multiple;
+        if (manager.add(accepted, !!options.owner) === false) {
+            singleUpload = false;
+            attachedRows?.render();
+            return;
+        }
+        for (const file of accepted) stopped.delete(file);
+        selection.submitted(accepted);
+    });
+    window.addEventListener('dragover', e => e.preventDefault());
+    for (const type of ['paste', 'drop']) {
+        window.addEventListener(type, e => {
+            const data = e.clipboardData || e.dataTransfer;
+            if (type === 'drop') e.preventDefault();
+            if (!data || !data.files.length) return;
+            e.preventDefault();
+            if (!singleUpload) selection.select(data.files, input.multiple);
+        });
+    }
+});
