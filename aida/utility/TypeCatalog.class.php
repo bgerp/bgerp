@@ -159,7 +159,7 @@ class aida_utility_TypeCatalog
         $block = self::getMenuListBlock($className);
         if ($block !== null) return $block;
 
-        return aida_utility_Query::isBigTable(cls::get($className)->getQuery()) ? 'big' : null;
+        return self::isBigTable($className) ? 'big' : null;
     }
 
 
@@ -246,7 +246,17 @@ class aida_utility_TypeCatalog
      */
     public static function isLarge($className)
     {
-        return self::isListedLarge($className) || aida_utility_Query::isBigTable(cls::get($className)->getQuery());
+        return self::isListedLarge($className) || self::isBigTable($className);
+    }
+
+
+    /**
+     * plg_Search ползва само модела за физическия размер. getQuery() би изчислил правилата
+     * за секретните папки още преди правата за лист и тавана за време на самото четене.
+     */
+    protected static function isBigTable($className)
+    {
+        return aida_utility_Query::isBigTable((object) array('mvc' => cls::get($className)));
     }
 
 

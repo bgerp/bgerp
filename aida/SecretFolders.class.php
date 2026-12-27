@@ -330,6 +330,12 @@ class aida_SecretFolders
                 if (!is_array($containers) && isset(self::$fullLists['containerId'])) {
                     $containers = self::referenced('doc_Containers', 'originId', 'containerId', $containers);
                 }
+                // Дълъг IN или подзаявка може да обходи всички видове документи преди първия ред.
+                // Само една кратка заявка по индекса си струва. Иначе rules() и blockedMasters()
+                // проверяват originId на самия вид, както при твърде много намерени документи.
+                if (!is_array($containers) || count($containers) > self::LOOKUP_CHUNK) {
+                    return array(null, 'many origins - queries by type kept');
+                }
                 if ($containers === array()) return array(array(), '0 documents in 0 types');
                 $where = '#originId IN (' . self::sqlList($containers) . ')';
             }

@@ -94,6 +94,7 @@ class aida_utility_ListView
         $type = cls::getClassName($type);
         $mvc = cls::get($type);
 
+        if (aida_utility_Query::$listTrace !== null) aida_utility_Query::$listTrace->type = get_class($mvc);
         aida_utility_Query::markListStage('access');
         $block = aida_utility_TypeCatalog::getListBlock($type);
         if ($block === 'portal') {
@@ -114,7 +115,6 @@ class aida_utility_ListView
         }
 
         aida_utility_Query::markListStage('validate');
-        if (aida_utility_Query::$listTrace !== null) aida_utility_Query::$listTrace->type = get_class($mvc);
         $opts = self::normalize($mvc, $params);
         if (isset($opts['error'])) {
             if (empty($params['describe'])) return $opts;
@@ -143,7 +143,6 @@ class aida_utility_ListView
         Mode::push('renderForLlm', true);
         try {
             return self::withStatementTimeout($mvc->db, function () use ($mvc, $opts, $callback) {
-                aida_utility_Query::markListStage('filter');
                 if (isset($opts['error'])) {
                     // При ранна грешка подготвяме само формата, без невалидните параметри и без редове.
                     $data = self::prepareListData($mvc, array(), array());
@@ -686,7 +685,9 @@ class aida_utility_ListView
 
         $data = new stdClass();
         $data->action = 'list';
+        aida_utility_Query::markListStage('scope');
         $data->query = $mvc->getQuery();
+        aida_utility_Query::markListStage('filter');
         $mvc->prepareListFields($data);
         $data->listFields = arr::make($data->listFields ?? array(), true);
         foreach ($columns as $name) {

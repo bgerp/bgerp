@@ -270,6 +270,7 @@ class aida_utility_DocumentSearch
                     $row = array();
                     foreach ($fields as $field) $row[$field] = is_object($values[$field]) ? (string) $values[$field] : $values[$field];
                 } catch (core_exception_Expect $e) {
+                    self::rethrowTimeout($e);
                     $row = array('containerId' => $rec->id ?? null, 'unreadable' => true);
                 }
                 $rows[] = $row;
@@ -298,11 +299,20 @@ class aida_utility_DocumentSearch
                 if (in_array('firstDocumentHandle', $fields, true)) $res[$threadId]['handle'] = '#' . $firstDoc->getHandle();
                 if (in_array('threadTitle', $fields, true)) $res[$threadId]['title'] = $firstDoc->getDocumentRow()->title ?? '';
             } catch (core_exception_Expect $e) {
+                self::rethrowTimeout($e);
                 continue;
             }
         }
 
         return $res;
+    }
+
+
+    /** Прекъсната заявка не е липсващ документ. Не я повтаряме за всеки ред и не кешираме непълен резултат. */
+    protected static function rethrowTimeout($e)
+    {
+        $code = aida_utility_Handles::getTimeoutCode($e);
+        if ($code !== null) throw new aida_exception_Timeout($e->getMessage(), $code, $e);
     }
 
 
