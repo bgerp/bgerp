@@ -117,6 +117,7 @@ class aida_Turns extends core_Manager
         $this->FLD('kind', 'enum(chat=Въпрос,subject=Тема,task=Задача по разписание)', 'caption=Вид,notNull,value=chat');
         $this->FLD('taskId', 'key(mvc=ai_ScheduledTasks,select=title,allowEmpty)', 'caption=Задача');
         // Каквото задачата трябва да знае за изпълнението и не отива при сървъра (виж ai_TaskEngine::open())
+        // При въпрос от разговор: предложените в него задачи (виж aida_TaskProposals)
         $this->FLD('task', 'blob(serialize,compress)', 'caption=Изпълнение,input=none,column=none');
         $this->FLD('sessionId', 'int', 'caption=Сесия при сървъра');
         $this->FLD('state', 'enum(new=Неизпратен,accepted=Приет,running=Изпълнява се,completed=Готов,waiting=Чака потребителя,cancelled=Спрян,failed=Провален)', 'caption=Състояние,notNull,value=new');
@@ -466,6 +467,7 @@ class aida_Turns extends core_Manager
             return;
         }
         $reply = is_array($res['reply'] ?? null) ? $res['reply'] : array();
+        if (is_array($reply['ask'] ?? null)) $reply['ask'] = aida_TaskProposals::attach($rec->id, $reply['ask']);
         $rec->answerMessageId = !empty($reply['answerMessageId']) ? (int) $reply['answerMessageId'] : null;
         $rec->sources = is_array($reply['sources'] ?? null) ? $reply['sources'] : null;
         unset($reply['sources']);

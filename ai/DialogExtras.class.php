@@ -158,7 +158,7 @@ class ai_DialogExtras
     /** Създава потвърдената от потребителя задача */
     public static function completeTaskProposal($turn, $dialog)
     {
-        return ai_DialogEngine::refuse('Задачите по разписание не са налични в тази инсталация.');
+        return aida_TaskProposals::complete($turn, $dialog);
     }
 
 

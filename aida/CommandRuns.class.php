@@ -371,7 +371,7 @@ class aida_CommandRuns extends core_Manager
             return aida_Commands::error('forbidden', 'The administrator of this system does not allow Aida ' . self::LIMITS[$limit] . '. Nothing was executed.', array('reason' => 'not_allowed_here'));
         }
         // Задача се записва само с потвърждение от собственика в самия разговор
-        if ($contract && in_array($rec->command, array('schedules.create', 'schedules.update'), true) && !empty(json_decode($rec->args, true)['save'])) {
+        if ($contract && in_array($rec->command, aida_TaskProposals::COMMANDS, true) && !empty(json_decode($rec->args, true)['save'])) {
             return aida_Commands::error('forbidden', 'A task is saved only after its owner confirms it. Nothing was executed.');
         }
         if ($turn->kind !== 'task' && in_array($rec->command, self::RUN_COMMANDS, true)) return aida_Commands::error('forbidden', 'Only a scheduled run can do this. Nothing was executed.');
@@ -444,6 +444,9 @@ class aida_CommandRuns extends core_Manager
                 return aida_Commands::run($rec->command, (int) $rec->version, $args, self::getContext($rec, $turn));
             }));
             if (!is_array($res)) return aida_Commands::error('internal', 'The command returned no data.', self::getOutcome($rec));
+            if (isset($res['question']) && in_array($rec->command, aida_TaskProposals::COMMANDS, true)) {
+                aida_TaskProposals::remember($turn->id, $rec->command, $rec->version, $args, $res['question']);
+            }
             aida_utility_DeferredUpdates::flush();
             if ($actorSudo !== null) {
                 core_Users::exitSudo($actorSudo);
