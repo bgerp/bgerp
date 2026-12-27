@@ -32,6 +32,10 @@ class aida_ServerLink
     const TIMEOUT = 30;
 
 
+    /** Връзката остава отворена между заявките на процеса: новата по HTTPS струва няколко отивания и връщания */
+    protected static $curl;
+
+
     /** Адресът е HTTPS. Без него минава само адрес от вътрешната мрежа, за проба */
     public static function isAllowed($address)
     {
@@ -63,8 +67,12 @@ class aida_ServerLink
         if (!preg_match('/^[\x21-\x7e]+$/D', $token)) return self::error('auth_failed');
 
         $body = '';
-        $curl = curl_init(rtrim($address, '/') . self::PATH);
+        if (!self::$curl) self::$curl = curl_init();
+        $curl = self::$curl;
+        // Маха настройките от предишната заявка, но не и отворената връзка
+        curl_reset($curl);
         curl_setopt_array($curl, array(
+            CURLOPT_URL => rtrim($address, '/') . self::PATH,
             CURLOPT_POST => true,
             CURLOPT_POSTFIELDS => json_encode(array('operation' => $operation, 'params' => (object) $params), JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_INVALID_UTF8_SUBSTITUTE),
             // Празното Expect спира изчакването на 100 Continue
@@ -81,7 +89,6 @@ class aida_ServerLink
         ));
         curl_exec($curl);
         $errno = curl_errno($curl);
-        curl_close($curl);
 
         // 35 - няма общ протокол; 51, 58, 60, 77, 83 - сертификатът или собственият списък с издатели
         if (in_array($errno, array(35, 51, 58, 60, 77, 83), true)) return self::error('certificate');
