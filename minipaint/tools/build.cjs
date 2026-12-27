@@ -59,15 +59,17 @@ async function build() {
     }
     // No remote services, browser storage, AI downloads or external converters inside the frame.
     change('config.js', s => s.replace(/^(config\.(?:pixabay|google_webfonts)_key) = .*$/gm, "$1 = '';")
+        .replace("title: 'Search Images'", "title: 'Insert from My Files'")
         .replace(/,\s*'\[Save Preset\.\.\.\]', '\[Delete Preset\.\.\.\]'/, '')
         .replace("value: 'AI',", "value: 'Classic',").replace("['AI', 'Classic']", "['Classic']") +
         '\nexport const localIcons = ' + JSON.stringify(icons) + ';\n');
     change('config-menu.js', s => s.replace('export default menuDefinition;', String.raw`
         const skip = ['External', 'Quick Save', 'Quick Load', 'Open Sample Image', 'Open URL',
-            'Open from Webcam', 'Search Images', 'AI Upscale', 'Remove Background', 'Select Subject'];
+            'Open from Webcam', 'AI Upscale', 'Remove Background', 'Select Subject'];
         function available(items) {
             return items.filter(item => {
                 if (item.href || skip.includes(item.name)) return false;
+                if (item.name === 'Search Images') item.name = 'Insert from My Files';
                 if (item.name === 'Language') item.children.push({name:'Български', target:'tools/translate.translate', parameter:'bg'});
                 if (item.children) item.children = available(item.children);
                 return true;
@@ -75,6 +77,10 @@ async function build() {
         }
         export default available(menuDefinition);
     `));
+    // Both the toolbar and the File menu invoke media. Opening the picker is not an undo step.
+    change('tools/media.js', () => "export default class Media { name = 'media'; }\n");
+    change('core/gui/gui-tools.js', s => s.replace('async activate_tool(key) {',
+        "async activate_tool(key) {\n\t\tif (key === 'media') return this.tools_modules.media.object.on_activate?.();"));
     change('libs/helpers.js', s => s.replace(/\t_getCookie\([^]*?(?=\tgetRandomInt\()/,
         '\t_getCookie() { return settings; }\n\t_setCookie(key, value) { settings = value; }\n\n') + '\nlet settings = "";\n');
     change('libs/ai/ai.js', () =>

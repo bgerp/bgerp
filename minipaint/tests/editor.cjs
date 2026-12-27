@@ -75,9 +75,36 @@ async function run(context) {
     assert.equal(await notice.textContent(), 'Записано: ' + copy.name);
     assert.equal(await restored.title(), copy.name + ' - miniPaint');
     assert.deepEqual(await restored.evaluate(() => [DocumentFile.file.type, DocumentFile.has_unsaved_changes()]), ['JPG', false]);
+
+    // Cancel should leave no history step. Inserting a layered file should only add its raster.
+    const media = restored.locator('#media');
+    assert.equal(await media.getAttribute('title'), 'Вмъкване от моите файлове');
+    await media.click();
+    const files = other.frameLocator('iframe.ef-dialog-frame');
+    const image = files.locator('a.file-log-link[data-file-handle="' + first.fh + '"]').last();
+    await image.waitFor();
+    assert.equal(await files.locator('[name=fileType]').inputValue(), 'png,jpg,jpeg,webp');
+    assert.equal(await files.getByText('Ново изображение', {exact:true}).count(), 0);
+    await other.locator('.ef-frame-dialog-bar button').click();
+    await other.locator('.ef-frame-dialog').waitFor({state:'detached'});
+    assert.equal(await restored.evaluate(() => DocumentFile.has_unsaved_changes()), false);
+    await media.click();
+    await image.click();
+    await restored.waitForFunction(() => AppConfig.layers.length === 4);
+    await other.locator('#mp-save:enabled').waitFor();
+    assert.equal(await restored.evaluate(() => DocumentFile.has_unsaved_changes()), true);
+    await other.keyboard.press('Control+z');
+    await restored.waitForFunction(() => AppConfig.layers.length === 3 && !DocumentFile.has_unsaved_changes());
+    await other.keyboard.press('Control+y');
+    await restored.waitForFunction(() => AppConfig.layers.length === 4);
     const next = await save(other, () => other.keyboard.press('Control+s'));
     assert.equal(next.fh, copy.fh);
     assert.equal(next.name, copy.name);
+    await other.goto(next.edit);
+    await other.locator('#mp-save:enabled').waitFor();
+    assert.deepEqual(await other.frames().at(-1).evaluate(() => [
+        AppConfig.WIDTH, AppConfig.HEIGHT, AppConfig.layers.map(l => l.type), AppConfig.layers.at(-1).name
+    ]), [320, 210, ['image', 'rectangle', 'rectangle', 'image'], first.name]);
     await other.close();
 
     await page.setViewportSize({width:390, height:844});
@@ -93,6 +120,13 @@ async function run(context) {
     await source.locator('[name=format]').selectOption('webp');
     await source.locator('[type=submit]').click();
     await source.locator('#mp-save:enabled').waitFor();
+    const canvas = source.frameLocator('iframe[sandbox]');
+    await canvas.locator('.menu_bar li').first().click();
+    await canvas.getByText('Вмъкване от моите файлове').click();
+    await source.frameLocator('iframe.ef-dialog-frame').locator('a.file-log-link[data-file-handle="' + copy.fh + '"]').last().click();
+    await source.locator('.ef-frame-dialog').waitFor({state:'detached'});
+    await source.locator('#mp-save:enabled').waitFor();
+    assert.equal(await canvas.locator('body').evaluate(() => AppConfig.layers.at(-1).name), copy.name);
     const saved = page.waitForResponse(r => r.url().toLowerCase().includes('/minipaint_editor/store'));
     await source.locator('#mp-save').click();
     const webp = await (await saved).json();

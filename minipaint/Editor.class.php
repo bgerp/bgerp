@@ -12,17 +12,24 @@ class minipaint_Editor extends core_BaseClass
     const FORMATS = array('png' => 'image/png', 'jpg' => 'image/jpeg', 'jpeg' => 'image/jpeg', 'webp' => 'image/webp');
     const MAX_PROJECT = 33554432;
     const MAX_PIXELS = 40000000;
+    const IMAGE_CALLBACK = 'minipaintImage';
 
 
     public static function canEdit($file)
+    {
+        return self::canInsertImage($file) && fileman_Files::haveRightFor('editfile', $file)
+            && fileman_Buckets::fetchField($file->bucketId, 'maxSize') > 0;
+    }
+
+
+    /** За вмъкване на растера не е нужно право за промяна на оригинала. */
+    private static function canInsertImage($file)
     {
         return $file && !empty($file->fileHnd) && empty($file->_version) && ($file->state ?? '') !== 'rejected'
             && isset(self::FORMATS[fileman_Files::getExt($file->name ?? '')])
             && core_Packs::isInstalled('minipaint') && haveRole('user')
             && fileman_Files::haveRightFor('single', $file) && fileman_Files::haveRightFor('download', $file)
-            && fileman_Files::haveRightFor('editfile', $file) && fileman_Versions::canReadVersion($file)
-            && fileman_Buckets::fetchField($file->bucketId, 'maxSize') > 0
-            && fileman_FileSafety::canProcess($file);
+            && fileman_Versions::canReadVersion($file) && fileman_FileSafety::canProcess($file);
     }
 
 
@@ -70,6 +77,31 @@ class minipaint_Editor extends core_BaseClass
         requireRole('user');
 
         return $this->editor(fileman_Buckets::fetchByName('Notes'));
+    }
+
+
+    /** Подписваме адреса на „Последни“ при всяко отваряне на избора. */
+    public function act_Images()
+    {
+        requireRole('user');
+        expect(core_Packs::isInstalled('minipaint') && fileman_Log::haveRightFor('list'));
+        $bucketId = fileman_Buckets::fetchByName('Notes');
+        expect($bucketId && fileman_Buckets::canAddFileToBucket($bucketId));
+        Request::setProtected('bucketId,callback,validUntil');
+
+        return new Redirect(array('fileman_Log', 'Dialog', 'bucketId' => $bucketId, 'callback' => self::IMAGE_CALLBACK,
+            'validUntil' => dt::addSecs(3600), 'fileType' => implode(',', array_keys(self::FORMATS))));
+    }
+
+
+    /** Вмъкваме само видимото изображение, без проекта и скритите му слоеве. */
+    public function act_Image()
+    {
+        requireRole('user');
+        $file = fileman_Files::fetchByFh(Request::get('fh', 'varchar'));
+        expect(self::canInsertImage($file));
+        fileman_Files::logRead('Вмъкване в miniPaint', $file->id);
+        self::sendSource($file);
     }
 
 
@@ -134,6 +166,9 @@ class minipaint_Editor extends core_BaseClass
             'formats' => $formats, 'callback' => $callback, 'dialog' => (bool) $back,
             'back' => toUrl($back ?: array('fileman_Log', 'list')),
             'store' => toUrl(array($this, 'store')),
+            'images' => toUrl(array($this, 'images')), 'image' => toUrl(array($this, 'image')),
+            'insertTitle' => tr('Вмъкване от моите файлове||Insert from My Files'), 'close' => tr('Затвори||Close'),
+            'cannotInsert' => tr('Неуспешно вмъкване. Изберете достъпно изображение в PNG, JPEG или WebP.||Cannot insert image. Choose an accessible PNG, JPEG or WebP file.'),
             'newUrl' => toUrl(array($this, 'new')),
             'source' => $file ? toUrl(array($this, 'source', 'fh' => $file->fileHnd, 'revision' => $state['revision'])) : '',
             'bundle' => sbf('minipaint/5.0.1/bundle.js', ''), 'bridge' => sbf('minipaint/js/frame.js', ''),
@@ -157,10 +192,7 @@ class minipaint_Editor extends core_BaseClass
         $tpl->replace('UTF-8', 'ENCODING');
         $tpl->push('Cache-Control: no-store', 'HTTP_HEADER');
         $tpl->push('minipaint/css/editor.css', 'CSS');
-        if ($back) {
-            $tpl->push('js/frameDialog.js', 'JS');
-            $tpl->push('fileman/js/filePicker.js', 'JS');
-        }
+        fileman_Files::addPickerAssets($tpl, false);
         $tpl->push('minipaint/js/editor.js', 'JS');
 
         return $tpl;
@@ -174,6 +206,12 @@ class minipaint_Editor extends core_BaseClass
         $file = self::file(Request::get('fh', 'varchar'));
         $project = minipaint_Projects::forImage($file);
         expect(hash_equals(self::revision($file, $project), (string) Request::get('revision', 'varchar')));
+        self::sendSource($file, $project);
+    }
+
+
+    private static function sendSource($file, $project = null)
+    {
         $id = $project->projectId ?? $file->dataId;
         $path = fileman_Data::getGoodFilePath($id, false);
         expect(is_readable($path));

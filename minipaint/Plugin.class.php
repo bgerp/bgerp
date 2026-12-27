@@ -47,7 +47,7 @@ class minipaint_Plugin extends core_Plugin
 
     public static function on_AfterPrepareAddFileTabs($mvc, &$tabs, $bucketId)
     {
-        if (minipaint_Editor::formatsFor($bucketId)) {
+        if (Request::get('callback', 'identifier') !== minipaint_Editor::IMAGE_CALLBACK && minipaint_Editor::formatsFor($bucketId)) {
             $tabs['minipaint_Editor'] = 'caption=Ново изображение||New image,Ctr=minipaint_Editor,Act=Dialog';
         }
     }

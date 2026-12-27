@@ -45,6 +45,36 @@
             frame.inert = value;
         }
 
+        async function loadSource(url, allowProject = false) {
+            const response = await fetch(url, {credentials:'same-origin'});
+            const blob = await response.blob();
+            const types = ['image/png','image/jpeg','image/webp'];
+            if (allowProject) types.push('application/json');
+            if (!response.ok || !types.includes(blob.type)) throw Error(config.cannotOpen);
+            return blob;
+        }
+
+        function finishInsert(ok) {
+            pending(false);
+            message(ok ? '' : config.cannotInsert, !ok);
+            frame.focus();
+        }
+
+        // Името на обработчика съвпада с minipaint_Editor::IMAGE_CALLBACK.
+        window.minipaintImage = async (fh, filename) => {
+            if (busy) return;
+            pending(true);
+            message(config.loading);
+            try {
+                const url = new URL(config.image, document.baseURI);
+                url.searchParams.set('fh', fh);
+                const blob = await loadSource(url);
+                port.postMessage({type:'image', blob, name:filename});
+            } catch (error) {
+                finishInsert(false);
+            }
+        };
+
         for (const ext of Object.keys(config.formats)) fields.format.add(new Option(ext.toUpperCase(), ext));
         fields.format.onchange = () => {
             const jpeg = config.formats[fields.format.value] === 'image/jpeg';
@@ -144,6 +174,17 @@
                 case 'new':
                     if (!busy) location.assign(config.dialog ? location.href : config.newUrl);
                     break;
+                case 'images':
+                    if (!busy && !dialog.open) {
+                        window.filemanPicker.open(frame, {
+                            filePicker:config.images, fileCallback:'minipaintImage',
+                            dialogTitle:config.insertTitle, dialogClose:config.close
+                        });
+                    }
+                    break;
+                case 'inserted':
+                    finishInsert(data.ok);
+                    break;
                 case 'dirty':
                     dirty = data.value;
                     if (dirty && !busy) message('');
@@ -180,11 +221,7 @@
             message(config.loading);
             let source, options;
             if (state.fh) {
-                const response = await fetch(config.source, {credentials:'same-origin'});
-                source = await response.blob();
-                if (!response.ok || !['image/png','image/jpeg','image/webp','application/json'].includes(source.type)) {
-                    throw Error(config.cannotOpen);
-                }
+                source = await loadSource(config.source, true);
             } else {
                 options = await ask(true);
                 if (!options) {

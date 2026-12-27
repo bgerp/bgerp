@@ -17,6 +17,7 @@ window.addEventListener('message', async function openEditor(event) {
         }
         // A new document must never overwrite the file that launched this tab.
         gui.modules['file/new'].new = () => port.postMessage({type:'new'});
+        gui.GUI_tools.tools_modules.media.object.on_activate = () => port.postMessage({type:'images'});
         document.addEventListener('click', e => {
             if (e.target.closest('a[href^="javascript:"]')) e.preventDefault();
         }, true);
@@ -56,6 +57,17 @@ window.addEventListener('message', async function openEditor(event) {
             });
         };
         port.onmessage = async ({data}) => {
+            if (data.type === 'image') {
+                try {
+                    // Insert as a layer, preserving both the document file and the canvas size.
+                    const file = new File([data.blob], data.name, {type:data.blob.type});
+                    const previousLayer = window.AppConfig.layer;
+                    await gui.modules['file/open'].open_image_file({file}, false, false);
+                    port.postMessage({type:'inserted', ok:window.AppConfig.layer !== previousLayer});
+                } catch (error) {
+                    port.postMessage({type:'inserted', ok:false});
+                }
+            }
             if (data.type === 'copy') askCopy();
             if (data.type === 'save' && !saving) {
                 copyName = data.copy ? data.name : null;
