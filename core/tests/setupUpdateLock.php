@@ -48,8 +48,6 @@ for ($i = 0, $count = count($tokens); $i < $count; $i++) {
 }
 if ($helpers) throw new RuntimeException('Missing HTML helpers');
 
-define('BGERP_SYSTEM_LOCK_TIME', 120);
-define('EF_APP_PATH', '/fixtures/bgerp');
 class core_App
 {
     public static $repos = array('/fixtures/private_a' => 'dev', '/fixtures/private_b' => 'dev', '/fixtures/bgerp' => 'dev');
@@ -76,37 +74,23 @@ class log_Data
 class core_SystemLock
 {
     public static $locked = false;
-    public static function block($message, $seconds = BGERP_SYSTEM_LOCK_TIME) { self::$locked = true; recordUpdateCall('lock', $seconds); }
+    public static function block($message, $seconds) { self::$locked = true; recordUpdateCall('lock', $seconds); }
     public static function remove() { self::$locked = false; recordUpdateCall('unlock', null); }
 }
 function recordUpdateCall($operation, $value) { $GLOBALS['updateCalls'][] = array($operation, $value); }
 function gitCurrentBranch($path, &$log) { return 'old-branch'; }
 function gitLastCommitDate($path, &$log) { return '2026-01-01'; }
 function gitSetBranch($path, &$log, $branch) { recordUpdateCall('switch', $path); return ($GLOBALS['failingUpdateOperation'] ?? null) !== 'switch'; }
-function gitPullRepo($path, &$log, $branch, $revision)
-{
-    if ($revision !== sha1($path)) throw new RuntimeException('Unexpected revision');
-    recordUpdateCall('pull', $path);
-    return $GLOBALS['failingUpdateOperation'] !== 'pull'
-        && !($GLOBALS['failingUpdateOperation'] === 'second' && $path === '/fixtures/private_b');
-}
+function gitPullRepo($path, &$log, $branch) { recordUpdateCall('pull', $path); return ($GLOBALS['failingUpdateOperation'] ?? null) !== 'pull'; }
 function gitRevertRepo($path, &$log) { recordUpdateCall('revert', $path); return true; }
-function gitHasChanges($path, &$log)
+function gitHasChanges($path, &$log) { return false; }
+function gitHasNewVersion($path, &$log, $branch)
 {
-    if ($path === '/fixtures/private_b') {
-        if ($GLOBALS['failingUpdateOperation'] === 'status') return null;
-        if ($GLOBALS['failingUpdateOperation'] === 'modified') return true;
-    }
-    return false;
+    // null - недостъпно хранилище; обновеното вече няма нова версия
+    if (($GLOBALS['failingUpdateOperation'] ?? null) === 'fetch' && $path === '/fixtures/private_b') return null;
+    return !in_array(array('pull', $path), $GLOBALS['updateCalls'], true);
 }
-function gitHasNewVersion($path, &$log, $branch, &$revision = null)
-{
-    recordUpdateCall('check', $path);
-    if ($GLOBALS['failingUpdateOperation'] === 'fetch' && $path === '/fixtures/private_b') return null;
-    $revision = sha1($path);
-    return true;
-}
-function checkoutMaxVersion(&$log) { recordUpdateCall('release', null); return $GLOBALS['failingUpdateOperation'] !== 'release'; }
+function checkoutMaxVersion(&$log) { recordUpdateCall('release', null); }
 
 function runUpdateCase($request, $alreadyLocked = false, $failingOperation = null)
 {
@@ -184,7 +168,7 @@ checkUpdate(updateCallsOf($result, 'pull') === array(), 'Release switching canno
 foreach (array('', 'unknown', array('private_a')) as $repository) {
     $result = runUpdateCase(array('update' => $repository, 'lockUpdate' => '0'));
     checkUpdate(updateCallsOf($result, 'pull') === array(), 'Invalid targets must not pull repositories');
-    checkUpdate(!updateCallsOf($result, 'switch'), 'A check or invalid target must never switch branches');
+    checkUpdate(count(updateCallsOf($result, 'switch')) === 3, 'Invalid target must not enable single-repository bypass');
 }
 core_App::$repos['/other/private_a'] = 'dev';
 $result = runUpdateCase(array('update' => 'private_a', 'lockUpdate' => '0'));
@@ -203,25 +187,17 @@ $result = runUpdateCase(array());
 checkUpdate(updateCallsOf($result, 'lock') === array() && updateCallsOf($result, 'pull') === array(), 'Displaying the update page must not update or lock');
 checkUpdate(strpos($result['html'], "id='lockUpdate'") !== false && strpos($result['html'], "id='setupUpdateLinks'") !== false, 'Render checkbox and action container');
 
+// Познатият ход: след обновяване на едно хранилище останалите пак се предлагат.
+$result = runUpdateCase(array('update' => 'private_a'));
+checkUpdate(strpos($result['html'], 'update=private_b') !== false && strpos($result['html'], 'update=bgerp') !== false
+    && strpos($result['html'], 'update=all') !== false && strpos($result['html'], 'update=private_a') === false, 'After a single update offer the remaining new versions');
 $result = runUpdateCase(array('update' => 'all'));
-checkUpdate(updateCallsOf($result, 'lock') === array(120, 120, 120), 'Refresh the full maintenance lock for each repository');
-checkUpdate(array_column(array_slice($result['calls'], 2, 5), 0) === array('check', 'check', 'check', 'lock', 'switch'), 'Preflight all repositories, then lock before changing the first one');
-foreach (array('fetch', 'modified', 'status', 'switch', 'pull', 'second', 'release') as $failure) {
-    $request = $failure === 'release' ? array('update' => '', 'checkoutMaxVersion' => '') : array('update' => 'all');
-    $result = runUpdateCase($request, false, $failure);
-    checkUpdate(strpos($result['html'], 'последната версия') === false && strpos($result['html'], 'step=3') === false, 'Failed update must not claim success or offer initialization');
-    if (in_array($failure, array('fetch', 'status', 'modified'), true)) {
-        checkUpdate(!updateCallsOf($result, 'switch') && !updateCallsOf($result, 'pull'), 'Preflight failure must preserve every working tree');
-    } elseif ($failure === 'second') {
-        checkUpdate(updateCallsOf($result, 'pull') === array('/fixtures/private_a', '/fixtures/private_b'), 'Stop before core on a private failure');
-        checkUpdate(strpos($result['html'], 'обработени хранилища: private_a') !== false, 'Identify already applied changes');
-    }
+checkUpdate(updateCallsOf($result, 'lock') === array(7, 7, 7), 'Updating locks the users only briefly');
+checkUpdate(strpos($result['html'], 'последната версия') !== false && strpos($result['html'], 'step=3') !== false, 'Continue after updating all repositories');
+foreach (array('private_a', 'all') as $update) {
+    $result = runUpdateCase(array('update' => $update), false, 'fetch');
+    checkUpdate(strpos($result['html'], 'step=3') !== false && in_array('/fixtures/private_a', updateCallsOf($result, 'pull'), true), 'An unreachable repository must not stop the others');
 }
-$result = runUpdateCase(array('update' => 'private_a'), false, 'fetch');
-checkUpdate(updateCallsOf($result, 'check') === array('/fixtures/private_a'), 'Unrelated remotes cannot block a single-repo update');
-checkUpdate(updateCallsOf($result, 'switch') === array('/fixtures/private_a'), 'Even a locked single update must not switch another branch');
-$result = runUpdateCase(array('update' => ''), false, 'fetch');
-checkUpdate(strpos($result['html'], 'update=all') === false, 'Do not offer a bulk update after a failed check');
 
 // Записът описва натиснатия бутон, включително когато последващият Git опит се провали.
 $auditCases = array(

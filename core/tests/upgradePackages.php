@@ -215,7 +215,7 @@ $short = (new SetupPackages())->setupPack('notice', 0, true, true, false);
 checkSetup(strpos($short, 'Успешна') !== false && strpos($short, 'Deferred migration') === false, 'Do not reuse previous warnings');
 
 $source = file_get_contents(dirname(__DIR__) . '/Setup.inc.php');
-$begin = strpos($source, 'function lockSetupWorker()');
+$begin = strpos($source, 'function lockSetupWorker(');
 $end = strpos($source, 'function setupLock()', $begin);
 eval(substr($source, $begin, $end - $begin));
 define('SETUP_LOCK_PERIOD', 240);
@@ -255,7 +255,17 @@ if (DIRECTORY_SEPARATOR === '/') {
     $worker = lockSetupWorker();
     checkSetup(is_resource($worker), 'Background program must not keep the update lock');
 }
-fclose($worker);
+if (DIRECTORY_SEPARATOR === '/') {
+    // Дори програма да е наследила файла, изричното отключване го освобождава
+    fclose($worker);
+    $worker = fopen(EF_SETUP_LOG_PATH . '.lock', 'c');
+    flock($worker, LOCK_EX);
+    pclose(popen('nohup sleep 5 > /dev/null 2>&1 &', 'r'));
+    releaseSetupWorker($worker);
+    $worker = lockSetupWorker();
+    checkSetup(is_resource($worker), 'Explicit unlock must work with an inherited file');
+}
+releaseSetupWorker($worker);
 function setupUnlock() {}
 $begin = strpos($source, '    $setupFlag = true;', strpos($source, "if (\$step == 'start')"));
 $end = strpos($source, '    shutdown();', $begin);

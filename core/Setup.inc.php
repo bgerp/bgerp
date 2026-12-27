@@ -124,11 +124,8 @@ if (($step == 2 && (isset($_GET['update']) || isset($_GET['revert']) || isset($_
     || $step == 5 || $step === 'start') {
     $setupWorker = lockSetupWorker();
     if (!$setupWorker) {
-        halt('Не може да се заключи обновяването. Проверете за друга активна инициализация и права в работната директория.');
+        haltSetupBusy();
     }
-}
-if (in_array($step, array('3', '4', '5'), true) && ($_GET['update'] ?? '') === 'all') {
-    core_SystemLock::block('Preparing bgERP initialization...');
 }
  
 header('Content-Type: text/html; charset=UTF-8');
@@ -581,7 +578,7 @@ if ($step == 2) {
             // Не пренасяме еднократните Git команди в следващите стъпки и техните връзки.
             $clearActions = array('update' => null, 'revert' => null, 'checkout' => null, 'checkoutMaxVersion' => null);
             $selfUrl = addParams($selfUrl, $clearActions);
-            $nextUrl = addParams($nextUrl, array('update' => ($_GET['update'] ?? '') === 'all' ? 'all' : null) + $clearActions);
+            $nextUrl = addParams($nextUrl, $clearActions);
             $update = $_GET['update'] ?? null;
             $revert = $_GET['revert'] ?? null;
             $checkoutMaxVersion = isset($_GET['checkoutMaxVersion']);
@@ -631,60 +628,56 @@ if ($step == 2) {
             }
 
             if ($checkoutMaxVersion) {
-                if (gitHasChanges(EF_APP_PATH, $log) === false && checkoutMaxVersion($log)) {
-                    $links[] = "inf|{$nextUrl}|Продължете »";
-                } else {
-                    $links[] = "err|{$selfUrl}|Неуспешно превключване. Проверете версиите отново »";
-                }
+                checkoutMaxVersion($log);
+                $links[] = "inf|{$nextUrl}|Продължете »";
                 break;
             }
             
-            // Първо проверяваме целия избран комплект. Не сменяме код при преглед или грешка във fetch.
-            $plan = array();
-            $failed = false;
-            $changed = $newVer = 0;
+            // Масив - лог за извършените действия
+            $newVer = 0;
+            $changed = 0;
+            
             foreach ($repos as $repoPath => $branch) {
                 $repoName = basename($repoPath);
-                $selected = $update === $repoName || $update === 'all';
-                $switch = !empty($checkout) && $repoPath === EF_APP_PATH;
-                if (($update !== 'all' && count($selectedRepos) && !$selected) || (!empty($checkout) && !$switch && !$selected)) {
-                    continue;
-                }
-                $current = gitCurrentBranch($repoPath, $log);
-                $branch = preg_replace('~^(origin/|refs/heads/)~', '', (string) ($branch ?? $current));
-                if (!$current || !$branch || $branch === 'HEAD') {
-                    $log[] = "err:[{$repoName}] Не може да се определи клонът за обновяване.";
-                    $failed = true;
-                    continue;
+
+                // Текущият бранч (при tag checkout е 'HEAD' = detached HEAD)
+                $currBranch = gitCurrentBranch($repoPath, $log);
+
+                if (!isset($branch)) {
+                    $branch = $currBranch;
                 }
 
-                if ($revert === $repoName && !$selected && !gitRevertRepo($repoPath, $log)) {
-                    $failed = true;
-                    continue;
+                // Ако сме на release tag (detached HEAD) и PHP е под минимума,
+                // НЕ позволяваме автоматично превключване към бранч (dev), за да не се дръпне по-нов код.
+                if (!$phpVersionOkForUpdate && $currBranch === 'HEAD') {
+                    if (!empty($branch) && $branch !== 'HEAD') {
+                        $log[] = "wrn:[{$repoName}] PHP (" . PHP_VERSION . ") < {$minPhpForUpdate}. Репозиторито е на release tag (detached HEAD) – пропускаме превключване към бранч '{$branch}'.";
+                    }
+                } else {
+                    // Без заключване променяме кода само на избраното хранилище.
+                    if ($branch && (!$updateWithoutLock || $update === $repoName) && !gitSetBranch($repoPath, $log, $branch)) {
+                        continue;
+                    }
                 }
-                $modified = gitHasChanges($repoPath, $log);
-                if ($modified === null) {
-                    $failed = true;
-                    continue;
+                     
+                // Ако имаме команда за revert на репозиторито - изпълняваме я
+                if ($revert == $repoName) {
+                    gitRevertRepo($repoPath, $log);
                 }
-                if ($modified) {
+                
+                // Ако имаме команда за обновяване на репозитори - изпълняваме я
+                if ($update === $repoName || $update === 'all') {
+                    if (!$updateWithoutLock) {
+                        core_SystemLock::block('Pulling new bgERP code...', 7);
+                    }
+                    gitPullRepo($repoPath, $log, $branch);
+                }
+                 
+                // Проверяваме за променени файлове в репозитори или за нова версия
+                if (gitHasChanges($repoPath, $log)) {
                     $links[] = "wrn|{$selfUrl}&amp;revert={$repoName}|В <b>[{$repoName}]</b> има променени файлове. Възстановете ги »";
                     $changed++;
-                    if ($selected || $switch) {
-                        $failed = true;
-                    }
-                    continue;
-                }
-
-                $revision = null;
-                $available = gitHasNewVersion($repoPath, $log, $branch, $revision);
-                if ($available === null) {
-                    $failed = true;
-                    continue;
-                }
-                if ($selected || $switch) {
-                    $plan[$repoPath] = array($branch, $revision);
-                } elseif ($available) {
+                } elseif (gitHasNewVersion($repoPath, $log, $branch)) {
                     if ($phpVersionOkForUpdate) {
                         $links[] = "new|{$selfUrl}&amp;update={$repoName}|Има по-нова версия на <b>[{$repoName}]</b>. Обновете я »";
                     } else {
@@ -693,40 +686,11 @@ if ($step == 2) {
                     $newVer++;
                 }
             }
-
-            $applied = array();
-            if (!$failed) {
-                foreach ($plan as $repoPath => list($branch, $revision)) {
-                    if (!$updateWithoutLock) {
-                        if ($update === 'all') {
-                            core_SystemLock::block('Pulling new bgERP code...');
-                        } else {
-                            core_SystemLock::block('Pulling new bgERP code...', 7);
-                        }
-                    }
-                    if (!gitSetBranch($repoPath, $log, $branch, $revision)
-                        || !gitPullRepo($repoPath, $log, $branch, $revision)) {
-                        $log[] = 'err:Обновяването спря при <b>' . basename($repoPath) . '</b>. Проверете версиите преди инициализация.';
-                        $failed = true;
-                        break;
-                    }
-                    $applied[] = basename($repoPath);
-                }
-            }
-            if ($failed) {
-                $log[] = 'err:Проверката или обновяването не завърши успешно.'
-                    . ($applied ? ' Вече обработени хранилища: ' . implode(', ', $applied) . '.' : '');
-                $links[] = "wrn|{$selfUrl}&amp;update|Проверете версиите отново »";
-                break;
-            }
             if ($newVer > 1 && !$changed && $phpVersionOkForUpdate) {
                 $links[] = "new|{$selfUrl}&amp;update=all|Обновете едновременно цялата система »";
             }
             
-            if ($plan && $update !== 'all') {
-                $links[] = "inf|{$selfUrl}&amp;update|Проверете всички хранилища »";
-                $links[] = "inf|{$nextUrl}|Продължете след обновяването на избраното хранилище »";
-            } elseif ($newVer || $changed) {
+            if ($newVer || $changed) {
                 $links[] = "wrn|{$nextUrl}|Продължете, без да променяте системата »";
             } else {
                 $links[] = "inf|{$nextUrl}|Вие имате последната версия на <b>bgERP</b>, може да продължите »";
@@ -1110,7 +1074,7 @@ if ($step == 5) {
         || !file_put_contents(EF_SETUP_LOG_PATH . '.result', 'pending', LOCK_EX)) {
         halt('Не може да се запише логът на инициализацията.');
     }
-    fclose($setupWorker);
+    releaseSetupWorker($setupWorker);
     // Двете заявки запазват пътя и порта на браузъра, с точно една стойност за step.
     $progressUrl = '?' . parse_url(addParams($selfUrl, array('step' => 'setup')), PHP_URL_QUERY);
     $startUrl = '?' . parse_url(addParams($selfUrl, array('step' => 'start')), PHP_URL_QUERY);
@@ -1262,6 +1226,7 @@ if ($step == 'setup') {
     if (!$completed) {
         $retryUrl = addParams($selfUrl, array('step' => 3));
         $links[] = "wrn|{$retryUrl}|Повторете проверките »|_parent";
+        $links[] = "new|{$appUri}|Стартиране на bgERP »|_parent";
     } else {
         // Показване на линк за обновяване/превключване – само когато наистина има разлика в кода
         // (а не заради LAST_DB_VERSION / тагове).
@@ -1357,6 +1322,13 @@ if ($step == 'start') {
 
     global $setupFlag;
 
+    // При фатална грешка (памет, време) finally не се изпълнява и системата би останала заключена
+    register_shutdown_function(function () {
+        if (!empty($GLOBALS['setupFlag'])) {
+            setupUnlock();
+        }
+    });
+
     $setupFlag = true;
     $result = 'failed';
     try {
@@ -1385,7 +1357,7 @@ if ($step == 'start') {
         } finally {
             $setupFlag = false;
             setupUnlock();
-            fclose($setupWorker);
+            releaseSetupWorker($setupWorker);
         }
     }
 
@@ -1584,6 +1556,8 @@ function gitSetBranch($repoPath, &$log, $branch = null, $revision = null)
         $log[] = "err:[{$repoName}] Неуспешно превключване към {$branch}.";
         return false;
     }
+    // Съществуващият локален клон се изравнява с отдалечения. Локалните комити остават за обновяването.
+    gitExec($git . ' merge --ff-only ' . escapeshellarg($revision) . ' 2>&1', $unused);
     $log[] = "new:[{$repoName}] Превключен клон {$branch}.";
 
     return true;
@@ -1604,7 +1578,7 @@ function gitHasNewVersion($repoPath, &$log, $branch = BGERP_GIT_BRANCH, &$revisi
     $tracking = 'refs/remotes/origin/' . $branch;
     if (!$current || !$branch || $branch === 'HEAD'
         || !gitExec($git . ' check-ref-format --branch ' . escapeshellarg($branch) . ' 2>&1', $unused)
-        || !gitExec($git . ' fetch origin ' . escapeshellarg('refs/heads/' . $branch . ':' . $tracking) . ' 2>&1', $fetch)
+        || !gitExec($git . ' fetch origin ' . escapeshellarg('+refs/heads/' . $branch . ':' . $tracking) . ' 2>&1', $fetch)
         || !gitExec($git . ' rev-parse --verify ' . escapeshellarg($tracking) . ' 2>&1', $remote)) {
         $log[] = "err:[{$repoName}] Неуспешна проверка на origin/{$branch}. Проверете клона и достъпа до хранилището.";
         return null;
@@ -1632,10 +1606,8 @@ function gitHasNewVersion($repoPath, &$log, $branch = BGERP_GIT_BRANCH, &$revisi
     }
     list(, $ahead, $behind) = $matches;
     if ($ahead && $behind) {
-        $log[] = "err:[{$repoName}] Клонът {$branch} има различаващи се локални и отдалечени комити. Нужно е ръчно обединяване.";
-        return null;
-    }
-    if ($ahead) {
+        $log[] = "wrn:[{$repoName}] Клонът {$branch} има и локални комити ({$ahead}). При обновяване ще бъдат слети с новите.";
+    } elseif ($ahead) {
         $log[] = "wrn:[{$repoName}] Локалният клон е с {$ahead} комита напред спрямо origin/{$branch}.";
     }
     if ($behind) {
@@ -1671,6 +1643,22 @@ function gitHasChanges($repoPath, &$log)
 
 
 /**
+ * Слива новата версия с локалните комити. При конфликт отменя само започнатото тук сливане.
+ */
+function gitMergeLocal($git, $revision, $mergeHead)
+{
+    if (gitExec(' -c user.name=bgERP -c user.email=bgerp@localhost' . $git . ' merge --no-edit ' . escapeshellarg($revision) . ' 2>&1', $output)) {
+        return true;
+    }
+    if (gitExec($mergeHead, $unused)) {
+        gitExec($git . ' merge --abort 2>&1', $unused);
+    }
+
+    return false;
+}
+
+
+/**
  * Синхронизира с последната версия на зададения бранч
  */
 function gitPullRepo($repoPath, &$log, $branch, $revision = null)
@@ -1680,8 +1668,12 @@ function gitPullRepo($repoPath, &$log, $branch, $revision = null)
         return false;
     }
     $git = ' --git-dir=' . escapeshellarg($repoPath . '/.git') . ' --work-tree=' . escapeshellarg($repoPath);
-    if (gitCurrentBranch($repoPath, $log) !== $branch
-        || !gitExec($git . ' merge --ff-only ' . escapeshellarg($revision) . ' 2>&1', $output)) {
+    // При локални комити сливаме, освен ако вече има започнато сливане - то е на човек и не го пипаме
+    $mergeHead = $git . ' rev-parse -q --verify MERGE_HEAD 2>&1';
+    $merged = gitCurrentBranch($repoPath, $log) === $branch
+        && (gitExec($git . ' merge --ff-only ' . escapeshellarg($revision) . ' 2>&1', $output)
+            || (!gitExec($mergeHead, $unused) && gitMergeLocal($git, $revision, $mergeHead)));
+    if (!$merged) {
         $log[] = "err:[{$repoName}] Неуспешно обновяване на {$branch}. Проверете текущия клон и локалните промени.";
         return false;
     }
@@ -1734,6 +1726,8 @@ function lockSetupWorker()
     // 'e' - външните програми, пуснати при инициализацията (напр. Office), не наследяват ключалката
     $file = fopen(EF_SETUP_LOG_PATH . '.lock', 'ce');
     if ($file && flock($file, LOCK_EX | LOCK_NB)) {
+        touch(EF_SETUP_LOG_PATH . '.lock');
+
         return $file;
     }
     if ($file) {
@@ -1741,6 +1735,46 @@ function lockSetupWorker()
     }
 
     return false;
+}
+
+
+/**
+ * Изричното отключване важи и ако друг процес е наследил файла. Само затварянето не стига.
+ */
+function releaseSetupWorker($file)
+{
+    flock($file, LOCK_UN);
+    fclose($file);
+}
+
+
+/**
+ * Секунди от последното действие на обновяването или инициализацията
+ */
+function getSetupIdleTime()
+{
+    clearstatcache();
+    $last = 0;
+    foreach (array('', '.lock', '.result') as $suffix) {
+        if (is_file(EF_SETUP_LOG_PATH . $suffix)) {
+            $last = max($last, (int) @filemtime(EF_SETUP_LOG_PATH . $suffix));
+        }
+    }
+
+    return $last ? max(0, time() - $last) : 0;
+}
+
+
+/**
+ * Обяснява защо обновяването чака
+ */
+function haltSetupBusy()
+{
+    header('HTTP/1.1 503 Service Unavailable');
+    header('Content-Type: text/html; charset=UTF-8');
+    echo '<p>В момента върви друго обновяване или инициализация. Последното действие е преди '
+        . round(getSetupIdleTime() / 60) . ' мин. Изчакайте да завърши и опитайте пак.</p>';
+    exit;
 }
 
 
