@@ -1,0 +1,58 @@
+.fm-media-preview:is([data-layout=mixed], [data-layout=files]) {
+    display: block;
+    background: white;
+}
+.fm-preview-photos {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 210px), 1fr));
+    gap: 10px;
+    margin: 8px 0;
+}
+.fm-media-files {
+    box-sizing: border-box;
+    width: 100%;
+    max-width: 760px;
+    margin: 8px auto;
+    border: 1px solid #d5dfe9;
+    background: white;
+    border-radius: 10px;
+    overflow: hidden;
+    text-align: left;
+    font: 15px/1.4 system-ui, sans-serif;
+}
+.fm-media-files > :is(a, div) {
+    display: grid;
+    grid-template-columns: 3.75em minmax(0, 1fr) max-content;
+    align-items: center;
+    box-sizing: border-box;
+    min-height: 44px;
+    padding: 8px 12px;
+    gap: 10px;
+    color: var(--ui-accent-strong, #2a6db0);
+    text-decoration: none;
+    overflow-wrap: anywhere;
+}
+.fm-media-files > div {
+    display: block;
+    color: #64748b;
+}
+.fm-media-files > * + * {
+    border-top: 1px solid #e6ebf0;
+}
+.fm-media-files > a:hover {
+    background: #f5f7fa;
+}
+.fm-media-files > a:focus-visible {
+    outline-offset: -3px;
+}
+.fm-media-files > a > small {
+    color: #526579;
+    font-variant-numeric: tabular-nums;
+}
+.fm-media-files > a > small:first-child {
+    border-radius: 4px;
+    padding: 3px;
+    background: #edf2f7;
+    font-weight: 600;
+    text-align: center;
+}

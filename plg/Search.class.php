@@ -387,7 +387,7 @@ class plg_Search extends core_Plugin
                         if ($wLen < $shortWordLen) {
                             $shortWordsCnt++;
                         } else {
-                            if (!$isStopWord || $beginMark) {
+                            if (!$isStopWord) {
                                 $longWordsCnt++;
                             }
                         }

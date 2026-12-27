@@ -23,6 +23,18 @@ class eurooffice_Sessions extends core_Manager
     const FRAME_ID = 'eurooffice-editor-1';
 
 
+    /** Форматите за вмъкване: limits_image_types_upload в настройките на сървъра. */
+    const IMAGE_EXTENSIONS = 'jpg,jpeg,png,gif,bmp,svg,tif,tiff,webp,heic';
+
+
+    /** Най-голямата картинка в байтове: limits_image_size в настройките на сървъра. */
+    const MAX_IMAGE_SIZE = 26214400;
+
+
+    /** JS функцията в editor.js, която приема избраната картинка. */
+    const IMAGE_CALLBACK = 'euroofficeImage';
+
+
     /**
      * Най-голямото копие, което се тегли от сървъра на редактора
      */
@@ -194,6 +206,22 @@ class eurooffice_Sessions extends core_Manager
 
 
     /**
+     * Дали картинката може да се подаде на редактора за вмъкване
+     *
+     * @param stdClass $file
+     *
+     * @return bool
+     */
+    public static function canInsertImage($file)
+    {
+        return in_array(fileman_Files::getExt($file->name ?? ''), explode(',', self::IMAGE_EXTENSIONS))
+            && ($file->state ?? null) !== 'rejected' && fileman_Files::haveRightFor('single', $file)
+            && fileman_Files::haveRightFor('download', $file)
+            && fileman_Versions::canReadVersion($file) && fileman_FileSafety::canProcess($file);
+    }
+
+
+    /**
      * Видът документ за редактора
      *
      * @param string $ext
@@ -241,6 +269,12 @@ class eurooffice_Sessions extends core_Manager
         $tpl->replace(eurooffice_Access::TIMEOUT, 'TIMEOUT');
         if (self::canSaveAs($fRec)) {
             $tpl->replace(ht::escapeAttr(toUrl(array(get_called_class(), 'saveAs', 'fh' => $fRec->fileHnd))), 'SAVE_AS_URL');
+        }
+        if ($canEdit && self::getImagesBucket()) {
+            $tpl->replace(ht::escapeAttr(toUrl(array(get_called_class(), 'images'))), 'IMAGES_URL');
+            $tpl->replace(ht::escapeAttr(toUrl(array(get_called_class(), 'image', 'fh' => $fRec->fileHnd, 'ajax_mode' => 1))), 'IMAGE_URL');
+            // Без опашката за качване: изборът е за редактора, а не за поле във форма
+            fileman_Files::addPickerAssets($tpl, false);
         }
         $tpl->prepend(core_Type::escape($fRec->name), 'PAGE_TITLE');
         $tpl->push(rtrim(eurooffice_Setup::get('URL'), '/') . '/web-apps/apps/api/documents/api.js', 'JS');
@@ -301,6 +335,82 @@ class eurooffice_Sessions extends core_Manager
         $config['token'] = eurooffice_Jwt::encode($config, eurooffice_Setup::get('SECRET'));
 
         return $config;
+    }
+
+
+    /**
+     * Общата кофа за прикачени файлове, ако потребителят може да избира и качва в нея
+     */
+    protected static function getImagesBucket()
+    {
+        $bucketId = fileman_Buckets::fetchByName('Notes');
+
+        return ($bucketId && fileman_Log::haveRightFor('list') && fileman_Buckets::canAddFileToBucket($bucketId)) ? $bucketId : null;
+    }
+
+
+    /**
+     * Отваря „Последни“ само с картинките. Адресът на диалога има срок, а редакторът стои отворен с часове.
+     */
+    public function act_Images()
+    {
+        requireRole('user');
+        expect($bucketId = self::getImagesBucket());
+        Request::setProtected('bucketId,callback,validUntil');
+
+        return new Redirect(array('fileman_Log', 'Dialog', 'bucketId' => $bucketId, 'callback' => self::IMAGE_CALLBACK,
+            'validUntil' => dt::addSecs(3600), 'fileType' => tr('Картинки')));
+    }
+
+
+    /**
+     * Подписани данни, с които редакторът взема избраната картинка
+     */
+    public function act_Image()
+    {
+        requireRole('user');
+        expect(($_SERVER['REQUEST_METHOD'] ?? '') === 'POST');
+        $fRec = fileman_Files::fetchByFh(Request::get('fh', 'varchar'));
+        expect($fRec && self::canOpen($fRec) && self::canEdit($fRec));
+        $key = Request::get('key', 'varchar');
+        $member = eurooffice_Access::current();
+        expect($key && $member);
+        expect(self::renew($fRec->fileHnd ?? '', $key, eurooffice_Access::actor($key, $member), $member));
+
+        $image = fileman_Files::fetchByFh(Request::get('image', 'varchar'));
+        if (!$image || !self::canInsertImage($image)) {
+            core_App::outputJson(array('error' => tr('Този файл не може да се вмъкне като картинка||This file cannot be inserted as an image')));
+        }
+        if (fileman_Data::fetchField((int) $image->dataId, 'fileLen') > self::MAX_IMAGE_SIZE) {
+            core_App::outputJson(array('error' => tr('Картинката е над 25 MB||The image is over 25 MB')));
+        }
+
+        core_App::outputJson(self::getImageData($image, Request::get('c', 'varchar'), $member));
+    }
+
+
+    /**
+     * Параметрите на insertImage за редактора, подписани за сървъра
+     *
+     * @param stdClass $image
+     * @param string   $command - къде отива картинката, както го е поискал редакторът
+     * @param array    $member
+     *
+     * @return array
+     */
+    public static function getImageData($image, $command, $member)
+    {
+        $data = array(
+            'c' => in_array($command, array('add', 'change', 'fill', 'watermark', 'slide'), true) ? $command : 'add',
+            'images' => array(array(
+                'fileType' => fileman_Files::getExt($image->name ?? ''),
+                'url' => self::toServerUrl(toUrl(array(get_called_class(), 'source',
+                    'ticket' => eurooffice_Access::sourceTicket($image, $member, true)), 'absolute')),
+            )),
+        );
+        $data['token'] = eurooffice_Jwt::encode($data + array('exp' => $member['until']), eurooffice_Setup::get('SECRET'));
+
+        return $data;
     }
 
 

@@ -151,6 +151,7 @@ class calendarpicker_Import
         
         $btnAttr = array();
         $btnAttr['id'] = $attr['id'] . '_btn';
+        $btnAttr['aria-label'] = tr('Избор на дата');
         $btnImg = "<img style='vertical-align:top;min-height: 26px;' src=\"{$imgPath}\" alt=\"\" id=\"" . $attr['id'] . '_img" >';
         $btnAttr['href'] = '#';
         $btnAttr['style'] = ' visibility:hidden; padding:0px; margin:0px;';

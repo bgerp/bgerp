@@ -54,8 +54,8 @@ class plg_RowTools2 extends core_Plugin
             
             if ($singleField = ($mvc->rowToolsSingleField ?? null)) {
                 $attr1['ef_icon'] = $singleIcon;
-                $row->{$singleField} = str::limitLen(strip_tags($row->{$singleField} ?? ''), 70);
-                $row->{$singleField} = ht::createLink($row->{$singleField}, $singleUrl, null, $attr1);
+                $title = core_RowToolbar::getSingleFieldTitle($row->{$singleField} ?? null, $fields);
+                $row->{$singleField} = ht::createLink($title, $singleUrl, null, $attr1);
             } else {
                 $singleImg = '<img src=' . sbf($mvc->singleIcon) . " width='16' height='16' title='{$titleDD}' alt=''>";
                 $singleLink = ht::createLink($singleImg, $singleUrl);
@@ -194,6 +194,8 @@ class plg_RowTools2 extends core_Plugin
         }
         
         $mustShow = false;
+        $hasSingleField = isset($mvc->rowToolsSingleField)
+            && !in_array($mvc->rowToolsSingleField, $data->listPreferences['hidden'] ?? array(), true);
         
         foreach ($data->rows as $id => &$row) {
             $rec = $data->recs[$id] ?? null;
@@ -203,7 +205,7 @@ class plg_RowTools2 extends core_Plugin
                 $tools = &$row->_rowTools;
 
                 // Ако е оказано поле за линк към сингъла, и имаме само бутон за сингъл
-                if (isset($rec) && isset($mvc->rowToolsSingleField) && $tools->haveButton("single{$rec->id}") && $tools->count() == 1) {
+                if (isset($rec) && $hasSingleField && $tools->haveButton("single{$rec->id}") && $tools->count() == 1) {
                     
                     // Махаме го
                     $tools->removeBtn("single{$rec->id}");

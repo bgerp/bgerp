@@ -23,6 +23,8 @@ class jqdatepick_Plugin extends core_Plugin
     public function on_BeforeRenderInput(&$invoker, &$ret, $name, $value, &$attr = array())
     {
         ht::setUniqId($attr);
+        // comboBoxInit измерва полето преди Datepick да добави своя клас.
+        $attr['class'] = ($attr['class'] ?? '') . ' jqDateInput';
     }
     
     
@@ -43,6 +45,21 @@ class jqdatepick_Plugin extends core_Plugin
         
         $alignment = Mode::is('screenMode', 'narrow') ? 'top' : 'bottom';
         
-        jquery_Jquery::run($tpl, "$('#" . $attr['id'] . "').datepick({ renderer: $.datepick.weekOfYearRenderer, dateFormat: 'dd.mm.yyyy', alignment: '{$alignment}'});");
+        // Във v2 'bottom' обръща календара нагоре при нужда, а шестте реда запазват височината при смяна на месеца.
+        jquery_Jquery::run($tpl, "
+            var options = {
+                renderer: $.datepick.weekOfYearRenderer,
+                dateFormat: 'dd.mm.yyyy',
+                alignment: '{$alignment}'
+            };
+            if ($('body').hasClass('modern-v2')) {
+                options.showOnFocus = !$('#{$attr['id']}').hasClass('combo');
+                options.alignment = 'bottom';
+                options.fixedWeeks = true;
+                options.showOtherMonths = true;
+                options.showSpeed = 0;
+            }
+            $('#{$attr['id']}').datepick(options);
+        ");
     }
 }

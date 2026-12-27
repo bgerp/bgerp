@@ -243,7 +243,7 @@ class bank_InternalMoneyTransfer extends core_Master
         $form->FNC('folderId', 'key(mvc=doc_Folders,select=title)', 'input=hidden,caption=Папка,silent');
         $form->input(null, 'silent');
         $form->title = 'Нов вътрешен банков трансфер';
-        $form->toolbar->addSbBtn('Напред', '', array('class' => 'fright'), 'ef_icon = img/16/move.png');
+        $form->toolbar->addSbBtn('Напред', '', array('class' => 'fright'), 'ef_icon = img/16/arrow_right.png');
         $form->toolbar->addBtn('Отказ', toUrl(array('bank_InternalMoneyTransfer', 'list')), 'ef_icon = img/16/close-red.png');
         
         // Папката на наша сметка остава - от нея излизат парите; иначе тази на текущата сметка

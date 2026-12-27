@@ -2358,7 +2358,7 @@ class planning_Jobs extends core_Master
             $form->info->append("<div class='richtext-message richtext-warning'>{$noOptionMsg}</div>", 'TASK_ROWS');
         }
 
-        $form->toolbar->addBtn('Назад', getRetUrl(), 'ef_icon = img/16/close-red.png, title=Назад към заданието');
+        $form->toolbar->addBtn('Назад', getRetUrl(), 'ef_icon = img/16/arrow_left.png, title=Назад към заданието');
         $form->layout = $form->renderLayout();
 
         // Рендиране на заданието под формата

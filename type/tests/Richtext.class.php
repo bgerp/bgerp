@@ -252,6 +252,50 @@ class type_tests_Richtext extends unit_Class
     }
     
     
+    /**
+     * Старите кодове се показват и в двете части на писмото. Написаните усмивки остават текст.
+     */
+    public function test_Emoticons()
+    {
+        $rt = cls::get('type_Richtext');
+        $input = '[em=smile] [em=bigsmile] [em=cool] [em=sad] [em=beer] [em=question] [em=heart] [em=ok] [em=alert] [em=think] ;)';
+        foreach (array('html', 'xhtml', 'plain') as $mode) {
+            Mode::push('text', $mode);
+            try {
+                $result = (string) $rt->toVerbal($input);
+                if ($mode == 'plain') {
+                    UT::expectEqual(trim(preg_replace('/ +/', ' ', $result)), ':) :D ;) :( [beer] [?] [love] [ok] [!] :-? ;)');
+                } else {
+                    if ($mode == 'xhtml') {
+                        UT::expectEqual(iconv('UTF-8', 'CP1251//IGNORE', $result), $result);
+                    }
+                    UT::expectEqual(strpos($result, '<img') === false, true);
+                    UT::expectEqual(trim(html_entity_decode(strip_tags($result), ENT_QUOTES, 'UTF-8')), '😊 😁 😎 🙁 🍺 ❓ ❤️ 👍 ⚠️ 🤔 ;)');
+                    UT::expectEqual(strpos((string) $rt->toVerbal('[code][em=smile][/code]'), '[em=smile]') !== false, true);
+                }
+            } finally {
+                Mode::pop('text');
+            }
+        }
+    }
+
+
+    public function test_EmoticonImages()
+    {
+        $rt = cls::get('type_Richtext');
+        Mode::push('text', 'xhtml');
+        Mode::push('pdf', true);
+        try {
+            UT::expectEqual(strpos((string) $rt->toVerbal('[em=heart]'), 'emotion_heart') !== false, true);
+        } finally {
+            Mode::pop('pdf');
+            Mode::pop('text');
+        }
+
+        UT::expectEqual(strpos((string) $rt->toVerbal('[em=alert_red]'), 'emotion_alert_red') !== false, true);
+    }
+
+
     public function test_AutomaticUrlBoundaries()
     {
         $rt = core_Type::getByName('richtext(oembed=none)');

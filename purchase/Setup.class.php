@@ -277,10 +277,13 @@ class purchase_Setup extends core_ProtoSetup
     {
         $html = parent::install();
         $config = core_Packs::getConfig('purchase');
+        if (!purchase_VopGenerator::isNumberingSet() && purchase_Invoices::fetchField('#vopNumber > 0', 'id')) {
+            $html .= $this->setupWarning('Има номерирани протоколи за ВОП. Генерирането е изключено, докато не зададете последния ръчно издаден номер в настройките на Покупки.');
+        }
         
         // Добавяне на дефолтни роли за бутоните
         foreach (array('PURCHASE_ADD_BY_PRODUCT_BTN', 'PURCHASE_ADD_BY_LIST_BTN') as $const) {
-            if (strlen($config->{$const}) === 0) {
+            if (!$config->isConfigured($const)) {
                 $keylist = core_Roles::getRolesAsKeylist('purchase,ceo');
                 core_Packs::setConfig('purchase', array($const => $keylist));
             }
@@ -302,7 +305,8 @@ class purchase_Setup extends core_ProtoSetup
 
         // Системният артикул "ДДС по внос" по подразбиране за митническите декларации
         $config = core_Packs::getConfig('purchase');
-        if (empty($config->PURCHASE_IMPORT_VAT_PRODUCT_ID)) {
+        // Конфигурацията се чете през __get(). empty() без __isset() пропуска избрания артикул.
+        if (!$config->PURCHASE_IMPORT_VAT_PRODUCT_ID) {
             $importVatId = cat_Products::fetchField("#code = 'importVat'", 'id');
             if ($importVatId) {
                 core_Packs::setConfig('purchase', array('PURCHASE_IMPORT_VAT_PRODUCT_ID' => $importVatId));
@@ -370,44 +374,92 @@ class purchase_Setup extends core_ProtoSetup
         // Моделът го няма, затова старата таблица се чете директно
         $cntRec = $db->fetchObject($db->query("SELECT COUNT(*) AS `cnt` FROM `{$table}`"));
 
-        // Под 10 протокола са тестови и не се пренасят
-        if ((int) ($cntRec->cnt ?? 0) < 10) {
+        // Запазваме прага за тестовите записи, но сигнализираме, ако е необходима ръчна проверка.
+        expect(isset($cntRec->cnt));
+        $count = (int) $cntRec->cnt;
+        if ($count > 0 && $count < 10) {
+            return $this->setupWarning("Пропуснати са {$count} стари протокола за ВОП (под 10 записа). Проверете дали са тестови преди генериране.");
+        }
+        if (!$count) {
 
             return;
         }
 
+        // Генерирането и нулирането използват същото заключване.
+        if (!core_Locks::obtain(purchase_VopGenerator::LOCK_KEY, 600, 10, 5)) {
+            return array('defer' => 'Номерацията на ВОП се използва. Повторете инициализацията на Покупки.');
+        }
+
+        try {
+            return $this->transferVops($Invoices, $table, $count);
+        } finally {
+            core_Locks::release(purchase_VopGenerator::LOCK_KEY);
+        }
+    }
+
+
+    /**
+     * Проверява целия стар регистър преди първия запис. При повторение след прекъсване
+     * допуска вече пренесените протоколи само ако съвпадат изцяло.
+     */
+    private function transferVops($Invoices, $table, $count)
+    {
+        $db = $Invoices->db;
         $dbRes = $db->query("SELECT `invoice_id`, `vod_number`, `vod_date`, `vod_issue_reason`, `vod_vat_reason` FROM `{$table}` ORDER BY `vod_number`");
-        $lastNumber = 0;
-        $lastDate = null;
+        $protocols = array();
+        $lastNumber = $matched = 0;
         while ($vRec = $db->fetchObject($dbRes)) {
-            $invoiceId = (int) ($vRec->invoice_id ?? 0);
-            $number = (int) ($vRec->vod_number ?? 0);
-            if (empty($invoiceId) || empty($number)) {
-                continue;
+            $invoiceId = (int) $vRec->invoice_id;
+            $number = (int) $vRec->vod_number;
+            $date = explode('-', $vRec->vod_date ?? '');
+            if ($invoiceId <= 0 || isset($protocols[$invoiceId]) || $number <= $lastNumber
+                || count($date) != 3 || !checkdate((int) $date[1], (int) $date[2], (int) $date[0])) {
+                return array('defer' => "Невалидни или дублирани данни за ВОП №{$number} към фактура #{$invoiceId}. Проверете стария регистър.");
             }
-            if ($number >= $lastNumber) {
-                $lastNumber = $number;
-                $lastDate = $vRec->vod_date ?? null;
-            }
-
-            $rec = $Invoices->fetch($invoiceId);
-            if (!is_object($rec) || !empty($rec->vopNumber)) {
-                continue;
+            $rec = $Invoices->fetch($invoiceId, purchase_VopGenerator::FIELDS, false);
+            if (!$rec) {
+                return array('defer' => "Липсва фактура #{$invoiceId} за ВОП №{$number}. Проверете стария регистър.");
             }
 
-            // Номерът може вече да е даден на друга фактура от генерирането
-            $usedBy = $Invoices->fetchField("#vopNumber = {$number}", 'id');
-            if (!empty($usedBy)) {
-                $Invoices->logErr("Протокол за ВОП №{$number} не е пренесен - номерът е зает от фактура #{$usedBy}", $invoiceId);
+            $protocol = array('vopIssue' => 'yes', 'vopNumber' => $number, 'vopDate' => $vRec->vod_date,
+                'vopIssueReason' => $vRec->vod_issue_reason, 'vopVatReason' => $vRec->vod_vat_reason);
+            $numbered = isset($rec->vopNumber);
+            if (!$this->matchesVop($rec, $protocol, !$numbered)) {
+                return array('defer' => "Фактура #{$invoiceId} вече има различни данни за ВОП. Сверете я със стария протокол №{$number}.");
+            }
+
+            $protocols[$invoiceId] = $numbered ? array() : $protocol;
+            if ($numbered) {
+                $matched++;
+            }
+            $lastNumber = $number;
+            $lastDate = $vRec->vod_date;
+        }
+        expect(countR($protocols) === $count);
+
+        // Дори когато номерата не се застъпват, не смесваме започната нова поредица със старата.
+        if ((int) $Invoices->count('#vopNumber IS NOT NULL') !== $matched) {
+            return array('defer' => 'Има номерирани ВОП извън стария регистър. Сверете двете поредици преди пренасяне.');
+        }
+
+        foreach ($protocols as $invoiceId => $protocol) {
+            if (!$protocol) {
                 continue;
             }
 
-            $rec->vopIssue = 'yes';
-            $rec->vopNumber = $number;
-            $rec->vopDate = $vRec->vod_date ?? null;
-            $rec->vopIssueReason = $vRec->vod_issue_reason ?? null;
-            $rec->vopVatReason = $vRec->vod_vat_reason ?? null;
+            $rec = $Invoices->fetch($invoiceId, '*', false);
+            if (!$rec || isset($rec->vopNumber) || !$this->matchesVop($rec, $protocol, true)) {
+                throw new core_exception_Expect("Фактура #{$invoiceId} е променена по време на пренасянето на ВОП.");
+            }
+            foreach ($protocol as $field => $value) {
+                $rec->{$field} = $value;
+            }
             purchase_VopGenerator::saveVopFields($Invoices, $rec, purchase_VopGenerator::FIELDS);
+            $saved = $Invoices->fetch($invoiceId, purchase_VopGenerator::FIELDS, false);
+            if (!$saved || !$this->matchesVop($saved, $protocol)) {
+                throw new core_exception_Expect("Неуспешен запис на ВОП към фактура #{$invoiceId}. Проверени са {$matched} от {$count} протокола.");
+            }
+            $matched++;
         }
 
         // Номерацията и генерирането продължават след последния стар протокол, освен ако вече са зададени
@@ -419,7 +471,29 @@ class purchase_Setup extends core_ProtoSetup
             $config['PURCHASE_VOP_START_DATE'] = $lastDate;
         }
         if (countR($config)) {
-            core_Packs::setConfig('purchase', $config);
+            expect(core_Packs::setConfig('purchase', $config));
         }
+        if (isset($config['PURCHASE_VOP_LAST_MANUAL_NUMBER'])) {
+            return $this->setupWarning("За последен ръчно издаден ВОП е приет №{$lastNumber} от стария регистър. Сверете номера и началната дата със счетоводството преди генериране.");
+        }
+    }
+
+
+    /**
+     * Дори преди номериране във фактурата може да има ръчно въведени дата и основания.
+     */
+    private function matchesVop($rec, $protocol, $allowBlank = false)
+    {
+        foreach ($protocol as $field => $value) {
+            $current = (string) ($rec->{$field} ?? '');
+            if ($allowBlank && ($current === '' || $field === 'vopIssue')) {
+                continue;
+            }
+            if ($current !== (string) $value) {
+                return false;
+            }
+        }
+
+        return true;
     }
 }

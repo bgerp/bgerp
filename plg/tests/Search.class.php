@@ -151,6 +151,23 @@ class plg_tests_Search extends unit_Class
     }
 
 
+    /** A phrase of only short words must be reported as slow, like the same words without quotes */
+    public static function test_ShortPhraseIsSlow()
+    {
+        $key = 'tableRows|plg_tests_SearchModel';
+        core_Permanent::set($key, 2000000, 5);
+        try {
+            foreach (array('a4 b5' => true, '"a4 b5"' => true, '"a4 hartia"' => false, '"a4 b5" hartia' => false) as $search => $isSlow) {
+                $query = self::query(array(1));
+                plg_Search::applySearch($search, $query);
+                ut::expectEqual(!empty($query->isSlowQuery), $isSlow);
+            }
+        } finally {
+            core_Permanent::remove($key);
+        }
+    }
+
+
     public static function test_GroupedThreadsCountContainers()
     {
         $query = self::query(range(1, 5001));

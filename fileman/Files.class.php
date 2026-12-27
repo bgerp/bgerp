@@ -229,11 +229,13 @@ class fileman_Files extends core_Master
      * @param string|NULL $name   - Името на файла
      * @param string      $type   - Типа
      * @param bool        $forceNew - отделен файл дори при същото име и съдържание
+     * @param bool|null   $created  - дали е създаден нов файлов запис
      *
      * @return string $fh - Манипулатора на файла
      */
-    public static function absorb($path, $bucket, $name = null, $type = 'file', $forceNew = false)
+    public static function absorb($path, $bucket, $name = null, $type = 'file', $forceNew = false, &$created = null)
     {
+        $created = false;
         if ($type == 'file') {
             // Очакваме да има валиден файл
             expect(is_file($path), 'Не е подаден валиден файл.');
@@ -250,8 +252,15 @@ class fileman_Files extends core_Master
         // Абсорбираме файла
         $data = fileman_Data::absorb($path, $type);
         
-        // Очаквамед да има данни
-        expect($dataId = $data->id, 'Липсват данни.');
+        return static::absorbData($data->id, $bucketId, $name, $forceNew || !empty($data->new), $created);
+    }
+
+
+    /** Общ запис след приемане на байтовете или проверка на достъпен източник. */
+    public static function absorbData($dataId, $bucketId, $name, $forceNew, &$created, $source = null)
+    {
+        expect($dataId, 'Липсват данни.');
+        $created = false;
         
         // Инстанция на този клас
         $me = cls::get(get_called_class());
@@ -264,10 +273,19 @@ class fileman_Files extends core_Master
         }
         
         // Проверяваме дали същия файл вече съществува
-        if ($forceNew || !empty($data->new) || !($fh = static::checkFileNameExist($dataId, $bucketId, $name))) {
+        $fh = null;
+        if (!$forceNew && empty($source->_version)) {
+            // След проверка по хеш можем да върнем само достъпния манипулатор, ако още сочи същите данни.
+            $fh = static::checkFileNameExist($dataId, $bucketId, $name, $source->fileHnd ?? null);
+        }
+        if (!$fh) {
             
             // Създаваме запис за файла
             $fh = static::createFile($name, $bucketId, $dataId);
+            $created = (bool) $fh;
+        } else {
+            // Дори повторение от същия потребител в същата секунда е втора употреба.
+            fileman_UploadUndo::claim($fh, true);
         }
         
         // Ако има манипулатор
@@ -799,10 +817,11 @@ class fileman_Files extends core_Master
      * @param fileman_Data    $dataId        - id на данните на файла
      * @param fileman_Buckets $bucketId      - id на кофата
      * @param string          $inputFileName - Името на файла
+     * @param string|null     $onlyFh        - Ограничение до проверения източник
      *
      * @return string|FALSE - Ако открие съвпадение връща манипулатора на файла
      */
-    public static function checkFileNameExist($dataId, $bucketId, $inputFileName)
+    public static function checkFileNameExist($dataId, $bucketId, $inputFileName, $onlyFh = null)
     {
         // Името на файла в долния регистър
         $inputFileName = strtolower($inputFileName);
@@ -810,6 +829,7 @@ class fileman_Files extends core_Master
         // Вземаме първия файл (по име) в съответната кофа със съответните данни
         $query = fileman_Files::getQuery();
         $query->where("#bucketId = '{$bucketId}' AND #dataId = '{$dataId}'");
+        if (isset($onlyFh)) $query->where(array("#fileHnd = '[#1#]' AND #state = 'active'", $onlyFh));
         $query->show('fileHnd, name');
         $query->orderBy('name', 'ASC');
         
@@ -1319,15 +1339,17 @@ class fileman_Files extends core_Master
     /**
      * @todo Чака за документация...
      */
-    public static function getUrLForAddFile($bucketId, $callback, $validUntil = null)
+    public static function getUrLForAddFile($bucketId, $callback, $validUntil = null, $uploadOnly = false)
     {
         // Защитаваме променливите
         Request::setProtected('bucketId,callback,validUntil');
 
-        setIfNot($validUntil, dt::addSecs(3600));
+        // Линкът се създава още при показването на формата. Изрично зададеният срок остава в сила.
+        setIfNot($validUntil, dt::addSecs(core_Users::getCurrent() > 0 ? 86400 : 3600));
 
         // Задаваме линка
-        $url = array('fileman_Files', 'AddFile', 'bucketId' => $bucketId, 'callback' => $callback, 'validUntil' => $validUntil);
+        $url = $uploadOnly ? array('fileman_Upload', 'Dialog') : array('fileman_Files', 'AddFile');
+        $url += array('bucketId' => $bucketId, 'callback' => $callback, 'validUntil' => $validUntil);
         
         return toUrl($url);
     }
@@ -1842,9 +1864,9 @@ class fileman_Files extends core_Master
      */
     public function makeBtnToAddFile($title, $bucketId, $callback, $attr = array())
     {
-        $function = $this->getJsFunctionForAddFile($bucketId, $callback);
-        
-        return ht::createFnBtn($title, $function, null, $attr);
+        $attr = self::getPickerAttributes($bucketId, $callback) + arr::make($attr);
+
+        return self::addPickerAssets(ht::createFnBtn($title, '', null, $attr));
     }
     
     
@@ -1853,11 +1875,45 @@ class fileman_Files extends core_Master
      */
     public function makeLinkToAddFile($title, $bucketId, $callback, $attr = array())
     {
-        $attr['onclick'] = $this->getJsFunctionForAddFile($bucketId, $callback);
-        $attr['href'] = $this->getUrLForAddFile($bucketId, $callback);
+        $attr = self::getPickerAttributes($bucketId, $callback) + arr::make($attr);
+        $attr['href'] = $attr['data-file-picker'];
         $attr['target'] = 'addFileDialog';
-        
-        return ht::createElement('a', $attr, $title);
+
+        return self::addPickerAssets(ht::createElement('a', $attr, $title));
+    }
+
+
+    /** Еднакъв избор от файлово поле, връзка и редактор. */
+    public static function getPickerAttributes($bucketId, $callback)
+    {
+        $attr = array(
+            'data-file-picker' => self::getUrLForAddFile($bucketId, $callback),
+            'data-file-callback' => $callback,
+            'data-dialog-title' => tr('Прикачване на файл'),
+            'data-dialog-close' => tr('Затвори||Close'),
+            'data-dialog-hide' => tr('Скрий||Hide'),
+            'data-dialog-done' => tr('Готово||Done'),
+            'aria-haspopup' => 'dialog',
+        );
+        if (core_Users::getCurrent() > 0) {
+            $owner = fileman_ChunkedUpload::getOwner();
+            $attr['data-file-scope'] = $owner . '-' . (int) $bucketId;
+            $attr['data-file-resume'] = self::getUrLForAddFile($bucketId, $callback, null, true);
+            $attr['data-file-upload'] = fileman_Upload::getUploadUrl($bucketId, $callback, dt::addSecs(86400), $owner);
+        }
+
+        return $attr;
+    }
+
+
+    public static function addPickerAssets($tpl, $withUploads = true)
+    {
+        $tpl->push('css/frameDialog.css', 'CSS', true);
+        $tpl->push('js/frameDialog.js', 'JS', true);
+        $tpl->push('fileman/js/filePicker.js', 'JS', true);
+        if ($withUploads && core_Users::getCurrent() > 0) fileman_Upload::addPickerUploadAssets($tpl);
+
+        return $tpl;
     }
     
     
@@ -1876,7 +1932,11 @@ class fileman_Files extends core_Master
             $args = 'width=400,height=530,resizable=yes,scrollbars=yes,status=no,location=no,menubar=no,location=no';
         }
         
-        return "sessionStorage.removeItem('disabledRowArr'); openWindow('{$url}', '{$windowName}', '{$args}'); return false;";
+        $settings = json_encode(array('filePicker' => $url, 'fileCallback' => $callback,
+            'dialogTitle' => tr('Прикачване на файл'), 'dialogClose' => tr('Затвори||Close'),
+            'dialogHide' => tr('Скрий||Hide'), 'dialogDone' => tr('Готово||Done')), JSON_HEX_TAG | JSON_HEX_APOS);
+
+        return "if (window.filemanPicker) { filemanPicker.open(this, {$settings}); } else { openWindow('{$url}', '{$windowName}', '{$args}'); } return false;";
     }
     
     
@@ -2485,11 +2545,10 @@ class fileman_Files extends core_Master
 
         // Само вътрешните потребители могат да преминат към текущата версия.
         if (!empty($rec->_version)) {
-            $row->fileName .= ' (' . tr('версия') . ' ' . $rec->_version;
+            $row->fileName .= ' (' . tr('версия') . ' ' . $rec->_version . ')';
             if (core_Users::isPowerUser()) {
-                $row->fileName .= ', ' . ht::createLink(tr('текуща'), array($mvc, 'single', $rec->_fileHnd ?? null));
+                $row->fileName .= ' &middot; ' . ht::createLink(tr('Към текущата версия||Go to current version'), array($mvc, 'single', $rec->_fileHnd ?? null));
             }
-            $row->fileName .= ')';
         }
         
         // Показваме и източника на файла
@@ -2567,6 +2626,7 @@ class fileman_Files extends core_Master
         // Добавяме табовете в шаблона
         $tpl->append($fileInfo, 'fileDetail');
         
+        $tpl->push('fileman/css/fileSingle.css', 'CSS');
         jquery_Jquery::run($tpl, 'setFilemanPreviewSize()');
         
         // Отбелязваме като разгледан
@@ -2772,14 +2832,23 @@ class fileman_Files extends core_Master
         Mode::set('printing');
         
         if (($jpgArr) && (!empty($jpgArr))) {
-            $ext = self::getExt($fRec->name);
+            $name = $fRec->name ?? '';
+            $ext = self::getExt($name);
             
             // Вземаме уеб-драйверите за това файлово разширение
-            $webdrvArr = fileman_Indexes::getDriver($ext, $fRec->name);
+            $webdrvArr = fileman_Indexes::getDriver($ext, $name);
+            $attr = array('class' => 'webdrv-preview', 'style' => 'margin: 0; display: block;');
             
             foreach ($webdrvArr as $drv) {
                 if (!$drv) {
                     continue;
+                }
+
+                if ($drv instanceof fileman_webdrv_Generic) {
+                    $original = $drv::getOriginalPreview($fRec, $attr);
+                    if ($original !== null) {
+                        return $original;
+                    }
                 }
                 
                 // Вземаме височината и широчината
@@ -2791,9 +2860,6 @@ class fileman_Files extends core_Master
             }
             
             $preview = new ET('[#THUMB_IMAGE#]');
-            
-            // Атрибути на thumbnail изображението
-            $attr = array('class' => 'webdrv-preview', 'style' => 'margin: 0; display: block;');
             
             unset($jpgArr['otherPagesCnt']);
             
@@ -3400,6 +3466,7 @@ class fileman_Files extends core_Master
         // Вземаме всички файлове, които са в съответната кофа и със същите данни
         $query = static::getQuery();
         $query->where("#bucketId = '{$bucketId}' AND #dataId = '{$dataId}'");
+        if (isset($onlyFh)) $query->where(array("#fileHnd = '[#1#]' AND #state = 'active'", $onlyFh));
         $query->show('fileHnd, name');
         
         // Масив с името на файла и разширението

@@ -297,8 +297,9 @@ class fileman_Get extends core_Manager
                     $add = $Buckets->getInfoAfterAddingFile($fh);
                     
                     if (!empty($rec->callback)) {
-                        $absorbedFileName = $fRec->name ?? $fileName;
-                        $add->append("<script>  if(window.opener.{$rec->callback}('{$fh}','{$absorbedFileName}') != true) self.close(); else   self.focus();  </script>");
+                        $add->append(ht::createElement('span', array('hidden' => 'hidden', 'class' => 'fileman-url-result',
+                            'data-file-callback' => $rec->callback, 'data-file-handle' => $fh,
+                            'data-file-name' => $fRec->name ?? $fileName), ''));
                     }
                 }
             }

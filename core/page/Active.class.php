@@ -62,6 +62,9 @@ class core_page_Active extends page_Html
         
         jquery_Jquery::enable($this);
         $this->push('js/efCommon.js', 'JS');
+        if (core_Users::getCurrent() > 0 && core_Packs::isInstalled('fileman') && !Mode::isReadOnly()) {
+            fileman_Upload::addUploadCenter($this);
+        }
 
         $faviconUrl = getBoot(true, true, true) . '/favicon.ico';
         $addEditIndicator = false;

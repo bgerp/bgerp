@@ -1,0 +1,141 @@
+.ef-dialog-content body.dialog-window {
+    overflow: auto;
+    margin: 0;
+    padding: 10px;
+}
+.ef-dialog-content .filemanUpload .upload-close {
+    display: none;
+}
+.ef-dialog-content .filemanUpload .tab-page,
+.ef-dialog-content .filemanUpload .uploaded-file,
+.ef-dialog-content .filemanUpload .uploadFileBlock {
+    white-space: normal;
+    overflow-wrap: anywhere;
+}
+.ef-dialog-content .filemanUpload input[type=file],
+.ef-dialog-content .filemanUpload input[name=url] {
+    max-width: 100%;
+    box-sizing: border-box;
+}
+.ef-dialog-content .filemanUpload :is(#add-file-info, .fm-in-text, .uploads-holder, .uploaded-filenames) {
+    max-height: none;
+}
+/* При много нисък прозорец се превърта цялата страница. */
+@media (min-height: 440px) {
+    .ef-dialog-content body.dialog-window:has(#uploadform),
+    .ef-dialog-content .filemanUpload:has(#uploadform),
+    .ef-dialog-content .filemanUpload .tab-page:has(#uploadform) {
+        display: flex;
+        flex-direction: column;
+        min-height: 0;
+    }
+    .ef-dialog-content body.dialog-window:has(#uploadform) {
+        box-sizing: border-box;
+        max-height: 100vh;
+    }
+    .ef-dialog-content .filemanUpload .tab-page:has(#uploadform) {
+        overflow: auto;
+    }
+    .ef-dialog-content body.dialog-window:has(.fm-other-source) {
+        height: 100vh;
+    }
+    .ef-dialog-content .filemanUpload:has(.fm-other-source),
+    .ef-dialog-content .filemanUpload .tab-page.fm-other-source {
+        flex: 1;
+    }
+    /* Избраните, качващите се и вече прикачените файлове делят свободното място. */
+    .ef-dialog-content .filemanUpload #uploadform {
+        display: contents;
+    }
+    .ef-dialog-content .filemanUpload .fm-stop-batch {
+        align-self: flex-start;
+    }
+    .ef-dialog-content .filemanUpload :is(.fm-in-text, .uploaded-filenames):not(:empty) {
+        min-height: 6rem;
+    }
+    .ef-dialog-content .filemanUpload #add-file-info:has(> div:not(:empty)),
+    .ef-dialog-content .filemanUpload .uploads-holder:has(.uploadFileBlock) {
+        min-height: 4rem;
+    }
+}
+.ef-dialog-content .filemanUpload .tab a.tab-title {
+    display: inline-flex;
+    align-items: center;
+    min-height: 32px;
+    margin: 0;
+}
+.ef-dialog-content .filemanUpload .listTopContainer {
+    min-width: 0;
+}
+@media (min-width: 360px) and (max-width: 430px) {
+    .ef-dialog-content .fm-in-text .fm-choice {
+        grid-template-columns: 36px minmax(0, 1fr) auto;
+    }
+    .ef-dialog-content .fm-in-text .fm-checkable {
+        grid-template-columns: 24px 36px minmax(0, 1fr) auto;
+    }
+    .ef-dialog-content .fm-in-text .fm-choice .fm-actions {
+        grid-column: auto;
+    }
+}
+.ef-dialog-content .fm-source-tabs {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px;
+    flex: none;
+    padding: 5px 0;
+    border-bottom: 1px solid #dce3ec;
+}
+.ef-dialog-content .fm-source-tabs button {
+    flex: 1 0 auto;
+    min-height: 42px;
+    margin: 0;
+    padding: 6px 10px;
+    border: 0;
+    border-radius: 6px;
+    background: transparent;
+    color: #355477;
+    cursor: pointer;
+    font: 600 14px/1.3 system-ui, sans-serif;
+}
+.ef-dialog-content .fm-source-tabs button:hover {
+    background: #f0f5fa;
+}
+.ef-dialog-content .fm-source-tabs button[aria-pressed=true] {
+    color: #164c84;
+    background: #e2effd;
+}
+.ef-dialog-content .fm-source-frame {
+    flex: 1 0 220px;
+    width: 100%;
+    height: 55vh;
+    min-height: 200px;
+    border: 0;
+}
+.ef-dialog-content .fm-other-source .uploadBox,
+.ef-dialog-content .fm-other-source > ul,
+.ef-dialog-content .filemanUpload:has(.fm-source-tabs) .dialogTitle,
+.ef-dialog-content.fm-source-page .filemanUpload > .tab-row,
+.ef-dialog-content.fm-source-page .filemanUpload .dialogTitle {
+    display: none !important;
+}
+.ef-dialog-content.fm-source-page body.dialog-window {
+    padding: 0;
+    background: white;
+}
+.ef-dialog-content.fm-source-page .filemanUpload > .tab-page {
+    padding: 6px 0;
+    border: 0;
+}
+.ef-dialog-content.fm-source-page .filemanUpload .listRows {
+    height: auto !important;
+}
+.ef-dialog-content .filemanUpload .galleryGallery {
+    background-image: url('../../img/16/photos.png');
+}
+.ef-dialog-content .filemanUpload .tab:first-child {
+    margin-left: 0 !important;
+}
+.ef-dialog-content .filemanUpload .listRows {
+    overflow: auto;
+}

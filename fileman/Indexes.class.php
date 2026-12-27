@@ -1063,10 +1063,37 @@ class fileman_Indexes extends core_Manager
         }
 
         if ($convertToUtf8 && $content !== false) {
-            $content = i18n_Charset::convertToUtf8($content);
+            $content = self::toUtf8($content);
         }
 
         return $content;
+    }
+
+
+    /**
+     * Извлеченият текст в UTF-8. Правилният UTF-8 не се пипа: разпознаването бърка кодировката му
+     * при малко специални знаци и ги губи („60–70“ -> „6070“)
+     *
+     * @param string $text
+     *
+     * @return string
+     */
+    protected static function toUtf8($text)
+    {
+        // 7-битовият текст може да е в кодировка като ISO-2022-JP
+        if (i18n_Charset::is7Bit($text) || !preg_match('//u', $text)) {
+
+            return i18n_Charset::convertToUtf8($text);
+        }
+
+        // Двойно кодираната кирилица също е валиден UTF-8, но трябва да се поправи
+        $charset = i18n_Charset::detect($text);
+        $doubleEncoded = array('ISO-8859-1|CP1251', 'CP819|866', 'CP1251_REP_UTF8', 'CP1252_REP_UTF8', 'ISO-8859-1_REP_UTF8');
+        if (in_array($charset, $doubleEncoded, true)) {
+            $text = i18n_Charset::iconv($text, $charset, 'UTF-8//IGNORE');
+        }
+
+        return $text;
     }
 
 
@@ -1089,7 +1116,7 @@ class fileman_Indexes extends core_Manager
         }
 
         if ($convertToUtf8) {
-            $content = i18n_Charset::convertToUtf8($content);
+            $content = self::toUtf8($content);
         }
 
         return $content;

@@ -1,0 +1,41 @@
+<div class="singleView">
+    <div class="info-table">
+        <h2 style="line-height:30px">|Изпълнение на задача|* [#taskId#]</h2>
+
+        <fieldset class="detail-info">
+            <legend class="groupTitle">|Изпълнение|*</legend>
+            <!--ET_BEGIN state-->
+            <div>|Състояние|*: <b>[#state#]</b></div>
+            <!--ET_END state-->
+            <!--ET_BEGIN scheduledFor-->
+            <div>|Планирано за|*: <b>[#scheduledFor#]</b></div>
+            <!--ET_END scheduledFor-->
+            <!--ET_BEGIN startedOn-->
+            <div>|Стартирано на|*: <b>[#startedOn#]</b></div>
+            <!--ET_END startedOn-->
+            <!--ET_BEGIN finishedOn-->
+            <div>|Приключено на|*: <b>[#finishedOn#]</b></div>
+            <!--ET_END finishedOn-->
+            <!--ET_BEGIN duration-->
+            <div>|Продължителност|*: <b>[#duration#]</b></div>
+            <!--ET_END duration-->
+            <!--ET_BEGIN sessionId-->
+            <div>|Сесия|*: <b>[#sessionId#]</b></div>
+            <!--ET_END sessionId-->
+        </fieldset>
+
+        <!--ET_BEGIN result-->
+        <fieldset class="detail-info">
+            <legend class="groupTitle">|Резултат|*</legend>
+            [#result#]
+        </fieldset>
+        <!--ET_END result-->
+
+        <!--ET_BEGIN prompt-->
+        <fieldset class="detail-info">
+            <legend class="groupTitle">|Промпт|*</legend>
+            [#prompt#]
+        </fieldset>
+        <!--ET_END prompt-->
+    </div>
+</div>

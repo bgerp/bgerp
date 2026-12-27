@@ -1,0 +1,91 @@
+<!doctype html>
+<!-- Serve the repository over local HTTP and open /doc/tests/documentPicker.html. No application or database needed. -->
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>bgERP document picker test</title>
+<link rel="stylesheet" href="../../css/common.css">
+<link rel="stylesheet" href="../../css/modern-v2.css">
+<link rel="stylesheet" href="../../css/frameDialog.css">
+<body class="modern-theme modern-v2">
+<main id="main-container">
+    <pre id="report">Running…</pre>
+    <textarea id="one">first</textarea>
+    <textarea id="two">before old99</textarea>
+    <div class="richedit-toolbar">
+        <a role="button" class="rtbutton" data-editor="two" data-doc-picker="?picker"
+           data-dialog-title="Documents and folders" data-dialog-close="Done">Document</a>
+    </div>
+</main>
+<script src="../../jquery/3.7.1/jquery.min.js"></script>
+<script src="../../js/efCommon.js"></script>
+<script src="../../js/modernV2.js"></script>
+<script src="../../js/frameDialog.js"></script>
+<script src="../js/documentPicker.js"></script>
+<script>
+    const find = selector => document.querySelector(selector);
+    const once = (target, type) => new Promise(resolve => target.addEventListener(type, resolve, {once: true}));
+    async function run() {
+        if (location.search) {
+            find('main').innerHTML = '<div class="addDoc"><a class="pager" href="?folders">2</a>' +
+                '<div data-doc-callback=""><button data-doc-handle="#Q54">Document</button>' +
+                '<button data-doc-handle="#F142">Folder</button></div></div>';
+            window.name = 'changed-by-page';
+            return;
+        }
+
+        const results = [];
+        function check(ok, label) {
+            if (!ok) throw Error(label);
+            results.push('OK ' + label);
+        }
+        document.body.classList.add(innerWidth < 700 ? 'narrow' : 'wide');
+        v2Init();
+        const editor = find('#two');
+        editor.setSelectionRange(7, 10);
+        const trigger = find('[data-doc-picker]');
+        trigger.click();
+        const frame = find('dialog iframe');
+        await once(frame, 'load');
+        check(frame.contentDocument.documentElement.classList.contains('ef-dialog-content'), 'embedded picker');
+        check(find('dialog').scrollWidth <= find('dialog').clientWidth, 'dialog fits the viewport');
+        const data = {action: 'select', dialog: frame.name, value: '#Q99'};
+        function message(origin, source, payload) {
+            window.dispatchEvent(new MessageEvent('message', {origin, source, data: payload}));
+        }
+        message('https://other.invalid', frame.contentWindow, data);
+        message(location.origin, window, data);
+        message(location.origin, frame.contentWindow, {...data, dialog: 'stale'});
+        message(location.origin, frame.contentWindow, {...data, value: '[file]'});
+        check(editor.value === 'before old99', 'ignore wrong origin, source, dialog and invalid handle');
+        async function choose(handle) {
+            const changed = once(editor, 'input');
+            frame.contentDocument.querySelector('[data-doc-handle="' + handle + '"]').click();
+            await changed;
+        }
+        await choose('#Q54');
+        check(editor.value === 'before \n#Q54\n99', 'replace selection without merging the following number');
+        const next = once(frame, 'load');
+        frame.contentDocument.querySelector('a.pager').click();
+        await next;
+        await choose('#F142');
+        check(editor.value === 'before \n#Q54\n#F142\n99' && find('#one').value === 'first', 'multi-select in the right editor');
+        const closed = once(find('dialog'), 'close');
+        history.back();
+        await closed;
+        check(!find('dialog') && document.activeElement === editor && editor.selectionEnd === editor.value.indexOf('\n99'), 'Back and caret after paging');
+        trigger.click();
+        const reopened = find('dialog iframe');
+        await once(reopened, 'load');
+        const back = once(window, 'popstate');
+        reopened.contentDocument.dispatchEvent(new KeyboardEvent('keydown', {key: 'Escape'}));
+        await back;
+        check(!find('dialog') && document.activeElement === editor, 'Escape inside the reopened frame');
+        find('#report').textContent = results.join('\n') + '\nPASS';
+    }
+    window.addEventListener('load', () => {
+        run().catch(error => {find('#report').textContent = 'FAIL ' + error.message;});
+    });
+</script>
+</body>
+</html>

@@ -302,7 +302,7 @@ class core_page_InternalModern extends core_page_Active
     /**
      * Рендира основното меню на страницата
      */
-    public static function renderMenu()
+    public static function renderMenu($menuObj = null)
     {
         $tpl = new ET('
                     <ul>
@@ -319,7 +319,7 @@ class core_page_InternalModern extends core_page_Active
             'data-docs' => tr('Търсене в документите||Search in documents'));
         $tpl->append(ht::createElement('span', $attr, '', true));
         
-        self::placeMenu($tpl);
+        self::placeMenu($tpl, $menuObj);
         
         self::addLinksToMenu($tpl);
         
@@ -330,9 +330,9 @@ class core_page_InternalModern extends core_page_Active
     /**
      * Поставя елементите на менюто в шаблона
      */
-    public static function placeMenu($tpl)
+    public static function placeMenu($tpl, $menuObj = null)
     {
-        $menuObj = bgerp_Menu::getMenuObject();
+        $menuObj = $menuObj ?? bgerp_Menu::getMenuObject();
         
         if (is_array($menuObj)) {
             uasort($menuObj, function ($a, $b) {

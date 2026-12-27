@@ -1139,11 +1139,8 @@ class frame2_Reports extends embed_Manager
         }
         
         // Документа може да бъде създаван ако потребителя може да избере поне един драйвер
-        if ($action == 'add') {
-            $options = self::getAvailableDriverOptions($userId);
-            if (!countR($options)) {
-                $requiredRoles = 'no_one';
-            }
+        if ($action == 'add' && $requiredRoles != 'no_one' && !self::findAvailableDriverOptions($userId, true)) {
+            $requiredRoles = 'no_one';
         }
         
         // За модификация, потребителя трябва да има права и за драйвера

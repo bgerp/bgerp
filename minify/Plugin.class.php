@@ -28,8 +28,19 @@ class minify_Plugin extends core_Plugin
             return;
         }
 
+        $normalized = str_replace('\\', '/', $path ?? '');
+        // JSMin отрязва вградения код на Web Workers в готовия пакет на miniPaint.
+        if (preg_match('#(?:^|/)minipaint/5\.0\.1/bundle(?:_\d+)?\.js$#', $normalized)) {
+            return;
+        }
+
+        // JSMin поврежда и готовия пакет на CodeMirror 6.
+        if (preg_match('#(?:^|/)codemirror/js/editor\.min(?:_\d+)?\.js$#', $normalized)) {
+            return;
+        }
+
         // Preserve the distributed preview libraries, including shader template literals.
-        if (preg_match('#(?:^|/)fileman/lib/(?:three-r146|cfb-1\.2\.2)/[^/]+\.js$#', str_replace('\\', '/', $path ?? ''))) {
+        if (preg_match('#(?:^|/)fileman/lib/(?:three-r146|cfb-1\.2\.2)/[^/]+\.js$#', $normalized)) {
             return;
         }
 

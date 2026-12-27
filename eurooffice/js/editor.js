@@ -15,6 +15,9 @@ function euroofficeInit() {
     if (saveAsUrl) {
         cfg.events.onRequestSaveAs = euroofficeSaveAs(saveAsUrl, cfg.document.key);
     }
+    if (holder.dataset.images && window.filemanPicker) {
+        cfg.events.onRequestInsertImage = euroofficeImages(holder, cfg.document.key);
+    }
     euroofficeWatch(holder, cfg);
     window.docEditor = new DocsAPI.DocEditor(holder.getAttribute('data-frame'), cfg);
 }
@@ -67,6 +70,44 @@ function euroofficeWatch(holder, cfg) {
 
     document.addEventListener('visibilitychange', function () { if (!document.hidden) check(); });
     window.addEventListener('pageshow', function (event) { if (event.persisted) check(); });
+}
+
+
+/**
+ * „Изображение от хранилище“: изборът е в прозореца на bgERP, а редакторът получава подписан адрес
+ */
+function euroofficeImages(holder, key) {
+    var command = 'add';
+
+    function fail(message) {
+        window.docEditor.showMessage(message || holder.dataset.imagesError);
+    }
+
+    // Името се подава и от сървъра (IMAGE_CALLBACK). Без върнато true прозорецът се затваря след избора.
+    window.euroofficeImage = function (fh) {
+        var body = new URLSearchParams();
+        body.set('key', key);
+        body.set('image', fh);
+        body.set('c', command);
+        fetch(holder.dataset.image, {method: 'POST', credentials: 'same-origin', body: body})
+            .then(function (response) {
+                return response.json();
+            })
+            .then(function (res) {
+                if (!res.images) return fail(res.error);
+                window.docEditor.insertImage(res);
+            })
+            .catch(function () { fail(); });
+    };
+
+    return function (event) {
+        command = event.data && event.data.c || 'add';
+        // След затваряне фокусът се връща в рамката на редактора, иначе Ctrl+S не стига до него
+        filemanPicker.open(holder.querySelector('iframe') || holder, {
+            filePicker: holder.dataset.images, fileCallback: 'euroofficeImage',
+            dialogTitle: holder.dataset.imagesTitle, dialogClose: holder.dataset.imagesClose
+        });
+    };
 }
 
 

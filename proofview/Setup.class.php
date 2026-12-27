@@ -25,9 +25,6 @@ class proofview_Setup extends core_ProtoSetup
 
     public function install()
     {
-        if (cls::load('ai_ToolboxIntf', true)) {
-            $this->defClasses = array('proofview_Toolbox');
-        }
         $res = parent::install();
         if (PHP_OS_FAMILY === 'Linux' && !trim((string) self::get('PYTHON'))
             && function_exists('proc_open') && !proofview_Jobs::workerComplete()) {
@@ -55,16 +52,6 @@ class proofview_Setup extends core_ProtoSetup
         $plugins->deinstallPlugin('proofview_Plugin', 'cat_Products');
         $res .= $plugins->forcePlugin('Растерен изглед на файл', 'proofview_Plugin', 'fileman_Indexes', 'private');
         $res .= $plugins->forcePlugin('Линк за разглеждане на файл', 'proofview_Plugin', 'fileman_Files', 'private');
-        if (core_Packs::isInstalled('ai') && method_exists('ai_Tools', 'registerToolbox')) {
-            $res .= ai_Tools::registerToolbox('proofview_Toolbox');
-            $tools = ai_Tools::getQuery();
-            $tools->where("#driverClass = 'proofview_Toolbox' AND #state = 'rejected'");
-            $tools->where("#name = 'create_file_view_link'");
-            while ($tool = $tools->fetch()) {
-                $tool->state = 'active';
-                ai_Tools::save($tool, 'state');
-            }
-        }
 
         return $res;
     }
@@ -92,15 +79,5 @@ class proofview_Setup extends core_ProtoSetup
         }
         // Между файлови системи изгледите се подготвят отново при отваряне; старото копие се трие с временните файлове.
         @rename($old, $new);
-    }
-
-    public function deinstall()
-    {
-        $res = parent::deinstall();
-        if (core_Packs::isInstalled('ai') && method_exists('ai_Tools', 'unregisterToolbox')) {
-            $res .= ai_Tools::unregisterToolbox('proofview_Toolbox');
-        }
-
-        return $res;
     }
 }

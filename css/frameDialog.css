@@ -1,0 +1,187 @@
+/* Рамка на диалога в основната страница, независима от темата. */
+html:has(dialog.ef-frame-dialog[open]) {
+    overflow: hidden;
+}
+
+dialog.ef-frame-dialog {
+    box-sizing: border-box;
+    width: 680px;
+    height: max(660px, var(--ef-dialog-height, 0) * 1px);
+    max-width: 94vw;
+    max-height: 92vh;
+    max-height: 92dvh;
+    margin: auto;
+    border: 0;
+    border-radius: 12px;
+    padding: 0;
+    background: white;
+    color: #1f2937;
+    box-shadow: 0 16px 64px #0f172a40;
+    overflow: hidden;
+}
+
+dialog.ef-frame-dialog[open] {
+    display: flex;
+    flex-direction: column;
+}
+
+dialog.ef-frame-dialog::backdrop {
+    background: rgba(15, 23, 42, .45);
+}
+
+.ef-frame-dialog-bar {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 10px 16px;
+    font: 16px/1.35 system-ui, sans-serif;
+    border-bottom: 1px solid #e2e8f0;
+}
+
+.ef-frame-dialog-bar output {
+    margin-left: auto;
+    font-size: 14px;
+    color: #166534;
+    text-align: right;
+    overflow-wrap: anywhere;
+}
+
+.ef-frame-dialog-bar > button {
+    background: var(--ui-accent-strong, #2a6db0);
+    color: white;
+    margin: 0;
+    padding: 0 16px !important;
+    min-height: 42px;
+    min-width: 80px;
+    border: 0;
+    border-radius: 7px !important;
+    font: inherit;
+    font-weight: 600;
+    cursor: pointer;
+}
+
+.ef-frame-dialog-bar > button:hover {
+    background: var(--ui-accent-dark, #22578d);
+}
+
+.ef-frame-dialog > iframe.ef-dialog-frame {
+    display: block;
+    flex: 1;
+    width: 100%;
+    min-height: 0;
+    border: 0;
+}
+
+.ef-frame-dialog-bar > button.fm-media-button {
+    color: var(--ui-accent-strong, #2a6db0);
+    background: #eef4fa;
+}
+.ef-frame-dialog-bar > button.fm-media-button:hover {
+    background: #ddeaf7;
+}
+.ef-frame-dialog-bar:has(.fm-media-button) output {
+    display: none;
+}
+.ef-frame-dialog-bar:has(output) > .fm-media-button,
+.fm-media-panel .ef-frame-dialog-bar > button:last-child {
+    margin-left: auto;
+}
+.ef-frame-dialog.fm-show-media > :is(iframe.ef-dialog-frame, .ef-frame-dialog-bar) {
+    display: none;
+}
+.fm-media-panel {
+    display: flex;
+    flex-direction: column;
+    min-height: 0;
+    height: 100%;
+    font: 15px/1.4 system-ui, sans-serif;
+}
+.fm-layouts {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    padding: 14px;
+}
+.fm-layouts button {
+    font: inherit;
+    min-height: 42px;
+    padding: 5px 12px;
+    border-radius: 7px;
+    cursor: pointer;
+    background: white;
+    color: #334155;
+    border: 1px solid #cbd5e1;
+}
+.fm-layouts button[aria-pressed=true] {
+    background: #eef5ff;
+    color: var(--ui-accent-strong, #2a6db0);
+    border-color: currentColor;
+    box-shadow: inset 0 0 0 1px;
+}
+.fm-media-preview {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 210px), 1fr));
+    gap: 10px;
+    padding: 14px;
+    overflow: auto;
+    background: #f5f7fa;
+    align-content: start;
+    flex: 1;
+}
+.fm-media-preview:is([data-layout=slider], [data-layout=gallery]) {
+    display: block;
+    background: white;
+    padding-top: 0;
+}
+.fm-media-preview[data-layout=grid] {
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, 128px), 1fr));
+}
+.fm-media-preview:is([data-layout=stack], [data-layout=separate], [data-layout=none]) {
+    grid-template-columns: minmax(0, 1fr);
+}
+.fm-media-preview[data-layout=separate] {
+    gap: 2rem;
+}
+.fm-media-preview img {
+    max-width: 100%;
+    max-height: 340px;
+    object-fit: contain;
+    place-self: center;
+}
+.fm-media-preview img.fm-preview-loading {
+    width: 100%;
+    height: 180px;
+    background: center / contain no-repeat;
+}
+.fm-media-preview[data-layout=grid] img {
+    max-height: 150px;
+}
+.fm-media-preview:not([data-layout=none]) span,
+.fm-media-preview[data-layout=none] img {
+    display: none;
+}
+.fm-media-preview span {
+    overflow-wrap: anywhere;
+}
+.fm-media-error:not(:empty) {
+    padding: 12px;
+    color: #a12020;
+}
+
+@media (max-width: 700px), (max-height: 540px) {
+    dialog.ef-frame-dialog {
+        width: 100%;
+        height: 100vh;
+        height: 100dvh;
+        max-width: none;
+        max-height: none;
+        border-radius: 0;
+        padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
+    }
+
+    .ef-frame-dialog-bar {
+        padding: 8px 10px;
+        gap: 6px;
+        font-size: 15px;
+    }
+}

@@ -1,0 +1,27 @@
+<main id="textedit" data-config="[#CONFIG#]">
+    <header>
+        <span class="textedit-name">[#NAME#]</span>
+        <span class="textedit-encoding"></span>
+        <span class="textedit-status" role="status" aria-live="polite"
+            data-active="|Редактиране||Editing|*" data-saved="|Записано||Saved|*"
+            data-saving="|Записване…||Saving…|*" data-dirty="|Незаписани промени||Unsaved changes|*"
+            data-readonly="|Само за четене. Нямате право да редактирате този файл.||Read only. You do not have permission to edit this file.|*"
+            data-historical="|Само за четене. Отворена е стара версия №%s.||Read only. This is an earlier version (no. %s).|*"
+            data-locked="|Само за четене. Файлът се редактира в момента.||Read only. This file is being edited.|*"
+            data-by="|Само за четене. Файлът се редактира от %s.||Read only. This file is being edited by %s.|*"
+            data-own="|Само за четене. Вече редактирате този файл в друг таб.||Read only. You are editing this file in another tab.|*"
+            data-available="|Файлът е свободен.||The file is available.|*"
+            data-expired="|Заключването изтече. Копирайте промените и отворете файла отново.||Lock expired. Copy your changes and reopen the file.|*"
+            data-changed="|Файлът е променен. Копирайте вашите промени и го отворете отново.||File changed. Copy your changes and reopen it.|*"
+            data-denied="|Достъпът е прекратен. Влезте отново в bgERP.||Access ended. Sign in to bgERP again.|*"
+            data-binary="|Файлът не е в поддържан текстов формат.||Unsupported text format.|*"
+            data-encoding="|Незаписано. Има недопустими символи за кодировката на файла.||Not saved. Unsupported characters for this file encoding.|*"
+            data-size="|Незаписано. Надвишен е допустимият размер на файла.||Not saved. File size limit exceeded.|*"
+            data-retry="|Няма потвърждение от сървъра. Нов опит след малко…||No response from server. Retrying…|*"
+            data-unavailable="|Файлът не се зареди. Отворете го отново.||Cannot load file. Please reopen it.|*">|Зареждане…||Loading…|*</span>
+        <a class="textedit-reload" hidden>|Презаредете и редактирайте||Reload and edit|*</a>
+        <a class="textedit-current" hidden>|Редактиране на текущата версия||Edit current version|*</a>
+        <button type="button" class="textedit-save" title="Ctrl+S" hidden>|Запис||Save|*</button>
+    </header>
+    <div class="textedit-content"></div>
+</main>

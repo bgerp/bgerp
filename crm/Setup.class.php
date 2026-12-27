@@ -262,21 +262,6 @@ class crm_Setup extends core_ProtoSetup
     }
 
 
-    /** Register the optional adapter after AI tables exist and before seeding its skills. */
-    public function loadSetupData($itr = '')
-    {
-        $html = parent::loadSetupData($itr);
-        if (core_Packs::isInstalled('ai') && cls::load('ai_Tools', true) && method_exists('ai_Tools', 'registerToolbox')
-            && method_exists('ai_Setup', 'seedPackSkills') && cls::load('ai_toolbox_QuickDocs', true)
-            && method_exists('ai_ScheduledTasks', 'authorizeTool') && method_exists('ai_utility_Helper', 'normalizeText')) {
-            $html .= core_Classes::add('crm_CompanyUpdateTools');
-            $html .= ai_Tools::registerToolbox('crm_CompanyUpdateTools');
-            $html .= ai_Setup::seedPackSkills('crm');
-        }
-        return $html;
-    }
-
-
     /**
      * Миграция за добавяне на групи за държави
      */

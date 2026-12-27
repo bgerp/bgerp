@@ -1,0 +1,154 @@
+/* Само страницата за избор в рамката или в стария отделен прозорец. */
+.addDoc button.addDocCell {
+    display: block;
+    width: 100%;
+    margin: 0;
+    border: 0;
+    background: none;
+    box-shadow: none;
+    font: inherit;
+    color: #1f2937;
+    text-align: left;
+    white-space: normal;
+    overflow-wrap: anywhere;
+    cursor: pointer;
+    padding: 9px 10px;
+    line-height: 1.4;
+}
+
+.addDoc .addDocCell > span {
+    display: block;
+}
+
+.addDoc .addDocCell .addDocSubTitle {
+    padding: 3px 0 0;
+    font-size: 13px;
+    color: #2264a1;
+    font-weight: 600;
+}
+
+.addDoc button.addDocCell.doc-picked {
+    background: #e8f6ed;
+    box-shadow: inset 3px 0 #25874e;
+}
+
+.addDoc button.addDocCell.doc-picked .addDocSubTitle::after {
+    content: ' ✓';
+    color: #166534;
+}
+
+.ef-dialog-content body.dialog-window {
+    margin: 0;
+    padding: 0;
+    background: #fff;
+    font: 15px/1.4 system-ui, sans-serif;
+    overflow: auto;
+    overscroll-behavior: contain;
+}
+
+.ef-dialog-content div.addDoc div.tab-page {
+    border: 0;
+    padding: 0;
+    top: 0;
+}
+
+.ef-dialog-content div.addDoc div.tab-row .tab {
+    box-sizing: border-box;
+    width: 50%;
+    margin: 0 !important;
+    text-align: center;
+    padding: 0 !important;
+    top: 0;
+    border-bottom: 3px solid transparent;
+    box-shadow: none;
+    text-shadow: none;
+    background: #f3f6fa !important;
+    font-size: 15px;
+    line-height: 44px;
+}
+
+.ef-dialog-content div.addDoc div.tab-row .tab.selected {
+    background: #e7f1fb !important;
+    border-color: #2a6db0 !important;
+}
+
+.ef-dialog-content div.addDoc .tab > a.tab-title {
+    color: #23486d;
+    background-position: left center;
+}
+
+.ef-dialog-content .addDoc .tab > a.tab-title:hover {
+    text-decoration: underline;
+}
+
+.ef-dialog-content .addDoc .dialog-close,
+.ef-dialog-content .addDoc .dialogDocTitle {
+    display: none;
+}
+
+.ef-dialog-content .addDoc .dialogDocTable {
+    max-height: none;
+    overflow: visible;
+}
+
+.ef-dialog-content .addDoc .dialogPager {
+    margin: 0;
+    padding: 8px;
+}
+
+.ef-dialog-content .addDoc .dialogPager a.pager {
+    display: inline-block;
+    padding: 8px 12px;
+}
+
+.ef-dialog-content .addDoc .dialogDocTable table {
+    table-layout: fixed;
+    min-width: 0;
+    border: 0;
+}
+
+.ef-dialog-content .addDoc table.listTable tr th,
+.ef-dialog-content .addDoc table.listTable tr td {
+    border: 0;
+    border-bottom: 1px solid #e2e8f0;
+    padding: 0;
+    text-align: left;
+}
+
+.ef-dialog-content .addDoc table.listTable tr th {
+    background: #fff;
+    color: #536378;
+    font-size: 13px;
+    padding: 8px 0;
+}
+
+.ef-dialog-content .addDoc table.listTable tr th:first-child {
+    padding-left: 10px;
+}
+
+.ef-dialog-content .addDoc table.listTable > tbody.rowBlock:hover > tr {
+    background: #f3f7fc;
+}
+
+.ef-dialog-content .addDoc .dialogDocTable table tr td:first-child {
+    width: auto;
+}
+
+.ef-dialog-content .addDoc .dialogDocTable table th:last-child {
+    width: 135px;
+}
+
+.ef-dialog-content .addDoc .upload-doc-created {
+    width: auto;
+    color: #536378;
+    font-size: 13px;
+    padding-right: 8px;
+    white-space: normal;
+    overflow-wrap: anywhere;
+}
+
+@media (max-width: 480px) {
+    .ef-dialog-content .addDoc .dialogDocTable table th:last-child {
+        width: 92px;
+    }
+}

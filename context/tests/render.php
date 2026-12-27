@@ -72,7 +72,18 @@ class str
     /** Разширение за minify. */ public static function getFileExt($path) { return pathinfo($path, PATHINFO_EXTENSION); }
     /** Премахва SBF префикса. */ public static function crop($text, $prefix) { return substr($text, strlen($prefix)); }
 }
-class core_Sbf { /** Път към генерирания ресурс. */ public static function getSbfFilePath($path) { return EF_SBF_PATH . '/' . $path; } }
+class core_Sbf
+{
+    /** Път към генерирания ресурс. */
+    public static function getSbfFilePath($path) { return EF_SBF_PATH . '/' . $path; }
+
+    /** Записва обединения JavaScript само в тестовата директория. */
+    public static function saveFile_($content, $path, $isFullPath)
+    {
+        expect($isFullPath && dirname($path) === EF_SBF_PATH . '/js', 'Unexpected bundle path');
+        return file_put_contents($path, $content) === false ? false : $path;
+    }
+}
 class dt { /** Време за кеша на compactor. */ public static function mysql2timestamp() { return time(); } }
 class log_System { /** Липсващ ресурс проваля теста. */ public static function add($class, $message, $id, $type) { throw new RuntimeException($message); } }
 

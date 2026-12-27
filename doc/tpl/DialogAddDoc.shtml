@@ -4,7 +4,7 @@
     [#pager#]
 </div>
 <!--ET_END pager-->
-<div class='dialogDocTable'>
+<div class='dialogDocTable' data-doc-callback="[#callback#]">
     [#tableContent#]
 </div>
-<button onclick='javascript:window.close();' class='dialog-close'>X</button>
+<button type="button" class="dialog-close" onclick="window.close()" aria-label="|Затваряне|">×</button>

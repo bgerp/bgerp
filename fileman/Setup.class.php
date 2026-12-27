@@ -278,6 +278,8 @@ class fileman_Setup extends core_ProtoSetup
         
         // Установяваме данните;
         'fileman_Data',
+        'fileman_DataHashes',
+        'fileman_ChunkHashes',
         
         // Установяваме свалянията;
         'fileman_Download',

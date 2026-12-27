@@ -1,0 +1,83 @@
+<!doctype html>
+<!-- Open with ?1.8, ?1.9 or ?2.0.1. No application session or uploaded files needed. -->
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>RichEdit media</title>
+<link rel="stylesheet" href="../css/mediaSlider.css">
+<style>body {font: 15px system-ui; margin: 12px} article {max-width: 580px; margin: auto}</style>
+<body>
+<article>
+    <output id="report">Running…</output>
+    <div class="fm-media-player fm-media-gallery" data-prev="Previous" data-next="Next">
+        <div class="fm-slides"></div>
+    </div>
+</article>
+<script src="../../jquery/3.7.1/jquery.min.js"></script>
+<script src="../js/mediaSlider.js"></script>
+<script src="../js/richtextMedia.js"></script>
+<script>
+const report = document.querySelector('#report');
+function check(test, description) {
+    if (!test) throw Error(description);
+    report.textContent += ' OK ' + description;
+}
+async function run() {
+    const version = location.search.slice(1) || '1.9';
+    if (!['1.8', '1.9', '2.0.1'].includes(version)) throw Error('version');
+    const path = '../../slick/' + version;
+    await loadFilemanSlider(document, {js:path + '/js/slick.js', css:path + '/css/slick.css'});
+    const root = document.querySelector('.fm-media-player');
+    const track = root.firstElementChild;
+    const images = ['ef.jpg', 'logo.png', 'bgerp.png', 'ef3d.png'];
+    for (let i = 0; i < 13; i++) {
+        const slide = document.createElement('div');
+        const link = document.createElement('a');
+        const img = new Image();
+        img.alt = images[i % images.length];
+        img.style.cssText = 'max-width:100%;height:auto';
+        slide.dataset.thumb = link.href = img.src = '../../img/' + img.alt;
+        link.append(img);
+        slide.append(link);
+        track.append(slide);
+    }
+    const second = root.cloneNode(true);
+    second.className = 'fm-media-player fm-media-slider';
+    second.hidden = true;
+    root.after(second);
+    initFilemanMediaSliders();
+    initFilemanMediaSliders();
+    report.textContent = version;
+    check(root.querySelectorAll('.fm-slide-nav').length === 1 && track.querySelectorAll('a').length === 13, 'init');
+    check(!second.querySelector('.fm-slide-thumbs'), 'slider');
+    const changed = () => new Promise(resolve => $(track).one('afterChange', resolve));
+    const rail = root.querySelector('.fm-slide-thumbs');
+    const last = rail.lastElementChild;
+    const arrow = changed();
+    rail.firstElementChild.dispatchEvent(new KeyboardEvent('keydown', {bubbles:true, key:'ArrowRight'}));
+    await arrow;
+    check(root.querySelector('output').textContent === '2 / 13' && document.activeElement === rail.children[1], 'keyboard');
+    const done = changed();
+    last.click();
+    await done;
+    check(last.getAttribute('aria-current') && root.querySelector('output').textContent === '13 / 13', 'selection');
+    check(last.getBoundingClientRect().right <= rail.getBoundingClientRect().right + 1, 'scroll');
+    check(document.documentElement.scrollWidth <= innerWidth, 'fit');
+    second.hidden = false;
+    await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+    check(Math.abs(second.querySelector('.slick-active').offsetWidth - second.clientWidth) <= 1, 'resize');
+    check(second.querySelector('output').textContent === '1 / 13', 'independent');
+    const removed = second.cloneNode(false);
+    removed.innerHTML = '<div class="fm-slides"><div>A</div><div>B</div></div>';
+    second.after(removed);
+    initFilemanMediaSliders();
+    await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+    removed.remove();
+    await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+    check(!removed.querySelector('.slick-initialized, .fm-slide-nav'), 'cleanup');
+    report.textContent += ' PASS';
+}
+run().catch(error => report.textContent += ' FAIL ' + error.message);
+</script>
+</body>
+</html>

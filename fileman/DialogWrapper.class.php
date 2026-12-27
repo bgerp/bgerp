@@ -40,7 +40,7 @@ class fileman_DialogWrapper extends core_Plugin
             
             $this->info = $Buckets->getAddFileInfo($bucketId);
             
-            $tpl->prepend("<button onclick='javascript:window.close();' class='upload-close'>X</button><div class='dialogTitle'>{$this->info->title}</div>");
+            $tpl->prepend("<button type='button' onclick='filemanPicker.close()' class='upload-close'>X</button><div class='dialogTitle'>{$this->info->title}</div>");
             
             $tpl->append('<ul><small><li>' . tr('Макс. размер') . ": {$this->info->maxFileSize}</li></small>");
 
@@ -55,6 +55,7 @@ class fileman_DialogWrapper extends core_Plugin
             }
             
             $tabArr = $this->getTabsArr();
+            cls::get('fileman_Files')->invoke('AfterPrepareAddFileTabs', array(&$tabArr, $bucketId));
 
             $url = array(
                 'bucketId' => $bucketId,
@@ -89,6 +90,9 @@ class fileman_DialogWrapper extends core_Plugin
             
             $tpl->push('css/dialog.css', 'CSS');
             $tpl->push('css/default-theme.css', 'CSS');
+            $tpl->push('fileman/css/filePicker.css', 'CSS', true);
+            $tpl->push('js/frameDialog.js', 'JS', true);
+            $tpl->push('fileman/js/filePicker.js', 'JS', true);
             
             return true;
         }

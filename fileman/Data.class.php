@@ -146,34 +146,39 @@ class fileman_Data extends core_Manager
      */
     public static function increaseLinks($id)
     {
-        $rec = static::fetch($id);
-        
-        if ($rec) {
-            $rec->links++;
-            self::resetProcess($rec);
-        }
+        self::changeLinks($id, true);
     }
-    
-    
+
+
     /**
-     * Намалява с 1 брояча, отчиташ броя на свързаните файлове
+     * Намалява с 1 брояча на свързаните файлове.
      */
     public function decreaseLinks($id)
     {
-        $rec = $this->fetch($id);
-        
-        if ($rec) {
-            $rec->links--;
-            
-            if ($rec->links < 0) {
-                $rec->links = 0;
-            }
-            
-            self::resetProcess($rec);
-        }
+        self::changeLinks($id, false);
     }
-    
-    
+
+
+    /**
+     * Едно съдържание може да се качва едновременно в различни кофи.
+     * fetch() и save() на брояча поотделно биха загубили паралелна промяна.
+     */
+    private static function changeLinks($id, $increase)
+    {
+        $id = (int) $id;
+        if ($id <= 0) return;
+
+        $mvc = cls::get(get_called_class());
+        $links = str::phpToMysqlName('links');
+        $processed = str::phpToMysqlName('processed');
+        $next = $increase ? "`{$links}` + 1" : "CASE WHEN `{$links}` > 0 THEN `{$links}` - 1 ELSE 0 END";
+        $sql = "UPDATE `{$mvc->dbTableName}` SET `{$links}` = {$next}, " .
+            "`{$processed}` = CASE WHEN `{$processed}` = 'yes' THEN 'no' ELSE `{$processed}` END WHERE id = {$id}";
+        $mvc->db->query($sql, false, $mvc->doReplication);
+        $mvc->dbTableUpdated();
+    }
+
+
     /**
      * Връща размера на файла във вербален вид
      *

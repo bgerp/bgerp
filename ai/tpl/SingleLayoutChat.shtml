@@ -1,0 +1,11 @@
+<div class='singleView'>
+    [#SingleToolbar#]
+    <div class="aiChat">
+        <h2 style='line-height:26px' class='[#STATE_CLASS#]'>[#subject#]</h2>
+        <!--ET_BEGIN chatContext--><div class='threadSubTitle aiChat-context'>[#chatContext#]</div><!--ET_END chatContext-->
+        <div class='aiChat-meta [#STATE_CLASS#]'>[#chatMeta#] <span id='aiChatForecast'>[#chatForecast#]</span></div>
+        <div id='aiChatTurns'>[#ai_DialogTurns#]</div>
+        [#askForm#]
+        <div id='aiChatEnd'></div>
+    </div>
+</div>

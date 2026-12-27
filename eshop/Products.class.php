@@ -1765,7 +1765,7 @@ class eshop_Products extends core_Master
         }
         
         // Добавяне на бутони
-        $form->toolbar->addSbBtn('Напред', 'save', 'ef_icon = img/16/move.png, title = Листване на артикула към е-магазина');
+        $form->toolbar->addSbBtn('Напред', 'save', 'ef_icon = img/16/arrow_right.png, title = Листване на артикула към е-магазина');
         $form->toolbar->addBtn('Отказ', getRetUrl(), 'ef_icon = img/16/close-red.png, title=Прекратяване на действията');
         $tpl = $this->renderWrapping($form->renderHtml());
         

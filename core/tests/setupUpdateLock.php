@@ -84,7 +84,12 @@ function gitSetBranch($path, &$log, $branch) { recordUpdateCall('switch', $path)
 function gitPullRepo($path, &$log, $branch) { recordUpdateCall('pull', $path); return ($GLOBALS['failingUpdateOperation'] ?? null) !== 'pull'; }
 function gitRevertRepo($path, &$log) { recordUpdateCall('revert', $path); return true; }
 function gitHasChanges($path, &$log) { return false; }
-function gitHasNewVersion($path, &$log, $branch) { return true; }
+function gitHasNewVersion($path, &$log, $branch)
+{
+    // null - недостъпно хранилище; обновеното вече няма нова версия
+    if (($GLOBALS['failingUpdateOperation'] ?? null) === 'fetch' && $path === '/fixtures/private_b') return null;
+    return !in_array(array('pull', $path), $GLOBALS['updateCalls'], true);
+}
 function checkoutMaxVersion(&$log) { recordUpdateCall('release', null); }
 
 function runUpdateCase($request, $alreadyLocked = false, $failingOperation = null)
@@ -181,6 +186,18 @@ checkUpdate($result['locked'] && updateCallsOf($result, 'unlock') === array(), '
 $result = runUpdateCase(array());
 checkUpdate(updateCallsOf($result, 'lock') === array() && updateCallsOf($result, 'pull') === array(), 'Displaying the update page must not update or lock');
 checkUpdate(strpos($result['html'], "id='lockUpdate'") !== false && strpos($result['html'], "id='setupUpdateLinks'") !== false, 'Render checkbox and action container');
+
+// Познатият ход: след обновяване на едно хранилище останалите пак се предлагат.
+$result = runUpdateCase(array('update' => 'private_a'));
+checkUpdate(strpos($result['html'], 'update=private_b') !== false && strpos($result['html'], 'update=bgerp') !== false
+    && strpos($result['html'], 'update=all') !== false && strpos($result['html'], 'update=private_a') === false, 'After a single update offer the remaining new versions');
+$result = runUpdateCase(array('update' => 'all'));
+checkUpdate(updateCallsOf($result, 'lock') === array(7, 7, 7), 'Updating locks the users only briefly');
+checkUpdate(strpos($result['html'], 'последната версия') !== false && strpos($result['html'], 'step=3') !== false, 'Continue after updating all repositories');
+foreach (array('private_a', 'all') as $update) {
+    $result = runUpdateCase(array('update' => $update), false, 'fetch');
+    checkUpdate(strpos($result['html'], 'step=3') !== false && in_array('/fixtures/private_a', updateCallsOf($result, 'pull'), true), 'An unreachable repository must not stop the others');
+}
 
 // Записът описва натиснатия бутон, включително когато последващият Git опит се провали.
 $auditCases = array(

@@ -30,7 +30,7 @@ class doc_Wrapper extends plg_ProtoWrapper
         $originId = Request::get('originId', 'int');
         $containerId = Request::get('containerId', 'int');
         $threadId = Request::get('threadId', 'int');
-        $folderId = Request::get('folderId', 'key(mvc=doc_Folders,select=title)');
+        $listFolderId = Request::get('folderId', 'key(mvc=doc_Folders,select=title)');
         
         if (!$threadId) {
             $threadId = $this->threadId ?? null;
@@ -45,10 +45,8 @@ class doc_Wrapper extends plg_ProtoWrapper
             $threadId = doc_Containers::fetchField($containerId, 'threadId');
         }
 
-        // Определяме папката от треда
-        if ($threadId) {
-            $folderId = doc_Threads::fetchField($threadId, 'folderId');
-        }
+        $threadFolderId = $threadId ? doc_Threads::fetchField($threadId, 'folderId') : null;
+        $folderId = $threadId ? $threadFolderId : $listFolderId;
 
         // Вадим или запомняме последния отворен тред в сесията
         if (!$threadId) {
@@ -96,11 +94,7 @@ class doc_Wrapper extends plg_ProtoWrapper
         
         $this->TAB('frame2_Reports', 'Справки', 'ceo, report, admin');
 
-        $dFiles = 'doc_Files';
-        if ($folderId && (doc_Folders::haveRightFor('single', $folderId))) {
-            $dFiles = array('doc_Files', 'range' => doc_Files::getFolderRange($folderId));
-        }
-        $this->TAB($dFiles, 'Файлове', 'powerUser');
+        $this->TAB(self::getFilesTabUrl($listFolderId, $threadFolderId), 'Файлове', 'powerUser');
         
         $this->TAB('doc_UnsortedFolders', 'Проекти->Списък', 'admin,ceo');
         $this->TAB('doc_UnsortedFolderSteps', 'Проекти->Етапи', 'admin,ceo');
@@ -133,5 +127,33 @@ class doc_Wrapper extends plg_ProtoWrapper
         if(core_Packs::isInstalled('change')){
             $this->TAB('change_History', 'Дебъг->Версии на обекти', 'debug');
         }
+    }
+
+
+    /**
+     * Само отворената папка, нишка или корица определя обхвата на „Файлове“.
+     */
+    private static function getFilesTabUrl($listFolderId, $threadFolderId)
+    {
+        $ctr = cls::getClassName(Request::get('Ctr'));
+        $act = strtolower(Request::get('Act') ?: 'default');
+        $folderId = null;
+
+        if (in_array($act, array('list', 'default'))) {
+            if ($ctr == 'doc_Threads') {
+                $folderId = $listFolderId;
+            } elseif ($ctr == 'doc_Containers') {
+                $folderId = $threadFolderId;
+            }
+        } elseif ($act == 'single' && cls::haveInterface('doc_FolderIntf', $ctr) && ($id = Request::get('id', 'int'))) {
+            $folderId = $ctr == 'doc_Folders' ? $id : $ctr::fetchField($id, 'folderId');
+        }
+
+        if ($folderId && doc_Folders::haveRightFor('single', $folderId)) {
+
+            return array('doc_Files', 'range' => doc_Files::getFolderRange($folderId));
+        }
+
+        return 'doc_Files';
     }
 }

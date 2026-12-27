@@ -591,7 +591,7 @@ class markitdown_Converter extends core_Manager
         $conf = core_Packs::getConfig('fileman');
 
         // Ако вече има избрана програма, не я подменяме
-        if (!empty($conf->_data['FILEMAN_MARKDOWN'])) {
+        if ($conf->isConfigured('FILEMAN_MARKDOWN')) {
 
             return ;
         }

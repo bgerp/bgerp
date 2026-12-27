@@ -1,0 +1,116 @@
+<!doctype html>
+<!-- Serve fileman/ on loopback. Real OPFS, IndexedDB, Web Locks and tabs, simulated network. -->
+<meta charset="utf-8">
+<title>Upload batch test</title>
+<link rel="stylesheet" href="../css/uploadCenter.css">
+<script src="../js/sha256.js"></script>
+<script src="../js/uploadManager.js"></script>
+<script src="../js/uploadCenter.js"></script>
+<main>
+    <button id="start">Start group</button>
+    <button id="many">Start 20 files</button>
+    <button id="single">Start large file</button>
+    <button id="reload">Reload</button>
+    <a href="?observe">Another page</a>
+    <button id="recent">Test recent files</button>
+    <form><textarea id="editor" rows="4" cols="44"></textarea></form>
+    <pre id="result"></pre>
+</main>
+<script>
+const app = 'batch-test', owner = 'test', page = 'form', bucket = 7;
+const settings = {app, owner, title: 'Uploads', close: 'Close', waiting: 'Waiting', pause: 'Pause', paused: 'Paused',
+    resumeUrl: '/resume', resumeToken: 'test-session', available: 'Available in Recent',
+    recent: 'Recently uploaded', detach: 'Remove from field', undo: 'Delete file', undoUrl: '/undo', dismiss: 'Dismiss',
+    undoHint: 'Only new, unused files can be deleted within 5 minutes.', confirmUndo: 'Delete this test file?',
+    undoBlocked: 'File in use', undoUnknown: 'Please retry',
+    resume: 'Resume', cancel: 'Cancel', stop: 'Cancel group', confirm: 'Cancel?', sending: 'Uploading',
+    minutes: '%s min', done: 'Done', cancelled: 'Cancelled', error: 'Error', finishing: 'Finishing', select: 'Select original',
+    attach: 'Attach ready', retry: 'Retry', complete: 'Ready', queued: 'Queued', interrupted: 'Interrupted',
+    return: 'Return to the form', choose: 'Select originals', checking: 'Checking', copying: 'Preparing', cleanup: 'Cleanup'};
+const large = {threshold: 1000000};
+const wait = ms => new Promise(resolve => setTimeout(resolve, ms));
+const get = id => JSON.parse(localStorage.getItem('mock-' + id));
+const put = (id, value) => localStorage.setItem('mock-' + id, JSON.stringify(value));
+function filemanUploadClient() {
+    let stopped = false;
+    return {
+        init: async data => {
+            const id = data.clientId;
+            if (get(id)) throw Error('Duplicate upload');
+            const state = {ok: true, uploadId: id, fileHash: data.sha256, name: data.name, received: 0};
+            put(id, state);
+            return state;
+        },
+        send: async (file, state, progress) => {
+            if (await sha256File(file) !== state.fileHash) throw Error('Wrong file');
+            for (let n = state.nextChunkIndex || 0; n < 10; n++) {
+                await wait(100);
+                if (stopped) return {ok:false, interrupted:true};
+                state.nextChunkIndex = n + 1;
+                state.received = Math.floor(file.size * (n + 1) / 10);
+                put(state.uploadId, state);
+                progress(n * 10);
+            }
+            const result = {...state, fh: state.uploadId, fileName: state.name};
+            put(state.uploadId, result);
+            return result;
+        },
+        control: async (action, id) => {
+            if (action === 'continuation') return {ok:true, continuation:'test-continuation'};
+            if (action === 'pending') return {ok:true, jobs:[]};
+            if (action === 'ack') put(id, {...get(id), acknowledged:true});
+            if (action === 'discard') localStorage.removeItem('mock-' + id);
+            return get(id) || {ok:false, expired:true};
+        },
+        cancel() { stopped = true; }
+    };
+}
+window.fetch = async (url, opts) => {
+    if (url === '/resume') {
+        const ok = opts.headers['X-Fileman-Resume'] === 'test-session' && JSON.parse(opts.body).continuation === 'test-continuation';
+        return {ok:true, json:async () => ({ok, bucket, url:'/mock'})};
+    }
+    const id = JSON.parse(opts.body).uploadId;
+    if (url === '/undo') {
+        await wait(300);
+        return {ok:true, json:async () => ({ok:opts.headers['X-Fileman-Undo'] === 'test-' + id})};
+    }
+    localStorage.removeItem('mock-' + id);
+    return {ok:true, json:async () => ({ok:true})};
+};
+filemanUploadCenter(settings);
+if (location.search !== '?observe') {
+    const view = document.getElementById('result'), attached = [], states = new Map();
+    const options = {owner, app, page, bucket, url: '/mock', large};
+    const manager = filemanUploadManager(options, (job, state) => {
+        if (state === 'removed') states.delete(job);
+        else states.set(job, state);
+        view.textContent = 'Attached ' + attached.join(', ') + '\n' +
+            [...states].map(([job, state]) => job.data.name + ' ' + state + ' ' + (job.percent || 0)).join('\n');
+    }, (job, result) => {
+        if (result.fileName !== job.data.name || attached.includes(result.fileName)) throw Error('Wrong attachment');
+        attached.push(result.fileName);
+        return true;
+    });
+    function start(count) {
+        attached.length = 0;
+        large.threshold = count === 1 ? 1 : 1000000;
+        const prefix = filemanUploadKey();
+        const files = Array.from({length: count}, (_, i) => new File([prefix + i], 'file' + i + '.txt'));
+        manager.add(files, true);
+    }
+    document.getElementById('start').onclick = () => start(8);
+    document.getElementById('many').onclick = () => start(20);
+    document.getElementById('single').onclick = () => start(1);
+    document.getElementById('reload').onclick = () => location.reload();
+    document.getElementById('recent').onclick = () => {
+        const field = document.getElementById('editor');
+        for (const name of ['new.txt', 'reused.txt']) {
+            const previous = field.value, key = filemanUploadKey(), fh = key.slice(0, 6);
+            field.value += '[file=' + fh + ']' + name + '[/file]\n';
+            const undo = name === 'new.txt' ? {token:'test-' + key, seconds:300} : null;
+            filemanUploadCenter.offer(field, {owner, key, uploadId:key, name}, {fh, undo}, previous, 'placeFile_editor');
+        }
+    };
+}
+</script>

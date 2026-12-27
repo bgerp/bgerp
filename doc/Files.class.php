@@ -56,7 +56,7 @@ class doc_Files extends core_Manager
     /**
      * Полетата, които ще се показват
      */
-    public $listFields = 'fileHnd=Файл, threadId=Документ, date=Час';
+    public $listFields = 'fileHnd=Файл, ext=Тип, fileLen=Размер, threadId=Документ, date=Час';
     
     
     /**
@@ -65,8 +65,15 @@ class doc_Files extends core_Manager
      * @see plg_GroupByDate
      */
     public $groupByDateField = 'date';
-    
-    
+
+
+    /**
+     * JS функция след качване в „Моите файлове“. „placeFile_“ в името разрешава няколко файла,
+     * но не е в началото, защото тогава диалогът търси поле във форма.
+     */
+    const UPLOAD_CALLBACK = 'myFiles_placeFile_';
+
+
     public function description()
     {
         $this->FLD('containerId', 'key(mvc=doc_Containers)', 'caption=Контейнер,notNull,value=0');
@@ -80,6 +87,10 @@ class doc_Files extends core_Manager
         $this->FLD('dataId', 'key(mvc=fileman_Data)', 'caption=Данни');
         $this->FLD('show', 'enum(yes=Да,isSearch=При търсене,no=Не)', 'caption=Показване');
         $this->FNC('date', 'datetime', 'caption=Дата,input=none');
+
+        // Не се пазят тук, за да не расте таблицата - попълват се за показаните редове
+        $this->FNC('ext', 'varchar', 'caption=Тип,input=none');
+        $this->FNC('fileLen', 'fileman_FileSize', 'caption=Размер,input=none');
 
         $this->setDbUnique('containerId, fileHnd');
 
@@ -681,11 +692,18 @@ class doc_Files extends core_Manager
             $lastFoldersArr[$lastFolderId] = $lastFolderId;
         }
 
+        // При отваряне от корица папката може да не е сред последно разгледаните.
+        $range = Request::get('range');
+        if (is_string($range) && preg_match("/^{$folderPrefix}([1-9][0-9]*)$/D", $range, $matches)) {
+            $folderId = (int) $matches[1];
+            $lastFoldersArr[$folderId] = $folderId;
+        }
+
         foreach ($lastFoldersArr as $folderId) {
             if ($folderId) {
                 $fRec = doc_Folders::fetch($folderId);
-                if ($fRec) {
-                    $suggArr[$folderPrefix . $folderId] = $fRec->title;
+                if ($fRec && doc_Folders::haveRightFor('single', $fRec)) {
+                    $suggArr[$folderPrefix . $folderId] = $fRec->title ?? '';
                 }
             }
         }
@@ -704,20 +722,25 @@ class doc_Files extends core_Manager
         $data->listFilter->FNC('search', 'varchar', 'caption=Ключови думи,input,silent,recently,inputmode=search');
         $data->listFilter->FNC('range', 'varchar', 'caption=Обхват,input,silent,autoFilter');
         
+        fileman_FileFilter::addFields($data->listFilter);
+
         $data->listFilter->setOptions('range', $suggArr);
         $data->listFilter->setDefault('range', key($suggArr));
         
         $data->listFilter->view = 'horizontal';
         $data->listFilter->toolbar->addSbBtn('Търсене', 'default', 'id=filter', 'ef_icon = img/16/funnel.png');
-        $data->listFilter->showFields = 'search,range';
+        $data->listFilter->showFields = 'search,fileType,fileSize,range';
         
         $data->listFilter->input(null, 'silent');
         
         $usersArr = null;
         $filter = $data->listFilter->rec;
 
+        $extArr = fileman_FileFilter::getExtensions($filter->fileType ?? '');
+        $showHidden = $extArr && array_intersect($extArr, array('eml', 'html'));
+
         $data->query->where("#show = 'yes'");
-        if (($filter->search ?? null) && (preg_match("/(\.|\s|^|\-)+(eml|html)(\.|\s|$)+/i", $filter->search))) {
+        if ($showHidden || (($filter->search ?? null) && (preg_match("/(\.|\s|^|\-)+(eml|html)(\.|\s|$)+/i", $filter->search)))) {
             $data->query->orWhere("#show = 'isSearch'");
         }
 
@@ -781,12 +804,13 @@ class doc_Files extends core_Manager
             if (isset($usersArr)) {
                 $data->query = fileman_Files::getQuery();
 
-                // Новата заявка също чете от репликата, както заявката на списъка
-                $data->query->onReplica = true;
+                // Веднага след качване репликата може още да няма новите файлове.
+                $data->refreshMyFiles = $filter->range === '__myFiles' && Request::get('ajax_mode') && Request::get('refreshMyFiles');
+                $data->query->onReplica = !$data->refreshMyFiles;
 
                 if (isset($filter->search) && preg_match('/\.\w+/ui', $filter->search, $m)) {
                     $data->query->where(array("#name LIKE '%[#1#]'", $m[0]));
-                } else {
+                } elseif (!$showHidden) {
                     $data->query->where("#name NOT LIKE '%.html'");
                     $data->query->where("#name NOT LIKE '%.eml'");
                 }
@@ -807,6 +831,8 @@ class doc_Files extends core_Manager
             $data->query->notIn('dataId', $ourImgArr);
         }
 
+        fileman_FileFilter::apply($data->query, $extArr, $filter->fileSize ?? null);
+
         // Налагане на условията за търсене
         if (!empty($filter->search)) {
             $data->query->EXT('searchKeywords', 'fileman_Data', 'externalKey=dataId');
@@ -815,6 +841,109 @@ class doc_Files extends core_Manager
         }
 
         $data->query->orderBy('id', 'DESC');
+    }
+
+
+    /**
+     * Типът и размерът на показаните файлове - с по една заявка за страницата
+     */
+    public static function on_AfterPrepareListRecs($mvc, &$res, $data)
+    {
+        $dataIds = $handles = array();
+        foreach ((array) ($data->recs ?? null) as $rec) {
+            if (!empty($rec->dataId)) {
+                $dataIds[$rec->dataId] = $rec->dataId;
+            }
+            if (!empty($rec->fileHnd)) {
+                $handles[$rec->fileHnd] = $rec->fileHnd;
+            }
+        }
+
+        $sizes = $names = array();
+        if ($dataIds) {
+            $query = fileman_Data::getQuery();
+            $query->in('id', $dataIds);
+            $query->show('fileLen');
+            while ($dRec = $query->fetch()) {
+                $sizes[$dRec->id] = $dRec->fileLen;
+            }
+        }
+        if ($handles) {
+            $query = fileman_Files::getQuery();
+            $query->in('fileHnd', $handles);
+            $query->show('fileHnd,name');
+            while ($fRec = $query->fetch()) {
+                $names[$fRec->fileHnd] = $fRec->name;
+            }
+        }
+
+        foreach ((array) ($data->recs ?? null) as $rec) {
+            $rec->fileLen = $sizes[$rec->dataId ?? null] ?? null;
+            $rec->ext = fileman_Files::getExt($names[$rec->fileHnd ?? null] ?? '');
+        }
+    }
+
+
+    /**
+     * Бутон за качване в „Моите файлове“
+     */
+    public static function on_AfterPrepareListToolbar($mvc, &$res, $data)
+    {
+        if (($data->listFilter->rec->range ?? null) != '__myFiles') {
+
+            return;
+        }
+
+        // Общата кофа за прикачени файлове
+        $bucketId = fileman_Buckets::fetchByName('Notes');
+        if (!$bucketId || !fileman_Upload::haveRightFor('add') || !fileman_Buckets::canAddFileToBucket($bucketId)) {
+
+            return;
+        }
+
+        $attr = fileman_Files::getPickerAttributes($bucketId, self::UPLOAD_CALLBACK);
+        $data->toolbar->addFnBtn('Качване', '', array(
+            'id' => 'btnUpload',
+            'ef_icon' => 'img/16/add.png',
+            'title' => 'Качване на файлове',
+            'data-file-picker' => $attr['data-file-resume'] ?? $attr['data-file-picker'],
+            'data-file-upload-only' => '1',
+            'data-file-refresh' => tr('Обнови списъка||Refresh list'),
+            'data-dialog-title' => tr('Качване на файлове'),
+        ) + $attr);
+        $data->haveUploadBtn = true;
+    }
+
+
+    /** Използваме същите права, филтри, подредба и страниране като при отваряне на списъка. */
+    public static function on_BeforeRenderList($mvc, &$tpl, $data)
+    {
+        if (empty($data->refreshMyFiles)) {
+
+            return;
+        }
+
+        $data->listTableMvc = clone $mvc;
+        core_App::outputJson(array(
+            'table' => plg_RefreshRows::getContent($mvc->renderListTable($data)),
+            'pager' => (string) $mvc->renderListPager($data),
+        ));
+    }
+
+
+    /**
+     * Скриптовете на бутона за качване
+     */
+    public static function on_AfterRenderListToolbar($mvc, &$tpl, $data)
+    {
+        if (empty($data->haveUploadBtn)) {
+
+            return;
+        }
+
+        $tpl = new ET($tpl);
+        fileman_Files::addPickerAssets($tpl);
+        $tpl->push('doc/js/myFiles.js', 'JS', true);
     }
 
 

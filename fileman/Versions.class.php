@@ -648,31 +648,42 @@ class fileman_Versions extends core_Manager
             $hnd = $isLast ? $fh : ($fh . self::HND_SEPARATOR . $vRec->version);
             
             $row = new stdClass();
-            $row->version = ht::createLink($vRec->version, array('fileman_Files', 'single', $hnd));
+            $label = "<span class='versionPrefix'>" . tr('Версия') . ' </span>' . $vRec->version;
+            $row->version = ht::createLink($label, array('fileman_Files', 'single', $hnd));
             if ($isLast) {
                 $row->version .= " <span class='quiet'>" . tr('текуща') . '</span>';
+            } elseif (($fRec->_version ?? null) == $vRec->version) {
+                $row->version .= " <span class='quiet'>" . tr('отворена||viewing') . '</span>';
             }
             $row->from = $me->getVerbal($vRec, 'from');
             $row->editors = $me->getVerbal($vRec, 'editors');
             $row->size = fileman_Data::getFileSize($vRec->dataId);
             $row->docs = self::renderDocLinks($docs[$vRec->version] ?? array());
-            if (isset($notes)) {
-                $row->notes = fileman_VersionNotes::renderNotes($vRec, $notes[$vRec->version] ?? array(), $canNote);
+            if ($notes) {
+                $row->notes = fileman_VersionNotes::renderNotes($vRec, $notes[$vRec->version] ?? array(), false);
             }
-            
-            $row->tools = $canDownload ? ht::createLink('', array('fileman_Download', 'Download', 'fh' => $hnd, 'forceDownload' => true), null, 'ef_icon=img/16/down16.png,title=Сваляне') : '';
+
+            $actions = array();
+            if ($canDownload) {
+                $actions[] = ht::createLink(tr('Свали||Download'), array('fileman_Download', 'Download', 'fh' => $hnd, 'forceDownload' => true), null, 'ef_icon=img/16/down16.png,title=Сваляне');
+            }
+            if ($canNote) {
+                $actions[] = fileman_VersionNotes::getAddLink($vRec);
+            }
             if (!$isLast && $canRestore && $vRec->dataId != $last->dataId) {
-                $row->tools .= ' ' . ht::createLink('', array(get_called_class(), 'restore', 'fh' => $fh, 'version' => $vRec->version, 'ret_url' => true), "Възстановяване на версия|* {$vRec->version}?", 'ef_icon=img/16/arrow_undo.png,title=Възстановяване като нова версия');
+                $url = array(get_called_class(), 'restore', 'fh' => $fh, 'version' => $vRec->version, 'ret_url' => true);
+                $warning = "Възстановяване на версия||Restore version|* {$vRec->version} |като нова версия||as a new version|*?";
+                $actions[] = ht::createLink(tr('Възстанови||Restore'), $url, $warning, 'ef_icon=img/16/arrow_undo.png,title=Възстановяване като нова версия');
             }
+            $row->tools = $actions ? "<span class='versionActions'>" . implode(' ', $actions) . '</span>' : '';
             
             $rows[] = $row;
         }
         
-        $table = cls::get('core_TableView', array('mvc' => $me));
-        
-        $fields = 'version=Версия,from=От,editors=Автори,size=Размер,docs=Документи';
+        $table = cls::get('core_TableView', array('mvc' => $me, 'tableClass' => 'listTable fileVersions'));
+        $fields = 'version=Версия,from=От,editors=Автори,size=Размер,docs=Документи,notes=Бележки||Notes,tools=Действия';
 
-        return $table->get($rows, $fields . (isset($notes) ? ',notes=Бележки||Notes' : '') . ',tools=Действия');
+        return $table->get($rows, core_TableView::filterEmptyColumns($rows, $fields, 'docs,notes,tools'));
     }
     
     

@@ -50,11 +50,11 @@ class plg_RowTools extends core_Plugin
             
             $icon = $mvc->getIcon($rec->id);
             
-            if ($singleField = ($mvc->rowToolsSingleField ?? null)) {
+            if (empty($fields['-hiddenSingleField']) && ($singleField = ($mvc->rowToolsSingleField ?? null))) {
                 $attr1['class'] = 'linkWithIcon';
                 $attr1['ef_icon'] = $icon;
-                $row->{$singleField} = str::limitLen(strip_tags($row->{$singleField} ?? ''), 70);
-                $row->{$singleField} = ht::createLink($row->{$singleField}, $singleUrl, null, $attr1);
+                $title = core_RowToolbar::getSingleFieldTitle($row->{$singleField} ?? null, $fields);
+                $row->{$singleField} = ht::createLink($title, $singleUrl, null, $attr1);
             } else {
                 $singleImg = '<img src=' . sbf($mvc->singleIcon) . '>';
                 $singleLink = ht::createLink($singleImg, $singleUrl);

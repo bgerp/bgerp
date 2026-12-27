@@ -1,0 +1,26 @@
+/* Таб „Информация“ в прегледа на файл в тема v2. */
+body {
+    color: #1f2937;
+    font-size: 15px;
+    overflow-wrap: anywhere;
+}
+
+.fileInfo {
+    display: grid;
+    grid-template-columns: max-content minmax(0, 1fr);
+    gap: 8px 20px;
+    margin: 0 0 16px;
+    white-space: normal;
+}
+
+.fileInfo dt {
+    color: #6b7280;
+}
+
+.fileInfo dd {
+    margin: 0;
+}
+
+.fileInfo .timeSpan {
+    color: inherit !important;
+}

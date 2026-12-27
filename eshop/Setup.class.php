@@ -426,7 +426,7 @@ class eshop_Setup extends core_ProtoSetup
         }
 
         // По подразбиране документите от онлайн магазина получават системния таг "Е-магазин"
-        if (strlen($config->ESHOP_DOCUMENT_TAGS) === 0) {
+        if (!$config->isConfigured('ESHOP_DOCUMENT_TAGS')) {
             $tagId = tags_Tags::fetchField(array("#name = '[#1#]'", 'Е-магазин'));
             if (!empty($tagId)) {
                 core_Packs::setConfig('eshop', array('ESHOP_DOCUMENT_TAGS' => keylist::addKey('', $tagId)));

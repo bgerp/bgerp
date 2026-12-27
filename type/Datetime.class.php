@@ -103,6 +103,7 @@ class type_Datetime extends type_Date
         
         $attr['value'] = $time;
         $attr['autocomplete'] = 'off';
+        $attr['class'] = ($attr['class'] ?? '') . ' timeOfDay';
 
         if (!isset($attr['style'])) {
             $attr['style'] = '';
@@ -134,6 +135,7 @@ class type_Datetime extends type_Date
             if (!is_array($ts)) {
                 $ts = array('' => '') + arr::make(str_replace('|', ',', $ts), true);
             }
+            $attr['class'] .= ' withSeconds';
             $attr['style'] .= ';max-width:6em;';
         } else {
             $ts = array('' => '', $time => $time);

@@ -107,11 +107,11 @@ class eurooffice_Access extends core_Plugin
 
 
     /** Кратка връзка за точно определени данни. Маркерът на входа остава в bgERP. */
-    public static function sourceTicket($file, $member)
+    public static function sourceTicket($file, $member, $isImage = false)
     {
         $ticket = bin2hex(random_bytes(24));
         $hash = hash('sha256', $ticket);
-        $grant = array('hash' => $hash, 'member' => $member, 'fh' => $file->fileHnd, 'dataId' => (int) $file->dataId);
+        $grant = array('hash' => $hash, 'member' => $member, 'fh' => $file->fileHnd, 'dataId' => (int) $file->dataId, 'image' => (bool) $isImage);
         expect(core_Permanent::set('euroofficeSource_' . $hash, $grant, 2));
 
         return $ticket;
@@ -140,7 +140,11 @@ class eurooffice_Access extends core_Plugin
                 return null;
             }
             $file = fileman_Files::fetchByFh($grant['fh'] ?? '');
-            if (!$file || (int) ($file->dataId ?? 0) !== ($grant['dataId'] ?? null) || !eurooffice_Sessions::canOpen($file)) {
+            if (!$file || (int) ($file->dataId ?? 0) !== ($grant['dataId'] ?? null)) {
+
+                return null;
+            }
+            if (!(empty($grant['image']) ? eurooffice_Sessions::canOpen($file) : eurooffice_Sessions::canInsertImage($file))) {
 
                 return null;
             }

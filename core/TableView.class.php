@@ -27,6 +27,12 @@ class core_TableView extends core_BaseClass
      * Име на колона => поле с текст или масив „етикет => стойност“ за подсказка на цялата клетка.
      */
     public $cellHintFields = array();
+
+
+    /**
+     * Ограничение само за посочените колони. Запазваме цялата вербална стойност в клетката.
+     */
+    public $cellPreviewRows = array();
     
     
     /**
@@ -253,16 +259,17 @@ class core_TableView extends core_BaseClass
                     if (($place[0] == '_')) {
                         $class .= ' centerCol';
                     }
+
+                    // Някои модели задават класа на стария преглед направо в tdClass.
+                    $preview = $this->cellPreviewRows[$place] ?? null;
+                    if ($preview !== null && strpos($class, 'td-clamp') !== false) {
+                        $class = preg_replace('/(?<!\S)td-clamp(?!\S)/', '', $class);
+                    }
                     
                     if ($class = trim($class)) {
                         $attr = " class=\"{$class}\"";
                     } else {
                         $attr = '';
-                    }
-
-                    $vr = $this->mvc->fields[$place]->type->viewrows ?? null;
-                    if (!empty($vr)) {
-                        $attr .= " data-viewrows= '{$vr}'";
                     }
 
                     foreach ($colHeaders as $i => $name) {
@@ -301,6 +308,16 @@ class core_TableView extends core_BaseClass
                         }
                     }
                     
+                    // Двата режима са взаимно изключващи се, за да не свиваме една клетка два пъти.
+                    $vr = $fieldObj->type->viewrows ?? null;
+                    $lines = (int) ($preview === true ? $vr : $preview);
+                    if ($lines > 0) {
+                        $label = ht::escapeAttr(html_entity_decode(trim(strip_tags($name)), ENT_QUOTES, 'UTF-8'));
+                        $attr .= " data-preview-rows=\"{$lines}\" data-preview-label=\"{$label}\"";
+                    } elseif ($preview === null && !empty($vr)) {
+                        $attr .= " data-viewrows= '{$vr}'";
+                    }
+
                     // Шаблон за реда
                     $attr .= $hintAttr;
                     

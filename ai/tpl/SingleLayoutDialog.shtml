@@ -1,0 +1,41 @@
+<div class='singleView'>
+    [#SingleToolbar#]
+    <div class="no-cover dialogHolder" style="max-width: 850px">
+        <h2 style='line-height:26px' class='[#STATE_CLASS#]'>|Диалог|* <b style="color:green;">[#id#]</b></h2>
+        <fieldset class="detail-info" style='margin-bottom:20px'>
+            <legend class="groupTitle"><b>|Информация|*</b></legend>
+            <!--ET_BEGIN promptId-->
+            <div><span class='quiet'>|Промпт|*:</span> [#promptId#]</div>
+            <!--ET_END promptId-->
+            <div><span class='quiet'>|Обект|*:</span> [#object#]</div>
+            <div><span class='quiet'>|Създаване от|*:</span> [#createdBy#] |на|* [#createdOn#]</div>
+            <div><span class='quiet'>|Модифициране от|*:</span> [#modifiedBy#] |на|* [#modifiedOn#]</div>
+        </fieldset>
+        <fieldset class="detail-info" style='margin-bottom:20px;word-break: break-word'>
+            <legend class="groupTitle"><b>|Кратък въпрос|*</b></legend>
+            [#briefQuestion#]
+        </fieldset>
+        <!--ET_BEGIN question-->
+        <fieldset class="detail-info" style='margin-bottom:20px; word-break: break-word'>
+            <legend class="groupTitle"><b>|Пълен въпрос|*</b></legend>
+            [#question#]
+        </fieldset>
+        <!--ET_END question-->
+        <fieldset class="detail-info" style='margin-bottom:20px'>
+            <legend class="groupTitle"><b>|Отговор|*</b></legend>
+            [#answer#]
+        </fieldset>
+        <!--ET_BEGIN result-->
+        <fieldset class="detail-info result" style='margin-bottom:20px'>
+            <legend class="groupTitle">|Резултат|*</legend>
+            [#result#]
+        </fieldset>
+        <!--ET_END result-->
+        <!--ET_BEGIN data-->
+        <fieldset class="detail-info" style='margin-bottom:20px'>
+            <legend class="groupTitle"><b>|Данни|*</b></legend>
+            [#data#]
+        </fieldset>
+        <!--ET_END data-->
+    </div>
+</div>
