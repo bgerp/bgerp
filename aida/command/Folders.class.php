@@ -95,7 +95,16 @@ class aida_command_Folders
                 case 'folders.getThreads':
                     return $this->getThreads($args);
                 default:
-                    return aida_utility_FolderCover::read($args['folderHandle']);
+                    $res = aida_utility_FolderCover::read($args['folderHandle']);
+                    if (isset($res['error'])) return $res;
+                    // Кои от видовете се четат като записи се знае само тук
+                    aida_utility_TypeCatalog::$access = $context['types'] ?? array();
+                    $res['readable'] = array();
+                    foreach (array_unique(array_merge(array($res['class']), array_column($res['resources'] ?? array(), 'class'))) as $class) {
+                        if (aida_utility_TypeCatalog::getRecordBlock($class) === null) $res['readable'][] = $class;
+                    }
+
+                    return $res;
             }
         } catch (aida_exception_Timeout $e) {
 

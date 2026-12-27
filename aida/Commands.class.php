@@ -18,6 +18,10 @@
  */
 class aida_Commands
 {
+    /** Групите команди, чиито текстове са с дати във вида 2026-12-31 */
+    const ISO_DATES = array('documents', 'files', 'threads', 'media');
+
+
     /**
      * Колко минути се помни резултатът на записваща команда с ключ
      */
@@ -150,9 +154,13 @@ class aida_Commands
     {
         $skipBoundary = ($contract['secretFolders'] ?? true) === false;
         if ($skipBoundary) Mode::push('aiSecretFolderCheck', true);
+        // Датите в документите са еднозначни, какъвто и формат да е избран в инсталацията
+        $withIsoDates = in_array(strtok($command, '.'), self::ISO_DATES, true);
+        if ($withIsoDates) Mode::push('textDateFormat', 'Y-m-d');
         try {
             return cls::get(self::getClass($command))->run($command, $args, $context);
         } finally {
+            if ($withIsoDates) Mode::pop('textDateFormat', true);
             if ($skipBoundary) Mode::pop('aiSecretFolderCheck');
         }
     }
