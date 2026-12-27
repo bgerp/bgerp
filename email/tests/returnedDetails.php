@@ -6,7 +6,7 @@ error_reporting(E_ALL);
 set_error_handler(function ($severity, $message, $file, $line) { throw new ErrorException($message, 0, $severity, $file, $line); });
 class core_BaseClass {}
 function countR($value) { return count((array) $value); }
-class i18n_Charset { public static function convertToUtf8($text, $charset = null, $html = false) { return $text; } }
+class i18n_Charset { public static function getCanonical($charset) { return $charset; } public static function convertToUtf8($text, $charset = null, $html = false) { return $text; } }
 require dirname(__DIR__) . '/Mime.class.php';
 require dirname(__DIR__) . '/ReturnedDetails.class.php';
 $checks = 0;

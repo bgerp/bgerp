@@ -53,7 +53,7 @@ class email_ReturnedDetails
                 $plain = $part->data ?? '';
             } elseif ($type === 'TEXT/HTML' && !$html) {
                 $html = $part->data ?? '';
-                $html = i18n_Charset::convertToUtf8($html, $part->charset ?? null, true);
+                $html = email_Mime::toUtf8($html, $part->charset ?? null, true);
             }
         }
         $needsText = !$hasRecipients;

@@ -405,8 +405,8 @@ class fileman_webdrv_Email extends fileman_webdrv_Generic
                 $textPart = static::getTextPart($mime, false);
             }
             
+            // email_Mime вече го е върнал в UTF-8; повторното разпознаване губи знаци
             $textPart = mb_strcut($textPart, 0, 1000000);
-            $textPart = i18n_Charset::convertToUtf8($textPart);
             
             if (!empty($params['fileHnd'])) {
                 // Обновяваме данните за запис във fileman_Indexes
