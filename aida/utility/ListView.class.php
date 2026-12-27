@@ -71,6 +71,9 @@ class aida_utility_ListView
 
     const DEFAULT_SECONDS = 5;
 
+    // Таван в секунди за търсенето на крайната дата на страницата (виж limitByDate())
+    const DATE_LIMIT_SECONDS = 1;
+
     /**
      * Функцията за филтъра „през Аида“ на инсталацията
      *
@@ -720,6 +723,7 @@ class aida_utility_ListView
         // При useCacheForPager pager-ът брои, но до SEARCH_LIMIT
         $mvc->simplePaging = true;
         $data->pager->skipItemsCount = true;
+        self::limitByDate($mvc, $data->query, ($opts['page'] + 2) * $perPage);
         $mvc->prepareListRecs($data);
 
         // Страница след последната: pager-ът, ако брои, я сменя с последната; без брояч идва празна
@@ -2432,6 +2436,53 @@ class aida_utility_ListView
 
 
     /**
+     * Подредба по дата и още поле (номер, id) кара базата да чете и подрежда всички записи. Тук първо индексът дава
+     * датата на последния нужен ред, а после се подреждат само записите до нея. Редовете и редът им са същите.
+     *
+     * @param core_Mvc   $mvc
+     * @param core_Query $query
+     * @param int        $count  Толкова реда от началото стигат за страницата и проверката за следваща
+     */
+    protected static function limitByDate($mvc, $query, $count)
+    {
+        $orders = array_values((array) ($query->orderBy ?? array()));
+        $field = ltrim($orders[0]->field ?? '', '#');
+        // Само първото поле: индексът му сам дава реда
+        if (countR($orders) < 2 || ($mvc->fields[$field]->kind ?? null) !== 'FLD' || !($mvc->getFieldType($field, false) instanceof type_Date)) return;
+        $index = null;
+        foreach ((array) ($mvc->dbIndexes ?? array()) as $name => $def) {
+            if (($def->type ?? null) !== 'FULLTEXT' && trim((string) (arr::make($def->fields ?? '')[0] ?? '')) === $field) $index = $name;
+        }
+        // Търсенето по думи и тесният филтър имат по-добър индекс, а броячът на странициращия иска всички редове
+        if ($index === null || !empty($query->useCacheForPager) || !empty($query->groupBy) || !empty($query->unions)
+            || preg_match('/\b(MATCH|LOCATE)\s*\(/i', implode(' ', array_filter((array) ($query->where ?? array()), 'is_string')))
+            || self::isNarrowed($mvc, $query)) return;
+
+        // Филтърът по период налага само индекса по създаване: базата да избира и от този на подредбата
+        if (!empty($query->indexes[$mvc->dbTableName])) $query->useIndex($index);
+        $isDesc = strtoupper(trim($orders[0]->direction ?? '')) === 'DESC';
+        $last = clone $query;
+        $last->orderBy = array();
+        $last->orderBy($field, $isDesc ? 'DESC' : 'ASC');
+        $last->show($field);
+        $last->startFrom($count);
+        $last->limit(1);
+        try {
+            $rec = self::withStatementTimeout($mvc->db, function () use ($last) {
+                return $last->fetch();
+            }, self::DATE_LIMIT_SECONDS);
+        } catch (aida_exception_Timeout $e) {
+            // Малко съвпадения, пръснати в целия период: остава обичайната подредба
+            return;
+        }
+        $date = $rec->{$field} ?? null;
+        if ($date === null || $date === '') return;
+        // Празната дата е първа при възходящ ред
+        $query->where(array($isDesc ? "#{$field} >= '[#1#]'" : "(#{$field} <= '[#1#]' OR #{$field} IS NULL)", $date));
+    }
+
+
+    /**
      * Без насочването към индекса по дата на създаване (acc_plg_DocumentSummary), когато условие сочи конкретни записи:
      * иначе базата обхожда целия период и пренебрегва по-тесния индекс (по папка, сума и др.)
      */
@@ -2442,14 +2493,20 @@ class aida_utility_ListView
 
             return;
         }
-        $narrow = array('id' => true);
-        $dateIndexes = array();
+        if (!self::isNarrowed($mvc, $query)) return;
         foreach ((array) ($mvc->dbIndexes ?? array()) as $name => $index) {
+            if (trim((string) (arr::make($index->fields ?? '')[0] ?? '')) === 'createdOn') unset($query->indexes[$table][$name]);
+        }
+    }
+
+
+    /** Има ли условие по индексирано поле, което сочи конкретни записи (папка, контрагент, сума), а не цял период */
+    protected static function isNarrowed($mvc, $query)
+    {
+        $narrow = array('id' => true);
+        foreach ((array) ($mvc->dbIndexes ?? array()) as $index) {
             $first = trim((string) (arr::make($index->fields ?? '')[0] ?? ''));
-            if ($first === 'createdOn') {
-                $dateIndexes[] = $name;
-                continue;
-            }
+            if ($first === 'createdOn') continue;
             $Type = ($first !== '' && isset($mvc->fields[$first])) ? $mvc->getFieldType($first, false) : null;
             $mvcName = is_object($Type) ? strtolower((string) ($Type->params['mvc'] ?? '')) : '';
             if (self::fieldKind($Type) === 'number' || aida_utility_References::getHandleTarget($Type) !== null || $mvcName === 'doc_threads') {
@@ -2459,13 +2516,11 @@ class aida_utility_ListView
         foreach ((array) ($query->where ?? array()) as $cond) {
             // Стеснява само самостоятелно = или IN; условие с OR - не
             if (is_string($cond) && preg_match('/^#(\w+)\s*(=|IN\s*\()/i', trim($cond), $m) && isset($narrow[$m[1]]) && !preg_match('/\sOR\s/i', $cond)) {
-                foreach ($dateIndexes as $name) {
-                    unset($query->indexes[$table][$name]);
-                }
-
-                return;
+                return true;
             }
         }
+
+        return false;
     }
 
 
