@@ -431,7 +431,10 @@ function v2InitSidePanel($app, isNarrow) {
     var defaultTitle = subjectText && subjectText.textContent;
     var newDialog = $panel.find('.v2-aida-new')[0];
     var dialogList = $panel.hasClass('v2-aida-list');
-    var subjectLinks = '.ai_Dialogs .listRows td > a[href], .ai_Dialogs .listRows td > strong > a[href]';
+    // При дълга тема прегледът на клетката обвива съдържанието в .v2-cell-value.
+    var subjectCell = '.ai_Dialogs .listRows :is(td, .v2-cell-value)';
+    var unreadSubjects = subjectCell + ' > strong > a[href]';
+    var subjectLinks = subjectCell + ' > a[href], ' + unreadSubjects;
     var activeDialog;
     var $expand = $panel.find('.v2-aida-expand');
     var expanded = false;
@@ -544,8 +547,13 @@ function v2InitSidePanel($app, isNarrow) {
         chatLoad++;
         pendingEmpty = url === chatUrl(null) && (!!emptyKey || (!!frame.dataset.empty && canAutoOpen()));
         if (pendingEmpty) url = 'about:blank';
-        if (replace) frame.contentWindow.location.replace(url.split('#')[0]);
-        else frame.src = url;
+        // При повторен опит след грешка навигацията само до #aiChatEnd не зарежда разговора.
+        var target = url.split('#')[0];
+        if (replace || (target !== url && frame.contentDocument && frame.contentDocument.URL.split('#')[0] === target)) {
+            frame.contentWindow.location.replace(target);
+        } else {
+            frame.src = url;
+        }
     }
 
     // Пазим единствено първоначалния HTML от сървъра. Никога не копираме DOM на попълнена форма.
@@ -593,6 +601,14 @@ function v2InitSidePanel($app, isNarrow) {
             if (!id) return;
             if (id === activeDialog) this.setAttribute('aria-current', 'true');
             else this.removeAttribute('aria-current');
+        });
+    }
+
+    // ai_DialogVisits вече е записал отварянето. При следващо обновяване на
+    // таблицата нова активност може отново да направи същата тема непрочетена.
+    function markDialogRead(id) {
+        $app.find(unreadSubjects + ', .aiPortal td > strong > a[href]').each(function () {
+            if (dialogId(this) === id) $(this).unwrap();
         });
     }
 
@@ -830,8 +846,12 @@ function v2InitSidePanel($app, isNarrow) {
                 input.addEventListener('input', saveDraft);
             }
             saveChat(state);
-            if (state && state.dialog) watchSubject(doc);
-            else setSubject('');
+            if (state && state.dialog) {
+                markDialogRead(state.dialog);
+                watchSubject(doc);
+            } else {
+                setSubject('');
+            }
             // При първия гласов въпрос диалогът се появява без презареждане на iframe.
             var startForm = doc.querySelector('form.aiChat-newDialog');
             if (startForm && !doc.getElementById('aiChatTurns')) {
@@ -878,11 +898,9 @@ function v2InitSidePanel($app, isNarrow) {
         }, true);
     }
 
-    // Списъкът с диалози и разговорът се виждат един до друг. Другите табове ползват цялата ширина.
-    var browsingAida = frame && !dialogList && $app.find('.v2-content .ai-workspace').length;
     var saved = openPreference();
     var hasBookmarks = !frame && $panel.find('.bookmark-links li').length;
-    if (!browsingAida && canAutoOpen() && (saved === '1' || ((dialogList || hasBookmarks) && saved === null))) {
+    if (canAutoOpen() && (saved === '1' || ((dialogList || hasBookmarks) && saved === null))) {
         showPanel(null);
     } else {
         $toggle.attr('aria-expanded', 'false');

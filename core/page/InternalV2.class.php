@@ -336,14 +336,12 @@ class core_page_InternalV2 extends core_page_InternalModern
 
     private function shouldEmbedAida($dialogList)
     {
-        // Без информация от браузъра зареждаме при отваряне. По подразбиране
-        // само списъкът с диалози отваря панела, а другите табове на Аида го скриват.
+        // Запомненият избор важи за всички табове. Без избор панелът се
+        // отваря автоматично само в списъка с диалози.
         $hint = $_COOKIE['v2AidaPanel'] ?? null;
-        if (!Mode::is('screenMode', 'wide') || ($hint !== 'open' && !($dialogList && $hint === 'auto'))
-            || !method_exists('ai_Dialogs', 'renderEmptyPanel')) return false;
-        $ctr = (string) Request::get('Ctr');
 
-        return $dialogList || !$ctr || !cls::isSubclass($ctr, 'core_Manager') || !cls::get($ctr)->hasPlugin('ai_Wrapper');
+        return Mode::is('screenMode', 'wide') && ($hint === 'open' || ($dialogList && $hint === 'auto'))
+            && method_exists('ai_Dialogs', 'renderEmptyPanel');
     }
 
 
