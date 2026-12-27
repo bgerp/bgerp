@@ -974,7 +974,7 @@ class ai_Dialogs extends core_Master
         // Отговорът принадлежи на показания въпрос, дори разговорът да напредне в друг таб.
         $form->FLD('answerTo', 'int', 'input=hidden');
         $form->setDefault('answerTo', (int) ($waiting->id ?? 0));
-        $form->toolbar->addSbBtn($waiting ? 'Отговори' : 'Изпращане', 'save', 'ef_icon=img/16/chat.png,title=' . ($waiting ? 'Отговор на въпроса на Аида' : 'Изпращане на въпроса към Аида'));
+        self::addQuestionSubmit($form, $waiting);
 
         // Собствен маркъп на формата: без таблицата, заглавието и фона на стандартната - етикетът
         // е над полето (layout - рамката, fieldsLayout - полетата по име)
@@ -988,6 +988,29 @@ class ai_Dialogs extends core_Master
         if (!$waiting) $mvc->invoke('PrepareFollowUpForm', array($form, $rec));
 
         return $form->renderHtml();
+    }
+
+
+    /** По-старите инсталации нямат избор на вътрешна тема. */
+    public static function usesV2Theme()
+    {
+        return method_exists('core_page_Wrapper', 'getInternalTheme') && core_page_Wrapper::getInternalTheme() === 'core_page_InternalV2';
+    }
+
+
+    /** Началното състояние отчита и предварително попълнен въпрос. */
+    private static function addQuestionSubmit($form, $waiting = null, $debug = false)
+    {
+        $attr = array();
+        if (!$waiting && self::usesV2Theme()) {
+            $attr['data-require-question'] = '1';
+            if (trim((string) ($form->rec->question ?? '')) === '') $attr['disabled'] = 'disabled';
+        }
+        $form->toolbar->addSbBtn($waiting ? 'Отговори' : 'Изпращане', 'save', $attr + array('ef_icon' => 'img/16/chat.png',
+            'title' => $waiting ? 'Отговор на въпроса на Аида' : 'Изпращане на въпроса към Аида'));
+        if ($debug) {
+            $form->toolbar->addSbBtn('Дебъг', 'debug', $attr + array('ef_icon' => 'img/16/bug.png', 'title' => 'Изпращане с дебъг лог в сесията на разговора'));
+        }
     }
 
 
@@ -1526,7 +1549,7 @@ class ai_Dialogs extends core_Master
         if (!$id && !$voiceAjax && $context === array() && ($_SERVER['REQUEST_METHOD'] ?? '') === 'GET'
             && ($key = Request::get('emptyPanel', 'varchar')) && !Request::get('copyTurn') && !Request::get('question')
             && cls::load('core_page_InternalV2', true) && method_exists('core_page_InternalV2', 'getEmptyAidaTemplate')
-            && core_page_Wrapper::getInternalTheme() === 'core_page_InternalV2') {
+            && self::usesV2Theme()) {
             core_App::outputJson(cls::get('core_page_InternalV2')->getEmptyAidaTemplate($key));
         }
 
@@ -1598,14 +1621,13 @@ class ai_Dialogs extends core_Master
 
     private function renderQuestionForm($form, $panel, $rec = null, $waiting = null)
     {
-        $form->toolbar->addSbBtn('Изпращане', 'save', 'ef_icon=img/16/chat.png,title=Изпращане на въпроса към Аида');
-        // Нов разговор с дебъг лог в сесията (само в режим „При поискване“ - виж AI_DEBUG)
-        if (!$rec && $this->haveRightFor('startdebug')) {
-            $form->toolbar->addSbBtn('Дебъг', 'debug', 'ef_icon=img/16/bug.png,title=Изпращане с дебъг лог в сесията на разговора');
+        $modern = self::usesV2Theme();
+        self::addQuestionSubmit($form, null, !$rec && $this->haveRightFor('startdebug'));
+        if (!$modern) {
+            $cancel = $panel ? null : getRetUrl();
+            $cancel = $cancel ?: ($rec ? array($this, 'single', $rec->id ?? null) : array($this, 'list'));
+            $form->toolbar->addBtn('Отказ', $cancel, 'ef_icon=img/16/close-red.png,title=Прекратяване на действията,data-aida-cancel=1');
         }
-        $cancel = $panel ? null : getRetUrl();
-        $cancel = $cancel ?: ($rec ? array($this, 'single', $rec->id ?? null) : array($this, 'list'));
-        $form->toolbar->addBtn('Отказ', $cancel, 'ef_icon=img/16/close-red.png,title=Прекратяване на действията,data-aida-cancel=1');
 
         $form->layout->replace(self::renderRunSettings($form), 'RUN_SETTINGS');
         if ($rec && !$waiting) $this->invoke('PrepareFollowUpForm', array($form, $rec));
@@ -1614,6 +1636,12 @@ class ai_Dialogs extends core_Master
         ai_DialogExtras::attachVoice($tpl, $rec);
         if ($tpl instanceof core_ET) {
             $tpl->push('ai/css/chat.css', 'CSS');
+            // Гласовият режим може да добави първия въпрос без презареждане на формата.
+            if ($modern) {
+                $context = cls::get('context_Setup');
+                $tpl->push($context->getCommonCss(), 'CSS');
+                $tpl->push($context->getCommonJs(), 'JS');
+            }
         }
 
         return $tpl;

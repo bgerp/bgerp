@@ -26,13 +26,19 @@ form[data-mvc='listFilter_ai_Dialogs'] .formToolbar .toolbar { display: flex; fl
 }
 .aiChat-head { font-size: 0.85em; color: #666; margin-bottom: 4px; }
 /* Копиране на балончето - икона вдясно от заглавния ред, по-ярка при посочване */
-.aiChat-msg button.aiChat-copy { float: right; width: 22px; height: 22px; margin: -3px -6px 0 8px !important; padding: 0 !important; border: 1px solid transparent !important; border-radius: 4px !important; background: transparent url('../../img/16/page_copy.png') center no-repeat !important; box-shadow: none !important; opacity: 0.55; cursor: pointer; }
-.aiChat-msg button.aiChat-copy:hover, .aiChat-msg button.aiChat-copy:focus-visible { opacity: 1; background-color: #fff !important; border-color: #c8d6dc !important; }
+.aiChat-head > button.aiChat-copy { float: right; width: 22px; height: 22px; margin: -3px -6px 0 8px !important; padding: 0 !important; border: 1px solid transparent !important; border-radius: 4px !important; background: transparent url('../../img/16/page_copy.png') center no-repeat !important; box-shadow: none !important; opacity: 0.55; cursor: pointer; }
+.aiChat-head > button.aiChat-copy:hover, .aiChat-head > button.aiChat-copy:focus-visible { opacity: 1; background-color: #fff !important; border-color: #c8d6dc !important; }
 .aiChat-msg button.aiChat-copy.is-copied { opacity: 1; background-image: url('../../img/16/accept.png') !important; }
-@media print { .aiChat-msg button.aiChat-copy { display: none !important; } }
-.aiChat-msg a.aiChat-fork { float: right; box-sizing: border-box; width: 22px; height: 22px; margin: -3px 0 0 4px; border: 1px solid transparent; border-radius: 4px; background: transparent url('../../img/16/arrow_branch.png') center no-repeat; opacity: 0.55; }
-.aiChat-msg a.aiChat-fork:hover, .aiChat-msg a.aiChat-fork:focus-visible { opacity: 1; background-color: #fff; border-color: #c8d6dc; }
-@media print { .aiChat-msg a.aiChat-fork { display: none; } }
+.aiChat-head > a.aiChat-fork { float: right; box-sizing: border-box; width: 22px; height: 22px; margin: -3px 0 0 4px; border: 1px solid transparent; border-radius: 4px; background: transparent url('../../img/16/arrow_branch.png') center no-repeat; opacity: 0.55; }
+.aiChat-head > a.aiChat-fork:hover, .aiChat-head > a.aiChat-fork:focus-visible { opacity: 1; background-color: #fff; border-color: #c8d6dc; }
+.aiChat-actions { float: right; margin: -6px -7px 0 6px; font-size: 14px; }
+.aiChat-actions .rowtoolsGroup + img.toolbar-btn:not(:hover) { background: transparent; }
+.aiChat-actions .rowtoolsGroup + img.toolbar-btn.is-copied { content: url('../../img/16/accept.png') !important; padding: 6px; }
+.aiChat-actions .rowtoolsGroup a.aiChat-reject { color: #b42318 !important; }
+@media (pointer: coarse) {
+    .aiChat-actions { margin: -12px -12px -10px 0; }
+}
+@media print { .aiChat-msg button.aiChat-copy, .aiChat-msg a.aiChat-fork, .aiChat-actions { display: none !important; } }
 .aiChat-body { word-break: break-word; }
 /* break-word свива колоните на таблиците до един знак - числата се чупят на цифри */
 .aiChat-body :is(td, th) { word-break: normal; overflow-wrap: break-word; }
@@ -100,7 +106,8 @@ form[data-mvc='listFilter_ai_Dialogs'] .formToolbar .toolbar { display: flex; fl
 :is(form.aiChat-newDialog, form.aiChat-dialogForm, .aiChat-ask) :is(.formToolbar, .aiChat-askToolbar) .button { min-height: 40px; margin: 0 !important; padding: 8px 18px !important; border: 1px solid transparent !important; border-radius: 20px !important; background: transparent !important; box-shadow: none !important; color: #586b70 !important; font: inherit; text-shadow: none; cursor: pointer; }
 :is(form.aiChat-newDialog, form.aiChat-dialogForm, .aiChat-ask) :is(.formToolbar, .aiChat-askToolbar) .button:hover { background: #edf4f4 !important; color: #275b61 !important; }
 :is(form.aiChat-newDialog, form.aiChat-dialogForm, .aiChat-ask) :is(.formToolbar, .aiChat-askToolbar) input[name='Cmd[save]'] { background: #267d83 !important; color: #fff !important; }
-:is(form.aiChat-newDialog, form.aiChat-dialogForm, .aiChat-ask) :is(.formToolbar, .aiChat-askToolbar) input[name='Cmd[save]']:hover { background: #1e656a !important; color: #fff !important; }
+:is(form.aiChat-newDialog, form.aiChat-dialogForm, .aiChat-ask) :is(.formToolbar, .aiChat-askToolbar) input[name='Cmd[save]']:enabled:hover { background: #1e656a !important; color: #fff !important; }
+.modern-v2 .aiChat-composer .aiChat-askToolbar input.button[data-require-question]:disabled { opacity: 0.5; cursor: not-allowed; }
 :is(form.aiChat-newDialog, form.aiChat-dialogForm, .aiChat-ask) :is(.formToolbar, .aiChat-askToolbar) .button:focus-visible { outline: 2px solid #267d83; outline-offset: 3px; }
 /* В „Съвременна 2“ темата оформя еднакво лентата и менютата на всички редактори. */
 :where(body:not(.modern-v2)) :is(form.aiChat-newDialog, form.aiChat-dialogForm, .aiChat-ask) div.richEdit div.richedit-toolbar { padding: 6px; background: #f4f7f7; border-color: #bdcecf; }
@@ -204,6 +211,10 @@ form.aiChat-newDialog .aiChat-welcomeExamples span { border: 0; padding: 0; colo
     /* Anchor popups to richEdit so the scrolling toolbar does not clip them. */
     :where(body:not(.modern-v2)) :is(form.aiChat-newDialog, form.aiChat-dialogForm, .aiChat-ask) .richedit-toolbar .richtext-holder-group { left: 0; right: auto; bottom: 42px; box-sizing: border-box; max-width: 100%; overflow-x: auto; }
     :is(form.aiChat-newDialog, form.aiChat-dialogForm, .aiChat-ask) .aiChat-askToolbar { margin-top: 4px; padding-top: 4px; }
+}
+@media (max-width: 400px) {
+    .modern-v2 form.aiChat-newDialog .aiChat-askToolbar .aiChat-settingsToolbar { gap: 4px; }
+    .modern-v2 form.aiChat-newDialog .aiChat-askToolbar input.button[data-require-question] { padding-inline: 8px !important; }
 }
 /* Keep demo masking active on hover and on dynamically refreshed chat entries. */
 .ai-demo .profile { filter: blur(5px); pointer-events: none; user-select: none; }

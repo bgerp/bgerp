@@ -1,3 +1,19 @@
+/** Някои команди на редактора попълват полето директно и само му връщат фокуса. */
+function aiChatInitSubmit(field, buttons) {
+    function update() {
+        var disabled = field.disabled || !field.value.trim();
+        buttons.forEach(function (button) { button.disabled = disabled; });
+    }
+    field.addEventListener('input', update);
+    field.addEventListener('change', update);
+    field.addEventListener('focus', update);
+    field.form.querySelector('.aiChat-askFields').addEventListener('click', update);
+    window.addEventListener('pageshow', update);
+    // След гласов отговор формата се отключва с изчистено поле, без ново зареждане.
+    new MutationObserver(update).observe(field, {attributes: true, attributeFilter: ['disabled']});
+    update();
+}
+
 /** Свързва плъзгачите с постоянните идентификатори на настройките в разговора. */
 function aiChatInitSettings() {
     document.querySelectorAll('.aiChat-settings').forEach(function (settings) {
@@ -10,6 +26,8 @@ function aiChatInitSettings() {
         if (submit) {
             submit.insertAdjacentElement('afterend', settings);
             submit.parentElement.classList.add('aiChat-settingsToolbar');
+            var buttons = form.querySelectorAll('[data-require-question]');
+            if (buttons.length) aiChatInitSubmit(form.elements.question, buttons);
         }
         var close = function () {
             panel.hidden = true;
@@ -163,11 +181,12 @@ function aiChatCopyMessage(button) {
     if (!body) {
         return;
     }
+    var feedback = message.querySelector('.aiChat-actions .toolbar-btn') || button;
     var copied = function () {
-        button.classList.add('is-copied');
-        clearTimeout(button.copyFeedbackTimer);
-        button.copyFeedbackTimer = setTimeout(function () {
-            button.classList.remove('is-copied');
+        feedback.classList.add('is-copied');
+        clearTimeout(feedback.copyFeedbackTimer);
+        feedback.copyFeedbackTimer = setTimeout(function () {
+            feedback.classList.remove('is-copied');
         }, 1500);
     };
     var mediaText = aiChatTextWithMediaTags(body);
@@ -230,7 +249,46 @@ function aiChatCopyBySelection(element, mediaText) {
 var aiChatExpandedMessages = {};
 var aiChatMessagesBound = false;
 
+/** Менюто може да се появи след AJAX или гласов въпрос без презареждане на страницата. */
+function aiChatInitActions() {
+    var menu = document.querySelector('.aiChat-actions');
+    if (!menu || menu.aiChatBound) return;
+    var toggle = menu.querySelector('.toolbar-btn');
+    var list = menu.querySelector('.rowtoolsGroup');
+    if (!toggle.classList.contains('iw-mTrigger')) prepareContextMenu();
+    menu.aiChatBound = true;
+    toggle.tabIndex = 0;
+    toggle.setAttribute('role', 'button');
+    toggle.setAttribute('aria-label', menu.dataset.label);
+    toggle.setAttribute('aria-expanded', 'false');
+    new MutationObserver(function () {
+        toggle.setAttribute('aria-expanded', String(list.classList.contains('iw-dropdown-open')));
+    }).observe(list, {attributes: true, attributeFilter: ['class']});
+
+    menu.addEventListener('keydown', function (event) {
+        if (event.target === toggle && (event.key === 'Enter' || event.key === ' ')) {
+            event.preventDefault();
+            toggle.click();
+            if (list.classList.contains('iw-dropdown-open')) list.querySelector('a').focus();
+        } else if (list.classList.contains('iw-dropdown-open')) {
+            if (event.key === 'Escape') {
+                event.preventDefault();
+                $(toggle).contextMenu('close');
+                toggle.focus({preventScroll: true});
+            } else if (event.key === 'Tab') {
+                event.stopPropagation();
+            }
+        }
+    });
+    menu.addEventListener('focusout', function (event) {
+        if (event.relatedTarget && !menu.contains(event.relatedTarget) && list.classList.contains('iw-dropdown-open')) {
+            $(toggle).contextMenu('close');
+        }
+    });
+}
+
 function aiChatInitMessages() {
+    aiChatInitActions();
     aiChatInitSuggestion();
     var answers = document.querySelectorAll('.aiChat-answer');
     var latestAnswer = answers[answers.length - 1];

@@ -2061,7 +2061,10 @@ class ai_DialogTurns extends core_Detail
                 $questionId = 'aiChatQuestion' . (int) $id;
                 $question = $row->question ?? '';
                 $question = self::renderMessageBody($questionId, $question);
-                $tpl->append("<div class='aiChat-msg aiChat-user aiChat-entry'><div class='aiChat-head'>{$head}" . self::renderCopyButton() . self::renderNewDialogLink($rec) . "</div>{$question}</div>");
+                $actions = self::renderQuestionActions($rec, $dialog);
+                $tpl->append("<div class='aiChat-msg aiChat-user aiChat-entry'><div class='aiChat-head'>{$head}");
+                $tpl->append($actions);
+                $tpl->append("</div>{$question}</div>");
             }
             if (!empty($rec->changeNotice) && (int) $rec->createdBy === (int) core_Users::getCurrent()) {
                 $tpl->append("<div class='aiChat-note'>" . type_Varchar::escape($rec->changeNotice) . '</div>');
@@ -2135,36 +2138,50 @@ class ai_DialogTurns extends core_Detail
     }
 
 
-    /**
-     * Бутон за копиране на съдържанието на балончето; без него при печат и само за четене
-     */
-    /** Първият въпрос се пуска отново в нов разговор: същият текст и обектът, от който е зададен. */
-    protected static function renderNewDialogLink($rec)
+    /** Действията за целия разговор са при първия въпрос, включително при AJAX обновяване. */
+    protected static function renderQuestionActions($rec, $dialog)
     {
-        if ((int) ($rec->no ?? 0) !== 1 || Mode::isReadOnly() || Mode::is('printing') || Mode::is('text', 'plain')) return '';
-        if (!ai_Dialogs::haveRightFor('ask')) return '';
+        if ((int) ($rec->no ?? 0) !== 1) return self::renderCopyButton();
+        if (Mode::isReadOnly() || Mode::is('printing') || Mode::is('text', 'plain')) return '';
 
-        $url = array('ai_Dialogs', 'ask', 'copyTurn' => (int) $rec->id, 'ret_url' => true);
-        $context = is_array($rec->context ?? null) ? $rec->context : array();
-        foreach (ai_DialogContext::KEYS as $key) {
-            if (!empty($context[$key])) $url[$key] = (int) $context[$key];
+        $reuse = array();
+        if (ai_Dialogs::haveRightFor('ask')) {
+            $reuse = array('ai_Dialogs', 'ask', 'copyTurn' => (int) ($rec->id ?? 0), 'ret_url' => true);
+            $context = is_array($rec->context ?? null) ? $rec->context : array();
+            foreach (ai_DialogContext::KEYS as $key) {
+                if (!empty($context[$key])) $reuse[$key] = (int) $context[$key];
+            }
+        }
+        $title = tr('Нов разговор със същия въпрос');
+        if (!ai_Dialogs::usesV2Theme()) {
+            return self::renderCopyButton() . ($reuse ? ht::createLink('', $reuse, false, array('class' => 'aiChat-fork', 'title' => $title, 'aria-label' => $title)) : '');
         }
 
-        $title = tr('Нов разговор със същия въпрос');
+        $tools = cls::get('core_RowToolbar');
+        $tools->addFnLink('Копиране', 'aiChatCopyMessage(this); return false;', array('ef_icon' => 'img/16/duplicate.png', 'class' => 'aiChat-copy', 'href' => '#'));
+        if ($reuse) {
+            $tools->addLink('Преизползване||Reuse', $reuse, array('class' => 'aiChat-fork', 'title' => $title, 'ef_icon' => 'img/16/comment_add.png'));
+        }
+        if (!empty($dialog->sessionId)) {
+            ai_DialogEngine::addExportBtns($tools, $dialog->sessionId);
+        }
+        if (!empty($dialog->id) && ai_Dialogs::haveRightFor('reject', $dialog)) {
+            $tools->addLink('Оттегляне', array('ai_Dialogs', 'reject', $dialog->id, 'ret_url' => array('ai_Dialogs', 'single', $dialog->id)),
+                array('class' => 'aiChat-reject', 'ef_icon' => 'img/16/reject.png', 'warning' => 'Наистина ли желаете да оттеглите записа?'));
+        }
 
-        return ht::createLink('', $url, false, array('class' => 'aiChat-fork', 'title' => $title, 'aria-label' => $title))->getContent();
+        return new ET("<div class='aiChat-actions' data-label='[#1#]'>[#2#]</div>", ht::escapeAttr(tr('Действия за разговора||Conversation actions')), $tools->renderHtml(0));
     }
 
 
+    /** Бутон за копиране на балончето извън менюто. */
     protected static function renderCopyButton()
     {
-        if (Mode::isReadOnly() || Mode::is('printing') || Mode::is('text', 'plain')) {
+        if (Mode::isReadOnly() || Mode::is('printing') || Mode::is('text', 'plain')) return '';
 
-            return '';
-        }
         $title = tr('Копиране в клипборда');
 
-        return ht::createElement('button', array('type' => 'button', 'class' => 'aiChat-copy', 'title' => $title, 'aria-label' => $title, 'onclick' => 'aiChatCopyMessage(this)'), '', true, false)->getContent();
+        return (string) ht::createElement('button', array('type' => 'button', 'class' => 'aiChat-copy', 'title' => $title, 'aria-label' => $title, 'onclick' => 'aiChatCopyMessage(this)'), '', true, false);
     }
 
 
