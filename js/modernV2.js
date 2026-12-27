@@ -673,8 +673,8 @@ function v2InitSidePanel($app, isNarrow) {
         if (fresh || source === $toggle[0]) $panel.find('.v2-panel-close')[0].focus({preventScroll: true});
         if (!frame) return;
         focusOnLoad = !!source;
-        // От списъка на мобилен отваряме разговора за четене, без да извикваме клавиатурата.
-        if (dialogList && context && context.dialog && isNarrow()) {
+        // На мобилен отваряме съществуващия разговор за четене, без да извикваме клавиатурата.
+        if (context && context.dialog && isNarrow()) {
             setExpanded(true);
             $expand[0].focus({preventScroll: true});
             focusOnLoad = false;
@@ -739,9 +739,15 @@ function v2InitSidePanel($app, isNarrow) {
             // plg_RefreshRows подменя таблицата след ново съобщение.
             var rows = $app.find('.ai_Dialogs .rowsContainerClass')[0];
             if (rows) new MutationObserver(markActiveDialog).observe(rows, {childList: true});
-            // Менюто спира разпространението на клика. Прихващаме „Разглеждане“
-            // преди него, но оставяме самото меню да се затвори както обикновено.
-            var dialogLinks = subjectLinks + ', .ai_Dialogs .listRows .rowtoolsGroup a[href]';
+            $panel.on('click', '.v2-aida-all', function (e) {
+                if (e.ctrlKey || e.metaKey || e.shiftKey || e.altKey) return;
+                e.preventDefault();
+                if (expanded) setExpanded(false);
+                if (window.innerWidth < 1300) closePanel();
+            });
+        }
+        if (dialogList || $app.find('.aiPortal').length) {
+            var dialogLinks = dialogList ? subjectLinks + ', .ai_Dialogs .listRows .rowtoolsGroup a[href]' : '.aiPortal a[href]';
             $app[0].addEventListener('click', function (e) {
                 if (e.defaultPrevented || e.ctrlKey || e.metaKey || e.shiftKey || e.altKey) return;
                 var link = e.target.closest(dialogLinks);
@@ -749,14 +755,10 @@ function v2InitSidePanel($app, isNarrow) {
                 var id = dialogId(link);
                 if (!id) return;
                 e.preventDefault();
+                // Пропускаме onclick за презареждане на портала при Назад. В списъка менюто трябва да се затвори.
+                if (!dialogList) e.stopPropagation();
                 showPanel(link, {dialog: id});
             }, true);
-            $panel.on('click', '.v2-aida-all', function (e) {
-                if (e.ctrlKey || e.metaKey || e.shiftKey || e.altKey) return;
-                e.preventDefault();
-                if (expanded) setExpanded(false);
-                if (window.innerWidth < 1300) closePanel();
-            });
         }
         window.addEventListener('pagehide', saveDraft);
         // При Назад/Напред браузърът може да върне цялата стара страница заедно

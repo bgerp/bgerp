@@ -170,9 +170,11 @@ class core_page_InternalV2 extends core_page_InternalModern
         
         $hasAida = $this->canUseAida();
         $menu = bgerp_Menu::getMenuObject();
-        // В тази тема списъкът с диалози е достъпен от панела на Аида.
-        foreach ($menu as $key => $item) {
-            if ($item->ctr === 'ai_Dialogs') unset($menu[$key]);
+        // Скриваме диалозите от „Документи“ само когато са достъпни от панела.
+        if ($hasAida) {
+            foreach ($menu as $key => $item) {
+                if ($item->ctr === 'ai_Dialogs') unset($menu[$key]);
+            }
         }
         $this->replace(self::renderMenu($menu), 'V2_MENU');
         $this->prepareSidePanel($hasAida);
@@ -180,7 +182,7 @@ class core_page_InternalV2 extends core_page_InternalModern
 
 
     /**
-     * Достъпът до Аида се определя от пакета, независимо от избраната тема.
+     * Панелът зависи от пакета и правата. Отказ за конкретен въпрос не променя навигацията.
      */
     protected function canUseAida()
     {
