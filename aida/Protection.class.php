@@ -92,7 +92,6 @@ class aida_Protection
             return array('error' => 'Too many database connections. Try again later.', 'tool' => $name, 'dbErrorCode' => 1040);
         } finally {
             restore_error_handler();
-            (static::SECRET_FOLDERS)::storeShared();
             // Native код може да прекъсне след push на режим, език или sudo потребител.
             try {
                 while (count(Mode::$stack) > $modeDepth) Mode::pop();

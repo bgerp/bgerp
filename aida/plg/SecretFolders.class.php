@@ -67,6 +67,25 @@ class aida_plg_SecretFolders extends core_Plugin
     }
 
 
+    /** Документ, създаден от секретен, се показва и проверява, а кодът и правата му зареждат основанието */
+    public static function on_BeforeRecToVerbal($mvc, &$row, &$rec, &$fields = array())
+    {
+        (static::POLICY)::allowOrigin($mvc, $rec);
+    }
+
+
+    public static function on_BeforeGetRequiredRoles($mvc, &$res, $action, $rec = null, $userId = null)
+    {
+        (static::POLICY)::allowOrigin($mvc, $rec);
+    }
+
+
+    public static function on_BeforeGetDocumentBody($mvc, &$res, $id)
+    {
+        (static::POLICY)::allowOrigin($mvc, $id);
+        (static::POLICY)::requireReadable($mvc, $id);
+    }
+
     /** Do not reuse human selector caches containing secret folder/document titles. */
     public static function on_AfterPrepareKeyOptions($mvc, &$options, $type, $where = '')
     {
