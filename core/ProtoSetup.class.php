@@ -127,6 +127,12 @@ class core_ProtoSetup
      * Дали на текущия хинт инициализираме базата данни
      */
     public static $dbInit;
+
+
+    /**
+     * Неуспешна промяна на схемата или миграция при текущата инициализация.
+     */
+    public static $setupFailed = false;
     
     
     /**
@@ -197,33 +203,29 @@ class core_ProtoSetup
      */
     public function callMigrate($method, $packName)
     {
-        Mode::push('isMigrate', true);
-        
-        // Ключ в настойките на пакета `core` под който се пази изпълнението на миграцията
         $key = "migration_{$packName}_{$method}";
-        
-        $html = '';
-        if (!core_Packs::getConfigKey('core', $key)) {
-            try {
-                if (core_ProtoSetup::$dbInit == 'update') {
-                    $res = call_user_func(array($this, $method));
-                } else {
-                    $res = "<li class='debug-info'>Миграцията {$packName}::{$method} е пропусната, защото се инициализира празна база</li>";
-                }
-                core_Packs::setConfig('core', array($key => true));
-                if ($res) {
-                    $html = $res;
-                } else {
-                    $html = "<li class='debug-new'>Миграцията {$packName}::{$method} беше приложена успешно</li>";
-                }
-            } catch (ErrorException $e) {
-                $html = "<li class='debug-error'>Миграцията {$packName}::{$method} не беше успешна</li>";
-                reportException($e);
-            }
+        if (core_Packs::getConfigKey('core', $key)) {
+            return '';
         }
-        
-        Mode::pop('isMigrate');
-        
+
+        Mode::push('isMigrate', true);
+        try {
+            if (core_ProtoSetup::$dbInit == 'update') {
+                $res = call_user_func(array($this, $method));
+            } else {
+                $res = "<li class='debug-info'>Миграцията {$packName}::{$method} е пропусната, защото се инициализира празна база</li>";
+            }
+            core_Packs::setConfig('core', array($key => true));
+            $html = $res ?: "<li class='debug-new'>Миграцията {$packName}::{$method} беше приложена успешно</li>";
+        } catch (ErrorException $e) {
+            self::$setupFailed = true;
+            $html = "<li class='debug-error'>Миграцията {$packName}::{$method} не беше успешна. "
+                . htmlspecialchars($e->getMessage(), ENT_QUOTES, 'UTF-8') . '</li>';
+            reportException($e);
+        } finally {
+            Mode::pop('isMigrate');
+        }
+
         return $html;
     }
     

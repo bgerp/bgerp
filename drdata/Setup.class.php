@@ -181,87 +181,81 @@ class drdata_Setup extends core_ProtoSetup
      */
     public function fixHScodeSelect2613()
     {
-        $oldClassNames = array('bglocal_HScode', 'saft_HScode');
-        $newClassName = 'drdata_HScode';
-        
-        // Използвайте 'cnCode' за самия код или 'title' за описанието на стоката
-        $newSelectField = 'cnCode';
-        $oldSelectFields = array('name', 'code');
-        
-        $Classes = cls::get('core_Classes');
-        $newClassId = core_Classes::getId($newClassName);
-        if (!$newClassId) {
+        // drdata се инсталира преди cat и cond. При липсващ каталог няма стари параметри.
+        $Params = cls::get('cat_Params');
+        $driverId = cond_type_Key::getClassId();
+        if (!$driverId || !$Params->db->tableExists($Params->dbTableName)) {
             return;
         }
-        
-        $oldClassIds = array();
-        foreach ($oldClassNames as $name) {
-            $id = $Classes->fetchField(array("#name = '[#1#]'", $name), 'id');
+
+        $newClassName = 'drdata_HScode';
+        $newClassId = core_Classes::getIdByClassName($newClassName);
+        expect($newClassId, 'Липсва регистрация на drdata_HScode');
+        $classes = array($newClassName => $newClassName, $newClassId => $newClassId);
+        foreach (array('bglocal_HScode', 'saft_HScode') as $name) {
+            $classes[$name] = $newClassName;
+            $id = core_Classes::fetchField(array("#name = '[#1#]'", $name), 'id');
             if ($id) {
-                $oldClassIds[] = (int) $id;
+                $classes[$id] = $newClassId;
             }
         }
-        
-        $Params = cls::get('cat_Params');
+
         $query = $Params->getQuery();
-        $query->where(array("#driverClass = [#1#]", cond_type_Key::getClassId()));
+        $query->where(array("#driverClass = [#1#]", $driverId));
         
         while ($rec = $query->fetch()) {
-            $changed = false;
-            $isHsCode = ($rec->sysId === 'hsCode' || stripos($rec->name, 'HS') !== false);
-            
-            // 1. Проверка и подмяна на класа (mvc / class / classId)
-            $targetFields = array('mvc', 'class', 'classId');
-            foreach ($targetFields as $f) {
-                if (isset($rec->{$f})) {
-                    $val = $rec->{$f};
-                    if (in_array((int) $val, $oldClassIds, true) || in_array($val, $oldClassNames, true)) {
-                        $rec->{$f} = is_numeric($val) ? $newClassId : $newClassName;
-                        $changed = true;
-                        $isHsCode = true;
-                    } elseif ((int) $val === (int) $newClassId || $val === $newClassName) {
-                        $isHsCode = true;
-                    }
-                }
-            }
-            
-            // 2. Подмяна на полето за избор (select) в директното поле
-            if ($isHsCode && isset($rec->select) && in_array($rec->select, $oldSelectFields, true)) {
-                $rec->select = $newSelectField;
-                $changed = true;
-            }
-            
-            // 3. Подмяна вътре в сериализирани масиви (params / options / driverData)
+            // Имена като RoHS не са доказателство за връзка с митнически код.
+            $isHsCode = ($rec->sysId ?? null) === 'hsCode';
+            $changed = $this->updateHsCodeFields($rec, $isHsCode, $classes);
             foreach (array('params', 'options', 'driverData') as $container) {
                 if (!empty($rec->{$container}) && is_array($rec->{$container})) {
-                    $arrIsHsCode = $isHsCode;
-                    
-                    foreach ($targetFields as $f) {
-                        if (isset($rec->{$container}[$f])) {
-                            $val = $rec->{$container}[$f];
-                            if (in_array((int) $val, $oldClassIds, true) || in_array($val, $oldClassNames, true)) {
-                                $rec->{$container}[$f] = is_numeric($val) ? $newClassId : $newClassName;
-                                $changed = true;
-                                $arrIsHsCode = true;
-                            } elseif ((int) $val === (int) $newClassId || $val === $newClassName) {
-                                $arrIsHsCode = true;
-                            }
-                        }
-                    }
-                    
-                    if ($arrIsHsCode && isset($rec->{$container}['select']) && in_array($rec->{$container}['select'], $oldSelectFields, true)) {
-                        $rec->{$container}['select'] = $newSelectField;
+                    $fields = (object) $rec->{$container};
+                    $nestedHsCode = $isHsCode;
+                    if ($this->updateHsCodeFields($fields, $nestedHsCode, $classes)) {
+                        $rec->{$container} = (array) $fields;
                         $changed = true;
                     }
                 }
             }
-            
+
             if ($changed) {
                 $Params->save($rec);
             }
         }
-        
+
         // Изчистване на кеша на параметрите
         core_Cache::removeByType('cat_Params');
+    }
+
+    /**
+     * Изричният клас има предимство пред наследеното от параметъра предназначение.
+     */
+    private function updateHsCodeFields($fields, &$isHsCode, $classes)
+    {
+        $changed = false;
+        $recognized = null;
+        foreach (array('mvc', 'class', 'classId') as $key) {
+            $value = $fields->{$key} ?? null;
+            if (empty($value) || !is_scalar($value)) {
+                continue;
+            }
+            if (!isset($classes[$value])) {
+                $recognized = $recognized ?? false;
+                continue;
+            }
+            $recognized = true;
+            if ((string) $classes[$value] !== (string) $value) {
+                $fields->{$key} = $classes[$value];
+                $changed = true;
+            }
+        }
+
+        $isHsCode = $recognized ?? $isHsCode;
+        if ($isHsCode && in_array($fields->select ?? null, array('name', 'code'), true)) {
+            $fields->select = 'cnCode';
+            $changed = true;
+        }
+
+        return $changed;
     }
 }

@@ -464,6 +464,18 @@ class core_Packs extends core_Manager
 
         // Изтриваме премахнатите пакети
         $removedPacksArr = array_diff($installedPacksName, $packsName);
+        // Недостъпно хранилище не означава, че пакетите му са премахнати.
+        if ($removedPacksArr) {
+            foreach (array_keys(core_App::getRepos()) as $dir) {
+                if (!is_dir($dir) || !is_readable($dir)) {
+                    core_ProtoSetup::$setupFailed = true;
+                    $res .= "<li class='debug-error'>Пропуснато премахване на пакети поради недостъпно хранилище "
+                        . htmlspecialchars(basename($dir), ENT_QUOTES, 'UTF-8') . '.</li>';
+                    $removedPacksArr = array();
+                    break;
+                }
+            }
+        }
         foreach ((array) $removedPacksArr as $packName) {
             $res .= $this->deinstall($packName);
         }
@@ -618,7 +630,7 @@ class core_Packs extends core_Manager
         
         if (is_dir($dir)) {
             if ($dh = opendir($dir)) {
-                while ($file = readdir($dh)) {
+                while (($file = readdir($dh)) !== false) {
                     if ($file == '.' || $file == '..') {
                         continue;
                     }
@@ -811,7 +823,6 @@ class core_Packs extends core_Manager
         // Забраняваме кеша на кода
         ini_set('opcache.enable', false);
         
-        static $f = 0;
         
         DEBUG::startTimer("Инсталиране на пакет '{$pack}'");
         
@@ -827,13 +838,29 @@ class core_Packs extends core_Manager
         
         // Отбелязваме, че на текущия хит, този пакет е установен
         $this->alreadySetup[$pack . $force] = true;
+        try {
+            return $this->installPackage($pack, $version, $force, $loadData, $verbose);
+        } catch (Throwable $e) {
+            // Отменяме и маркера на неуспяла зависимост, за да бъде повторена с пакета.
+            unset($this->alreadySetup[$pack . $force]);
+            throw $e;
+        }
+    }
+
+
+    /**
+     * Инсталира пакета и зависимостите му след проверката за повторно влизане.
+     */
+    private function installPackage($pack, $version, $force, $loadData, $verbose)
+    {
+        $i = 0;
         
         global $setupFlag;
         
         // Ако е пуснат от сетъп-а записваме в Лог-а
         if ($setupFlag) {
             do {
-                $res = @file_put_contents(EF_SETUP_LOG_PATH, "<h2>Инсталиране на {$pack} ... <h2>", FILE_APPEND | LOCK_EX);
+                $res = @file_put_contents(EF_SETUP_LOG_PATH, "<h2>Инсталиране на {$pack} ... </h2>", FILE_APPEND | LOCK_EX);
                 if ($res !== false) {
                     break;
                 }
@@ -843,6 +870,7 @@ class core_Packs extends core_Manager
         
         // Проверка дали Setup класа съществува
         if (!cls::load($pack . '_Setup', true)) {
+            core_ProtoSetup::$setupFailed = true;
             if ($verbose) {
                 
                 return "<h4>Невъзможност да се инсталира <span class=\"debug-error\">{$pack}</span>. " .
@@ -890,6 +918,7 @@ class core_Packs extends core_Manager
         // Единственото, което правим, когато версията, която инсталираме
         // е по-малка от изискваната, е да сигнализираме за този факт
         if ($version > 0 && $version > $setup->version) {
+            core_ProtoSetup::$setupFailed = true;
             $res .= "<li class='debug-error'>За пакета '{$pack}' се изисква версия [{$version}], " .
             "а наличната е [{$setup->version}]</li>";
         }
@@ -909,22 +938,22 @@ class core_Packs extends core_Manager
             core_Users::forceSystemUser();
             
             // Форсираме Full инсталиране, ако имаме промяна на версиите
-            if ($rec && ($rec->version != $setup->version)) {
-                Request::push(array('Full' => 1), 'full');
+            $full = $rec && ($rec->version != $setup->version);
+            try {
+                if ($full) {
+                    Request::push(array('Full' => 1), 'full');
+                }
+                $res .= $setup->install();
+                if ($loadData) {
+                    $res .= $setup->loadSetupData();
+                }
+            } finally {
+                if ($full) {
+                    Request::pop('full');
+                }
+                core_Users::cancelSystemUser();
             }
-            
-            // Правим началното установяване
-            $res .= $setup->install();
-            
-            if ($loadData) {
-                $res .= $setup->loadSetupData();
-            }
-            
-            Request::pop('full');
-            
-            // Де-форсираме системния потребител
-            core_Users::cancelSystemUser();
-            
+
             $rec = $this->fetch("#name = '{$pack}'");
             
             // Правим запис на факта, че пакетът е инсталиран
@@ -945,7 +974,7 @@ class core_Packs extends core_Manager
         
         if (method_exists($setup, 'checkConfig')) {
             if ($checkRes = $setup->checkConfig()) {
-                $res .= "<li style='color: red;'>" . $checkRes . '</li>';
+                $res .= "<li class='debug-warning' style='color: red;'>" . $checkRes . '</li>';
             }
         }
         
@@ -953,16 +982,21 @@ class core_Packs extends core_Manager
         
         if ($setupFlag) {
             // Махаме <h2> тага на заглавието
-            $res = substr($res, strpos($res, '</h2>'), strlen($res));
+            if (strpos($res, '<h2>') === 0) {
+                $res = substr($res, strpos($res, '</h2>') + 5);
+            }
             
             do {
-                $res = @file_put_contents(EF_SETUP_LOG_PATH, $res, FILE_APPEND | LOCK_EX);
-                if ($res !== false) {
+                $written = @file_put_contents(EF_SETUP_LOG_PATH, $res, FILE_APPEND | LOCK_EX);
+                if ($written !== false) {
                     break;
                 }
                 usleep(1000);
             } while ($i++ < 100);
             
+            if ($written === false) {
+                core_ProtoSetup::$setupFailed = true;
+            }
             unset($res);
         }
         
@@ -978,6 +1012,10 @@ class core_Packs extends core_Manager
             return $res;
         }
         
+        if (core_ProtoSetup::$setupFailed) {
+            return "<div class='debug-error'>Непълна инициализация на пакета '{$pack}'. Проверете лога.</div>";
+        }
+
         return "<div>Успешна инициализация на пакета '{$pack}'</div>";
     }
     
