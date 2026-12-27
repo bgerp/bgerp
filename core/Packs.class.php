@@ -882,7 +882,10 @@ class core_Packs extends core_Manager
         
         // Вземаме Setup класа, за дадения пакет
         $setup = cls::get($pack . '_Setup');
-        
+        if (isset($setup->setupWarnings)) {
+            $setup->setupWarnings = array();
+        }
+
         $res = '';
 
         // Зависимостите се инициализират първи и със същия режим на форсиране
@@ -1014,6 +1017,10 @@ class core_Packs extends core_Manager
         
         if (core_ProtoSetup::$setupFailed) {
             return "<div class='debug-error'>Непълна инициализация на пакета '{$pack}'. Проверете лога.</div>";
+        }
+
+        if (!empty($setup->setupWarnings)) {
+            return "<div class='debug-warning'>" . implode('<br>', $setup->setupWarnings) . '</div>';
         }
 
         return "<div>Успешна инициализация на пакета '{$pack}'</div>";

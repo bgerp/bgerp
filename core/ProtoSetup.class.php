@@ -133,6 +133,21 @@ class core_ProtoSetup
      * Неуспешна промяна на схемата или миграция при текущата инициализация.
      */
     public static $setupFailed = false;
+
+
+    /**
+     * Предупреждения, които се показват и при кратък резултат след запис на настройки.
+     */
+    public $setupWarnings = array();
+
+
+    protected function setupWarning($message)
+    {
+        $message = htmlspecialchars($message, ENT_QUOTES, 'UTF-8');
+        $this->setupWarnings[] = $message;
+
+        return "<li class='debug-warning'>{$message}</li>";
+    }
     
     
     /**
@@ -194,7 +209,8 @@ class core_ProtoSetup
     
     
     /**
-     * Пуска подадена миграция от съответния пакет, ако преди това не е била пусната
+     * Пуска миграцията до успешното ѝ завършване. Резултат array('defer' => причина)
+     * отлага само тази миграция, без да отчита техническа грешка при инициализацията.
      *
      * @param string $method
      * @param string $packName
@@ -215,7 +231,12 @@ class core_ProtoSetup
             } else {
                 $res = "<li class='debug-info'>Миграцията {$packName}::{$method} е пропусната, защото се инициализира празна база</li>";
             }
-            core_Packs::setConfig('core', array($key => true));
+            // Отложена миграция се вижда сред невалидните и се проверява пак при следващия init.
+            $deferred = is_array($res) && isset($res['defer']);
+            expect(core_Packs::setConfig('core', array($key => !$deferred)));
+            if ($deferred) {
+                return $this->setupWarning("Отложена миграция {$packName}::{$method}. " . $res['defer']);
+            }
             $html = $res ?: "<li class='debug-new'>Миграцията {$packName}::{$method} беше приложена успешно</li>";
         } catch (ErrorException $e) {
             self::$setupFailed = true;

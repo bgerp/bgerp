@@ -1111,23 +1111,16 @@ if ($step == 5) {
         halt('Не може да се запише логът на инициализацията.');
     }
     fclose($setupWorker);
-    $texts['body'] = ($texts['body'] ?? '') . "<iframe src='{$selfUrl}&step=setup' name='init' id='init'></iframe>";
-    
-    // Слагаме кода за стартиране на сетъп процеса
-    $pURL = parse_url($localUrl);
-    $localRelativUrl = substr($localUrl, strlen($pURL['scheme'] . '://' . $pURL['host']));
-    
-    $jsStart = "<script>
+    // Двете заявки запазват пътя и порта на браузъра, с точно една стойност за step.
+    $progressUrl = '?' . parse_url(addParams($selfUrl, array('step' => 'setup')), PHP_URL_QUERY);
+    $startUrl = '?' . parse_url(addParams($selfUrl, array('step' => 'start')), PHP_URL_QUERY);
+    $texts['body'] = ($texts['body'] ?? '') . "<iframe src='" . htmlspecialchars($progressUrl, ENT_QUOTES, 'UTF-8')
+        . "' name='init' id='init'></iframe>";
 
-    function httpGet(theUrl)
-    {
-    var xmlHttp = new XMLHttpRequest();
-    xmlHttp.open( \"GET\", theUrl, true ); // false for synchronous request
-    xmlHttp.send( null );
-    }
-    theUrl = '{$localRelativUrl}&step=start';
-    httpGet(theUrl);
-    
+    $jsStart = "<script>
+        var xmlHttp = new XMLHttpRequest();
+        xmlHttp.open('GET', " . json_encode($startUrl, JSON_HEX_TAG) . ", true);
+        xmlHttp.send(null);
     </script>";
     $layout = str_replace('<!-- filled_with_start_initialization_JS --!>', $jsStart, $layout);
 }

@@ -185,6 +185,7 @@ foreach (array('install', 'load', 'load2', 'dependency') as $phase) {
         checkSetup((strpos($result, 'debug-error') !== false) === $failed, 'Only persistent errors remain');
         checkSetup(core_Users::$depth === 0, 'Balanced system user after retries');
         if (!$failed) checkSetup($extra->calls['load2'] > 0, 'Active package with no default theme extensions');
+        if ($stage === 'load') checkSetup($extra->calls['load2'] === min(5, $attempts + 1), 'Run the second load even after a failed first one');
         if ($failed && $stage === 'install') checkSetup(!$extra->calls['load'], 'No data loading on failed installation');
     }
 }
@@ -196,15 +197,47 @@ core_App::$repos = array(EF_TEMP_PATH => 'master');
 $packs->loadSetupData();
 checkSetup($packs->removed === array('extra'), 'Keep intentional package removal');
 
+// Записът на настройки пуска init с кратък отговор, включително за потребител с debug.
+class SetupWithWarning extends SetupPackage
+{
+    public $setupWarnings = array(), $warn = true;
+    function install()
+    {
+        if ($this->warn) $this->setupWarnings[] = 'Deferred migration';
+    }
+}
+$setupFlag = core_ProtoSetup::$setupFailed = false;
+$notice = cls::$models['notice_Setup'] = new SetupWithWarning();
+$short = (new SetupPackages())->setupPack('notice', 0, true, true, false);
+checkSetup(strpos($short, 'Deferred migration') !== false && strpos($short, 'debug-warning') !== false, 'Show migration warning after saving settings');
+$notice->warn = false;
+$short = (new SetupPackages())->setupPack('notice', 0, true, true, false);
+checkSetup(strpos($short, 'Успешна') !== false && strpos($short, 'Deferred migration') === false, 'Do not reuse previous warnings');
+
 $source = file_get_contents(dirname(__DIR__) . '/Setup.inc.php');
 $begin = strpos($source, 'function lockSetupWorker()');
 $end = strpos($source, 'function setupLock()', $begin);
 eval(substr($source, $begin, $end - $begin));
+define('SETUP_LOCK_PERIOD', 240);
+// При нестандартен порт адресът за стартиране трябва да остане относителен.
+$begin = strpos($source, 'function addParams(');
+$end = strpos($source, 'function checkoutMaxVersion(', $begin);
+eval(substr($source, $begin, $end - $begin));
+$begin = strpos($source, 'if ($step == 5) {');
+$end = strpos($source, "if (\$step == 'setup')", $begin);
+$setupWorker = lockSetupWorker();
+$step = 5;
+$selfUrl = $localUrl = 'https://example.invalid:8443/site/setup?SetupKey=abc&step=5&update=all';
+$texts = array();
+$layout = '<!-- filled_with_start_initialization_JS --!>';
+eval(substr($source, $begin, $end - $begin));
+checkSetup(strpos($layout, '"?SetupKey=abc&step=start&update=all"') !== false && strpos($layout, ':8443') === false, 'Start in the current browser origin on a custom port');
+checkSetup(strpos($texts['body'], '?SetupKey=abc&amp;step=setup&amp;update=all') !== false, 'Preserve setup parameters in progress view');
+checkSetup(readSetupResult() === 'pending' && !is_resource($setupWorker), 'Ready for worker after preparing the two URLs');
 file_put_contents(EF_SETUP_LOG_PATH, 'first', LOCK_EX);
 checkSetup(readSetupLog() === 'first' && readSetupLog() === '', 'Drain each log fragment once');
 file_put_contents(EF_SETUP_LOG_PATH, 'last', FILE_APPEND | LOCK_EX);
 checkSetup(readSetupLog() === 'last', 'Keep the last log entry');
-define('SETUP_LOCK_PERIOD', 240);
 file_put_contents(EF_SETUP_LOG_PATH . '.result', 'pending');
 checkSetup(readSetupResult() === 'pending', 'Allow the worker to start');
 touch(EF_SETUP_LOG_PATH . '.result', time() - 250);
