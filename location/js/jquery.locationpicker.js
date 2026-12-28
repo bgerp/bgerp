@@ -53,7 +53,8 @@
                 
                 var id = $(this).attr('id');
                 
-                var searchButton = $("<input class='picker-search-button noicon' type='button' value='...'/>");
+                var searchButton = $("<input class='picker-search-button noicon' type='button' value='...'/>")
+                    .attr({title: 'Select on map', 'aria-label': 'Select on map'});
                 $(this).after(searchButton);
                 
                 var picker = $("<div id='" + id + "-picker' class='pickermap'></div>").css({

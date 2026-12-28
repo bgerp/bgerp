@@ -21,10 +21,12 @@
  * Светла палитра. core_page_InternalV2 задава акцента в :root според цвета на домейна.
  */
 html {
+  --ui-location-icon: url("data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 width=%2716%27 height=%2716%27 viewBox=%270 0 24 24%27 fill=%27none%27 stroke=%27%234b5563%27 stroke-width=%272%27 stroke-linejoin=%27round%27%3E%3Cpath d=%27M20 10c0 5-8 12-8 12S4 15 4 10a8 8 0 1 1 16 0Z%27/%3E%3Ccircle cx=%2712%27 cy=%2710%27 r=%273%27/%3E%3C/svg%3E");
   --ui-combo-arrow: url("data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 width=%2716%27 height=%2716%27 viewBox=%270 0 24 24%27 fill=%27none%27 stroke=%27%234b5563%27 stroke-width=%272%27 stroke-linecap=%27round%27 stroke-linejoin=%27round%27%3E%3Cpath d=%27M6 9l6 6 6 -6%27/%3E%3C/svg%3E");
   --ui-calendar-icon: url("data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 width=%2716%27 height=%2716%27 viewBox=%270 0 24 24%27 fill=%27none%27 stroke=%27%234b5563%27 stroke-width=%272%27 stroke-linecap=%27round%27 stroke-linejoin=%27round%27%3E%3Cpath d=%27M4 7a2 2 0 0 1 2 -2h12a2 2 0 0 1 2 2v12a2 2 0 0 1 -2 2h-12a2 2 0 0 1 -2 -2z%27/%3E%3Cpath d=%27M16 3v4%27/%3E%3Cpath d=%27M8 3v4%27/%3E%3Cpath d=%27M4 11h16%27/%3E%3Cpath d=%27M11 15h1%27/%3E%3Cpath d=%27M12 15v3%27/%3E%3C/svg%3E");
   --ui-canvas: #f4f5f7;
   --ui-thread-opened: #e2f3e7;
+  --ui-thread-meta: var(--ui-surface);
   --ui-surface: white;
   --ui-border: #e4e7ec;
   --ui-border-strong: #cfd4dc;
@@ -52,11 +54,13 @@ html {
  */
 @media screen {
   html.v2-dark {
+    --ui-location-icon: url("data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 width=%2716%27 height=%2716%27 viewBox=%270 0 24 24%27 fill=%27none%27 stroke=%27%23c1ccdc%27 stroke-width=%272%27 stroke-linejoin=%27round%27%3E%3Cpath d=%27M20 10c0 5-8 12-8 12S4 15 4 10a8 8 0 1 1 16 0Z%27/%3E%3Ccircle cx=%2712%27 cy=%2710%27 r=%273%27/%3E%3C/svg%3E");
     --ui-combo-arrow: url("data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 width=%2716%27 height=%2716%27 viewBox=%270 0 24 24%27 fill=%27none%27 stroke=%27%23c1ccdc%27 stroke-width=%272%27 stroke-linecap=%27round%27 stroke-linejoin=%27round%27%3E%3Cpath d=%27M6 9l6 6 6 -6%27/%3E%3C/svg%3E");
     --ui-calendar-icon: url("data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 width=%2716%27 height=%2716%27 viewBox=%270 0 24 24%27 fill=%27none%27 stroke=%27%23c1ccdc%27 stroke-width=%272%27 stroke-linecap=%27round%27 stroke-linejoin=%27round%27%3E%3Cpath d=%27M4 7a2 2 0 0 1 2 -2h12a2 2 0 0 1 2 2v12a2 2 0 0 1 -2 2h-12a2 2 0 0 1 -2 -2z%27/%3E%3Cpath d=%27M16 3v4%27/%3E%3Cpath d=%27M8 3v4%27/%3E%3Cpath d=%27M4 11h16%27/%3E%3Cpath d=%27M11 15h1%27/%3E%3Cpath d=%27M12 15v3%27/%3E%3C/svg%3E");
     color-scheme: dark;
     --ui-canvas: #101722;
     --ui-thread-opened: #12291f;
+    --ui-thread-meta: var(--ui-bg-soft);
     --ui-surface: #192331;
     --ui-border: #303f51;
     --ui-border-strong: #485b72;
@@ -3117,20 +3121,20 @@ table.listTable > thead > tr > th:has(> .rowtools > a:focus-visible > .sortBtn) 
   outline-offset: -2px; }
 
 /*
- * Меню за действия с реда
+ * Единичното действие без надпис заема същото място като менюто на реда.
  */
-body.modern-v2 .listRows > table.listTable > tbody > tr > td.rowtools-column:has(> .rowtoolsGroup) {
-  padding: 2px 0 2px 4px; }
+body.modern-v2 .listRows > table.listTable {
+  --rowtools-inset: 4px; }
+  body.modern-v2 .listRows > table.listTable.listAction {
+    --rowtools-inset: 8px; }
+  body.modern-v2 .listRows > table.listTable > thead > tr > th > img[src*="/tools"] {
+    margin-left: var(--rowtools-inset); }
+  body.modern-v2 .listRows > table.listTable > tbody > tr > td.rowtools-column:has(> .rowtoolsGroup, > span:only-child > a.linkWithIcon:only-child:empty) {
+    padding: 2px 0 2px var(--rowtools-inset);
+    text-align: center; }
 
-/*
- * В списъците отместваме менюто от цветната лента и центрираме инструментите над него.
- */
-  .listRows > table.listTable.listAction > thead > tr > th > img[src*="/tools"] {
-    margin-left: 8px; }
-  .listRows > table.listTable.listAction > tbody > tr > td.rowtools-column > .rowtoolsGroup + img.toolbar-btn {
-    margin-left: 4px; }
-
-.rowtoolsGroup + img.toolbar-btn {
+.rowtoolsGroup + img.toolbar-btn,
+td.rowtools-column > span:only-child > a.linkWithIcon:only-child:empty {
   box-sizing: border-box;
   width: 28px;
   height: 28px;
@@ -3140,6 +3144,11 @@ body.modern-v2 .listRows > table.listTable > tbody > tr > td.rowtools-column:has
   vertical-align: middle;
   border-radius: 6px;
   touch-action: manipulation; }
+
+td.rowtools-column > span:only-child > a.linkWithIcon:only-child:empty {
+  display: inline-block;
+  padding: 0 !important;
+  background-position: center; }
 
 .rowtoolsGroup + img.toolbar-btn:hover,
 .rowtoolsGroup.iw-dropdown-open + img.toolbar-btn {
@@ -3225,7 +3234,8 @@ body.modern-v2 .listRows > table.listTable > tbody > tr > td.rowtools-column:has
     .modal-toolbar.twoColsContext.iw-contextMenu .context-column > .button.btn-disabled {
       color: var(--ui-text-muted) !important; }
 
-  .narrow .rowtoolsGroup + img.toolbar-btn {
+  .narrow .rowtoolsGroup + img.toolbar-btn,
+  .narrow td.rowtools-column > span:only-child > a.linkWithIcon:only-child:empty {
     width: 44px;
     height: 44px;
     padding: 8px; }
@@ -3237,7 +3247,8 @@ body.modern-v2 .listRows > table.listTable > tbody > tr > td.rowtools-column:has
     min-height: 44px; }
 
 @media (pointer: coarse) {
-  .rowtoolsGroup + img.toolbar-btn {
+  .rowtoolsGroup + img.toolbar-btn,
+  td.rowtools-column > span:only-child > a.linkWithIcon:only-child:empty {
     width: 44px;
     height: 44px;
     padding: 8px; }
@@ -4531,7 +4542,7 @@ html:not(.v2-dark) .modern-v2 #fileDetail .webdrvIframe {
       background: currentColor;
       -webkit-mask: var(--ui-symbol) center / contain no-repeat;
       mask: var(--ui-symbol) center / contain no-repeat;
-      background: linear-gradient(135deg, #8b5cf6, #2563eb 75%); }
+      color: #267d83; }
   #framecontentTop > a.v2-panel-toggle[aria-expanded="true"] {
     display: none; }
   #framecontentTop > a.v2-panel-toggle:hover,
@@ -4541,7 +4552,7 @@ html:not(.v2-dark) .modern-v2 #fileDetail .webdrvIframe {
 
 @media screen {
   html.v2-dark #framecontentTop > a.v2-aida-toggle:before {
-    background: linear-gradient(135deg, #d8b4fe, #70c4ff 75%); } }
+    color: #65cbd2; } }
 
 @media screen and (max-width: 700px) {
   #framecontentTop > a.v2-panel-toggle {
@@ -5094,7 +5105,7 @@ html.v2-embed body.narrow .aiChat-askFields div.richEdit textarea[name="question
         align-items: center;
         border: none;
         border-bottom: 1px solid var(--ui-border);
-        background: var(--ui-bg-soft);
+        background: var(--ui-thread-meta);
         padding: 8px 16px;
         font-size: 0.8em;
         font-weight: 600;
@@ -5123,7 +5134,7 @@ html.v2-embed body.narrow .aiChat-askFields div.richEdit textarea[name="question
     align-items: center;
     gap: 4px;
     padding: 16px 12px;
-    background: var(--ui-bg-soft);
+    background: var(--ui-thread-meta);
     border-right: 1px solid var(--ui-border) !important;
     text-align: center; }
     .doc_Containers > .single-thread > .listRows > table.listTable > tbody > tr > td:first-child .wide-profile-info,
@@ -5728,6 +5739,41 @@ html.v2-embed body.narrow .aiChat-askFields div.richEdit textarea[name="question
       overflow-y: auto; }
     .modern-v2 .datepick-popup .datepick .datepick-month {
       width: 100%; } }
+
+/*
+ * Избор на координати в десния край на полето, без да покрива стойността.
+ */
+.modern-v2 .location-input {
+  max-width: 100%;
+  vertical-align: middle; }
+  .modern-v2 .location-input > input.lnglat {
+    display: block;
+    box-sizing: border-box;
+    max-width: 100%;
+    padding-right: 38px; }
+  .modern-v2 .location-input > input.picker-search-button {
+    box-sizing: border-box;
+    top: 0;
+    width: 32px;
+    height: 100% !important;
+    padding: 0 !important;
+    border-radius: 0 6px 6px 0 !important;
+    background-color: var(--ui-bg-soft);
+    background-image: var(--ui-location-icon);
+    background-position: center !important;
+    text-indent: -9999px;
+    box-shadow: none;
+    cursor: pointer;
+    &: focus-visible;
+    &-outline: none;
+    &-border-color: var(--ui-accent-strong);
+    &-box-shadow: 0 0 0 3px var(--ui-accent-ring); }
+    .modern-v2 .location-input > input.picker-search-button:hover {
+      background-color: var(--ui-bg-hover); }
+
+.narrow.modern-v2 .location-input > .pickermap {
+  box-sizing: border-box;
+  max-width: 100%; }
 
 /*
  * Бутони за избор на дата и цвят до полето.

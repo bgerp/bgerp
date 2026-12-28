@@ -170,13 +170,31 @@ class doc_LikesPlg extends core_Plugin
             if (!$ajaxMode) {
                 $res = new Redirect(array($mvc, 'single', $id));
             } else {
-                if (doc_Threads::getFirstContainerId($rec->threadId) != $rec->containerId) {
+                $isFirst = doc_Threads::getFirstContainerId($rec->threadId) == $rec->containerId;
+                if (!$isFirst) {
                     // Показваме документа, ако е скрит
                     doc_HiddenContainers::showOrHideDocument($rec->containerId, false, true);
                 }
-                
-                // Връщаме документа
-                $res = doc_Containers::getDocumentForAjaxShow($rec->containerId);
+
+                if (Request::get('likesOnly')) {
+                    // При рендиране само на един документ липсва състоянието на останалите
+                    // и се губи бутонът за разгъване/свиване на цялата нишка.
+                    $res = array(
+                        (object) array('func' => 'html', 'arg' => array(
+                            'id' => self::getElemId($rec) . '_button',
+                            'html' => self::renderLikeButton($mvc, $rec),
+                            'replace' => true,
+                        )),
+                        (object) array('func' => 'forceReloadAfterBack'),
+                        (object) array('func' => 'showTooltip'),
+                        (object) array('func' => 'makeTooltipFromTitle'),
+                    );
+                } elseif ($isFirst) {
+                    // Старите кеширани заглавия нямат отделен идентификатор за харесванията.
+                    $res = array((object) array('func' => 'reload'));
+                } else {
+                    $res = doc_Containers::getDocumentForAjaxShow($rec->containerId);
+                }
             }
         }
         
@@ -407,78 +425,11 @@ class doc_LikesPlg extends core_Plugin
                 $row->DocumentSettingsLeft = new ET($row->DocumentSettingsLeft ?? '');
 
                 if ($rec->state != 'draft' && $rec->state != 'rejected') {
-                    $likesCnt = doc_Likes::getLikesCnt($rec->containerId, $rec->threadId);
-                    
-                    // Добавяме харесванията и линк
-                    $isLikedFromCurrUser = doc_Likes::isLiked($rec->containerId, $rec->threadId, core_Users::getCurrent());
-                    
-                    $likesLink = '';
-                    
-                    if ($isLikedFromCurrUser) {
-                        $dislikeUrl = array();
-                        $attr = array();
-                        if ($mvc->haveRightFor('dislike', $rec->id)) {
-                            $dislikeUrl = array($mvc, 'dislikeDocument', $rec->id);
-                            
-                            $attr['onclick'] = 'return startUrlFromDataAttr(this, true);';
-                            $attr['data-url'] = toUrl($dislikeUrl, 'local');
-                        }
-                        
-                        $attr['ef_icon'] = 'img/16/heart.png';
-                        $attr['class'] = 'liked';
-                        $attr['title'] = 'Отказ от харесване';
-                        
-                        $likesLink = ht::createLink('', $dislikeUrl, null, $attr);
-                    } else {
-                        if (!doc_HiddenContainers::isHidden($rec->containerId) || $likesCnt) {
-                            $likeUrl = array();
-                            $attr = array();
-                            $linkClass = 'disliked';
-                            if ($mvc->haveRightFor('like', $rec->id)) {
-                                $likeUrl = array($mvc, 'likeDocument', $rec->id);
-                                
-                                $attr['onclick'] = 'return startUrlFromDataAttr(this, true);';
-                                $attr['data-url'] = toUrl($likeUrl, 'local');
-                            } else {
-                                $linkClass .= ' disable';
-                            }
-                            
-                            $attr['ef_icon'] = 'img/16/heart_empty.png';
-                            $attr['class'] = $linkClass;
-                            $attr['title'] = 'Харесване';
-                            
-                            $likesLink = ht::createLink('', $likeUrl, null, $attr);
-                        }
-                    }
-                    
-                    if ($likesCnt) {
-                        $attr = array();
-                        $attr['class'] = 'showLikes docSettingsCnt tooltip-arrow-link';
-                        $attr['data-url'] = toUrl(array($mvc, 'showLikes', $rec->id), 'local');
-                        $attr['data-useHover'] = '1';
-                        $attr['data-useCache'] = '1';
-                        
-                        $likesCntLink = ht::createElement('span', $attr, '<span>' . $likesCnt . '</span>', true);
-                        
-                        $likesCntLink = '<div class="pluginCountButtonNub"><s></s><i></i></div>' . $likesCntLink;
-                        
-                        $likesLink = $likesLink . $likesCntLink;
-                        
-                        $elemId = self::getElemId($rec);
-                        
-                        $cssClass = 'additionalInfo';
-                        if ($likesCnt >= 5) {
-                            $cssClass .= ' bottom';
-                        }
-                        
-                        $likesLink .= "<div class='additionalInfo-holder'><span class='{$cssClass}' id='{$elemId}'></span></div>";
-                    }
-                    
+                    $likesLink = self::renderLikeButton($mvc, $rec);
                     if ($likesLink) {
-                        $likesLink = '<span>' . $likesLink . '</span>';
+                        $buttonId = self::getElemId($rec) . '_button';
+                        $row->DocumentSettingsLeft->append("<span id='{$buttonId}'>{$likesLink}</span>");
                     }
-                    
-                    $row->DocumentSettingsLeft->append($likesLink);
                 }
                 
                 jquery_Jquery::runAfterAjax($row->DocumentSettingsLeft, 'showTooltip');
@@ -491,6 +442,68 @@ class doc_LikesPlg extends core_Plugin
     }
     
     
+    /**
+     * Съдържание на бутона и брояча при първоначално показване и след харесване.
+     */
+    protected static function renderLikeButton($mvc, $rec)
+    {
+        $likesCnt = doc_Likes::getLikesCnt($rec->containerId, $rec->threadId);
+        $liked = doc_Likes::isLiked($rec->containerId, $rec->threadId, core_Users::getCurrent());
+        $hidden = doc_HiddenContainers::isHidden($rec->containerId);
+        $likesLink = '';
+
+        if ($liked || !$hidden || $likesCnt) {
+            $action = $liked ? 'dislike' : 'like';
+            $url = array();
+            $attr = array(
+                'ef_icon' => $liked ? 'img/16/heart.png' : 'img/16/heart_empty.png',
+                'class' => $liked ? 'liked' : 'disliked',
+                'title' => $liked ? 'Отказ от харесване' : 'Харесване',
+            );
+
+            if ($mvc->haveRightFor($action, $rec->id)) {
+                $url = array($mvc, $action . 'Document', $rec->id);
+                // При скрит документ трябва да се покаже целият ред.
+                $ajaxUrl = $url;
+                if (!$hidden) {
+                    $ajaxUrl['likesOnly'] = 1;
+                }
+                $attr['onclick'] = 'return startUrlFromDataAttr(this, true);';
+                $attr['data-url'] = toUrl($ajaxUrl, 'local');
+            } elseif (!$liked) {
+                $attr['class'] .= ' disable';
+            }
+
+            $likesLink = ht::createLink('', $url, null, $attr);
+        }
+
+        if ($likesCnt) {
+            $attr = array();
+            $attr['class'] = 'showLikes docSettingsCnt tooltip-arrow-link';
+            $attr['data-url'] = toUrl(array($mvc, 'showLikes', $rec->id), 'local');
+            $attr['data-useHover'] = '1';
+            $attr['data-useCache'] = '1';
+
+            $likesCntLink = ht::createElement('span', $attr, '<span>' . $likesCnt . '</span>', true);
+
+            $likesCntLink = '<div class="pluginCountButtonNub"><s></s><i></i></div>' . $likesCntLink;
+
+            $likesLink = $likesLink . $likesCntLink;
+
+            $elemId = self::getElemId($rec);
+
+            $cssClass = 'additionalInfo';
+            if ($likesCnt >= 5) {
+                $cssClass .= ' bottom';
+            }
+
+            $likesLink .= "<div class='additionalInfo-holder'><span class='{$cssClass}' id='{$elemId}'></span></div>";
+        }
+
+        return (string) $likesLink;
+    }
+
+
     /**
      * Връща id за html елемент
      *
