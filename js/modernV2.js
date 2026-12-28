@@ -152,6 +152,7 @@ function v2Init(comboLabels, cellLabels, editorCss) {
 
     // В панела остават само действията по разговора. Другите диалози и списъците се четат на цял екран.
     if (isEmbed) {
+        if (document.body.classList.contains('narrow')) v2InitMobileQuestion();
         $(document).on('click', 'a[href]', function () {
             var href = $(this).attr('href') || '';
             if (this.target || href.charAt(0) == '#' || href.indexOf('javascript:') === 0) return;
@@ -491,6 +492,32 @@ function v2InitComboSuggestions(labels) {
 }
 
 
+/** При писане показваме и бутоните под въпроса, без да местим разговора при четене. */
+function v2InitMobileQuestion() {
+    var input = document.querySelector('.aiChat-askFields textarea[name="question"]');
+    var composer = input && input.closest('.aiChat-composer');
+    if (!composer) return;
+
+    function revealComposer() {
+        if (document.activeElement !== input) return;
+        var rect = composer.getBoundingClientRect();
+        if (rect.bottom > window.innerHeight && rect.top > 0) {
+            window.scrollBy(0, Math.min(rect.top, rect.bottom - window.innerHeight));
+        }
+    }
+
+    input.addEventListener('focus', revealComposer);
+    window.addEventListener('resize', function () {
+        // При отваряне на клавиатурата браузърът може да остави последния ред под видимата част.
+        if (document.activeElement === input && input.selectionStart === input.value.length) {
+            input.scrollTop = input.scrollHeight;
+        }
+        revealComposer();
+    });
+    if (window.ResizeObserver) new ResizeObserver(revealComposer).observe(composer);
+}
+
+
 /**
  * Вдясно има един панел. Запомняме отделно предпочитанията за чата и отметките.
  */
@@ -813,6 +840,20 @@ function v2InitSidePanel($app, isNarrow) {
     }
 
     if (frame) {
+        // На телефон клавиатурата може да намали само видимата част на страницата, не и iframe-а.
+        var viewport = window.visualViewport;
+        if (viewport && document.body.classList.contains('narrow')) {
+            var fitKeyboard = function () {
+                var covered = window.innerHeight - viewport.height;
+                var adjust = viewport.scale === 1 && covered > 1;
+                $panel.css({
+                    top: adjust ? viewport.offsetTop : '',
+                    bottom: adjust ? Math.max(0, covered - viewport.offsetTop) : ''
+                });
+            };
+            $(viewport).on('resize scroll', fitKeyboard);
+            fitKeyboard();
+        }
         syncAidaPanel();
         window.addEventListener('focus', syncAidaPanel);
         subjectToggle.addEventListener('click', function () {

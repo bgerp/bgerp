@@ -3213,6 +3213,7 @@ body.modern-v2 .listRows > table.listTable > tbody > tr > td.rowtools-column:has
       border-top: 1px solid var(--ui-border); }
     .narrow.modern-v2 .modal-toolbar.twoColsContext.iw-contextMenu .context-column > .button {
       max-width: none;
+      min-height: 36px;
       padding: 0 12px !important; }
 
 /*
@@ -4862,6 +4863,18 @@ html.v2-embed {
   html.v2-embed .aiChat-welcomeFeatures {
     font-size: 0.92em; }
 
+/*
+ * В мобилния панел оставяме място за разговора и за изпращане дори при дълъг въпрос.
+ */
+html.v2-embed body.narrow .aiChat-askFields div.richEdit textarea[name="question"] {
+  max-height: clamp(5em, 34vh, 12em) !important;
+  overflow-y: auto !important; }
+  @supports (field-sizing: content) {
+    html.v2-embed body.narrow .aiChat-askFields div.richEdit textarea[name="question"] {
+  field-sizing: content;
+  height: auto !important;
+  min-height: calc(2lh + 20px) !important; } }
+
 @media screen and (max-width: 440px) {
   html.v2-embed .aiChat-composer .aiChat-askToolbar .toolbar .button:not(.onlyIcon) {
     padding-left: 10px !important;
@@ -5490,7 +5503,7 @@ html.v2-embed {
 /*
  * =========================================================================
  * Визитки (корици на папки: фирми, лица, локации, складове, каси, проекти...)
- * бяла карта без текстура; цветът на състоянието е в заглавието и в горния кант
+ * Цветът на състоянието се вижда в заглавието и горния кант.
  * =========================================================================
  */
 div.folder-cover {
@@ -5502,7 +5515,7 @@ div.folder-cover {
   margin-top: 6px;
   line-height: 1.45;
     /*
-   * заглавие: без фон и сянка, цветна лява черта в цвета на състоянието
+   * заглавие
    */
     /*
    * снимка/лого
@@ -5520,83 +5533,71 @@ div.folder-cover {
     box-shadow: inset 0 3px 0 #0891b2, 0 1px 2px rgba(16, 24, 40, 0.05), 0 1px 3px rgba(16, 24, 40, 0.06); }
   div.folder-cover.state-draft > .inner-folder > .block_title {
     color: #056177;
-    color: color-mix(in srgb, #056177, white var(--ui-tint, 0%));
-    box-shadow: inset 4px 0 0 #0891b2; }
+    color: color-mix(in srgb, #056177, white var(--ui-tint, 0%)); }
   div.folder-cover.state-active {
     box-shadow: inset 0 3px 0 #ea7a12, 0 1px 2px rgba(16, 24, 40, 0.05), 0 1px 3px rgba(16, 24, 40, 0.06); }
   div.folder-cover.state-active > .inner-folder > .block_title {
     color: #b15c0e;
-    color: color-mix(in srgb, #b15c0e, white var(--ui-tint, 0%));
-    box-shadow: inset 4px 0 0 #ea7a12; }
+    color: color-mix(in srgb, #b15c0e, white var(--ui-tint, 0%)); }
   div.folder-cover.state-opened {
     box-shadow: inset 0 3px 0 #16a34a, 0 1px 2px rgba(16, 24, 40, 0.05), 0 1px 3px rgba(16, 24, 40, 0.06); }
   div.folder-cover.state-opened > .inner-folder > .block_title {
     color: #0f6d32;
-    color: color-mix(in srgb, #0f6d32, white var(--ui-tint, 0%));
-    box-shadow: inset 4px 0 0 #16a34a; }
+    color: color-mix(in srgb, #0f6d32, white var(--ui-tint, 0%)); }
   div.folder-cover.state-pending {
     box-shadow: inset 0 3px 0 #9333ea, 0 1px 2px rgba(16, 24, 40, 0.05), 0 1px 3px rgba(16, 24, 40, 0.06); }
   div.folder-cover.state-pending > .inner-folder > .block_title {
     color: #7415cb;
-    color: color-mix(in srgb, #7415cb, white var(--ui-tint, 0%));
-    box-shadow: inset 4px 0 0 #9333ea; }
+    color: color-mix(in srgb, #7415cb, white var(--ui-tint, 0%)); }
   div.folder-cover.state-closed {
     box-shadow: inset 0 3px 0 #6b7280, 0 1px 2px rgba(16, 24, 40, 0.05), 0 1px 3px rgba(16, 24, 40, 0.06); }
   div.folder-cover.state-closed > .inner-folder > .block_title {
     color: #4f545f;
-    color: color-mix(in srgb, #4f545f, white var(--ui-tint, 0%));
-    box-shadow: inset 4px 0 0 #6b7280; }
+    color: color-mix(in srgb, #4f545f, white var(--ui-tint, 0%)); }
   div.folder-cover.state-stopped,
   div.folder-cover.state-blocked {
     box-shadow: inset 0 3px 0 #c98a00, 0 1px 2px rgba(16, 24, 40, 0.05), 0 1px 3px rgba(16, 24, 40, 0.06); }
   div.folder-cover.state-stopped > .inner-folder > .block_title,
   div.folder-cover.state-blocked > .inner-folder > .block_title {
     color: #8c6000;
-    color: color-mix(in srgb, #8c6000, white var(--ui-tint, 0%));
-    box-shadow: inset 4px 0 0 #c98a00; }
+    color: color-mix(in srgb, #8c6000, white var(--ui-tint, 0%)); }
   div.folder-cover.state-rejected {
     box-shadow: inset 0 3px 0 #dc2626, 0 1px 2px rgba(16, 24, 40, 0.05), 0 1px 3px rgba(16, 24, 40, 0.06); }
   div.folder-cover.state-rejected > .inner-folder > .block_title {
     color: #a91b1b;
-    color: color-mix(in srgb, #a91b1b, white var(--ui-tint, 0%));
-    box-shadow: inset 4px 0 0 #dc2626; }
+    color: color-mix(in srgb, #a91b1b, white var(--ui-tint, 0%)); }
   div.folder-cover.state-waiting {
     box-shadow: inset 0 3px 0 #65a30d, 0 1px 2px rgba(16, 24, 40, 0.05), 0 1px 3px rgba(16, 24, 40, 0.06); }
   div.folder-cover.state-waiting > .inner-folder > .block_title {
     color: #426a08;
-    color: color-mix(in srgb, #426a08, white var(--ui-tint, 0%));
-    box-shadow: inset 4px 0 0 #65a30d; }
+    color: color-mix(in srgb, #426a08, white var(--ui-tint, 0%)); }
   div.folder-cover.state-wakeup {
     box-shadow: inset 0 3px 0 #15803d, 0 1px 2px rgba(16, 24, 40, 0.05), 0 1px 3px rgba(16, 24, 40, 0.06); }
   div.folder-cover.state-wakeup > .inner-folder > .block_title {
     color: #0c4b24;
-    color: color-mix(in srgb, #0c4b24, white var(--ui-tint, 0%));
-    box-shadow: inset 4px 0 0 #15803d; }
+    color: color-mix(in srgb, #0c4b24, white var(--ui-tint, 0%)); }
   div.folder-cover.state-free {
     box-shadow: inset 0 3px 0 #0284c7, 0 1px 2px rgba(16, 24, 40, 0.05), 0 1px 3px rgba(16, 24, 40, 0.06); }
   div.folder-cover.state-free > .inner-folder > .block_title {
     color: #015c8a;
-    color: color-mix(in srgb, #015c8a, white var(--ui-tint, 0%));
-    box-shadow: inset 4px 0 0 #0284c7; }
+    color: color-mix(in srgb, #015c8a, white var(--ui-tint, 0%)); }
   div.folder-cover.state-template {
     box-shadow: inset 0 3px 0 #4f46e5, 0 1px 2px rgba(16, 24, 40, 0.05), 0 1px 3px rgba(16, 24, 40, 0.06); }
   div.folder-cover.state-template > .inner-folder > .block_title {
     color: #271dd0;
-    color: color-mix(in srgb, #271dd0, white var(--ui-tint, 0%));
-    box-shadow: inset 4px 0 0 #4f46e5; }
+    color: color-mix(in srgb, #271dd0, white var(--ui-tint, 0%)); }
   div.folder-cover.state-hidden {
     box-shadow: inset 0 3px 0 #b58900, 0 1px 2px rgba(16, 24, 40, 0.05), 0 1px 3px rgba(16, 24, 40, 0.06); }
   div.folder-cover.state-hidden > .inner-folder > .block_title {
     color: #785b00;
-    color: color-mix(in srgb, #785b00, white var(--ui-tint, 0%));
-    box-shadow: inset 4px 0 0 #b58900; }
+    color: color-mix(in srgb, #785b00, white var(--ui-tint, 0%)); }
   div.folder-cover .block_title {
     background: none !important;
     border: none;
     border-bottom: 1px solid var(--ui-border);
     border-radius: 0;
-    box-shadow: inset 4px 0 0 var(--ui-border-strong);
-    padding: 4px 0 12px 14px !important;
+    box-shadow: none;
+    padding: 4px 0 12px !important;
     margin-bottom: 16px;
     font-size: 1.35em;
     line-height: 1.3;
@@ -5710,8 +5711,7 @@ div.folder-cover {
   margin-top: 14px;
   padding: 12px 12px 6px !important; }
   .narrow div.folder-cover .block_title {
-    font-size: 1.2em;
-    padding-left: 12px !important; }
+    font-size: 1.2em; }
   .narrow div.folder-cover .crmImage {
     padding: 0 0 10px; }
 
