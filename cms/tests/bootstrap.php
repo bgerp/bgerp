@@ -49,4 +49,9 @@ foreach(array('css/bootstrap.min.css','js/bootstrap.bundle.min.js') as $file) {
  $map=json_decode(file_get_contents($path.'.map'),true);
  check(!empty($map['sourcesContent']),'Self-contained source map');
 }
+// Едноименен SCSS файл би презаписал готовите икони при компилация с PHPSass.
+foreach(array('bootstrap-icons', 'bootstrap-icons.min') as $name) {
+ $base=dirname(__DIR__).'/bootstrap-icons/'.$name;
+ check(is_file($base.'.css') && !is_file($base.'.scss'),'Keep prebuilt Bootstrap Icons CSS outside automatic Sass compilation');
+}
 echo json_encode(array('php'=>PHP_VERSION,'checks'=>$checks))."\n";
