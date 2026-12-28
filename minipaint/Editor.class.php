@@ -186,9 +186,10 @@ class minipaint_Editor extends core_BaseClass
         );
         Mode::set('wrapper', 'page_PureHtml');
         $tpl = getTplFromFile('minipaint/tpl/Editor.shtml');
+        fileman_EditorPage::prepare($tpl, 'img/16/palette.png');
         $tpl->replace(ht::escapeAttr(json_encode($options, JSON_HEX_TAG)), 'OPTIONS');
         $tpl->replace(getTplFromFile('minipaint/5.0.1/body.shtml'), 'CANVAS');
-        $tpl->append('miniPaint', 'PAGE_TITLE');
+        $tpl->append(core_ET::escape(core_Type::escape($state['name'] ?: $options['newTitle'])) . ' • miniPaint', 'PAGE_TITLE');
         $tpl->replace('UTF-8', 'ENCODING');
         $tpl->push('Cache-Control: no-store', 'HTTP_HEADER');
         $tpl->push('minipaint/css/editor.css', 'CSS');

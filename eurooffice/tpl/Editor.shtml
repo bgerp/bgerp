@@ -1,14 +1,17 @@
 <style>
     #eurooffice-holder { position: fixed; top: 0; right: 0; bottom: 0; left: 0; }
-    #eurooffice-error { padding: 20px; }
+    #eurooffice-error { padding: 20px; color: var(--editor-error); }
     #eurooffice-saveas { display: none; position: fixed; top: 0; right: 0; bottom: 0; left: 0; z-index: 10; background: rgba(0, 0, 0, .35); align-items: center; justify-content: center; }
-    #eurooffice-saveas > div { background: #fff; padding: 18px 20px; border-radius: 6px; min-width: 360px; box-shadow: 0 4px 20px rgba(0, 0, 0, .3); }
-    #eurooffice-saveas input { width: 100%; box-sizing: border-box; padding: 6px; margin: 10px 0; font-size: 14px; }
+    #eurooffice-saveas > div { background: var(--ui-surface); color: var(--ui-text); padding: 18px 20px; border-radius: 6px; width: min(400px, 94vw); box-sizing: border-box; overflow-wrap: anywhere; box-shadow: 0 4px 20px rgba(0, 0, 0, .3); }
+    #eurooffice-saveas input, #eurooffice-saveas button { background: var(--ui-bg-soft); color: var(--ui-text); border: 1px solid var(--ui-border-strong); border-radius: 4px; padding: 6px 10px; }
+    #eurooffice-saveas input { width: 100%; box-sizing: border-box; margin: 10px 0; font-size: 16px; }
+    #eurooffice-saveas a { color: var(--ui-link); }
+    #eurooffice-saveas .ok { background: var(--ui-accent-strong); color: white; }
     #eurooffice-saveas .buttons { text-align: right; }
     #eurooffice-saveas button { margin-left: 8px; padding: 5px 12px; }
     #eurooffice-saveas .msg { font-size: 13px; margin-top: 6px; }
 </style>
-<div id="eurooffice-holder" data-config="[#CONFIG#]" data-frame="[#FRAME_ID#]" data-save-as="[#SAVE_AS_URL#]" data-images="[#IMAGES_URL#]" data-image="[#IMAGE_URL#]" data-error="|Редакторът не се зареди. Проверете адреса на сървъра на Euro-Office в настройките на пакета|*."
+<div id="eurooffice-holder" data-config="[#CONFIG#]" data-dark-token="[#DARK_TOKEN#]" data-frame="[#FRAME_ID#]" data-save-as="[#SAVE_AS_URL#]" data-images="[#IMAGES_URL#]" data-image="[#IMAGE_URL#]" data-error="|Редакторът не се зареди. Проверете адреса на сървъра на Euro-Office в настройките на пакета|*."
      data-images-title="|Вмъкване на картинка||Insert image|*" data-images-close="|Затвори||Close|*" data-images-error="|Картинката не беше вмъкната||The image was not inserted|*"
      data-check="[#CHECK_URL#]" data-timeout="[#TIMEOUT#]" data-ended="|Сесията приключи или правата за файла се промениха. Отворете файла отново от bgERP.||Your session ended or file permissions changed. Reopen the file from bgERP.|*">
     <div id="[#FRAME_ID#]"></div>

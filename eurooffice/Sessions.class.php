@@ -263,6 +263,14 @@ class eurooffice_Sessions extends core_Manager
 
         Mode::set('wrapper', 'page_Empty');
         $tpl = getTplFromFile('eurooffice/tpl/Editor.shtml');
+        $icons = array('word' => 'docx', 'cell' => 'xlsx', 'slide' => 'pptx');
+        if (fileman_EditorPage::prepare($tpl, 'fileman/icons/32/' . $icons[$config['documentType']] . '.png')) {
+            // Изборът на v2 е в браузъра. Двата подписа са за една и съща сесия и права.
+            $dark = $config;
+            unset($dark['token']);
+            $dark['editorConfig']['customization']['uiTheme'] = 'theme-dark';
+            $tpl->replace(eurooffice_Jwt::encode($dark, eurooffice_Setup::get('SECRET')), 'DARK_TOKEN');
+        }
         $tpl->replace(self::FRAME_ID, 'FRAME_ID');
         $tpl->replace(ht::escapeAttr(json_encode($config, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES)), 'CONFIG');
         $tpl->replace(ht::escapeAttr(toUrl(array(get_called_class(), 'check', 'fh' => $fh, 'ajax_mode' => 1))), 'CHECK_URL');
@@ -276,7 +284,7 @@ class eurooffice_Sessions extends core_Manager
             // Без опашката за качване: изборът е за редактора, а не за поле във форма
             fileman_Files::addPickerAssets($tpl, false);
         }
-        $tpl->prepend(core_Type::escape($fRec->name), 'PAGE_TITLE');
+        $tpl->prepend(core_ET::escape(core_Type::escape($fRec->name ?? '')), 'PAGE_TITLE');
         $tpl->push(rtrim(eurooffice_Setup::get('URL'), '/') . '/web-apps/apps/api/documents/api.js', 'JS');
         $tpl->push('eurooffice/js/editor.js', 'JS');
         jquery_Jquery::run($tpl, 'euroofficeInit();');
