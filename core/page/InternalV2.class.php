@@ -82,11 +82,17 @@ class core_page_InternalV2 extends core_page_InternalModern
     {
         $page->push('css/modern-v2.css', 'CSS');
         $page->prepend(' ' . $this->bodyClass, 'BODY_CLASS_NAME');
+        $this->applyThemeColors($page);
+        $page->append("<script>try { if (localStorage.getItem('v2DarkMode') === '1') document.documentElement.classList.add('v2-dark'); } catch (e) {}</script>", 'HEAD');
+    }
 
+
+    /** Цветовете на инсталацията и за самостоятелни страници със собствени стилове. */
+    public function applyThemeColors($page)
+    {
         $themeColor = $this->getThemeColor();
         $page->appendOnce("\n<meta name=\"theme-color\" content=\"{$themeColor}\">", 'HEAD');
         $page->append($this->getThemeStyles($themeColor), 'STYLES');
-        $page->append("<script>try { if (localStorage.getItem('v2DarkMode') === '1') document.documentElement.classList.add('v2-dark'); } catch (e) {}</script>", 'HEAD');
     }
 
 
