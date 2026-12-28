@@ -1554,7 +1554,8 @@ class ai_Dialogs extends core_Master
         }
 
         $waiting = $id ? ai_DialogTurns::getWaitingTurn($id) : null;
-        $form = $this->prepareQuestionForm($context, $rec, $waiting);
+        // Страницата, от която се пита, идва с всяко изпращане и не става избран контекст на формата.
+        $form = $this->prepareQuestionForm(isset($context['view']) ? array() : $context, $rec, $waiting);
         // Нов разговор със същия въпрос като първия ход на друг разговор
         if (!$rec && ($copyTurnId = Request::get('copyTurn', 'int'))) {
             $copyTurn = ai_DialogTurns::fetch($copyTurnId);

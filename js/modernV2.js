@@ -549,6 +549,7 @@ function v2InitSidePanel($app, isNarrow) {
     var resume;
     var pendingEmpty = false;
     var chatLoad = 0;
+    var clickedRow;
     var activeDocument;
     var $toggle = $('#framecontentTop > .v2-panel-toggle');
     var focusOnLoad = false;
@@ -661,8 +662,70 @@ function v2InitSidePanel($app, isNarrow) {
         return url.href;
     }
 
+    // Филтрите и страницирането в списъка не го правят друга страница.
+    function pageKey() {
+        try {
+            var hint = JSON.parse(frame.dataset.pageHint);
+            delete hint.selection;
+            return JSON.stringify(hint);
+        } catch (e) {}
+        return location.pathname + location.search;
+    }
+
+    // Редът на документа в нишката, който съдържа елемента.
+    function documentRow(node) {
+        var element = node && (node.nodeType === 1 ? node : node.parentElement);
+        return element && element.closest('tr[data-document-handle]');
+    }
+
+    // Към страницата на нишка добавяме документа, който потребителят най-вероятно гледа:
+    // маркиран текст, после последното щракване, после най-видимите. Сървърът проверява избора.
+    function currentPage() {
+        var hint = frame.dataset.pageHint;
+        try {
+            var page = JSON.parse(hint);
+            if (!page.threadId) return hint;
+
+            var selection = window.getSelection();
+            var text = selection.toString().trim();
+            var row = text && documentRow(selection.anchorNode);
+            if (row) {
+                page.marked = text.slice(0, 1500);
+                page.markedIn = row.dataset.documentHandle;
+                return JSON.stringify(page);
+            }
+
+            var rows = [];
+            $app.find('tr[data-document-handle]').each(function () {
+                if (this.querySelector('.hidden-document')) return;
+                var box = this.getBoundingClientRect();
+                var height = Math.min(box.bottom, window.innerHeight) - Math.max(box.top, 0);
+                if (height > 0) rows.push({row: this, height: height});
+            });
+            rows.sort(function (a, b) { return b.height - a.height; });
+            var seen = function (share) {
+                return rows.filter(function (item) { return item.height >= rows[0].height * share; });
+            };
+            if (seen(0.5).some(function (item) { return item.row === clickedRow; })) {
+                page.clicked = clickedRow.dataset.documentHandle;
+            } else if (rows.length) {
+                page.visible = seen(0.7).slice(0, 3).map(function (item) { return item.row.dataset.documentHandle; });
+            }
+            return JSON.stringify(page);
+        } catch (e) { return hint; }
+    }
+
+    // Документът или папката от бутона „Аида“ важат за страницата, на която са избрани.
+    // На друга страница остават само заедно с неизпратения въпрос за тях.
     function readChat() {
-        try { return JSON.parse(sessionStorage.getItem(chatKey)); } catch (e) { return null; }
+        try {
+            var state = JSON.parse(sessionStorage.getItem(chatKey));
+            if (state && (state.containerId || state.folderId) && !state.draft && state.page !== pageKey()) {
+                sessionStorage.removeItem(chatKey);
+                return null;
+            }
+            return state;
+        } catch (e) { return null; }
     }
 
     // При Назад браузърът може да възстанови документа в рамката без атрибут src.
@@ -786,6 +849,7 @@ function v2InitSidePanel($app, isNarrow) {
             markActiveDialog();
         }
         newDialog.hidden = !id;
+        if (state) state.page = pageKey();
         try {
             if (state) sessionStorage.setItem(chatKey, JSON.stringify(state));
             else sessionStorage.removeItem(chatKey);
@@ -961,6 +1025,9 @@ function v2InitSidePanel($app, isNarrow) {
                 showPanel(link, {dialog: id});
             }, true);
         }
+        $app[0].addEventListener('mousedown', function (e) {
+            clickedRow = documentRow(e.target) || clickedRow;
+        }, true);
         window.addEventListener('pagehide', saveDraft);
         // При Назад/Напред браузърът може да върне цялата стара страница заедно
         // с предишното съдържание на iframe-а, дори след вече изпратен въпрос.
@@ -1069,7 +1136,7 @@ function v2InitSidePanel($app, isNarrow) {
                     ['containerId', 'threadId', 'folderId'].forEach(function (key) { data.delete(key); });
                 }
                 if (frame.dataset.pageHint && !data.has('containerId') && !data.has('folderId')) {
-                    data.set('aidaPage', frame.dataset.pageHint);
+                    data.set('aidaPage', currentPage());
                 }
             });
             if (input && !input.placeholder) input.placeholder = frame.getAttribute('data-placeholder');
