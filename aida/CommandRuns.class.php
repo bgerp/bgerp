@@ -68,6 +68,10 @@ class aida_CommandRuns extends core_Manager
     const RUN_COMMANDS = array('schedules.notifyOwner', 'schedules.markDocuments');
 
 
+    /** Командите за самия разговор; в задача по разписание ги спира ai_TaskEngine::FORBIDDEN */
+    const DIALOG_COMMANDS = array('dialogs.notify', 'dialogs.share');
+
+
     /** Командите, които свързват документ с разговора: прочетен, създаден или променен */
     const LINKS = array('documents.get' => 'source', 'documents.create' => 'created', 'documents.createNote' => 'created', 'documents.createComment' => 'created', 'emails.create' => 'created',
         'documents.addRow' => 'modified', 'documents.addProducts' => 'modified', 'documents.editRow' => 'modified', 'documents.deleteRow' => 'modified', 'documents.edit' => 'modified',
@@ -439,6 +443,9 @@ class aida_CommandRuns extends core_Manager
                 if ($actor) $actorSudo = core_Users::sudo($actor);
             } elseif ($rec->command === 'docStatuses.add') {
                 $args += array_filter(array('dialogId' => self::getDialogId($turn)));
+            } elseif (in_array($rec->command, self::DIALOG_COMMANDS, true)) {
+                // Само разговорът на въпроса, каквото и да е поискал сървърът
+                $args = array('dialogId' => self::getDialogId($turn), 'key' => $rec->ref) + $args;
             }
             $res = aida_Commands::fromProtection(aida_Protection::run($rec->command, function () use ($rec, $args, $turn) {
                 return aida_Commands::run($rec->command, (int) $rec->version, $args, self::getContext($rec, $turn));
