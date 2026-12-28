@@ -98,7 +98,25 @@ class fileman_Upload extends core_Manager
         self::addTransportAssets($tpl);
         $tpl->push('fileman/js/uploadCenter.js', 'JS', true);
         $tpl->push('fileman/css/uploadCenter.css', 'CSS', true);
-        $tpl->appendOnce('filemanUploadCenter(' . json_encode($settings, JSON_HEX_TAG) . ');', 'SCRIPTS');
+        self::initUploadComponent($tpl, 'filemanUploadCenter', $settings);
+    }
+
+
+    /**
+     * В публичните страници JS файловете са с defer и още не са изпълнени при SCRIPTS.
+     * В диалозите и при AJAX опресняване запазваме незабавното стартиране.
+     */
+    private static function initUploadComponent($tpl, $method, $settings)
+    {
+        $component = explode('.', $method, 2)[0];
+        $json = json_encode($settings, JSON_HEX_TAG);
+        $tpl->appendOnce("
+            (function (init) {
+                if (window.{$component}) init();
+                else document.addEventListener('DOMContentLoaded', init, {once: true});
+            })(function () {
+                {$method}({$json});
+            });", 'SCRIPTS');
     }
 
 
@@ -833,7 +851,7 @@ class fileman_Upload extends core_Manager
             $settings['media']['player'] = fileman_RichtextMedia::playerLabels() +
                 array('js' => sbf($assets['js'], ''), 'css' => sbf($assets['css'], ''));
         }
-        $tpl->appendOnce('filemanPicker.configure(' . json_encode($settings, JSON_HEX_TAG) . ');', 'SCRIPTS');
+        self::initUploadComponent($tpl, 'filemanPicker.configure', $settings);
     }
 
 
