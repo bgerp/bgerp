@@ -328,6 +328,33 @@ class type_Users extends type_Keylist
     
     
     /**
+     * Добавя в началото на опциите потребител, който липсва в тях, напр. партньор или потребител без екип.
+     * Само за имащите права да виждат всички потребители
+     *
+     * @param mixed $userId - id на потребител. Другите стойности, напр. "екип_потребител", се пропускат
+     */
+    public function addUserOption($userId)
+    {
+        if (empty($userId) || !is_numeric($userId) || !haveRole($this->params['rolesForAll'])) {
+
+            return;
+        }
+
+        if (!$uRec = core_Users::fetch((int) $userId)) {
+
+            return;
+        }
+
+        $this->prepareOptions();
+
+        $option = new stdClass();
+        $option->title = $uRec->nick . ' (' . $uRec->names . ')';
+        $option->keylist = "|{$uRec->id}|";
+        $this->options = array($uRec->id => $option) + (array) $this->options;
+    }
+
+
+    /**
      * Рендира HTML инпут поле
      */
     public function renderInput_($name, $value = '', &$attr = array())
