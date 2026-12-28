@@ -492,6 +492,8 @@ class aida_CommandRuns extends core_Manager
 
                 return array('classId' => (int) core_Classes::getId('ai_Dialogs'), 'objectId' => $dialogId);
             },
+            // Файловете минават по връзката на самия въпрос
+            'transfer' => function ($operation, $params) use ($turn) { return aida_Servers::call($operation, array('turnKey' => $turn->turnKey) + $params, $turn->serverId ?? null); },
             'fileDrafts' => 'ai_FileDrafts', 'memories' => 'ai_Memories', 'memorySource' => $source, 'noteSources' => array(array('ai_Briefs', 'getNotes'), array('ai_Memories', 'getNotes'), array('aida_utility_ObjectNotes', 'getStatusNotes')),
             'scheduledTasks' => array('ai_ScheduledTasks', 'ai_ScheduledTaskRuns'), 'dialogs' => array('ai_Dialogs', 'ai_DialogTurns', 'ai_DialogComments', 'ai_Reports'),
             'identity' => array('aidaId' => array('aida_ServiceUser', 'getId'), 'authorId' => array('aida_TaskGrants', 'authorId')),

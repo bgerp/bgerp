@@ -39,6 +39,26 @@ class aida_command_Files
                     'required'   => array('fh'),
                 ),
             ),
+            // Праща файла на сървъра; големият - с няколко команди (виж aida_utility_FileTransfer)
+            'files.send' => array(
+                'version' => 1,
+                'write'   => false,
+                'params'  => array(
+                    'type'       => 'object',
+                    'properties' => array('fh' => $text, 'extensions' => $list),
+                    'required'   => array('fh'),
+                ),
+            ),
+            // Взема готов файл от сървъра
+            'files.receive' => array(
+                'version' => 1,
+                'write'   => true,
+                'params'  => array(
+                    'type'       => 'object',
+                    'properties' => array('name' => $text, 'sha256' => $text, 'size' => $int),
+                    'required'   => array('name', 'sha256', 'size'),
+                ),
+            ),
             'files.search' => array(
                 'version' => 1,
                 'write'   => false,
@@ -190,6 +210,12 @@ class aida_command_Files
      */
     protected function work($command, $args, $context)
     {
+        if (in_array($command, array('files.send', 'files.receive'), true)) {
+            // Без сървър няма накъде да се пренася
+            if (empty($context['transfer'])) return aida_Commands::error('unavailable', 'Files are transferred only to a remote server.');
+
+            return $command === 'files.send' ? aida_utility_FileTransfer::send($args, $context['transfer']) : aida_utility_FileTransfer::receive($args, $context['transfer']);
+        }
         $run = array(
             'files.listArchive' => function () use ($args) { return aida_utility_Archive::run($args); },
             'files.extractArchive' => function () use ($args, $context) { return aida_utility_Archive::run($args, true, isset($context['archiveLimits']) ? call_user_func($context['archiveLimits']) : array()); },
