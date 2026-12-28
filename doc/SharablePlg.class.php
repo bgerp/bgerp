@@ -228,20 +228,18 @@ class doc_SharablePlg extends core_Plugin
         
         foreach ($sharedWith as $userId => $seenDate) {
             $nick = crm_Profiles::createLink($userId);
-            
+            $readTime = '';
             if (!empty($seenDate)) {
-                $seenDate = mb_strtolower(core_DateTime::mysql2verbal($seenDate, 'smartTime'));
-                $seenDate = " ({$seenDate})";
+                // Кешът на документа запазва и текстовата дата за класическия изглед.
+                $hint = tr('Прочетено на||Read on') . ' ' . strip_tags(dt::mysql2verbal($seenDate, 'd.m.Y H:i'));
+                $date = mb_strtolower(dt::mysql2verbal($seenDate, 'smartTime'));
+                $readTime = ht::createElement('span', array('data-read-at' => $hint), " ({$date})");
             }
-            
-            $html[] = "<span style='color:var(--ui-emphasis, black);'>" . $nick . "</span>{$seenDate}";
+
+            $html[] = "<span class='share-recipient'><span style='color:var(--ui-emphasis, black);'>{$nick}</span>{$readTime}</span>";
         }
-        
-        $htmlStr = implode(', ', $html);
-        
-        $htmlStr = "{$htmlStr}";
-        
-        return $htmlStr;
+
+        return implode("<span class='share-separator'>, </span>", $html);
     }
     
     

@@ -2756,8 +2756,19 @@ body.modern-v2 .listRows > table.listTable > tbody > tr > td.rowtools-column:has
     transform: rotate(180deg);
 }
 
-.narrow.modern-v2 .toolbar-first > .button {
-    vertical-align: middle;
+// Разстоянието между бутоните не зависи от интервалите в HTML на лентата.
+.narrow.modern-v2 .toolbar .toolbar-first {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 4px;
+    > .button {
+        margin: 0;
+        &:not(.more-btn):not(.linkWithIcon) {
+            padding-inline: 6px !important;
+        }
+    }
+    > input.more-btn { margin-right: 2px; }
 }
 
 .narrow.modern-v2 .toolbar-first > input.more-btn.arrowDown:not(.textBtn) {
@@ -3126,9 +3137,15 @@ div.statuses-error {
     border-radius: $ui-radius-sm;
 }
 
-// Монохромна икона, която следва цвета на съобщението и при смяна на темата.
-@mixin v2-toast-icon($path) {
-    --toast-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='#{$path}'/%3E%3C/svg%3E");
+// Монохромни SVG икони, които следват цвета на елемента при смяна на темата.
+@mixin v2-symbol($path, $fill: none) {
+    --ui-symbol: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='#{$fill}' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='#{$path}'/%3E%3C/svg%3E");
+}
+
+@mixin v2-symbol-mask {
+    background: currentColor;
+    -webkit-mask: var(--ui-symbol) center / contain no-repeat;
+    mask: var(--ui-symbol) center / contain no-repeat;
 }
 
 @media screen {
@@ -3150,7 +3167,7 @@ div.statuses-error {
 
         .toast-item {
             --toast-accent: var(--ui-link);
-            @include v2-toast-icon("M21 12a9 9 0 1 1-18 0 9 9 0 1 1 18 0M12 8h.01M11 12h1v4h1");
+            @include v2-symbol("M21 12a9 9 0 1 1-18 0 9 9 0 1 1 18 0M12 8h.01M11 12h1v4h1");
             margin: 10px 0 0;
             padding: 14px 44px 14px 46px;
             border: 1px solid $ui-border;
@@ -3166,15 +3183,15 @@ div.statuses-error {
 
             &.toast-type-success {
                 --toast-accent: var(--ui-positive, #15803d);
-                @include v2-toast-icon("M21 12a9 9 0 1 1-18 0 9 9 0 1 1 18 0M8 12l3 3 5-6");
+                @include v2-symbol("M21 12a9 9 0 1 1-18 0 9 9 0 1 1 18 0M8 12l3 3 5-6");
             }
             &.toast-type-warning {
                 --toast-accent: var(--ui-warning, #a16207);
-                @include v2-toast-icon("M10.3 4a2 2 0 0 1 3.4 0l8 13.8a2 2 0 0 1-1.7 3H4a2 2 0 0 1-1.7-3zM12 9v4m0 4h.01");
+                @include v2-symbol("M10.3 4a2 2 0 0 1 3.4 0l8 13.8a2 2 0 0 1-1.7 3H4a2 2 0 0 1-1.7-3zM12 9v4m0 4h.01");
             }
             &.toast-type-error {
                 --toast-accent: var(--ui-negative, #dc2626);
-                @include v2-toast-icon("M8 3h8l5 5v8l-5 5H8l-5-5V8zM12 8v5m0 3h.01");
+                @include v2-symbol("M8 3h8l5 5v8l-5 5H8l-5-5V8zM12 8v5m0 3h.01");
             }
             > p {
                 margin: 0;
@@ -3192,9 +3209,7 @@ div.statuses-error {
         }
 
         .toast-item-image, .toast-item-close:before {
-            background: currentColor;
-            -webkit-mask: var(--toast-icon) center / contain no-repeat;
-            mask: var(--toast-icon) center / contain no-repeat;
+            @include v2-symbol-mask;
         }
         .toast-item-image {
             position: absolute;
@@ -3218,7 +3233,7 @@ div.statuses-error {
             color: $ui-text-muted;
             cursor: pointer;
             &:before {
-                @include v2-toast-icon("M6 6l12 12M18 6L6 18");
+                @include v2-symbol("M6 6l12 12M18 6L6 18");
                 content: "";
                 width: 18px;
                 height: 18px;
@@ -3441,7 +3456,7 @@ $ui-control-height: 32px;
     background: rgba($c, 0.08) !important;
     box-shadow: inset 4px 0 0 $c;
     @include v2-tinted-text(darken($c, 12%));
-    a, span {
+    a:not(.profile), span:not(.timeSpan) {
         @include v2-tinted-text(darken($c, 12%));
     }
 }
@@ -4083,12 +4098,32 @@ $bookmark-width: 280px;
     font-weight: 600;
     color: $ui-text-soft;
     text-decoration: none;
+    &.v2-aida-toggle {
+        position: relative;
+        background-image: none !important;
+        padding-left: 39px !important;
+        &:before {
+            content: "";
+            position: absolute;
+            left: 8px;
+            width: 23px;
+            height: 23px;
+            @include v2-symbol("M10 5C11.3 11 12 11.7 18 13C12 14.3 11.3 15 10 21C8.7 15 8 14.3 2 13C8 11.7 8.7 11 10 5ZM19 2v6m-3-3h6M19 17v4m-2-2h4", black);
+            @include v2-symbol-mask;
+            background: linear-gradient(135deg, #8b5cf6, #2563eb 75%);
+        }
+    }
     &[aria-expanded="true"] {
         display: none;
     }
     &:hover, &:focus-visible {
         background-color: $ui-bg-muted;
         color: var(--ui-accent-strong-text, var(--ui-accent-strong));
+    }
+}
+@media screen {
+    html.v2-dark #framecontentTop > a.v2-aida-toggle:before {
+        background: linear-gradient(135deg, #d8b4fe, #70c4ff 75%);
     }
 }
 @media screen and (max-width: 700px) {
@@ -4099,6 +4134,10 @@ $bookmark-width: 280px;
         overflow: hidden;
         text-indent: 100%;
         white-space: nowrap;
+        &.v2-aida-toggle {
+            padding: 0 !important;
+            &:before { left: 6px; width: 24px; height: 24px; }
+        }
     }
     #framecontentTop.v2-topbar {
         padding: 0 8px;
@@ -4730,22 +4769,46 @@ html.v2-embed body.narrow .aiChat-askFields div.richEdit textarea[name="question
         ul.history.summary {
             display: flex;
             flex-wrap: wrap;
+            max-width: 100%;
             justify-content: center;
-            gap: 4px 10px;
+            gap: 4px;
             margin: 8px 0 0;
             padding: 0;
-            font-size: 0.85em;
+            font-size: 12px;
             li {
-                display: inline-block;
+                display: flex;
+                max-width: 100%;
                 margin: 0;
                 padding: 0;
-                a {
-                    color: $ui-text-muted;
-                    b {
-                        color: $ui-text;
-                        margin-right: 3px;
-                    }
+                > a, > span {
+                    display: inline-flex;
+                    align-items: center;
+                    justify-content: center;
+                    flex-wrap: wrap;
+                    min-width: 0;
+                    white-space: normal;
+                    overflow-wrap: anywhere;
+                    gap: 4px;
+                    padding: 4px 7px;
+                    min-height: 18px;
+                    background: $ui-bg-muted;
+                    border-radius: $ui-radius-sm;
+                    color: $ui-text-soft;
                 }
+                a:hover { background: var(--ui-accent-soft); }
+                b {
+                    background: none !important;
+                    color: $ui-heading !important;
+                    font-size: 13px;
+                    padding: 0;
+                    margin: 0;
+                }
+                span { color: $ui-text-soft; padding: 0; margin: 0; font-size: inherit; }
+                &.open b, &._received b, &.export b { color: $ui-link !important; }
+                &.send b, &.fax b { color: var(--ui-positive, #15803d) !important; }
+                &._returned b, &.changed b, &.forward b { color: var(--ui-negative, #b91c1c) !important; }
+                &.download b { color: var(--ui-visited, #78278c) !important; }
+                &.expenseSummary b { color: var(--ui-warning, #99520a) !important; }
             }
         }
     }
@@ -4824,39 +4887,263 @@ html.v2-embed body.narrow .aiChat-askFields div.richEdit textarea[name="question
     max-width: 1050px;
 }
 
-/* тесен екран: лявата колона става ред над документа */
+/* На телефон авторът и документът са в една и съща клетка. */
 .narrow .doc_Containers > .single-thread > .listRows > table.listTable {
-    border-radius: $ui-radius;
+    background: transparent;
+    border-radius: 0;
     > thead {
         display: none;
     }
+    > tbody {
+        display: grid;
+        grid-template-columns: unquote("minmax(0, 1fr)");
+        gap: 12px;
+    }
     > tbody > tr {
         grid-template-columns: unquote("minmax(0, 1fr)");
+        border: 1px solid $ui-border;
+        border-radius: $ui-radius-lg;
     }
     > tbody > tr > td:first-child {
-        flex-direction: row;
-        flex-wrap: wrap;
-        justify-content: flex-start;
-        gap: 4px 10px;
-        padding: 8px 10px;
-        border-right: none !important;
-        border-bottom: 1px solid $ui-border !important;
+        display: block;
+        padding: 10px;
+        background: transparent;
+        border: none !important;
         text-align: left;
-        .gravatar-box img, .gravatar-box .v2-avatar-initial {
-            --avatar-size: 32px;
-            margin: 0;
+        .profile-summary {
+            display: flex;
+            align-items: center;
+            justify-content: flex-end;
+            flex-wrap: wrap;
+            gap: 3px 4px;
+            margin-bottom: 8px;
+            font-size: 13px;
+            color: $ui-text-soft;
+            .clearfix21 { display: none; }
+            .fleft {
+                float: none;
+                padding: 0;
+                min-width: 0;
+                white-space: normal;
+                overflow-wrap: anywhere;
+            }
+            > .fleft:first-child {
+                display: flex;
+                align-items: center;
+                gap: 8px;
+                margin-right: auto;
+                order: -2;
+                > .fleft:first-child { flex-shrink: 0; }
+                .profile { font-size: 14px; font-weight: 600; white-space: normal; }
+                img, .v2-avatar-initial {
+                    --avatar-size: 36px;
+                    display: block;
+                    width: 36px !important;
+                    height: 36px !important;
+                    min-height: 0 !important;
+                    border-radius: 50%;
+                    object-fit: cover;
+                }
+            }
+            // Всеки брояч участва в реда на автора. Пренасят се само тези,
+            // за които не остава място, като вижданията са с предимство.
+            > .fleft + .fleft, ul.history.summary { display: contents; }
+            ul.history.summary li {
+                &.open { order: -1; }
+                > a, > span {
+                    padding: 3px 5px;
+                    gap: 3px;
+                }
+            }
         }
-        ul.history.summary {
-            margin: 0;
-        }
-    }
-    > tbody > tr > td:nth-child(2) {
-        padding: 10px 10px 14px;
     }
 }
 
-.narrow .doc_Containers > .thread-opened > .listRows > table.listTable > tbody > tr > td:first-child {
-    border-bottom-color: rgba($st-opened, 0.45) !important;
+.narrow .doc_Containers > .thread-opened > .listRows > table.listTable > tbody > tr {
+    border-color: rgba($st-opened, 0.45);
+}
+
+@media screen {
+    .document .header .document-state > .timeSpan {
+        color: var(--ui-document-time, inherit);
+    }
+
+    // Действията остават вдясно от заглавието, независимо от дължината му.
+    .single-thread .document .header > .docBgIcon {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: flex-start;
+        background-position: 2px 7px;
+        padding: 0;
+        > .clearfix21, .pluginCountButtonNub { display: none; }
+        .document-title-group {
+            flex: 1;
+            min-width: 0;
+            overflow-wrap: anywhere;
+            padding: 5px 4px 5px 0;
+            line-height: 20px;
+            .document-name { color: inherit !important; }
+        }
+        .document-settings-left { display: contents; }
+        .documentTags {
+            order: 2;
+            top: 0;
+            white-space: normal;
+            flex-basis: 100%;
+        }
+        .document-settings, .document-settings > span, .document-settings-left > span:not(.documentTags) {
+            display: inline-flex;
+            align-items: center;
+            height: auto;
+            position: static;
+            float: none;
+        }
+        .document-settings { margin-left: auto; }
+        .document-settings .linkWithIcon, .document-settings-left > span:not(.documentTags) > .linkWithIcon {
+            top: auto;
+            margin: 0;
+            padding: 0 !important;
+            background-position: center !important;
+            height: 32px;
+            width: 32px;
+            border-radius: $ui-radius-sm;
+            opacity: 1;
+        }
+        a.linkWithIcon:hover { background-color: $ui-bg-muted; }
+        .docSettingsCnt {
+            top: auto;
+            background: none;
+            border: 0;
+            padding: 0 4px 0 0;
+            line-height: 30px;
+            font-size: 13px;
+            font-weight: 600;
+            > span { color: $ui-text-soft !important; }
+        }
+        $heart: "M20.5 5.5a5.6 5.6 0 0 0-8 .2L12 6.3l-.5-.6a5.6 5.6 0 0 0-8 7.8L12 21l8.5-7.5a5.6 5.6 0 0 0 0-8Z";
+        .linkWithIcon.liked, .linkWithIcon.disliked {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            background-image: none !important;
+            &:before {
+                content: "";
+                width: 19px;
+                height: 19px;
+                @include v2-symbol($heart);
+                @include v2-symbol-mask;
+                background: $ui-text-soft;
+            }
+            &.liked:before {
+                @include v2-symbol($heart, black);
+                background: var(--ui-heart, #db2777);
+            }
+        }
+    }
+    .narrow .single-thread .document .header {
+        padding: 5px 4px 5px 9px;
+        // Състоянието заема цял ред под заглавието и бутоните.
+        .document-title-group:has(> .document-name) { display: contents; }
+        .document-state:empty { display: none; }
+        .document-name {
+            flex: 1;
+            min-width: 0;
+            padding: 5px 4px 5px 0;
+        }
+        .document-state:not(:empty) {
+            order: 1;
+            flex-basis: 100%;
+            padding-bottom: 3px;
+            font-size: 0.9em;
+            color: $ui-text-soft !important;
+        }
+    }
+
+    .document div.sharing-history {
+        display: flow-root;
+        padding: 4px 0 0;
+        margin-top: 12px;
+        border-color: $ui-border;
+        // Само първият ред на получателите отстъпва място за заглавието.
+        .sharing-history-title {
+            float: right;
+            display: flex;
+            align-items: center;
+            gap: 4px;
+            margin: 4px 0 0 4px;
+            min-height: 30px;
+            padding: 0;
+            position: static;
+            background: none !important;
+            border: none;
+            font-size: 13px;
+            font-weight: 600;
+            color: $ui-text-soft !important;
+            &:before {
+                content: "";
+                width: 16px;
+                height: 16px;
+                @include v2-symbol("M9 12a3 3 0 1 1-6 0a3 3 0 1 1 6 0m12-7a3 3 0 1 1-6 0a3 3 0 1 1 6 0m0 14a3 3 0 1 1-6 0a3 3 0 1 1 6 0M8.6 10.5l6.8-4M8.6 13.5l6.8 4");
+                @include v2-symbol-mask;
+            }
+        }
+        .share-separator { display: none; }
+        .share-recipient {
+            display: inline-flex;
+            align-items: center;
+            vertical-align: middle;
+            background: $ui-bg-soft;
+            border: 1px solid $ui-border;
+            border-radius: 16px;
+            padding: 0 6px;
+            margin: 4px 4px 0 0;
+            min-height: 30px;
+            font-size: 13px;
+            overflow-wrap: anywhere;
+            max-width: unquote("calc(100% - 4px)");
+            box-sizing: border-box;
+            .profile { white-space: normal; }
+        }
+        button.v2-read-receipt {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            flex: none;
+            width: 28px;
+            height: 28px;
+            margin: 0 -6px 0 0;
+            padding: 0 !important;
+            border: none !important;
+            border-radius: 16px !important;
+            background: none;
+            box-shadow: none;
+            color: $ui-link;
+            cursor: pointer;
+            &:hover, &:focus-visible { background: var(--ui-accent-soft); }
+            &:before {
+                content: "";
+                width: 17px;
+                height: 17px;
+                @include v2-symbol("M2 12Q12-3 22 12Q12 27 2 12ZM15 12a3 3 0 1 1-6 0a3 3 0 1 1 6 0");
+                @include v2-symbol-mask;
+            }
+        }
+    }
+    .v2-read-hint {
+        position: fixed;
+        z-index: 10000;
+        pointer-events: none;
+        max-width: unquote("calc(100vw - 16px)");
+        box-sizing: border-box;
+        border: 1px solid $ui-border-strong;
+        border-radius: $ui-radius;
+        box-shadow: $ui-shadow-lg;
+        background: $ui-surface;
+        color: $ui-text;
+        padding: 7px 10px;
+        font-size: 14px;
+    }
+    html.v2-dark { --ui-heart: #ff82b7; }
 }
 
 /* бутонът "Изпращане" в чата на Аида е без икона (chat.css го оформя като цветен пил) */
@@ -5460,6 +5747,72 @@ div.folder-cover {
     }
 }
 
+@media screen {
+    // В широкия профил статусът е върху градиент. Датите и заместниците
+    // имат нужда от същия фон като в останалата част на визитката.
+    .wide .user-profile .user-title .personStatus {
+        background: $ui-surface;
+        color: $ui-text-soft !important;
+        text-shadow: none;
+        padding: 2px 6px;
+        border-radius: $ui-radius-sm;
+        width: fit-content;
+    }
+    // Външната корица си остава на място. Само секцията с широка таблица се превърта.
+    .narrow .v2-content {
+        .singleView > .scrolling-holder:has(> .user-profile) {
+            overflow: visible !important;
+        }
+        div.folder-cover, .user-profile {
+            box-sizing: border-box;
+            min-width: 0;
+            max-width: 100% !important;
+            overflow-wrap: anywhere;
+            .detail-info, .top-tab-content, .inner-folder {
+                box-sizing: border-box;
+                min-width: 0;
+                max-width: 100%;
+            }
+            .groupList, .scrolling-holder {
+                max-width: 100% !important;
+                overflow-x: auto;
+            }
+            .block_title, .group-link, .groupTitle { white-space: normal; }
+        }
+        .user-profile {
+            display: block;
+            background: $ui-surface !important;
+            border: 1px solid $ui-border;
+            border-radius: $ui-radius;
+            .user-title {
+                height: auto;
+                padding: 12px;
+                align-items: center;
+                gap: 12px;
+                text-shadow: none;
+                color: $ui-heading;
+                background: $ui-bg-soft;
+                .nickBlock { min-width: 0; white-space: normal; }
+                .user-name { font-size: 1.05em; }
+                .personStatus, .linkWithIcon:not(.profile) {
+                    color: $ui-text-soft !important;
+                }
+            }
+            .profile-image > div, .profile-image > a {
+                position: static;
+                width: 60px;
+                height: 60px;
+                border: 2px solid $ui-surface;
+                .v2-avatar-initial { --avatar-size: 60px; }
+            }
+            .detail-info {
+                line-height: 1.45;
+                .groupTitle { background: $ui-surface; }
+            }
+        }
+    }
+}
+
 
 /* =========================================================================
    Съдържание на табовете в документи и визитки (fieldset.top-tab-content):
@@ -5548,6 +5901,31 @@ fieldset.top-tab-content + fieldset.top-tab-content {
     border-bottom: none !important;
 }
 
+// crm_Profiles::createLink определя ролята и активността. Цветът на документа
+// или на околния текст не трябва да замества цвета на ника.
+@mixin v2-profile-colors($active, $recent, $inactive) {
+    color: $recent !important;
+    &.active { color: $active !important; }
+    &.inactive { color: $inactive !important; }
+}
+
+@media screen {
+    body.modern-v2 a.profile:not(.state-rejected) {
+        &.ceo { @include v2-profile-colors(#0000ff, #0000cc, #333399); }
+        &.manager { @include v2-profile-colors(#bb00cb, #a000b0, #773387); }
+        &.officer { @include v2-profile-colors(#008029, #006619, #476e47); }
+        &.executive { @include v2-profile-colors(#ab5600, #874800, #805f2b); }
+        &.partner { @include v2-profile-colors(#dc0000, #b00000, #993333); }
+    }
+    html.v2-dark body.modern-v2 a.profile:not(.state-rejected) {
+        &.ceo { @include v2-profile-colors(#73caff, #8db4ff, #9aaad1); }
+        &.manager { @include v2-profile-colors(#faacff, #e59aff, #c3a3ce); }
+        &.officer { @include v2-profile-colors(#68fa94, #7de89d, #94b9a0); }
+        &.executive { @include v2-profile-colors(#ffdc6b, #ffc574, #cbb18b); }
+        &.partner { @include v2-profile-colors(#ffada6, #ff918c, #d5a4a2); }
+    }
+}
+
 /* Общите стилове и отделните пакети все още задават цветове за светъл фон. */
 @media screen {
     html.v2-dark {
@@ -5598,22 +5976,15 @@ fieldset.top-tab-content + fieldset.top-tab-content {
         input::placeholder, textarea::placeholder { color: $ui-text-muted; }
 
         // Запазваме нюанса на динамичните цветове на датите и приоритетите.
-        .timeSpan[style], .sharing-history .timespan[style], .group-by-date-row > td > div[style],
+        .timeSpan[style], .sharing-history .timespan[style], .v2-read-receipt[style*="color:"]:before,
+        .group-by-date-row > td > div[style],
         .portal td.centerCol > span[title][style], .cal_Calendar td.portal-date > span[title][style],
         .core_LoginLog td.centerCol > span[title][style], .log_Browsers td.centerCol > span[title][style],
         .vislog-ip > span, .vislog-browser, .vislog-cnt[style*="color:"],
         .antetkaCell .progress[style], a.ajaxContext[style*="color:"] {
             filter: unquote("contrast(0.35) brightness(1.95)");
         }
-        a.profile {
-            &.ceo { color: #8db4ff; }
-            &.manager { color: #ec9bff; }
-            &.officer { color: #7de89d; }
-            &.executive { color: #ffc574; }
-            &.partner { color: #ff918c; }
-            &.inactive { opacity: 0.85; }
-            &[style*="color:#333"] { color: $ui-text !important; }
-        }
+        a.profile[style*="color:#333"] { color: $ui-text !important; }
         // Имената в заглавията на корици, единични изгледи и филтри са зелени в шаблоните.
         h2[style="color:green"]:not(.richtext *), .info-table > h3[style*="color:green;"],
         .document h4[style$=";color:green"]:not(.richtext *),
@@ -6053,7 +6424,7 @@ fieldset.top-tab-content + fieldset.top-tab-content {
             border-color: $ui-border-strong;
             box-shadow: none;
         }
-        .user-profile, .user-profile .user-title, div.sharing-history .sharing-history-title,
+        .user-profile, .user-profile .user-title,
         .document .cCode, .document .custom-header-bg, .document .custom-header-bg b, .custom-bg-block,
         .document table th, .sale-summary table .sum-th, ul.history.summary li a b {
             background: $ui-bg-muted !important;

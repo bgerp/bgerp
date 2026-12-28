@@ -5207,18 +5207,23 @@ class doc_DocumentPlg extends core_Plugin
      */
     public static function on_BeforeRenderSingleLayout($mvc, &$tpl, &$data)
     {
-        // Ако документа е оттеглен се подсигуряваме че ще се покаже от кого е оттеглен и кога
-        if ($data->rec->state == 'rejected') {
-            $nTpl = new ET(tr('|* |от|* [#user#] |на|* [#date#]'));
-            $data->row->HEADER_STATE = ($data->row->HEADER_STATE ?? '') . $nTpl->placeArray(array('user' => crm_Profiles::createLink($data->rec->modifiedBy), 'date' => dt::mysql2Verbal($data->rec->modifiedOn)));
-        } elseif($data->rec->state == 'active' && isset($data->rec->activatedBy)){
-            if (isset($data->rec->activatedOn)) {
+        // Запазваме точната дата в заглавието, с цветовата скала на smartTime.
+        $rejected = $data->rec->state == 'rejected';
+        if ($rejected || ($data->rec->state == 'active' && isset($data->rec->activatedBy))) {
+            $userId = $rejected ? $data->rec->modifiedBy : $data->rec->activatedBy;
+            $date = $rejected ? $data->rec->modifiedOn : ($data->rec->activatedOn ?? null);
+            $values = array('user' => crm_Profiles::createLink($userId));
+            if ($date) {
                 $nTpl = new ET(tr('|* |от|* [#user#] |на|* [#date#]'));
+                $values['date'] = ht::createElement('span', array(
+                    'class' => 'timeSpan',
+                    'style' => '--ui-document-time:#' . dt::getColorByTime($date),
+                ), dt::mysql2verbal($date));
             } else {
                 $nTpl = new ET(tr('|* |от|* [#user#]'));
             }
 
-            $data->row->HEADER_STATE = ($data->row->HEADER_STATE ?? '') . $nTpl->placeArray(array('user' => crm_Profiles::createLink($data->rec->activatedBy), 'date' => dt::mysql2Verbal($data->rec->activatedOn)));
+            $data->row->HEADER_STATE = ($data->row->HEADER_STATE ?? '') . $nTpl->placeArray($values);
         }
         
         // При генерирането за външно показване, махаме състоянието, защото е вътрешна информация

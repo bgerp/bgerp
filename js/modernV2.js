@@ -6,6 +6,7 @@
 function v2Init(comboLabels, cellLabels, editorCss) {
     v2InitDarkMode(editorCss);
     v2InitIcons();
+    v2InitReadHints();
     v2InitUserAvatars();
     v2InitComboSuggestions(comboLabels);
     v2InitCellPreviews(cellLabels);
@@ -1223,6 +1224,17 @@ function v2InitIcons() {
     }
 
     function update(el) {
+        if (el.hasAttribute('data-read-at') && el.closest('.sharing-history .share-recipient')) {
+            var eye = document.createElement('button');
+            eye.type = 'button';
+            eye.className = 'v2-read-receipt';
+            eye.setAttribute('aria-label', el.dataset.readAt);
+            // Същата скала за време като датата, която иконата замества.
+            var time = el.querySelector('.timeSpan, .timespan');
+            if (time) eye.style.color = time.style.color;
+            el.replaceWith(eye);
+            return;
+        }
         if (el.tagName === 'IMG') mark(el, 'data-v2-src', el.getAttribute('src'));
         if (el.style) mark(el, 'data-v2-bg', el.style.backgroundImage);
     }
@@ -1230,7 +1242,7 @@ function v2InitIcons() {
     function scan(root) {
         if (root.nodeType !== 1) return;
         update(root);
-        root.querySelectorAll('img, [style], [data-v2-bg], [data-rt-icon], [data-nav-arrow], #btn-download, .datepick-cmd-prev, .datepick-cmd-next, .elem-holder .btns a').forEach(update);
+        root.querySelectorAll('img, [style], [data-v2-bg], [data-rt-icon], [data-nav-arrow], [data-read-at], #btn-download, .datepick-cmd-prev, .datepick-cmd-next, .elem-holder .btns a').forEach(update);
     }
 
     if (byName['img/16/rowtools-btn'] !== undefined) addRules(byName['img/16/rowtools-btn']);
@@ -1243,6 +1255,53 @@ function v2InitIcons() {
             else change.addedNodes.forEach(scan);
         });
     }).observe(document.body, {subtree: true, childList: true, attributeFilter: ['src', 'style']});
+}
+
+
+/** Датата на първото прочитане се показва и при докосване, извън скролиращата таблица. */
+function v2InitReadHints() {
+    var active, hint;
+    function hide() {
+        if (hint) hint.remove();
+        active = hint = null;
+    }
+
+    function show(eye) {
+        if (active === eye) return;
+        hide();
+        active = eye;
+        hint = document.createElement('div');
+        hint.className = 'v2-read-hint';
+        var label = document.createElement('span');
+        label.className = 'timeSpan';
+        label.style.color = eye.style.color;
+        label.textContent = eye.getAttribute('aria-label');
+        hint.appendChild(label);
+        document.body.appendChild(hint);
+        var rect = eye.getBoundingClientRect();
+        var left = rect.left + (rect.width - hint.offsetWidth) / 2;
+        var top = rect.top - hint.offsetHeight - 6;
+        hint.style.left = Math.max(8, Math.min(left, document.documentElement.clientWidth - hint.offsetWidth - 8)) + 'px';
+        hint.style.top = (top < 8 ? rect.bottom + 6 : top) + 'px';
+    }
+
+    document.addEventListener('pointerover', function (e) {
+        if (e.pointerType === 'mouse' && e.target.matches('.v2-read-receipt')) show(e.target);
+    });
+    document.addEventListener('pointerout', function (e) {
+        if (e.pointerType === 'mouse' && active === e.target) hide();
+    });
+    document.addEventListener('focusin', function (e) {
+        if (e.target.matches('.v2-read-receipt:focus-visible')) show(e.target);
+        else if (active !== e.target) hide();
+    });
+    document.addEventListener('click', function (e) {
+        if (e.target.matches('.v2-read-receipt') && active !== e.target) show(e.target);
+        else hide();
+    });
+    document.addEventListener('keydown', function (e) { if (e.key === 'Escape') hide(); });
+    document.addEventListener('scroll', hide, true);
+    window.addEventListener('resize', hide);
 }
 
 
