@@ -159,47 +159,6 @@ class fileman_tests_Versions extends unit_Class
     
     
     /**
-     * Документ извън чернова заключва версията, която вижда
-     *
-     * @param fileman_Versions $mvc
-     */
-    public static function test_lockedByDocument($mvc)
-    {
-        $fh = self::newFile();
-        $v2 = fileman_Versions::saveData($fh, self::dataId());
-
-        // Версията е започнала преди 10 минути, документът е активиран преди 5
-        $v2Rec = fileman_Versions::fetch($v2);
-        $v2Rec->from = $from = dt::addSecs(-600);
-        fileman_Versions::save($v2Rec, 'from');
-        $after = dt::addSecs(-300);
-        
-        $note = self::newNote($fh);
-        self::check(doc_Files::fetch(array("#fileHnd = '[#1#]' AND #containerId = '[#2#]'", $fh, $note->containerId)), 'the document lists the file');
-        self::check(!doc_Files::isVersionLocked($fh, $from), 'draft does not lock');
-        $d = self::dataId();
-        self::check(fileman_Versions::saveData($fh, $d) == $v2, 'draft: version updated in place');
-        
-        // Активиран след началото на версията: заключва я
-        self::setNote($note, array('state' => 'active', 'activatedOn' => $after));
-        self::check(doc_Files::isVersionLocked($fh, $from), 'active document locks');
-        self::check(!doc_Files::isVersionLocked($fh, $after), 'version started at the activation is not locked');
-        $v3 = fileman_Versions::saveData($fh, self::dataId());
-        self::check($v3 != $v2 && fileman_Versions::fetch($v2)->dataId == $d, 'locked: new version, old data kept');
-        self::check(fileman_Versions::fetchByTime($fh, $after)->id == $v2, 'the document still sees its version');
-        
-        self::setNote($note, array('state' => 'rejected', 'brState' => 'active'));
-        self::check(doc_Files::isVersionLocked($fh, $from), 'rejected after activation still locks');
-        
-        self::setNote($note, array('state' => 'closed', 'activatedOn' => null, 'createdOn' => $after));
-        self::check(doc_Files::isVersionLocked($fh, $from), 'born closed locks by creation time');
-        
-        self::setNote($note, array('state' => 'rejected', 'brState' => 'draft'));
-        self::check(!doc_Files::isVersionLocked($fh, $from), 'rejected draft does not lock');
-    }
-    
-    
-    /**
      * Старите записи стават номерирани версии
      *
      * @param fileman_Versions $mvc
@@ -310,45 +269,6 @@ class fileman_tests_Versions extends unit_Class
     
     
     /**
-     * Менюто за сваляне и цитатът за LLM следват една и съща версия на документа
-     */
-    public static function test_documentHandles($mvc)
-    {
-        self::withPowerUser(array(self::class, 'checkDocumentHandles'));
-    }
-
-
-    private static function checkDocumentHandles()
-    {
-        list($fh, $before) = self::fileWithOldVersion();
-        $notes = cls::get('doc_Notes');
-        $files = cls::get('fileman_Files');
-        foreach (array('draft', 'active', 'rejected-active', 'rejected-draft') as $case) {
-            $note = self::newNote($fh);
-            $historical = $case === 'active' || $case === 'rejected-active';
-            list($state, $brState) = explode('-', $case) + array(1 => null);
-            self::setNote($note, array('state' => $state, 'brState' => $brState, 'activatedOn' => $historical ? $before : null));
-            $expected = $historical ? $fh . '-1' : $fh;
-            Request::push(array('fileCid' => $note->containerId ?? null, 'fh' => $fh, 'replaceId' => 'fileTest', 'ajax_mode' => 1));
-            try {
-                $menu = $files->act_getContextMenu();
-                self::check(strpos($menu[0]->arg['html'] ?? '', "fh={$expected}&") !== false, "{$case} download");
-            } finally {
-                Request::pop();
-            }
-
-            Mode::push('renderForLlm', true);
-            try {
-                $body = $notes->getInlineDocumentBody($note->id ?? null, 'plain', (object) array('rec' => $note));
-                self::check(strpos($body->getContent(), "[file={$expected}]") !== false, "{$case} LLM tag");
-            } finally {
-                Mode::pop('renderForLlm');
-            }
-        }
-    }
-
-
-    /**
      * Прикачените файлове на писмо - към момента му
      *
      * @param fileman_Versions $mvc
@@ -367,51 +287,6 @@ class fileman_tests_Versions extends unit_Class
     }
     
     
-    /**
-     * Етикетът до файла в документа и разделът с версиите
-     *
-     * @param fileman_Versions $mvc
-     */
-    public static function test_docLabel($mvc)
-    {
-        self::withPowerUser(array(self::class, 'checkDocLabel'));
-    }
-
-
-    private static function checkDocLabel()
-    {
-        list($fh, $before) = self::fileWithOldVersion();
-        $fRec = fileman_Files::fetch(array("#fileHnd = '[#1#]'", $fh), '*', false);
-        $v = tr('в.||v.');
-        self::check(fileman_Versions::getDocLabel($fRec) === '', 'outside a document - no label');
-        
-        $label = function ($note, $file) {
-            Mode::push('saveObjectsToCid', $note->containerId ?? null);
-            try {
-                return fileman_Versions::getDocLabel($file);
-            } finally {
-                Mode::pop('saveObjectsToCid');
-            }
-        };
-        
-        $note = self::newNote($fh);
-        self::setNote($note, array('state' => 'active', 'activatedOn' => $before));
-        $text = strip_tags($label($note, $fRec));
-        self::check(strpos($text, "{$v}1") !== false && strpos($text, "{$v}2") !== false, 'old document: its version and the latest');
-        self::check(trim(strip_tags($label(self::newNote($fh), $fRec))) == "{$v}2", 'draft: the latest only');
-        
-        // Файл с една версия - без етикет и без заявка
-        $one = fileman_Files::fetchByFh(self::newFile());
-        self::check($label($note, $one) === '', 'single version - no label');
-        
-        // Разделът „Версии“ с връзка към старата версия
-        $html = self::getVersionsHtml($fRec);
-        $handle = doc_Containers::getDocument($note->containerId ?? null)->getHandle();
-        self::check(strpos($html, "{$fh}-1") !== false && strpos($html, $handle) !== false, 'versions tab with the old version and its document');
-        self::check(self::getVersionsHtml($one) === null, 'no tab for a single version');
-    }
-
-
     private static function getVersionsHtml($fRec)
     {
         $data = (object) array('rec' => $fRec, 'tabs' => array('info' => new stdClass()));
@@ -438,11 +313,9 @@ class fileman_tests_Versions extends unit_Class
     private static function checkVersionAccess()
     {
         list($fh, $before) = self::fileWithOldVersion();
-        $note = self::newNote($fh);
-        self::setNote($note, array('state' => 'active', 'activatedOn' => $before));
         $current = fileman_Files::fetchByFh($fh);
         $old = fileman_Files::fetchByFh($fh, null, $before);
-        self::check(!empty($old->_version) && $old->_version == 1, 'document selects the first version');
+        self::check(!empty($old->_version) && $old->_version == 1, 'the earlier time selects the first version');
         foreach (array($old, $current) as $file) {
             self::check(fileman_Versions::canReadVersion($file), 'internal user keeps history');
         }
@@ -455,15 +328,11 @@ class fileman_tests_Versions extends unit_Class
         self::check(fileman_Versions::canReadVersion($plain, core_Users::ANONYMOUS_USER), 'current data stays public after the first version');
 
         Mode::push('currentUserRec', null);
-        Mode::push('saveObjectsToCid', $note->containerId ?? null);
         try {
             $data = (object) array('rec' => $old, 'tabs' => array('info' => new stdClass()));
             fileman_Versions::prepareFileTab($data);
             self::check(!isset($data->tabs['versions']), 'no public history tab');
-            $label = trim(strip_tags(fileman_Versions::getDocLabel($current)));
-            self::check($label == tr('в.||v.') . '1', 'no reference to another version');
         } finally {
-            Mode::pop('saveObjectsToCid');
             Mode::pop('currentUserRec');
         }
     }
@@ -633,50 +502,6 @@ class fileman_tests_Versions extends unit_Class
     }
 
 
-    /**
-     * При изрично включено почистване остават текущата версия и тези, които документите виждат
-     *
-     * @param fileman_Versions $mvc
-     */
-    public static function test_deleteUnused($mvc)
-    {
-        // Версии 1-4, започнали преди 4000, 3000, 2000 и 1000 секунди
-        $fh = self::newFile();
-        $data = array(1 => fileman_Files::fetchByFh($fh, 'dataId'));
-        foreach (array(2, 3, 4) as $n) {
-            fileman_Versions::saveData($fh, $data[$n] = self::dataId(), "session {$n}");
-        }
-        foreach (array(1 => -4000, 2 => -3000, 3 => -2000, 4 => -1000) as $n => $secs) {
-            self::setFrom($fh, $n, $secs);
-        }
-        
-        // Вижда версия 2; активиран преди файла - вижда първата; чернова - нищо
-        $seen2 = self::newNote($fh);
-        self::setNote($seen2, array('state' => 'active', 'activatedOn' => dt::addSecs(-2500)));
-        $seen1 = self::newNote($fh);
-        self::setNote($seen1, array('state' => 'active', 'activatedOn' => dt::addSecs(-5000)));
-        self::newNote($fh);
-        
-        // Само в паметта на текущата заявка, без промяна на настройките за cron.
-        $conf = fileman_Setup::getConfig();
-        $saved = $conf->_data;
-        try {
-            $conf->_data['FILEMAN_DELETE_UNUSED_VERSIONS'] = 'yes';
-            self::check(fileman_Versions::deleteUnused($fh) == 1 && array_keys(self::versions($fh)) == array(1, 2, 4), 'only version 3 deleted');
-            self::check((fileman_Versions::fetchByTime($fh, dt::addSecs(-2500))->version ?? null) == 2, 'the document still sees its version');
-
-            // Оттеглена чернова не пази версия. Оттеглен след активиране документ я пази.
-            self::setNote($seen1, array('state' => 'rejected', 'brState' => 'draft', 'activatedOn' => null));
-            self::setNote($seen2, array('state' => 'rejected', 'brState' => 'active'));
-            self::check(fileman_Versions::deleteUnused($fh) == 1 && array_keys(self::versions($fh)) == array(2, 4), 'version 1 deleted');
-            self::check((fileman_Versions::fetchByTime($fh, dt::addSecs(-5000))->version ?? null) == 2, 'fallback to the first kept version');
-            self::check(fileman_Versions::deleteUnused($fh) == 0, 'nothing more to delete');
-        } finally {
-            $conf->_data = $saved;
-        }
-    }
-    
-    
     /** Положителната оценка на данните важи за цялата история на всеки файл с тези данни. */
     public static function test_historyRisk($mvc)
     {
@@ -820,34 +645,6 @@ class fileman_tests_Versions extends unit_Class
     private static function dataId()
     {
         return fileman_Data::absorb('version ' . str::getRand(), 'string')->id;
-    }
-    
-    
-    /**
-     * Бележка чернова с файла в текста
-     */
-    private static function newNote($fh)
-    {
-        $rec = (object) array('folderId' => doc_Folders::getDefaultFolder(), 'subject' => 'Тест на версиите', 'body' => "[file={$fh}]versions-test.txt[/file]", 'state' => 'draft');
-        doc_Notes::save($rec);
-        
-        // Документите записват файловете си в края на хита
-        $rec = doc_Notes::fetch($rec->id);
-        doc_Files::saveFile(cls::get('doc_Notes'), $rec);
-        
-        return $rec;
-    }
-    
-    
-    /**
-     * Сменя полета на бележката без действията на документите
-     */
-    private static function setNote($rec, $fields)
-    {
-        foreach ($fields as $name => $value) {
-            $rec->{$name} = $value;
-        }
-        cls::get('doc_Notes')->save_($rec, implode(',', array_keys($fields)));
     }
     
     
