@@ -272,6 +272,7 @@ class eurooffice_Sessions extends core_Manager
             $tpl->replace(eurooffice_Jwt::encode($dark, eurooffice_Setup::get('SECRET')), 'DARK_TOKEN');
         }
         $tpl->replace(self::FRAME_ID, 'FRAME_ID');
+        $tpl->replace((int) eurooffice_Setup::get('EDITOR_SCALE'), 'EDITOR_SCALE');
         $tpl->replace(ht::escapeAttr(json_encode($config, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES)), 'CONFIG');
         $tpl->replace(ht::escapeAttr(toUrl(array(get_called_class(), 'check', 'fh' => $fh, 'ajax_mode' => 1))), 'CHECK_URL');
         $tpl->replace(eurooffice_Access::TIMEOUT, 'TIMEOUT');

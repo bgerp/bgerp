@@ -1,5 +1,8 @@
 <style>
     #eurooffice-holder { position: fixed; top: 0; right: 0; bottom: 0; left: 0; }
+    @media screen and (min-width: 768px) and (min-height: 500px) {
+        #eurooffice-holder { zoom: [#EDITOR_SCALE#]%; }
+    }
     #eurooffice-error { padding: 20px; color: var(--editor-error); }
     #eurooffice-saveas { display: none; position: fixed; top: 0; right: 0; bottom: 0; left: 0; z-index: 10; background: rgba(0, 0, 0, .35); align-items: center; justify-content: center; }
     #eurooffice-saveas > div { background: var(--ui-surface); color: var(--ui-text); padding: 18px 20px; border-radius: 6px; width: min(400px, 94vw); box-sizing: border-box; overflow-wrap: anywhere; box-shadow: 0 4px 20px rgba(0, 0, 0, .3); }

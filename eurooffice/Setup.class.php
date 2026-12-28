@@ -25,6 +25,10 @@ defIfNot('EUROOFFICE_SECRET', '');
 defIfNot('EUROOFFICE_EXTENSIONS', 'docx,xlsx,pptx,odt,ods,odp');
 
 
+/** Мащаб на редактора на десктоп в проценти. */
+defIfNot('EUROOFFICE_EDITOR_SCALE', 125);
+
+
 /**
  * Редактиране на офис файлове в браузъра чрез Euro-Office Docs
  *
@@ -63,6 +67,8 @@ class eurooffice_Setup extends core_ProtoSetup
         'EUROOFFICE_BGERP_URL' => array('url', 'caption=Сървър на Euro-Office->Адрес на bgERP за сървъра,placeholder=Като за браузъра'),
         'EUROOFFICE_SECRET' => array('password(show)', 'caption=Сървър на Euro-Office->Тайна (JWT)'),
         'EUROOFFICE_EXTENSIONS' => array('varchar', 'caption=Файлове->Разширения'),
+        'EUROOFFICE_EDITOR_SCALE' => array('enum(100=100%,125=125%,150=150%,175=175%,200=200%)',
+            'caption=Euro-Office->Мащаб на редактора (десктоп),customizeBy=powerUser'),
     );
 
 
