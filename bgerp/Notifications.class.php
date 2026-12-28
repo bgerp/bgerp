@@ -2067,9 +2067,53 @@ class bgerp_Notifications extends core_Manager
     protected static function on_AfterDelete($mvc, &$res, $query)
     {
         // Премахва кеша за броя на нотификациите на засегнатите потребители
+        $users = array();
         foreach ((array) $query->getDeletedRecs() as $dRec) {
             core_Cache::remove('OpenNtfCnt', $dRec->userId);
+            $users[$dRec->userId] = $dRec->userId;
         }
+        foreach ($users as $userId) {
+            self::changeUserVersion($userId);
+        }
+    }
+
+
+    /**
+     * Извиква се след запис в модела
+     */
+    protected static function on_AfterSave($mvc, &$id, $rec, $fields = null, $mode = null)
+    {
+        $userId = $rec->userId ?? (!empty($rec->id) ? self::fetchField($rec->id, 'userId') : null);
+        self::changeUserVersion($userId);
+    }
+
+
+    /**
+     * Сменя маркера за промяна в известията на потребителя
+     *
+     * Пази се в базата, а не в core_Cache: CLI процесите не виждат APCu паметта на уеб сървъра.
+     */
+    protected static function changeUserVersion($userId)
+    {
+        if (empty($userId)) {
+
+            return;
+        }
+
+        core_Permanent::set('NtfVersion_' . $userId, uniqid('', true), core_Permanent::FOREVER_VALUE);
+    }
+
+
+    /**
+     * Маркер, който е различен след всяка промяна в известията на потребителя
+     *
+     * @param int $userId
+     *
+     * @return string
+     */
+    public static function getUserVersion($userId)
+    {
+        return (string) core_Permanent::get('NtfVersion_' . $userId);
     }
 
 
