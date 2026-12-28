@@ -158,6 +158,7 @@ html {
 /* Ред със състояние: плътна лента отляво и лек фон в същия цвят. */
 @mixin v2-row($c) {
     --ui-row-hover: #{rgba($c, 0.1)};
+    --ui-row-action-hover: #{rgba($c, 0.14)};
     background-color: rgba($c, 0.05) !important;
     > td:first-child {
         box-shadow: inset 4px 0 0 $c;
@@ -1453,6 +1454,7 @@ span.stateIndicator.state-rejected {
 /* При посочване усилваме цвета на състоянието. Вложените таблици започват с неутрален фон. */
 table.listTable {
     --ui-row-hover: var(--ui-bg-soft);
+    --ui-row-action-hover: var(--ui-bg-muted);
 }
 table.listTable:not(.noHoverTable) > tbody > tr:hover, table.listTable:not(.noHoverTable) > tbody.rowBlock:hover > tr {
     background-color: var(--ui-row-hover) !important;
@@ -2346,6 +2348,40 @@ td.keylist-group > div {
         background-color: $ui-surface;
     }
 
+    // В type_Table полетата са без рамки. Самите клетки очертават и празните редове.
+    .formFields table.typeTable {
+        border: 1px solid $ui-border-strong !important;
+
+        > tbody > tr {
+            > td.formTypeTable {
+                background-color: $ui-bg-soft;
+                color: $ui-text-soft;
+            }
+            > td + td { border-left: 1px solid $ui-border; }
+            > td:focus-within {
+                outline: 2px solid $ui-link;
+                outline-offset: -3px;
+            }
+        }
+
+        select:not(.combo) {
+            appearance: none;
+            background-image: var(--ui-combo-arrow) !important;
+            background-repeat: no-repeat;
+            background-position: right center;
+            padding-right: 20px;
+            margin-right: 0;
+            text-overflow: ellipsis;
+        }
+    }
+
+    // При една колона дългите опции не трябва да изместват стрелката извън екрана.
+    .narrow .formFields table.typeTable:has(td:only-child > select:not(.combo)) {
+        table-layout: fixed;
+        width: 100%;
+        select { width: 100%; }
+    }
+
     // Ширината се определя от колоната на самата таблица, включително при отворена Аида.
     .v2-content {
         // Изместената надолу икона в последния ред не трябва да добавя височина за превъртане.
@@ -2750,9 +2786,13 @@ td.rowtools-column > #{$single-row-action} {
 }
 
 .rowtoolsGroup + img.toolbar-btn:hover,
-.rowtoolsGroup.iw-dropdown-open + img.toolbar-btn {
+.rowtoolsGroup.iw-dropdown-open + img.toolbar-btn,
+td.rowtools-column > span > a.linkWithIcon:hover,
+td.rowtools-column > span > a.linkWithIcon:focus-visible,
+td.rowtools-column > a.linkWithIcon:hover,
+td.rowtools-column > a.linkWithIcon:focus-visible {
     opacity: 1;
-    background-color: $ui-bg-muted;
+    background-color: var(--ui-row-action-hover, $ui-bg-muted);
 }
 .rowtoolsGroup.iw-dropdown-up + img.toolbar-btn {
     transform: rotate(180deg);
@@ -2815,7 +2855,7 @@ td.rowtools-column > #{$single-row-action} {
         overflow-wrap: anywhere;
         line-height: 20px;
         &:hover, &:focus {
-            background-color: $ui-bg-muted;
+            background-color: var(--ui-row-action-hover, $ui-bg-muted);
         }
     }
 }
@@ -3467,6 +3507,7 @@ $ui-control-height: 32px;
    Документ: заглавието носи цвета на състоянието, печатът на състояние е етикет
    ========================================================================= */
 @mixin v2-doc-header($c) {
+    --ui-doc-action-hover: #{rgba($c, 0.14)};
     background: rgba($c, 0.08) !important;
     box-shadow: inset 4px 0 0 $c;
     @include v2-tinted-text(darken($c, 12%));
@@ -5023,7 +5064,9 @@ html.v2-embed body.narrow .aiChat-askFields div.richEdit textarea[name="question
             border-radius: $ui-radius-sm;
             opacity: 1;
         }
-        a.linkWithIcon:hover { background-color: $ui-bg-muted; }
+        a.linkWithIcon:hover, a.linkWithIcon:focus-visible {
+            background-color: var(--ui-doc-action-hover, $ui-bg-muted);
+        }
         .docSettingsCnt {
             top: auto;
             background: none;
@@ -5534,7 +5577,9 @@ html.v2-embed body.narrow .aiChat-askFields div.richEdit textarea[name="question
     }
 }
 
-// В тясната клетка изборът и неговият надпис се пренасят заедно.
+// Бутонът и надписът се пренасят заедно. Във филтрите ги обединява
+// twoColsFilterRadioOption, а при автоматична подредба — самата клетка.
+table.keylist.autoRadioGroup,
 .narrow.modern-v2 .listFilter table.keylist:has(.twoColsFilterRadioOption) {
     display: block;
     tbody {
@@ -5542,14 +5587,26 @@ html.v2-embed body.narrow .aiChat-askFields div.richEdit textarea[name="question
         flex-wrap: wrap;
         gap: 4px 12px;
     }
-    tr, td { display: contents; }
+    tr { display: contents; }
     br { display: none; }
-    .twoColsFilterRadioOption {
-        display: inline-flex;
-        align-items: center;
-        max-width: 100%;
-    }
+    input[type="radio"] { flex-shrink: 0; }
     label { white-space: normal; overflow-wrap: anywhere; }
+}
+
+table.keylist.autoRadioGroup td,
+.narrow.modern-v2 .listFilter .twoColsFilterRadioOption {
+    display: inline-flex;
+    align-items: center;
+    max-width: 100%;
+}
+
+table.keylist.autoRadioGroup {
+    tbody { padding-top: 0.3em; }
+    td { padding: 0; }
+}
+
+.narrow.modern-v2 .listFilter table.keylist:has(.twoColsFilterRadioOption) td {
+    display: contents;
 }
 
 /* Във формите select2 следва широчината на класа си (w25/w50/w75) както инпутите,

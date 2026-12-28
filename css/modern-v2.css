@@ -1145,30 +1145,35 @@ select.tab-control option {
  */
 tr.state-draft {
   --ui-row-hover: rgba(8, 145, 178, 0.1);
+  --ui-row-action-hover: rgba(8, 145, 178, 0.14);
   background-color: rgba(8, 145, 178, 0.05) !important; }
   tr.state-draft > td:first-child {
     box-shadow: inset 4px 0 0 #0891b2; }
 
 tr.state-active {
   --ui-row-hover: rgba(234, 122, 18, 0.1);
+  --ui-row-action-hover: rgba(234, 122, 18, 0.14);
   background-color: rgba(234, 122, 18, 0.05) !important; }
   tr.state-active > td:first-child {
     box-shadow: inset 4px 0 0 #ea7a12; }
 
 tr.state-opened {
   --ui-row-hover: rgba(22, 163, 74, 0.1);
+  --ui-row-action-hover: rgba(22, 163, 74, 0.14);
   background-color: rgba(22, 163, 74, 0.05) !important; }
   tr.state-opened > td:first-child {
     box-shadow: inset 4px 0 0 #16a34a; }
 
 tr.state-pending {
   --ui-row-hover: rgba(147, 51, 234, 0.1);
+  --ui-row-action-hover: rgba(147, 51, 234, 0.14);
   background-color: rgba(147, 51, 234, 0.05) !important; }
   tr.state-pending > td:first-child {
     box-shadow: inset 4px 0 0 #9333ea; }
 
 tr.state-closed {
   --ui-row-hover: rgba(107, 114, 128, 0.1);
+  --ui-row-action-hover: rgba(107, 114, 128, 0.14);
   background-color: rgba(107, 114, 128, 0.05) !important; }
   tr.state-closed > td:first-child {
     box-shadow: inset 4px 0 0 #6b7280; }
@@ -1176,6 +1181,7 @@ tr.state-closed {
 tr.state-stopped,
 tr.state-blocked {
   --ui-row-hover: rgba(201, 138, 0, 0.1);
+  --ui-row-action-hover: rgba(201, 138, 0, 0.14);
   background-color: rgba(201, 138, 0, 0.05) !important; }
   tr.state-stopped > td:first-child,
   tr.state-blocked > td:first-child {
@@ -1183,84 +1189,98 @@ tr.state-blocked {
 
 tr.state-rejected {
   --ui-row-hover: rgba(220, 38, 38, 0.1);
+  --ui-row-action-hover: rgba(220, 38, 38, 0.14);
   background-color: rgba(220, 38, 38, 0.05) !important; }
   tr.state-rejected > td:first-child {
     box-shadow: inset 4px 0 0 #dc2626; }
 
 tr.state-waiting {
   --ui-row-hover: rgba(101, 163, 13, 0.1);
+  --ui-row-action-hover: rgba(101, 163, 13, 0.14);
   background-color: rgba(101, 163, 13, 0.05) !important; }
   tr.state-waiting > td:first-child {
     box-shadow: inset 4px 0 0 #65a30d; }
 
 tr.state-wakeup {
   --ui-row-hover: rgba(21, 128, 61, 0.1);
+  --ui-row-action-hover: rgba(21, 128, 61, 0.14);
   background-color: rgba(21, 128, 61, 0.05) !important; }
   tr.state-wakeup > td:first-child {
     box-shadow: inset 4px 0 0 #15803d; }
 
 tr.state-free {
   --ui-row-hover: rgba(2, 132, 199, 0.1);
+  --ui-row-action-hover: rgba(2, 132, 199, 0.14);
   background-color: rgba(2, 132, 199, 0.05) !important; }
   tr.state-free > td:first-child {
     box-shadow: inset 4px 0 0 #0284c7; }
 
 tr.state-locked {
   --ui-row-hover: rgba(234, 179, 8, 0.1);
+  --ui-row-action-hover: rgba(234, 179, 8, 0.14);
   background-color: rgba(234, 179, 8, 0.05) !important; }
   tr.state-locked > td:first-child {
     box-shadow: inset 4px 0 0 #eab308; }
 
 tr.state-template {
   --ui-row-hover: rgba(79, 70, 229, 0.1);
+  --ui-row-action-hover: rgba(79, 70, 229, 0.14);
   background-color: rgba(79, 70, 229, 0.05) !important; }
   tr.state-template > td:first-child {
     box-shadow: inset 4px 0 0 #4f46e5; }
 
 tr.state-hidden {
   --ui-row-hover: rgba(181, 137, 0, 0.1);
+  --ui-row-action-hover: rgba(181, 137, 0, 0.14);
   background-color: rgba(181, 137, 0, 0.05) !important; }
   tr.state-hidden > td:first-child {
     box-shadow: inset 4px 0 0 #b58900; }
 
 tr.state-revert {
   --ui-row-hover: rgba(161, 98, 7, 0.1);
+  --ui-row-action-hover: rgba(161, 98, 7, 0.14);
   background-color: rgba(161, 98, 7, 0.05) !important; }
   tr.state-revert > td:first-child {
     box-shadow: inset 4px 0 0 #a16207; }
 
 tr.state-created {
   --ui-row-hover: rgba(190, 24, 93, 0.1);
+  --ui-row-action-hover: rgba(190, 24, 93, 0.14);
   background-color: rgba(190, 24, 93, 0.05) !important; }
   tr.state-created > td:first-child {
     box-shadow: inset 4px 0 0 #be185d; }
 
 tr.state-restore {
   --ui-row-hover: rgba(3, 105, 161, 0.1);
+  --ui-row-action-hover: rgba(3, 105, 161, 0.14);
   background-color: rgba(3, 105, 161, 0.05) !important; }
   tr.state-restore > td:first-child {
     box-shadow: inset 4px 0 0 #0369a1; }
 
 tr.state-edited {
   --ui-row-hover: rgba(15, 97, 160, 0.1);
+  --ui-row-action-hover: rgba(15, 97, 160, 0.14);
   background-color: rgba(15, 97, 160, 0.05) !important; }
   tr.state-edited > td:first-child {
     box-shadow: inset 4px 0 0 #0f61a0; }
 
 tr.state-debit {
   --ui-row-hover: rgba(22, 163, 74, 0.1);
+  --ui-row-action-hover: rgba(22, 163, 74, 0.14);
   background-color: rgba(22, 163, 74, 0.05) !important; }
   tr.state-debit > td:first-child {
     box-shadow: inset 4px 0 0 #16a34a; }
 
 tr.state-credit {
   --ui-row-hover: rgba(220, 38, 38, 0.1);
+  --ui-row-action-hover: rgba(220, 38, 38, 0.14);
   background-color: rgba(220, 38, 38, 0.05) !important; }
   tr.state-credit > td:first-child {
     box-shadow: inset 4px 0 0 #dc2626; }
 
 tr.state-removed {
   --ui-row-hover: rgba(107, 114, 128, 0.1);
+  --ui-row-action-hover: rgba(107, 114, 128, 0.14);
   background-color: rgba(107, 114, 128, 0.05) !important; }
   tr.state-removed > td:first-child {
     box-shadow: inset 4px 0 0 #6b7280; }
@@ -1842,7 +1862,8 @@ span.stateIndicator.state-rejected {
  * При посочване усилваме цвета на състоянието. Вложените таблици започват с неутрален фон.
  */
 table.listTable {
-  --ui-row-hover: var(--ui-bg-soft); }
+  --ui-row-hover: var(--ui-bg-soft);
+  --ui-row-action-hover: var(--ui-bg-muted); }
 
 table.listTable:not(.noHoverTable) > tbody > tr:hover,
 table.listTable:not(.noHoverTable) > tbody.rowBlock:hover > tr {
@@ -2817,6 +2838,31 @@ td.keylist-group > div {
   table.listTable {
     background-color: var(--ui-surface); }
 
+  .formFields table.typeTable {
+    border: 1px solid var(--ui-border-strong) !important; }
+      .formFields table.typeTable > tbody > tr > td.formTypeTable {
+        background-color: var(--ui-bg-soft);
+        color: var(--ui-text-soft); }
+      .formFields table.typeTable > tbody > tr > td + td {
+        border-left: 1px solid var(--ui-border); }
+      .formFields table.typeTable > tbody > tr > td:focus-within {
+        outline: 2px solid var(--ui-link);
+        outline-offset: -3px; }
+    .formFields table.typeTable select:not(.combo) {
+      appearance: none;
+      background-image: var(--ui-combo-arrow) !important;
+      background-repeat: no-repeat;
+      background-position: right center;
+      padding-right: 20px;
+      margin-right: 0;
+      text-overflow: ellipsis; }
+
+  .narrow .formFields table.typeTable:has(td:only-child > select:not(.combo)) {
+    table-layout: fixed;
+    width: 100%; }
+    .narrow .formFields table.typeTable:has(td:only-child > select:not(.combo)) select {
+      width: 100%; }
+
     .v2-content .frontTooltip {
       line-height: 0; }
       .v2-content .scrolling-holder .tab-control.alphabet > .tab-row {
@@ -3173,9 +3219,13 @@ td.rowtools-column > span:only-child > a.linkWithIcon:only-child:empty {
   background-position: center; }
 
 .rowtoolsGroup + img.toolbar-btn:hover,
-.rowtoolsGroup.iw-dropdown-open + img.toolbar-btn {
+.rowtoolsGroup.iw-dropdown-open + img.toolbar-btn,
+td.rowtools-column > span > a.linkWithIcon:hover,
+td.rowtools-column > span > a.linkWithIcon:focus-visible,
+td.rowtools-column > a.linkWithIcon:hover,
+td.rowtools-column > a.linkWithIcon:focus-visible {
   opacity: 1;
-  background-color: var(--ui-bg-muted); }
+  background-color: var(--ui-row-action-hover, var(--ui-bg-muted)); }
 
 .rowtoolsGroup.iw-dropdown-up + img.toolbar-btn {
   transform: rotate(180deg); }
@@ -3233,7 +3283,7 @@ td.rowtools-column > span:only-child > a.linkWithIcon:only-child:empty {
     .rowtoolsGroup.modal-toolbar.iw-contextMenu > span:not(.highlight):hover,
     .rowtoolsGroup.modal-toolbar.iw-contextMenu > a:focus,
     .rowtoolsGroup.modal-toolbar.iw-contextMenu > span:not(.highlight):focus {
-      background-color: var(--ui-bg-muted); }
+      background-color: var(--ui-row-action-hover, var(--ui-bg-muted)); }
 
   .modal-toolbar.twoColsContext.iw-contextMenu .context-column {
     vertical-align: top; }
@@ -3813,6 +3863,7 @@ div.statuses-error {
   padding: 7px 10px;
   font-weight: 500; }
   .document .header.state-draft {
+    --ui-doc-action-hover: rgba(8, 145, 178, 0.14);
     background: rgba(8, 145, 178, 0.08) !important;
     box-shadow: inset 4px 0 0 #0891b2;
     color: #056177;
@@ -3822,6 +3873,7 @@ div.statuses-error {
     color: #056177;
     color: color-mix(in srgb, #056177, white var(--ui-tint, 0%)); }
   .document .header.state-active {
+    --ui-doc-action-hover: rgba(234, 122, 18, 0.14);
     background: rgba(234, 122, 18, 0.08) !important;
     box-shadow: inset 4px 0 0 #ea7a12;
     color: #b15c0e;
@@ -3831,6 +3883,7 @@ div.statuses-error {
     color: #b15c0e;
     color: color-mix(in srgb, #b15c0e, white var(--ui-tint, 0%)); }
   .document .header.state-opened {
+    --ui-doc-action-hover: rgba(22, 163, 74, 0.14);
     background: rgba(22, 163, 74, 0.08) !important;
     box-shadow: inset 4px 0 0 #16a34a;
     color: #0f6d32;
@@ -3840,6 +3893,7 @@ div.statuses-error {
     color: #0f6d32;
     color: color-mix(in srgb, #0f6d32, white var(--ui-tint, 0%)); }
   .document .header.state-pending {
+    --ui-doc-action-hover: rgba(147, 51, 234, 0.14);
     background: rgba(147, 51, 234, 0.08) !important;
     box-shadow: inset 4px 0 0 #9333ea;
     color: #7415cb;
@@ -3849,6 +3903,7 @@ div.statuses-error {
     color: #7415cb;
     color: color-mix(in srgb, #7415cb, white var(--ui-tint, 0%)); }
   .document .header.state-closed {
+    --ui-doc-action-hover: rgba(107, 114, 128, 0.14);
     background: rgba(107, 114, 128, 0.08) !important;
     box-shadow: inset 4px 0 0 #6b7280;
     color: #4f545f;
@@ -3859,6 +3914,7 @@ div.statuses-error {
     color: color-mix(in srgb, #4f545f, white var(--ui-tint, 0%)); }
   .document .header.state-stopped,
   .document .header.state-blocked {
+    --ui-doc-action-hover: rgba(201, 138, 0, 0.14);
     background: rgba(201, 138, 0, 0.08) !important;
     box-shadow: inset 4px 0 0 #c98a00;
     color: #8c6000;
@@ -3870,6 +3926,7 @@ div.statuses-error {
     color: #8c6000;
     color: color-mix(in srgb, #8c6000, white var(--ui-tint, 0%)); }
   .document .header.state-rejected {
+    --ui-doc-action-hover: rgba(220, 38, 38, 0.14);
     background: rgba(220, 38, 38, 0.08) !important;
     box-shadow: inset 4px 0 0 #dc2626;
     color: #a91b1b;
@@ -3879,6 +3936,7 @@ div.statuses-error {
     color: #a91b1b;
     color: color-mix(in srgb, #a91b1b, white var(--ui-tint, 0%)); }
   .document .header.state-waiting {
+    --ui-doc-action-hover: rgba(101, 163, 13, 0.14);
     background: rgba(101, 163, 13, 0.08) !important;
     box-shadow: inset 4px 0 0 #65a30d;
     color: #426a08;
@@ -3888,6 +3946,7 @@ div.statuses-error {
     color: #426a08;
     color: color-mix(in srgb, #426a08, white var(--ui-tint, 0%)); }
   .document .header.state-wakeup {
+    --ui-doc-action-hover: rgba(21, 128, 61, 0.14);
     background: rgba(21, 128, 61, 0.08) !important;
     box-shadow: inset 4px 0 0 #15803d;
     color: #0c4b24;
@@ -3897,6 +3956,7 @@ div.statuses-error {
     color: #0c4b24;
     color: color-mix(in srgb, #0c4b24, white var(--ui-tint, 0%)); }
   .document .header.state-free {
+    --ui-doc-action-hover: rgba(2, 132, 199, 0.14);
     background: rgba(2, 132, 199, 0.08) !important;
     box-shadow: inset 4px 0 0 #0284c7;
     color: #015c8a;
@@ -3906,6 +3966,7 @@ div.statuses-error {
     color: #015c8a;
     color: color-mix(in srgb, #015c8a, white var(--ui-tint, 0%)); }
   .document .header.state-template {
+    --ui-doc-action-hover: rgba(79, 70, 229, 0.14);
     background: rgba(79, 70, 229, 0.08) !important;
     box-shadow: inset 4px 0 0 #4f46e5;
     color: #271dd0;
@@ -3915,6 +3976,7 @@ div.statuses-error {
     color: #271dd0;
     color: color-mix(in srgb, #271dd0, white var(--ui-tint, 0%)); }
   .document .header.state-hidden {
+    --ui-doc-action-hover: rgba(181, 137, 0, 0.14);
     background: rgba(181, 137, 0, 0.08) !important;
     box-shadow: inset 4px 0 0 #b58900;
     color: #785b00;
@@ -5434,8 +5496,9 @@ html.v2-embed body.narrow .aiChat-askFields div.richEdit textarea[name="question
       width: 32px;
       border-radius: 6px;
       opacity: 1; }
-    .single-thread .document .header > .docBgIcon a.linkWithIcon:hover {
-      background-color: var(--ui-bg-muted); }
+    .single-thread .document .header > .docBgIcon a.linkWithIcon:hover,
+    .single-thread .document .header > .docBgIcon a.linkWithIcon:focus-visible {
+      background-color: var(--ui-doc-action-hover, var(--ui-bg-muted)); }
     .single-thread .document .header > .docBgIcon .docSettingsCnt {
       top: auto;
       background: none;
@@ -5928,24 +5991,41 @@ html.v2-embed body.narrow .aiChat-askFields div.richEdit textarea[name="question
     border-color: var(--ui-accent-strong);
     box-shadow: 0 0 0 3px var(--ui-accent-ring) !important; }
 
+table.keylist.autoRadioGroup,
 .narrow.modern-v2 .listFilter table.keylist:has(.twoColsFilterRadioOption) {
   display: block; }
+  table.keylist.autoRadioGroup tbody,
   .narrow.modern-v2 .listFilter table.keylist:has(.twoColsFilterRadioOption) tbody {
     display: flex;
     flex-wrap: wrap;
     gap: 4px 12px; }
-  .narrow.modern-v2 .listFilter table.keylist:has(.twoColsFilterRadioOption) tr,
-  .narrow.modern-v2 .listFilter table.keylist:has(.twoColsFilterRadioOption) td {
+  table.keylist.autoRadioGroup tr,
+  .narrow.modern-v2 .listFilter table.keylist:has(.twoColsFilterRadioOption) tr {
     display: contents; }
+  table.keylist.autoRadioGroup br,
   .narrow.modern-v2 .listFilter table.keylist:has(.twoColsFilterRadioOption) br {
     display: none; }
-  .narrow.modern-v2 .listFilter table.keylist:has(.twoColsFilterRadioOption) .twoColsFilterRadioOption {
-    display: inline-flex;
-    align-items: center;
-    max-width: 100%; }
+  table.keylist.autoRadioGroup input[type="radio"],
+  .narrow.modern-v2 .listFilter table.keylist:has(.twoColsFilterRadioOption) input[type="radio"] {
+    flex-shrink: 0; }
+  table.keylist.autoRadioGroup label,
   .narrow.modern-v2 .listFilter table.keylist:has(.twoColsFilterRadioOption) label {
     white-space: normal;
     overflow-wrap: anywhere; }
+
+table.keylist.autoRadioGroup td,
+.narrow.modern-v2 .listFilter .twoColsFilterRadioOption {
+  display: inline-flex;
+  align-items: center;
+  max-width: 100%; }
+
+  table.keylist.autoRadioGroup tbody {
+    padding-top: 0.3em; }
+  table.keylist.autoRadioGroup td {
+    padding: 0; }
+
+.narrow.modern-v2 .listFilter table.keylist:has(.twoColsFilterRadioOption) td {
+  display: contents; }
 
 /*
  * Във формите select2 следва широчината на класа си (w25/w50/w75) както инпутите,
