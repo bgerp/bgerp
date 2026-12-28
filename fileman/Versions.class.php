@@ -183,12 +183,17 @@ class fileman_Versions extends core_Manager
             }
             
             $now = dt::now();
-            $isNew = self::isNewVersion($cur, $sessionKey, $now) || cls::get(get_called_class())->isLocked($cur);
+            $blank = fileman_Files::isBlank($fRec);
+            $isNew = $blank || self::isNewVersion($cur, $sessionKey, $now) || cls::get(get_called_class())->isLocked($cur);
             if ($isNew) {
-                $cur->to = $now;
-                self::save($cur, 'to');
-                
                 $rec = (object) array('fileHnd' => $fh, 'version' => $cur->version + 1, 'from' => $now, 'state' => 'active', 'editors' => '');
+                if ($blank) {
+                    // При първата промяна бланката отстъпва мястото си на версия 2.
+                    $rec->id = $cur->id;
+                } else {
+                    $cur->to = $now;
+                    self::save($cur, 'to');
+                }
             } else {
                 $rec = $cur;
                 $oldDataId = $cur->dataId;
@@ -210,11 +215,20 @@ class fileman_Versions extends core_Manager
             $fRec->dataId = $dataId;
             // Оценка за предишните байтове не освобождава новите от проверка.
             $fields = 'dataId,fileLen,modifiedOn,modifiedBy';
+            if ($blank) {
+                $fRec->state = 'active';
+                $fields .= ',state';
+            }
             if (isset($fRec->dangerRate) && $fRec->dangerRate <= 0) {
                 $fRec->dangerRate = null;
                 $fields .= ',dangerRate';
             }
             fileman_Files::save($fRec, $fields);
+            if ($blank) {
+                cls::get('fileman_Data')->decreaseLinks($cur->dataId);
+                fileman_Log::delete(array('#fileId = [#1#] AND #dataId = [#2#]', $fRec->id, $cur->dataId));
+                fileman_Log::updateLogInfo($fRec, 'upload');
+            }
             fileman_Download::deleteFileFromSbf($fRec->id);
             unset(self::$listCache[$fh]);
             
@@ -222,8 +236,12 @@ class fileman_Versions extends core_Manager
             if ($isNew) {
                 $cQuery = doc_Files::getQuery();
                 $cQuery->where(array("#fileHnd = '[#1#]'", $fh));
-                $cQuery->show('containerId');
+                $cQuery->show($blank ? 'id,containerId,dataId' : 'containerId');
                 while ($cRec = $cQuery->fetch()) {
+                    if ($blank && $cRec->dataId == $cur->dataId) {
+                        $cRec->dataId = $dataId;
+                        doc_Files::save($cRec, 'dataId');
+                    }
                     doc_DocumentCache::addToInvalidateCId($cRec->containerId);
                 }
             }
@@ -598,7 +616,7 @@ class fileman_Versions extends core_Manager
      */
     public static function prepareFileTab($data)
     {
-        if (empty($data->tabs) || empty($data->rec) || !core_Users::isPowerUser()) {
+        if (empty($data->tabs) || empty($data->rec) || fileman_Files::isBlank($data->rec) || !core_Users::isPowerUser()) {
             
             return;
         }

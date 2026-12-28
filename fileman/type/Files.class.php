@@ -154,8 +154,6 @@ class fileman_type_Files extends type_Keylist
      */
     public function renderInput_($name, $value = '', &$attr = array())
     {
-        $Files = cls::get('fileman_Files');
-        
         unset($attr['ondblclick']);
         
         $attrInp = $attr;
@@ -181,7 +179,8 @@ class fileman_type_Files extends type_Keylist
                 $valueFhArr[$fRec->fileHnd] = $fRec->fileHnd;
                 
                 $crossImg = '<img src=' . sbf('img/16/delete.png') . ' align="absmiddle" title="' . tr('Премахване на файла') . '" alt="">';
-                $html .= "<span class='{$name}_{$fRec->fileHnd} multipleFiles'>" . $this->toVerbal($vId) . "&nbsp;<a class=\"remove-file-link\" href=\"javascript:void(0)\" onclick=\"unsetOneFile('" . $name . "', '" . $fRec->fileHnd . "')\">" . $crossImg . '</a></span>';
+                $label = !empty($this->params['showButton']) ? $this->toVerbal($vId) : fileman_Files::getLink($fRec->fileHnd, null, null, true);
+                $html .= "<span class='{$name}_{$fRec->fileHnd} multipleFiles'>" . $label . "<a class=\"remove-file-link\" href=\"javascript:void(0)\" onclick=\"unsetOneFile('" . $name . "', '" . $fRec->fileHnd . "')\">" . $crossImg . '</a></span>';
             }
         }
         
@@ -191,13 +190,8 @@ class fileman_type_Files extends type_Keylist
         
         $tpl->append("<input name='{$name}' value='{$valueStr}' id='{$name}_id' type='hidden'>");
         
-        $bucket = $this->params['bucket'] ?? null;
-        
-        $bucketId = fileman_Buckets::fetchByName($bucket);
-        
-        expect($bucketId, 'Очаква се валидна кофа', $bucket);
-        
-        $tpl->prepend($Files->makeBtnToAddFile('+', $bucketId, 'placeFile_setInputFile' . $name, array('class' => 'noicon ' . $attrInp['class'] . '_btn', 'title' => 'Добавяне или промяна на файлове')));
+        fileman_FileType::wrapInput($tpl, $this->params['bucket'] ?? null, 'placeFile_setInputFile' . $name,
+            $attrInp['class'] . '_btn', 'Добавяне или промяна на файлове');
         
         $this->addJavascript($tpl, $name);
         
@@ -223,7 +217,7 @@ class fileman_type_Files extends type_Keylist
                     var divFileName = document.getElementById(name + '_files_name_id');
                     var crossImg = '<img src=" . sbf('img/16/delete.png') . " align=\"absmiddle\" alt=\"\">';
                     divFileName.innerHTML += '<span class=\"' + name + '_' + fh + ' multipleFiles\">' + getDownloadLink(fName, fh) + 
-                    '&nbsp;<a class=\"remove-file-link-new\" href=\"javascript:void(0)\" onclick=\"unsetOneFile(\'' + name + '\', \'' + fh + '\')\">' + crossImg + '</a></span>';
+                    '<a class=\"remove-file-link-new\" href=\"javascript:void(0)\" onclick=\"unsetOneFile(\'' + name + '\', \'' + fh + '\')\">' + crossImg + '</a></span>';
                 }
                 
                 return true;

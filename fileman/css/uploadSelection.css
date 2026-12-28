@@ -80,7 +80,7 @@
 }
 .fm-choice small.red { color: #a9292e; }
 .fm-choice .fm-actions { display: flex; }
-.fm-choice .fm-actions button {
+.fm-choice .fm-actions :is(button, .fm-blank-edit) {
     margin: 0;
     padding: 0 !important;
     width: 36px;
@@ -93,9 +93,15 @@
     border-radius: 5px;
     cursor: pointer;
 }
+.fm-choice .fm-actions .fm-blank-edit {
+    display: grid;
+    place-items: center;
+}
 .fm-choice .fm-actions button:disabled { opacity: .3; cursor: default; }
 .fm-choice .fm-actions button:last-child { color: #a9292e; }
-.fm-choice .fm-actions button:enabled:hover { background: #e8f2ff; }
+.fm-choice .fm-actions :is(button:enabled, .fm-blank-edit):is(:hover, :focus-visible) {
+    background: var(--ui-accent-soft, #e8f2ff);
+}
 .fm-total {
     position: sticky;
     bottom: 0;
@@ -167,7 +173,7 @@
     background-image: none;
 }
 @media (pointer: coarse) {
-    .fm-choice .fm-actions button { width: 44px; height: 44px; }
+    .fm-choice .fm-actions :is(button, .fm-blank-edit) { width: 44px; height: 44px; }
 }
 @media (max-width: 430px) {
     .fm-choice { gap: 6px; grid-template-columns: 36px minmax(0, 1fr); }

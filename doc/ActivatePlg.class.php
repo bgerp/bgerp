@@ -45,6 +45,9 @@ class doc_ActivatePlg extends core_Plugin
     {
         if ($form->isSubmitted()) {
             if ($form->cmd == 'active') {
+                if (!doc_Files::checkBlanks($mvc, $form->rec, $form)) {
+                    return;
+                }
                 $form->rec->state = 'active';
                 $mvc->invoke('BeforeActivation', array($form->rec));
                 $form->rec->_isActivated = true;

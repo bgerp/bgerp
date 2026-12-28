@@ -20,41 +20,33 @@ function filemanUploadSelection(list, files, messages, describe, changed, group)
 
     // Заявяваме само идентификаторите. Отговорът може да дойде след
     // подреждане или махане на ред, затова пазим връзката с обекта му.
-    async function loadInfo(url, source = group) {
+    async function loadInfo(url, source = group, refreshBlanks = false) {
         if (!url || !source?.valid()) return;
         const refs = new Map();
         for (const item of source.items) {
-            if (requested.has(item)) continue;
-            requested.add(item);
-            item.inspected = false;
+            if (refreshBlanks) {
+                if (!item.editUrl) continue;
+            } else {
+                if (requested.has(item)) continue;
+                requested.add(item);
+                item.inspected = false;
+            }
             const ref = item.fh || '#' + item.title;
             if (!refs.has(ref)) refs.set(ref, []);
             refs.get(ref).push(item);
         }
-        const keys = [...refs.keys()];
-        for (let i = 0; i < keys.length; i += 32) {
-            const batch = keys.slice(i, i + 32);
-            try {
-                const res = await fetch(url, {method: 'POST', mode: 'same-origin', redirect: 'error',
-                    headers: {'Content-Type': 'application/json'}, body: JSON.stringify(batch), signal: controller.signal});
-                if (!res.ok) return;
-                const info = await res.json();
-                if (!Array.isArray(info) || !source.valid() || controller.signal.aborted) return;
-                batch.forEach((key, index) => {
-                    for (const item of refs.get(key)) {
-                        const {size, url, preview, mediaPreview, playback, details} = info[index] || {};
-                        Object.assign(item, {preview, mediaPreview, playback, details});
-                        if (info[index]) Object.assign(item, {size, url});
-                        item.inspected = true;
-                        captions.get(item)?.();
-                    }
-                });
-            } catch (error) {
-                // Надписите и командите остават достъпни и при прекъснала връзка.
-                return;
+        if (!refs.size) return;
+        const loaded = await filemanPicker.fetchFileInfo(url, [...refs.keys()], (key, info) => {
+            if (!source.valid()) return false;
+            for (const item of refs.get(key)) {
+                const {size, url, editUrl, preview, mediaPreview, playback, details} = info || {};
+                Object.assign(item, {editUrl, preview, mediaPreview, playback, details});
+                if (info) Object.assign(item, {size, url});
+                item.inspected = true;
+                captions.get(item)?.();
             }
-        }
-        if (keys.length) changed();
+        }, controller.signal);
+        if (loaded) changed();
     }
 
     function element(tag, parent, text, cls) {
@@ -162,8 +154,10 @@ function filemanUploadSelection(list, files, messages, describe, changed, group)
             const ext = image ? '▧' : name.includes('.') ? name.split('.').pop().slice(0, 5).toUpperCase() : '';
             const icon = element('span', row, ext || '–', 'fm-ext');
             const caption = element('div', row, null, 'fm-name');
+            const tools = element('div', row, null, 'fm-actions');
             function showCaption() {
                 const src = group ? file.preview : previews.get(file);
+                row.querySelector('img')?.replaceWith(icon);
                 if (src && icon.parentNode) {
                     const img = document.createElement('img');
                     img.alt = '';
@@ -182,13 +176,23 @@ function filemanUploadSelection(list, files, messages, describe, changed, group)
                 } else {
                     caption.textContent = name;
                 }
-                const kind = image ? messages.inlineImage : messages.attachment;
+                const kind = group && file.editUrl ? messages.blank : image ? messages.inlineImage : messages.attachment;
                 const size = file.size != null ? filemanUploadSize(file.size) : '';
                 element('small', caption, error || [kind, size].filter(Boolean).join(' · '), error ? 'red' : '');
+                tools.querySelector('.fm-blank-edit')?.remove();
+                if (group && file.editUrl) {
+                    const edit = document.createElement('a');
+                    edit.className = 'fm-blank-edit';
+                    edit.href = file.editUrl;
+                    edit.target = '_blank';
+                    edit.rel = 'noopener';
+                    edit.title = messages.edit;
+                    edit.setAttribute('aria-label', messages.edit + ' ' + name);
+                    tools.prepend(edit);
+                }
             }
             showCaption();
             if (group) captions.set(file, showCaption);
-            const tools = element('div', row, null, 'fm-actions');
             function button(icon, label, action, disabled = false) {
                 const btn = element('button', tools, icon);
                 btn.type = 'button';

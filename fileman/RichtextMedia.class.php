@@ -237,6 +237,11 @@ class fileman_RichtextMedia
             $box = $print ? ($stack ? 'display:block' : 'display:inline-block;vertical-align:middle;width:' . ($compact ? '24%' : '48%')) : 'min-width:0';
             foreach ($sources as list($source, $image, $caption)) {
                 $data = $player && $layout === 'gallery' ? " data-thumb='" . ht::escapeAttr(self::getThumbnailUrl($source[0])) . "'" : '';
+                $editUrl = $image ? fileman_Blanks::getEditUrl($source[0], $source[1]) : null;
+                if ($editUrl) {
+                    $data .= " class='fm-media-blank'";
+                    $tpl->push('fileman/css/mediaFiles.css', 'CSS', true);
+                }
                 $tpl->append("<div style='{$box}'{$data}>");
                 if (!$source) {
                     $tpl->append($mvc->getNotAccessMsg());
@@ -248,6 +253,12 @@ class fileman_RichtextMedia
                     if ($player) $attr['loading'] = 'lazy';
                     $tpl->append(fancybox_Fancybox::getImage($source[0], array($width, $width), array(1600, 1600),
                         null, $attr, array('rel' => 'media-' . $place, 'data-fancybox' => 'media-' . $place)));
+                    if ($editUrl) {
+                        // Отделна връзка, за да остане увеличението върху самата снимка.
+                        $url = ht::escapeAttr($editUrl);
+                        $tpl->append("<span class='fm-edit-blank'><a href='{$url}' target='_blank' rel='noopener'>"
+                            . tr('Редактирай||Edit') . '</a></span>');
+                    }
                 }
                 $tpl->append('</div>');
             }

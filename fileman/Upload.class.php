@@ -278,6 +278,15 @@ class fileman_Upload extends core_Manager
         }
 
         // Шаблона с качените файлове и грешките
+        if (Request::get('selectedTab') === 'fileman_Blanks') {
+            if (!self::checkLinkValidity($validUntil, $tpl)) {
+                $token = self::pasteToken('blank|' . $callback, $bucketId, $validUntil);
+                $tpl = fileman_Blanks::render($bucketId, $callback, $token);
+            }
+
+            return $this->renderDialog($tpl);
+        }
+
         $add = new ET('<div id="add-file-info"><div id="add-error-info">[#ERR#]</div><div id="add-success-info">[#ADD#]</div></div>');
 
         // Ако има id на кофата
@@ -767,6 +776,15 @@ class fileman_Upload extends core_Manager
     }
 
 
+    public static function getFileInfoUrl($bucketId, $until, $owner)
+    {
+        Request::setProtected('bucketId, validUntil, uploadOwner');
+
+        return toUrl(array('fileman_Upload', 'RichtextFiles', 'bucketId' => $bucketId,
+            'validUntil' => $until, 'uploadOwner' => $owner, 'ajax_mode' => 1));
+    }
+
+
     /** Надписът в RichEdit не е доказателство за достъп до файла или галерията. */
     public function act_RichtextFiles()
     {
@@ -796,6 +814,9 @@ class fileman_Upload extends core_Manager
 
         $info = array('size' => (int) $file->fileLen, 'url' => fileman_Files::getUrlToSingle($ref),
             'details' => fileman_RichtextMedia::fileDetails($file));
+        if ($editUrl = fileman_Blanks::getEditUrl($ref, $file)) {
+            $info['editUrl'] = $editUrl;
+        }
         if (thumb_Img::isAllowedForThumb($ref)) {
             $info['preview'] = fileman_RichtextMedia::getThumbnailUrl($ref);
             // Браузърът заявява по-голямата миниатюра само при отваряне на „Медия“.
@@ -905,6 +926,8 @@ class fileman_Upload extends core_Manager
                 'oversize' => tr('Файлът е над допустимия размер'),
                 'interrupt' => tr('Прекъсни||Stop upload'),
                 'detach' => tr('Махни от текста||Remove from text'),
+                'edit' => tr('Редактирай||Edit'),
+                'blank' => tr('Бланка||Blank'),
                 'inText' => tr('В текста||In the text'),
                 'selectAll' => tr('Избери всички||Select all'),
                 'selectionChanged' => tr('Текстът е променен. Маркирайте файловете отново.||The text has changed. Select the files again.'),
@@ -931,8 +954,7 @@ class fileman_Upload extends core_Manager
                 'noTarget' => tr('Отворете качването от желаната форма.||Reopen uploads from the intended form.'),
             ));
         if ($allowMultiUpload && $owner && strpos((string) $callback, 'placeFile_') === 0) {
-            $options['infoUrl'] = toUrl(array('fileman_Upload', 'RichtextFiles', 'bucketId' => $bucketId,
-                'validUntil' => $until, 'uploadOwner' => $owner, 'ajax_mode' => 1));
+            $options['infoUrl'] = self::getFileInfoUrl($bucketId, $until, $owner);
         }
         $json = json_encode($options, JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT);
         $tpl->appendOnce("var filemanUploadOptions = {$json};", 'SCRIPTS');

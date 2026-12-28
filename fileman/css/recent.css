@@ -1,20 +1,22 @@
 /* „Последни“ се зарежда в отделна страница и няма стиловете на редактора. */
 body.dialog-window:has(.fileman_Log) {
+    min-width: 0;
     overflow: auto;
 }
 .dialog-window .fileman_Log.listBlock {
-    --recent-line: #e2e8f0;
+    --recent-line: var(--ui-border, #e2e8f0);
     --recent-accent: var(--ui-accent-strong, #2a6db0);
     display: flex;
     flex-direction: column;
     margin: 0;
     min-width: 0;
     font: 14px/1.35 system-ui, sans-serif;
-    color: #172335;
+    color: var(--ui-text, #172335);
 }
 .dialog-window .fileman_Log .listTopContainer {
+    box-sizing: border-box;
     min-width: 0;
-    padding: 4px 0 10px;
+    padding: 4px 10px 10px 0;
 }
 .dialog-window .fileman_Log .listFilter,
 .dialog-window .fileman_Log .horizontal,
@@ -52,10 +54,10 @@ body.dialog-window:has(.fileman_Log) {
     height: 38px !important;
     margin: 0 !important;
     padding: 0 10px !important;
-    border: 1px solid #cbd5e1;
+    border: 1px solid var(--ui-border-strong, #cbd5e1);
     border-radius: 7px;
-    color: #203047;
-    background: white;
+    color: var(--ui-text, #203047);
+    background: var(--ui-surface, white);
     box-shadow: none;
     font: inherit;
 }
@@ -102,17 +104,17 @@ body.dialog-window:has(.fileman_Log) {
 .dialog-window .fileman_Log .listTable tr > td[colspan]:only-child {
     border: 0;
     background: transparent;
-    color: #64748b;
+    color: var(--ui-text-muted, #64748b);
     text-align: center;
     font: inherit;
     padding: 18px 0;
 }
 .dialog-window .fileman_Log .listTable tr.filemanLastLog td {
     border: 0;
-    border-bottom: 1px solid #edf1f6;
+    border-bottom: 1px solid var(--ui-border, #edf1f6);
     vertical-align: middle;
     padding: 5px 0;
-    background: #fff;
+    background: var(--ui-surface, #fff);
     white-space: normal;
     font: inherit;
 }
@@ -132,13 +134,13 @@ body.dialog-window:has(.fileman_Log) {
 }
 .fileman_Log .fm-recent-file {
     display: grid;
-    grid-template-columns: minmax(0, 1fr) auto 38px;
+    grid-template-columns: minmax(0, 1fr) auto auto;
     align-items: center;
     column-gap: 8px;
     row-gap: 2px;
 }
 .fileman_Log .fm-recent-file .file-log-link {
-    color: #174e85;
+    color: var(--ui-link, #174e85);
     font-weight: 600;
     overflow-wrap: anywhere;
     text-decoration: none;
@@ -149,16 +151,24 @@ body.dialog-window:has(.fileman_Log) {
 .fileman_Log .fileman-log-action-date {
     grid-column: 1;
     font-size: 12px;
-    color: #64748b;
+    color: var(--ui-text-muted, #64748b);
 }
 .fileman_Log .fm-recent-size {
     grid-area: 1 / 2 / 3;
     white-space: nowrap;
     font-size: 13px;
     font-variant-numeric: tabular-nums;
-    color: #475569;
+    color: var(--ui-text-soft, #475569);
 }
-.fileman_Log .fm-recent-file .fm-open-file,
+.fileman_Log .fm-recent-actions {
+    display: flex;
+    justify-content: flex-end;
+    grid-area: 1 / 3 / 3;
+}
+@media (min-width: 511px) {
+    .fileman_Log .listRows:has(.fm-blank-edit) .fm-recent-actions { min-width: 76px; }
+}
+.fileman_Log .fm-recent-actions a,
 .dialog-window .fileman_Log .pages a.pager {
     display: inline-flex;
     align-items: center;
@@ -171,24 +181,27 @@ body.dialog-window:has(.fileman_Log) {
     border: 0;
     border-radius: 7px;
     background: transparent;
-    color: #47627f;
+    color: var(--ui-text-soft, #47627f);
     text-decoration: none;
     font: 600 14px/1 system-ui, sans-serif;
 }
-.fileman_Log .fm-recent-file .fm-open-file {
-    grid-area: 1 / 3 / 3;
-    color: #47627f !important;
+.fileman_Log .fm-recent-actions a {
+    width: 38px;
+    color: var(--ui-link, #47627f) !important;
     font-size: 19px;
 }
+.fileman_Log .disabledRow .fm-blank-edit {
+    display: none;
+}
 .dialog-window .fileman_Log tr.filemanLastLog:is(:hover, :focus-within) td {
-    background: #f3f7fc;
+    background: var(--ui-bg-soft, #f3f7fc);
 }
 .dialog-window .fileman_Log tr.filemanLastLog.disabledRow td {
-    background: #eff8f2;
+    background: var(--ui-accent-soft, #eff8f2);
 }
 .fileman_Log .disabledRow .fm-recent-file .file-log-link::before {
     content: '✓ ';
-    color: #13743e;
+    color: var(--ui-accent-text, #13743e);
 }
 .dialog-window .fileman_Log .top-pager {
     order: 1;
@@ -198,12 +211,12 @@ body.dialog-window:has(.fileman_Log) {
     flex-wrap: wrap;
     justify-content: center;
     gap: 3px;
-    margin: 6px 0 0;
+    margin: 10px 0;
     padding: 0;
     border: 0;
 }
-.dialog-window .fileman_Log :is(.pages a.pager, .fm-open-file):hover {
-    background: #e2effd;
+.dialog-window .fileman_Log :is(.pages a.pager, .fm-recent-actions a):hover {
+    background: var(--ui-accent-soft, #e2effd);
 }
 .dialog-window .fileman_Log .pages a.pagerSelected {
     background: var(--recent-accent);
@@ -237,10 +250,10 @@ body.dialog-window:has(.fileman_Log) {
         font-size: 16px;
     }
     .fileman_Log .fm-recent-file {
-        grid-template-columns: minmax(0, 1fr) 38px;
+        grid-template-columns: minmax(0, 1fr) auto;
         column-gap: 3px;
     }
-    .fileman_Log .fm-recent-file .fm-open-file {
+    .fileman_Log .fm-recent-actions {
         grid-column: 2;
     }
     .fileman_Log .fm-recent-meta {

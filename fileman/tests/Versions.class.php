@@ -28,6 +28,42 @@ class fileman_tests_Versions extends unit_Class
     }
     
     
+    /** Две бланки със същото съдържание имат отделен живот. */
+    public static function test_blankFile($mvc)
+    {
+        $bucket = fileman_Buckets::fetchByName(self::$bucket);
+        $dataId = self::dataId();
+        $fh = fileman_Files::absorbData($dataId, $bucket, 'blank.txt', true, $created, null, true);
+        $copy = fileman_Files::copy($fh);
+        $file = fileman_Files::fetchByFh($fh);
+        self::check($created && $fh !== $copy && fileman_Files::isBlank($file), 'new blank');
+        self::check(!fileman_Files::checkFileNameExist($dataId, $bucket, $file->name), 'normal upload never reuses a blank');
+
+        $fields = cls::get('core_FieldSet');
+        $fields->FLD('body', 'richtext');
+        $fields->FLD('attachment', 'fileman_FileType');
+        $fields->FLD('files', 'fileman_type_Files');
+        $docs = array((object) array('body' => "[file={$fh}]blank.txt[/file]"),
+            (object) array('attachment' => $fh), (object) array('files' => "|{$file->id}|"));
+        foreach ($docs as $doc) {
+            $form = cls::get('core_Form');
+            self::check(!doc_Files::checkBlanks($fields, $doc, $form) && $form->gotErrors(), 'block unedited attachment');
+        }
+
+        fileman_Versions::saveData($fh, $dataId, 'edit');
+        self::check(fileman_Files::isBlank(fileman_Files::fetchByFh($fh)), 'unchanged save stays blank');
+        $edited = self::dataId();
+        self::check(fileman_Versions::saveData($fh, $edited, 'edit', null, $dataId), 'save first edit');
+        self::check(array_keys(fileman_Versions::getList($fh)) == array(2) && !fileman_Versions::getFileRec($fh, 1), 'no blank in history');
+        self::check(fileman_Files::isBlank(fileman_Files::fetchByFh($copy)), 'copy still blank');
+        foreach ($docs as $doc) {
+            self::check(doc_Files::checkBlanks($fields, $doc, $form), 'edited attachment allowed');
+        }
+        fileman_Versions::saveData($fh, self::dataId(), 'next');
+        self::check(array_keys(fileman_Versions::getList($fh)) == array(2, 3), 'normal versioning resumes');
+    }
+
+
     /**
      * Нова версия, обновяване на текущата и правилата за сесия и 4 часа
      *

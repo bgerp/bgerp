@@ -63,6 +63,8 @@ function sbf($path, $mode = null) { return $path; }
 function getFullPath($file) { return dirname(__DIR__, 2) . '/' . $file; }
 function toUrl($url) {
     Fixture::$url = $url;
+    if ($url[0] === 'minipaint_Editor' && $url[1] === 'edit') return '/edit/' . $url['fh'];
+    if (($url[1] ?? '') === 'edit') return '/' . $url[0] . '/edit/' . $url['fh'];
     if (($url[1] ?? '') === 'Play') return '/play/' . $url['fh'] . '?kind=' . $url['kind'];
 
     return ($url[1] ?? '') === 'delete' ? '/gallery/delete' : '/upload';
@@ -71,14 +73,28 @@ class Mode {
     static $modes = array();
     static function getPermanentKey() { return Fixture::$session; }
     static function is($key, $value = true) { return (self::$modes[$key] ?? null) === $value; }
+    static function isReadOnly() {
+        return self::is('printing') || self::is('pdf') || self::is('text', 'xhtml') || self::is('inlineDocument');
+    }
 }
 class core_Users { static function getCurrent() { return Fixture::$user; } }
 class core_Packs {
-    static function isInstalled($name) { return $name === 'cms' && Fixture::$cms || $name === 'slick' && Fixture::$slick; }
+    static $shares = false;
+    static function isInstalled($name) { return $name === 'cms' && Fixture::$cms || $name === 'slick' && Fixture::$slick || $name === 'ai' && self::$shares; }
+}
+class ai_utility_FileShare {
+    static function getService($url) { return $url === 'https://share.example/one' ? 'Share' : null; }
+    static function download($url, $limit, $save) {
+        checkPaste($limit === 100, 'bucket limit passed to share downloader');
+        return array('fileHandle'=>$save('test.pdf', 'pdf bytes', null));
+    }
 }
 class core_BaseClass {}
 class slick_Setup { static function get($name) { return '1.9'; } }
-class ht { static function escapeAttr($value) { return htmlspecialchars($value, ENT_QUOTES); } }
+class ht {
+    static function escapeAttr($value) { return htmlspecialchars($value, ENT_QUOTES); }
+    static function createElement($tag, $attr, $text) { return json_encode($attr); }
+}
 class jquery_Jquery {
     static function run($tpl, $code) { $tpl->push($code); }
     static function runAfterAjax($tpl, $code) { $tpl->push($code); }
@@ -101,7 +117,10 @@ class arr {
         return array_combine($names, $names);
     }
 }
-class cls { static function get($name) { return new $name(); } }
+class cls {
+    static function get($name) { return new $name(); }
+    static function load($name, $silent) { return class_exists($name); }
+}
 class type_Bigint { function toVerbal($value) { return $this->toVerbal_($value); } }
 require getFullPath('fileman/FileSize.class.php');
 class type_Varchar { static function escape($value) { return htmlspecialchars($value); } }
@@ -182,6 +201,7 @@ class fileman_UploadUndo {
     static function offer($rec) { return array('token'=>'undo-' . $rec->id, 'until'=>time() + 300); }
 }
 class fileman_Files {
+    static function isBlank($file) { return ($file->state ?? '') === 'draft' && !empty($file->dataId); }
     static function getLink($fh, $title) { return 'link:' . $fh; }
     static function haveRightFor($action, $rec) { return $action === 'single' || $action === 'download' && Fixture::$download; }
     static function getUrlToSingle($fh) { return '/single/' . $fh; }
@@ -189,10 +209,25 @@ class fileman_Files {
     static function fetchByFh($fh) { return Fixture::$file; }
     static function fetch() { return false; }
     static function logWrite() {}
+    static function logWarning() {}
+    static function absorbStr($body, $bucket, $name) {
+        Fixture::$file = (object) array('name'=>$name, 'bucket'=>$bucket, 'body'=>$body, 'id'=>14);
+        return 'file01';
+    }
     static function getMimeTypeFromFilePath($path) { return substr(file_get_contents($path), 1, 3) === 'PNG' ? 'image/png' : 'text/plain'; }
 }
+class minipaint_Editor {
+    static function canEdit($file) { return !empty($file->editable) && fileman_Files::getExt($file->name) === 'png'; }
+}
+class eurooffice_Sessions {
+    static function canOpen($file) { return fileman_Files::getExt($file->name) === 'xlsx'; }
+    static function canEdit($file) { return !empty($file->editable); }
+}
+class textedit_Sessions extends eurooffice_Sessions {
+    static function canOpen($file) { return fileman_Files::getExt($file->name) === 'txt'; }
+}
 class thumb_Img {
-    static function isAllowedForThumb($fh) { return $fh === 'file01'; }
+    static function isAllowedForThumb($fh) { return $fh === 'file01' || $fh === 'file01-1'; }
     function getUrl($mode) { return '/thumb/' . $mode; }
 }
 class fancybox_Fancybox {
@@ -245,6 +280,8 @@ require getFullPath('core/Request.class.php');
 class_alias('core_Request', 'Request');
 require getFullPath('core/Os.class.php');
 require getFullPath('fileman/Buckets.class.php');
+require getFullPath('fileman/Blanks.class.php');
+require getFullPath('fileman/Get.class.php');
 require getFullPath('fileman/Mimes.class.php');
 require getFullPath('fileman/FileSafety.class.php');
 require getFullPath('fileman/Download.class.php');
@@ -636,6 +673,48 @@ try {
     $html = $render($gallery);
     checkPaste(substr_count($html, "data-thumb='/thumb/deferred'") === 2 && strpos($html, 'fm-media-gallery') !== false,
         'gallery has a permitted thumbnail per occurrence');
+    $original = Fixture::$file;
+    Fixture::$file = clone $original;
+    Fixture::$file->fileHnd = 'file01';
+    Fixture::$file->state = 'draft';
+    Fixture::$file->editable = true;
+    $refs = Fixture::$initSize;
+    Fixture::$initSize = array('file01', 'file01-1');
+    foreach (array('xlsx'=>'/eurooffice_Sessions', 'txt'=>'/textedit_Sessions', 'png'=>'') as $ext => $editor) {
+        Fixture::$file->name = 'blank.' . $ext;
+        $controller->act_RichtextFiles();
+        checkPaste(Fixture::$result[0]['editUrl'] === $editor . '/edit/file01' &&
+            Fixture::$result[0]['url'] === '/single/file01' && !isset(Fixture::$result[1]['editUrl']),
+            "separate preview and edit links only for the current {$ext} blank");
+        Fixture::$file->editable = false;
+        $controller->act_RichtextFiles();
+        checkPaste(!isset(Fixture::$result[0]['editUrl']), "no {$ext} edit link with view-only access");
+        Fixture::$file->editable = true;
+    }
+    Fixture::$file->name = $original->name;
+    $html = $render('[media=auto][file=file01-1]photo.png[/file][/media]', $assets);
+    checkPaste(strpos($html, 'image:file01-1:') !== false && strpos($html, '/edit/') === false && !$assets,
+        'explicit image versions only offer zoom');
+    foreach (array('auto', 'grid', 'stack', 'slider', 'gallery') as $layout) {
+        $html = $render(str_replace('auto', $layout, $block), $assets);
+        checkPaste(substr_count($html, "href='/edit/file01'") === 2 && substr_count($html, 'image:file01') === 2 &&
+            in_array('fileman/css/mediaFiles.css', $assets), "editable blanks keep zoom in {$layout}");
+    }
+    foreach (array(array('printing'=>true), array('pdf'=>true), array('text'=>'xhtml'), array('readOnly'=>true),
+        array('inlineDocument'=>true)) as $mode) {
+        Mode::$modes = $mode;
+        checkPaste(strpos($render($block, $assets), '/edit/') === false && !$assets, 'no editing in read-only output');
+    }
+    Mode::$modes = array();
+    Fixture::$file->editable = false;
+    checkPaste(strpos($render($block, $assets), '/edit/') === false && !$assets, 'no editing without permission');
+    Fixture::$file->editable = true;
+    Fixture::$file->state = 'active';
+    $controller->act_RichtextFiles();
+    checkPaste(!isset(Fixture::$result[0]['editUrl']), 'no edit action in picker after first save');
+    Fixture::$initSize = $refs;
+    checkPaste(strpos($render($block, $assets), '/edit/') === false && !$assets, 'no editing overlay after first save');
+    Fixture::$file = $original;
     $html = $render('[media=slider][img=#demo][/media]', $assets);
     checkPaste(!$assets && substr_count($html, 'image:file01') === 1, 'last remaining picture renders without controls');
     $html = $render('[media=slider][img=#demo][file=file01-2]fake.jpg[/file][/media]', $assets);
@@ -694,6 +773,21 @@ try {
         checkPaste($denied, 'metadata rejected ' . $key);
         Fixture::${$key} = $old;
     }
+    $rec = (object) array('bucketId'=>9, 'url'=>Fixture::$path, 'name'=>'photo.png');
+    checkPaste(fileman_Get::getFile($rec) === 'file01' && Fixture::$file->body === file_get_contents(Fixture::$path),
+        'direct download still works without the sharing package');
+    core_Packs::$shares = true;
+    $rec = (object) array('bucketId'=>9, 'url'=>'https://share.example/one', 'callback'=>'placeFile_body');
+    $restricted = clone $rec;
+    $restricted->bucketId = 7;
+    $err = array();
+    checkPaste(fileman_Get::getFile($rec, $add, $err) === 'file01' && !$err && $rec->url === ''
+        && Fixture::$file->bucket === 'Comments' && Fixture::$file->body === 'pdf bytes'
+        && strpos((string) $add, 'placeFile_body') !== false && strpos((string) $add, 'test.pdf') !== false,
+        'shared file stored in the destination bucket and attached through the field callback');
+    $saved = Fixture::$file;
+    checkPaste(!fileman_Get::getFile($restricted, $add, $err) && $err && Fixture::$file === $saved
+        && strpos((string) $add, 'fileman-url-result') === false, 'extension rejected before saving or attaching');
     echo PHP_VERSION . ' PASS ' . Fixture::$checks . " richtext upload checks\n";
 } finally {
     unlink(Fixture::$path);
