@@ -7,9 +7,8 @@
  * * горна лента (.v2-topbar: меню, търсене, известия, потребител) и съдържание
  * * (.v2-content) в карта.
  * *
- * * Състоянията (.state-*) запазват цветовете си като значение, но вместо фон
- * * на целия ред се показват като лента отляво на реда и като цветен етикет
- * * с рамка за надписите.
+ * * Състоянията (.state-*) оцветяват лентата отляво и леко тонират целия ред.
+ * * Надписите са цветни етикети с рамка.
  * *
  * * Бележка: компилира се и с PHPSass, затова имената на CSS променливите
  * * са без цифри, а не се ползват invert()/grayscale() като филтри.
@@ -106,7 +105,7 @@ blue)) {
  * Изсветляваме цветните надписи, без да променяме лентите и точките за състояние.
  */
 /*
- * ред в таблица със състояние: лента отляво вместо фон
+ * Ред със състояние: плътна лента отляво и лек фон в същия цвят.
  */
 /*
  * надпис/етикет със състояние: цветен текст и тънка рамка
@@ -1141,108 +1140,128 @@ select.tab-control option {
 
 /*
  * =========================================================================
- * Състояния: цветът е в рамката и текста, не във фона
+ * Състояния на редове, етикети и връзки
  * =========================================================================
  */
 tr.state-draft {
-  background-color: rgba(0, 0, 0, 0) !important; }
+  --ui-row-hover: rgba(8, 145, 178, 0.1);
+  background-color: rgba(8, 145, 178, 0.05) !important; }
   tr.state-draft > td:first-child {
     box-shadow: inset 4px 0 0 #0891b2; }
 
 tr.state-active {
-  background-color: rgba(0, 0, 0, 0) !important; }
+  --ui-row-hover: rgba(234, 122, 18, 0.1);
+  background-color: rgba(234, 122, 18, 0.05) !important; }
   tr.state-active > td:first-child {
     box-shadow: inset 4px 0 0 #ea7a12; }
 
 tr.state-opened {
-  background-color: rgba(0, 0, 0, 0) !important; }
+  --ui-row-hover: rgba(22, 163, 74, 0.1);
+  background-color: rgba(22, 163, 74, 0.05) !important; }
   tr.state-opened > td:first-child {
     box-shadow: inset 4px 0 0 #16a34a; }
 
 tr.state-pending {
-  background-color: rgba(0, 0, 0, 0) !important; }
+  --ui-row-hover: rgba(147, 51, 234, 0.1);
+  background-color: rgba(147, 51, 234, 0.05) !important; }
   tr.state-pending > td:first-child {
     box-shadow: inset 4px 0 0 #9333ea; }
 
 tr.state-closed {
-  background-color: rgba(0, 0, 0, 0) !important; }
+  --ui-row-hover: rgba(107, 114, 128, 0.1);
+  background-color: rgba(107, 114, 128, 0.05) !important; }
   tr.state-closed > td:first-child {
     box-shadow: inset 4px 0 0 #6b7280; }
 
 tr.state-stopped,
 tr.state-blocked {
-  background-color: rgba(0, 0, 0, 0) !important; }
+  --ui-row-hover: rgba(201, 138, 0, 0.1);
+  background-color: rgba(201, 138, 0, 0.05) !important; }
   tr.state-stopped > td:first-child,
   tr.state-blocked > td:first-child {
     box-shadow: inset 4px 0 0 #c98a00; }
 
 tr.state-rejected {
-  background-color: rgba(0, 0, 0, 0) !important; }
+  --ui-row-hover: rgba(220, 38, 38, 0.1);
+  background-color: rgba(220, 38, 38, 0.05) !important; }
   tr.state-rejected > td:first-child {
     box-shadow: inset 4px 0 0 #dc2626; }
 
 tr.state-waiting {
-  background-color: rgba(0, 0, 0, 0) !important; }
+  --ui-row-hover: rgba(101, 163, 13, 0.1);
+  background-color: rgba(101, 163, 13, 0.05) !important; }
   tr.state-waiting > td:first-child {
     box-shadow: inset 4px 0 0 #65a30d; }
 
 tr.state-wakeup {
-  background-color: rgba(0, 0, 0, 0) !important; }
+  --ui-row-hover: rgba(21, 128, 61, 0.1);
+  background-color: rgba(21, 128, 61, 0.05) !important; }
   tr.state-wakeup > td:first-child {
     box-shadow: inset 4px 0 0 #15803d; }
 
 tr.state-free {
-  background-color: rgba(0, 0, 0, 0) !important; }
+  --ui-row-hover: rgba(2, 132, 199, 0.1);
+  background-color: rgba(2, 132, 199, 0.05) !important; }
   tr.state-free > td:first-child {
     box-shadow: inset 4px 0 0 #0284c7; }
 
 tr.state-locked {
-  background-color: rgba(0, 0, 0, 0) !important; }
+  --ui-row-hover: rgba(234, 179, 8, 0.1);
+  background-color: rgba(234, 179, 8, 0.05) !important; }
   tr.state-locked > td:first-child {
     box-shadow: inset 4px 0 0 #eab308; }
 
 tr.state-template {
-  background-color: rgba(0, 0, 0, 0) !important; }
+  --ui-row-hover: rgba(79, 70, 229, 0.1);
+  background-color: rgba(79, 70, 229, 0.05) !important; }
   tr.state-template > td:first-child {
     box-shadow: inset 4px 0 0 #4f46e5; }
 
 tr.state-hidden {
-  background-color: rgba(0, 0, 0, 0) !important; }
+  --ui-row-hover: rgba(181, 137, 0, 0.1);
+  background-color: rgba(181, 137, 0, 0.05) !important; }
   tr.state-hidden > td:first-child {
     box-shadow: inset 4px 0 0 #b58900; }
 
 tr.state-revert {
-  background-color: rgba(0, 0, 0, 0) !important; }
+  --ui-row-hover: rgba(161, 98, 7, 0.1);
+  background-color: rgba(161, 98, 7, 0.05) !important; }
   tr.state-revert > td:first-child {
     box-shadow: inset 4px 0 0 #a16207; }
 
 tr.state-created {
-  background-color: rgba(0, 0, 0, 0) !important; }
+  --ui-row-hover: rgba(190, 24, 93, 0.1);
+  background-color: rgba(190, 24, 93, 0.05) !important; }
   tr.state-created > td:first-child {
     box-shadow: inset 4px 0 0 #be185d; }
 
 tr.state-restore {
-  background-color: rgba(0, 0, 0, 0) !important; }
+  --ui-row-hover: rgba(3, 105, 161, 0.1);
+  background-color: rgba(3, 105, 161, 0.05) !important; }
   tr.state-restore > td:first-child {
     box-shadow: inset 4px 0 0 #0369a1; }
 
 tr.state-edited {
-  background-color: rgba(0, 0, 0, 0) !important; }
+  --ui-row-hover: rgba(15, 97, 160, 0.1);
+  background-color: rgba(15, 97, 160, 0.05) !important; }
   tr.state-edited > td:first-child {
     box-shadow: inset 4px 0 0 #0f61a0; }
 
 tr.state-debit {
-  background-color: rgba(0, 0, 0, 0) !important; }
+  --ui-row-hover: rgba(22, 163, 74, 0.1);
+  background-color: rgba(22, 163, 74, 0.05) !important; }
   tr.state-debit > td:first-child {
     box-shadow: inset 4px 0 0 #16a34a; }
 
 tr.state-credit {
-  background-color: rgba(0, 0, 0, 0) !important; }
+  --ui-row-hover: rgba(220, 38, 38, 0.1);
+  background-color: rgba(220, 38, 38, 0.05) !important; }
   tr.state-credit > td:first-child {
     box-shadow: inset 4px 0 0 #dc2626; }
 
 tr.state-removed {
-  background-color: rgba(0, 0, 0, 0) !important; }
+  --ui-row-hover: rgba(107, 114, 128, 0.1);
+  background-color: rgba(107, 114, 128, 0.05) !important; }
   tr.state-removed > td:first-child {
     box-shadow: inset 4px 0 0 #6b7280; }
 
@@ -1820,11 +1839,14 @@ span.stateIndicator.state-rejected {
   vertical-align: middle; }
 
 /*
- * ховър на редовете: неутрален, състоянието остава в лентата отляво
+ * При посочване усилваме цвета на състоянието. Вложените таблици започват с неутрален фон.
  */
+table.listTable {
+  --ui-row-hover: var(--ui-bg-soft); }
+
 table.listTable:not(.noHoverTable) > tbody > tr:hover,
 table.listTable:not(.noHoverTable) > tbody.rowBlock:hover > tr {
-  background-color: var(--ui-bg-soft) !important; }
+  background-color: var(--ui-row-hover) !important; }
 
 /*
  * оттеглените документи остават зачертани, но без червен фон

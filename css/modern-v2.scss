@@ -6,9 +6,8 @@
  * горна лента (.v2-topbar: меню, търсене, известия, потребител) и съдържание
  * (.v2-content) в карта.
  *
- * Състоянията (.state-*) запазват цветовете си като значение, но вместо фон
- * на целия ред се показват като лента отляво на реда и като цветен етикет
- * с рамка за надписите.
+ * Състоянията (.state-*) оцветяват лентата отляво и леко тонират целия ред.
+ * Надписите са цветни етикети с рамка.
  *
  * Бележка: компилира се и с PHPSass, затова имената на CSS променливите
  * са без цифри, а не се ползват invert()/grayscale() като филтри.
@@ -156,9 +155,10 @@ html {
     color: color-mix(in srgb, $c, white var(--ui-tint, 0%));
 }
 
-/* ред в таблица със състояние: лента отляво вместо фон */
+/* Ред със състояние: плътна лента отляво и лек фон в същия цвят. */
 @mixin v2-row($c) {
-    background-color: transparent !important;
+    --ui-row-hover: #{rgba($c, 0.1)};
+    background-color: rgba($c, 0.05) !important;
     > td:first-child {
         box-shadow: inset 4px 0 0 $c;
     }
@@ -1328,7 +1328,7 @@ select.tab-control, select.tab-control option {
 
 
 /* =========================================================================
-   Състояния: цветът е в рамката и текста, не във фона
+   Състояния на редове, етикети и връзки
    ========================================================================= */
 tr.state-draft { @include v2-row($st-draft); }
 tr.state-active { @include v2-row($st-active); }
@@ -1450,9 +1450,12 @@ span.stateIndicator.state-rejected {
     vertical-align: middle;
 }
 
-/* ховър на редовете: неутрален, състоянието остава в лентата отляво */
+/* При посочване усилваме цвета на състоянието. Вложените таблици започват с неутрален фон. */
+table.listTable {
+    --ui-row-hover: var(--ui-bg-soft);
+}
 table.listTable:not(.noHoverTable) > tbody > tr:hover, table.listTable:not(.noHoverTable) > tbody.rowBlock:hover > tr {
-    background-color: $ui-bg-soft !important;
+    background-color: var(--ui-row-hover) !important;
 }
 
 /* оттеглените документи остават зачертани, но без червен фон */
