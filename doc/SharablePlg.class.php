@@ -234,7 +234,7 @@ class doc_SharablePlg extends core_Plugin
                 $seenDate = " ({$seenDate})";
             }
             
-            $html[] = "<span style='color:black;'>" . $nick . "</span>{$seenDate}";
+            $html[] = "<span style='color:var(--ui-emphasis, black);'>" . $nick . "</span>{$seenDate}";
         }
         
         $htmlStr = implode(', ', $html);

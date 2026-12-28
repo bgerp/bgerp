@@ -908,7 +908,7 @@ class rack_Movements extends rack_MovementAbstract
         $measureName = cat_UoM::getShortName(cat_Products::fetchField($productId, 'measureId'));
         $middleCaptionStyle = 'display:inline-table; width:auto;';
         $sectionTableStyle = 'width:100%;';
-        $noDataRow = "<tr><td colspan='2' style='color:#666;'>" . "--- " . tr('няма') . " ---" . "</td></tr>";
+        $noDataRow = "<tr><td colspan='2' class='quiet'>" . "--- " . tr('няма') . " ---" . "</td></tr>";
         $tpl = new core_ET(tr("|*<div class='formMiddleCaption' style='{$middleCaptionStyle}'><small><!--ET_BEGIN PALLET_BLOCK--><table style='{$sectionTableStyle}'><tr><td colspan='2'><b>|На палети|*</b>:</td></tr>[#PALLET_BLOCK#]</table><!--ET_END PALLET_BLOCK--><!--ET_BEGIN LAST--><table style='{$sectionTableStyle}'><tr><td colspan='2'><hr></td></tr>[#LAST#]</table><!--ET_END LAST--><!--ET_BEGIN MOVEMENT_BLOCK--><table style='{$sectionTableStyle}'><tr><td colspan='2'><hr></td></tr><tr><td colspan='2'><b>|Чакащи от|*</b>:</td></tr>[#MOVEMENT_BLOCK#]</table><!--ET_END MOVEMENT_BLOCK--><!--ET_BEGIN RESERVED_BLOCK--><table style='{$sectionTableStyle}'><tr><td colspan='2'><hr></td></tr><tr><td colspan='2'><b>[#RESERVED_TITLE#]</b>:</td></tr>[#RESERVED_BLOCK#]</table><!--ET_END RESERVED_BLOCK--><!--ET_BEGIN FLOOR_BLOCK--><table style='{$sectionTableStyle}'><tr><td colspan='2'><hr></td></tr>[#FLOOR_BLOCK#]</table><!--ET_END FLOOR_BLOCK--></small></div>"));
         $reservedTitle = tr('Запаз. "за утре" - "В зони"');
         $reservedTitleHint = tr('Запазените с хоризонт "Утре" количества, намалени с количествата, които вече са в зони');
@@ -971,7 +971,7 @@ class rack_Movements extends rack_MovementAbstract
                     $string .= " {$measureName}";
                     if ($placeholder == 'PALLET_BLOCK' && !empty($pRec->createdOn)) {
                         $dateVerbal = static::getPalletInfoDateVerbal($pRec->createdOn);
-                        $string .= " <span style='color:#666;'>{$fromVerbal} {$dateVerbal}</span>";
+                        $string .= " <span class='quiet'>{$fromVerbal} {$dateVerbal}</span>";
                     }
                     $positionArr[$positionVerbal][] = $string;
                 }
@@ -1015,7 +1015,7 @@ class rack_Movements extends rack_MovementAbstract
                 $position = $lastPositionRec->position;
                 $positionVerbal = ($position == rack_PositionType::FLOOR) ? tr('Под') : core_Type::getByName('varchar')->toVerbal($position);
                 $dateVerbal = static::getPalletInfoDateVerbal($lastPositionRec->lastOn);
-                $rowStyle = ($i) ? " style='color:#666;'" : '';
+                $rowStyle = ($i) ? " class='quiet'" : '';
                 $tpl->append("<tr{$rowStyle}><td colspan='2'><b style='font-size:1.1em;'>{$positionVerbal}</b> {$onVerbal} {$dateVerbal}</td></tr>", 'LAST');
             }
             $haveWhatToShow = true;
@@ -1029,7 +1029,7 @@ class rack_Movements extends rack_MovementAbstract
             $quantityVerbal = "<b>{$quantityVerbal}</b> {$measureName}";
             $tpl->append(tr("|*<tr><td style='white-space:nowrap; padding-right:8px; text-align:left; width:1%;'>|На пода|*:</td><td style='text-align:left;'>{$quantityVerbal}</td></tr>"), 'FLOOR_BLOCK');
         } else {
-            $tpl->append(tr("|*<tr><td style='white-space:nowrap; padding-right:8px; text-align:left; width:1%;'>|На пода|*:</td><td style='color:#666; text-align:left;'>--- |няма|* ---</td></tr>"), 'FLOOR_BLOCK');
+            $tpl->append(tr("|*<tr><td style='white-space:nowrap; padding-right:8px; text-align:left; width:1%;'>|На пода|*:</td><td class='quiet' style='text-align:left;'>--- |няма|* ---</td></tr>"), 'FLOOR_BLOCK');
         }
 
         return ($haveWhatToShow) ? $tpl->getContent() : null;

@@ -371,9 +371,8 @@ class rack_Zones extends core_Master
         $data = static::getZoneRepairDiagnostics($rec);
         $zoneTitle = static::getRecTitle($rec);
 
-        $titleStyle = 'background:#b8b8b8;color:#111;padding:6px 8px;min-height:24px;line-height:24px;box-sizing:border-box;font-weight:bold;';
-        $tpl = new core_ET("<div style='display:inline-block;max-width:100%;min-width:520px;margin-top:6px;'>");
-        $tpl->append("<div style='{$titleStyle}'>Проверка на зона <b>{$zoneTitle}</b></div>");
+        $tpl = new core_ET("<div class='rack-zone-check'>");
+        $tpl->append("<div class='rack-check-title'>Проверка на зона <b>{$zoneTitle}</b></div>");
         $tpl->append(static::renderZoneRepairDiagnostics($data));
         $tpl->append('</div>');
 
@@ -448,12 +447,10 @@ class rack_Zones extends core_Master
     {
         $rec = $data->rec;
         $tpl = new core_ET('');
-        $titleStyle = 'background:#b8b8b8;color:#111;padding:6px 8px;min-height:24px;line-height:24px;box-sizing:border-box;font-weight:bold;';
         $tableStyle = "style='width:100%;border-collapse:collapse;margin-top:8px;'";
         $detailTableStyle = "style='width:100%;border-collapse:collapse;margin-top:6px;'";
-        $thAttr = "style='padding:5px 8px;border:1px solid #c8c8c8;background:#eeeeee;white-space:nowrap;'";
-        $tdAttr = "style='padding:5px 8px;border:1px solid #d4d4d4;vertical-align:middle;'";
-        $problemTdAttr = "style='padding:5px 8px;border:1px solid #d8abab;vertical-align:middle;color:#551111;text-decoration:none;'";
+        $thAttr = "style='padding:5px 8px;white-space:nowrap;'";
+        $tdAttr = "style='padding:5px 8px;vertical-align:middle;'";
 
         if(empty($rec->containerId)){
             $tpl->append("<div class='quiet'>Към зоната няма закачен документ.</div>");
@@ -481,7 +478,7 @@ class rack_Zones extends core_Master
         if(countR($data->orphanRows)){
             $hasProblems = true;
             $btn = ht::createBtn('Аварийно освобождаване', array('rack_Zones', 'releaseorphaned', $rec->id, 'ret_url' => true), 'Ще бъдат освободени количества от зоната, за които липсват движения. Сигурни ли сте|*?', false, 'ef_icon=img/16/red-warning.png,title=Освобождаване на количества без движение от зоната');
-            $tpl->append("<tr style='background:#f1d0d0;color:#551111;text-decoration:none;'><td {$problemTdAttr}>Количество в зона без движение</td><td {$problemTdAttr}>" . countR($data->orphanRows) . " реда</td><td {$problemTdAttr}>{$btn}</td></tr>");
+            $tpl->append("<tr class='rack-check-error'><td {$tdAttr}>Количество в зона без движение</td><td {$tdAttr}>" . countR($data->orphanRows) . " реда</td><td {$tdAttr}>{$btn}</td></tr>");
         } else {
             $tpl->append("<tr><td {$tdAttr}>Количество в зона без движение</td><td {$tdAttr}>Не е открито</td><td {$tdAttr}></td></tr>");
         }
@@ -489,7 +486,7 @@ class rack_Zones extends core_Master
         $tpl->append('</table>');
 
         if(countR($data->orphanRows)){
-            $tpl->append("<div style='{$titleStyle}margin-top:14px;margin-bottom:6px;'>Количества без движение</div>");
+            $tpl->append("<div class='rack-check-title' style='margin-top:14px;margin-bottom:6px;'>Количества без движение</div>");
             $tpl->append("<table class='listTable' {$detailTableStyle}><tr><th {$thAttr}>Артикул</th><th {$thAttr}>Партида</th><th {$thAttr}>Количество</th><th {$thAttr}>Мярка</th></tr>");
             foreach($data->orphanRows as $row){
                 $product = cat_Products::getShortHyperlink($row->productId, true);
@@ -791,7 +788,7 @@ class rack_Zones extends core_Master
 
         $storeId = store_Stores::getCurrent();
         $data->query->where("#storeId = {$storeId}");
-        $data->title = 'Зони в склад|* <b style="color:green">' . store_Stores::getHyperlink($storeId, true) . '</b>';
+        $data->title = 'Зони в склад|* <b class="green">' . store_Stores::getHyperlink($storeId, true) . '</b>';
         $data->query->orderBy('num', 'asc');
 
         // Добавяне на филтър по артикулите
@@ -2069,8 +2066,11 @@ class rack_Zones extends core_Master
         $zoneTitle = ($showGroup) ? rack_Zones::getRecTitle($zoneId) : rack_Zones::getVerbal(rack_Zones::fetch($zoneId), 'num');
         $warning = $hint = null;
 
+        $zoneRec = rack_Zones::fetchRec($zoneId);
+        $backgroundColor = !empty($zoneRec->color) ? $zoneRec->color : rack_Setup::get('DEFAULT_ZONE_COLORS');
+        $darkBackground = phpcolor_Adapter::checkColor($backgroundColor, 'dark');
+
         // Линк към зоната
-        $zoneRec = rack_Zones::fetchRec($zoneId); 
         if($makeLink !== false){
             expect(in_array($makeLink, array('single', 'terminal')));
             $url = array();
@@ -2102,18 +2102,17 @@ class rack_Zones extends core_Master
             }
 
             if(countR($url)){
-                $backgroundColor = !empty($zoneRec->color) ? $zoneRec->color : rack_Setup::get('DEFAULT_ZONE_COLORS');
-                $additionalClass = phpcolor_Adapter::checkColor($backgroundColor, 'dark') ? 'lightText' : 'darkText';
-                $zoneTitle = ht::createLink($zoneTitle, $url,false, array("style"=> "color:{$additionalClass}"));
-                $zoneTitle->content = str_replace('lightText', '#eceff4', $zoneTitle->content);
-                $zoneTitle->content = str_replace('darkText', '#2e3440', $zoneTitle->content);
+                $textColor = $darkBackground ? '#eceff4' : '#2e3440';
+                $zoneTitle = ht::createLink($zoneTitle, $url, false, array('style' => "color:{$textColor}"));
             }
         }
 
         // Ако има клас обвива се в него
         if(isset($class)){
-            $backgroundColor = !empty($zoneRec->color) ? $zoneRec->color : rack_Setup::get('DEFAULT_ZONE_COLORS');
-            $additionalClass = phpcolor_Adapter::checkColor($backgroundColor, 'dark') ? 'lightText' : 'darkText';
+            $additionalClass = $darkBackground ? 'lightText' : 'darkText';
+            if (empty($zoneRec->color) && strtolower($backgroundColor) == '#eeeeee') {
+                $additionalClass .= ' rack-default-zone';
+            }
             $res = new core_ET("<div class='{$class} {$additionalClass}' style='background-color:{$backgroundColor};'>[#element#]</div>");
             $res->replace($zoneTitle, 'element');
             $zoneTitle = $res->getContent();

@@ -1,0 +1,103 @@
+/* TinyMCE 4. TinyMCE 8 има собствен тъмен облик за лентите и диалозите. */
+.modern-v2 .mce-panel,
+.modern-v2 .mce-menubar,
+.modern-v2 .mce-foot,
+.modern-v2 .mce-window-head,
+.modern-v2 .mce-menu,
+.modern-v2 .mce-menu-item,
+.modern-v2 .mce-btn {
+    background-color: var(--ui-bg-soft);
+    border-color: var(--ui-border);
+    color: var(--ui-text);
+    text-shadow: none;
+}
+.modern-v2 .mce-tinymce {
+    border-color: var(--ui-border-strong);
+    border-radius: 8px;
+    overflow: hidden;
+}
+.modern-v2 .mce-btn button {
+    background: transparent;
+    border: 0 !important;
+    border-radius: 4px !important;
+    padding: 5px 7px !important;
+    box-shadow: none;
+    color: var(--ui-text);
+}
+.modern-v2 .mce-btn,
+.modern-v2 .mce-menu-item {
+    border-color: transparent;
+}
+.modern-v2 .mce-btn .mce-ico,
+.modern-v2 .mce-btn .mce-txt,
+.modern-v2 .mce-menu-item .mce-ico,
+.modern-v2 .mce-menu-item .mce-text,
+.modern-v2 .mce-window-head .mce-title,
+.modern-v2 .mce-window-head .mce-close,
+.modern-v2 .mce-label,
+.modern-v2 .mce-path-item,
+.modern-v2 .mce-resizehandle .mce-ico {
+    color: var(--ui-text);
+    text-shadow: none;
+}
+.modern-v2 .mce-menu-item .mce-shortcut,
+.modern-v2 .mce-path-divider {
+    color: var(--ui-text-muted);
+}
+.modern-v2 .mce-btn .mce-caret {
+    border-top-color: var(--ui-text-muted);
+}
+.modern-v2 .mce-menu-item .mce-caret {
+    border-left-color: var(--ui-text-muted);
+}
+.modern-v2 .mce-menu-item.mce-menu-item-sep,
+.modern-v2 .mce-btn-group:not(:first-child) {
+    border-color: var(--ui-border-strong);
+}
+.modern-v2 .mce-btn:not(.mce-disabled):hover,
+.modern-v2 .mce-btn button:focus-visible,
+.modern-v2 .mce-menu-item:hover,
+.modern-v2 .mce-menu-item.mce-active,
+.modern-v2 .mce-menu-item.mce-selected {
+    background-color: var(--ui-bg-hover);
+}
+.modern-v2 .mce-btn.mce-active,
+.modern-v2 .mce-btn.mce-primary,
+.modern-v2 .mce-btn.mce-opened {
+    background-color: var(--ui-accent-soft);
+    border-color: var(--ui-link);
+}
+.modern-v2 .mce-textbox,
+.modern-v2 .mce-listbox {
+    background-color: var(--ui-surface);
+    color: var(--ui-text);
+    border-color: var(--ui-border-strong);
+}
+
+/* Полето за писане е отделен документ. Запазваме зададените от автора цветове. */
+html:has(> body.mce-content-body),
+body.mce-content-body {
+    color-scheme: dark;
+    background-color: #192331;
+    color: #e2e8f0;
+}
+body.mce-content-body a { color: #86c2ff; }
+body.mce-content-body hr { border-color: #485b72; }
+
+/* HTML кодът е в отделен iframe във версия 4 и в диалог на страницата във версия 8. */
+html.cm-s-default,
+:is(html.cm-s-default, .tox-dialog) .CodeMirror,
+:is(html.cm-s-default, .tox-dialog) .CodeMirror-dialog {
+    color-scheme: dark;
+    background: #192331;
+    color: #e2e8f0;
+}
+:is(html.cm-s-default, .tox-dialog) .CodeMirror-gutters { background: #1f2c3d; border-color: #303f51; }
+:is(html.cm-s-default, .tox-dialog) :is(.CodeMirror-linenumber, .cm-comment) { color: #a3b3c8; }
+:is(html.cm-s-default, .tox-dialog) .CodeMirror-cursor { border-color: #e2e8f0; }
+:is(html.cm-s-default, .tox-dialog) .CodeMirror-activeline-background { background: #1f2c3d !important; }
+:is(html.cm-s-default, .tox-dialog) .CodeMirror-selected { background: #345578 !important; }
+:is(html.cm-s-default, .tox-dialog) :is(.cm-tag, .cm-bracket) { color: #86c2ff; }
+:is(html.cm-s-default, .tox-dialog) :is(.cm-attribute, .cm-property) { color: #ffc574; }
+:is(html.cm-s-default, .tox-dialog) :is(.cm-string, .cm-string-2) { color: #7de2a1; }
+:is(html.cm-s-default, .tox-dialog) :is(.cm-keyword, .cm-atom, .cm-number) { color: #c3a9ff; }

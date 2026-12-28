@@ -69,7 +69,7 @@
         <div class="clearfix21"></div>
         <div class='scrolling-holder'>
             <div style='margin-top:20px;margin-bottom:20px;display: inline-block'>
-                <div style='background-color:#ddd;border:solid 1px #999; border-bottom:none; padding:5px; font-size:1.2em;'>|Резултати от измерванията|*</div>
+                <div style='background-color:var(--ui-section-bg, #ddd);border:solid 1px #999; border-bottom:none; padding:5px; font-size:1.2em;'>|Резултати от измерванията|*</div>
                 <!--ET_BEGIN DETAILS-->
                 <div class='details'>
                     [#DETAILS#]

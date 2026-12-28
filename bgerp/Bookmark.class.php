@@ -281,7 +281,9 @@ class bgerp_Bookmark extends core_Manager
             $attr = array();
             
             if ($rec->color) {
-                $attr['style'] = 'color:' . $rec->color;
+                // Темата може да коригира контраста и на вече кешираните връзки.
+                $attr['class'][] = 'bookmark-colored';
+                $attr['style'] = "color:{$rec->color};--bookmark-color:{$rec->color}";
             }
             
             // Затваряме група
@@ -297,7 +299,7 @@ class bgerp_Bookmark extends core_Manager
                     $class .= ' open';
                     $display = '';
                 }
-                $attr['class'] = 'bookmark-group';
+                $attr['class'][] = 'bookmark-group';
                 $res .= "<ul class='{$class}' id='bm{$rec->id}'>\n" .
                          ht::createElement('li', $attr, $title) .
                         "\n<ul class='subBookmark' {$display}>";
@@ -306,7 +308,7 @@ class bgerp_Bookmark extends core_Manager
                 $link = $rec->linkHtml;
                 $rec->url = str_replace('/default', '', $rec->url);
                 if (stripos(str_replace('//', '/', $rec->url), $localUrl) !== false) {
-                    $attr['class'] = 'active';
+                    $attr['class'][] = 'active';
                     $attr['style'] = ($attr['style'] ?? '') . ';background-color:#503A66';
                     self::$curRec = $rec;
                 }

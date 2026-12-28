@@ -17,6 +17,7 @@
     // Fileman already rendered the permitted links, from the file out to the folder.
     // Only the internal preview frame may use that context.
     if (urls.prepare && window.frameElement?.matches('iframe.proofview-frame')) {
+        if (window.frameElement.closest('.modern-v2')) document.documentElement.classList.add('modern-v2');
         const path = window.frameElement.closest('.filesContainer')?.querySelector(':scope > .filePath');
         const tree = el('file-path');
         function addParent(label, source) {

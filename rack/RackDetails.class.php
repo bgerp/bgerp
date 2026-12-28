@@ -313,7 +313,7 @@ class rack_RackDetails extends core_Detail
         $storeId = store_Stores::getCurrent();
         $data->query->EXT('storeId', 'rack_Racks', 'externalName=storeId,externalKey=rackId');
         $data->query->where("#storeId = {$storeId}");
-        $data->title = 'Детайли на стелажи в склад|* <b style="color:green">' . store_Stores::getHyperlink($storeId, true) . '</b>';
+        $data->title = 'Детайли на стелажи в склад|* <b class="green">' . store_Stores::getHyperlink($storeId, true) . '</b>';
         $data->query->orderBy('#rackId', 'ASC');
     }
 }

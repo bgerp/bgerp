@@ -307,6 +307,27 @@ class fileman_webdrv_Generic extends core_Manager
     
     
     /**
+     * Вградените страници на табовете не зареждат темата на основната страница.
+     * Не добавяме стилове в HTML съдържанието на самия файл.
+     */
+    protected static function on_AfterAction($mvc, &$res, $act)
+    {
+        $wrapper = Mode::get('wrapper');
+        $isTab = in_array($wrapper, array('page_PreText', 'page_Waiting'), true)
+            || ($wrapper === 'page_Empty' && strtolower($act) === 'preview')
+            || ($wrapper === 'page_PureHtml' && strtolower($act) === 'hex');
+        if (!$isTab || Mode::isReadOnly() || core_page_Wrapper::getInternalTheme() !== 'core_page_InternalV2') {
+            return;
+        }
+
+        if (!($res instanceof core_ET)) {
+            $res = new ET('[#1#]', $res);
+        }
+        $res->push('fileman/css/fileTabs.css', 'CSS');
+    }
+
+
+    /**
      * Екшън за показване текстовата част на файла
      */
     public function act_Text()
@@ -514,7 +535,7 @@ class fileman_webdrv_Generic extends core_Manager
             
             foreach ($jpgArr as $key => $jpgFh) {
                 if ($key === 'otherPagesCnt') {
-                    $str = '<div style="margin: 5px 0 0 5px; background: #fff; display: inline-block; padding: 2px; color: #444;">' . tr('Още страници') . ': ' . $jpgFh . '</div>';
+                    $str = '<div class="morePages" style="margin: 5px 0 0 5px; background: #fff; display: inline-block; padding: 2px; color: #444;">' . tr('Още страници') . ': ' . $jpgFh . '</div>';
                     
                     $preview->append($str, 'THUMB_IMAGE');
                 } else {

@@ -24,3 +24,11 @@
 .rack_ZoneDetails .listTable {
     width: 100%;
 }
+
+@media screen {
+    html.v2-dark .rack-quantity-diagnostics { color: var(--ui-text-muted); }
+    html.v2-dark .rack-full-quantity {
+        background: var(--ui-bg-muted);
+        color: var(--ui-heading);
+    }
+}

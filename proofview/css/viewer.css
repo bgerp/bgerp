@@ -106,3 +106,21 @@ footer { padding: .35rem .7rem; background: white; }
     .choices select { max-width: 100%; }
     #view { flex: 1 1 0; }
 }
+
+/* The embedded toolbar follows fileman. The proof and its chosen background stay unchanged. */
+@media screen and (prefers-color-scheme: dark) {
+    html.modern-v2 { color-scheme: dark; }
+    .modern-v2 body { background: #101722; color: #e2e8f0; }
+    .modern-v2 :is(header, footer, #tool-panel, #file-path, #message, #loading) {
+        background: #192331;
+        border-color: #303f51;
+    }
+    .modern-v2 :is(header button, #message button, select, #filename summary, #page-position, #page-number) {
+        background: #1f2c3d;
+        border-color: #485b72;
+    }
+    .modern-v2 #tool-panel button[aria-pressed=true] { background: #253f5e; }
+    .modern-v2 :is(header button:hover, #message button:hover, #tool-panel button:hover, #more[aria-expanded=true], #filename[open] summary, #filename summary:hover) { background: #2b3c52; }
+    .modern-v2 :is(#file-path a, #present) { color: #86c2ff; }
+    .modern-v2 #page-total { color: #a3b3c8; }
+}

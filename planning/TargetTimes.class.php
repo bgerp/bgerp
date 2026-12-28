@@ -730,11 +730,11 @@ class planning_TargetTimes extends core_BaseClass
     public static function getJobTime($rec)
     {
         if (($rec->state ?? null) == 'closed') {
-            return array($rec->timeClosed ?? null, '#444', 'Реален край');
+            return array($rec->timeClosed ?? null, 'var(--ui-secondary, #444)', 'Реален край');
         }
         if (in_array($rec->state ?? null, array('active', 'wakeup', 'stopped'))) {
             $starts = array_filter(array($rec->activatedOn ?? null, $rec->firstProgress ?? null));
-            return array($starts ? min($starts) : ($rec->actualStart ?? null), '#176b2c', 'Реално начало');
+            return array($starts ? min($starts) : ($rec->actualStart ?? null), 'var(--ui-positive, #176b2c)', 'Реално начало');
         }
 
         return array($rec->expectedTimeStart ?? null, '#68a541', 'Планирано начало');

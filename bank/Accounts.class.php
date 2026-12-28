@@ -360,7 +360,7 @@ class bank_Accounts extends core_Master
                 $cCodeRec = currency_Currencies::fetch($rec->currencyId);
                 $cCode = currency_Currencies::getVerbal($cCodeRec, 'code');
                 
-                $row->title = "<span style='border:solid 1px #ccc;background-color:#eee; padding:2px;font-size:0.7em;vertical-align:middle;'>{$cCode}</span>&nbsp;";
+                $row->title = "<span style='border:solid 1px #ccc;background-color:var(--ui-section-bg, #eee); padding:2px;font-size:0.7em;vertical-align:middle;'>{$cCode}</span>&nbsp;";
                 if($rec->state == 'closed'){
                     $row->iban = ht::createElement('span', array('class' => 'warning-balloon state-closed', 'title' => tr('Сметката е закрита')), $row->iban);
                 }

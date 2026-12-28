@@ -3,7 +3,8 @@
  * сгъваем ляв панел, падащи менюта в горната лента, търсене.
  * Акордеонът на навигацията и отметките се ползват от modernTheme.js.
  */
-function v2Init(comboLabels, cellLabels) {
+function v2Init(comboLabels, cellLabels, editorCss) {
+    v2InitDarkMode(editorCss);
     v2InitIcons();
     v2InitUserAvatars();
     v2InitComboSuggestions(comboLabels);
@@ -171,6 +172,71 @@ function v2Init(comboLabels, cellLabels) {
     if ($('body').hasClass('narrow')) {
         v2InitTabRows();
     }
+}
+
+
+/** Изборът важи за всички раздели на системата и за вградения панел на Аида. */
+function v2InitDarkMode(editorCss) {
+    var root = document.documentElement;
+    var toggle = document.querySelector('.v2-theme-toggle');
+    var key = 'v2DarkMode';
+    var editorFrames = '.mce-edit-area iframe, iframe.tox-edit-area__iframe, .mce-window iframe[src*="/codemirror/source.html"]';
+
+    function editorStylesheet(doc, id, url) {
+        var dark = root.classList.contains('v2-dark');
+        var link = doc.head.querySelector('link#' + id);
+        if (link) {
+            link.media = dark ? 'screen' : 'not all';
+        } else if (dark) {
+            link = doc.createElement('link');
+            link.id = id;
+            link.rel = 'stylesheet';
+            link.media = 'screen';
+            link.href = url;
+            doc.head.appendChild(link);
+        }
+    }
+
+    // TinyMCE 4 и 8 редактират в отделен документ. Не променяме HTML на полето или историята му.
+    function themeEditor(frame) {
+        var doc = frame.contentDocument;
+        if (!editorCss || !doc || !doc.head) return;
+        if (frame.classList.contains('tox-edit-area__iframe') && window.tinymce) {
+            editorStylesheet(document, 'v2-tiny-skin', tinymce.baseURL + '/skins/ui/oxide-dark/skin.min.css');
+        }
+        editorStylesheet(document, 'v2-editor-css', editorCss);
+        editorStylesheet(doc, 'v2-editor-css', editorCss);
+    }
+
+    document.addEventListener('load', function (e) {
+        if (e.target.tagName === 'IFRAME' && e.target.matches(editorFrames)) themeEditor(e.target);
+    }, true);
+
+    function apply(dark) {
+        root.classList.toggle('v2-dark', dark);
+        document.querySelectorAll(editorFrames).forEach(themeEditor);
+        if (toggle) {
+            toggle.title = dark ? toggle.dataset.light : toggle.dataset.dark;
+            toggle.setAttribute('aria-label', toggle.title);
+        }
+    }
+
+    if (toggle) {
+        toggle.addEventListener('click', function () {
+            var dark = !root.classList.contains('v2-dark');
+            apply(dark);
+            try { localStorage.setItem(key, dark ? '1' : '0'); } catch (e) {}
+        });
+    }
+    window.addEventListener('storage', function (e) {
+        if (e.key === key || e.key === null) apply(e.newValue === '1');
+    });
+    window.addEventListener('pageshow', function (e) {
+        if (e.persisted) {
+            try { apply(localStorage.getItem(key) === '1'); } catch (err) {}
+        }
+    });
+    apply(root.classList.contains('v2-dark'));
 }
 
 
@@ -928,6 +994,13 @@ function v2InitIcons() {
     document.head.appendChild(styles);
     var byName = Object.create(null);
     var used = [];
+    // Изсветляваме само щрихите на SVG иконите, без да засягаме снимки и файлове.
+    var darkStrokes = {
+        '#1f2937': '#e2e8f0', '#4b5563': '#c1cddd', '#64748b': '#a0afc4',
+        '#2563eb': '#77b5ff', '#7c3aed': '#b69afe', '#16a34a': '#5cdb92',
+        '#0d9488': '#4bd4c8', '#d97706': '#fbbf55', '#ea580c': '#ff955f',
+        '#dc2626': '#ff8181', '#db2777': '#ff82b7'
+    };
     v2IconGroups.forEach(function (group, id) {
         group.names.forEach(function (name) { byName[name] = id; });
     });
@@ -944,14 +1017,19 @@ function v2InitIcons() {
                 "' stroke-width='2' stroke-linecap='round' stroke-linejoin='round' >" + shapes + "</svg>";
             return 'url("data:image/svg+xml,' + svg.replace(/</g, '%3C').replace(/>/g, '%3E').replace(/#/g, '%23') + '")';
         }
-        var url = image(group.color, group.shapes);
         var bg = '[data-v2-bg="' + id + '"]';
-        styles.sheet.insertRule('.modern-v2 ' + bg + '{background-image:' + url + ' !important;' + sizeRule + '}');
-        styles.sheet.insertRule('.modern-v2 img[data-v2-src="' + id + '"]{content:' + url + '}');
-        if (name === 'img/16/rowtools-btn') {
-            // Стрелката на лентата идва от CSS на контекстното меню, без src или style.
-            styles.sheet.insertRule('.modern-v2 .toolbar-first input.more-btn.arrowDown:not(.textBtn){background-image:' + url + ' !important;}');
+        function addIcon(prefix, url, media) {
+            var rules = prefix + bg + '{background-image:' + url + ' !important;' + sizeRule + '}' +
+                prefix + 'img[data-v2-src="' + id + '"]{content:' + url + '}';
+            if (name === 'img/16/rowtools-btn') {
+                // Стрелката на лентата идва от CSS на контекстното меню, без src или style.
+                rules += prefix + '.toolbar-first input.more-btn.arrowDown:not(.textBtn){background-image:' + url + ' !important;}';
+            }
+            styles.sheet.insertRule('@media ' + media + '{' + rules + '}');
         }
+        addIcon('.modern-v2 ', image(group.color, group.shapes), 'all');
+        var shapes = group.shapes.replace(/#[0-9a-f]{6}/g, function (color) { return darkStrokes[color] || color; });
+        addIcon('html.v2-dark .modern-v2 ', image(darkStrokes[group.color] || group.color, shapes), 'screen');
         if (name.indexOf('img/16/') === 0) {
             var white = image('#ffffff', group.shapes.replace(/ stroke='[^']*'/g, ''));
             styles.sheet.insertRule('.modern-v2 form[method="post"] input[type="submit"]' + bg +

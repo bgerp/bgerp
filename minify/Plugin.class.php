@@ -23,12 +23,17 @@ class minify_Plugin extends core_Plugin
      */
     public static function on_BeforeSaveFile($mvc, $res, &$content, $path, $isFullPath = null)
     {
+        $normalized = str_replace('\\', '/', $path ?? '');
         // Официалният TinyMCE 8 build използва синтаксис, който JSMin/JShrink повреждат.
-        if (preg_match('#(?:^|/)tinymce/8\.10\.1/.*\.(?:js|css)$#', $path ?? '')) {
+        if (preg_match('#(?:^|/)tinymce/8\.10\.1/.*\.(?:js|css)$#', $normalized)) {
             return;
         }
 
-        $normalized = str_replace('\\', '/', $path ?? '');
+        // JSMin слива регулярен израз със следващата функция в HTML редактора на TinyMCE 4.
+        if (preg_match('#(?:^|/)tinymce/4\.7\.13/plugins/codemirror/CodeMirror/lib/codemirror(?:_\d+)?\.js$#', $normalized)) {
+            return;
+        }
+
         // JSMin отрязва вградения код на Web Workers в готовия пакет на miniPaint.
         if (preg_match('#(?:^|/)minipaint/5\.0\.1/bundle(?:_\d+)?\.js$#', $normalized)) {
             return;

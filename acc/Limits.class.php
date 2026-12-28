@@ -248,7 +248,7 @@ class acc_Limits extends core_Manager
         $row->accountId .= $itemsTpl->getContent();
         
         if (isset($rec->when)) {
-            $row->when = "<span style='color:darkred'>{$row->when}</span>";
+            $row->when = "<span style='color:var(--ui-negative, darkred)'>{$row->when}</span>";
             $exceededAmount = cls::get('type_Double', array('params' => array('decimals' => 2)))->toVerbal($rec->exceededAmount);
             $row->when .= "<br>( {$exceededAmount} )";
         }

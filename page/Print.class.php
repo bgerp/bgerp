@@ -102,6 +102,22 @@ class page_Print extends page_Html
             $this->prepend($conf->EF_APP_TITLE, 'PAGE_TITLE');
         }
         
-        $this->replace(new ET("<div class='printing'>[#PAGE_CONTENT#]</div>"), 'PAGE_CONTENT');
+        $this->replace(new ET("<div class='printing[#PRINT_CLASS#]'>[#PAGE_CONTENT#]</div>"), 'PAGE_CONTENT');
+    }
+
+
+    /**
+     * Само за печат на обекти и списъци от браузъра. Етикетите, файловете
+     * и конверторите към PDF имат собствено оформление.
+     */
+    public function prepare()
+    {
+        $printObjects = Request::get('Printing') || Request::get('Print') ||
+            strtolower(Request::get('Act') ?? '') === 'printsinglesfromlist';
+        if ($printObjects && !Mode::is('pdf') && haveRole('powerUser') &&
+            core_page_Wrapper::getInternalTheme() === 'core_page_InternalV2') {
+            cls::get('core_page_InternalV2')->applyTheme($this);
+            $this->replace(' v2-content', 'PRINT_CLASS');
+        }
     }
 }

@@ -800,9 +800,9 @@ class crm_Persons extends core_Master
             $lStyle = array();
             $cRec = crm_Companies::fetch($rec->buzCompanyId);
             if (($cRec->state ?? null) == 'closed') {
-                $lStyle = array('style' => 'background-color:#ddd;');
+                $lStyle = array('style' => 'background-color:var(--ui-section-bg, #ddd);');
             } elseif (($cRec->state ?? null) == 'rejected') {
-                $lStyle = array('style' => 'background-color:#f3c9c8;');
+                $lStyle = array('style' => 'background-color:var(--ui-error-bg, #f3c9c8);');
             }
 
             $row->buzCompanyId = ht::createLink(crm_Companies::getVerbal($rec->buzCompanyId, 'name'), array('crm_Companies', 'single', $rec->buzCompanyId), false, $lStyle);

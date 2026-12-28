@@ -1436,10 +1436,9 @@ function showImgFrame(name, visibility) {
 function colorByLen(input, maxLen, blur) {
     blur = typeof blur !== 'undefined' ? blur : false;
     var rest = maxLen - input.value.length;
-    var color = 'white';
-    if (rest < 0) color = 'red';
-    if (rest == 0 && input.value.length > 0 && !blur) color = '#ddffdd';
-    if (rest >= 1) color = '#ffffff';
+    var color = 'var(--ui-surface, white)';
+    if (rest < 0) color = 'var(--ui-over-limit, red)';
+    if (rest == 0 && input.value.length > 0 && !blur) color = 'var(--ui-at-limit, #ddffdd)';
     input.style.backgroundColor = color;
 }
 

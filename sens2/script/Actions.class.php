@@ -207,7 +207,7 @@ class sens2_script_Actions extends core_Detail
         }
 
         if(Request::get('order') == $rec->order) {
-            $row->ROW_ATTR['style'] = ($row->ROW_ATTR['style'] ?? '') . 'background-color:yellow !important;';
+            $row->ROW_ATTR['style'] = ($row->ROW_ATTR['style'] ?? '') . 'background-color:var(--ui-highlight, yellow) !important;';
         }
     }
     

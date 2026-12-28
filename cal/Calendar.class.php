@@ -534,17 +534,17 @@ class cal_Calendar extends core_Master
         $row->ROW_ATTR['style'] = $row->ROW_ATTR['style'] ?? '';
 
         if($rec->date == $today) {
-            $row->ROW_ATTR['style'] .= 'background-color:#ffc;';
+            $row->ROW_ATTR['style'] .= 'background-color:var(--cal-today-bg, #ffc);';
         } elseif($rec->date == $tommorow) {
-            $row->ROW_ATTR['style'] .= 'background-color:#efc;';
+            $row->ROW_ATTR['style'] .= 'background-color:var(--cal-tomorrow-bg, #efc);';
         } elseif($rec->date == $dayAT) {
-            $row->ROW_ATTR['style'] .= 'background-color:#dfc;';
+            $row->ROW_ATTR['style'] .= 'background-color:var(--cal-day-after-bg, #dfc);';
         } elseif($rec->date == $yesterday) {
-            $row->ROW_ATTR['style'] .= 'background-color:#eee;';
+            $row->ROW_ATTR['style'] .= 'background-color:var(--cal-yesterday-bg, #eee);';
         } elseif($rec->date > $today) {
-            $row->ROW_ATTR['style'] .= 'background-color:#cfc;';
+            $row->ROW_ATTR['style'] .= 'background-color:var(--cal-future-bg, #cfc);';
         } elseif($rec->date < $yesterday) {
-            $row->ROW_ATTR['style'] .= 'background-color:#ddd;';
+            $row->ROW_ATTR['style'] .= 'background-color:var(--cal-past-bg, #ddd);';
         }
         
         //Ако изпълнителте са няколко те се показват в инфото за задачата
