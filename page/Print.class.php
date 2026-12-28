@@ -120,10 +120,10 @@ class page_Print extends page_Html
             cls::get('core_page_InternalV2')->applyTheme($this, false);
             $this->replace(' v2-content', 'PRINT_CLASS');
 
-            // След измерването за печат побираме документа в прозореца, без да смаляваме формата.
+            // След измерването за печат побираме списъка или документа в прозореца, без да смаляваме формата.
             jquery_Jquery::run($this, '
                 var preview = document.querySelector(".printing.v2-content");
-                var sheet = preview && preview.querySelector(".document");
+                var sheet = preview && preview.querySelector(":scope > .listBlock, .document");
                 if (sheet && window.ResizeObserver) {
                     new ResizeObserver(function(entries) {
                         var width = entries[0].contentRect.width;

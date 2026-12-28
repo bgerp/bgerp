@@ -2663,8 +2663,8 @@ table.listTable {
     .printing.v2-content {
         background: $ui-surface;
 
-        // Запазваме съотношението между бланката, QR кода и таблиците и при тесен екран.
-        > .document, > .print-break > .document, > .print-break-last > .document {
+        // Мащабираме целия лист, за да запазим подредбата и на тесен екран.
+        > .listBlock, > .document, > .print-break > .document, > .print-break-last > .document {
             width: 840px;
             margin-left: auto;
             margin-right: auto;
@@ -2672,6 +2672,11 @@ table.listTable {
             padding-right: 0;
             border-radius: 0;
             zoom: var(--print-scale, 1);
+        }
+
+        // При много колони измерваме пълната ширина на таблицата преди мащабиране.
+        > .listBlock {
+            display: table;
         }
 
         .noMediaPrint .formElement {
@@ -2688,9 +2693,10 @@ table.listTable {
 
     // Само на екрана очертаваме листа. scalePrintingDocument измерва височината
     // на съдържанието и на копията, затова полетата са върху външната обвивка.
+    .printing.v2-content:has(> .listBlock),
     .printing.v2-content:has(> .document),
     .printing.v2-content:has(> .print-break > .document) {
-        max-width: 904px; // 840px за документа и по 32px отстрани
+        max-width: 904px; // 840px за съдържанието и по 32px отстрани
         margin: 24px auto;
         padding: 16px 32px 12px;
         box-sizing: border-box;

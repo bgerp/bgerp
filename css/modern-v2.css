@@ -3112,6 +3112,7 @@ table.listTable {
 @media screen {
   .printing.v2-content {
     background: var(--ui-surface); }
+    .printing.v2-content > .listBlock,
     .printing.v2-content > .document,
     .printing.v2-content > .print-break > .document,
     .printing.v2-content > .print-break-last > .document {
@@ -3122,6 +3123,8 @@ table.listTable {
       padding-right: 0;
       border-radius: 0;
       zoom: var(--print-scale, 1); }
+    .printing.v2-content > .listBlock {
+      display: table; }
       .printing.v2-content .noMediaPrint .formElement select,
       .printing.v2-content .noMediaPrint .formElement select + .select2 {
         max-width: 60vw; } }
@@ -3130,6 +3133,7 @@ table.listTable {
   html body:has(> .printing.v2-content) {
     display: flow-root; }
 
+  .printing.v2-content:has(> .listBlock),
   .printing.v2-content:has(> .document),
   .printing.v2-content:has(> .print-break > .document) {
     max-width: 904px;
@@ -3137,6 +3141,8 @@ table.listTable {
     padding: 16px 32px 12px;
     box-sizing: border-box;
     box-shadow: 0 0 0 1px var(--ui-border), 0 4px 18px rgba(16, 24, 40, 0.1); }
+    .printing.v2-content:has(> .listBlock) > .noMediaPrint:first-child,
+    .printing.v2-content:has(> .listBlock) > .print-break:first-child > .noMediaPrint:first-child,
     .printing.v2-content:has(> .document) > .noMediaPrint:first-child,
     .printing.v2-content:has(> .document) > .print-break:first-child > .noMediaPrint:first-child,
     .printing.v2-content:has(> .print-break > .document) > .noMediaPrint:first-child,
