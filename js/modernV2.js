@@ -543,7 +543,8 @@ function v2InitSidePanel($app, isNarrow) {
     var chatKey = frame && 'v2Aida:' + frame.dataset.session;
     var emptyKey = frame && frame.dataset.emptyKey;
     var singlePath = frame && new URL(frame.dataset.single, document.baseURI).pathname;
-    var hasTarget = frame && hasChatTarget(readChat());
+    var initialChat = frame && readChat();
+    var hasTarget = hasChatTarget(initialChat);
     var resume;
     var pendingEmpty = false;
     var chatLoad = 0;
@@ -663,6 +664,48 @@ function v2InitSidePanel($app, isNarrow) {
         try { return JSON.parse(sessionStorage.getItem(chatKey)); } catch (e) { return null; }
     }
 
+    // При Назад браузърът може да възстанови документа в рамката без атрибут src.
+    function hasChatFrame() {
+        return !!activeDocument || frame.hasAttribute('src');
+    }
+
+    // Пазим останалите данни за страницата, напр. от избора на файлове.
+    function setPanelHistory(panel) {
+        var entry = Object.assign({}, history.state);
+        if (panel) entry.v2AidaReturn = panel;
+        else delete entry.v2AidaReturn;
+        try { history.replaceState(entry, ''); } catch (e) {}
+    }
+
+    // След обработчиците на документа връзките към други екрани вече имат
+    // target="_top" или "_parent". Запомняме изгледа само за тази стъпка от историята.
+    function rememberChatView(e) {
+        if (e.defaultPrevented || e.ctrlKey || e.metaKey || e.shiftKey || e.altKey) return;
+        var link = e.target.closest('a[href]');
+        if (!link || link.hasAttribute('download') || !/^https?:$/.test(link.protocol)) return;
+        if (!/^_(top|parent)$/i.test(link.target)) return;
+        var state = currentChat();
+        if (!state || !state.dialog) return;
+        setPanelHistory({key: chatKey, dialog: state.dialog, expanded: expanded});
+    }
+
+    function restoreChatView(stored) {
+        var panel = history.state && history.state.v2AidaReturn;
+        if (!panel || panel.key !== chatKey) return null;
+
+        // Черновата е само в текущия раздел. Не връщаме изпратен въпрос от
+        // историята и не изтриваме нова чернова за друг разговор.
+        if (openPreference() === '0' || (stored && stored.draft && stored.dialog !== panel.dialog)) {
+            if ($app.hasClass('v2-panel-open')) setOpen(false, false);
+            return null;
+        }
+        if (!$app.hasClass('v2-panel-open')) {
+            setOpen(true, false);
+            setExpanded(panel.expanded);
+        }
+        return stored && stored.dialog === panel.dialog ? stored : {dialog: panel.dialog};
+    }
+
     function loadChat(url, replace) {
         // Започнатите разговори и въпросите за документ или папка изискват проверка на сървъра.
         chatLoad++;
@@ -735,6 +778,8 @@ function v2InitSidePanel($app, isNarrow) {
 
     function saveChat(state) {
         var id = state && state.dialog;
+        var panel = history.state && history.state.v2AidaReturn;
+        if (panel && panel.dialog !== id) setPanelHistory(null);
         if (dialogList && id !== activeDialog) {
             activeDialog = id;
             markActiveDialog();
@@ -797,8 +842,9 @@ function v2InitSidePanel($app, isNarrow) {
         var input = field();
         var fresh = source && source.hasAttribute('data-aida-new');
         var url = frame && chatUrl(context);
-        var stored = frame && !frame.hasAttribute('src') && readChat();
-        var reload = frame && (fresh || !frame.hasAttribute('src') ||
+        var unloaded = frame && !hasChatFrame();
+        var stored = unloaded && readChat();
+        var reload = frame && (fresh || unloaded ||
             (context && (!input || chatUrl(currentChat()) !== url)));
         var restore = !fresh && stored && (!context || chatUrl(stored) === url);
         if (reload && !restore && ((input && input.value.trim()) || (stored && stored.draft))
@@ -830,6 +876,7 @@ function v2InitSidePanel($app, isNarrow) {
     }
 
     function closePanel() {
+        if (frame && history.state && history.state.v2AidaReturn) setPanelHistory(null);
         setOpen(false, true);
         if (opener && $(opener).is(':visible')) opener.focus({preventScroll: true});
     }
@@ -849,6 +896,7 @@ function v2InitSidePanel($app, isNarrow) {
     });
 
     function saveDraft() {
+        if (activeDocument !== frame.contentDocument) return;
         var state = currentChat();
         if (!state) return;
         var input = field();
@@ -918,19 +966,23 @@ function v2InitSidePanel($app, isNarrow) {
         window.addEventListener('pageshow', function (e) {
             if (!e.persisted) return;
             var stored = readChat();
+            stored = restoreChatView(stored) || stored;
             hasTarget = hasChatTarget(stored);
             syncAidaPanel();
-            if (!frame.hasAttribute('src')) return;
+            if (!hasChatFrame()) return;
             if (!$app.hasClass('v2-panel-open')) {
                 pendingEmpty = false;
                 activeDocument = null;
-                frame.removeAttribute('src');
+                if (frame.hasAttribute('src')) frame.removeAttribute('src');
+                else frame.contentWindow.location.replace('about:blank');
                 return;
             }
             resume = stored;
             loadChat(chatUrl(resume), true);
         });
         $(frame).on('load', async function () {
+            // Скрита рамка от историята не трябва да подменя по-нова чернова.
+            if (!hasChatFrame() && !resume) return;
             var doc = frame.contentDocument;
             if (!doc) return;
             if (doc.location.href !== 'about:blank') return bindChat(doc, false);
@@ -962,6 +1014,7 @@ function v2InitSidePanel($app, isNarrow) {
             activeDocument = doc;
             syncChatLayout();
             doc.addEventListener('keydown', shrinkOnEscape);
+            doc.defaultView.addEventListener('click', rememberChatView);
             var state = currentChat();
             var input = field();
             // Обичайният „Отказ“ зарежда списъка с диалози. Тук прибираме само панела.
@@ -1033,6 +1086,20 @@ function v2InitSidePanel($app, isNarrow) {
             e.stopPropagation();
             showPanel(button, context);
         }, true);
+
+        resume = restoreChatView(initialChat);
+        if (resume) {
+            // Изчакваме браузъра, за да не изпратим втора заявка за същия разговор.
+            var finishReturn = function () {
+                if (hasChatFrame() || !$app.hasClass('v2-panel-open')) return;
+                var doc = frame.contentDocument;
+                if (doc && doc.URL !== 'about:blank') bindChat(doc, false);
+                else loadChat(chatUrl(resume));
+            };
+            if (document.readyState === 'complete') finishReturn();
+            else window.addEventListener('load', finishReturn, {once: true});
+            return;
+        }
     }
 
     var bookmarks = $panel.find('.v2-bookmarks')[0];
