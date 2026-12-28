@@ -323,10 +323,25 @@ class email_Inboxes extends core_Master
      */
     public static function on_AfterPrepareEditForm($mvc, &$data)
     {
-        // Вземам всички акаунти за които може да се създаде имейл
-        if (($data->form->rec->id ?? null) && ($data->form->rec->accountId ?? null)) {
-            $allAccounts = array();
-            $allAccounts[$data->form->rec->accountId] = email_Accounts::fetch($data->form->rec->accountId);
+        $rec = $data->form->rec;
+        if (!empty($rec->id)) {
+            // При refresh във формата вече е новият избор, а правата зависят от записаната сметка.
+            expect($stored = $mvc->fetch($rec->id));
+            $accountId = (int) $stored->accountId;
+            $account = $accountId ? email_Accounts::fetch($accountId) : false;
+            $allAccounts = array($accountId => $account);
+
+            if (!$account && haveRole('admin')) {
+                foreach (email_Accounts::getActiveAccounts() as $id => $candidate) {
+                    if (self::isSuitableReplacement($candidate, $stored->email)) {
+                        $allAccounts[$id] = $candidate;
+                    }
+                }
+            }
+
+            if (!isset($allAccounts[$rec->accountId ?? null])) {
+                $rec->accountId = $accountId;
+            }
         } else {
             $allAccounts = email_Accounts::getActiveAccounts(array('corporate', 'common'));
         }
@@ -341,19 +356,15 @@ class email_Inboxes extends core_Master
         
         $optAcc = array();
         foreach ((array) $allAccounts as $id => $accRec) {
-            $optAcc[$id] = $accRec->email;
+            $optAcc[$id] = $accRec->email ?? self::getMissingAccountTitle($id);
         }
         $data->form->setOptions('accountId', $optAcc);
         
-        // По подразбиране да е избрана корпоративната сметка
-        $corporateAcc = email_Accounts::getCorporateAcc();
-        if ($corporateAcc) {
-            $defaultAccId = $corporateAcc->id;
-        } else {
-            $defaultAccId = key($optAcc);
+        // Само при нова кутия избираме сметка по подразбиране.
+        if (empty($rec->id)) {
+            $corporateAcc = email_Accounts::getCorporateAcc();
+            $data->form->setDefault('accountId', $corporateAcc->id ?? key($optAcc));
         }
-        
-        $data->form->setDefault('accountId', $defaultAccId);
         
         if (empty($data->form->rec->email ?? null)) {
             $accId = $data->form->rec->accountId ?? null;
@@ -383,20 +394,48 @@ class email_Inboxes extends core_Master
      */
     public static function on_AfterInputEditForm($mvc, &$form)
     {
-        // Показва грешка, ако домейните не съвпадат
         if ($form->isSubmitted()) {
-            $accRec = email_Accounts::fetch((int) $form->rec->accountId);
-            
-            $accEmailParts = explode('@', $accRec->email);
-            $accDomain = $accEmailParts[1] ?? '';
+            $rec = $form->rec;
+            $accountId = (int) $rec->accountId;
+            $accRec = $accountId ? email_Accounts::fetch($accountId) : false;
 
-            $emailParts = explode('@', $form->rec->email ?? '');
-            $emailDomain = $emailParts[1] ?? '';
-            
-            if ($accDomain != $emailDomain) {
+            // type_Key проверява дали сметката съществува, но не и дали е сред разрешените опции.
+            if (!$accRec || !isset($form->getOptions('accountId')[$accountId])) {
+                $form->setError('accountId', 'Не можете да използвате тази сметка за кутията');
+
+                return;
+            }
+
+            if (!empty($rec->id) && $mvc->fetchField($rec->id, 'accountId') != $accountId) {
+                if (!self::isSuitableReplacement($accRec, $rec->email)) {
+                    $form->setError('accountId', 'Избраната сметка не обслужва този имейл адрес');
+                }
+            } elseif (strcasecmp(type_Email::domain($accRec->email), type_Email::domain($rec->email)) != 0) {
                 $form->setError('email', 'Домейните на сметката и имейла трябва да съвпадат');
             }
         }
+    }
+
+
+    /**
+     * Самостоятелна сметка може да замени липсващата само за собствения си адрес.
+     */
+    private static function isSuitableReplacement($account, $email)
+    {
+        if ($account->type == 'single') {
+            return strcasecmp($account->email, $email) == 0;
+        }
+
+        return strcasecmp(type_Email::domain($account->email), type_Email::domain($email)) == 0;
+    }
+
+
+    /**
+     * Запазваме номера за разпознаване на липсващата сметка и във формата.
+     */
+    private static function getMissingAccountTitle($id)
+    {
+        return tr('Липсваща сметка') . ($id ? ' №' . (int) $id : '');
     }
     
     
@@ -665,8 +704,13 @@ class email_Inboxes extends core_Master
      */
     public function on_AfterRecToVerbal($mvc, $row, $rec, $fields)
     {
-        if ((($fields['-list'] ?? null) || ($fields['-single'] ?? null)) && $rec->accountId) {
-            $accRec = email_Accounts::fetch($rec->accountId);
+        if ((($fields['-list'] ?? null) || ($fields['-single'] ?? null)) && isset($rec->accountId)) {
+            $accRec = $rec->accountId ? email_Accounts::fetch($rec->accountId) : false;
+            if (!$accRec) {
+                $row->accountId = self::getMissingAccountTitle($rec->accountId);
+
+                return;
+            }
             
             $accRow = email_Accounts::recToVerbal($accRec, 'id,email,-list');
             

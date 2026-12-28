@@ -14,6 +14,10 @@
         var jqueryVersions = ['1.11.2', '3.7.1', '4.0.0'];
         var treeVersions = ['1.1.1', '1.2.0'];
         var query = new URLSearchParams(location.search);
+        var modernV2 = query.get('v2') === '1';
+        if (modernV2) {
+            document.write('<link rel="stylesheet" href="../../css/modern-v2.css">');
+        }
         var version = versions.includes(query.get('v')) ? query.get('v') : '4.1.0';
         var jq = jqueryVersions.includes(query.get('jq')) ? query.get('jq') : '3.7.1';
         var tt = treeVersions.includes(query.get('tt')) ? query.get('tt') : '1.2.0';
@@ -57,6 +61,7 @@
     <h1>Select2 compatibility</h1>
     <p id="versions"></p>
     <p>Serve the repository root over HTTP and open select2/tests/compatibility.html.
+        Add ?v2=1 to run with the Modern V2 theme.
         The fixtures use synthetic data and the actual bgERP assets.</p>
     <button id="matrix" type="button">Run all versions</button>
     <div id="matrix-results"></div>
@@ -111,6 +116,7 @@
     <pre id="results" role="status">Running...</pre>
     <script>
         document.body.className = 'modern-theme ' + (query.get('narrow') ? 'narrow' : 'wide');
+        if (modernV2) document.body.classList.add('modern-v2');
         $('#versions').text('Select2 ' + version + ' / jQuery ' + jq + ' / Select2ToTree ' + tt);
         var results = [], failures = 0;
         function check(name, ok) {
@@ -167,8 +173,12 @@
                 var emptyFieldTop = $emptyField[0].getBoundingClientRect().top -
                     $emptySelection[0].getBoundingClientRect().top;
                 check('inline search keeps the 4.0 vertical offset', emptyFieldTop >= 2.5 && emptyFieldTop <= 4.5);
-                check('inline search height follows the font',
-                    Math.abs($emptyField.outerHeight() - 1.26 * parseFloat($emptyField.css('font-size'))) <= 1);
+                if (modernV2 && !query.get('narrow')) {
+                    check('desktop inline search keeps the Modern V2 height', $emptyField.outerHeight() === 24);
+                } else {
+                    check('inline search height follows the font',
+                        Math.abs($emptyField.outerHeight() - 1.26 * parseFloat($emptyField.css('font-size'))) <= 1);
+                }
                 check('empty multiple keeps a single row height',
                     $emptySelection.outerHeight() - $single.next().find('.select2-selection').outerHeight() <= 5);
                 search($single, 'зеле');
@@ -189,6 +199,21 @@
                 check('OR search', !!modelMatcherStartWith({term: 'син|черв'}, {text: 'Червен'}));
                 $multiple.val(['1', '2']).trigger('change');
                 check('multiple selection', $multiple.next().find('.select2-selection__choice').length === 2);
+                if (modernV2 && !query.get('narrow')) {
+                    // Leave room for both labels, but not for a separate search field.
+                    var $container = $multiple.next(), originalWidth = $container[0].style.width;
+                    var $selection = $container.find('.select2-selection');
+                    var width = $selection.outerWidth() - $selection.width();
+                    $container.find('.select2-selection__choice').each(function () { width += $(this).outerWidth(true); });
+                    $container.width(Math.ceil(width) + 1);
+                    check('two fitting choices stay on one row', $selection.outerHeight() === $emptySelection.outerHeight());
+                    var searchInput = $container.find('.select2-search__field')[0];
+                    searchInput.focus();
+                    check('keyboard focus reveals the inline search', searchInput.parentNode.offsetHeight > 0);
+                    searchInput.blur();
+                    check('leaving the field removes the empty search row', $selection.outerHeight() === $emptySelection.outerHeight());
+                    $container[0].style.width = originalWidth;
+                }
                 var $remove = $multiple.next().find('.select2-selection__choice__remove').first();
                 check('remove control fits its label', $remove.outerHeight() <= $remove.closest('li').outerHeight());
                 var removeBox = $remove[0].getBoundingClientRect();
@@ -404,7 +429,7 @@
                     $frame.remove();
                     return;
                 }
-                $frame.attr('src', '?' + $.param($.extend(combinations.shift(), {t: cacheBust})));
+                $frame.attr('src', '?' + $.param($.extend(combinations.shift(), {t: cacheBust, v2: modernV2 ? 1 : 0})));
             }
             function receive(event) {
                 if (event.origin !== location.origin || event.source !== $frame[0].contentWindow ||

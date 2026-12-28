@@ -127,6 +127,42 @@ function aiChatKeepPolling(awayIdleSecs) {
             getEfae().resetTimeout();
         }
     }, 3000);
+    aiChatInitEarlyChecks();
+}
+
+/**
+ * Две еднократни проверки, на 2-рата и 5-ата секунда от въпроса, за бърз отказ или кратък отговор.
+ * Не чакат общото за разделите заключване на efae, което може да ги забави с до 30 секунди.
+ * Не се пускат при скрит раздел или докато предишна заявка още чака отговор.
+ */
+function aiChatInitEarlyChecks() {
+    var clocks = document.querySelectorAll('.aiChat-elapsed');
+    if (!clocks.length) {
+        return;
+    }
+    var elapsed = Number(clocks[clocks.length - 1].dataset.elapsed);
+    var check = function () {
+        if (document.hidden || typeof getEfae !== 'function') {
+            return;
+        }
+        var efae = getEfae();
+        if (efae.isWaitingResponse || efae.preventRequest > 0 || efae.waitPeriodicAjaxCall > 0) {
+            return;
+        }
+        // Само опресняването на разговора, без другите абонаменти на страницата
+        var subscribed = {};
+        Object.keys(efae.subscribedArr || {}).forEach(function (name) {
+            if (name.indexOf('aiDialogRefresh') === 0) {
+                subscribed[name] = efae.subscribedArr[name].url;
+            }
+        });
+        efae.process(subscribed);
+    };
+    [2, 5].forEach(function (second) {
+        if (second > elapsed) {
+            setTimeout(check, (second - elapsed) * 1000);
+        }
+    });
 }
 
 var aiChatLiveTimer = null;

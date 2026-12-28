@@ -792,6 +792,9 @@
         return {whiteSheet, lightEdge: !whiteSheet && lightEdge};
     }
 
+    // The white box of a logo must not turn a text document into a proof.
+    const defaultBackground = colors => urls.mode !== 'text' && colors.lightEdge ? 'checker' : 'white';
+
     const viewStyles = new Map();
     const backgroundPrefix = 'proofview.background.';
     const backgroundLifetime = 7 * 24 * 60 * 60 * 1000;
@@ -1086,7 +1089,7 @@
             sampleImage.then(sample => {
                 if (signal.aborted || (settings.background !== undefined && settings.outline !== undefined)) return;
                 const colors = inspectColors(sample);
-                if (settings.background === undefined) settings.background = colors.lightEdge ? 'checker' : 'white';
+                if (settings.background === undefined) settings.background = defaultBackground(colors);
                 if (settings.outline === undefined) settings.outline = !!(urls.mode !== 'text' && urls.detail && selectedView.detail && colors.whiteSheet);
                 if (settings === style) { applyStyle(); scheduleDetail(); }
             }).catch(() => {});
@@ -1387,7 +1390,7 @@
                     if (!value || viewer || lifetime.signal.aborted) return;
                     await decodeImage(preview, value);
                     if (!viewer && !lifetime.signal.aborted) {
-                        showBackground(style.background || (inspectColors(preview).lightEdge ? 'checker' : 'white'));
+                        showBackground(style.background || defaultBackground(inspectColors(preview)));
                         preview.hidden = false;
                     }
                 }).catch(() => { preview.removeAttribute('src'); }).finally(() => { previewBusy = false; });

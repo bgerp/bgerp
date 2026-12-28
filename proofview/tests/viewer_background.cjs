@@ -445,6 +445,35 @@ test('Retry shows the final tile failure and clears it after recovery', async t 
     assert.equal(await message.textContent(), '');
 });
 
+test('a text document starts on white in the preview and on every page, and keeps a manual choice', async t => {
+    const fixture = await openBrowser(t);
+    const {page} = fixture;
+    const url = 'http://proof.test/proof?file=invoice';
+    fixture.mode = 'text';
+    fixture.preparing = true;
+    await page.goto(url);
+    await page.locator('#preview').waitFor();
+    await waitForMode(page, 'white');
+    fixture.preparing = false;
+    await page.reload();
+    await ready(page);
+    await waitForMode(page, 'white');
+    await page.locator('#next-page').click();
+    await ready(page);
+    await waitForMode(page, 'white');
+    await page.locator('#background').click();
+    await waitForMode(page, 'checker');
+    await page.reload();
+    await ready(page);
+    await page.locator('#next-page').click();
+    await waitForMode(page, 'checker');
+    // The same artwork opened as a proof still gets the contrasting background.
+    fixture.mode = 'proof';
+    await page.goto('http://proof.test/proof?file=proof');
+    await ready(page);
+    await waitForMode(page, 'checker');
+});
+
 test('a manual background survives reopening and expires per file, page and layer', async t => {
     const fixture = await openBrowser(t);
     const {page} = fixture;

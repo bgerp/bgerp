@@ -80,6 +80,19 @@ class bgerp_drivers_Tasks extends core_BaseClass
         
         $Tasks->addRowClass = false;
         
+        $resData->cacheKey = $this->getCacheKey($dRec, $userId);
+        $resData->cacheType = $this->getCacheTypeName($userId);
+        
+        $resData->dRecForm = $dRec->from ?? null;
+        
+        $resData->tpl = core_Cache::get($resData->cacheType, $resData->cacheKey);
+        
+        // Заявката и работните дни се подготвят само ако блокът не е кеширан
+        if ($resData->tpl) {
+            
+            return $resData;
+        }
+        
         $resData->data = new stdClass();
         
         // Създаваме заявката
@@ -125,77 +138,68 @@ class bgerp_drivers_Tasks extends core_BaseClass
             $resData->data->query->orWhere(array("#expectationTimeEnd < '[#1#]'", $todayB));
         }
 
-        $resData->cacheKey = $this->getCacheKey($dRec, $userId);
-        $resData->cacheType = $this->getCacheTypeName($userId);
+        $resData->data->query->XPR('orderByState', 'int', "(CASE #state WHEN 'active' THEN 1 WHEN 'wakeup' THEN 1 WHEN 'waiting' THEN 2 WHEN 'pending' THEN 3 WHEN 'stopped' THEN 4 ELSE 5 END)");
+
+        if (($dRec->showCal ?? null) != 'yes') {
+            $resData->data->query->XPR('orderTimeEnd', 'datetime', "if(((#state = 'active' || #state = 'wakeup' || #state = 'waiting' || #state = 'pending') && #timeEnd >= '{$todayB}'),-#timeEnd,NULL)");
+            $resData->data->query->orderBy('orderTimeEnd', 'DESC');
+        }
+
+        $resData->data->query->orderBy('orderByState', 'ASC');
+        $resData->data->query->orderBy('modifiedOn', 'DESC');
+        $resData->data->query->orderBy('createdOn', 'DESC');
+
+        $Tasks->listItemsPerPage = $dRec->perPage ? $dRec->perPage : 15;
+
+        // Подготвяме навигацията по страници
+        $Tasks->prepareListPager($resData->data);
         
-        $resData->dRecForm = $dRec->from ?? null;
+        $resData->data->pager->pageVar = $this->getPageVar($dRec->originIdCalc);
         
-        $resData->tpl = core_Cache::get($resData->cacheType, $resData->cacheKey);
+        // Подготвяме филтър формата
+        $Tasks->prepareListFilter($resData->data);
         
-        if (!$resData->tpl) {
-            $resData->data->query->XPR('orderByState', 'int', "(CASE #state WHEN 'active' THEN 1 WHEN 'wakeup' THEN 1 WHEN 'waiting' THEN 2 WHEN 'pending' THEN 3 WHEN 'stopped' THEN 4 ELSE 5 END)");
+        // Подготвяме записите за таблицата
+        $Tasks->prepareListRecs($resData->data);
+        
+        // Подготвяме редовете на таблицата
+        $Tasks->prepareListRows($resData->data);
 
-            if (($dRec->showCal ?? null) != 'yes') {
-                $resData->data->query->XPR('orderTimeEnd', 'datetime', "if(((#state = 'active' || #state = 'wakeup' || #state = 'waiting' || #state = 'pending') && #timeEnd >= '{$todayB}'),-#timeEnd,NULL)");
-                $resData->data->query->orderBy('orderTimeEnd', 'DESC');
-            }
+        if (is_array($resData->data->recs)) {
+            foreach ($resData->data->recs as $id => &$rec) {
+                $row = &$resData->data->rows[$id];
+                
+                $title = str::limitLen(cal_Tasks::getRecTitle($rec, false), cal_Tasks::maxLenTitle, 20, ' ... ', true);
+                
+                $linkArr = array('ef_icon' => $Tasks->getIcon($rec->id));
+                
+                if ($rec->modifiedOn > bgerp_Recently::getLastDocumentSee($rec->containerId, $userId, false)) {
+                    $linkArr['class'] = 'tUnsighted';
+                }
+                
+                if (doc_Threads::fetchField($rec->threadId, 'state') == 'opened') {
+                    $linkArr['class'] = ($linkArr['class'] ?? '') . ' state-opened';
+                }
 
-            $resData->data->query->orderBy('orderByState', 'ASC');
-            $resData->data->query->orderBy('modifiedOn', 'DESC');
-            $resData->data->query->orderBy('createdOn', 'DESC');
+                $singleUrlArray = cal_Tasks::getSingleUrlArray($rec->id);
+                $doubleClickUrl = $Tasks->getUrlForDblClick($rec->id, $singleUrlArray);
+                if(isset($doubleClickUrl)){
+                    $doubleClickDataUrl = toUrl($doubleClickUrl);
+                    $linkArr['data-doubleclick'] = $doubleClickDataUrl;
+                }
 
-            $Tasks->listItemsPerPage = $dRec->perPage ? $dRec->perPage : 15;
-
-            // Подготвяме навигацията по страници
-            $Tasks->prepareListPager($resData->data);
-            
-            $resData->data->pager->pageVar = $this->getPageVar($dRec->originIdCalc);
-            
-            // Подготвяме филтър формата
-            $Tasks->prepareListFilter($resData->data);
-            
-            // Подготвяме записите за таблицата
-            $Tasks->prepareListRecs($resData->data);
-            
-            // Подготвяме редовете на таблицата
-            $Tasks->prepareListRows($resData->data);
-
-            if (is_array($resData->data->recs)) {
-                foreach ($resData->data->recs as $id => &$rec) {
-                    $row = &$resData->data->rows[$id];
-                    
-                    $title = str::limitLen(cal_Tasks::getRecTitle($rec, false), cal_Tasks::maxLenTitle, 20, ' ... ', true);
-                    
-                    $linkArr = array('ef_icon' => $Tasks->getIcon($rec->id));
-                    
-                    if ($rec->modifiedOn > bgerp_Recently::getLastDocumentSee($rec->containerId, $userId, false)) {
-                        $linkArr['class'] = 'tUnsighted';
-                    }
-                    
-                    if (doc_Threads::fetchField($rec->threadId, 'state') == 'opened') {
-                        $linkArr['class'] = ($linkArr['class'] ?? '') . ' state-opened';
-                    }
-
-                    $singleUrlArray = cal_Tasks::getSingleUrlArray($rec->id);
-                    $doubleClickUrl = $Tasks->getUrlForDblClick($rec->id, $singleUrlArray);
-                    if(isset($doubleClickUrl)){
-                        $doubleClickDataUrl = toUrl($doubleClickUrl);
-                        $linkArr['data-doubleclick'] = $doubleClickDataUrl;
-                    }
-
-                    // Документа да е линк към single' а на документа
-                    $row->title = ht::createLink($title, $singleUrlArray, null, $linkArr);
-                    
-                    if ($row->title instanceof core_ET) {
-                        $row->title->append($row->subTitleDiv ?? null);
-                    } else {
-                        $row->title .= ($row->subTitleDiv ?? '');
-                    }
-                    
-                    if ($rec->state) {
-                        $sState = $rec->state;
-                        $row->title = "<div class='state-{$sState}-link'>{$row->title}</div>";
-                    }
+                // Документа да е линк към single' а на документа
+                $row->title = ht::createLink($title, $singleUrlArray, null, $linkArr);
+                
+                if ($row->title instanceof core_ET) {
+                    $row->title->append($row->subTitleDiv ?? null);
+                } else {
+                    $row->title .= ($row->subTitleDiv ?? '');
+                }
+                
+                if ($rec->state) {
+                    $sState = $rec->state;
+                    $row->title = "<div class='state-{$sState}-link'>{$row->title}</div>";
                 }
             }
         }
