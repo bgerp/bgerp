@@ -70,6 +70,40 @@
         }
     }
 
+    /** iPadOS се представя като Mac, затова гледаме и за допир. */
+    function isIosDevice() {
+        var userAgent = global.navigator.userAgent || '';
+
+        return /iPhone|iPad|iPod/.test(userAgent) ||
+            (/Macintosh/.test(userAgent) && global.navigator.maxTouchPoints > 1);
+    }
+
+    /**
+     * iOS няма beforeinstallprompt - бутонът показва указания за ръчно добавяне
+     */
+    function initializeIosInstallHint(installButton) {
+        var installHint = global.document.getElementById('pwa-ios-install-hint');
+        if (!installHint || isInstalledPwa()) {
+            return;
+        }
+
+        installButton.style.display = '';
+        installButton.removeAttribute('aria-hidden');
+        installButton.setAttribute('aria-controls', installHint.id);
+        installButton.setAttribute('aria-expanded', 'false');
+
+        installButton.addEventListener('click', function (event) {
+            event.preventDefault();
+
+            var mustShow = installHint.style.display === 'none';
+            installHint.style.display = mustShow ? '' : 'none';
+            installButton.setAttribute('aria-expanded', mustShow ? 'true' : 'false');
+            if (mustShow) {
+                installHint.scrollIntoView({block: 'center'});
+            }
+        });
+    }
+
     function initializeInstallButton() {
         if (typeof global.document.getElementById !== 'function') {
             return;
@@ -79,6 +113,12 @@
         if (!installButton) {
             // Не прихващаме beforeinstallprompt извън собствения профил, за
             // да може браузърът да запази стандартния си install интерфейс.
+            return;
+        }
+
+        if (isIosDevice()) {
+            initializeIosInstallHint(installButton);
+
             return;
         }
 
