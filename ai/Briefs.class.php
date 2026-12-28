@@ -29,6 +29,8 @@ class ai_Briefs extends core_Manager
 
     public static function collectionEnabled()
     {
+        // A test copy of the live database carries its switch too
+        if (defined('DEV_SERVER') && DEV_SERVER === true) return false;
         // Read afresh in long-lived workers before every paid model call. Absence means off.
         return core_Permanent::get(self::COLLECTION_KEY) === true;
     }

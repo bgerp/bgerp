@@ -128,11 +128,13 @@ class presentation_Register extends core_Manager
         $versions = array('author' => (int) $author);
         // Keep existing general fingerprints intact when upgrading.
         if (!empty($rec->folderId)) $versions['folderId'] = (int) $rec->folderId;
-        $bucket = fileman_Buckets::fetchByName(self::BUCKET);
+        $buckets = array(fileman_Buckets::fetchByName(self::BUCKET));
+        // Без smart готовите файлове идват от сървъра на Аида при файловете от разговорите
+        if (!cls::load('presentation_Toolbox', true)) $buckets[] = fileman_Buckets::fetchByName('aiDialogs');
         foreach (array('pdf' => '/\.pdf$/iD', 'pptx' => '/\.pptx$/iD', 'recipe' => '/\.presentation(?:_\d+)?\.json$/iD') as $field => $pattern) {
             if (empty($rec->{$field})) continue;
             $file = fileman_Files::fetchByFh($rec->{$field});
-            if (!$file || !$bucket || $file->bucketId != $bucket || $file->state !== 'active'
+            if (!$file || !in_array($file->bucketId, array_filter($buckets)) || $file->state !== 'active'
                 || !preg_match($pattern, $file->name) || !fileman_Files::haveRightFor('single', $file)
                 || ($creating && $file->createdBy != $author)) {
                 $invalidField = $field === 'recipe' ? 'source_fh' : $field . '_fh';

@@ -39,13 +39,33 @@ class aida_command_Files
                     'required'   => array('fh'),
                 ),
             ),
+            // Праща файла на сървъра; големият - с няколко команди (виж aida_utility_FileTransfer)
+            'files.send' => array(
+                'version' => 1,
+                'write'   => false,
+                'params'  => array(
+                    'type'       => 'object',
+                    'properties' => array('fh' => $text, 'extensions' => $list),
+                    'required'   => array('fh'),
+                ),
+            ),
+            // Взема готов файл от сървъра
+            'files.receive' => array(
+                'version' => 1,
+                'write'   => true,
+                'params'  => array(
+                    'type'       => 'object',
+                    'properties' => array('name' => $text, 'sha256' => $text, 'size' => $int),
+                    'required'   => array('name', 'sha256', 'size'),
+                ),
+            ),
             'files.search' => array(
                 'version' => 1,
                 'write'   => false,
                 'params'  => array(
                     'type'       => 'object',
-                    'properties' => array('search' => $list, 'folderHandle' => $text, 'scope' => $text, 'limit' => $int, 'start' => $int, 'force' => array('type' => 'boolean')),
-                    'required'   => array('search'),
+                    'properties' => array('search' => $list, 'folderHandle' => $text, 'scope' => $text, 'limit' => $int, 'start' => $int, 'force' => array('type' => 'boolean'),
+                        'fileTypes' => $list, 'minSizeMb' => array('type' => 'number'), 'maxSizeMb' => array('type' => 'number')),
                 ),
             ),
             // Точно едно от docHandle и fh
@@ -130,6 +150,28 @@ class aida_command_Files
                     'required'   => array('fh'),
                 ),
             ),
+            // Нов файл в друг формат, с програмите на тази инсталация
+            'files.convert' => array(
+                'version' => 1,
+                'write'   => true,
+                'params'  => array(
+                    'type'       => 'object',
+                    'properties' => array('fh' => $text, 'format' => $text, 'file_name' => $text, 'page' => $int, 'colorMode' => $text, 'embedProfile' => array('type' => 'boolean')),
+                    'required'   => array('fh', 'format'),
+                ),
+            ),
+            'files.htmlToPdf' => array(
+                'version' => 1,
+                'write'   => true,
+                'packs'   => 'doc',
+                'params'  => array('type' => 'object', 'properties' => array('html_content' => $text, 'file_name' => $text), 'required' => array('html_content')),
+            ),
+            'files.htmlToWord' => array(
+                'version' => 1,
+                'write'   => true,
+                'packs'   => 'docoffice',
+                'params'  => array('type' => 'object', 'properties' => array('html_content' => $text, 'file_name' => $text), 'required' => array('html_content')),
+            ),
             // Попълва нов файл. fields: име => стойност; items: какво да се напише на страниците (виж pdfform_Api::fill())
             'files.fillForm' => array(
                 'version' => 1,
@@ -190,6 +232,13 @@ class aida_command_Files
      */
     protected function work($command, $args, $context)
     {
+        if (in_array($command, array('files.send', 'files.receive'), true)) {
+            // Без сървър няма накъде да се пренася
+            if (empty($context['transfer'])) return aida_Commands::error('unavailable', 'Files are transferred only to a remote server.');
+
+            return $command === 'files.send' ? aida_utility_FileTransfer::send($args, $context['transfer']) : aida_utility_FileTransfer::receive($args, $context['transfer']);
+        }
+        $converter = $context['converter'] ?? 'aida_utility_FileConverter';
         $run = array(
             'files.listArchive' => function () use ($args) { return aida_utility_Archive::run($args); },
             'files.extractArchive' => function () use ($args, $context) { return aida_utility_Archive::run($args, true, isset($context['archiveLimits']) ? call_user_func($context['archiveLimits']) : array()); },
@@ -198,6 +247,9 @@ class aida_command_Files
             'files.addVersionNote' => function () use ($args) { return aida_utility_FileVersionNotes::add($args); },
             'files.addOfficeComment' => function () use ($args) { return aida_utility_OfficeCommentWriter::add($args); },
             'files.createViewLink' => function () use ($args) { return self::createViewLink($args); },
+            'files.convert' => function () use ($args, $converter) { return $converter::convert($args['fh'], $args['format'], $args['file_name'] ?? null, $args); },
+            'files.htmlToPdf' => function () use ($args, $converter) { return $converter::htmlToPdf($args['html_content'], $args['file_name'] ?? null); },
+            'files.htmlToWord' => function () use ($args, $converter) { return $converter::htmlToWord($args['html_content'], $args['file_name'] ?? null); },
             'files.readForm' => function () use ($args) { return aida_utility_PdfForms::read($args); },
             'files.fillForm' => function () use ($args) { return aida_utility_PdfForms::fill($args); },
         )[$command] ?? null;

@@ -77,6 +77,16 @@
     .ef-dialog-content .fm-in-text .fm-choice .fm-actions {
         grid-column: auto;
     }
+    .ef-dialog-content .fm-in-text:has(.fm-blank-edit) .fm-actions > * {
+        max-width: 10vw;
+    }
+}
+.fm-blank-edit::before {
+    content: "";
+    width: 18px;
+    height: 18px;
+    background: currentColor;
+    mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linejoin='round'%3E%3Cpath d='M4 16 16.5 3.5a2.83 2.83 0 0 1 4 4L8 20H4zM14 6l4 4'/%3E%3C/svg%3E") center/contain no-repeat;
 }
 .ef-dialog-content .fm-source-tabs {
     display: flex;
@@ -138,4 +148,255 @@
 }
 .ef-dialog-content .filemanUpload .listRows {
     overflow: auto;
+}
+
+/* Палитрата идва от страницата, отворила диалога. */
+html.fm-modern,
+.fm-modern body.dialog-window,
+.fm-modern .filemanUpload > .tab-page {
+    background: var(--ui-surface);
+    color: var(--ui-text);
+    font: 14px/1.45 system-ui, sans-serif;
+}
+.fm-modern body.dialog-window {
+    padding: 8px clamp(12px, 3vw, 20px) 16px;
+}
+html.fm-modern.fm-source-page body.dialog-window {
+    padding: 0;
+    background: var(--ui-surface);
+}
+.fm-modern .filemanUpload > .tab-page {
+    margin: 0;
+    padding: 0;
+    border: 0;
+    box-shadow: none;
+}
+.fm-modern .fm-source-tabs {
+    gap: 2px;
+    border-color: var(--ui-border);
+    padding: 0 0 6px;
+}
+.fm-modern .fm-source-tabs button {
+    color: var(--ui-text-soft);
+    padding-inline: clamp(5px, 1.5vw, 12px);
+}
+.fm-modern .fm-source-tabs button:hover {
+    background: var(--ui-bg-soft);
+}
+.fm-modern .fm-source-tabs button[aria-pressed=true] {
+    background: var(--ui-accent-soft);
+    color: var(--ui-accent-text);
+}
+.fm-modern .filemanUpload .uploadBox {
+    margin-top: 16px;
+    padding: clamp(32px, 10vh, 60px) 16px;
+    background: var(--ui-bg-soft);
+    border: 1.5px dashed var(--ui-border-strong);
+    border-radius: 12px;
+    outline: none;
+    color: var(--ui-text);
+    font-weight: 500;
+}
+.fm-modern .filemanUpload .uploadBox:is(:hover, :focus-within) {
+    background: var(--ui-accent-soft);
+    border-color: var(--ui-accent-text);
+}
+.fm-modern .uploadMessage::before {
+    content: "";
+    display: block;
+    margin: 0 auto 15px;
+    width: 36px;
+    height: 36px;
+    background: var(--ui-accent-text);
+    mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.7' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M12 16V3m-6 6 6-6 6 6M3 15v4a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-4'/%3E%3C/svg%3E") center/contain no-repeat;
+}
+.filemanUpload .fm-limits {
+    font-size: smaller;
+}
+.fm-modern .filemanUpload .fm-limits {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px 20px;
+    color: var(--ui-text-muted);
+    font-size: 13px;
+    list-style: none;
+    padding: 0;
+    margin: 12px 0;
+}
+.fm-modern .filemanUpload .fm-limits li {
+    padding: 0;
+    margin: 0;
+}
+.fm-source-page .filemanUpload .tab-page:has(.fileman_Log, .fm-blank) .fm-limits {
+    display: none;
+}
+.fm-modern .filemanUpload input::placeholder {
+    color: var(--ui-text-muted);
+}
+.fm-modern .filemanUpload :is(a, a:visited, .fm-choice .fm-actions button, button.fm-detach) {
+    color: var(--ui-link);
+}
+.fm-modern .filemanUpload :is(.uploaded-file, .uploadFileBlock, .fm-choice, .fm-in-text-bar, .formFields, .formToolbar, .formSection) {
+    color: var(--ui-text);
+    background-color: var(--ui-bg-soft);
+    border-color: var(--ui-border);
+}
+.fm-modern .filemanUpload :is(.fm-choice small, .formFieldCaption, .formLabel) {
+    color: var(--ui-text-muted);
+}
+.fm-modern .filemanUpload :is(.fm-choice .fm-icon, #uploadPreparation) {
+    background-color: var(--ui-accent-soft);
+    color: var(--ui-accent-text);
+}
+.filemanUpload .fm-share-hint {
+    margin: 14px 0 10px;
+    color: var(--ui-text-soft, #475569);
+    font: 14px/1.5 system-ui, sans-serif;
+}
+.filemanUpload .fm-url-error,
+.filemanUpload .fm-share-files {
+    margin-top: 12px;
+    padding: 10px 12px;
+    background: var(--ui-bg-soft, #f8f9fb);
+    border: 1px solid var(--ui-border, #dce3ec);
+    border-radius: 8px;
+    overflow-wrap: anywhere;
+}
+.filemanUpload .fm-url-error { border-inline-start: 3px solid #d65353; }
+.filemanUpload .fm-url-error ul { margin: 0; padding: 0; list-style: none; }
+.filemanUpload .fm-share-files a {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    min-height: 40px;
+    border-bottom: 1px solid var(--ui-border, #dce3ec);
+}
+.filemanUpload .fm-share-files small {
+    color: var(--ui-text-muted, #64748b);
+    white-space: nowrap;
+}
+.fm-modern .filemanUpload input[name=url],
+.filemanUpload .fm-blank input[type=text] {
+    box-sizing: border-box;
+    min-height: 40px;
+    padding: 9px 12px;
+    width: 100%;
+    background: var(--ui-surface, white);
+    border: 1px solid var(--ui-border-strong, #cbd5e1);
+    border-radius: 7px;
+    box-shadow: none;
+    font: 14px/1.4 system-ui, sans-serif;
+    color: var(--ui-text, #1f2937);
+}
+.fm-modern .filemanUpload form:has(input[name=url]) input[type=submit],
+.filemanUpload .fm-blank button[type=submit] {
+    padding: 0 16px;
+    border: 0;
+    border-radius: 7px;
+    min-height: 42px;
+    color: white;
+    background: var(--ui-accent-strong, #2a6db0);
+    cursor: pointer;
+    font: 600 14px/1.3 system-ui, sans-serif;
+    text-shadow: none;
+}
+.filemanUpload .fm-blank button[type=submit]:enabled:hover {
+    background: var(--ui-accent-dark, #22578d);
+}
+.filemanUpload .fm-blank button[type=submit]:disabled {
+    background: var(--ui-bg-muted, #e5e7eb);
+    color: var(--ui-text-muted, #64748b);
+    cursor: not-allowed;
+}
+.filemanUpload .fm-blank {
+    margin: 8px 0 0;
+    font: 14px/1.4 system-ui, sans-serif;
+}
+.filemanUpload .fm-blank fieldset {
+    min-width: 0;
+    padding: 0;
+    margin: 0;
+    border: 0;
+}
+.filemanUpload .fm-blank legend,
+.filemanUpload .fm-blank-name {
+    display: block;
+    margin: 10px 0;
+    padding: 0;
+    font-weight: 600;
+    color: inherit;
+}
+.fm-blank-name input {
+    display: block;
+    margin-top: 6px;
+}
+.fm-blank p {
+    color: var(--ui-text-muted, #475569);
+    margin: 8px 0 14px;
+    font-size: 13px;
+}
+.fm-templates {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(158px, 100%), 1fr));
+    gap: 8px;
+}
+.fm-templates label {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    position: relative;
+    padding: 11px 9px;
+    border: 1px solid var(--ui-border, #cbd5e1);
+    border-radius: 8px;
+    cursor: pointer;
+    color: inherit;
+    font-size: 13px;
+    background: var(--ui-surface, white);
+}
+.fm-templates label:hover {
+    background: var(--ui-bg-soft, #f8fafc);
+}
+.fm-templates label:has(:checked) {
+    background: var(--ui-accent-soft, #e8f0fa);
+    border-color: var(--ui-accent-text, #22578d);
+}
+.fm-templates label:focus-within {
+    outline: 2px solid var(--ui-accent-text, #22578d);
+    outline-offset: 1px;
+}
+.fm-templates input[type=radio] {
+    position: absolute;
+    opacity: 0;
+}
+.fm-format {
+    min-width: 42px;
+    padding: 5px 0;
+    background: #45617c;
+    border-radius: 5px;
+    text-align: center;
+    color: white;
+    font: 700 11px/1.4 system-ui, sans-serif;
+}
+.fm-format-docx { background: #2960a8; }
+.fm-format-xlsx, .fm-format-csv { background: #197354; }
+.fm-format-pptx { background: #b04a27; }
+.fm-format-png, .fm-format-jpg, .fm-format-jpeg, .fm-format-webp { background: #734cb2; }
+@media (max-width: 510px) {
+    .fm-templates {
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+    }
+    .fm-templates label {
+        flex-direction: column;
+        gap: 4px;
+        padding: 8px 2px;
+    }
+    .fm-modern .fm-source-tabs button {
+        font-size: 13px;
+    }
+}
+@media (max-width: 330px) {
+    .fm-templates {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
 }

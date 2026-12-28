@@ -1,0 +1,38 @@
+/* В iframe prefers-color-scheme следва color-scheme на рамката в тема v2. */
+@media screen and (prefers-color-scheme: dark) {
+    html {
+        color-scheme: dark;
+    }
+
+    html body {
+        background: transparent;
+        color: #e2e8f0;
+    }
+
+    .fileInfo dt {
+        color: #a3b3c8;
+    }
+
+    body a {
+        color: #86c2ff !important;
+    }
+
+    body a:hover {
+        color: #badeff !important;
+    }
+
+    /* Запазваме шахматния фон за прозрачност, без да променяме изображението. */
+    #imgBg {
+        background-image: conic-gradient(#27374b 25%, #1f2c3d 0 50%, #27374b 0 75%, #1f2c3d 0) !important;
+        background-size: 22px 22px;
+    }
+
+    #imgBg .morePages {
+        background: #192331 !important;
+        color: #e2e8f0 !important;
+    }
+
+    #hex-viewer.hex-dark {
+        background: transparent;
+    }
+}

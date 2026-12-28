@@ -138,6 +138,17 @@ class rack_ZoneDetails extends core_Detail
     
     
     /**
+     * Сравнение на нагласеното и заявеното количество в зоната и в терминала.
+     */
+    private static function renderQuantityStatus($movement, $document, $isShort, $isMatched)
+    {
+        $statusClass = $isShort ? 'rack-short' : ($isMatched ? 'rack-matched' : 'rack-excess');
+
+        return "<span class='{$statusClass}'>{$movement}</span> / <b>{$document}</b>";
+    }
+
+
+    /**
      * След преобразуване на записа в четим за хора вид.
      *
      * @param core_Mvc $mvc
@@ -154,8 +165,8 @@ class rack_ZoneDetails extends core_Detail
         $documentQuantity = core_Math::roundNumber($rec->documentQuantity);
         $movementQuantityVerbal = $mvc->getFieldType('movementQuantity')->toVerbal($movementQuantity);
         $documentQuantityVerbal = $mvc->getFieldType('documentQuantity')->toVerbal($documentQuantity);
-        $moveStatusColor = (round($rec->movementQuantity, 4) < round($rec->documentQuantity, 4)) ? '#ff7a7a' : (($rec->movementQuantity == $rec->documentQuantity) ? '#ccc' : '#8484ff');
-        $row->status = "<span style='color:{$moveStatusColor} !important'>{$movementQuantityVerbal}</span> / <b>{$documentQuantityVerbal}</b>";
+        $row->status = self::renderQuantityStatus($movementQuantityVerbal, $documentQuantityVerbal,
+            round($rec->movementQuantity, 4) < round($rec->documentQuantity, 4), $rec->movementQuantity == $rec->documentQuantity);
 
         core_Debug::startTimer("GET_MOVEMENT_BATCH_INFO_{$rec->zoneId}");
         if ($Definition = batch_Defs::getBatchDef($rec->_productRec)) {
@@ -266,9 +277,8 @@ class rack_ZoneDetails extends core_Detail
 
             $cmpLeft  = round((float)$leftShown, 4);
             $cmpRight = round((float)$rightShown, 4);
-            $moveStatusColor = ($cmpLeft < $cmpRight) ? '#ff7a7a' : (($cmpLeft == $cmpRight) ? '#ccc' : '#8484ff');
-
-            $row->status = "<span style='color:{$moveStatusColor} !important'>{$movementQuantityVerbal}</span> / <b>{$documentQuantityVerbal}</b>";
+            $row->status = self::renderQuantityStatus($movementQuantityVerbal, $documentQuantityVerbal,
+                $cmpLeft < $cmpRight, $cmpLeft == $cmpRight);
             // <<< край на подмяната на статуса
 
             // Ако няма движения и к-та са 0, реда се маркира за скриване

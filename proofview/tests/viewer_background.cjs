@@ -122,6 +122,30 @@ test('only an internal proof shows the fileman path and archive directories', as
     assert.deepEqual(await path.locator('li').allTextContents(), ['Proof']);
 });
 
+test('only the internal v2 toolbar follows the frame color scheme and keeps the selected background', async t => {
+    const {page} = await openBrowser(t);
+    await page.emulateMedia({colorScheme: null});
+    await page.route('http://proof.test/host', route => route.fulfill({contentType: 'text/html', body:
+        '<body class="modern-v2" style="color-scheme: dark"><iframe class="proofview-frame" width="900" height="600" src="/proof?internal"></iframe></body>'}));
+    await page.goto('http://proof.test/host');
+    const frame = page.frameLocator('iframe');
+    const scheme = () => frame.locator('html').evaluate(root => getComputedStyle(root).colorScheme);
+    await frame.locator('#background:visible').waitFor();
+    assert.equal(await scheme(), 'dark');
+    await frame.locator('#background').click();
+    const background = await frame.locator('body').getAttribute('data-background');
+    await page.evaluate(() => document.body.style.colorScheme = 'light');
+    await page.waitForFunction(() => !document.querySelector('iframe').contentWindow.matchMedia('(prefers-color-scheme: dark)').matches);
+    assert.notEqual(await scheme(), 'dark');
+    assert.equal(await frame.locator('body').getAttribute('data-background'), background);
+    await page.evaluate(() => {
+        document.body.style.colorScheme = 'dark';
+        document.querySelector('iframe').src = '/proof';
+    });
+    await frame.locator('body[data-prepare=""] #plus:enabled').waitFor();
+    assert.notEqual(await scheme(), 'dark');
+});
+
 test('presentation fits the composite and routes mouse and keyboard input to slides until exit', async t => {
     const {page} = await openBrowser(t);
     const number = () => page.locator('#page-number').inputValue();

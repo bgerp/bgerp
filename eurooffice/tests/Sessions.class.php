@@ -317,6 +317,40 @@ class eurooffice_tests_Sessions extends unit_Class
     }
 
 
+    /** Изборът на бланка ползва текущите данни и не променя записаните настройки. */
+    public static function test_wordTemplate($mvc)
+    {
+        $bucket = fileman_Buckets::fetchByName('euroofficeWordTemplates');
+        $fh = fileman::absorbStr(self::docx(), self::$bucket, 'template.docx');
+        $source = fileman_Files::fetchByFh($fh);
+        $conf = eurooffice_Setup::getConfig();
+        $saved = $conf->_data;
+        $stop = core_ObjectConfiguration::$stopInvoke;
+        try {
+            core_ObjectConfiguration::$stopInvoke = true;
+            $conf->_data['EUROOFFICE_URL'] = 'https://office.example.com';
+            $conf->_data['EUROOFFICE_EXTENSIONS'] = 'docx,xlsx';
+            $conf->_data['EUROOFFICE_WORD_TEMPLATE'] = $fh;
+            $templates = fileman_Blanks::templates($bucket, 'placeFile_body');
+            self::check(array_keys($templates) === array('docx'), 'only the permitted format');
+            self::check($templates['docx']->dataId == $source->dataId && $templates['docx']->size == $source->fileLen, 'custom template');
+
+            $newId = fileman_Data::absorb(self::docx(), 'string')->id;
+            fileman_Versions::saveData($fh, $newId, 'template-edit');
+            self::check(eurooffice_Sessions::getWordTemplateData()->id == $newId, 'latest template version');
+            $text = fileman::absorbStr('text', self::$bucket, 'template.txt');
+            foreach (array('', $text) as $invalid) {
+                $conf->_data['EUROOFFICE_WORD_TEMPLATE'] = $invalid;
+                $template = fileman_Blanks::templates($bucket, 'placeFile_body')['docx'];
+                self::check(!$template->dataId && $template->path === getFullPath('fileman/tpl/blank/blank.docx'), 'built-in template');
+            }
+        } finally {
+            $conf->_data = $saved;
+            core_ObjectConfiguration::$stopInvoke = $stop;
+        }
+    }
+
+
     /**
      * Преводът трябва да остави HTML на редактора и диалога за запис непокътнат
      */

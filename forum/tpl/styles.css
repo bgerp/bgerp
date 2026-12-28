@@ -6,7 +6,7 @@
 
 .topic-layout .document {
   border: none;
-  background: transparent;
+  background: rgba(0, 0, 0, 0);
   -moz-box-shadow: none;
   -webkit-box-shadow: none;
   box-shadow: none;

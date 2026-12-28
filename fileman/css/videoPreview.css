@@ -1,0 +1,75 @@
+.webdrvTabBody.fm-video-tab {
+    min-width: 0;
+    max-width: none;
+}
+
+.webdrvTabBody.fm-video-tab > .webdrvFieldset {
+    display: block;
+    box-sizing: border-box;
+    min-width: 0;
+    min-height: 300px;
+}
+
+/* Конвертираните файлове се отварят в собствен iframe. */
+body.narrow:has(> .fm-video-preview) {
+    min-width: 0;
+}
+
+body > .fm-video-preview {
+    height: 100vh;
+}
+
+.fm-video-preview,
+.fm-video-preview > div,
+.fm-video-preview .mejs__mediaelement > div {
+    height: 100%;
+}
+
+/* MediaElement 2.x задава размерите и на слоевете с inline стилове. */
+.fm-video-preview :is(.mejs-container, .mejs__container, .mejs-layer, .mejs__layer, video) {
+    width: 100% !important;
+    height: 100% !important;
+    padding-top: 0;
+}
+
+.fm-video-preview video {
+    display: block;
+    object-fit: contain;
+}
+
+/* Отстъпите на стандартните бутони разкриват част от съседната икона. */
+.fm-video-preview :is(.mejs-container, .mejs__container) button {
+    padding: 0 !important;
+    border: 0 !important;
+    border-radius: 0 !important;
+    background-color: transparent;
+    box-shadow: none;
+}
+
+/* В 2.x закръглянето на ширината на лентата може да измести последния бутон. */
+.fm-video-preview .mejs-controls {
+    display: flex;
+}
+
+.fm-video-preview .mejs-controls > div {
+    flex: none;
+}
+
+.fm-video-preview .mejs-controls > .mejs-time-rail {
+    position: relative;
+    flex: 1;
+    min-width: 0;
+    height: auto;
+}
+
+.fm-video-preview .mejs-controls .mejs-time-total {
+    left: 5px;
+    right: 5px;
+    margin: 5px 0;
+    width: auto !important;
+}
+
+/* При свиване на панела 2.x пази предишната ширина до следващото обновяване. */
+.fm-video-preview .mejs-time-total :is(.mejs-time-loaded, .mejs-time-current) {
+    max-width: 100%;
+}

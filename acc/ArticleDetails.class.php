@@ -157,7 +157,7 @@ class acc_ArticleDetails extends doc_Detail
                         $ent = "{$type}Ent{$i}";
                         
                         if ($rec->{$ent}) {
-                            $ents .= "<tr><td> <span style='margin-left:10px; font-size: 11px; color: #747474;'>{$i}.</span> <span>{$row->{$ent}}</span></td></tr>";
+                            $ents .= "<tr><td> <span style='margin-left:10px; font-size: 11px; color: var(--ui-secondary, #747474);'>{$i}.</span> <span>{$row->{$ent}}</span></td></tr>";
                         }
                     }
                     
@@ -513,7 +513,7 @@ class acc_ArticleDetails extends doc_Detail
         $row->creditAccId = static::$cache['accs'][$rec->creditAccId];
         
         if ($rec->reason) {
-            $row->reason = "<span style='color:#444;font-size:0.9em;margin-left:5px'>{$row->reason}</span>";
+            $row->reason = "<span style='color:var(--ui-secondary, #444);font-size:0.9em;margin-left:5px'>{$row->reason}</span>";
         }
     }
 

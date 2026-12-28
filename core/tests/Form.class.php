@@ -150,6 +150,47 @@ class core_tests_Form extends unit_Class
 
 
     /**
+     * Празният AJAX избор не свива редактора, а филтрите и общите редове запазват размерите си.
+     */
+    public static function test_Key2AjaxWidth(core_Form $Form)
+    {
+        if (!core_Packs::isInstalled('select2') || (defined('TEST_MODE') && TEST_MODE)) {
+            return;
+        }
+
+        $type = 'key2(mvc=core_Users,select=nick,allowEmpty,forceAjax)';
+        Mode::push('javascript', 'yes');
+        try {
+            foreach (array('vertical', 'horizontal') as $view) {
+                foreach (array('POST', 'GET') as $method) {
+                    $form = clone $Form;
+                    $form->view = $view;
+                    $form->method = $method;
+                    $form->FLD('choice', $type, 'caption=Избор');
+                    $form->FLD('longChoice', $type, 'caption=Име,placeholder=' . str_repeat('a', 60));
+                    $form->FLD('fixed', $type, 'caption=Обект,class=contactData w50');
+                    $form->FLD('first', $type, 'caption=От');
+                    $form->FLD('second', $type, 'caption=До,inlineTo=first');
+
+                    $html = $form->renderHtml()->getContent();
+                    $edit = $method === 'POST' && $view === 'vertical';
+                    $expected = array('choice' => $edit ? 'w75' : 'w25', 'longChoice' => 'w100',
+                        'fixed' => 'w50', 'first' => 'w25', 'second' => 'w25');
+                    foreach ($expected as $name => $width) {
+                        $pattern = '/<select(?=[^>]*name="' . $name . '")[^>]*class="[^"]*\b' . $width . '\b/';
+                        ut::expectEqual((bool) preg_match($pattern, $html), true);
+                    }
+                    ut::expectEqual(substr_count($html, 'key2AutoWidth'), $edit ? 2 : 0);
+                    ut::expectEqual(strpos($html, '#keepWidth') === false, true);
+                }
+            }
+        } finally {
+            Mode::pop('javascript');
+        }
+    }
+
+
+    /**
      * Служебната стойност запазва вече зададена mandatory парола
      */
     public static function test_MandatoryPasswordNoChangeOnEdit(core_Form $Form)

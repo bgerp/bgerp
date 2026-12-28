@@ -152,7 +152,7 @@ class sens2_script_Logs extends core_Manager
             $row->actionId = ht::createLink($row->actionId, array('sens2_Scripts', 'Single', $rec->scriptId, 'order' => $actionRec->order)); 
         }
         if (!empty($rec->error)) {
-            $row->ROW_ATTR = array('style' => 'background-color:#faa;');
+            $row->ROW_ATTR = array('style' => 'background-color:var(--ui-error-bg, #faa);');
         }
 
     }

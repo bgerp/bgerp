@@ -1,0 +1,11 @@
+.aiVoice-composer .aiChat-askFields { padding-right: 48px; }
+.aiVoice-controls { position: absolute; right: 18px; top: 18px; display: inline-flex; }
+.aiVoice-button { width: 38px; height: 34px; padding: 3px; color: #267d83; vertical-align: middle; cursor: pointer; border: 1px solid #b7cbcc; border-radius: 6px; background: #f6fafa; flex-shrink: 0; }
+.aiVoice-button[aria-pressed="true"] { background: #dcefed; border-color: #267d83; }
+.aiVoice-button:focus-visible { outline: 2px solid #267d83; outline-offset: 2px; }
+.aiVoice-button:disabled { opacity: .45; cursor: default; }
+.aiVoice-messageHead { display: flex; align-items: center; gap: 5px; }
+.aiVoice-speaker { margin-left: auto; }
+.aiVoice-status { display: block; font-size: 13px; color: #526568; margin: 4px 0 8px; }
+.aiVoice-status:empty { display: none; }
+.aiVoice-button svg { display: block; margin: auto; }

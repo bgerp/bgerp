@@ -67,10 +67,10 @@
     <p>Днес [#handedOverOn#] в [#handedOverOnTime#] часа, бе предадена от ремонт, безопасна и годна за работа,
         описаната по-горе машина/съоръжение. В процеса на ремонта са сменени резервни части и/или подменени консумативи
     </p>
-    <p style="border:1px solid #ccc; border-bottom: none; padding: 5px; text-align: center; font-weight: bold; margin-bottom: 0; background-color: #eee">Описание на вложените ремонтни дейности, части и материали</p>
+    <p style="border:1px solid #ccc; border-bottom: none; padding: 5px; text-align: center; font-weight: bold; margin-bottom: 0; background-color: var(--ui-section-bg, #eee)">Описание на вложените ремонтни дейности, части и материали</p>
     [#purchase_SparePartsProtocolDetails#]
 
-    <p style="border:1px solid #ccc; border-bottom: none; padding: 5px; text-align: center; font-weight: bold; margin-bottom: 0; background-color: #eee">Върнати резервни части и консумативи</p>
+    <p style="border:1px solid #ccc; border-bottom: none; padding: 5px; text-align: center; font-weight: bold; margin-bottom: 0; background-color: var(--ui-section-bg, #eee)">Върнати резервни части и консумативи</p>
     [#purchase_SparePartsProtocolReturnedDetails#]
 </div>
 

@@ -2,7 +2,7 @@
 
 
 /**
- * Вход към редактора от файла, последните файлове и диалога за прикачване.
+ * Вход към редактора от файла и последните файлове.
  *
  * @package   minipaint
  * @license   GPL 3
@@ -41,14 +41,6 @@ class minipaint_Plugin extends core_Plugin
         if (minipaint_Editor::canEdit($file)) {
             $tpl->append(ht::createLink(tr('Редактиране||Edit'), array('minipaint_Editor', 'edit', 'fh' => $file->fileHnd),
                 null, array('ef_icon' => 'img/16/palette.png', 'target' => '_blank', 'title' => 'Редактиране с miniPaint', 'class' => 'button')));
-        }
-    }
-
-
-    public static function on_AfterPrepareAddFileTabs($mvc, &$tabs, $bucketId)
-    {
-        if (Request::get('callback', 'identifier') !== minipaint_Editor::IMAGE_CALLBACK && minipaint_Editor::formatsFor($bucketId)) {
-            $tabs['minipaint_Editor'] = 'caption=Ново изображение||New image,Ctr=minipaint_Editor,Act=Dialog';
         }
     }
 

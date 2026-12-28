@@ -34,6 +34,11 @@ class xmpphp_Sender extends core_Manager
      */
     public static function send($user, $message)
     {
+        // Тестовата инсталация не праща до истинските потребители
+        if (defined('DEV_SERVER') && (DEV_SERVER === true)) {
+            return 'Тестова инсталация - съобщението не е изпратено';
+        }
+
         $conf = core_Packs::getConfig('xmpphp');
         
         include(XMPPHP_VERSION . '/XMPPHP/XMPP.php');

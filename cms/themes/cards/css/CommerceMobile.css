@@ -28,12 +28,13 @@ body.commerce-theme:is(.narrow, .commerce-compact) #cmsMenu.menuRow .centerConte
     box-sizing: border-box;
 }
 body.commerce-theme:is(.narrow, .commerce-compact) #cmsMenu.menuRow .centerContent {
-    flex-wrap: nowrap;
     min-height: 3.75rem;
     gap: 0.5em;
     padding: 15px 0;
 }
+body.commerce-theme:is(.narrow, .commerce-compact) .commerce-primary-menu { min-width: max-content; }
 body.commerce-theme:is(.narrow, .commerce-compact) #cmsMenu.menuRow .cms-menu-tools {
+    flex-wrap: wrap;
     padding: 0;
     border: 0;
     gap: 0.375em;

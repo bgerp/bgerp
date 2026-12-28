@@ -10,6 +10,12 @@ window.addEventListener('message', async function openEditor(event) {
         const editor = window.miniPaint;
         await editor.ready;
         const gui = window.Layers.Base_gui;
+        function applyTheme(dark) {
+            const theme = dark ? 'dark' : 'light';
+            gui.Tools_settings.save_setting('theme', theme);
+            gui.change_theme(theme);
+        }
+        applyTheme(event.data.dark);
         const translate = gui.Tools_translate;
         if (translate.trans_lang_codes.includes(lang)) {
             await translate.load_language(lang);
@@ -57,6 +63,7 @@ window.addEventListener('message', async function openEditor(event) {
             });
         };
         port.onmessage = async ({data}) => {
+            if (data.type === 'theme') applyTheme(data.dark);
             if (data.type === 'image') {
                 try {
                     // Insert as a layer, preserving both the document file and the canvas size.
@@ -90,7 +97,7 @@ window.addEventListener('message', async function openEditor(event) {
         new MutationObserver(() => {
             port.postMessage({type:'dirty', value:window.DocumentFile.has_unsaved_changes()});
         }).observe(document.querySelector('title'), {childList:true});
-        port.postMessage({type:'ready'});
+        port.postMessage({type:'ready', dirty:window.DocumentFile.has_unsaved_changes()});
     } catch (error) {
         console.error(error);
         port.postMessage({type:'error'});

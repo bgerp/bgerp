@@ -4,7 +4,9 @@
 /**
  * Контекстът на въпрос към Аида: документът, нишката или папката, от които потребителят пита
  * (бутоните „Аида“ в документа и под списъка на папката), или запис на друг мениджър
- * (objectClassId + objectId) от бутон на пакета му. Идентификаторите от заявката се
+ * (objectClassId + objectId) от бутон на пакета му. Само objectClassId е списъкът на мениджъра.
+ * Без бутон контекстът е страницата, от която се пита (getPageContext(), fromPage()), а view казва
+ * какво се вижда на нея или че Аида няма достъп до нея. Идентификаторите от заявката се
  * проверяват срещу правата на питащия (verify()) и се пазят в хода; на модела се описват
  * текстово (describe()) с проверените стойности и идентификаторите, които инструментите
  * приемат; на потребителя се показват като връзка (getLink()).
@@ -43,6 +45,9 @@ class ai_DialogContext
                     return tr('Папка') . ': ' . doc_Folders::getLink((int) $context['folderId'], 50,
                         array('title' => '|*' . type_Varchar::escape($folder->title ?? '')));
                 }
+            }
+            if (empty($context['threadId']) && empty($context['folderId']) && ($link = self::getObjectLink($context, $userId))) {
+                return $link;
             }
         } catch (core_exception_Redirect $e) {
             throw $e;
@@ -239,41 +244,49 @@ class ai_DialogContext
 
 
     /**
-     * Ориентир за следващия въпрос от панела. Без пълен URL и данни от редовете.
+     * Страницата за следващия въпрос от панела. Без пълен URL и данни от редовете.
      * Каталогът на инструментите се проверява при изпращане, а не при всяко отваряне на списък.
+     *
+     * @return array  Идентификаторите на документа, нишката, папката, записа или списъка; иначе screen
      */
     public static function getPageContext()
     {
         $ctr = (string) Request::get('Ctr');
         $act = strtolower((string) Request::get('Act'));
-        if (in_array($act, array('', 'default', 'list'), true)) {
-            $keys = array('doc_threads' => 'folderId', 'doc_containers' => 'threadId');
-            $key = $keys[strtolower($ctr)] ?? null;
-            if (!$key) {
-                if (!$ctr || !cls::load($ctr, true) || !cls::isSubclass($ctr, 'core_Manager')) return array();
+        if (!$ctr) return array();
 
-                $type = get_class(cls::get($ctr));
-
-                return self::withListFilter(array('listType' => $type), $type);
-            }
+        $isList = in_array($act, array('', 'default', 'list'), true);
+        $screen = array('ctr' => $ctr, 'act' => $isList ? 'list' : $act);
+        $keys = array('doc_threads' => 'folderId', 'doc_containers' => 'threadId');
+        $key = $isList ? ($keys[strtolower($ctr)] ?? null) : null;
+        if ($key) {
             $id = Request::get($key, 'int');
-        } elseif ($act === 'single' && ($recId = Request::get('id', 'int')) && cls::load($ctr, true)) {
-            $mvc = cls::get($ctr);
-            if (!($mvc instanceof core_Master)) return array();
-            if (!$mvc->hasPlugin('doc_DocumentPlg')) {
-                $classId = core_Classes::getId($mvc, true);
+            $page = self::verifyPage(array($key => (int) $id));
 
-                return $classId ? array('objectClassId' => (int) $classId, 'objectId' => (int) $recId) : array();
-            }
-            $key = 'containerId';
-            $id = $mvc->fetchField($recId, 'containerId');
-        } else {
-            return array();
+            // Не казваме повече за нишка или папка, която Аида не може да чете.
+            if (!$page) return array('screen' => $screen);
+
+            return $key === 'folderId' ? self::withListFilter(array($key => (int) $id), 'doc_Threads') : array($key => (int) $id);
         }
 
-        $page = self::verifyPageHint(array($key => (int) $id));
+        if (!cls::load($ctr, true) || !cls::isSubclass($ctr, 'core_Manager')) return array('screen' => $screen);
+        $mvc = cls::get($ctr);
+        $screen['ctr'] = get_class($mvc);
+        $classId = (int) core_Classes::getId($mvc, true);
+        if ($isList) {
+            return $classId ? self::withListFilter(array('objectClassId' => $classId), $screen['ctr']) : array('screen' => $screen);
+        }
 
-        return isset($page['folderId']) ? self::withListFilter($page, 'doc_Threads') : $page;
+        $recId = (int) Request::get('id', 'int');
+        if ($recId) $screen['id'] = $recId;
+        if ($act !== 'single' || !$recId || !($mvc instanceof core_Master)) return array('screen' => $screen);
+        if ($mvc->hasPlugin('doc_DocumentPlg')) {
+            $page = array('containerId' => (int) $mvc->fetchField($recId, 'containerId'));
+
+            return self::verifyPage($page) ? $page : array('screen' => $screen);
+        }
+
+        return $classId ? array('objectClassId' => $classId, 'objectId' => $recId) : array('screen' => $screen);
     }
 
 
@@ -343,25 +356,27 @@ class ai_DialogContext
     }
 
 
-    protected static function selectionKey($page)
+    protected static function selectionKey($context)
     {
-        return 'ai.page.' . core_Users::getCurrent() . '.' . ($page['listType'] ?? ('#F' . $page['folderId'])) . '.';
+        $view = !empty($context['objectClassId']) ? core_Classes::getName($context['objectClassId']) : '#F' . ($context['folderId'] ?? '');
+
+        return 'ai.page.' . core_Users::getCurrent() . '.' . $view . '.';
     }
 
 
     /** При смяна на правата не показваме недостъпни обекти и не твърдим, че списъкът е точен. */
-    protected static function listSelection($page)
+    protected static function listSelection($context)
     {
-        if (!is_string($page['selection']) || strlen($page['selection']) > 5600) return array();
-        $encoded = str::checkHash($page['selection'], 32, self::selectionKey($page));
-        if ($encoded === false) return array();
-        $selection = json_decode(base64_decode($encoded, true), true);
+        $selection = $context['view']['selection'] ?? null;
+        $encoded = is_string($selection) && strlen($selection) <= 5600 ? str::checkHash($selection, 32, self::selectionKey($context)) : false;
+        $selection = $encoded === false ? null : json_decode(base64_decode($encoded, true), true);
+        if (!is_array($selection)) return array('incomplete' => true);
         foreach ($selection['references'] ?? array() as $name => $key) {
             $value = $selection['filter'][$name];
             $ids = is_numeric($value) ? array($value) : keylist::toArray($value);
             if (count($ids) > 30) return array('incomplete' => true);
             foreach ($ids as $id) {
-                if (!self::verifyPageHint(array($key => (int) $id))) return array('incomplete' => true);
+                if (!self::verifyPage(array($key => (int) $id))) return array('incomplete' => true);
             }
         }
         unset($selection['references']);
@@ -370,47 +385,45 @@ class ai_DialogContext
     }
 
 
+    /** Най-много толкова знаци от маркирания в документа текст */
+    const MARKED_MAX_LEN = 1500;
+
+
     /**
+     * Контекстът от страницата, от която се пита без бутон: обектът ѝ и какво се вижда на нея (view).
      * Непозната или вече недостъпна страница не пречи на самия въпрос.
-     * Без производни папки и нишки или параметри извън филтъра.
+     *
+     * @param array|null $page  Виж getPageContext(). За нишка темата добавя marked + markedIn (маркиран текст),
+     *                          clicked (последно щракнат документ) или visible (най-видимите) с хендъли
+     *
+     * @return array  Ключовете от KEYS и view: by, marked, visible, selection или screen
      */
-    protected static function verifyPageHint($page, &$selection = null)
+    protected static function fromPage($page)
     {
         if (!is_array($page) || !$page) return array();
-        try {
-            $hint = array();
-            if (isset($page['listType'])) {
-                $type = $page['listType'];
-                // Папките имат собствен списък за Аида.
-                if (is_string($type) && ($type === 'doc_Folders' || ai_DialogExtras::canListType($type))
-                    && cls::get($type)->haveRightFor('list')) {
-                    $hint = array('listType' => $type);
-                }
-            } elseif (isset($page['objectClassId'], $page['objectId'])) {
-                $classId = $page['objectClassId'];
-                $id = $page['objectId'];
-                if (is_int($classId) && is_int($id) && $classId > 0 && $id > 0 && ($class = core_Classes::getName($classId))
-                    && ai_DialogExtras::canReadRecordType($class)) {
-                    return self::verify(array('objectClassId' => $classId, 'objectId' => $id));
-                }
-            } else {
-                foreach (array('containerId', 'threadId', 'folderId') as $key) {
-                    if (!isset($page[$key])) continue;
-                    if (!is_int($page[$key]) || $page[$key] <= 0) return array();
-                    $verified = self::verify(array($key => $page[$key]));
-                    $hint = array($key => $verified[$key]);
-                    break;
-                }
-            }
-            if (isset($page['selection']) && (isset($hint['listType']) || isset($hint['folderId']))) {
-                $hint['selection'] = $page['selection'];
-                $selection = self::listSelection($hint);
-                if (!$selection) return array();
-            }
+        // Страница, отворена преди обновяването
+        if (is_string($page['listType'] ?? null)) $page['objectClassId'] = (int) core_Classes::getId($page['listType'], true);
 
-            return $hint;
+        try {
+            if (isset($page['screen'])) {
+                $screen = self::verifyScreen($page['screen']);
+
+                return $screen ? array('view' => array('screen' => $screen)) : array();
+            }
+            if (isset($page['objectClassId'])) return self::fromObjectPage($page);
+
+            foreach (array('containerId', 'threadId', 'folderId') as $key) {
+                if (!isset($page[$key])) continue;
+                if (!is_int($page[$key]) || $page[$key] <= 0) return array();
+                $context = self::verifyObjects(array($key => $page[$key]));
+                $context['view'] = array();
+                if ($key === 'threadId') return self::withViewedDocument($context, $page);
+                if ($key === 'folderId' && isset($page['selection'])) $context['view']['selection'] = $page['selection'];
+
+                return $context;
+            }
         } catch (core_exception_Expect $e) {
-            // Достъпът до подсказката е независим от правото за разговор.
+            // Достъпът до страницата е независим от правото за разговор.
         } catch (core_exception_Redirect $e) {
             throw $e;
         } catch (Throwable $e) {
@@ -421,24 +434,125 @@ class ai_DialogContext
     }
 
 
-    /** Страницата, от която е въпросът: идентификаторът ѝ и приложените филтри (selection) */
-    protected static function getPageData($page)
+    /** Списък или запис. Ако Аида няма достъп, остава само кой е екранът. */
+    protected static function fromObjectPage($page)
     {
-        $page = self::verifyPageHint($page, $selection);
-        if (!$page) return null;
-        $item = array('type' => 'page');
-        if (isset($page['listType'])) {
-            $item['list'] = $page['listType'];
-        } elseif (isset($page['objectClassId'])) {
-            $item['record'] = array('type' => core_Classes::getName($page['objectClassId']), 'id' => $page['objectId']);
-        } elseif (isset($page['containerId'])) {
-            $item['handle'] = '#' . ltrim(doc_Containers::getDocument($page['containerId'])->getHandle(), '#');
-        } elseif (isset($page['threadId'])) {
-            $item['threadId'] = $page['threadId'];
-        } else {
-            $item['folderId'] = $page['folderId'];
+        $classId = $page['objectClassId'];
+        $id = $page['objectId'] ?? 0;
+        if (!is_int($classId) || !is_int($id) || $classId <= 0 || $id < 0 || !($class = core_Classes::getName($classId))) return array();
+
+        $context = array('objectClassId' => $classId) + ($id ? array('objectId' => $id) : array());
+        if ($id ? ai_DialogExtras::canReadRecordType($class) : self::canList($class)) {
+            $context = self::verifyObjects($context);
+            $context['view'] = !$id && isset($page['selection']) ? array('selection' => $page['selection']) : array();
+
+            return $context;
         }
-        if ($selection) $item['selection'] = $selection;
+        $screen = self::verifyScreen(array('ctr' => $class, 'act' => $id ? 'single' : 'list', 'id' => $id));
+
+        return $screen ? array('view' => array('screen' => $screen)) : array();
+    }
+
+
+    /** Папките имат собствен списък за Аида. */
+    protected static function canList($class)
+    {
+        return $class === 'doc_Folders' || ai_DialogExtras::canListType($class);
+    }
+
+
+    /**
+     * Документът от нишката, който потребителят най-вероятно гледа. При един кандидат той става
+     * контекст; при няколко остава нишката със списъка им.
+     */
+    protected static function withViewedDocument($context, $page)
+    {
+        $marked = is_string($page['marked'] ?? null) ? trim($page['marked']) : '';
+        if ($marked !== '' && isset($page['markedIn'])) {
+            list($by, $handles) = array('marked', array($page['markedIn']));
+        } elseif (isset($page['clicked'])) {
+            list($by, $handles) = array('clicked', array($page['clicked']));
+        } else {
+            list($by, $handles) = array('visible', array_slice((array) ($page['visible'] ?? array()), 0, 3));
+        }
+
+        $ids = array();
+        foreach ($handles as $handle) {
+            $doc = is_string($handle) ? doc_Containers::getDocumentByHandle($handle) : null;
+            $rec = $doc ? $doc->rec() : null;
+            if ((int) ($rec->threadId ?? 0) !== $context['threadId'] || !$doc->haveRightFor('single')) continue;
+            $ids[] = (int) $rec->containerId;
+        }
+        if (!$ids) return $context;
+        if (countR($ids) > 1) {
+            $context['view'] = array('visible' => $ids);
+
+            return $context;
+        }
+
+        $context = self::verifyObjects(array('containerId' => $ids[0]));
+        $context['view'] = array('by' => $by);
+        if ($by === 'marked') $context['view']['marked'] = mb_substr($marked, 0, self::MARKED_MAX_LEN);
+
+        return $context;
+    }
+
+
+    /** Дали страницата може да е контекст за Аида */
+    protected static function verifyPage($page)
+    {
+        return (bool) self::fromPage($page);
+    }
+
+
+    /** Екранът идва от браузъра: само име на контролер, действие и номер */
+    protected static function verifyScreen($screen)
+    {
+        $ctr = $screen['ctr'] ?? null;
+        $act = $screen['act'] ?? null;
+        if (!is_string($ctr) || !is_string($act) || !preg_match('/^\w{1,64}$/D', $ctr) || !preg_match('/^\w{1,64}$/D', $act)) return array();
+        $res = array('ctr' => $ctr, 'act' => $act);
+        if (!empty($screen['id']) && is_int($screen['id'])) $res['id'] = $screen['id'];
+
+        return $res;
+    }
+
+
+    /**
+     * Какво вижда потребителят на страницата, от която пита
+     *
+     * @return array  by и marked за документа от контекста; visible - хендъли; list и selection; screen - без достъп за Аида
+     */
+    protected static function getViewData($context)
+    {
+        $view = $context['view'];
+        $item = array('type' => 'view');
+        if (!empty($view['screen'])) {
+            $item['screen'] = $view['screen'];
+            $ctr = $view['screen']['ctr'];
+            if (cls::load($ctr, true) && cls::isSubclass($ctr, 'core_Manager')) {
+                $mvc = cls::get($ctr);
+                $item['title'] = self::plain(tr($mvc->title ?? ''));
+                $item['isDocument'] = $mvc->hasPlugin('doc_DocumentPlg');
+            }
+
+            return $item;
+        }
+        if (!empty($view['by']) && !empty($context['containerId'])) {
+            $doc = doc_Containers::getDocument((int) $context['containerId']);
+            if (!$doc->haveRightFor('single')) return null;
+            $item['by'] = $view['by'];
+            $item['handle'] = '#' . ltrim((string) $doc->getHandle(), '#');
+            if (isset($view['marked'])) $item['marked'] = $view['marked'];
+        }
+        foreach ($view['visible'] ?? array() as $containerId) {
+            $doc = doc_Containers::getDocument((int) $containerId);
+            if ($doc->haveRightFor('single')) $item['visible'][] = '#' . ltrim((string) $doc->getHandle(), '#');
+        }
+        if (isset($view['selection'])) {
+            $item['selection'] = self::listSelection($context);
+            if (!empty($context['objectClassId'])) $item['list'] = core_Classes::getName($context['objectClassId']);
+        }
 
         return $item;
     }
@@ -465,7 +579,7 @@ class ai_DialogContext
         }
         $page = Request::get('aidaPage');
         if (!$context && is_string($page) && strlen($page) <= 6000 && !Request::get('answerTo', 'int')) {
-            $context['pageHint'] = json_decode($page, true, 3);
+            $context = self::fromPage(json_decode($page, true, 3));
         }
 
         return self::verify($context);
@@ -485,6 +599,44 @@ class ai_DialogContext
     public static function verify($context)
     {
         $context = (array) $context;
+        // Въпроси, записани преди контекстът на страницата да стане част от разговора
+        if (isset($context['pageHint'])) $context += self::fromPage($context['pageHint']);
+
+        if (isset($context['view'])) {
+            try {
+                $res = self::verifyObjects($context);
+                $res['view'] = $context['view'];
+            } catch (core_exception_Expect $e) {
+                // Страницата не е избрана изрично. Без достъп до нея въпросът остава.
+                $res = array();
+            }
+        } else {
+            $res = self::verifyObjects($context);
+        }
+
+        $domain = self::domain($context);
+        if ($domain) {
+            $res['domainId'] = (int) $domain->id;
+        }
+
+        $ownCompany = self::ownCompany($context);
+        if ($ownCompany) {
+            $res['ownCompanyId'] = (int) $ownCompany->id;
+        }
+
+        // Пренесеното от предишен разговор: текст за модела, който не се показва
+        $handover = trim((string) ($context['handover'] ?? ''));
+        if ($handover !== '') {
+            $res['handover'] = mb_substr($handover, 0, self::HANDOVER_MAX_LEN);
+        }
+
+        return $res;
+    }
+
+
+    /** Обектите от контекста, до които потребителят и Аида имат достъп; иначе грешка */
+    protected static function verifyObjects($context)
+    {
         if (!ai_DialogExtras::allowsContext($context)) error('403 Аида няма достъп до този контекст');
         $res = array();
         $derived = array();
@@ -530,33 +682,15 @@ class ai_DialogContext
             }
         }
 
-        if (!empty($context['objectClassId']) || !empty($context['objectId'])) {
+        if (!empty($context['objectClassId']) && empty($context['objectId']) && self::listMvc($context)) {
+            $res['objectClassId'] = (int) $context['objectClassId'];
+        } elseif (!empty($context['objectClassId']) || !empty($context['objectId'])) {
             $object = self::object($context);
             if (!$object) {
                 error('Обектът липсва или нямате достъп до него');
             }
             $res['objectClassId'] = (int) $context['objectClassId'];
             $res['objectId'] = (int) ($object->rec->id ?? 0);
-        }
-
-        if (!$res && !empty($context['pageHint']) && ($hint = self::verifyPageHint($context['pageHint']))) {
-            $res['pageHint'] = $hint;
-        }
-
-        $domain = self::domain($context);
-        if ($domain) {
-            $res['domainId'] = (int) $domain->id;
-        }
-
-        $ownCompany = self::ownCompany($context);
-        if ($ownCompany) {
-            $res['ownCompanyId'] = (int) $ownCompany->id;
-        }
-
-        // Пренесеното от предишен разговор: текст за модела, който не се показва
-        $handover = trim((string) ($context['handover'] ?? ''));
-        if ($handover !== '') {
-            $res['handover'] = mb_substr($handover, 0, self::HANDOVER_MAX_LEN);
         }
 
         return $res;
@@ -569,12 +703,13 @@ class ai_DialogContext
      *
      * @param array|null $context
      *
-     * @return array  Елементи с type: handover, object, document, thread, domain, ownCompany, folder, page
+     * @return array  Елементи с type: handover, object, list, document, thread, domain, ownCompany, folder, view
      */
     public static function getData($context)
     {
         if (!ai_DialogExtras::allowsContext($context)) return array();
         $context = (array) $context;
+        if (isset($context['pageHint'])) $context = self::verify($context);
         $items = array();
         if (!empty($context['handover'])) {
             $items[] = array('type' => 'handover', 'text' => $context['handover']);
@@ -585,6 +720,7 @@ class ai_DialogContext
                 $id = (int) ($object->rec->id ?? 0);
                 $item = array('type' => 'object', 'kind' => self::plain(tr($mvc->singleTitle ?? $mvc->title ?? '')), 'id' => $id,
                     'title' => self::plain($mvc->getTitleById($id)));
+                if (ai_DialogExtras::canReadRecordType(get_class($mvc))) $item['class'] = get_class($mvc);
                 if (method_exists($mvc, 'getAiContext')) {
                     $item['hints'] = self::plain($mvc->getAiContext($object->rec));
                 }
@@ -592,6 +728,8 @@ class ai_DialogContext
                     $item['notes'] = ai_DialogExtras::getFolderNotes($object->rec->folderId);
                 }
                 $items[] = $item;
+            } elseif ($mvc = self::listMvc($context)) {
+                $items[] = array('type' => 'list', 'list' => get_class($mvc), 'title' => self::plain(tr($mvc->title ?? '')));
             }
             if (!empty($context['containerId']) && class_exists('doc_Containers')) {
                 $doc = doc_Containers::getDocument((int) $context['containerId']);
@@ -645,7 +783,7 @@ class ai_DialogContext
                     $items[] = $item;
                 }
             }
-            if (!empty($context['pageHint']) && ($item = self::getPageData($context['pageHint']))) {
+            if (isset($context['view']) && ($item = self::getViewData($context))) {
                 $items[] = $item;
             }
         } catch (core_exception_Redirect $e) {
@@ -693,11 +831,7 @@ class ai_DialogContext
         if (!ai_DialogExtras::allowsContext($context)) return '';
         $context = (array) $context;
         try {
-            if ($object = self::object($context)) {
-                $id = (int) ($object->rec->id ?? 0);
-
-                return (string) ht::createLink($object->mvc->getTitleById($id), array($object->mvc, 'single', $id));
-            }
+            if ($link = self::getObjectLink($context)) return $link;
             if (!empty($context['containerId']) && class_exists('doc_Containers')) {
                 $doc = doc_Containers::getDocument((int) $context['containerId']);
                 if ($doc->haveRightFor('single')) {
@@ -800,7 +934,7 @@ class ai_DialogContext
      *
      * @return stdClass|null - mvc и rec
      */
-    protected static function object($context)
+    protected static function object($context, $userId = null)
     {
         $classId = (int) ($context['objectClassId'] ?? 0);
         $id = (int) ($context['objectId'] ?? 0);
@@ -813,7 +947,33 @@ class ai_DialogContext
         $mvc = cls::get($class);
         $rec = $mvc->fetch($id, '*', false);
 
-        return $rec && $mvc->haveRightFor('single', $rec) ? (object) array('mvc' => $mvc, 'rec' => $rec) : null;
+        return $rec && $mvc->haveRightFor('single', $rec, $userId) ? (object) array('mvc' => $mvc, 'rec' => $rec) : null;
+    }
+
+
+    /** Мениджърът на списъка от контекста (само objectClassId), ако потребителят и Аида имат достъп до него */
+    protected static function listMvc($context, $userId = null)
+    {
+        $classId = (int) ($context['objectClassId'] ?? 0);
+        $class = $classId > 0 && empty($context['objectId']) ? core_Classes::getName($classId) : null;
+        if (!$class || !cls::load($class, true) || !cls::isSubclass($class, 'core_Manager') || !self::canList($class)) return null;
+        $mvc = cls::get($class);
+
+        return $mvc->haveRightFor('list', null, $userId) ? $mvc : null;
+    }
+
+
+    /** Връзка към записа или списъка от контекста; '' без достъп */
+    protected static function getObjectLink($context, $userId = null)
+    {
+        if ($object = self::object($context, $userId)) {
+            $id = (int) ($object->rec->id ?? 0);
+
+            return (string) ht::createLink($object->mvc->getTitleById($id), array($object->mvc, 'single', $id));
+        }
+        $mvc = self::listMvc($context, $userId);
+
+        return $mvc ? (string) ht::createLink(tr($mvc->title ?? ''), array($mvc, 'list')) : '';
     }
 
 

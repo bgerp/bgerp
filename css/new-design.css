@@ -804,15 +804,17 @@ li.color-orange {
 .search-options .menu-holder a {
   padding: 3px; }
 
-/*бързо меню - Ctrl+K*/
+/*
+ * бързо меню - Ctrl+K
+ */
 #quick-menu {
   width: 480px;
   max-width: 90vw;
   margin: 12vh auto auto;
   padding: 8px;
   box-sizing: border-box;
-  background-color: #fff;
-  border: 1px solid #aaa;
+  background-color: white;
+  border: 1px solid #aaaaaa;
   border-radius: 6px;
   box-shadow: 0 8px 30px rgba(0, 0, 0, 0.3); }
   #quick-menu::backdrop {
@@ -826,7 +828,7 @@ li.color-orange {
     display: flex;
     justify-content: space-between;
     padding: 6px 8px;
-    color: #333 !important;
+    color: #333333 !important;
     text-decoration: none;
     border-radius: 4px; }
     #quick-menu a:hover {
@@ -835,7 +837,7 @@ li.color-orange {
       background-color: #dde6f0; }
   #quick-menu small {
     margin-left: 15px;
-    color: #666; }
+    color: #666666; }
 
 #quick-menu-list {
   max-height: 50vh;
@@ -844,13 +846,13 @@ li.color-orange {
 
 .quick-menu-empty {
   padding: 6px 8px;
-  color: #666; }
+  color: #666666; }
 
 .quick-menu-group {
   padding: 8px 8px 3px;
   font-size: 0.9em;
   font-weight: bold;
-  color: #666; }
+  color: #666666; }
 
 #quick-menu .quick-menu-item {
   margin: 2px 0 2px 8px;
@@ -867,7 +869,7 @@ li.color-orange {
 
 #quick-menu .quick-menu-docs {
   margin-top: 6px;
-  border-top: 1px solid #ddd;
+  border-top: 1px solid #dddddd;
   border-radius: 0; }
 
 .menuDivider {

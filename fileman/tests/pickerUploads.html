@@ -17,9 +17,13 @@
         data-file-scope="test-1" data-file-upload="/mock" data-file-resume="filePicker.html?hosted"
         data-dialog-title="File" data-dialog-close="Close" data-dialog-hide="Hide" data-dialog-done="Done">Files</button>
     <input type="hidden" id="source_id" name="source">
-    <button type="button" data-file-picker="filePicker.html?hosted" data-file-callback="setInputFilesource"
+    <button type="button" data-file-drop data-file-picker="filePicker.html?hosted" data-file-callback="setInputFilesource"
         data-file-scope="test-1" data-file-upload="/mock" data-file-resume="filePicker.html?hosted"
         data-dialog-title="File" data-dialog-close="Done">Single</button>
+    <input type="hidden" id="many_id" name="many">
+    <input type="button" value="+" data-file-drop data-file-picker="filePicker.html?recent" data-file-callback="placeFile_setInputFilemany"
+        data-file-scope="test-1" data-file-upload="/mock" data-file-resume="filePicker.html?hosted"
+        data-dialog-title="Files" data-dialog-close="Close">
     <input name="other" id="other">
 </form>
 <div class="listBlock doc_Files">
@@ -79,6 +83,11 @@ window.fetch = async (url, opts) => {
 const single = () => find('#source_id');
 const submit = () => form.dispatchEvent(new Event('submit', {bubbles:true, cancelable:true}));
 function setInputFilesource(fh) { single().value = fh; }
+function placeFile_setInputFilemany(fh) {
+    const field = find('#many_id');
+    field.value = [field.value, fh].filter(Boolean).join(',');
+    return true;
+}
 function placeFile_body(fh, name, saved) {
     filemanPicker.insertFile(editor, fh, name, saved);
     return true;
@@ -172,6 +181,49 @@ async function center() {
     await waitFor(() => find('.fm-upload-badge:not([hidden])'));
     find('.fm-upload-badge').click();
     return find('.fm-upload-center');
+}
+async function testFileButtons() {
+    const one = find('[data-file-callback="setInputFilesource"]');
+    const many = find('[data-file-callback="placeFile_setInputFilemany"]');
+    const data = new DataTransfer();
+    const drag = type => new DragEvent(type, {dataTransfer:data, bubbles:true, cancelable:true});
+    const paste = () => new ClipboardEvent('paste', {clipboardData:data, bubbles:true, cancelable:true});
+    data.setData('text/plain', 'sample');
+    one.focus();
+    check(one.dispatchEvent(paste()) && !find('.ef-dialog-frame'), 'plain text on the file button is left alone');
+    for (const name of ['drop1.txt', 'drop2.txt']) data.items.add(new File([name], name));
+    find('#other').focus();
+    check(find('#other').dispatchEvent(paste()) && !find('.ef-dialog-frame'), 'paste elsewhere stays in the active field');
+    one.focus();
+    single().readOnly = true;
+    one.dispatchEvent(paste());
+    check(!find('.ef-dialog-frame'), 'read-only file inputs ignore paste');
+    single().readOnly = false;
+    check(!one.dispatchEvent(paste()), 'focused file button accepts clipboard files');
+    const frame = find('.ef-dialog-frame');
+    await waitFor(() => frame.contentDocument?.querySelector('.fm-choice'));
+    const rows = frame.contentDocument.querySelectorAll('.fm-choice');
+    check(rows.length === 1 && rows[0].textContent.includes('drop1.txt') && !started.length, 'single field previews only the first file');
+    await closePicker();
+    check(!single().value && !started.length, 'closing before Upload leaves the field unchanged');
+    const replacement = many.cloneNode();
+    many.replaceWith(replacement);
+    check(!replacement.dispatchEvent(drag('dragover')) && replacement.classList.contains('fm-drag-over'), 'drop highlight after form refresh');
+    replacement.dispatchEvent(drag('dragleave'));
+    check(!replacement.classList.contains('fm-drag-over'), 'leaving the button clears the highlight');
+    check(!replacement.dispatchEvent(drag('drop')), 'multi-file drop handled');
+    const batch = find('.ef-dialog-frame');
+    await waitFor(() => batch.contentDocument?.querySelectorAll('.fm-choice').length === 2);
+    check(!started.length && submit(), 'multiple field opens Upload with both files before sending');
+    batch.contentDocument.querySelector('#uploadBtn').click();
+    for (const name of ['drop1.txt', 'drop2.txt']) {
+        await waitFor(() => blocked.has(name));
+        blocked.get(name)();
+    }
+    await waitFor(() => acknowledged.length === 2 && submit());
+    check(find('#many_id').value === 'drop1,drop2' && !single().value, 'only the target receives the files, once and in order');
+    await closePicker();
+    find('#many_id').value = '';
 }
 // The panel and the main form deliberately use the same editor ID, callback and bucket.
 async function uploadFromPanel() {
@@ -491,9 +543,16 @@ async function testExistingSelection() {
     const withRecent = before + image + '\n\n' + file + '\n[file=old123]old.txt[/file]';
     check(editor.value === withRecent + after, 'Recent adds to the range without replacing its files');
     check(link.getAttribute('aria-disabled') === 'true', 'Recent marks a file already in the current group');
+    const recentEdit = source.querySelector('.fm-blank-edit');
+    check(!recentEdit.getClientRects().length, 'Recent hides the duplicate edit action for attached files');
     row(2).querySelector('button:last-child').click();
-    check(!link.hasAttribute('aria-disabled') && !link.closest('tr').classList.contains('disabledRow'),
+    check(recentEdit.getClientRects().length && !link.hasAttribute('aria-disabled') && !link.closest('tr').classList.contains('disabledRow'),
         'detaching a file restores the choice in Recent');
+    source.defaultView.fetch = async () => ({ok:true, json:async () => [{size:52, details:{size:'52 B'}}]});
+    source.dispatchEvent(new Event('visibilitychange'));
+    await waitFor(() => !recentEdit.isConnected);
+    check(source.querySelector('.fm-recent-size').textContent === '52 B' && items().length === 2,
+        'saving a recent blank updates its row without attaching it');
     link.click();
     check(editor.value === withRecent + after && items().length === 3, 'a detached file can be selected again exactly once');
     sourceButton(frame, 'Upload').click();
@@ -773,23 +832,49 @@ async function testSourcesAndBadge() {
     const apply = () => find('.fm-media-panel .ef-frame-dialog-bar button:last-child').click();
     let frame = await open();
     const doc = frame.contentDocument;
+    const height = () => frame.closest('dialog').offsetHeight;
+    const painted = () => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+    await painted();
+    const uploadHeight = height();
+    await sourcePage(frame, 'New', '.fm-blank');
+    await painted();
+    check(height() === uploadHeight, 'New keeps the upload dialog height');
+    sourceButton(frame, 'Upload').click();
     const data = new DataTransfer();
     data.items.add(new File(['local1.jpg'], 'local1.jpg'));
     frame.contentWindow.dispatchEvent(new ClipboardEvent('paste', {clipboardData:data, cancelable:true}));
     const local = doc.querySelector('.uploaded-filenames .fm-choice');
     const page = await sourcePage(frame, 'From URL', '.fileman-url-result');
+    await painted();
+    check(height() === uploadHeight, 'From URL keeps the dialog height with selected and attached files');
     const list = doc.querySelector('.fm-in-text');
     check(local.isConnected && list.querySelector('.fm-choice') &&
         list.getBoundingClientRect().top < doc.querySelector('.fm-source-tabs').getBoundingClientRect().top &&
         page.documentElement.classList.contains('fm-source-page'), 'URL choice appears above the sources and keeps the local selection');
-    frame.contentWindow.sendInfo([img]);
+    frame.contentWindow.sendInfo([{...img, editUrl:'#edit'}]);
+    const pencil = () => list.querySelector('.fm-blank-edit');
+    await waitFor(pencil);
+    check(list.textContent.includes('Blank') && pencil().hash === '#edit' && pencil().target === '_blank' && pencil().rel === 'noopener' &&
+        pencil().getAttribute('aria-label') === 'Edit ' + list.querySelector('.fm-name a').textContent &&
+        list.querySelector('.fm-name a').hash === '#photo', 'blank opens its editor separately from its preview');
     const source = await sourcePage(frame, 'Recent', '.file-log-link');
+    await painted();
+    check(height() === uploadHeight, 'Recent keeps the upload dialog height');
     const link = source.querySelector('.file-log-link');
     Object.assign(link.dataset, {fileCallback:'placeFile_body', fileHandle:'old123', fileName:'old.jpg'});
     link.click();
     link.click();
     await waitFor(() => frame.contentWindow.infoRefs.join() === 'old123');
     frame.contentWindow.sendInfo([img]);
+    await waitFor(() => list.querySelectorAll('.fm-name a').length === 2);
+    check(list.querySelectorAll('.fm-blank-edit').length === 1 && pencil().nextElementSibling.title === 'Up',
+        'only the blank has an edit action before the move buttons');
+    doc.dispatchEvent(new Event('visibilitychange'));
+    check(frame.contentWindow.infoRefs.length === 1 && frame.contentWindow.infoRefs[0] !== 'old123',
+        'returning from the editor refreshes only the blank');
+    frame.contentWindow.sendInfo([{...img, size:67}]);
+    await waitFor(() => !pencil());
+    check(!list.textContent.includes('Blank') && list.textContent.includes('67 B'), 'first save updates the row and removes the edit action');
     check(list.querySelectorAll('.fm-choice').length === 2 && !find('.fm-media-button') &&
         doc.documentElement.scrollWidth <= doc.documentElement.clientWidth + 1, 'two distinct results, no layout until local file is ready, no horizontal overflow');
     sourceButton(frame, 'From URL').click();
@@ -1291,6 +1376,8 @@ async function run() {
     for (const item of await store.list(options.owner)) await store.remove(item.key);
     history.replaceState({other:42}, '');
     await testPanel();
+    started.length = sent.length = attempts.length = acknowledged.length = 0;
+    await testFileButtons();
     started.length = sent.length = attempts.length = acknowledged.length = 0;
     editor.setSelectionRange(5, 5);
     let frame = await open();

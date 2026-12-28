@@ -68,6 +68,10 @@ class aida_CommandRuns extends core_Manager
     const RUN_COMMANDS = array('schedules.notifyOwner', 'schedules.markDocuments');
 
 
+    /** Командите за самия разговор; в задача по разписание ги спира ai_TaskEngine::FORBIDDEN */
+    const DIALOG_COMMANDS = array('dialogs.notify', 'dialogs.share');
+
+
     /** Командите, които свързват документ с разговора: прочетен, създаден или променен */
     const LINKS = array('documents.get' => 'source', 'documents.create' => 'created', 'documents.createNote' => 'created', 'documents.createComment' => 'created', 'emails.create' => 'created',
         'documents.addRow' => 'modified', 'documents.addProducts' => 'modified', 'documents.editRow' => 'modified', 'documents.deleteRow' => 'modified', 'documents.edit' => 'modified',
@@ -427,8 +431,9 @@ class aida_CommandRuns extends core_Manager
         $sudo = core_Users::sudo($rec->userId);
         try {
             $turn = aida_Turns::fetch($rec->turnId, '*', false);
+            if ($turn->kind === 'task') ai_TaskEngine::authorizeTool($turn->id, $rec->command, $args);
+            aida_SendConsent::check($turn, self::getDialogId($turn), $rec->command, $args);
             if ($turn->kind === 'task') {
-                ai_TaskEngine::authorizeTool($turn->id, $rec->command, $args);
                 if (in_array($rec->command, self::TASK_COMMANDS, true)) $args = array('taskId' => (int) $turn->taskId) + $args;
                 if (in_array($rec->command, self::RUN_COMMANDS, true)) $args = array('source' => (int) $turn->id) + $args;
                 // Резултатът на задачата стига до колегите със самия статус
@@ -439,6 +444,11 @@ class aida_CommandRuns extends core_Manager
                 if ($actor) $actorSudo = core_Users::sudo($actor);
             } elseif ($rec->command === 'docStatuses.add') {
                 $args += array_filter(array('dialogId' => self::getDialogId($turn)));
+            } elseif (in_array($rec->command, self::DIALOG_COMMANDS, true)) {
+                // Само разговорът на въпроса, каквото и да е поискал сървърът
+                $args = array('dialogId' => self::getDialogId($turn), 'key' => $rec->ref) + $args;
+            } elseif (in_array($rec->command, array('presentations.find', 'presentations.archive'), true)) {
+                $args = array('folderId' => self::getFolderId($turn)) + $args;
             }
             $res = aida_Commands::fromProtection(aida_Protection::run($rec->command, function () use ($rec, $args, $turn) {
                 return aida_Commands::run($rec->command, (int) $rec->version, $args, self::getContext($rec, $turn));
@@ -492,6 +502,8 @@ class aida_CommandRuns extends core_Manager
 
                 return array('classId' => (int) core_Classes::getId('ai_Dialogs'), 'objectId' => $dialogId);
             },
+            // Файловете минават по връзката на самия въпрос
+            'transfer' => function ($operation, $params) use ($turn) { return aida_Servers::call($operation, array('turnKey' => $turn->turnKey) + $params, $turn->serverId ?? null); },
             'fileDrafts' => 'ai_FileDrafts', 'memories' => 'ai_Memories', 'memorySource' => $source, 'noteSources' => array(array('ai_Briefs', 'getNotes'), array('ai_Memories', 'getNotes'), array('aida_utility_ObjectNotes', 'getStatusNotes')),
             'scheduledTasks' => array('ai_ScheduledTasks', 'ai_ScheduledTaskRuns'), 'dialogs' => array('ai_Dialogs', 'ai_DialogTurns', 'ai_DialogComments', 'ai_Reports'),
             'identity' => array('aidaId' => array('aida_ServiceUser', 'getId'), 'authorId' => array('aida_TaskGrants', 'authorId')),
@@ -514,6 +526,16 @@ class aida_CommandRuns extends core_Manager
         $dialog = $turn->sessionId ? ai_Dialogs::fetchBySession($turn->sessionId) : null;
 
         return (int) ($dialog->id ?? 0) ?: null;
+    }
+
+
+    /** Папката, от която е зададен въпросът */
+    protected static function getFolderId($turn)
+    {
+        $dialogId = self::getDialogId($turn);
+        $active = $dialogId ? ai_DialogTurns::getActiveTurn($dialogId) : null;
+
+        return (int) ($active->context['folderId'] ?? 0) ?: null;
     }
 
 

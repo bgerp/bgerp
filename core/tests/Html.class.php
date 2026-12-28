@@ -13,6 +13,40 @@
 class core_tests_Html extends unit_Class
 {
     /**
+     * Автоматичните радиогрупи във V2 запазват реда на опциите при пренасяне.
+     */
+    public static function test_AutoRadioGroup(core_Html $Html)
+    {
+        $options = array('message' => 'Съобщение', 'warning' => 'Предупреждение', 'error' => 'Грешка');
+        $conf = core_Setup::getConfig();
+        $saved = $conf->_data;
+        $stop = core_ObjectConfiguration::$stopInvoke;
+        try {
+            core_ObjectConfiguration::$stopInvoke = true;
+            $conf->_data['CORE_INTERNAL_THEME'] = 'v2';
+            $html = $Html->createSmartSelect($options, 'severity', 'message', array(), 3)->getContent();
+            ut::expectEqual(strpos($html, 'autoRadioGroup') !== false, true);
+            ut::expectEqual(substr_count($html, '<td '), 3);
+            preg_match_all('/value="([^"]*)"/', $html, $matches);
+            ut::expectEqual($matches[1], array_keys($options));
+
+            $fixed = $Html->createSmartSelect($options, 'severity', 'message', array(), 3, null, 2)->getContent();
+            ut::expectEqual(substr_count($fixed, '<td '), 2);
+            $grouped = array((object) array('group' => true, 'title' => 'Статуси')) + $options;
+            $html = $Html->createSmartSelect($grouped, 'severity', 'message', array(), 3)->getContent();
+            ut::expectEqual(strpos($html, 'autoRadioGroup') === false, true);
+
+            $conf->_data['CORE_INTERNAL_THEME'] = 'modern';
+            $html = $Html->createSmartSelect($options, 'severity', 'message', array(), 3)->getContent();
+            ut::expectEqual(substr_count($html, '<td '), 2);
+        } finally {
+            $conf->_data = $saved;
+            core_ObjectConfiguration::$stopInvoke = $stop;
+        }
+    }
+
+
+    /**
      * Проверява видимата празна радио опция с надпис от placeholder
      */
     public static function test_AllowEmptyRadioWithPlaceholder(core_Html $Html)

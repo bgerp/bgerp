@@ -167,27 +167,28 @@ class ai_DialogExtras
     /** Микрофонът и говорителите на страницата */
     public static function attachVoice($tpl, $dialog = null)
     {
+        aida_Voice::attach($tpl, $dialog);
     }
 
 
     /** Гласовата заявка е от отворена от потребителя страница */
     public static function requireVoiceToken()
     {
-        expect404(false);
+        ai_utility_VoicePanel::requireToken();
     }
 
 
     /** Отговаря на гласова заявка */
     public static function respondVoice($mvc)
     {
-        expect404(false);
+        aida_Voice::respond($mvc);
     }
 
 
     /** Връща състоянието на разговора на гласовия изглед */
     public static function sendVoiceSnapshot($mvc, $dialog)
     {
-        expect404(false);
+        ai_utility_VoicePanel::snapshot($mvc, $dialog);
     }
 
 

@@ -29,3 +29,22 @@
 .pwa-push-computing {
     cursor: wait;
 }
+
+.pwa-ios-install-hint {
+    margin: 8px 0;
+    padding: 10px 12px;
+    border: 1px solid #bbb;
+    border-radius: 4px;
+    background-color: #fff;
+    color: #222;
+    line-height: 1.4;
+}
+
+.pwa-ios-install-hint ol {
+    margin: 6px 0 0;
+    padding-left: 22px;
+}
+
+.pwa-ios-install-hint li {
+    margin-bottom: 6px;
+}

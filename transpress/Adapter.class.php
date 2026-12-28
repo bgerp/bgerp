@@ -47,6 +47,11 @@ class transpress_Adapter extends core_BaseClass
      */
     public static function call($path, $params = array(), $auth = true, $method = 'GET', $userId = null, $env = null)
     {
+        // Тестовата инсталация не създава и не отказва истински товарителници
+        if (defined('DEV_SERVER') && (DEV_SERVER === true) && in_array($path, array('clients/generic/import.do', 'clients/generic/cancel.do'))) {
+            throw new core_exception_Expect('Тестова инсталация - заявката не е изпратена към куриера', 'Несъответствие');
+        }
+
         $url = self::getBaseUrl($env) . '/' . ltrim($path, '/');
         $query = self::buildQuery($params);
         if($method == 'GET' && strlen($query)){

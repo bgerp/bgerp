@@ -15,63 +15,48 @@
     max-width:  -moz-max-content;
 }
 
-.rack_Zones  .listTable > tbody > tr:not(zonesCommonRow) {
-    background: #333;
-    color: #fff !important;
+/* Заглавията на зоните и артикулите са тъмни и в светлата тема. */
+.rack_Zones .listTable > tbody > tr.rack-zone-head:not(.zonesCommonRow) {
+    background: var(--rack-zone-head, #333) !important;
+    color: #fff;
 }
 
-.rack_Zones  .listTable > tbody > tr:not(zonesCommonRow):hover {
-     background: #444 !important;
+.rack_Zones .listTable > tbody > tr.zonesCommonRow {
+    color: var(--ui-text, #333);
+    background: var(--ui-bg-soft, #f1f1f1) !important;
 }
 
-.rack_Zones  .listTable > tbody > tr:not(zonesCommonRow) span {
-    color: #eee !important;
+.rack_Zones .zonesCommonRow .listTable > tbody > tr.row-added {
+    background: var(--rack-product-head, #555) !important;
+    color: #fff;
 }
 
-.rack_Zones  .listTable > tbody > tr:not(zonesCommonRow) a {
+/* В Модерната тема посочването на движение оцветява целия блок, включително заглавията. */
+.rack_Zones .listTable > tbody.rowBlock:hover > tr.rack-zone-head:not(.zonesCommonRow),
+.rack_Zones .zonesCommonRow .listTable > tbody.rowBlock:hover > tr.row-added,
+.rack_Zones .listTable > tbody > tr.rack-zone-head:not(.zonesCommonRow):hover,
+.rack_Zones .zonesCommonRow .listTable > tbody > tr.row-added:hover {
+    background: var(--rack-head-hover, #444) !important;
 }
 
-.rack_Zones  .listTable > tbody > tr:not(zonesCommonRow) .iw-contextMenu a {
-    color: #222 !important;
+.rack_Zones .rack-zone-head:not(.zonesCommonRow) a,
+.rack_Zones .zonesCommonRow .row-added a {
+    color: #badeff;
 }
 
-.rack_Zones  .listTable > tbody > tr.zonesCommonRow {
-    color: #333 !important;
-    background: #f1f1f1 !important;
+.rack_Zones .rack-zone-head:not(.zonesCommonRow) .quiet,
+.rack_Zones .zonesCommonRow .row-added .quiet {
+    color: #ddd !important;
 }
 
-.rack_Zones  .listTable > tbody > tr.zonesCommonRow:hover {
-     background: #f1f1f1 !important;
-}
-
-.rack_Zones .listTable > tbody > tr.zonesCommonRow.zoneLighter .row-added{
-    background-color: #555 !important;
-}
-
-.rack_Zones  .listTable > tbody > tr.zonesCommonRow td {
-    padding: 5px!important;
-}
-.rack_Zones  .listTable > tbody > tr.zonesCommonRow span {
-    color: #000 !important;
-}
-
-.rack_Zones  .listTable > tbody > tr.zonesCommonRow span.red {
-    color: red !important;
-}
-
-.rack_Zones  .listTable > tbody > tr.zonesCommonRow .quiet, .rack_Zones  .listTable > tbody > tr.zonesCommonRow .rack-zone-batch span {
-    color: #eee !important;
-}
-
-
-.rack_Zones  .listTable > tbody > tr.zonesCommonRow a {
-    color: #004488 !important;
-}
+.rack_Zones .rack-zone-head .document-handler { background-color: transparent; }
+.rack_Zones .rack-zone-head .iw-contextMenu a { color: var(--ui-text, #222) !important; }
+.rack_Zones .zonesCommonRow td { padding: 5px !important; }
+.rack_Zones .row-added .rack-short { color: #ffbcbe; }
+.rack_Zones .row-added .rack-matched { color: #eee; }
+.rack_Zones .row-added .rack-excess { color: #c9d6ff; }
 .rack_Zones  .listTable > tbody > tr.zonesCommonRow .rack-zone-batch {
     width: 200px;
-}
-.rack_Zones  .listTable > tbody > tr.zonesCommonRow .iw-contextMenu a {
-    color: #222 !important;
 }
 
 .rack_Zones  .listTable > tbody > tr.zonesCommonRow table {
@@ -79,22 +64,25 @@
     width: 100%;
 }
 
-.rack_Zones  .listTable > tbody > tr.zonesCommonRow tr.state-active {
-    background-color: #ffeedd !important;
-    color: #000 !important;
-}
+.rack_Zones .zonesCommonRow tr.state-active { background: var(--rack-active, #ffeedd) !important; }
+.rack_Zones .zonesCommonRow tr.state-active:hover { background: var(--rack-active-hover, #f7c58b) !important; }
+.rack_Zones .zonesCommonRow tr.state-pending { background: var(--rack-pending, #eeccff) !important; }
+.rack_Zones .zonesCommonRow tr.state-pending:hover { background: var(--rack-pending-hover, #e6b3ff) !important; }
 
-.rack_Zones  .listTable > tbody > tr.zonesCommonRow tr.state-active:hover {
-     background: rgba(247, 197, 139, 1) !important;
-}
+@media screen {
+    html.v2-dark .rack_Zones {
+        --rack-zone-head: var(--ui-bg-muted);
+        --rack-product-head: var(--ui-bg-soft);
+        --rack-head-hover: var(--ui-bg-hover);
+        --rack-active: #403422;
+        --rack-active-hover: #513f28;
+        --rack-pending: #352a49;
+        --rack-pending-hover: #45365e;
+    }
 
-.rack_Zones  .listTable > tbody > tr.zonesCommonRow tr.state-pending {
-    background-color: #eeccff;
-    color: #000 !important;
-}
-
-.rack_Zones  .listTable > tbody > tr.zonesCommonRow tr.state-pending:hover {
-     background-color: #e6b3ff !important;
+    html.v2-dark .differentReturnPosition a { background-color: #664319; color: #ffe0ad; }
+    html.v2-dark .notEnoughQuantityForZone { border-color: #ff9197; }
+    html.v2-dark .rack_Zones .zonesCommonRow .red { color: #ff9197 !important; }
 }
 
 .zone-product-status {
@@ -108,7 +96,7 @@
     max-width: none !important;
 }
 
-.rack_Zones  .listTable > tbody > tr.zonesCommonRow  .anchor-arrow img {
+html:not(.v2-dark) .rack_Zones .zonesCommonRow .anchor-arrow img {
     filter: invert(100%);
 }
 
@@ -132,7 +120,7 @@
     opacity: 0.9;
 }
 
-.singleView .rack_ZoneDetails .minusImg {
+html:not(.v2-dark) .singleView .rack_ZoneDetails .minusImg {
     filter: invert(90%);
 }
 
@@ -140,9 +128,7 @@
     max-width: none !important;
 }
 
-.rack_ZoneDetails .red , .rack_Zones  .listTable > tbody > tr.zonesCommonRow tr.state-pending .red{
-   color: red !important;
-}
+.rack_Zones .row-added .red { color: #ffbcbe !important; }
 
 .zoneLighter > td {
     max-width: none !important;

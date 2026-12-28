@@ -624,7 +624,7 @@ class core_Roles extends core_Manager
         }
         
         if ($addRoles) {
-            $row->inheritInput .= "<div style='color:#666;'>" . tr('индиректно') . ': ' . $addRoles . '</div>';
+            $row->inheritInput .= "<div class='quiet' style='color:#666;'>" . tr('индиректно') . ': ' . $addRoles . '</div>';
         }
         
         $row->inheritInput = "<div style='max-width:400px;'>{$row->inheritInput}</div>";

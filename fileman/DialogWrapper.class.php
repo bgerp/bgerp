@@ -42,13 +42,13 @@ class fileman_DialogWrapper extends core_Plugin
             
             $tpl->prepend("<button type='button' onclick='filemanPicker.close()' class='upload-close'>X</button><div class='dialogTitle'>{$this->info->title}</div>");
             
-            $tpl->append('<ul><small><li>' . tr('Макс. размер') . ": {$this->info->maxFileSize}</li></small>");
+            $tpl->append('<ul class="fm-limits"><li>' . tr('Макс. размер') . ": {$this->info->maxFileSize}</li>");
 
             if (empty($this->info->extensions)) {
                 $this->info->extensions = '* (' . tr('всички') . ')';
             }
             
-            $tpl->append('<small><li>' . tr('Разширения') . ": {$this->info->extensions}</li></small></ul>");
+            $tpl->append('<li>' . tr('Разширения') . ": {$this->info->extensions}</li></ul>");
 
             if (!empty($this->info->accept)) {
                 $tpl->replace("accept=\"{$this->info->accept}\"", 'ACCEPT');
@@ -56,6 +56,9 @@ class fileman_DialogWrapper extends core_Plugin
             
             $tabArr = $this->getTabsArr();
             cls::get('fileman_Files')->invoke('AfterPrepareAddFileTabs', array(&$tabArr, $bucketId));
+            if (fileman_Blanks::templates($bucketId, $callback)) {
+                $tabArr['fileman_Blanks'] = 'caption=Нов||New,Ctr=fileman_Upload,Act=Dialog';
+            }
 
             $url = array(
                 'bucketId' => $bucketId,
@@ -75,7 +78,8 @@ class fileman_DialogWrapper extends core_Plugin
 
             $tabs->htmlClass = 'filemanUpload';
 
-            $tpl = $tabs->renderHtml($tpl, $invoker->className);
+            $isNew = $invoker instanceof fileman_Upload && Request::get('selectedTab') === 'fileman_Blanks';
+            $tpl = $tabs->renderHtml($tpl, $isNew ? 'fileman_Blanks' : $invoker->className);
 
             // $tpl->prepend('<br>');
             
@@ -126,7 +130,7 @@ class fileman_DialogWrapper extends core_Plugin
             $lastUploadTab = 'fileman_Upload';
         }
 
-        if (strpos($lastUploadTab, 'fileman_Upload') !== false) {
+        if ($lastUploadTab === 'minipaint_Editor' || strpos($lastUploadTab, 'fileman_Upload') !== false) {
             $lastUploadTab = 'fileman_Upload';
         }
         

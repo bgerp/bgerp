@@ -232,7 +232,6 @@ class fileman_Log extends core_Manager
         
         $tpl->push('fileman/css/recent.css', 'CSS');
         $tpl->push('fileman/js/lastUsed.js', 'JS');
-        jquery_Jquery::run($tpl, 'lastUsedActions();');
 
         if (fileman_Upload::checkLinkValidity($validUntil, $tpl)) {
 
@@ -240,6 +239,10 @@ class fileman_Log extends core_Manager
             return $this->renderDialog($tpl);
         }
 
+
+        $infoUrl = $bucketId && core_Users::getCurrent() > 0 && haveRole('user')
+            ? fileman_Upload::getFileInfoUrl($bucketId, $validUntil, fileman_ChunkedUpload::getOwner()) : null;
+        jquery_Jquery::run($tpl, 'lastUsedActions(' . json_encode($infoUrl) . ');');
 
         // Връщаме шаблона
         return $tpl;
@@ -466,13 +469,20 @@ class fileman_Log extends core_Manager
                 $open = ht::createLink('↗', array('fileman_Files', 'single', $fh), null, array(
                     'class' => 'fm-open-file', 'target' => '_blank', 'rel' => 'noopener', 'title' => 'Към изгледа на файла',
                     'aria-label' => tr('Към изгледа на файла') . ' ' . $rec->fileName));
+                $edit = '';
+                if (!empty($rec->dataId) && $file->dataId == $rec->dataId && ($editUrl = fileman_Blanks::getEditUrl($fh, $file))) {
+                    $edit = ht::createLink('', $editUrl, null, array('class' => 'fm-blank-edit',
+                        'target' => '_blank', 'rel' => 'noopener', 'title' => 'Редактирай||Edit',
+                        'aria-label' => tr('Редактирай||Edit') . ' ' . $rec->fileName));
+                }
 
                 $row = $data->rows[$key];
                 $row->FileIcon = $icon;
                 $row->Name = new ET("<div class='fm-recent-file'>[#1#]<div class='fm-recent-meta'>"
                     . "<span class='fm-recent-size' data-bytes='[#5#]'>[#3#]</span>"
-                    . "<span class='fileman-log-action-date'>[#2#]</span></div>[#4#]</div>",
-                    $name, $created, $size, $open, (int) $rec->fileSize);
+                    . "<span class='fileman-log-action-date'>[#2#]</span></div>"
+                    . "<span class='fm-recent-actions'>[#6#][#4#]</span></div>",
+                    $name, $created, $size, $open, (int) $rec->fileSize, $edit);
                 $row->ROW_ATTR['id'] = 'last_' . $rec->id;
                 $row->ROW_ATTR['class'] = 'filemanLastLog';
             }

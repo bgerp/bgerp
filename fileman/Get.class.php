@@ -149,20 +149,132 @@ class fileman_Get extends core_Manager
      * Функция, за вземане на файла от подаденото URL
      *
      * @param stdClass $rec - bucketId,callback,url
-     * @param string   $add
-     * @param string   $err
+     * @param core_ET  $add
+     * @param array    $err
      *
      * @return NULL|string
      */
     public static function getFile($rec, &$add = null, &$err = array())
     {
+        $fh = null;
+        if (!empty($rec->bucketId) && !empty($rec->url) && self::supportsShares()
+            && ($service = ai_utility_FileShare::getService($rec->url))) {
+            $bucket = fileman_Buckets::fetch($rec->bucketId);
+            $result = ai_utility_FileShare::download($rec->url, (int) $bucket->maxSize,
+                function ($name, $body, $path) use ($rec, &$err) {
+                    return self::saveFile($rec->bucketId, $rec->name ?? $name, $body, $path, $err);
+                });
+            $fh = $result['fileHandle'] ?? null;
+            if (!$fh && !$err) {
+                if (!empty($result['files']) && !empty($rec->callback)) {
+                    $add = self::renderShareFiles($rec, $result);
+
+                    return null;
+                }
+                $err[] = self::shareError($service, $result);
+            }
+        } else {
+            $fh = self::downloadDirect($rec, $err);
+        }
+
+        if (!empty($err)) {
+            $add = new ET("<div class='fm-url-error' role='alert'><ul>[#ERR#]</ul></div>");
+            foreach ((array) $err as $e) {
+                $add->append('<li>' . tr($e) . '</li>', 'ERR');
+                fileman_Files::logWarning('Грешка при добавяне на файла от URL: ' . $e);
+            }
+        } elseif ($fh) {
+            $rec->url = '';
+            $fRec = fileman_Files::fetchByFh($fh);
+            $add = cls::get('fileman_Buckets')->getInfoAfterAddingFile($fh);
+            if (!empty($rec->callback)) {
+                $add->append(ht::createElement('span', array('hidden' => 'hidden', 'class' => 'fileman-url-result',
+                    'data-file-callback' => $rec->callback, 'data-file-handle' => $fh, 'data-file-name' => $fRec->name), ''));
+            }
+            fileman_Files::logWrite('Добавен файл от линк', $fRec->id);
+        }
+
+        return $fh;
+    }
+
+
+    /** Инсталациите без smart и с по-стара версия на пакета запазват обикновеното сваляне. */
+    private static function supportsShares()
+    {
+        return core_Packs::isInstalled('ai') && cls::load('ai_utility_FileShare', true)
+            && method_exists('ai_utility_FileShare', 'download');
+    }
+
+
+    /** Услугата дава отделни файлове без общ архив. Изборът минава през същата защитена форма. */
+    private static function renderShareFiles($rec, $result)
+    {
+        $tpl = new ET("<div class='fm-share-files'><strong>[#1#]</strong>[#FILES#]</div>",
+            tr('Изберете файл за прикачване||Choose a file to attach'));
+        foreach ($result['files'] as $file) {
+            $url = array('fileman_Get', 'Dialog', 'callback' => $rec->callback, 'bucketId' => $rec->bucketId,
+                'validUntil' => $rec->validUntil, 'url' => $file['url'], 'Cmd' => 'download');
+            $name = type_Varchar::escape($file['name'] ?: tr('Файл'));
+            $size = cls::get('fileman_FileSize')->toVerbal($file['sizeBytes']);
+            $tpl->append(ht::createLink("<span>{$name}</span><small>{$size}</small>", $url), 'FILES');
+        }
+        if (!empty($result['filesTotal'])) {
+            $tpl->append(tr('Показани са първите||Showing the first') . ' ' . count($result['files']) . ' '
+                . tr('от||of') . ' ' . (int) $result['filesTotal'], 'FILES');
+        }
+
+        return $tpl;
+    }
+
+
+    /** Показваме само известни причини, без временни адреси и текст от външни сървъри. */
+    private static function shareError($service, $result)
+    {
+        $reason = $result['reason'] ?? '';
+        $httpCode = $result['httpCode'] ?? 0;
+        if ($reason === 'download_limit_exceeded') {
+            $size = cls::get('fileman_FileSize')->toVerbal($result['maxDownloadBytes']);
+
+            return "|*{$service} – |Файлът надвишава допустимия размер от|* {$size}.";
+        }
+        $messages = array(
+            'transfer_unavailable' => 'Връзката е изтекла или файлът вече не е достъпен.',
+            'password_protected' => 'Файлът е защитен с парола. Изтеглете го през браузъра и го качете ръчно.',
+            'email_verification_required' => 'Услугата изисква потвърждение по имейл. Изтеглете файла през браузъра.',
+            'folder_not_supported' => 'Посочете връзка към отделен файл от папката.',
+            'several_files' => 'Посочете връзка към отделен файл от трансфера.',
+            'download_not_allowed' => 'Собственикът не разрешава сваляне на файла.',
+            'rate_limited' => 'Достигнат е лимитът за сваляне на услугата. Опитайте по-късно.',
+            'virus_check_pending' => 'Проверката за вируси още не е приключила. Опитайте по-късно.',
+            'virus_detected' => 'Услугата е открила вирус във файла.',
+            'not_a_file' => 'Не е получен файл. Проверете дали връзката позволява сваляне без вход.',
+        );
+        if (!$reason && in_array($httpCode, array(404, 410))) $reason = 'transfer_unavailable';
+        if ($httpCode == 429) $reason = 'rate_limited';
+
+        return "|*{$service} – |" . ($messages[$reason] ?? 'Файлът не може да бъде свален. Проверете връзката за споделяне.');
+    }
+
+
+    /** При голям файл само началото е в паметта. Валидираме и записваме целия файл от диска. */
+    private static function saveFile($bucketId, $name, $body, $path, &$err)
+    {
+        $buckets = cls::get('fileman_Buckets');
+        if (!$buckets->isValid($err, $bucketId, $name, $path, $path === null ? strlen($body) : null)) {
+            return null;
+        }
+        $bucket = fileman_Buckets::fetchField($bucketId, 'name');
+
+        return $path === null ? fileman_Files::absorbStr($body, $bucket, $name) : fileman_Files::absorb($path, $bucket, $name);
+    }
+
+
+    private static function downloadDirect($rec, &$err)
+    {
         // Определяне на името на файла
         // 1. От URL-to , ако има след интервал нещо друго
         // 2. От Хедърите
         // 3. От URL-то ако в него има стринг, приличащ на име на файл
-        
-        // Име на временния файл
-        $tmpFile = str::getRand('********') . '_' . time();
         
         $opts = array('http' =>
             array(
@@ -194,13 +306,11 @@ class fileman_Get extends core_Manager
             }
         }
         
-        $fh = null;
         $headers = array();
         $ext = null;
         $ct = null;
         $fileName = null;
         
-        $fRec = new stdClass();
         if ($data === false) {
             $err[] = 'Грешка при свалянето на файла.';
         } else {
@@ -273,57 +383,17 @@ class fileman_Get extends core_Manager
             }
             
             if (!$fileName) {
-                $fileName = $tmpFile;
+                $fileName = str::getRand('********') . '_' . time();
             }
             
             if ($ct && $fileName) {
                 $fileName = fileman_Mimes::addCorrectFileExt($fileName, $ct);
             }
             
-            // Записваме данните в посочения файл
-            file_put_contents($tmpFile, $data);
-            
             if (!empty($rec->bucketId)) {
-                
-                // Вземаме инфото на обекта, който ще получи файла
-                $Buckets = cls::get('fileman_Buckets');
-                
-                // Ако файла е валиден по размер и разширение - добавяме го към собственика му
-                if ($Buckets->isValid($err, $rec->bucketId, $fileName, $tmpFile)) {
-                    $bucketName = fileman_Buckets::fetchField($rec->bucketId, 'name');
-                    $fh = fileman::absorb($tmpFile, $bucketName, $fileName);
-                    $fRec = fileman_Files::fetchByFh($fh);
-                    
-                    $add = $Buckets->getInfoAfterAddingFile($fh);
-                    
-                    if (!empty($rec->callback)) {
-                        $add->append(ht::createElement('span', array('hidden' => 'hidden', 'class' => 'fileman-url-result',
-                            'data-file-callback' => $rec->callback, 'data-file-handle' => $fh,
-                            'data-file-name' => $fRec->name ?? $fileName), ''));
-                    }
-                }
-            }
-            
-            @unlink($tmpFile);
-        }
-        
-        // Ако има грешки, показваме ги в прозореца за качване
-        if (!empty($err)) {
-            $add = new ET("<div style='border:dotted 1px red; background-color:#ffc;'><ul>[#ERR#]</ul></div>");
-            
-            foreach ((array) $err as $e) {
-                $add->append('<li>' . tr($e), 'ERR');
-                fileman_Files::logWarning('Грешка при добавяне на файла от URL: ' . $e);
-            }
-        } else {
-            $rec->url = '';
-            
-            if (isset($fh)) {
-                fileman_Files::logWrite('Добавен файл от линк', $fRec->id ?? null);
+                return self::saveFile($rec->bucketId, $fileName, $data, null, $err);
             }
         }
-        
-        return $fh;
     }
     
     
@@ -345,6 +415,11 @@ class fileman_Get extends core_Manager
 
         if ($errMsg = fileman_Upload::checkLinkValidity($rec->validUntil ?? null)) {
             $form->setError('url', $errMsg);
+        }
+
+        if ($form->isSubmitted() && (empty($rec->bucketId) || !self::haveRightFor('add')
+            || !fileman_Buckets::canAddFileToBucket($rec->bucketId))) {
+            $form->setError('url', 'Нямате права за добавяне на файл.');
         }
 
         if ($form->isSubmitted()) {
@@ -384,12 +459,20 @@ class fileman_Get extends core_Manager
             <!--ET_BEGIN FORM_ERROR--><div class=\"formError\">[#FORM_ERROR#]</div><!--ET_END FORM_ERROR-->
             <!--ET_BEGIN FORM_WARNING--><div class=\"formWarning\">[#FORM_WARNING#]</div><!--ET_END FORM_WARNING-->
 
-           <div style='margin: 10px 0;'> " . tr('Линк към файла за вземане') . ":</div>
+            [#SHARE_HINT#]
             <!--ET_BEGIN FORM_FIELDS--><div class=\"formFields\">[#FORM_FIELDS#]</div><!--ET_END FORM_FIELDS-->
             <p>[#FORM_TOOLBAR#]</p>
             <input name='Protected' type='hidden' value='[#Protected#]'/>
             </form>
         ");
+
+        if (self::supportsShares()) {
+            $services = implode(', ', array_unique(ai_utility_FileShare::HOSTS));
+            $form->layout->replace(new ET("<p class='fm-share-hint'>[#1#] [#2#]</p>",
+                tr('Директен линк към файл или публична връзка от||Direct file link or public link from'), $services), 'SHARE_HINT');
+        } else {
+            $form->layout->replace(tr('Линк към файла за вземане'), 'SHARE_HINT');
+        }
         
         if ($add) {
             $form->layout->prepend($add);

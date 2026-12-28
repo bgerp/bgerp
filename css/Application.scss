@@ -650,7 +650,7 @@ tr.row-subProduct {
 		font-weight: bold;
 		border-radius: 5px 5px 0 0;
 		&.statusClass {
-			.timeSpan {
+			.timeSpan:not(.modern-v2 *) {
 				color: #FFF !important;
 			}
 		}

@@ -616,7 +616,7 @@ class accda_Da extends core_Master
                 // Ако има информация за оборудване, тя се показва само ако е чернова
                 if($rec->state == 'draft'){
                     if($rec->syncWithAsset  == 'new'){
-                        $row->hint = "<small style='color:darkgreen'>(" . tr('ще се създаде при активиране') . ")</small>";
+                        $row->hint = "<small style='color:var(--ui-positive, darkgreen)'>(" . tr('ще се създаде при активиране') . ")</small>";
                         if(isset($rec->assetGroupId)){
                             $row->assetGroupId = planning_AssetGroups::getHyperlink($rec->assetGroupId, true);
                         }

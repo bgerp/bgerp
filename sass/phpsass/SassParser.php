@@ -813,6 +813,7 @@ class SassParser
     $token = ($statement ? (object) array(
       'source' => $statement,
       'level' => $this->_tokenLevel,
+      'opensBlock' => $last === self::BEGIN_BLOCK,
       'filename' => $this->filename,
       'line' => $this->line,
     ) : null);

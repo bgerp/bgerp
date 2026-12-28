@@ -5,7 +5,7 @@
  * Клас 'core_page_InternalV2' - Вътрешна страница с нов лейаут
  *
  * Постоянен сгъваем ляв панел (лого, навигация, отметки), тънка горна лента
- * (меню, търсене, известия, потребител) и съдържание в карта върху светъл фон.
+ * (меню, търсене, известия, потребител) и светъл или тъмен изглед.
  * Стилът е css/modern-v2.css, поведението - js/modernV2.js (помощните функции
  * за навигацията и търсенето са от js/modernTheme.js). Менюто и отметките се
  * рендират от core_page_InternalModern и bgerp_Bookmark.
@@ -44,7 +44,7 @@ class core_page_InternalV2 extends core_page_InternalModern
      */
     protected function pushThemeStyles()
     {
-        $this->push('css/modern-v2.css', 'CSS');
+        $this->applyTheme($this);
     }
     
     
@@ -77,6 +77,27 @@ class core_page_InternalV2 extends core_page_InternalModern
     }
     
     
+    /** Изглед без навигация и скриптове за управление на панелите, включително при печат. */
+    public function applyTheme($page, $allowDarkMode = true)
+    {
+        $page->push('css/modern-v2.css', 'CSS');
+        $page->prepend(' ' . $this->bodyClass, 'BODY_CLASS_NAME');
+        $this->applyThemeColors($page);
+        if ($allowDarkMode) {
+            $page->append("<script>try { if (localStorage.getItem('v2DarkMode') === '1') document.documentElement.classList.add('v2-dark'); } catch (e) {}</script>", 'HEAD');
+        }
+    }
+
+
+    /** Цветовете на инсталацията и за самостоятелни страници със собствени стилове. */
+    public function applyThemeColors($page)
+    {
+        $themeColor = $this->getThemeColor();
+        $page->appendOnce("\n<meta name=\"theme-color\" content=\"{$themeColor}\">", 'HEAD');
+        $page->append($this->getThemeStyles($themeColor), 'STYLES');
+    }
+
+
     /**
      * Подготовка на шаблона за вътрешна страница
      */
@@ -114,15 +135,9 @@ class core_page_InternalV2 extends core_page_InternalModern
         $this->prepend("\n<meta name=\"format-detection\" content=\"telephone=no\">", 'HEAD');
         $this->prepend("\n<meta name=\"google\" content=\"notranslate\">", 'HEAD');
         
-        // Цвят на темата и зависещите от него стилове
-        $themeColor = $this->getThemeColor();
-        $this->appendOnce("\n<meta  name=\"theme-color\" content=\"{$themeColor}\">", 'HEAD');
-        $this->append($this->getThemeStyles($themeColor), 'STYLES');
-        
-        // Титла на страницата и клас на body
+        // Титла на страницата
         $conf = core_Packs::getConfig('core');
         $this->prepend($conf->EF_APP_TITLE, 'PAGE_TITLE');
-        $this->prepend(' ' . $this->bodyClass, 'BODY_CLASS_NAME');
         
         // Забраняваме мащабирането
         if (Mode::is('screenMode', 'narrow')) {
@@ -144,7 +159,7 @@ class core_page_InternalV2 extends core_page_InternalModern
             'copied' => tr('Копирано||Copied'),
             'selected' => tr('Текстът е маркиран||Text selected'),
         );
-        jquery_Jquery::run($this, 'v2Init(' . json_encode($comboLabels) . ', ' . json_encode($cellLabels) . ');');
+        jquery_Jquery::run($this, 'v2Init(' . json_encode($comboLabels) . ', ' . json_encode($cellLabels) . ', ' . sbf('css/modern-v2-editor.css') . ');');
         jquery_Jquery::run($this, 'scrollToHash();');
         
         if (Mode::is('screenMode', 'narrow')) {
@@ -357,12 +372,10 @@ class core_page_InternalV2 extends core_page_InternalModern
             $form = cls::get('ai_Dialogs')->renderEmptyPanel();
             $page = cls::get('page_Empty');
             $page->replace(' class="v2-embed"', 'HTML_ATTR');
-            $page->replace($this->bodyClass, 'BODY_CLASS_NAME');
             $page->replace('', 'page_Html::addJs');
             $page->push('css/Application.css', 'CSS');
             $page->push('css/internalTheme.css', 'CSS');
-            $page->push('css/modern-v2.css', 'CSS');
-            $page->append($this->getThemeStyles($this->getThemeColor()), 'STYLES');
+            $this->applyTheme($page);
             $page->push('js/modernV2Icons.js', 'JS');
             $page->push('js/modernV2.js', 'JS');
             jquery_Jquery::run($page, 'v2Init();');
@@ -394,6 +407,14 @@ class core_page_InternalV2 extends core_page_InternalModern
         
         $data = new stdClass();
         $data->avatar = avatar_Plugin::getImg(core_Users::getCurrent(), null, 32);
+        $data->themeToggle = ht::createElement('button', array(
+            'type' => 'button', 'class' => 'v2-theme-toggle v2-icon-btn',
+            'data-dark' => tr('Включване на тъмната тема||Switch to dark theme'),
+            'data-light' => tr('Включване на светлата тема||Switch to light theme'),
+        ), "<svg width='20' height='20' viewBox='0 0 24 24' fill='none' stroke='currentColor' stroke-width='2' stroke-linecap='round' stroke-linejoin='round' aria-hidden='true'>
+                <path class='v2-moon' d='M20.9 13A9 9 0 0 1 11 3.1 9 9 0 1 0 20.9 13Z'/>
+                <g class='v2-sun'><circle cx='12' cy='12' r='4'/><path d='M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19M5 19l1.5-1.5m11-11L19 5'/></g>
+            </svg>");
         
         $key = 'intrnalV2Tpl-' . filemtime(__FILE__);
         
@@ -425,10 +446,10 @@ class core_page_InternalV2 extends core_page_InternalModern
                             <div class='v2-topbar-spacer'></div>
                             <span class='v2-notify'>[#NOTIFICATIONS_CNT#]</span>
                             <div class='v2-dropdown v2-user'>
-                                <a class='v2-dropdown-toggle'>[#avatar#]</a>
+                                <a href='#' class='v2-dropdown-toggle' aria-label='{$menuTitle}'>[#avatar#]</a>
                                 <div class='v2-dropdown-menu'>
                                     [#USERLINK#]
-                                    [#CHANGE_MODE#]
+                                    <div class='v2-display-mode'>[#CHANGE_MODE#][#themeToggle#]</div>
                                     [#LANG_CHANGE#]
                                     [#SIGNAL#]
                                     [#ABOUT_BTN#]

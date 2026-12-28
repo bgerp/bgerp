@@ -53,8 +53,16 @@ test('CodeMirror fields, file editing and delayed replies in a phone viewport', 
         await page.evaluate(() => mixedEditor.view.destroy());
 
         const template = fs.readFileSync(path.join(root, 'tpl/Editor.shtml'), 'utf8');
-        await page.setContent(template.replace('[#CONFIG#]', '{}'));
-        await page.addStyleTag({path: path.join(root, 'css/editor.css')});
+        const icon = 'data:image/png;base64,' + fs.readFileSync(path.join(root, '../img/32/text.png')).toString('base64');
+        const currentIcon = () => page.locator('#fileman-editor-icon').getAttribute('href');
+        async function openEditor() {
+            await page.setContent('<link id="fileman-editor-icon" rel="icon" data-v2="1" href="' + icon + '">' +
+                template.replace('[#CONFIG#]', '{}'));
+            await page.addStyleTag({path: path.join(root, '../fileman/css/editorPage.css')});
+            await page.addStyleTag({path: path.join(root, 'css/editor.css')});
+            await page.addScriptTag({path: path.join(root, '../fileman/js/editorPage.js')});
+        }
+        await openEditor();
         await page.addScriptTag({path: path.join(root, 'js/editor.js')});
         await page.evaluate(() => {
             document.querySelector('#textedit').dataset.config = JSON.stringify({language: 'text', heartbeat: 60000});
@@ -71,8 +79,13 @@ test('CodeMirror fields, file editing and delayed replies in a phone viewport', 
             texteditInit();
         });
         await content.click();
+        assert.equal(await currentIcon(), icon);
         await page.keyboard.press('Control+End');
         await page.keyboard.insertText(' 1');
+        const dirtyIcon = await currentIcon();
+        assert.notEqual(dirtyIcon, icon);
+        await page.evaluate(() => window.dispatchEvent(new CustomEvent('filemanThemeChange', {detail: true})));
+        assert.equal(await page.locator('.cm-editor').evaluate(el => getComputedStyle(el).backgroundColor), 'rgb(40, 44, 52)');
         await page.keyboard.press('Control+s');
         await page.waitForFunction(() => saves.length === 1);
         await page.keyboard.insertText(' 2');
@@ -80,15 +93,17 @@ test('CodeMirror fields, file editing and delayed replies in a phone viewport', 
         assert.equal(await page.evaluate(() => saves.length), 1);
         await page.evaluate(() => reply('saved'));
         await page.waitForFunction(() => saves.length === 2);
+        assert.equal(await currentIcon(), dirtyIcon);
         assert.deepEqual(await page.evaluate(() => saves.map(s => [s.seq, s.text])), [[1, 'Тест 1'], [2, 'Тест 1 2']]);
         await page.evaluate(() => reply('changed'));
         await page.locator('.cm-content[contenteditable=false]').waitFor();
+        const conflictIcon = await currentIcon();
+        assert.notEqual(conflictIcon, dirtyIcon);
         assert.equal(await content.innerText(), 'Тест 1 2');
         assert.equal(await page.locator('.textedit-save').isVisible(), false);
         assert.equal(await page.evaluate(() => document.querySelector('#textedit').scrollWidth <= innerWidth), true);
 
-        await page.setContent(template.replace('[#CONFIG#]', '{}'));
-        await page.addStyleTag({path: path.join(root, 'css/editor.css')});
+        await openEditor();
         await page.evaluate(() => {
             window.fetch = async (url, options) => {
                 const {action} = JSON.parse(options.body);
@@ -99,14 +114,56 @@ test('CodeMirror fields, file editing and delayed replies in a phone viewport', 
             texteditInit();
         });
         await page.locator('.cm-content[contenteditable=false]').waitFor();
+        assert.ok(![icon, dirtyIcon, conflictIcon].includes(await currentIcon()));
         const reload = page.locator('.textedit-reload');
         assert.match(await page.locator('.textedit-status').textContent(), /Тест <име>/);
         assert.equal(await reload.isVisible(), false);
         await page.evaluate(() => window.dispatchEvent(new Event('focus')));
         await reload.waitFor();
         assert.equal(await content.getAttribute('contenteditable'), 'false');
+        assert.equal(await page.locator('.cm-lineNumbers .cm-activeLineGutter').textContent(), '1');
         assert.equal(await page.evaluate(() => document.querySelector('#textedit').scrollWidth <= innerWidth), true);
         assert.deepEqual(errors, []);
+    } finally {
+        await browser.close();
+    }
+});
+
+test('Text wraps in a centered column and code has room to scroll', async () => {
+    const browser = await chromium.launch({executablePath: process.env.CHROMIUM_PATH});
+    try {
+        const page = await browser.newPage({viewport: {width: 1908, height: 575}});
+        await page.setContent(fs.readFileSync(path.join(root, 'tpl/Editor.shtml'), 'utf8'));
+        await page.addStyleTag({path: path.join(root, 'css/editor.css')});
+        await page.addScriptTag({path: bundle});
+        const text = 'Дълъг ред '.repeat(40) + '\nКрай';
+        const open = language => page.evaluate(({language, text}) => {
+            if (window.editor) editor.view.destroy();
+            window.editor = bgCodeMirror.create(document.querySelector('.textedit-content'),
+                {language, text, lineNumbers: true});
+        }, {language, text});
+        const editorBox = () => page.locator('.cm-editor').boundingBox();
+        const fullHeader = () => page.locator('#textedit header').evaluate(el => {
+            const {left, right} = el.getBoundingClientRect();
+            return left === 0 && right === innerWidth;
+        });
+        const scrolls = () => page.locator('.cm-scroller').evaluate(el => el.scrollWidth > el.clientWidth);
+        await open('text');
+        const prose = await editorBox();
+        assert.ok(prose.width < 1200 && Math.abs(2 * prose.x + prose.width - 1908) < 1);
+        assert.ok(await fullHeader());
+        assert.equal(await scrolls(), false);
+        assert.equal(await page.locator('.cm-line').count(), 2);
+        assert.equal(await page.evaluate(() => editor.getText()), text);
+        await open('js');
+        assert.ok(await fullHeader());
+        assert.ok((await editorBox()).width > prose.width);
+        assert.equal(await scrolls(), true);
+        await page.setViewportSize({width: 390, height: 844});
+        await open('text');
+        assert.ok(await fullHeader());
+        assert.equal((await editorBox()).width, 390);
+        assert.equal(await scrolls(), false);
     } finally {
         await browser.close();
     }

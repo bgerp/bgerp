@@ -314,6 +314,11 @@ class remote_Authorizations extends embed_Manager
      */
     public function cron_AlertForNotifications()
     {
+        // Тестовата инсталация не праща до истинските потребители
+        if (defined('DEV_SERVER') && (DEV_SERVER === true)) {
+            return ;
+        }
+
         // Имена за различните видове нотификации
         $mapNames = array('normal' => '', 'warning' => 'urgent', 'alert' => 'critical');
         

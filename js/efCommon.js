@@ -1436,10 +1436,9 @@ function showImgFrame(name, visibility) {
 function colorByLen(input, maxLen, blur) {
     blur = typeof blur !== 'undefined' ? blur : false;
     var rest = maxLen - input.value.length;
-    var color = 'white';
-    if (rest < 0) color = 'red';
-    if (rest == 0 && input.value.length > 0 && !blur) color = '#ddffdd';
-    if (rest >= 1) color = '#ffffff';
+    var color = 'var(--ui-surface, white)';
+    if (rest < 0) color = 'var(--ui-over-limit, red)';
+    if (rest == 0 && input.value.length > 0 && !blur) color = 'var(--ui-at-limit, #ddffdd)';
     input.style.backgroundColor = color;
 }
 
@@ -6988,13 +6987,16 @@ function calcFilemanSize() {
 
 
     $('#fileDetail .row-holder>div').addClass('ef-drag-scroll');
-    var frame = document.querySelector('.modern-v2 .v2-content #fileDetail .webdrvFieldset > .webdrvIframe');
-    if (frame) {
-        // Картата и табовете имат различни отстъпи в тесен и широк изглед.
-        var fieldset = frame.parentElement;
-        var content = frame.closest('.v2-content');
-        var bottom = content.getBoundingClientRect().bottom - fieldset.getBoundingClientRect().bottom;
-        height = document.documentElement.clientHeight - offset.top - bottom;
+    var preview = document.querySelector('.modern-v2 .v2-content #fileDetail .webdrvFieldset > .webdrvIframe, ' +
+        '#fileDetail .webdrvFieldset > .fm-video-preview');
+    if (preview) {
+        var fieldset = preview.parentElement;
+        var content = preview.closest('.v2-content');
+        if (content) {
+            // Картата и табовете имат различни отстъпи в тесен и широк изглед.
+            var bottom = content.getBoundingClientRect().bottom - fieldset.getBoundingClientRect().bottom;
+            height = document.documentElement.clientHeight - offset.top - bottom;
+        }
         fieldset.style.height = Math.max(0, Math.floor(height)) + 'px';
     } else if (currentHeight < height) {
         $('.webdrvFieldset').css('height', height);
@@ -7007,7 +7009,7 @@ function calcFilemanSize() {
         $('.webdrvFieldset').css('height', currentHeight);
         $('.webdrvFieldset').css('overflow-y', 'auto');
     }
-    if (!frame && $('.webdrvFieldset').width() < width) {
+    if (!preview && $('.webdrvFieldset').width() < width) {
         $('.webdrvFieldset').css('width', width);
     }
 

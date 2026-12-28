@@ -1003,7 +1003,7 @@ class acc_Items extends core_Manager
             if (method_exists($AccRegister, 'act_Single')) {
                 $row->link = $AccRegister->getHyperLink($rec->objectId, true);
             } else {
-                $row->link = "<div style='color:darkgreen'>" . tr('Не е обвързан с обект') . '</div>';
+                $row->link = "<div style='color:var(--ui-positive, darkgreen)'>" . tr('Не е обвързан с обект') . '</div>';
             }
         } else {
             $cantShow = true;

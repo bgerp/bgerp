@@ -52,14 +52,14 @@
         </table>
     </div>
 </div>
-<div class='scrolling-holder' style = 'padding:10px;background-color:lightgrey'>
+<div class='scrolling-holder' style = 'padding:10px;background-color:var(--ui-section-bg, lightgrey)'>
     [#content#]
 </div>
 
 <!--ET_BEGIN narrowContent-->
 <hr>
 <div><b>|Мобилен шаблон|*</b></div>
-<div class='scrolling-holder' style = 'padding:10px;background-color:lightgrey;margin-top:5px'>
+<div class='scrolling-holder' style = 'padding:10px;background-color:var(--ui-section-bg, lightgrey);margin-top:5px'>
     [#narrowContent#]
 </div>
 <!--ET_END narrowContent-->

@@ -402,7 +402,6 @@ class core_Html
         $columns = null
     ) {
         $maxRadio = $maxRadio ?? 0;
-        $maxColumns = $maxColumns ?? 4;
 
         $hasEmptyOption = is_array($options) && array_key_exists('', $options);
         $emptyOptionIsDisabled = $hasEmptyOption && is_object($options['']) &&
@@ -472,6 +471,7 @@ class core_Html
             )));
 
         } elseif ($optionsCnt <= $maxRadio) {
+            $hasGroups = countR($options) != $optionsCnt;
             $keyListClass = '';
             if ($optionsCnt < 4) {
                 $keyListClass = ' shrinked';
@@ -505,10 +505,13 @@ class core_Html
                 unset($options['']);
             }
 
-            // Когато броя на опциите са по-малко
-            
-            // Определяме броя на колоните, ако не са зададени.
-            if (countR($options) != $optionsCnt) {
+            // Във V2 всяка опция е в собствена клетка, за да се пренася заедно
+            // с етикета си в реда на опциите според свободното място.
+            if (!$hasGroups && !$columns && !$maxColumns
+                && core_page_Wrapper::getInternalTheme() === 'core_page_InternalV2') {
+                $col = countR($options);
+                $keyListClass = 'autoRadioGroup';
+            } elseif (countR($options) != $optionsCnt) {
                 $col = 1;
             } else {
                 $col = $columns ? $columns :

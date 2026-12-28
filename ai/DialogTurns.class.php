@@ -743,7 +743,7 @@ class ai_DialogTurns extends core_Detail
      *
      * @param int|null    $dialogId   null - нов разговор
      * @param string      $question   Въпросът (bbCode от ричтекст полето)
-     * @param array       $context    Контекстът на въпроса - containerId/threadId/folderId; проверява се и се допълва (ai_DialogContext::verify())
+     * @param array       $context    Контекстът на въпроса - виж ai_DialogContext::KEYS; проверява се и се допълва (ai_DialogContext::verify())
      * @param string|null $clientKey  Ключ на заявката от формата
      * @param array       $options    answerTo - очакваният отворен въпрос на Аида; 0 - не се отговаря на въпрос;
      *                                skipUserLimit - без лимита на потребителя (ход, пуснат от инструмент на Аида в друг разговор);
@@ -872,8 +872,9 @@ class ai_DialogTurns extends core_Detail
         // Търсенето в списъка на разговорите вижда и новия въпрос
         ai_Dialogs::updateKeywords($dialog->id);
 
-        // Документът или папката, от които е зададен въпросът - връзка „споменат“
-        if ((!empty($context['containerId']) || !empty($context['folderId'])) && class_exists('ai_DialogReferences')) {
+        // Документът или папката, от които е зададен въпросът - връзка „споменат“. Документ, който само
+        // е бил на екрана, не е посочен от потребителя и разговорът не се показва под него
+        if (($context['view']['by'] ?? null) !== 'visible' && (!empty($context['containerId']) || !empty($context['folderId'])) && class_exists('ai_DialogReferences')) {
             try {
                 ai_DialogReferences::add($dialog->id, 'mentioned', $context['containerId'] ?? null, $context['folderId'] ?? null, $turn->id);
             } catch (core_exception_Redirect $e) {

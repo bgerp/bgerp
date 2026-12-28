@@ -27,6 +27,12 @@ class prosody_RestApi
      */
     private static function doRequest($type, $endpoint, $params = array())
     {
+        // Тестовата инсталация само чете от чат сървъра
+        if (defined('DEV_SERVER') && (DEV_SERVER === true) && $type != 'GET') {
+
+            return array('status' => 503, 'message' => 'Тестова инсталация - заявката не е изпратена');
+        }
+
         expect($conf = core_Packs::getConfig('prosody'));
         
         if (!empty($params)) {

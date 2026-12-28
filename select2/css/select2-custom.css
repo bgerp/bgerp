@@ -188,6 +188,20 @@ span.all-users, span.all-reg-users, span.all-human, span.all-teams, span.system-
     text-overflow: ellipsis;
 }
 
+/* На телефон отстъпите на Modern V2 оставят по-малко място от ширината,
+   зададена от setFormElementsWidth() на Select2 и текстовите полета. */
+.narrow.modern-v2 .vertical > .formTable:has(select.key2AutoWidth) {
+    width: 100%;
+    table-layout: fixed;
+}
+.narrow.modern-v2 .vFormField:has(select.key2AutoWidth) {
+    table-layout: fixed;
+}
+.narrow.modern-v2 .vFormField:has(select.key2AutoWidth) .formCell > textarea,
+.narrow.modern-v2 .vFormField:has(select.key2AutoWidth) .formCell:not(.inlineTo) > select:only-of-type + .select2 {
+    max-width: 100% !important;
+}
+
 /* Заменя фиксирания лимит от темата, който надвишава най-тесните екрани. */
 @media only screen and (max-width: 360px) {
     .narrow .vFormField select[multiple] + .select2-container {

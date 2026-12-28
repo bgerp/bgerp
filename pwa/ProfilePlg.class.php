@@ -26,6 +26,7 @@ class pwa_ProfilePlg extends core_Plugin
         if (self::canInstallPwa($data)) {
             // Бутонът се показва от swRegister.js само когато браузърът
             // предостави beforeinstallprompt за текущото устройство.
+            // На iOS няма такова събитие - там бутонът отваря указания.
             $data->toolbar->addFnBtn('Инсталирай', '', 'class=pwa-install-button linkWithIcon, id=pwa-install-button, order=13, title=Инсталиране на приложението на това устройство, ef_icon=img/16/install.png, style=display:none, aria-hidden=true');
         }
 
@@ -76,6 +77,30 @@ class pwa_ProfilePlg extends core_Plugin
 
 
     /**
+     * Връща скритите указания за инсталиране на iPhone и iPad
+     *
+     * @return core_ET
+     */
+    protected static function getIosInstallHint()
+    {
+        $steps = array(
+            'Натиснете „Споделяне“ - квадратче със стрелка нагоре. Ако не го виждате, първо натиснете трите точки до адреса.||Tap Share - the square with an arrow pointing up. If you do not see it, first tap the three dots next to the address.',
+            'Превъртете надолу и изберете „Добавяне към Начален екран“.||Scroll down and choose “Add to Home Screen”.',
+            'Оставете включено „Отваряне като уеб приложение“ и натиснете „Добави“.||Leave “Open as Web App” on and tap Add.',
+            'Отворете приложението от новата икона. Известията се включват само оттам.||Open the app from the new icon. Notifications can be turned on only from there.',
+        );
+
+        $html = '';
+        foreach ($steps as $step) {
+            $html .= '<li>' . tr($step) . '</li>';
+        }
+        $title = tr('Инсталиране на iPhone и iPad||Install on iPhone and iPad');
+
+        return new ET("<div id='pwa-ios-install-hint' class='pwa-ios-install-hint' role='region' aria-label='{$title}' style='display:none'><b>{$title}</b><ol>{$html}</ol></div>");
+    }
+
+
+    /**
      * След рендиране на единичния изглед
      *
      * @param core_Manager $mvc
@@ -84,6 +109,11 @@ class pwa_ProfilePlg extends core_Plugin
      */
     public static function on_AfterRenderSingle($mvc, &$tpl, $data)
     {
+        if (self::canInstallPwa($data)) {
+            $tpl->prepend(self::getIosInstallHint());
+            $tpl->push('pwa/css/profile.css', 'CSS');
+        }
+
         $key = self::getApplicationServerKey($data);
 
         if ($key) {

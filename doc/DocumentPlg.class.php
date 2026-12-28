@@ -814,6 +814,17 @@ class doc_DocumentPlg extends core_Plugin
      */
     public function on_BeforeSave($mvc, $id, $rec, $fields = null)
     {
+        $state = $rec->state ?? (empty($rec->id) ? ($mvc->firstState ?? null) : null);
+        if (in_array($state, array('active', 'pending'))) {
+            $savedFields = arr::make($fields, true);
+            if ((!$savedFields || isset($savedFields['state'])) && (empty($rec->id) || $state != $mvc->fetchField($rec->id, 'state'))) {
+                $candidate = $savedFields ? (object) array_intersect_key((array) $rec, $savedFields + array('id' => true)) : $rec;
+                if (!doc_Files::checkBlanks($mvc, $candidate)) {
+                    return false;
+                }
+            }
+        }
+
         // Ако създаваме нов документ и ...
         if (empty($rec->id)) {
             foreach (arr::make($mvc->addLinkedOriginFieldNames ?? null) as $originFieldName){
@@ -1593,6 +1604,11 @@ class doc_DocumentPlg extends core_Plugin
             expect($id = Request::get('id', 'int'));
             expect($rec = $mvc->fetch($id));
             $mvc->requireRightFor('pending', $rec);
+            if (!doc_Files::checkBlanks($mvc, $rec)) {
+                $res = new Redirect($mvc->getSingleUrlArray($rec->id));
+
+                return false;
+            }
             
             $oldState = $rec->state;
             $rec->state = 'pending';
@@ -2642,6 +2658,10 @@ class doc_DocumentPlg extends core_Plugin
     public static function on_AfterInputEditForm($mvc, $form)
     {
         $rec = &$form->rec;
+        if ($form->isSubmitted() && in_array($form->cmd, array('save_pending', 'save_pending_new'))
+            && !doc_Files::checkBlanks($mvc, $rec, $form)) {
+            return;
+        }
         
         // Ако има полета за редуциране на текста
         if ($form->isSubmitted() || $form->gotErrors()) {
@@ -5207,18 +5227,23 @@ class doc_DocumentPlg extends core_Plugin
      */
     public static function on_BeforeRenderSingleLayout($mvc, &$tpl, &$data)
     {
-        // Ако документа е оттеглен се подсигуряваме че ще се покаже от кого е оттеглен и кога
-        if ($data->rec->state == 'rejected') {
-            $nTpl = new ET(tr('|* |от|* [#user#] |на|* [#date#]'));
-            $data->row->HEADER_STATE = ($data->row->HEADER_STATE ?? '') . $nTpl->placeArray(array('user' => crm_Profiles::createLink($data->rec->modifiedBy), 'date' => dt::mysql2Verbal($data->rec->modifiedOn)));
-        } elseif($data->rec->state == 'active' && isset($data->rec->activatedBy)){
-            if (isset($data->rec->activatedOn)) {
+        // Запазваме точната дата в заглавието, с цветовата скала на smartTime.
+        $rejected = $data->rec->state == 'rejected';
+        if ($rejected || ($data->rec->state == 'active' && isset($data->rec->activatedBy))) {
+            $userId = $rejected ? $data->rec->modifiedBy : $data->rec->activatedBy;
+            $date = $rejected ? $data->rec->modifiedOn : ($data->rec->activatedOn ?? null);
+            $values = array('user' => crm_Profiles::createLink($userId));
+            if ($date) {
                 $nTpl = new ET(tr('|* |от|* [#user#] |на|* [#date#]'));
+                $values['date'] = ht::createElement('span', array(
+                    'class' => 'timeSpan',
+                    'style' => '--ui-document-time:#' . dt::getColorByTime($date),
+                ), dt::mysql2verbal($date));
             } else {
                 $nTpl = new ET(tr('|* |от|* [#user#]'));
             }
 
-            $data->row->HEADER_STATE = ($data->row->HEADER_STATE ?? '') . $nTpl->placeArray(array('user' => crm_Profiles::createLink($data->rec->activatedBy), 'date' => dt::mysql2Verbal($data->rec->activatedOn)));
+            $data->row->HEADER_STATE = ($data->row->HEADER_STATE ?? '') . $nTpl->placeArray($values);
         }
         
         // При генерирането за външно показване, махаме състоянието, защото е вътрешна информация
@@ -5266,6 +5291,9 @@ class doc_DocumentPlg extends core_Plugin
     protected static function on_BeforeConto(core_Mvc $mvc, &$res, $id)
     {
         $rec = $mvc->fetchRec($id);
+        if (!doc_Files::checkBlanks($mvc, $rec)) {
+            return false;
+        }
         $notMatchArr = cat_products_Packagings::checkRemoteQuantity($mvc, $rec);
 
         if (!empty($notMatchArr)) {
@@ -5285,6 +5313,9 @@ class doc_DocumentPlg extends core_Plugin
     public static function on_BeforeActivation($mvc, $rec)
     {
         $rec = $mvc->fetchRec($rec);
+        if (!doc_Files::checkBlanks($mvc, $rec)) {
+            return false;
+        }
         $notMatchArr = cat_products_Packagings::checkRemoteQuantity($mvc, $rec);
 
         if (!empty($notMatchArr)) {

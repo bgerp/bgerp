@@ -3,10 +3,71 @@ html:has(dialog.ef-frame-dialog[open]) {
     overflow: hidden;
 }
 
+/* В полето се свива само името. При много файлове пренасяме цели двойки име и кошче. */
+.fm-file-field {
+    display: inline-grid;
+    grid-template-columns: max-content minmax(0, 1fr);
+    align-items: flex-start;
+    gap: 6px;
+    max-width: 100%;
+    vertical-align: middle;
+}
+.fm-file-field > span,
+.fm-file-field .multipleFiles,
+.fm-file-field .fileHolder {
+    display: flex;
+    align-items: center;
+    min-width: 0;
+    gap: 5px;
+}
+.fm-file-field > span {
+    align-self: center;
+    row-gap: 0;
+}
+.fm-file-field > .input_align_horizontal {
+    flex-wrap: wrap;
+    column-gap: 12px;
+}
+.fm-file-field > .input_align_vertical {
+    flex-direction: column;
+    align-items: flex-start;
+}
+.fm-file-field .multipleFiles {
+    margin: 0;
+    min-height: 32px;
+    max-width: 100%;
+}
+.fm-file-field .multipleFiles:empty {
+    display: none;
+}
+.fm-file-field .input_align_vertical .multipleFiles a:last-child {
+    position: static;
+    margin: 0;
+}
+.fm-file-field a.fm-file-name {
+    display: flex;
+    align-items: center;
+    min-width: 0;
+    max-width: 32ch;
+    overflow: hidden;
+    white-space: nowrap;
+}
+.fm-file-field .fm-file-name > span {
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+[data-file-drop].fm-drag-over {
+    outline: 2px dashed var(--ui-accent-strong, #2a6db0) !important;
+    outline-offset: 3px;
+    background: var(--ui-accent-soft, #e2efff) !important;
+    color: var(--ui-accent-text, #22578d) !important;
+}
+
 dialog.ef-frame-dialog {
     box-sizing: border-box;
     width: 680px;
-    height: max(660px, var(--ef-dialog-height, 0) * 1px);
+    height: max(660px, var(--ef-dialog-height, 0px));
     max-width: 94vw;
     max-height: 92vh;
     max-height: 92dvh;
@@ -27,6 +88,27 @@ dialog.ef-frame-dialog[open] {
 
 dialog.ef-frame-dialog::backdrop {
     background: rgba(15, 23, 42, .45);
+}
+
+.modern-v2 dialog.ef-frame-dialog.fm-picker {
+    background: var(--ui-surface);
+    color: var(--ui-text);
+    border: 1px solid var(--ui-border);
+}
+.modern-v2 .fm-picker .ef-frame-dialog-bar {
+    border-color: var(--ui-border);
+}
+.modern-v2 .fm-picker .ef-frame-dialog-bar output {
+    color: var(--ui-accent-text);
+}
+.modern-v2 .fm-picker .ef-frame-dialog-bar button.fm-media-button {
+    background: var(--ui-accent-soft);
+    color: var(--ui-accent-text);
+}
+@media (min-width: 701px) and (min-height: 541px) {
+    .modern-v2 dialog.ef-frame-dialog.fm-picker {
+        height: max(540px, var(--ef-dialog-height, 0px));
+    }
 }
 
 .ef-frame-dialog-bar {

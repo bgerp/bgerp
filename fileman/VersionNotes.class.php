@@ -59,7 +59,7 @@ class fileman_VersionNotes extends core_Manager
     {
         return !empty($file->id) && ($file->state ?? '') !== 'rejected' && core_Users::getCurrent() > 0 && core_Users::isPowerUser()
             && fileman_Files::haveRightFor('single', $file) && fileman_Files::haveRightFor('download', $file)
-            && (!$write || fileman_Files::haveRightFor('editfile', $file)) && self::storageReady();
+            && (!$write || (!fileman_Files::isBlank($file) && fileman_Files::haveRightFor('editfile', $file))) && self::storageReady();
     }
 
 

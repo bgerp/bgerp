@@ -17,7 +17,10 @@ class fileman_HexRenderer
         $themeClass = $isDark ? 'hex-dark' : 'hex-light';
         $html = self::getStyles();
         $html .= '<div class="hex-container ' . $themeClass . '" id="hex-viewer">';
-        $html .= self::renderHeader();
+
+        // Широчина според последния адрес, за да са подравнени редовете
+        $addrLen = max(4, strlen(dechex($offset + $totalLen)));
+        $html .= self::renderHeader($addrLen);
 
         // 2. Рендиране на редовете (по 16 байта)
         for ($rowStart = 0; $rowStart < $totalLen; $rowStart += 16) {
@@ -25,7 +28,7 @@ class fileman_HexRenderer
             $html .= '<div class="hex-row">';
             
             // Адресна колона
-            $html .= '<span class="hex-addr">' . sprintf('%04X', $rowAddr & 0xFFFF) . '</span>';
+            $html .= '<span class="hex-addr">' . sprintf("%0{$addrLen}X", $rowAddr) . '</span>';
             
             // Hex колона
             $html .= '<span class="hex-bytes">';
@@ -124,9 +127,9 @@ class fileman_HexRenderer
         return $map;
     }
 
-    private static function renderHeader(): string
+    private static function renderHeader(int $addrLen): string
     {
-        $h = '<div class="hex-row hex-header"><span class="hex-addr">ADDR</span>';
+        $h = '<div class="hex-row hex-header"><span class="hex-addr">' . str_pad('ADDR', $addrLen) . '</span>';
         $h .= '<span class="hex-bytes">';
         for ($i = 0; $i < 16; $i++) {
             $h .= '<span class="b">' . strtoupper(dechex($i)) . '</span>' . (($i % 4 == 3 && $i < 15) ? '  ' : ' ');
@@ -158,6 +161,20 @@ class fileman_HexRenderer
             .hover { background: #3e3e3e !important; color: #fff !important; }
             .hex-light .hover { background: #d0d0d0 !important; }
             .active { background: #264f78 !important; color: #fff !important; }
+        </style>';
+    }
+
+    /**
+     * Стилове за страниците - вградената страница не зарежда общите стилове.
+     * Цветовете са полупрозрачни, за да се четат и на светла, и на тъмна тема.
+     */
+    public static function getPagerStyles(): string
+    {
+        return '<style>
+            .pages { display: flex; flex-wrap: wrap; gap: 4px; margin: 10px 0; font-family: Arial, sans-serif; font-size: 14px; }
+            .pages a.pager { min-width: 20px; padding: 5px 8px; text-align: center; text-decoration: none; border: 1px solid rgba(128, 128, 128, 0.5); border-radius: 4px; }
+            .pages a.pager:hover { background: rgba(128, 128, 128, 0.2); }
+            .pages a.pagerSelected { font-weight: bold; background: rgba(128, 128, 128, 0.35); }
         </style>';
     }
 

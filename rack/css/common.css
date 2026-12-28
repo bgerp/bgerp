@@ -72,3 +72,91 @@ td.rack-same {
 .rackRevisionRow {
     background-color: #ff6b4b;
 }
+
+.rack-grid {
+    border: 1px solid #bbb;
+    margin-bottom: 15px;
+}
+
+.rack-grid td {
+    padding: 3px;
+    font-size: .8em;
+    border-inline: 1px solid #bbb;
+    color: #647184;
+}
+
+.rack-grid .rack-column-start { border-left: 2px solid #999; border-right: 0; }
+.rack-grid .rack-column-end { border-right: 2px solid #999; border-left: 0; }
+.rack-grid .rack-occupied a { color: #101722; }
+.rack-grid .rack-outgoing { text-decoration: underline; }
+.rack-grid .rack-unusable { background: #d3d3d35c; color: #535961; text-align: center; }
+.rack-grid .rack-reserved { color: #885600; background: #fff3cc; }
+.rack-grid .rack-reserved-product { color: #ffe666; background: #000b80c7; }
+.rack-grid .rack-incoming, .rack-number, .rack-free { color: #14743b; }
+.rack-stats .quiet { color: #555f70; }
+.rack-stats-heading { background: #eee; }
+.rack-summary { background: #ddd; color: #222; text-align: center; }
+.rack-short { color: #a32028; }
+.rack-matched { color: #515c69; }
+.rack-excess { color: #4045af; }
+
+.rack-zone-check {
+    display: inline-block;
+    max-width: 100%;
+    min-width: min(100%, 520px);
+    overflow-x: auto;
+    margin-top: 6px;
+}
+
+.rack-check-title {
+    background: var(--ui-bg-muted, #b8b8b8);
+    color: var(--ui-heading, #111);
+    padding: 6px 8px;
+    line-height: 24px;
+    font-weight: bold;
+}
+
+.rack-zone-check th {
+    background: var(--ui-bg-soft, #eee);
+    border: 1px solid var(--ui-border-strong, #c8c8c8);
+}
+.rack-zone-check table.listTable > tbody > tr > td { border: 1px solid var(--ui-border, #d4d4d4); }
+.rack-zone-check .rack-check-error td { background: #f1d0d0; color: #551111; }
+
+@media screen {
+    html.v2-dark .rack-grid {
+        background: var(--ui-surface);
+        border-color: var(--ui-border-strong);
+    }
+
+    html.v2-dark .rack-grid td {
+        border-color: var(--ui-border);
+        color: var(--ui-text-muted);
+    }
+
+    html.v2-dark .rack-grid .rack-column-start,
+    html.v2-dark .rack-grid .rack-column-end { border-color: var(--ui-border-strong); }
+
+    /* Затъмняваме както цвета на един артикул, така и градиента на няколко артикула. */
+    html.v2-dark .rack-grid .rack-occupied {
+        background-color: #646978;
+        background-image: linear-gradient(#646978, #646978);
+        background-blend-mode: multiply;
+    }
+
+    html.v2-dark .rack-grid .rack-occupied a { color: var(--ui-heading); }
+    html.v2-dark .rack-grid .rack-unusable { color: var(--ui-text-muted); background: var(--ui-canvas); }
+    html.v2-dark .rack-grid .rack-reserved { color: #ffd28b; background: #403422; }
+    html.v2-dark .rack-grid .rack-reserved-product { color: #ffe666; background: #233d73; }
+    html.v2-dark .rack-grid .rack-incoming { background: #203d34; }
+    html.v2-dark .rack-grid .rack-incoming, html.v2-dark .rack-number, html.v2-dark .rack-free { color: #7de2a1; }
+    html.v2-dark .rack-stats-heading, html.v2-dark .rack-summary {
+        background: var(--ui-bg-muted);
+        color: var(--ui-heading);
+    }
+    html.v2-dark .rackRevisionRow { background-color: #452531; }
+    html.v2-dark .rack-short { color: #ff9a9f; }
+    html.v2-dark .rack-matched { color: var(--ui-text-soft); }
+    html.v2-dark .rack-excess { color: #b4bbff; }
+    html.v2-dark .rack-check-error td { background: #452531; color: #ffb5b8; }
+}

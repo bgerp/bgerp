@@ -42,6 +42,11 @@ class speedy_Adapter extends core_BaseClass
      */
     public static function call($param, $jsonData = array(), $parseResponse = true)
     {
+        // Тестовата инсталация не създава и не отказва истински товарителници
+        if (defined('DEV_SERVER') && (DEV_SERVER === true) && in_array(trim($param, '/'), array('shipment', 'shipment/cancel', 'pickup'))) {
+            throw new core_exception_Expect('Тестова инсталация - заявката не е изпратена към куриера', 'Несъответствие');
+        }
+
         // Подготовка на урл-то и параметрите
         $url = static::prepareUrl($param);
         $loginData = static::getLoginData();

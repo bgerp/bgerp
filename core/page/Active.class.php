@@ -60,6 +60,16 @@ class core_page_Active extends page_Html
         $this->push('css/Application.css', 'CSS');
         $this->push('css/internalTheme.css', 'CSS');
         
+        // Копие на работеща база изглежда като истинската система - отбелязва се на всяка страница
+        if (defined('DEV_SERVER') && (DEV_SERVER === true)) {
+            $this->append("
+                html::after {content: '" . tr('Тестова инсталация||Test installation') . "'; position: fixed; bottom: 0; left: 0;
+                    z-index: 100000; padding: 1px 12px 2px; border-radius: 0 6px 0 0; background: #c62828; color: #fff;
+                    font: bold 11px/16px Arial, sans-serif; text-transform: uppercase; white-space: nowrap; pointer-events: none;}
+                html::before {content: ''; position: fixed; top: 0; left: 0; right: 0; height: 3px; z-index: 100000; background: #c62828; pointer-events: none;}
+                ", 'STYLES');
+        }
+
         jquery_Jquery::enable($this);
         $this->push('js/efCommon.js', 'JS');
         if (core_Users::getCurrent() > 0 && core_Packs::isInstalled('fileman') && !Mode::isReadOnly()) {

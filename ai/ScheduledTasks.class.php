@@ -1360,6 +1360,8 @@ class ai_ScheduledTasks extends core_Master
             return false;
         }
         if (!$startDue) return false;
+        // Копие на работещата база не стартира задачите само; ръчното стартиране остава за тестове
+        if (defined('DEV_SERVER') && DEV_SERVER === true) return false;
         if (empty($rec->nextRunOn) || $rec->nextRunOn > dt::now()) return;
         expect(self::eligible($rec->ownerId), 'Собственикът е неактивен или няма необходимите права.');
         $watch = self::changedFolders($rec, $snapshot);

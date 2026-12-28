@@ -336,7 +336,7 @@ abstract class rack_MovementAbstract extends core_Manager
         if ($filterRec = $data->listFilter->rec) {
             if(!empty($filterRec->storeId)){
                 $data->query->where("#storeId = {$filterRec->storeId}");
-                $data->title = "{$mvc->title} |*<b style='color:green'>" . store_Stores::getHyperlink($filterRec->storeId, true) . "</b>";
+                $data->title = "{$mvc->title} |*<b class='green'>" . store_Stores::getHyperlink($filterRec->storeId, true) . "</b>";
             }
 
             if (in_array($filterRec->state1 ?? null, array('active', 'closed', 'pending', 'waiting'))) {

@@ -351,9 +351,9 @@ class planning_reports_PlanningImpl extends frame_BaseDriver
                     }
                 }
                 
-                $data->rows[$id]->ordered = $row->quantity . "<br><span style='color:#0066FF'>{$row->quantityJob}</span>";
-                $data->rows[$id]->delivered = $row->quantityDelivered . "<br><span style='color:#0066FF'>{$row->quantityProduced}</span>";
-                $data->rows[$id]->dt = $row->dateSale . "<br><span style='color:#0066FF'>{$row->date}</span>";
+                $data->rows[$id]->ordered = $row->quantity . "<br><span style='color:var(--ui-info, #0066FF)'>{$row->quantityJob}</span>";
+                $data->rows[$id]->delivered = $row->quantityDelivered . "<br><span style='color:var(--ui-info, #0066FF)'>{$row->quantityProduced}</span>";
+                $data->rows[$id]->dt = $row->dateSale . "<br><span style='color:var(--ui-info, #0066FF)'>{$row->date}</span>";
                 
                 // Задаваме уникален номер на контейнера в който ще се реплейсва туултипа
                 $data->rec->id ++;
@@ -363,11 +363,11 @@ class planning_reports_PlanningImpl extends frame_BaseDriver
                 $arrow = ht::createElement('span', array('class' => 'anchor-arrow tooltip-arrow-link'), $arrowImg, true);
                 
                 if (isset($data->rows[$id]->quantityToDeliver, $data->rows[$id]->quantityToProduced)) {
-                    $data->rows[$id]->toDelivered = "{$arrow}&nbsp;" . $data->rows[$id]->quantityToDeliver . "<br>{$arrow}&nbsp;<span style='color:#0066FF'>{$data->rows[$id]->quantityToProduced}</span>";
+                    $data->rows[$id]->toDelivered = "{$arrow}&nbsp;" . $data->rows[$id]->quantityToDeliver . "<br>{$arrow}&nbsp;<span style='color:var(--ui-info, #0066FF)'>{$data->rows[$id]->quantityToProduced}</span>";
                 } elseif (isset($data->rows[$id]->quantityToDeliver)) {
                     $data->rows[$id]->toDelivered = "{$arrow}&nbsp;" . $data->rows[$id]->quantityToDeliver;
                 } else {
-                    $data->rows[$id]->toDelivered = "<br>{$arrow}&nbsp;<span style='color:#0066FF'>{$data->rows[$id]->quantityToProduced}</span>";
+                    $data->rows[$id]->toDelivered = "<br>{$arrow}&nbsp;<span style='color:var(--ui-info, #0066FF)'>{$data->rows[$id]->quantityToProduced}</span>";
                 }
             }
         }
@@ -448,8 +448,8 @@ class planning_reports_PlanningImpl extends frame_BaseDriver
         $data->listFields = array(
             'id' => 'Име (код)',
             'ordered' => 'Продажба / Производство->|*<small>Поръчано</small>',
-            'delivered' => "Продажба / Производство->|*<small>Доставено<br><span style='color:#0066FF'>Произведено</small></span>",
-            'toDelivered' => "Продажба / Производство->|*<small>За доставяне<br><span style='color:#0066FF'>За производство</small><span>",
+            'delivered' => "Продажба / Производство->|*<small>Доставено<br><span style='color:var(--ui-info, #0066FF)'>Произведено</small></span>",
+            'toDelivered' => "Продажба / Производство->|*<small>За доставяне<br><span style='color:var(--ui-info, #0066FF)'>За производство</small><span>",
             'dt' => 'Продажба / Производство->|*<small>Дата</small>',
             'inStore' => 'На склад',
         );
