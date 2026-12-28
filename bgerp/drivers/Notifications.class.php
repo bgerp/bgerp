@@ -286,53 +286,21 @@ class bgerp_drivers_Notifications extends core_BaseClass
         $nSearchVal = isset($nSearchVal) ? $nSearchVal : '';
         $cArr[] = $nSearchVal;
         
-        // Намираме времето на последния запис
+        $cArr[] = bgerp_Notifications::getUserVersion($userId);
+
+        // Скорошните известия стоят най-отгоре - кешът се сменя, когато някое излезе от този период
+        $modifiedBefore = dt::subtractSecs($this->showOpenTopTime);
         $query = bgerp_Notifications::getQuery();
         $query->where("#userId = {$userId}");
-        $query->limit(1);
-        
-        $cQuery = clone $query;
-        
-        $query->XPR('modifiedOnTop', 'datetime', 'IF((#modifiedOn > #lastTime), #modifiedOn, #lastTime)');
-        $query->orderBy('#modifiedOnTop', 'DESC');
-        
-        $lastRec = $query->fetch() ?: null;
-        $lRecModifiedOnTop = $lastRec->modifiedOnTop ?? null;
-        
-        $now = dt::now();
-        
-        // Ако времето на промяна съвпада с текущото
-        if ($lRecModifiedOnTop >= $now) {
-            $lRecModifiedOnTop = dt::subtractSecs(5, $now);
+        $query->where(array("#modifiedOn >= '[#1#]'", $modifiedBefore));
+        $query->orWhere(array("#lastTime >= '[#1#]'", $modifiedBefore));
+        $query->show('id');
+        $recentArr = array();
+        while ($rec = $query->fetch()) {
+            $recentArr[] = $rec->id;
         }
-        
-        $lastModifiedOnKey = $lRecModifiedOnTop;
-        $lastModifiedOnKey .= '|' . ($lastRec->id ?? null);
-        
-        // Инвалидиране на кеша след 5 минути
-        $lastModifiedOnKey .= '|' . (int) (dt::mysql2timestamp($lRecModifiedOnTop) / 300);
-        
-        $modifiedBefore = dt::subtractSecs($this->showOpenTopTime);
-        
-        // Инвалидиране на кеша след запазване на подредбата - да не стои запазено до следващото инвалидиране
-        $cQuery->where(array("#modifiedOn > '[#1#]'", $modifiedBefore));
-        $cQuery->orWhere(array("#lastTime > '[#1#]'", $modifiedBefore));
-        $cQuery->limit(1);
-        $cQuery->orderBy('modifiedOn', 'DESC');
-        $cQuery->orderBy('lastTime', 'DESC');
-        if ($cLastRec = $cQuery->fetch()) {
-            $lRecLastTime = $lastRec->lastTime;
-            
-            // Ако времето на промяна съвпада с текущото
-            if ($lRecLastTime >= $now) {
-                $lRecLastTime = dt::subtractSecs(5, $now);
-            }
-            
-            $lastModifiedOnKey .= '|' . $lRecLastTime;
-            $lastModifiedOnKey .= '|' . $cLastRec->id;
-        }
-        
-        $cArr[] = $lastModifiedOnKey;
+        sort($recentArr);
+        $cArr[] = implode(',', $recentArr);
         
         return md5(implode('|', $cArr));
     }

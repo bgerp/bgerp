@@ -6,22 +6,38 @@ function tooltipCustom(closeUrl){
 			$('.tooltip-text').css("display","block");
 		}
 	
-		//изчислява на позицията на стрелката
-		setArrowPosition();
-		
-		//задава като max-width на тултипа разстоянието до активния таб
-		setTooltipMaxWidth();
-		
-		//при резайзване на прозореца изчисляваме отново позицията на стрелката
-		$(window).resize( function() {
-			setArrowPosition();
+		var positionHelp = setArrowPosition;
+		var button = $('.modern-v2 .tab-row .tooltip-button');
+		if (button.length && checkVisibility.length) {
+			// Панелът е широк колкото съдържанието. Стрелката следва центъра на „?“.
+			var arrow = checkVisibility.children('.tooltip-arrow');
+			positionHelp = function () {
+				var icon = button[0].getBoundingClientRect();
+				var panel = checkVisibility[0].getBoundingClientRect();
+				var center = icon.left + icon.width / 2 - panel.left;
+				arrow.css('left', center).toggle(center > 14 && center < panel.width - 14);
+			};
+
+			// Основните табове и минитабовете се превъртат в различни контейнери.
+			button.parents('.tab-row, .row-holder').on('scroll', positionHelp);
+			if (window.ResizeObserver) {
+				new ResizeObserver(positionHelp).observe(button.closest('.tab-row')[0]);
+			} else {
+				$(window).on('resize', positionHelp);
+			}
+		} else {
 			setTooltipMaxWidth();
-		});
+			$(window).on('resize', function () {
+				setArrowPosition();
+				setTooltipMaxWidth();
+			});
+		}
+		positionHelp();
 
 		//при клик на бутона, да се скрива и показва инфото и да се изчисли позицията на стрелката
 		 $('.tooltip-button').click(function(e) {
 		     $('.tooltip-text').fadeToggle("slow");
-		     setArrowPosition();
+		     positionHelp();
 		     e.stopPropagation();
 		 });
 		

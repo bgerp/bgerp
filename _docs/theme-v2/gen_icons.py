@@ -118,7 +118,7 @@ MAP = {
     'heart_empty': 'heart', 'emotion_smile': 'mood-smile', 'emotion_alert_yellow': 'alert-triangle',
     'red-warning': 'alert-triangle', 'warning-gray': 'alert-triangle', 'error': 'alert-circle',
     'error-red': 'alert-circle', 'dialog_error': 'alert-circle', 'green-info': 'info-circle', 'info-icon': 'info-circle',
-    'info-16': 'info-circle', 'help_contents': 'help', 'help_icon': 'help', 'support': 'lifebuoy',
+    'info-16': 'info-circle', 'help_contents': 'help', 'help_icon': 'help', 'question': 'help', 'support': 'lifebuoy',
     'lightbulb': 'bulb', 'lightbulb_off': 'bulb-off', 'hand-point': 'hand-click', 'choose-icon': 'hand-click',
     'hand': 'hand-stop', 'circle-icon': 'circle',
     # навигация

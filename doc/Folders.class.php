@@ -2072,6 +2072,15 @@ class doc_Folders extends core_Master
 
         $row = $this->recToVerbal($rec, 'title');
         $form->title = 'Настройка на|* ' . $row->title;
+
+        // Личният изглед не се редактира от името на друг потребител или екип.
+        $view = core_ListSettings::getView('doc_Threads');
+        if ($view && ($form->rec->_userOrRole ?? null) == core_Users::getCurrent()) {
+            $threads = cls::get('doc_Threads');
+            if (core_ListSettings::enabled($threads) && $threads->haveRightFor('list')) {
+                $this->prepareThreadView($form, $threads, $view);
+            }
+        }
         
         // Добавяме функционални полета
         $form->FNC('newDoc', 'enum(default=Автоматично, yes=Винаги, no=Никога)', 'caption=Известяване при->Нов документ, input=input');
@@ -2080,9 +2089,10 @@ class doc_Folders extends core_Master
         $form->FNC('stateChange', 'enum(default=Автоматично, yes=Винаги, no=Никога)', 'caption=Известяване при->Промяна на състоянието на документ, input=input');
         $form->FNC('folOpenings', 'enum(default=Автоматично, yes=Винаги, no=Никога)', 'caption=Известяване при->Отворени теми, input=input');
         $form->FNC('personalEmailIncoming', 'enum(default=Автоматично, yes=Винаги, no=Никога)', 'caption=Известяване при->Личен имейл, input=input');
-        $form->FNC('perPage', 'enum(default=Автоматично, 10=10, 20=20, 40=40, 100=100, 200=200)', 'caption=Теми на една страница->Брой, input=input');
-        
-        $form->FNC('ordering', 'enum(default=Автоматично, ' . doc_Threads::filterList . ')', 'caption=Подредба на темите->Правило, input=input');
+        if (empty($form->threadView)) {
+            $form->FNC('perPage', core_ListSettings::PAGE_SIZE_TYPE, 'caption=Теми на една страница->Брой, input=input');
+            $form->FNC('ordering', 'enum(default=Автоматично, ' . doc_Threads::filterList . ')', 'caption=Подредба на темите->Правило, input=input');
+        }
         
         $pu = core_Roles::fetchByName('powerUser');
         $form->FNC('shareUsers', "type_Keylist(mvc=core_Users, select=nick, where=#state !\\= \\'rejected\\' AND #roles LIKE \\'%|{$pu}|%\\', allowEmpty)", 'caption=Група от потребители за споделяне->Потребители, input=input, allowEmpty');
@@ -2148,7 +2158,10 @@ class doc_Folders extends core_Master
         $form->setDefault('personalEmailIncoming', 'default');
         $form->setDefault('newThread', 'default');
         $form->setDefault('newDoc', 'default');
-        $form->setDefault('shareMaxCnt', 10);
+        // Записът на изгледа не бива да заменя наследен лимит за споделяне.
+        if (empty($form->threadView)) {
+            $form->setDefault('shareMaxCnt', 10);
+        }
 
         // Сетваме стринг за подразбиране
         $defaultStr = 'По подразбиране|*: ';
@@ -2158,11 +2171,60 @@ class doc_Folders extends core_Master
         
         // Сетваме стойност по подразбиране
         $form->setParams('folOpenings', array($paramType => $defaultStr . '|Винаги'));
-        $form->setParams('perPage', array($paramType => $defaultStr . '20'));
+        if (empty($form->threadView)) {
+            $form->setParams('perPage', array($paramType => $defaultStr . '20'));
+        }
         $form->setParams('ordering', array($paramType => $defaultStr . '|Първо отворените'));
     }
     
     
+    /**
+     * Броят теми в папката има предимство пред личния за този екран.
+     */
+    private function prepareThreadView($form, $threads, $view)
+    {
+        $prefs = core_ListSettings::load($threads);
+        $form->threadView = $view;
+        $form->threadPreferences = $prefs;
+        $form->folderPerPage = $form->rec->perPage ?? 'default';
+        $form->formAttr['id'] = 'listSettingsForm';
+        $group = 'Изглед на темите->';
+        core_ListSettings::addColumnFields($form, $view, $prefs, $group);
+        $form->setInfoBeforeField($view['preview'] ? 'lines' : 'columns',
+            '<small>' . tr('Колоните и редовете в клетка важат за всички папки на този екран.') . '</small>');
+        $form->FNC('ordering', 'enum(default=Автоматично, ' . doc_Threads::filterList . ')', "caption={$group}Подредба, input=input");
+        $form->FNC('pageScope', 'enum(folder=Само за тази папка,all=По подразбиране за всички папки)', "caption={$group}Обхват за броя теми, input=input, maxRadio=0, class=w75, mandatory");
+        $form->setDefault('pageScope', 'folder');
+        $form->FNC('perPage', core_ListSettings::PAGE_SIZE_TYPE, "caption={$group}Теми на страница, input=input, mandatory");
+
+        // При смяна на обхвата показваме неговата стойност, без да презареждаме формата.
+        $inherited = core_Settings::fetchKey($form->rec->_key ?? '', core_Users::getCurrent(), false);
+        $default = $threads->listItemsPerPage;
+        $folderDefault = $inherited['perPage'] ?? $prefs['perPage'] ?? $default;
+        $form->setFieldAttr('pageScope', array(
+            'data-folder' => $form->folderPerPage,
+            'data-all' => $prefs['perPage'] ?? 'default',
+            'data-folder-default' => $folderDefault,
+            'data-all-default' => $default,
+            'onchange' => "var p = $(this.form.elements.perPage), d = this.dataset;"
+                . " p.find('option:first').text(d.auto + ' (' + d[this.value + 'Default'] + ')');"
+                . " p.val(d[this.value]).trigger('change');",
+            'data-auto' => tr('Автоматично'),
+        ));
+        $size = Request::get('pageScope') === 'all' ? $default : $folderDefault;
+        $form->getFieldType('perPage')->options['default'] = 'Автоматично|* (' . $size . ')';
+
+        // Нулирането засяга само личния изглед, без да записва формата на папката.
+        if ($prefs) {
+            $form->toolbar->addSbBtn('Нулирай изгледа', 'reset', array(
+                'order' => 11, 'ef_icon' => 'img/16/arrow_refresh.png',
+                'formaction' => core_ListSettings::getEditUrl($threads, $view, getRetUrl()),
+                'warning' => 'Да се върне ли стандартният изглед за всички папки на този екран? Промените по папката няма да бъдат записани.',
+            ));
+        }
+    }
+
+
     /**
      * Проверява формата за настройки
      *
@@ -2172,6 +2234,42 @@ class doc_Folders extends core_Master
      */
     public function checkSettingsForm(&$form)
     {
+        if (empty($form->threadView)) {
+            // Стара форма след смяна на темата или на режима на екрана.
+            if (Request::get('pageScope') !== null) {
+                $form->setError('perPage', 'Отворете настройките отново от списъка с теми');
+            }
+
+            return;
+        }
+
+        expect(($_SERVER['REQUEST_METHOD'] ?? '') === 'POST');
+        expect(($form->rec->_userOrRole ?? null) == core_Users::getCurrent());
+        $all = ($form->rec->pageScope ?? null) === 'all';
+        $form->newThreadPreferences = core_ListSettings::readPreferences($form, $form->threadView, $form->threadPreferences, $all);
+        if (!$form->isSubmitted()) {
+            return;
+        }
+
+        // В ключа на папката остават само нейните настройки.
+        if ($all) {
+            $form->rec->perPage = $form->folderPerPage;
+        }
+        unset($form->rec->pageScope, $form->rec->columns, $form->rec->lines);
+    }
+
+
+    public static function on_AfterSaveSettings($mvc, $form, &$retUrl)
+    {
+        if (empty($form->threadView)) {
+            return;
+        }
+
+        $view = $form->threadView;
+        core_ListSettings::savePreferences($view, $form->threadPreferences, $form->newThreadPreferences, $retUrl);
+        if (($form->rec->perPage ?? 'default') != $form->folderPerPage) {
+            unset($retUrl[$view['pageVar']], $retUrl['PerPage']);
+        }
     }
     
     

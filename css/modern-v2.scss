@@ -57,6 +57,17 @@ $st-debit: #16a34a;
 $st-credit: #dc2626;
 $st-late: #dc2626;
 
+// Монохромни SVG икони, които следват цвета на елемента при смяна на темата.
+@mixin v2-symbol($path, $fill: none) {
+    --ui-symbol: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='#{$fill}' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='#{$path}'/%3E%3C/svg%3E");
+}
+
+@mixin v2-symbol-mask {
+    background: currentColor;
+    -webkit-mask: var(--ui-symbol) center / contain no-repeat;
+    mask: var(--ui-symbol) center / contain no-repeat;
+}
+
 @mixin v2-field-icons($stroke) {
     --ui-location-icon: url("data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 width=%2716%27 height=%2716%27 viewBox=%270 0 24 24%27 fill=%27none%27 stroke=%27%23#{$stroke}%27 stroke-width=%272%27 stroke-linejoin=%27round%27%3E%3Cpath d=%27M20 10c0 5-8 12-8 12S4 15 4 10a8 8 0 1 1 16 0Z%27/%3E%3Ccircle cx=%2712%27 cy=%2710%27 r=%273%27/%3E%3C/svg%3E");
     --ui-combo-arrow: url("data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 width=%2716%27 height=%2716%27 viewBox=%270 0 24 24%27 fill=%27none%27 stroke=%27%23#{$stroke}%27 stroke-width=%272%27 stroke-linecap=%27round%27 stroke-linejoin=%27round%27%3E%3Cpath d=%27M6 9l6 6 6 -6%27/%3E%3C/svg%3E");
@@ -2448,9 +2459,15 @@ table.listTable {
     }
 }
 
-/* Видимите колони се избират в отделна форма. Дългите заглавия се пренасят. */
+/* Настройки на списъка, включително в общата форма на папката. */
+#listSettingsForm input[type="submit"][formaction] {
+    background-color: $ui-surface;
+    border-color: $ui-border-strong !important;
+    &:hover { background-color: $ui-bg-hover; }
+}
+
 .narrow #listSettingsForm {
-    select:not(.select2-hidden-accessible), select + .select2 {
+    select:not(.select2-hidden-accessible):not(.combo), select + .select2 {
         width: 100% !important;
     }
     .toolbar {
@@ -2468,8 +2485,8 @@ table.listTable {
 .narrow #listSettingsForm table.keylist {
     display: block;
     tbody {
-        display: grid;
-        grid-template-columns: unquote("repeat(auto-fit, minmax(min(100%, 8em), 1fr))");
+        display: flex;
+        flex-wrap: wrap;
         gap: 0.3em 0.5em;
     }
     tr { display: contents; }
@@ -2478,9 +2495,24 @@ table.listTable {
         align-items: center;
         white-space: normal;
         min-width: 0;
+        // setFormElementsWidth изчислява ширина за първоначалния брой колони.
+        max-width: none !important;
         min-height: 2em;
     }
     label { white-space: normal; overflow-wrap: anywhere; }
+}
+
+.narrow #listSettingsForm .filed-columns table.keylist tbody {
+    display: grid;
+    grid-template-columns: unquote("repeat(auto-fit, minmax(min(100%, 7em), 1fr))");
+}
+
+.narrow #listSettingsForm select[name="pageScope"] + .select2 {
+    .select2-selection, .select2-selection__rendered {
+        height: auto !important;
+        max-height: none !important;
+        white-space: normal;
+    }
 }
 
 /* Преглед на дългите стойности в списъците. При печат остава целият текст. */
@@ -2497,33 +2529,30 @@ table.listTable {
         min-width: unquote("min(13em, 52vw)");
     }
 
-    .v2-cell:not(.v2-cell-cut),
-    .v2-cell:not(.v2-cell-cut) > .v2-cell-value {
-        display: contents;
-        line-height: inherit;
-    }
-
-    .v2-cell-cut {
-        position: relative;
+    // Височината на всеки ред зависи и от иконите и отстоянията в него.
+    .v2-cell {
         white-space: normal;
-        cursor: pointer;
         > .v2-cell-value {
+            display: -webkit-box;
+            -webkit-box-orient: vertical;
+            -webkit-line-clamp: var(--cell-lines);
             line-height: 1.3;
             overflow-wrap: break-word;
-            max-height: unquote("calc(1.3em * var(--cell-lines))");
             overflow: hidden;
             > .richtext {
                 margin: 0;
                 line-height: inherit;
             }
         }
-        &[role="button"] > .v2-cell-value {
-            display: -webkit-box;
-            -webkit-box-orient: vertical;
-            -webkit-line-clamp: var(--cell-lines);
-        }
+    }
+
+    .v2-cell-cut {
+        position: relative;
+        cursor: pointer;
         &:not([role]) > .v2-cell-value {
             width: unquote("calc(100% - 1.8em)");
+            // При навигация с Tab фокусът може да стигне и до скрита връзка.
+            &:has(a:focus-visible) { -webkit-line-clamp: unset; }
         }
     }
 
@@ -2534,9 +2563,8 @@ table.listTable {
         li { margin-top: 0; }
     }
 
-    .v2-cell-cut[role="button"] > .v2-cell-value:has(> .dump) {
+    .v2-cell[role="button"] > .v2-cell-value:has(> .dump) {
         display: block;
-        max-height: none;
         > .dump {
             max-height: unquote("calc(1.5em * var(--cell-lines))");
             overflow: hidden;
@@ -2555,16 +2583,18 @@ table.listTable {
         }
     }
 
-    // При връзка многоточието е отделна цел за докосване, но изглежда като част от текста.
+    // При връзка прегледът има отделен бутон. Многоточието е от line-clamp.
     table.listTable .v2-cell-cut > button.v2-cell-more {
-        display: block;
+        display: flex;
+        justify-content: center;
+        align-items: flex-end;
         position: absolute;
         bottom: 0;
         right: 0;
         width: 1.8em;
         height: unquote("min(2em, 100%)");
         margin: 0;
-        padding: 0.6em 0 0 !important;
+        padding: 0 0 0.15em !important;
         font: inherit;
         color: $ui-link;
         border: none !important;
@@ -2572,6 +2602,14 @@ table.listTable {
         background: transparent;
         box-shadow: none;
         cursor: pointer;
+        &:before {
+            @include v2-symbol("M14 4h6v6M20 4l-6 6M10 20H4v-6M4 20l6-6");
+            @include v2-symbol-mask;
+            content: "";
+            width: 1em;
+            height: 1em;
+        }
+        &:hover, &:focus-visible { color: $ui-link-hover; }
     }
 
     .v2-cell-dialog {
@@ -2949,6 +2987,74 @@ td.rowtools-column > a.linkWithIcon:focus-visible {
 }
 
 
+// Изпращанията и останалите справки от doclog ползват една таблица, понякога без табове.
+@media screen {
+    .single-thread .document .docStatistic {
+        > div.alphabet:has(.detail-info.log) {
+            > .tab-row {
+                padding-left: 0;
+                top: 0;
+                margin-bottom: 4px;
+            }
+            > .tab-page {
+                top: 0;
+                border: none;
+                box-shadow: none;
+                border-radius: 0;
+            }
+        }
+
+        .detail-info.log {
+            .stateIndicator {
+                width: 8px;
+                height: 8px;
+                border: none;
+                border-radius: 50%;
+                vertical-align: middle;
+                margin-right: 3px;
+            }
+            .inline-date { vertical-align: middle; }
+            .vislog-country, .vislog-ip, .vislog-cnt {
+                display: inline-block;
+                border-color: $ui-border;
+                border-radius: 4px;
+                padding: 1px 4px;
+                background-color: $ui-bg-muted;
+            }
+            > .groupList > table.listTable {
+                width: 100%;
+                border: 1px solid $ui-border;
+                border-radius: $ui-radius;
+                border-collapse: separate;
+                border-spacing: 0;
+                > thead > tr > th, > tbody > tr > td {
+                    padding: 7px 10px !important;
+                    text-align: left;
+                    border: none;
+                    border-radius: 0 !important;
+                }
+                > thead > tr > th {
+                    background: $ui-bg-soft !important;
+                    color: $ui-text-soft !important;
+                    border-bottom: 1px solid $ui-border;
+                }
+                > tbody > tr > td {
+                    background-color: transparent !important;
+                    &:first-child { white-space: nowrap; }
+                }
+                // core_TableView поставя всеки запис в отделен tbody.
+                > tbody + tbody > tr > td { border-top: 1px solid $ui-border; }
+                tr.logs-type-info, tr.logs-type-read { background-color: $ui-surface; }
+                tr.row-state-returned {
+                    background-color: rgba($st-rejected, 0.09);
+                    --ui-row-hover: rgba($st-rejected, 0.15);
+                    > td:first-child { box-shadow: inset 3px 0 $st-rejected; }
+                }
+            }
+        }
+    }
+}
+
 /* =========================================================================
    Странициране: отделни бутончета
    ========================================================================= */
@@ -3197,17 +3303,6 @@ div.statuses-error {
     border-radius: $ui-radius-sm;
 }
 
-// Монохромни SVG икони, които следват цвета на елемента при смяна на темата.
-@mixin v2-symbol($path, $fill: none) {
-    --ui-symbol: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='#{$fill}' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='#{$path}'/%3E%3C/svg%3E");
-}
-
-@mixin v2-symbol-mask {
-    background: currentColor;
-    -webkit-mask: var(--ui-symbol) center / contain no-repeat;
-    mask: var(--ui-symbol) center / contain no-repeat;
-}
-
 @media screen {
     .modern-v2 .toast-container {
         // При много съобщения и най-горното остава достъпно на малък екран.
@@ -3307,15 +3402,93 @@ div.statuses-error {
 }
 
 
-/* =========================================================================
-   Разни
-   ========================================================================= */
-.narrow .tooltip-text {
-    top: -3px !important;
-}
-.tooltip-button img {
-    width: 13px !important;
-    height: 13px !important;
+/* Контекстна помощ към активния таб (help_Plugin) */
+@media screen {
+    .modern-v2.narrow .alphabet .tab-row:has(.tooltip-button) {
+        max-width: 100%;
+    }
+    .modern-v2 .tab-row .tooltip-button {
+        top: 0 !important;
+        margin-left: 6px;
+        img { position: absolute; opacity: 0; }
+        &:before {
+            @include v2-symbol("M22 12a10 10 0 1 1-20 0 10 10 0 1 1 20 0ZM9 9a3 3 0 1 1 4.5 2.6C12.5 12.2 12 12.7 12 14M12 17h.01");
+            @include v2-symbol-mask;
+            content: "";
+            display: inline-block;
+            width: 18px;
+            height: 18px;
+            vertical-align: -4px;
+        }
+    }
+
+    .modern-v2 .tab-page > .tooltip-text {
+        top: 0;
+        max-width: none;
+        padding: 12px 42px 12px 14px;
+        margin-bottom: 16px;
+        border: 1px solid var(--ui-accent-ring);
+        border-radius: $ui-radius;
+        background: var(--ui-accent-soft);
+        color: $ui-text;
+        font: inherit;
+        font-size: 0.94em;
+        line-height: 1.5 !important;
+        overflow-wrap: anywhere;
+        .richtext {
+            color: inherit;
+            font: inherit;
+            line-height: inherit !important;
+        }
+        .oneLineCode {
+            color: $ui-heading;
+            background: $ui-surface;
+            border-color: $ui-border-strong;
+            border-radius: 4px;
+        }
+        a {
+            color: $ui-link !important;
+            &:hover { color: $ui-link-hover !important; }
+        }
+        > .clearfix21 {
+            margin: 4px -28px 0 0;
+            a { font-size: 13px; font-weight: 500; }
+        }
+        > .tooltip-arrow {
+            width: 12px;
+            height: 12px;
+            top: -7px;
+            margin-left: -7px;
+            box-sizing: border-box;
+            background: inherit;
+            border-top: inherit;
+            border-left: inherit;
+            transform: rotate(45deg);
+        }
+        > .close-tooltip {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            top: 6px;
+            right: 6px;
+            width: 32px;
+            height: 32px;
+            border-radius: $ui-radius-sm;
+            background: none;
+            color: $ui-text-soft !important;
+            &:before {
+                @include v2-symbol("M6 6l12 12M18 6L6 18");
+                @include v2-symbol-mask;
+                content: "";
+                width: 18px;
+                height: 18px;
+            }
+            &:hover {
+                color: $ui-heading !important;
+                background: $ui-surface;
+            }
+        }
+    }
 }
 
 
@@ -3414,7 +3587,7 @@ $ui-control-height: 32px;
         font-size: 0.85em;
         vertical-align: middle;
     }
-    a.linkWithIcon.button, input.linkWithIcon,
+    a.linkWithIcon.button, input.linkWithIcon, .button.btn-settings,
     input.btn-with-selected, input.btn-with-selected-disabled {
         padding-left: 30px !important;
         background-position: 9px center !important;
@@ -3446,6 +3619,11 @@ $ui-control-height: 32px;
         padding: 0 !important;
         line-height: normal;
     }
+}
+
+
+h2 .button.btn-settings {
+    font-size: 0.55em;
 }
 
 
@@ -3619,12 +3797,14 @@ $ui-control-height: 32px;
         min-height: $ui-control-height !important;
         box-sizing: border-box;
         padding: 2px 30px 2px 4px;
-        background-position: right 10px center !important;
+        background-position: right 15px center !important;
+        // Запазваме display на Select2. В 4.1 търсачката е след списъка и трябва да остане до избраните стойности.
         .select2-selection__rendered {
             top: 0;
+            margin: 0;
             padding: 0;
-            display: block;
-            overflow: hidden;
+            vertical-align: top;
+            overflow: visible;
             line-height: normal;
         }
         .select2-selection__choice {
@@ -3639,6 +3819,15 @@ $ui-control-height: 32px;
             border: 1px solid $ui-border;
             background: $ui-bg-muted;
             color: $ui-text;
+        }
+        button.select2-selection__choice__remove {
+            height: auto;
+        }
+        // Празната търсачка не заема отделен ред след последния етикет.
+        &:has(.select2-selection__choice) .select2-search--inline:not(:focus-within) {
+            height: 0;
+            margin: 0;
+            overflow: hidden;
         }
         .select2-search--inline {
             top: 0;
@@ -3662,7 +3851,7 @@ $ui-control-height: 32px;
         right: 0;
     }
     .select2-container--default .select2-selection--multiple .select2-selection__rendered > .select2-selection__clear {
-        right: -26px;
+        right: -30px;
     }
     .select2-container--default.select2-container--focus .select2-selection--single,
     .select2-container--default.select2-container--focus .select2-selection--multiple,
@@ -3675,6 +3864,9 @@ $ui-control-height: 32px;
     .select2-selection {
         box-shadow: none !important;
     }
+}
+
+.wide.modern-v2, .narrow.modern-v2 {
     .select2-container--default .select2-results__option--highlighted[aria-selected],
     .select2-container--default .select2-results__option--highlighted[aria-selected] span:not(.expand-collapse, .non-leaf) {
         background-color: var(--ui-accent-strong) !important;
@@ -3686,6 +3878,28 @@ $ui-control-height: 32px;
         text-transform: uppercase;
         letter-spacing: 0.03em;
     }
+}
+
+// Ръчен избор на период в обикновен select и в списъка на Select2.
+.modern-v2 .custom-period-option {
+    color: var(--ui-accent-text) !important;
+    font-weight: 600;
+}
+.modern-v2 .select2-results__option:has(> .custom-period-option) {
+    background-color: var(--ui-accent-soft);
+}
+.modern-v2 .select2-results__option > .custom-period-option::before {
+    content: "";
+    display: inline-block;
+    width: 16px;
+    height: 16px;
+    vertical-align: -3px;
+    margin-right: 6px;
+    --ui-symbol: var(--ui-calendar-icon);
+    @include v2-symbol-mask;
+}
+.modern-v2 .select2-results__option--highlighted > .custom-period-option {
+    color: #fff !important;
 }
 
 /* търсене в заглавието на портален блок (лупичката): полето е кутия с височината на реда */
@@ -5655,6 +5869,8 @@ $v2-filter-width: unquote("calc(var(--two-cols-filter-width, 0px)*1 - var(--two-
 .wide.modern-v2 select.twoColsFilterCompactSelect + .select2-container {
     height: $ui-control-height;
     .select2-selection--multiple {
+        display: flex;
+        align-items: center;
         height: $ui-control-height;
         min-height: $ui-control-height !important;
     }
@@ -6262,13 +6478,11 @@ fieldset.top-tab-content + fieldset.top-tab-content {
             border-color: $ui-border-strong;
             color: $ui-text;
         }
-        .narrow .select2-container--default .select2-results__option--highlighted[aria-selected] {
-            background-color: var(--ui-accent-strong) !important;
-        }
         .select2-dropdown, .dropdown-menu, .chzn-container .chzn-drop, .v2-cell-dialog, .treelist {
             background-color: $ui-surface;
             color: $ui-text;
         }
+        .select2-container--default .select2-results__option--selected,
         .select2-container--default .select2-results__option[aria-selected="true"],
         .inputLackOfChoice, .richtext-quote, .richtext-text, .richtext .oneLineCode,
         .typeTable .formTypeTable, .staticFormView .formFieldValue,

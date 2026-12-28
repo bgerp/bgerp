@@ -1209,13 +1209,14 @@ function v2InitIcons() {
         '#0d9488': '#4bd4c8', '#d97706': '#fbbf55', '#ea580c': '#ff955f',
         '#dc2626': '#ff8181', '#db2777': '#ff82b7'
     };
-    v2IconGroups.forEach(function (group, id) {
+    var groups = v2IconGroups.concat(window.v2CustomIconGroups || []);
+    groups.forEach(function (group, id) {
         group.names.forEach(function (name) { byName[name] = id; });
     });
 
     // В страницата влизат само правилата за действително срещнатите икони.
     function addRules(id) {
-        var group = v2IconGroups[id];
+        var group = groups[id];
         var name = group.names[0];
         var size = name.indexOf('img/24/') === 0 ? 24 : 16;
         var sizeRule = name.indexOf('img/') === 0 ? 'background-size:' + size + 'px ' + size + 'px !important;' : '';
@@ -1246,7 +1247,7 @@ function v2InitIcons() {
         used[id] = true;
     }
 
-    var pattern = /(?:^|\/)((?:img\/(?:16|24|32)|fileman\/icons\/16)\/[\w.-]+?)(?:_\d{10})?\.png(?=$|[?#"')])/;
+    var pattern = /(?:^|\/)((?:img\/(?:16|24|32)|fileman\/icons\/16|[\w-]+\/icon)\/[\w.-]+?)(?:_\d{10})?\.png(?=$|[?#"')])/;
 
     function mark(el, attr, url) {
         var match = url && url.match(pattern);
@@ -1257,6 +1258,7 @@ function v2InitIcons() {
         // jqcolorpicker добавя собствен GIF след полето за цвят.
         if (!key && url && /\/jquery\.colourPicker(?:_\d{10})?\.gif(?:[?#]|$)/.test(url)) key = 'img/16/palette';
         // Някои контроли нямат URL на икона.
+        if (!key && el.matches('.wide .btn-settings')) key = 'img/16/settings';
         if (!key && el.tagName === 'A') {
             if (el.dataset.rtIcon) key = 'richtext/' + el.dataset.rtIcon;
             else if (el.classList.contains('datepick-cmd-prev')) key = 'img/16/arrow_left';
@@ -1309,7 +1311,7 @@ function v2InitIcons() {
     function scan(root) {
         if (root.nodeType !== 1) return;
         update(root);
-        root.querySelectorAll('img, [style], [data-v2-bg], [data-rt-icon], [data-nav-arrow], [data-read-at], #btn-download, .datepick-cmd-prev, .datepick-cmd-next, .elem-holder .btns a').forEach(update);
+        root.querySelectorAll('img, [style], [data-v2-bg], [data-rt-icon], [data-nav-arrow], [data-read-at], #btn-download, .btn-settings, .datepick-cmd-prev, .datepick-cmd-next, .elem-holder .btns a').forEach(update);
     }
 
     if (byName['img/16/rowtools-btn'] !== undefined) addRules(byName['img/16/rowtools-btn']);
@@ -1395,6 +1397,8 @@ function v2InitCellPreviews(labels) {
         if (!pending.size) requestAnimationFrame(function () {
             pending.forEach(measure);
             pending.clear();
+            // Обвиването и връщането на кратките стойности не е AJAX промяна.
+            mutations.takeRecords();
         });
         pending.add(table);
     }
@@ -1412,34 +1416,29 @@ function v2InitCellPreviews(labels) {
             td.classList.toggle('v2-cell-long', (box ? box.firstChild : td).textContent.trim().length > 40);
         });
 
-        // Първо измерваме текста. Височината на самата клетка зависи и от съседните колони.
+        // Предварителна проверка, за да не обвиваме всяка кратка стойност в списъка.
         cells.forEach(function (td) {
             var box = td.querySelector(':scope > .v2-cell');
             var value = box ? box.firstChild : td;
-            var lines = Number(td.dataset.previewRows);
-            var dump = value.firstElementChild;
-            if (dump && dump.classList.contains('dump') && value.childElementCount === 1) value = dump;
-            var line = parseFloat(getComputedStyle(value).lineHeight);
-            if (!box && td.offsetHeight <= lines * line + 2) return;
-            if (!box && (td.matches('.td-clamp, .truncate') || td.closest('[contenteditable], [onclick]') || td.querySelector(
-                'input, select, textarea, button, [contenteditable], [onclick], [role="button"], table, iframe, script, form, video, audio, canvas, object, details, .rowtools, .toolbar, .state, .td-clamp'
-            ))) return;
-            range.selectNodeContents(value);
-            // Височината на Range не включва междуредието над първия и под последния ред.
-            var clipped = range.getBoundingClientRect().height > lines * line + 2;
-            if (box || clipped) changes.push({td: td, box: box, clipped: clipped});
+            var dump = value.querySelector(':scope > .dump:only-child');
+            if (!box) {
+                var limit = Number(td.dataset.previewRows) * parseFloat(getComputedStyle(dump || td).lineHeight) + 2;
+                if (td.offsetHeight <= limit) return;
+                if (td.matches('.td-clamp, .truncate') || td.closest('[contenteditable], [onclick]') || td.querySelector(
+                    'input, select, textarea, button, [contenteditable], [onclick], [role="button"], table, iframe, script, form, video, audio, canvas, object, details, .rowtools, .toolbar, .state, .td-clamp'
+                )) return;
+                range.selectNodeContents(dump || td);
+                if (range.getBoundingClientRect().height <= limit) return;
+            }
+            changes.push({td: td, box: box, dump: dump});
         });
 
-        // Късите стойности запазват оригиналния си HTML и подравняване.
         changes.forEach(function (cell) {
             var box = cell.box;
             var td = cell.td;
-            if (!cell.clipped) {
-                box.replaceWith.apply(box, Array.from(box.firstChild.childNodes));
-                return;
-            }
             if (!box) {
                 box = document.createElement('div');
+                cell.box = box;
                 box.className = 'v2-cell';
                 var value = document.createElement('div');
                 value.className = 'v2-cell-value';
@@ -1452,17 +1451,27 @@ function v2InitCellPreviews(labels) {
                     box.setAttribute('role', 'button');
                     box.setAttribute('aria-haspopup', 'dialog');
                 } else {
-                    // Връзката запазва действието си. Многоточието отваря прегледа.
+                    // Връзката запазва действието си. Отделен бутон отваря прегледа.
                     var more = document.createElement('button');
                     more.type = 'button';
                     more.className = 'v2-cell-more';
-                    more.textContent = '…';
+                    more.title = labels.show;
                     more.setAttribute('aria-label', labels.show + ' · ' + td.dataset.previewLabel);
                     more.setAttribute('aria-haspopup', 'dialog');
                     box.appendChild(more);
                 }
             }
-            box.classList.add('v2-cell-cut');
+        });
+
+        // Мерим след line-clamp на цялата ширина, преди да запазим място за бутона.
+        changes.forEach(function (cell) {
+            var value = cell.dump && cell.box.hasAttribute('role') ? cell.dump : cell.box.firstChild;
+            cell.clipped = value.scrollHeight > value.clientHeight + 1;
+        });
+        changes.forEach(function (cell) {
+            var box = cell.box;
+            if (cell.clipped) box.classList.add('v2-cell-cut');
+            else box.replaceWith.apply(box, Array.from(box.firstChild.childNodes));
         });
     }
 
@@ -1480,7 +1489,7 @@ function v2InitCellPreviews(labels) {
     root.querySelectorAll(selector).forEach(schedule);
     if (document.fonts) document.fonts.ready.then(function () { root.querySelectorAll(selector).forEach(schedule); });
     // При AJAX може да се подменят както цялата таблица, така и отделни редове.
-    new MutationObserver(function (changes) {
+    var mutations = new MutationObserver(function (changes) {
         changes.forEach(function (change) {
             if (change.target.closest('.v2-cell')) return;
             if (change.target.matches('table, tbody, tr, td')) {
@@ -1493,7 +1502,8 @@ function v2InitCellPreviews(labels) {
                 else node.querySelectorAll(selector).forEach(schedule);
             });
         });
-    }).observe(root, {childList: true, subtree: true});
+    });
+    mutations.observe(root, {childList: true, subtree: true});
 }
 
 

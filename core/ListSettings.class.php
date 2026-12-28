@@ -9,6 +9,8 @@ class core_ListSettings
 {
     const DEFAULT_LINES = 3;
 
+    const PAGE_SIZE_TYPE = 'enum(default=Автоматично,10=10,20=20,40=40,50=50,100=100,200=200)';
+
 
     public static function enabled($mvc)
     {
@@ -122,18 +124,123 @@ class core_ListSettings
             'pageVar' => empty($data->fixedPageSize) ? ($data->pager->pageVar ?? null) : null,
             'preview' => !empty($table->cellPreviewRows),
         );
+        // Моделът може да обедини изгледа със съществуващата форма за настройки.
+        $target = $data->listSettingsTarget ?? null;
+        if ($target && $data->toolbar->haveButton($target['button'])) {
+            $view['pageVar'] = $data->pager->pageVar ?? null;
+            $url = core_Settings::getModifyUrl($target['key'], $target['class'], $view['user'], $view);
+            $data->toolbar->changeBtnUrl($target['button'], $url);
+
+            return;
+        }
         if (count($columns) === 1 && !$view['pageVar'] && !$view['preview']) {
             return;
         }
-        Request::setProtected('_listView');
-        $url = toUrl(array($mvc, 'listSettings', '_listView' => $view, 'ret_url' => true));
-        Request::removeProtected('_listView');
-        // В папките „Настройки“ вече отваря настройките на самата папка.
         $caption = $data->toolbar->haveButton('Настройки') ? 'Изглед' : 'Настройки';
-        $data->toolbar->addBtn($caption, $url, array(
+        $data->toolbar->addBtn($caption, self::getEditUrl($mvc, $view), array(
             'id' => 'btnListSettings', 'row' => 2, 'order' => 90,
             'class' => 'fright', 'ef_icon' => 'img/16/customize.png', 'title' => 'Настройки на списъка',
         ));
+    }
+
+
+    public static function getEditUrl($mvc, $view, $retUrl = true)
+    {
+        Request::setProtected('_listView');
+        $url = toUrl(array($mvc, 'listSettings', '_listView' => $view, 'ret_url' => $retUrl));
+        Request::removeProtected('_listView');
+
+        return $url;
+    }
+
+
+    /**
+     * Приема само колоните от списъка на текущия потребител и режим на екрана.
+     */
+    public static function getView($mvc)
+    {
+        Request::setProtected('_listView');
+        $view = Request::get('_listView', false);
+        if (is_array($view) && ($view['key'] ?? null) === self::getKey($mvc)
+            && ($view['user'] ?? null) === core_Users::getCurrent()) {
+            return $view;
+        }
+
+        return null;
+    }
+
+
+    /**
+     * Видимост и преглед на колоните в самостоятелна или обща форма.
+     */
+    public static function addColumnFields($form, $view, $prefs, $group = '')
+    {
+        if ($view['preview']) {
+            $form->FLD('lines', 'enum(default=Автоматично,1=1,2=2,3=3,4=4,5=5,6=6,8=8,10=10,all=Без ограничение)', "caption={$group}Максимум редове в клетка");
+            $form->setDefault('lines', isset($prefs['lines']) ? ($prefs['lines'] ?: 'all') : 'default');
+        }
+        $columns = $view['columns'];
+        if (count($columns) > 1) {
+            $form->FLD('columns', 'set(maxChars=60,translate=none)', "caption={$group}Видими колони");
+            $form->setSuggestions('columns', $columns);
+            $form->setDefault('columns', implode(',', self::visibleColumns($columns, $prefs)));
+        }
+    }
+
+
+    private static function visibleColumns($columns, $prefs)
+    {
+        $names = array_keys($columns);
+
+        return array_diff($names, $prefs['hidden'] ?? array()) ?: $names;
+    }
+
+
+    public static function readPreferences($form, $view, $prefs, $editPageSize = true)
+    {
+        $new = $prefs;
+        foreach (array('perPage' => $editPageSize && $view['pageVar'], 'lines' => $view['preview']) as $field => $enabled) {
+            if (!$enabled) {
+                continue;
+            }
+            $value = $form->rec->{$field} ?? 'default';
+            if ($value === 'default') {
+                unset($new[$field]);
+            } else {
+                $new[$field] = (int) $value;
+            }
+        }
+        $columns = $view['columns'];
+        if (count($columns) > 1) {
+            $selected = array_intersect_key($columns, type_Set::toArray($form->rec->columns ?? null));
+            if (!$selected) {
+                $form->setError('columns', 'Изберете поне една колона');
+            }
+            // Филтърът може временно да е оставил само скрити колони.
+            if (array_keys($selected) === array_values(self::visibleColumns($columns, $prefs))) {
+                return $new;
+            }
+            // Пазим предпочитанията за колони, които текущият филтър е скрил.
+            $other = array_diff($prefs['hidden'] ?? array(), array_keys($columns));
+            $hidden = array_merge($other, array_keys(array_diff_key($columns, $selected)));
+            unset($new['hidden']);
+            if ($hidden) {
+                $new['hidden'] = $hidden;
+            }
+        }
+
+        return $new;
+    }
+
+
+    public static function savePreferences($view, $prefs, $new, &$retUrl)
+    {
+        if ($new != $prefs) {
+            core_Settings::setValues($view['key'], $new, $view['user']);
+        }
+        if (($new['perPage'] ?? null) != ($prefs['perPage'] ?? null)) {
+            unset($retUrl[$view['pageVar']], $retUrl['PerPage']);
+        }
     }
 
 
@@ -142,11 +249,8 @@ class core_ListSettings
      */
     public static function edit($mvc)
     {
-        Request::setProtected('_listView');
-        $view = Request::get('_listView', false);
-        $key = self::getKey($mvc);
-        $userId = core_Users::getCurrent();
-        expect(is_array($view) && $view['key'] === $key && $view['user'] === $userId);
+        $view = self::getView($mvc);
+        expect($view);
         $retUrl = getRetUrl() ?: array($mvc, 'list');
         $prefs = self::load($mvc);
         $form = cls::get('core_Form');
@@ -154,60 +258,16 @@ class core_ListSettings
         $form->title = 'Настройки на списъка|* – ' . tr($mvc->title);
 
         if ($view['pageVar']) {
-            $form->FLD('perPage', 'enum(default=Автоматично,10=10,20=20,40=40,50=50,100=100,200=200)', 'caption=Записи на страница');
+            $form->FLD('perPage', self::PAGE_SIZE_TYPE, 'caption=Записи на страница');
             $form->setDefault('perPage', $prefs['perPage'] ?? 'default');
         }
-        if ($view['preview']) {
-            $form->FLD('lines', 'enum(default=Автоматично,1=1,2=2,3=3,4=4,5=5,6=6,8=8,10=10,all=Без ограничение)', 'caption=Максимум редове в клетка');
-            $form->setDefault('lines', isset($prefs['lines']) ? ($prefs['lines'] ?: 'all') : 'default');
-        }
-        $columns = $view['columns'];
-        if (count($columns) > 1) {
-            $form->FLD('columns', 'set(maxChars=60,translate=none)', 'caption=Видими колони');
-            $form->setSuggestions('columns', $columns);
-            $visible = array_diff(array_keys($columns), $prefs['hidden'] ?? array());
-            $form->setDefault('columns', implode(',', $visible ?: array_keys($columns)));
-        }
+        self::addColumnFields($form, $view, $prefs);
         $form->input();
         if ($form->isSubmitted()) {
             expect(($_SERVER['REQUEST_METHOD'] ?? '') === 'POST');
-            $new = $prefs;
-            if ($form->cmd === 'reset') {
-                $new = array();
-            } else {
-                if ($view['pageVar']) {
-                    unset($new['perPage']);
-                    if ($form->rec->perPage !== 'default') {
-                        $new['perPage'] = (int) $form->rec->perPage;
-                    }
-                }
-                if ($view['preview']) {
-                    unset($new['lines']);
-                    if ($form->rec->lines !== 'default') {
-                        $new['lines'] = (int) $form->rec->lines;
-                    }
-                }
-                if (count($columns) > 1) {
-                    $selected = type_Set::toArray($form->rec->columns ?? null);
-                    if (!array_intersect_key($columns, $selected)) {
-                        $form->setError('columns', 'Изберете поне една колона');
-                    }
-                    // Пазим предпочитанията за колони, които текущият филтър е скрил.
-                    $other = array_diff($prefs['hidden'] ?? array(), array_keys($columns));
-                    $hidden = array_merge($other, array_keys(array_diff_key($columns, $selected)));
-                    unset($new['hidden']);
-                    if ($hidden) {
-                        $new['hidden'] = $hidden;
-                    }
-                }
-            }
+            $new = $form->cmd === 'reset' ? array() : self::readPreferences($form, $view, $prefs);
             if ($form->isSubmitted()) {
-                if ($new != $prefs) {
-                    core_Settings::setValues($key, $new, $userId);
-                }
-                if (($new['perPage'] ?? null) != ($prefs['perPage'] ?? null)) {
-                    unset($retUrl[$view['pageVar']], $retUrl['PerPage']);
-                }
+                self::savePreferences($view, $prefs, $new, $retUrl);
 
                 return new Redirect($retUrl);
             }
