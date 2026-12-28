@@ -1,4 +1,4 @@
-/* global bgCodeMirror */
+/* global bgCodeMirror, filemanEditor */
 function texteditInit() {
     'use strict';
     var root = document.getElementById('textedit');
@@ -13,6 +13,7 @@ function texteditInit() {
         message.textContent = value == null ? text : text.replace('%s', function () { return value; });
         message.classList.toggle('error', !!error);
         save.disabled = busy || revision === saved;
+        filemanEditor.setState(!token, revision !== saved);
     }
 
     async function request(data) {
@@ -166,11 +167,16 @@ function texteditInit() {
         root.querySelector('.textedit-encoding').textContent = result.encoding;
         config.text = result.text;
         config.mixedEol = result.mixedEol;
+        config.lineNumbers = true;
         config.readOnly = !token;
+        config.dark = filemanEditor.dark;
         config.label = root.querySelector('.textedit-name').textContent;
         config.onSave = write;
         config.onChange = changed;
         editor = bgCodeMirror.create(root.querySelector('.textedit-content'), config);
+        window.addEventListener('filemanThemeChange', function (event) {
+            editor.setDark(event.detail);
+        });
         if (result.status === 'locked') {
             watchLock(result);
             return;

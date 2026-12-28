@@ -51,6 +51,7 @@ class textedit_Sessions extends core_BaseClass
         expect404(self::canOpen($file));
         Mode::set('wrapper', 'page_Empty');
         $tpl = getTplFromFile('textedit/tpl/Editor.shtml');
+        fileman_EditorPage::prepare($tpl, 'img/32/text.png');
         $ext = fileman_Files::getExt($file->name ?? '');
         $aliases = array('txt' => 'text', 'log' => 'text', 'csv' => 'text', 'tsv' => 'text', 'markdown' => 'md',
             'htm' => 'html', 'yml' => 'yaml', 'jsonl' => 'json');

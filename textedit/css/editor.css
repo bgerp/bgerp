@@ -1,20 +1,24 @@
 #textedit {
     position: fixed;
     inset: 0;
-    display: flex;
-    flex-direction: column;
-    background: white;
-    color: #202733;
-    font: 14px/1.4 system-ui, sans-serif;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto minmax(0, 1fr);
+    background: var(--ui-bg-muted, #eef0f3);
+    color: var(--ui-text);
+    font: 16px/1.55 Consolas, "Liberation Mono", monospace;
 }
+html.v2-dark #textedit { background: var(--ui-surface); }
 #textedit header {
+    font: 14px/1.4 system-ui, sans-serif;
     display: flex;
     align-items: center;
     gap: 8px 16px;
     padding: 8px 14px;
     min-height: 36px;
-    background: #f5f7fa;
-    border-bottom: 1px solid #d5dbe2;
+    background: var(--ui-bg-soft);
+    border-bottom: 1px solid var(--ui-border-strong);
+    box-shadow: inset 0 3px var(--ui-accent-strong);
 }
 #textedit .textedit-name {
     font-weight: 600;
@@ -22,16 +26,16 @@
     overflow-wrap: anywhere;
 }
 #textedit .textedit-status, #textedit .textedit-encoding {
-    color: #506072;
+    color: var(--ui-text-soft);
     font-size: 13px;
 }
 #textedit .textedit-status.error {
-    color: #a32d12;
+    color: var(--editor-error);
 }
 #textedit .textedit-save {
     border: 0;
     border-radius: 4px;
-    background: #205b92;
+    background: var(--ui-accent-strong);
     color: white;
     font: inherit;
     padding: 8px 18px;
@@ -39,24 +43,34 @@
 }
 #textedit header [hidden] { display: none; }
 #textedit .textedit-status { overflow-wrap: anywhere; }
-#textedit header a { color: #205b92; text-decoration: underline; }
+#textedit header a { color: var(--ui-link); text-decoration: underline; }
 #textedit .textedit-save:disabled {
-    background: #dde4ec;
-    color: #435465;
+    background: var(--ui-bg-muted);
+    color: var(--ui-text-soft);
     cursor: default;
 }
 #textedit .textedit-content {
-    min-height: 0;
-    flex: 1;
-    font: 15px/1.55 monospace;
+    justify-self: center;
+    width: 100%;
+    max-width: 136ch;
+    background: var(--ui-surface, white);
+    box-shadow: 0 0 0 1px var(--ui-border-strong, #cfd4dc);
 }
+/* Оставяме повече място за кода, където дългите редове се превъртат. */
+#textedit .textedit-content:has(.cm-lineWrapping) { max-width: 104ch; }
 #textedit .cm-editor.cm-focused { outline: none; }
-#textedit .cm-content { padding-inline: 10px; }
-#textedit .cm-line { line-height: 1.5; }
+#textedit .cm-scroller { font: inherit; }
+#textedit .cm-content { padding-block: 14px; }
+#textedit .cm-line { padding-inline: 16px; }
+#textedit .cm-gutters { border-inline-end: 1px solid var(--ui-border-strong, #cfd4dc); }
+#textedit .cm-lineNumbers .cm-gutterElement { min-width: 3.25em; padding-inline: .75em; }
+#textedit .cm-activeLine { background: rgba(76, 144, 220, .10); }
+#textedit .cm-activeLineGutter { color: var(--ui-link, #0b5cad); background: rgba(76, 144, 220, .16); }
 #textedit .cm-panels { font: 14px system-ui, sans-serif; }
 @media (max-width: 640px) {
     #textedit header { flex-wrap: wrap; gap: 4px 10px; padding: 6px 10px; }
-    #textedit .textedit-content { font-size: 16px; }
+    #textedit .cm-line { padding-inline: 8px; }
+    #textedit .cm-lineNumbers .cm-gutterElement { min-width: 2em; padding-inline: .4em; }
     #textedit .textedit-status { flex-basis: 100%; order: 1; }
     #textedit header a { order: 2; padding-block: 6px; }
     #textedit .textedit-save { min-height: 40px; }
