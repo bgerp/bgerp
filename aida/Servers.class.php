@@ -231,7 +231,10 @@ class aida_Servers extends core_Manager
         } else {
             $res = aida_ServerLink::call($rec->address, $rec->token, 'status', self::describeInstallation());
             $rec->lastCheckOn = dt::now();
-            if (isset($res['result'])) core_Permanent::set('aidaCapabilities' . $rec->id, self::getCapabilitiesHash(), 100000);
+            if (isset($res['result'])) {
+                core_Permanent::set('aidaCapabilities' . $rec->id, self::getCapabilitiesHash(), 100000);
+                core_Permanent::set('aidaCanListen' . $rec->id, empty($res['result']['canListen']) ? 'no' : 'yes', 100000);
+            }
         }
 
         $code = $res['error']['code'] ?? null;
@@ -257,6 +260,21 @@ class aida_Servers extends core_Manager
     }
 
 
+    /**
+     * Разпознава ли сървърът реч
+     *
+     * @param int|null $serverId null - основният сървър
+     *
+     * @return bool
+     */
+    public static function canListen($serverId = null)
+    {
+        $id = $serverId ?: (self::getDefault()->id ?? null);
+
+        return $id && core_Permanent::get('aidaCanListen' . $id) === 'yes';
+    }
+
+
     /** Защо Аида не може да отговаря; null - свързана е */
     public static function getProblem()
     {
@@ -273,16 +291,17 @@ class aida_Servers extends core_Manager
      * Заявка към сървъра за работа на Аида. Отказът на самата връзка се записва и администраторът го вижда
      *
      * @param int|null $serverId null - основният сървър
+     * @param int      $timeout  секундите, които чакаме отговор
      *
      * @return array виж aida_ServerLink::call()
      */
-    public static function call($operation, $params, $serverId = null)
+    public static function call($operation, $params, $serverId = null, $timeout = aida_ServerLink::TIMEOUT)
     {
         $rec = $serverId ? self::fetch((int) $serverId, '*', false) : self::getDefault();
         if (!$rec || !strlen($rec->token ?? '')) return array('error' => array('code' => 'auth_failed', 'retryable' => false));
         // Копието не бива да се представя за инсталацията
         if (!empty($rec->envFingerprint) && $rec->envFingerprint !== self::getFingerprint()) return array('error' => array('code' => 'copied', 'retryable' => false));
-        $res = aida_ServerLink::call($rec->address, $rec->token, $operation, $params);
+        $res = aida_ServerLink::call($rec->address, $rec->token, $operation, $params, $timeout);
         $code = $res['error']['code'] ?? null;
         if ($code === 'suspended' || in_array($code, self::NEEDS_TOKEN, true)) {
             self::check($rec);
