@@ -763,6 +763,11 @@ class cvc_Adapter
      */
     protected static function makeCall($url, $paramsArr = array())
     {
+        // Тестовата инсталация не създава и не отказва истински товарителници
+        if (defined('DEV_SERVER') && (DEV_SERVER === true)) {
+            cvc_Exception::expect(!in_array($url, array('create_wb', 'cancel_wb')), 'Тестова инсталация - заявката не е изпратена към куриера');
+        }
+
         $url = self::prepareUrl($url);
 
         if (empty($paramsArr['postFields'])) {

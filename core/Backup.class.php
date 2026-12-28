@@ -95,6 +95,11 @@ class core_Backup extends core_Mvc
      */
     public function cron_Create()
     {
+        // Копието може да сочи към мястото на истинския бекъп
+        if (defined('DEV_SERVER') && (DEV_SERVER === true)) {
+            return ;
+        }
+
         core_Debug::$isLogging = false;
         
         if (core_Setup::get('BACKUP_ENABLED') != 'yes') {

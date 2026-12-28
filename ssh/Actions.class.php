@@ -55,6 +55,11 @@ class ssh_Actions
             return $this->connection;
         }
         
+        // Тестовата инсталация не изпълнява команди на истинските машини
+        if (defined('DEV_SERVER') && (DEV_SERVER === true)) {
+            throw new core_exception_Expect("@{$this->host}: тестова инсталация - няма връзка към външни машини");
+        }
+        
         // Проверяваме дали е достъпен
         $timeoutInSeconds = 1;
         if (!($fp = @fsockopen($this->host, $this->port, $errCode, $errStr, $timeoutInSeconds))) {

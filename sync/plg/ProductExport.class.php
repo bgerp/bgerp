@@ -59,6 +59,11 @@ class sync_plg_ProductExport extends core_Plugin
             $mvc->requireRightFor('syncexport', $rec);
             sync_Helper::requireRight('export');
             
+            // Тестовата инсталация не праща артикули в истинските системи
+            if (defined('DEV_SERVER') && (DEV_SERVER === true)) {
+                followRetUrl(null, '|Тестова инсталация - артикулът не е изпратен', 'warning');
+            }
+
             expect($importUrl = self::getImportUrl($rec));
 
             $sysId = trim((string) sync_Setup::get('SYS_ID'));

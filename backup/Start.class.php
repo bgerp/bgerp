@@ -77,6 +77,11 @@ class backup_Start extends core_Manager
      */
     private static function full()
     {
+        // Копието е със същото хранилище и префикс - би презаписало или изтрило истинския бекъп
+        if (defined('DEV_SERVER') && (DEV_SERVER === true)) {
+            return 'Тестова инсталация - бекъпът е спрян';
+        }
+
         $me = cls::get('backup_Setup');
         $confErr = $me->checkConfig(true);
         if (!is_null($confErr)) {
@@ -374,6 +379,11 @@ class backup_Start extends core_Manager
      */
     private static function binLog()
     {
+        // Копието е със същото хранилище и префикс - би презаписало или изтрило истинския бекъп
+        if (defined('DEV_SERVER') && (DEV_SERVER === true)) {
+            return 'Тестова инсталация - бекъпът е спрян';
+        }
+
         if (!self::lock()) {
             self::logWarning('BinLog не може да вземе Lock.');
             
@@ -450,6 +460,11 @@ class backup_Start extends core_Manager
      */
     private static function clean()
     {
+        // Копието е със същото хранилище и префикс - би презаписало или изтрило истинския бекъп
+        if (defined('DEV_SERVER') && (DEV_SERVER === true)) {
+            return 'Тестова инсталация - бекъпът е спрян';
+        }
+
         if (!self::lock()) {
             self::logWarning('Clean не може да вземе Lock.');
             
@@ -504,6 +519,11 @@ class backup_Start extends core_Manager
      */
     private static function saveConf()
     {
+        // Копието е със същото хранилище и префикс - би презаписало или изтрило истинския бекъп
+        if (defined('DEV_SERVER') && (DEV_SERVER === true)) {
+            return false;
+        }
+
         $traceArr = debug_backtrace();
         $maxKey = max(array_keys($traceArr));
         
@@ -580,6 +600,11 @@ class backup_Start extends core_Manager
      */
     private static function saveFileMan()
     {
+        // Копието е със същото хранилище и префикс - би презаписало или изтрило истинския бекъп
+        if (defined('DEV_SERVER') && (DEV_SERVER === true)) {
+            return ;
+        }
+
         $unArchived = fileman_Data::getUnArchived(self::$conf->BACKUP_FILEMAN_COUNT_FILES);
         $failed = array();
         

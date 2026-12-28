@@ -209,7 +209,10 @@ class callcenter_SMS extends core_Master
         expect(self::canSend($messageStr, $sender, $service), 'Не може да се изпрати', $messageStr, $sender, $service, $encoding);
         
         // Изпращаме съобщението към услугата за изпращане на SMS
-        if ($campaign !== null) {
+        if (defined('DEV_SERVER') && (DEV_SERVER === true)) {
+            // Тестовата инсталация не праща до истинските номера
+            $sendStatusArr = array('sendStatus' => 'sendError', 'msg' => 'Тестова инсталация - съобщението не е изпратено');
+        } elseif ($campaign !== null) {
             $sendStatusArr = $serviceInst->sendCampaignSMS($mobileNum, $messageStr, $sender, $campaign);
         } else {
             $sendStatusArr = $serviceInst->sendSMS($mobileNum, $messageStr, $sender);
