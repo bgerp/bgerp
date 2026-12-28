@@ -78,12 +78,14 @@ class core_page_InternalV2 extends core_page_InternalModern
     
     
     /** Изглед без навигация и скриптове за управление на панелите, включително при печат. */
-    public function applyTheme($page)
+    public function applyTheme($page, $allowDarkMode = true)
     {
         $page->push('css/modern-v2.css', 'CSS');
         $page->prepend(' ' . $this->bodyClass, 'BODY_CLASS_NAME');
         $this->applyThemeColors($page);
-        $page->append("<script>try { if (localStorage.getItem('v2DarkMode') === '1') document.documentElement.classList.add('v2-dark'); } catch (e) {}</script>", 'HEAD');
+        if ($allowDarkMode) {
+            $page->append("<script>try { if (localStorage.getItem('v2DarkMode') === '1') document.documentElement.classList.add('v2-dark'); } catch (e) {}</script>", 'HEAD');
+        }
     }
 
 

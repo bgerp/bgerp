@@ -58,8 +58,14 @@ $st-debit: #16a34a;
 $st-credit: #dc2626;
 $st-late: #dc2626;
 
+@mixin v2-field-icons($stroke) {
+    --ui-combo-arrow: url("data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 width=%2716%27 height=%2716%27 viewBox=%270 0 24 24%27 fill=%27none%27 stroke=%27%23#{$stroke}%27 stroke-width=%272%27 stroke-linecap=%27round%27 stroke-linejoin=%27round%27%3E%3Cpath d=%27M6 9l6 6 6 -6%27/%3E%3C/svg%3E");
+    --ui-calendar-icon: url("data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 width=%2716%27 height=%2716%27 viewBox=%270 0 24 24%27 fill=%27none%27 stroke=%27%23#{$stroke}%27 stroke-width=%272%27 stroke-linecap=%27round%27 stroke-linejoin=%27round%27%3E%3Cpath d=%27M4 7a2 2 0 0 1 2 -2h12a2 2 0 0 1 2 2v12a2 2 0 0 1 -2 2h-12a2 2 0 0 1 -2 -2z%27/%3E%3Cpath d=%27M16 3v4%27/%3E%3Cpath d=%27M8 3v4%27/%3E%3Cpath d=%27M4 11h16%27/%3E%3Cpath d=%27M11 15h1%27/%3E%3Cpath d=%27M12 15v3%27/%3E%3C/svg%3E");
+}
+
 /* Светла палитра. core_page_InternalV2 задава акцента в :root според цвета на домейна. */
 html {
+    @include v2-field-icons('4b5563');
     --ui-canvas: #f4f5f7;
     --ui-thread-opened: #e2f3e7;
     --ui-surface: #fff;
@@ -88,6 +94,7 @@ html {
 /* Само на екран. Цветът на инсталацията остава върху логото и основните бутони. */
 @media screen {
     html.v2-dark {
+        @include v2-field-icons('c1ccdc');
         color-scheme: dark;
         --ui-canvas: #101722;
         --ui-thread-opened: #12291f;
@@ -492,7 +499,7 @@ body > *, .v2-sidebar > * {
     padding: 10px 10px 6px;
 }
 
-#nav-panel ul, #nav-panel ul li {
+#nav-panel nav ul, #nav-panel nav li {
     margin: 0;
     padding: 0;
     display: block;
@@ -526,7 +533,7 @@ body > *, .v2-sidebar > * {
 }
 
 /* елемент от подменюто */
-#nav-panel li a {
+#nav-panel nav li a {
     display: block;
     color: $ui-text-soft;
     padding: 6px 10px 6px 32px;
@@ -630,25 +637,34 @@ body > *, .v2-sidebar > * {
 .bookmark-links {
     font-size: 0.9em;
     margin-top: 6px;
-    ul {
-        padding-left: 0;
-    }
-    li {
+    ul, li {
+        margin: 0;
+        padding: 0;
         display: block;
     }
-    a, span {
-        background: url("../img/12/star-yellow.png") 8px center no-repeat;
-        margin-left: 0px;
-        padding-left: 28px;
+    li > a, li > span {
+        position: relative;
+        padding: 6px 6px 6px 28px;
         outline: none;
         color: $ui-text-soft;
         display: block;
         font-size: 0.97em;
         border-bottom: none;
         border-radius: $ui-radius-sm;
-        padding-top: 6px;
-        padding-bottom: 6px;
         transition: background-color 0.15s ease;
+        &:before {
+            content: "";
+            position: absolute;
+            left: 7px;
+            top: 50%;
+            transform: translateY(-50%);
+            width: 14px;
+            height: 14px;
+            background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='%23fbbf24' fill-opacity='.2' stroke='%23fbbf24' stroke-width='2' stroke-linejoin='round'%3E%3Cpath d='M12 2l3.1 6.25 6.9 1-5 4.88L18.18 21 12 17.75 5.82 21 7 14.13 2 9.25l6.9-1Z'/%3E%3C/svg%3E") center / contain no-repeat;
+        }
+        &.out:before {
+            opacity: 0.8;
+        }
         &.bookmark-external-url.out {
             color: $ui-text-soft;
             &:visited {
@@ -658,12 +674,6 @@ body > *, .v2-sidebar > * {
         &:hover {
             background-color: $ui-bg-hover;
             color: $ui-heading;
-        }
-        &.out {
-            background: url("../img/12/star-out.png") 8px center no-repeat;
-            &:hover {
-                background-color: $ui-bg-hover;
-            }
         }
     }
     /* bgerp_Bookmark задава фон на реда, а заоблените ъгли са на връзката. */
@@ -676,31 +686,30 @@ body > *, .v2-sidebar > * {
         }
     }
     .ul-group {
-        margin: 0;
-        .bookmark-group {
-            border-bottom: none;
-            padding-top: 6px;
-            padding-bottom: 6px;
-            display: block;
+        > .bookmark-group {
+            position: relative;
+            padding: 6px 6px 6px 28px;
             font-weight: 600;
-        }
-        &:hover {
-            cursor: pointer;
-        }
-        &.open .bookmark-group {
-            background: url("../img/12/minus-border.png") 7px center no-repeat;
-        }
-        &:not(.open) .bookmark-group {
-            background: url("../img/12/plus-border.png") 7px center no-repeat;
-        }
-        .bookmark-group {
-            padding-left: 28px;
             color: $ui-text-soft;
+            cursor: pointer;
+            &:before {
+                content: "";
+                position: absolute;
+                left: 10px;
+                top: 50%;
+                width: 6px;
+                height: 6px;
+                border-right: 2px solid currentColor;
+                border-bottom: 2px solid currentColor;
+                transform: translateY(-50%) rotate(-45deg);
+            }
         }
-        a {
+        &.open > .bookmark-group:before {
+            transform: translateY(-70%) rotate(45deg);
+        }
+        li > a, li > span {
             padding-left: 36px;
-            background-position: 16px center;
-            margin-left: 0px;
+            &:before { left: 15px; }
         }
     }
 }
@@ -714,19 +723,8 @@ body > *, .v2-sidebar > * {
         --ui-text-soft: #374151;
 
         // Потъмняваме само иконката, без фона на активния ред или този при посочване.
-        li > a, li > span, .ul-group .bookmark-group {
-            position: relative;
-            background-size: 0 0;
-            &:before {
-                content: "";
-                position: absolute;
-                inset: 0;
-                pointer-events: none;
-                background-image: inherit;
-                background-position: inherit;
-                background-repeat: no-repeat;
-                filter: unquote("brightness(0.72)");
-            }
+        li > a:before, li > span:before {
+            filter: unquote("brightness(0.72)");
         }
 
         .bookmark-colored {
@@ -1961,14 +1959,12 @@ input.combo:focus, select.combo:focus + input.combo {
 }
 
 /* Списъкът се отваря от цялото поле. SELECT остава източник на предложенията. */
-$ui-combo-arrow: url("data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 width=%2716%27 height=%2716%27 viewBox=%270 0 24 24%27 fill=%27none%27 stroke=%27%234b5563%27 stroke-width=%272%27 stroke-linecap=%27round%27 stroke-linejoin=%27round%27%3E%3Cpath d=%27M6 9l6 6 6 -6%27/%3E%3C/svg%3E");
-
 body.modern-v2 select.combo {
     visibility: hidden !important;
 }
 
 .modern-v2 select.combo + input.combo {
-    background-image: $ui-combo-arrow;
+    background-image: var(--ui-combo-arrow);
     background-repeat: no-repeat;
     background-position: right 6px center;
 }
@@ -2622,8 +2618,47 @@ table.listTable {
 }
 
 @media screen {
-    // На телефон само таблицата се превърта, документът остава в ширината на екрана.
-    .narrow .printing.v2-content .document { max-width: 100%; }
+    .printing.v2-content {
+        background: $ui-surface;
+
+        // Запазваме съотношението между бланката, QR кода и таблиците и при тесен екран.
+        > .document, > .print-break > .document, > .print-break-last > .document {
+            width: 840px;
+            margin-left: auto;
+            margin-right: auto;
+            padding-left: 0;
+            padding-right: 0;
+            border-radius: 0;
+            zoom: var(--print-scale, 1);
+        }
+
+        .noMediaPrint .formElement {
+            select, select + .select2 { max-width: 60vw; }
+        }
+    }
+}
+
+@media screen and (min-width: 944px) {
+    // Горният отстъп на листа не трябва да измества body и позицията на менюто на Select2.
+    html body:has(> .printing.v2-content) {
+        display: flow-root;
+    }
+
+    // Само на екрана очертаваме листа. scalePrintingDocument измерва височината
+    // на съдържанието и на копията, затова полетата са върху външната обвивка.
+    body > .printing.v2-content:has(> .document),
+    body > .printing.v2-content:has(> .print-break > .document) {
+        max-width: 904px; // 840px за документа и по 32px отстрани
+        margin: 24px auto;
+        padding: 16px 32px 12px;
+        box-sizing: border-box;
+        box-shadow: 0 0 0 1px $ui-border, 0 4px 18px rgba(16, 24, 40, 0.1);
+
+        > .noMediaPrint:first-child, > .print-break:first-child > .noMediaPrint:first-child {
+            background: $ui-bg-soft;
+            border-radius: $ui-radius-sm;
+        }
+    }
 }
 
 @media print {
@@ -4725,13 +4760,11 @@ html.v2-embed body.narrow .aiChat-askFields div.richEdit textarea[name="question
     background-image: none !important;
 }
 
-$ui-calendar-icon: url("data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 width=%2716%27 height=%2716%27 viewBox=%270 0 24 24%27 fill=%27none%27 stroke=%27%234b5563%27 stroke-width=%272%27 stroke-linecap=%27round%27 stroke-linejoin=%27round%27%3E%3Cpath d=%27M4 7a2 2 0 0 1 2 -2h12a2 2 0 0 1 2 2v12a2 2 0 0 1 -2 2h-12a2 2 0 0 1 -2 -2z%27/%3E%3Cpath d=%27M16 3v4%27/%3E%3Cpath d=%27M8 3v4%27/%3E%3Cpath d=%27M4 11h16%27/%3E%3Cpath d=%27M11 15h1%27/%3E%3Cpath d=%27M12 15v3%27/%3E%3C/svg%3E");
-
 /* Иконата е част от полето за дата и споделя неговия фокус. */
 .modern-v2 input[type="text"].jqDateInput {
     min-width: unquote("calc(9.5ch + 40px)");
     padding-right: 28px;
-    background-image: $ui-calendar-icon;
+    background-image: var(--ui-calendar-icon);
     background-repeat: no-repeat;
     background-position: right 6px center;
     font-variant-numeric: tabular-nums;
@@ -4740,7 +4773,7 @@ $ui-calendar-icon: url("data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/200
     &.combo {
         min-width: unquote("calc(9.5ch + 60px)");
         padding-right: 48px !important;
-        background-image: $ui-calendar-icon, $ui-combo-arrow;
+        background-image: var(--ui-calendar-icon), var(--ui-combo-arrow);
         background-position: right 28px center, right 6px center;
     }
 }
@@ -4752,6 +4785,7 @@ $ui-calendar-icon: url("data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/200
 
 .modern-v2 .datepick {
     box-sizing: content-box;
+    background-color: $ui-surface;
     border: 1px solid $ui-border-strong;
     border-radius: $ui-radius-lg;
     box-shadow: $ui-shadow-lg;
@@ -4900,7 +4934,7 @@ $ui-calendar-icon: url("data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/200
 
     td .datepick-today {
         background-color: transparent !important;
-        box-shadow: inset 0 0 0 1px var(--ui-accent-strong);
+        box-shadow: inset 0 0 0 1px var(--ui-accent-strong-text, var(--ui-accent-strong));
         font-weight: 600;
     }
 
@@ -4964,7 +4998,7 @@ $ui-calendar-icon: url("data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/200
 }
 
 .modern-v2 img[src*="/calendarpicker/img"] {
-    content: $ui-calendar-icon;
+    content: var(--ui-calendar-icon);
 }
 
 /* Календарът показва само картинката. За Tab трябва да е видима и връзката. */
@@ -5630,7 +5664,7 @@ fieldset.top-tab-content + fieldset.top-tab-content {
             color: $ui-text-soft !important;
         }
         // Същият триъгълник като при единичния избор в Select2, вместо черната darrow.png.
-        .select2-selection--multiple {
+        .select2-selection--multiple, select.datepick-month-year {
             background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16'%3E%3Cpath fill='%23888' d='M4 6h8l-4 5z'/%3E%3C/svg%3E") !important;
         }
         .select2-selection__clear::before, .select2-selection__choice__remove::before {
@@ -5833,12 +5867,6 @@ fieldset.top-tab-content + fieldset.top-tab-content {
         .acc-detail {
             background-color: $ui-bg-soft;
             border-color: $ui-border-strong;
-        }
-
-        // В прегледа за печат Application.css задава бял документ и черни връзки.
-        .printing {
-            .document { background: $ui-surface; }
-            a { color: $ui-link !important; }
         }
 
         // Профил и документи

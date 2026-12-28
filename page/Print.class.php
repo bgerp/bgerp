@@ -116,8 +116,23 @@ class page_Print extends page_Html
             strtolower(Request::get('Act') ?? '') === 'printsinglesfromlist';
         if ($printObjects && !Mode::is('pdf') && haveRole('powerUser') &&
             core_page_Wrapper::getInternalTheme() === 'core_page_InternalV2') {
-            cls::get('core_page_InternalV2')->applyTheme($this);
+            // Прегледът на хартия запазва шрифта и оформлението, но винаги е светъл.
+            cls::get('core_page_InternalV2')->applyTheme($this, false);
             $this->replace(' v2-content', 'PRINT_CLASS');
+
+            // След измерването за печат побираме документа в прозореца, без да смаляваме формата.
+            jquery_Jquery::run($this, '
+                var preview = document.querySelector(".printing.v2-content");
+                var sheet = preview && preview.querySelector(".document");
+                if (sheet && window.ResizeObserver) {
+                    new ResizeObserver(function(entries) {
+                        var width = entries[0].contentRect.width;
+                        if (width && sheet.offsetWidth) {
+                            preview.style.setProperty("--print-scale", Math.min(1, width / sheet.offsetWidth));
+                        }
+                    }).observe(preview);
+                }
+            ');
         }
     }
 }

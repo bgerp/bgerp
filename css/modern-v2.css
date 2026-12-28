@@ -21,6 +21,8 @@
  * Светла палитра. core_page_InternalV2 задава акцента в :root според цвета на домейна.
  */
 html {
+  --ui-combo-arrow: url("data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 width=%2716%27 height=%2716%27 viewBox=%270 0 24 24%27 fill=%27none%27 stroke=%27%234b5563%27 stroke-width=%272%27 stroke-linecap=%27round%27 stroke-linejoin=%27round%27%3E%3Cpath d=%27M6 9l6 6 6 -6%27/%3E%3C/svg%3E");
+  --ui-calendar-icon: url("data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 width=%2716%27 height=%2716%27 viewBox=%270 0 24 24%27 fill=%27none%27 stroke=%27%234b5563%27 stroke-width=%272%27 stroke-linecap=%27round%27 stroke-linejoin=%27round%27%3E%3Cpath d=%27M4 7a2 2 0 0 1 2 -2h12a2 2 0 0 1 2 2v12a2 2 0 0 1 -2 2h-12a2 2 0 0 1 -2 -2z%27/%3E%3Cpath d=%27M16 3v4%27/%3E%3Cpath d=%27M8 3v4%27/%3E%3Cpath d=%27M4 11h16%27/%3E%3Cpath d=%27M11 15h1%27/%3E%3Cpath d=%27M12 15v3%27/%3E%3C/svg%3E");
   --ui-canvas: #f4f5f7;
   --ui-thread-opened: #e2f3e7;
   --ui-surface: white;
@@ -50,6 +52,8 @@ html {
  */
 @media screen {
   html.v2-dark {
+    --ui-combo-arrow: url("data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 width=%2716%27 height=%2716%27 viewBox=%270 0 24 24%27 fill=%27none%27 stroke=%27%23c1ccdc%27 stroke-width=%272%27 stroke-linecap=%27round%27 stroke-linejoin=%27round%27%3E%3Cpath d=%27M6 9l6 6 6 -6%27/%3E%3C/svg%3E");
+    --ui-calendar-icon: url("data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 width=%2716%27 height=%2716%27 viewBox=%270 0 24 24%27 fill=%27none%27 stroke=%27%23c1ccdc%27 stroke-width=%272%27 stroke-linecap=%27round%27 stroke-linejoin=%27round%27%3E%3Cpath d=%27M4 7a2 2 0 0 1 2 -2h12a2 2 0 0 1 2 2v12a2 2 0 0 1 -2 2h-12a2 2 0 0 1 -2 -2z%27/%3E%3Cpath d=%27M16 3v4%27/%3E%3Cpath d=%27M8 3v4%27/%3E%3Cpath d=%27M4 11h16%27/%3E%3Cpath d=%27M11 15h1%27/%3E%3Cpath d=%27M12 15v3%27/%3E%3C/svg%3E");
     color-scheme: dark;
     --ui-canvas: #101722;
     --ui-thread-opened: #12291f;
@@ -378,8 +382,8 @@ body > *,
   flex: 1 0 auto;
   padding: 10px 10px 6px; }
 
-#nav-panel ul,
-#nav-panel ul li {
+#nav-panel nav ul,
+#nav-panel nav li {
   margin: 0;
   padding: 0;
   display: block;
@@ -413,7 +417,7 @@ body > *,
 /*
  * елемент от подменюто
  */
-#nav-panel li a {
+#nav-panel nav li a {
   display: block;
   color: var(--ui-text-soft);
   padding: 6px 10px 6px 32px;
@@ -422,7 +426,7 @@ body > *,
   font-weight: 500;
   border-radius: 6px;
   transition: color 0.15s ease, background-color 0.15s ease; }
-  #nav-panel li a:hover {
+  #nav-panel nav li a:hover {
     color: var(--ui-heading);
     background-color: var(--ui-bg-hover); }
 
@@ -508,40 +512,45 @@ body > *,
     /*
    * bgerp_Bookmark задава фон на реда, а заоблените ъгли са на връзката.
    */ }
-  .bookmark-links ul {
-    padding-left: 0; }
+  .bookmark-links ul,
   .bookmark-links li {
+    margin: 0;
+    padding: 0;
     display: block; }
-  .bookmark-links a,
-  .bookmark-links span {
-    background: url("../img/12/star-yellow.png") 8px center no-repeat;
-    margin-left: 0px;
-    padding-left: 28px;
+  .bookmark-links li > a,
+  .bookmark-links li > span {
+    position: relative;
+    padding: 6px 6px 6px 28px;
     outline: none;
     color: var(--ui-text-soft);
     display: block;
     font-size: 0.97em;
     border-bottom: none;
     border-radius: 6px;
-    padding-top: 6px;
-    padding-bottom: 6px;
     transition: background-color 0.15s ease; }
-    .bookmark-links a.bookmark-external-url.out,
-    .bookmark-links span.bookmark-external-url.out {
+    .bookmark-links li > a:before,
+    .bookmark-links li > span:before {
+      content: "";
+      position: absolute;
+      left: 7px;
+      top: 50%;
+      transform: translateY(-50%);
+      width: 14px;
+      height: 14px;
+      background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='%23fbbf24' fill-opacity='.2' stroke='%23fbbf24' stroke-width='2' stroke-linejoin='round'%3E%3Cpath d='M12 2l3.1 6.25 6.9 1-5 4.88L18.18 21 12 17.75 5.82 21 7 14.13 2 9.25l6.9-1Z'/%3E%3C/svg%3E") center / contain no-repeat; }
+    .bookmark-links li > a.out:before,
+    .bookmark-links li > span.out:before {
+      opacity: 0.8; }
+    .bookmark-links li > a.bookmark-external-url.out,
+    .bookmark-links li > span.bookmark-external-url.out {
       color: var(--ui-text-soft); }
-      .bookmark-links a.bookmark-external-url.out:visited,
-      .bookmark-links span.bookmark-external-url.out:visited {
+      .bookmark-links li > a.bookmark-external-url.out:visited,
+      .bookmark-links li > span.bookmark-external-url.out:visited {
         color: var(--ui-visited, #6633cc); }
-    .bookmark-links a:hover,
-    .bookmark-links span:hover {
+    .bookmark-links li > a:hover,
+    .bookmark-links li > span:hover {
       background-color: var(--ui-bg-hover);
       color: var(--ui-heading); }
-    .bookmark-links a.out,
-    .bookmark-links span.out {
-      background: url("../img/12/star-out.png") 8px center no-repeat; }
-      .bookmark-links a.out:hover,
-      .bookmark-links span.out:hover {
-        background-color: var(--ui-bg-hover); }
   .bookmark-links li.active {
     background-color: rgba(0, 0, 0, 0) !important; }
     .bookmark-links li.active > a,
@@ -549,27 +558,30 @@ body > *,
       background-color: var(--ui-accent-soft) !important;
       color: var(--ui-accent-text) !important;
       font-weight: 600 !important; }
-  .bookmark-links .ul-group {
-    margin: 0; }
-    .bookmark-links .ul-group .bookmark-group {
-      border-bottom: none;
-      padding-top: 6px;
-      padding-bottom: 6px;
-      display: block;
-      font-weight: 600; }
-    .bookmark-links .ul-group:hover {
+    .bookmark-links .ul-group > .bookmark-group {
+      position: relative;
+      padding: 6px 6px 6px 28px;
+      font-weight: 600;
+      color: var(--ui-text-soft);
       cursor: pointer; }
-    .bookmark-links .ul-group.open .bookmark-group {
-      background: url("../img/12/minus-border.png") 7px center no-repeat; }
-    .bookmark-links .ul-group:not(.open) .bookmark-group {
-      background: url("../img/12/plus-border.png") 7px center no-repeat; }
-    .bookmark-links .ul-group .bookmark-group {
-      padding-left: 28px;
-      color: var(--ui-text-soft); }
-    .bookmark-links .ul-group a {
-      padding-left: 36px;
-      background-position: 16px center;
-      margin-left: 0px; }
+      .bookmark-links .ul-group > .bookmark-group:before {
+        content: "";
+        position: absolute;
+        left: 10px;
+        top: 50%;
+        width: 6px;
+        height: 6px;
+        border-right: 2px solid currentColor;
+        border-bottom: 2px solid currentColor;
+        transform: translateY(-50%) rotate(-45deg); }
+    .bookmark-links .ul-group.open > .bookmark-group:before {
+      transform: translateY(-70%) rotate(45deg); }
+    .bookmark-links .ul-group li > a,
+    .bookmark-links .ul-group li > span {
+      padding-left: 36px; }
+      .bookmark-links .ul-group li > a:before,
+      .bookmark-links .ul-group li > span:before {
+        left: 15px; }
 
 .bookmark-wrong-url {
   color: #dc2626; }
@@ -577,22 +589,9 @@ body > *,
 @media screen {
   html:not(.v2-dark) .bookmark-links {
     --ui-text-soft: #374151; }
-    html:not(.v2-dark) .bookmark-links li > a,
-    html:not(.v2-dark) .bookmark-links li > span,
-    html:not(.v2-dark) .bookmark-links .ul-group .bookmark-group {
-      position: relative;
-      background-size: 0 0; }
-      html:not(.v2-dark) .bookmark-links li > a:before,
-      html:not(.v2-dark) .bookmark-links li > span:before,
-      html:not(.v2-dark) .bookmark-links .ul-group .bookmark-group:before {
-        content: "";
-        position: absolute;
-        inset: 0;
-        pointer-events: none;
-        background-image: inherit;
-        background-position: inherit;
-        background-repeat: no-repeat;
-        filter: brightness(0.72); }
+    html:not(.v2-dark) .bookmark-links li > a:before,
+    html:not(.v2-dark) .bookmark-links li > span:before {
+      filter: brightness(0.72); }
       html:not(.v2-dark) .bookmark-links .bookmark-colored > a,
       html:not(.v2-dark) .bookmark-links .bookmark-colored > span,
       html:not(.v2-dark) .bookmark-links .bookmark-colored.bookmark-group {
@@ -2463,7 +2462,7 @@ body.modern-v2 select.combo {
   visibility: hidden !important; }
 
 .modern-v2 select.combo + input.combo {
-  background-image: url("data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 width=%2716%27 height=%2716%27 viewBox=%270 0 24 24%27 fill=%27none%27 stroke=%27%234b5563%27 stroke-width=%272%27 stroke-linecap=%27round%27 stroke-linejoin=%27round%27%3E%3Cpath d=%27M6 9l6 6 6 -6%27/%3E%3C/svg%3E");
+  background-image: var(--ui-combo-arrow);
   background-repeat: no-repeat;
   background-position: right 6px center; }
 
@@ -3039,8 +3038,39 @@ table.listTable {
       min-width: 40px; } }
 
 @media screen {
-  .narrow .printing.v2-content .document {
-    max-width: 100%; } }
+  .printing.v2-content {
+    background: var(--ui-surface); }
+    .printing.v2-content > .document,
+    .printing.v2-content > .print-break > .document,
+    .printing.v2-content > .print-break-last > .document {
+      width: 840px;
+      margin-left: auto;
+      margin-right: auto;
+      padding-left: 0;
+      padding-right: 0;
+      border-radius: 0;
+      zoom: var(--print-scale, 1); }
+      .printing.v2-content .noMediaPrint .formElement select,
+      .printing.v2-content .noMediaPrint .formElement select + .select2 {
+        max-width: 60vw; } }
+
+@media screen and (min-width: 944px) {
+  html body:has(> .printing.v2-content) {
+    display: flow-root; }
+
+  body > .printing.v2-content:has(> .document),
+  body > .printing.v2-content:has(> .print-break > .document) {
+    max-width: 904px;
+    margin: 24px auto;
+    padding: 16px 32px 12px;
+    box-sizing: border-box;
+    box-shadow: 0 0 0 1px var(--ui-border), 0 4px 18px rgba(16, 24, 40, 0.1); }
+    body > .printing.v2-content:has(> .document) > .noMediaPrint:first-child,
+    body > .printing.v2-content:has(> .document) > .print-break:first-child > .noMediaPrint:first-child,
+    body > .printing.v2-content:has(> .print-break > .document) > .noMediaPrint:first-child,
+    body > .printing.v2-content:has(> .print-break > .document) > .print-break:first-child > .noMediaPrint:first-child {
+      background: var(--ui-bg-soft);
+      border-radius: 6px; } }
 
 @media print {
   .v2-cell-dialog[open] {
@@ -5136,14 +5166,14 @@ html.v2-embed body.narrow .aiChat-askFields div.richEdit textarea[name="question
 .modern-v2 input[type="text"].jqDateInput {
   min-width: calc(9.5ch + 40px);
   padding-right: 28px;
-  background-image: url("data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 width=%2716%27 height=%2716%27 viewBox=%270 0 24 24%27 fill=%27none%27 stroke=%27%234b5563%27 stroke-width=%272%27 stroke-linecap=%27round%27 stroke-linejoin=%27round%27%3E%3Cpath d=%27M4 7a2 2 0 0 1 2 -2h12a2 2 0 0 1 2 2v12a2 2 0 0 1 -2 2h-12a2 2 0 0 1 -2 -2z%27/%3E%3Cpath d=%27M16 3v4%27/%3E%3Cpath d=%27M8 3v4%27/%3E%3Cpath d=%27M4 11h16%27/%3E%3Cpath d=%27M11 15h1%27/%3E%3Cpath d=%27M12 15v3%27/%3E%3C/svg%3E");
+  background-image: var(--ui-calendar-icon);
   background-repeat: no-repeat;
   background-position: right 6px center;
   font-variant-numeric: tabular-nums; }
   .modern-v2 input[type="text"].jqDateInput.combo {
     min-width: calc(9.5ch + 60px);
     padding-right: 48px !important;
-    background-image: url("data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 width=%2716%27 height=%2716%27 viewBox=%270 0 24 24%27 fill=%27none%27 stroke=%27%234b5563%27 stroke-width=%272%27 stroke-linecap=%27round%27 stroke-linejoin=%27round%27%3E%3Cpath d=%27M4 7a2 2 0 0 1 2 -2h12a2 2 0 0 1 2 2v12a2 2 0 0 1 -2 2h-12a2 2 0 0 1 -2 -2z%27/%3E%3Cpath d=%27M16 3v4%27/%3E%3Cpath d=%27M8 3v4%27/%3E%3Cpath d=%27M4 11h16%27/%3E%3Cpath d=%27M11 15h1%27/%3E%3Cpath d=%27M12 15v3%27/%3E%3C/svg%3E"), url("data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 width=%2716%27 height=%2716%27 viewBox=%270 0 24 24%27 fill=%27none%27 stroke=%27%234b5563%27 stroke-width=%272%27 stroke-linecap=%27round%27 stroke-linejoin=%27round%27%3E%3Cpath d=%27M6 9l6 6 6 -6%27/%3E%3C/svg%3E");
+    background-image: var(--ui-calendar-icon), var(--ui-combo-arrow);
     background-position: right 28px center, right 6px center; }
 
 /*
@@ -5154,6 +5184,7 @@ html.v2-embed body.narrow .aiChat-askFields div.richEdit textarea[name="question
 
 .modern-v2 .datepick {
   box-sizing: content-box;
+  background-color: var(--ui-surface);
   border: 1px solid var(--ui-border-strong);
   border-radius: 12px;
   box-shadow: 0 12px 32px rgba(16, 24, 40, 0.16), 0 2px 6px rgba(16, 24, 40, 0.08);
@@ -5273,7 +5304,7 @@ html.v2-embed body.narrow .aiChat-askFields div.richEdit textarea[name="question
     color: #a1a8b3; }
   .modern-v2 .datepick td .datepick-today {
     background-color: rgba(0, 0, 0, 0) !important;
-    box-shadow: inset 0 0 0 1px var(--ui-accent-strong);
+    box-shadow: inset 0 0 0 1px var(--ui-accent-strong-text, var(--ui-accent-strong));
     font-weight: 600; }
   .modern-v2 .datepick td a.datepick-highlight,
   .modern-v2 .datepick td a:hover,
@@ -5331,7 +5362,7 @@ html.v2-embed body.narrow .aiChat-askFields div.richEdit textarea[name="question
     background: var(--ui-bg-hover); }
 
 .modern-v2 img[src*="/calendarpicker/img"] {
-  content: url("data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 width=%2716%27 height=%2716%27 viewBox=%270 0 24 24%27 fill=%27none%27 stroke=%27%234b5563%27 stroke-width=%272%27 stroke-linecap=%27round%27 stroke-linejoin=%27round%27%3E%3Cpath d=%27M4 7a2 2 0 0 1 2 -2h12a2 2 0 0 1 2 2v12a2 2 0 0 1 -2 2h-12a2 2 0 0 1 -2 -2z%27/%3E%3Cpath d=%27M16 3v4%27/%3E%3Cpath d=%27M8 3v4%27/%3E%3Cpath d=%27M4 11h16%27/%3E%3Cpath d=%27M11 15h1%27/%3E%3Cpath d=%27M12 15v3%27/%3E%3C/svg%3E"); }
+  content: var(--ui-calendar-icon); }
 
 /*
  * Календарът показва само картинката. За Tab трябва да е видима и връзката.
@@ -6174,7 +6205,8 @@ fieldset.top-tab-content + fieldset.top-tab-content {
     html.v2-dark .select2-container--disabled .select2-selection__rendered,
     html.v2-dark .select2-container--disabled .select2-selection__choice {
       color: var(--ui-text-soft) !important; }
-    html.v2-dark .select2-selection--multiple {
+    html.v2-dark .select2-selection--multiple,
+    html.v2-dark select.datepick-month-year {
       background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16'%3E%3Cpath fill='%23888' d='M4 6h8l-4 5z'/%3E%3C/svg%3E") !important; }
     html.v2-dark .select2-selection__clear::before,
     html.v2-dark .select2-selection__choice__remove::before {
@@ -6433,10 +6465,6 @@ fieldset.top-tab-content + fieldset.top-tab-content {
     html.v2-dark .acc-detail {
       background-color: var(--ui-bg-soft);
       border-color: var(--ui-border-strong); }
-      html.v2-dark .printing .document {
-        background: var(--ui-surface); }
-      html.v2-dark .printing a {
-        color: var(--ui-link) !important; }
     html.v2-dark .productName {
       color: var(--ui-text); }
     html.v2-dark .threadSubTitle,
