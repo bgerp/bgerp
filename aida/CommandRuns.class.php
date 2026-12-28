@@ -446,6 +446,8 @@ class aida_CommandRuns extends core_Manager
             } elseif (in_array($rec->command, self::DIALOG_COMMANDS, true)) {
                 // Само разговорът на въпроса, каквото и да е поискал сървърът
                 $args = array('dialogId' => self::getDialogId($turn), 'key' => $rec->ref) + $args;
+            } elseif (in_array($rec->command, array('presentations.find', 'presentations.archive'), true)) {
+                $args = array('folderId' => self::getFolderId($turn)) + $args;
             }
             $res = aida_Commands::fromProtection(aida_Protection::run($rec->command, function () use ($rec, $args, $turn) {
                 return aida_Commands::run($rec->command, (int) $rec->version, $args, self::getContext($rec, $turn));
@@ -523,6 +525,16 @@ class aida_CommandRuns extends core_Manager
         $dialog = $turn->sessionId ? ai_Dialogs::fetchBySession($turn->sessionId) : null;
 
         return (int) ($dialog->id ?? 0) ?: null;
+    }
+
+
+    /** Папката, от която е зададен въпросът */
+    protected static function getFolderId($turn)
+    {
+        $dialogId = self::getDialogId($turn);
+        $active = $dialogId ? ai_DialogTurns::getActiveTurn($dialogId) : null;
+
+        return (int) ($active->context['folderId'] ?? 0) ?: null;
     }
 
 
