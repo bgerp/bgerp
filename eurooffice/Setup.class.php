@@ -29,6 +29,10 @@ defIfNot('EUROOFFICE_EXTENSIONS', 'docx,xlsx,pptx,odt,ods,odp');
 defIfNot('EUROOFFICE_EDITOR_SCALE', 125);
 
 
+/** Файлов манипулатор на бланката за нови документи на Word. */
+defIfNot('EUROOFFICE_WORD_TEMPLATE', '');
+
+
 /**
  * Редактиране на офис файлове в браузъра чрез Euro-Office Docs
  *
@@ -69,6 +73,8 @@ class eurooffice_Setup extends core_ProtoSetup
         'EUROOFFICE_EXTENSIONS' => array('varchar', 'caption=Файлове->Разширения'),
         'EUROOFFICE_EDITOR_SCALE' => array('enum(100=100%,125=125%,150=150%,175=175%,200=200%)',
             'caption=Euro-Office->Мащаб на редактора (десктоп),customizeBy=powerUser'),
+        'EUROOFFICE_WORD_TEMPLATE' => array('fileman_FileType(bucket=euroofficeWordTemplates,allowedExtensions=docx,focus=none)',
+            'caption=Euro-Office->Бланка за Word (DOCX),customizeBy=powerUser'),
     );
 
 
@@ -84,11 +90,21 @@ class eurooffice_Setup extends core_ProtoSetup
     public function install()
     {
         $html = parent::install();
+        $html .= fileman_Buckets::createBucket('euroofficeWordTemplates', 'Бланки за Word', 'docx', '100MB', 'user', 'powerUser');
         $html .= core_Plugins::installPlugin('Редактиране с Euro-Office', 'eurooffice_Plugin', 'fileman_Files', 'private');
         $html .= core_Plugins::installPlugin('Изход от Euro-Office', 'eurooffice_Access', 'core_Users', 'private');
         self::forceSecret();
 
         return $html;
+    }
+
+
+    /** Профилът и настройките трябва да се отварят и преди първия init с новата кофа. */
+    public function manageConfigDescriptionForm(&$configForm)
+    {
+        if (isset($configForm->fields['EUROOFFICE_WORD_TEMPLATE']) && !fileman_Buckets::fetchByName('euroofficeWordTemplates')) {
+            $configForm->setField('EUROOFFICE_WORD_TEMPLATE', 'input=none');
+        }
     }
 
 

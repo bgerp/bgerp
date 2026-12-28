@@ -134,6 +134,26 @@ class eurooffice_Sessions extends core_Manager
     }
 
 
+    /** Настройката на потребителя, ролята или пакета сочи към текущата версия на достъпен DOCX. */
+    public static function getWordTemplateData()
+    {
+        $fh = eurooffice_Setup::get('WORD_TEMPLATE');
+        if (!$fh || !fileman_Files::isFileHnd($fh)) {
+            return;
+        }
+
+        $file = fileman_Files::fetchByFh($fh);
+        if (!$file || $file->state !== 'active' || fileman_Files::getExt($file->name) !== 'docx' || !self::canOpen($file)) {
+            return;
+        }
+
+        $data = fileman_Data::fetch($file->dataId);
+        if ($data && $data->fileLen && is_readable(fileman_Data::getGoodFilePath($data, false))) {
+            return $data;
+        }
+    }
+
+
     /**
      * Дали текущият потребител може да редактира файла: само текущата версия, с правото за възстановяване на версия
      *

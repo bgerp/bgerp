@@ -66,15 +66,16 @@ class fileman_Blanks
                 continue;
             }
             $path = null;
-            if (!in_array($ext, array('txt', 'md', 'csv'))) {
+            $data = $ext === 'docx' ? eurooffice_Sessions::getWordTemplateData() : null;
+            if (!$data && !in_array($ext, array('txt', 'md', 'csv'))) {
                 $path = getFullPath('fileman/tpl/blank/blank.' . ($ext === 'jpeg' ? 'jpg' : $ext));
                 if (!$path || !is_readable($path)) {
                     continue;
                 }
             }
-            $size = $path ? filesize($path) : 1;
+            $size = $data->fileLen ?? ($path ? filesize($path) : 1);
             if ($size <= $bucket->maxSize) {
-                $templates[$ext] = (object) array('caption' => tr($caption), 'path' => $path, 'size' => $size);
+                $templates[$ext] = (object) array('caption' => tr($caption), 'path' => $path, 'size' => $size, 'dataId' => $data->id ?? null);
             }
         }
 
@@ -103,8 +104,12 @@ class fileman_Blanks
             $filename = ($base === '' ? $template->caption : mb_substr($base, 0, 100)) . '.' . $ext;
             $errors = array();
             expect(fileman_Buckets::isValid($errors, $bucketId, $filename, $template->path, $template->size));
-            $data = $template->path ? fileman_Data::absorb($template->path) : fileman_Data::absorb("\n", 'string');
-            $fh = fileman_Files::absorbData($data->id, $bucketId, $filename, true, $created, null, true);
+            // На споделената бланка ползваме само данните. Всеки нов файл има собствена история.
+            $dataId = $template->dataId;
+            if (!$dataId) {
+                $dataId = $template->path ? fileman_Data::absorb($template->path)->id : fileman_Data::absorb("\n", 'string')->id;
+            }
+            $fh = fileman_Files::absorbData($dataId, $bucketId, $filename, true, $created, null, true);
             expect($fh && $created);
             $result = cls::get('fileman_Buckets')->getInfoAfterAddingFile($fh);
             $result->append(ht::createElement('span', array('hidden' => 'hidden', 'class' => 'fileman-url-result',

@@ -184,8 +184,8 @@ class fileman_FileType extends type_Varchar
             
             $fRec = fileman::fetchByFh($value);
             
-            $ext = fileman::getExt(strtolower($fRec->name));
-            if (!$eArr[$ext]) {
+            $ext = fileman::getExt($fRec->name ?? '');
+            if (!isset($eArr[$ext])) {
                 $res['error'] = "Разширението на файла не е в допустимите|*: " . implode(', ', $eArr);
                 
                 if ($res['error']) {
