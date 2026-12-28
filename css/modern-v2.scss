@@ -2448,9 +2448,15 @@ table.listTable {
     }
 }
 
-/* Видимите колони се избират в отделна форма. Дългите заглавия се пренасят. */
+/* Настройки на списъка, включително в общата форма на папката. */
+#listSettingsForm input[type="submit"][formaction] {
+    background-color: $ui-surface;
+    border-color: $ui-border-strong !important;
+    &:hover { background-color: $ui-bg-hover; }
+}
+
 .narrow #listSettingsForm {
-    select:not(.select2-hidden-accessible), select + .select2 {
+    select:not(.select2-hidden-accessible):not(.combo), select + .select2 {
         width: 100% !important;
     }
     .toolbar {
@@ -2468,8 +2474,8 @@ table.listTable {
 .narrow #listSettingsForm table.keylist {
     display: block;
     tbody {
-        display: grid;
-        grid-template-columns: unquote("repeat(auto-fit, minmax(min(100%, 8em), 1fr))");
+        display: flex;
+        flex-wrap: wrap;
         gap: 0.3em 0.5em;
     }
     tr { display: contents; }
@@ -2478,9 +2484,24 @@ table.listTable {
         align-items: center;
         white-space: normal;
         min-width: 0;
+        // setFormElementsWidth изчислява ширина за първоначалния брой колони.
+        max-width: none !important;
         min-height: 2em;
     }
     label { white-space: normal; overflow-wrap: anywhere; }
+}
+
+.narrow #listSettingsForm .filed-columns table.keylist tbody {
+    display: grid;
+    grid-template-columns: unquote("repeat(auto-fit, minmax(min(100%, 7em), 1fr))");
+}
+
+.narrow #listSettingsForm select[name="pageScope"] + .select2 {
+    .select2-selection, .select2-selection__rendered {
+        height: auto !important;
+        max-height: none !important;
+        white-space: normal;
+    }
 }
 
 /* Преглед на дългите стойности в списъците. При печат остава целият текст. */

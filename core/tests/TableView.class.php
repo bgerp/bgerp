@@ -53,6 +53,38 @@ class core_tests_TableView extends unit_Class
     }
 
 
+    public static function test_ListSettingsForm(core_TableView $table)
+    {
+        $view = array('pageVar' => 'P_doc_Threads', 'preview' => true, 'columns' => array('title' => 'Заглавие', 'author' => 'Автор'));
+        $prefs = array('perPage' => 50, 'lines' => 0, 'hidden' => array('author', 'filtered'));
+        $form = cls::get('core_Form');
+        core_ListSettings::addColumnFields($form, $view, $prefs, 'Изглед на темите->');
+        ut::expectEqual($form->rec->columns ?? null, 'title');
+        ut::expectEqual($form->rec->lines ?? null, 'all');
+
+        // Промяната само за папката не презаписва общия брой за екрана.
+        $form->rec->perPage = '10';
+        ut::expectEqual(core_ListSettings::readPreferences($form, $view, $prefs, false) === $prefs, true);
+        $form->rec->columns = 'title,author';
+        $form->rec->lines = 'default';
+        $new = core_ListSettings::readPreferences($form, $view, $prefs);
+        ut::expectEqual($new, array('perPage' => 10, 'hidden' => array('filtered')));
+
+        $form->rec->perPage = 'default';
+        $form->rec->lines = '2';
+        ut::expectEqual(core_ListSettings::readPreferences($form, $view, $prefs), array('lines' => 2, 'hidden' => array('filtered')));
+        $form->rec->columns = 'filtered';
+        core_ListSettings::readPreferences($form, $view, $prefs);
+        ut::expectEqual($form->gotErrors(), true);
+
+        // При показани временно всички скрити колони записът без промяна ги запазва.
+        $prefs['hidden'][] = 'title';
+        $form = cls::get('core_Form');
+        core_ListSettings::addColumnFields($form, $view, $prefs);
+        ut::expectEqual(core_ListSettings::readPreferences($form, $view, $prefs, false) === $prefs, true);
+    }
+
+
     public static function test_CellPreviewRows(core_TableView $table)
     {
         $table = clone $table;

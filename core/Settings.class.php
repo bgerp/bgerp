@@ -108,10 +108,11 @@ class core_Settings extends core_Manager
      * @param string   $key
      * @param string   $className
      * @param int|NULL $userOrRole
+     * @param array|null $listView Колони и възможности на текущия списък
      *
      * @return string
      */
-    public static function getModifyUrl($key, $className, $userOrRole = null)
+    public static function getModifyUrl($key, $className, $userOrRole = null, $listView = null)
     {
         $userOrRole = self::prepareUserOrRole($userOrRole);
         $userOrRole = type_UserOrRole::getOptVal($userOrRole);
@@ -119,7 +120,15 @@ class core_Settings extends core_Manager
         // Защитаваме get параметрите
         Request::setProtected(array('_key', '_className', '_userOrRole'));
         
-        $url = toUrl(array('core_Settings', 'modify', '_key' => $key, '_className' => $className, '_userOrRole' => $userOrRole, 'ret_url' => true));
+        $params = array('core_Settings', 'modify', '_key' => $key, '_className' => $className, '_userOrRole' => $userOrRole, 'ret_url' => true);
+        if ($listView !== null) {
+            Request::setProtected('_listView');
+            $params['_listView'] = $listView;
+        }
+        $url = toUrl($params);
+        if ($listView !== null) {
+            Request::removeProtected('_listView');
+        }
         
         return $url;
     }
@@ -486,6 +495,7 @@ class core_Settings extends core_Manager
         }
         
         // Ключа може да е променен в интерфейсния метод
+        $originalKey = $key;
         $key = $form->rec->_key;
 
         // Ако е избран потребител, а не роля
@@ -606,7 +616,9 @@ class core_Settings extends core_Manager
 
                 // Ако тази опция е за всички потребители
                 if (!empty($uSettingForAllArr[$valKey]) && ($allSystemId != $form->rec->_userOrRole)) {
-                    $sForAllValArr[$valKey] = $value;
+                    if (($sForAll[$valKey] ?? null) !== $value) {
+                        $sForAllValArr[$valKey] = $value;
+                    }
                     unset($recArr[$valKey]);
                 }
                 
@@ -629,8 +641,10 @@ class core_Settings extends core_Manager
                 }
             }
 
-            // Записваме данните
-            self::setValues($key, (array) $recArr, $userOrRole);
+            // Само промяна на изгледа не трябва да създава настройки за папката.
+            if ($key !== $originalKey || $recArr !== $valsArr) {
+                self::setValues($key, $recArr, $userOrRole);
+            }
             
             // Записване данните, които се отнасят за всички потребители
             if (isset($sForAllValArr)) {
@@ -651,6 +665,7 @@ class core_Settings extends core_Manager
                 $rec = self::fetch(array("#key = '[#1#]' AND #userOrRole = '[#2#]'", $pKey, $userOrRole));
             }
             
+            $class->invoke('AfterSaveSettings', array($form, &$retUrl));
             $this->logWrite('Промяна на настройките', $rec);
             
             return new Redirect($retUrl);
