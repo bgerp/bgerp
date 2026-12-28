@@ -36,14 +36,15 @@ class aida_command_Emails
                     'required'   => array('where', 'body'),
                 ),
             ),
-            // Без expectedVersion само показва какво ще тръгне; с version от показаното - изпраща точно него
+            // Без expectedVersion само показва какво ще тръгне; с version от показаното - изпраща точно него.
+            // userWords - думите, с които потребителят иска изпращането: клиентът ги проверява преди командата (aida_SendConsent)
             'emails.send' => array(
-                'version' => 1,
+                'version' => 2,
                 'write'   => true,
                 'params'  => array(
                     'type'       => 'object',
                     'properties' => array('docHandle' => $text, 'to' => $list, 'cc' => $list, 'from' => $text, 'attachments' => $list,
-                        'attachDocuments' => $list, 'sendOn' => $text, 'expectedVersion' => $text),
+                        'attachDocuments' => $list, 'sendOn' => $text, 'expectedVersion' => $text, 'userWords' => $text),
                     'required'   => array('docHandle'),
                 ),
             ),

@@ -431,8 +431,9 @@ class aida_CommandRuns extends core_Manager
         $sudo = core_Users::sudo($rec->userId);
         try {
             $turn = aida_Turns::fetch($rec->turnId, '*', false);
+            if ($turn->kind === 'task') ai_TaskEngine::authorizeTool($turn->id, $rec->command, $args);
+            aida_SendConsent::check($turn, self::getDialogId($turn), $rec->command, $args);
             if ($turn->kind === 'task') {
-                ai_TaskEngine::authorizeTool($turn->id, $rec->command, $args);
                 if (in_array($rec->command, self::TASK_COMMANDS, true)) $args = array('taskId' => (int) $turn->taskId) + $args;
                 if (in_array($rec->command, self::RUN_COMMANDS, true)) $args = array('source' => (int) $turn->id) + $args;
                 // Резултатът на задачата стига до колегите със самия статус
