@@ -22,6 +22,7 @@
  */
 html {
   --ui-canvas: #f4f5f7;
+  --ui-thread-opened: #e2f3e7;
   --ui-surface: white;
   --ui-border: #e4e7ec;
   --ui-border-strong: #cfd4dc;
@@ -49,6 +50,7 @@ html {
   html.v2-dark {
     color-scheme: dark;
     --ui-canvas: #101722;
+    --ui-thread-opened: #12291f;
     --ui-surface: #192331;
     --ui-border: #303f51;
     --ui-border-strong: #485b72;
@@ -122,6 +124,12 @@ body {
   color: var(--ui-text);
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: greyscale; }
+
+/*
+ * отворена нишка: зеленият фон е на цялата страница, вместо рамка около документите
+ */
+body:has(.doc_Containers > .thread-opened) {
+  background: var(--ui-thread-opened); }
 
 body.wide {
   font-size: 15px; }
@@ -1053,27 +1061,17 @@ h3 {
     margin: 0 0 8px 10px !important; }
 
 /*
- * работната карта
+ * работната област: без външна карта, съдържанието е направо върху фона на страницата
  */
 .v2-content > .tab-control > .tab-page {
   position: static;
   top: 0;
   margin: 0;
-  padding: 20px 20px 24px;
-  background: var(--ui-surface);
-  border: 1px solid var(--ui-border);
-  border-radius: 12px;
-  box-shadow: 0 1px 2px rgba(16, 24, 40, 0.05), 0 1px 3px rgba(16, 24, 40, 0.06); }
-
-/*
- * порталът е от карти - там картата-обвивка е прозрачна
- */
-.v2-content > .tab-control > .tab-page:has(> .defaultPortal),
-.v2-content > .tab-control > .tab-page:has(> .narrowPortalBlocks) {
+  padding: 0;
   background: rgba(0, 0, 0, 0);
   border: none;
-  box-shadow: none;
-  padding: 0; }
+  border-radius: 0;
+  box-shadow: none; }
 
 .narrow {
     /*
@@ -1101,9 +1099,6 @@ h3 {
     .narrow .v2-content > .tab-control > .tab-row .tab {
       padding: 8px 10px 9px !important;
       font-size: 0.9em; }
-  .narrow .v2-content > .tab-control > .tab-page {
-    padding: 12px 10px 14px;
-    border-radius: 8px; }
   .narrow #framecontentTop.v2-topbar {
     padding: 0 10px;
     gap: 6px; }
@@ -4897,9 +4892,9 @@ html.v2-embed body.narrow .aiChat-askFields div.richEdit textarea[name="question
    * документите са най-много 855px (.wide .document) - картата на нишката не е по-широка от тях
    */
   max-width: 1050px;
-  border: 1px solid var(--ui-border);
+  border: none;
   border-radius: 12px;
-  box-shadow: 0 1px 2px rgba(16, 24, 40, 0.05), 0 1px 3px rgba(16, 24, 40, 0.06);
+  box-shadow: none;
   background: var(--ui-surface);
   overflow: hidden;
     /*
@@ -5026,12 +5021,9 @@ html.v2-embed body.narrow .aiChat-askFields div.richEdit textarea[name="question
       margin-bottom: 10px; }
 
 /*
- * отворена нишка: зелена рамка на картата, зелени разделители и точка пред заглавието,
+ * отворена нишка: зелени разделители и точка пред заглавието (фонът е на body),
  * за да се вижда състоянието по цялата дължина на нишката
  */
-.doc_Containers > .thread-opened > .listRows > table.listTable {
-  border-color: #16a34a;
-  box-shadow: inset 0 3px 0 #16a34a, 0 1px 2px rgba(21, 128, 61, 0.12), 0 1px 3px rgba(16, 24, 40, 0.06); }
   .doc_Containers > .thread-opened > .listRows > table.listTable > thead > tr > th {
     border-bottom-color: rgba(22, 163, 74, 0.45); }
   .doc_Containers > .thread-opened > .listRows > table.listTable > tbody > tr {
