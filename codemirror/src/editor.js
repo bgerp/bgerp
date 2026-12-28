@@ -1,6 +1,7 @@
 import {basicSetup, minimalSetup} from "codemirror"
 import {Compartment, EditorState, StateEffect, StateField} from "@codemirror/state"
-import {EditorView, keymap} from "@codemirror/view"
+import {EditorView, highlightActiveLine, highlightActiveLineGutter, keymap, lineNumbers} from "@codemirror/view"
+import {oneDark} from "@codemirror/theme-one-dark"
 import {StreamLanguage, LRLanguage, LanguageSupport, syntaxTree} from "@codemirror/language"
 import {autocompletion, snippetCompletion, completeFromList} from "@codemirror/autocomplete"
 import {searchKeymap} from "@codemirror/search"
@@ -82,10 +83,12 @@ function mixedEndings(text, defaultEol, extensions) {
 
 export function create(parent, options = {}) {
     const mode = new Compartment()
+    const theme = new Compartment()
     const language = languages.get(options.language)
     const prose = !language || options.language === "md"
     const extensions = [
         mode.of(access(!!options.readOnly)),
+        theme.of(options.dark ? oneDark : []),
         EditorView.contentAttributes.of({"aria-label": options.label || "CodeMirror"}),
         EditorView.theme({
             "&": {height: "100%"},
@@ -106,6 +109,7 @@ export function create(parent, options = {}) {
         extensions.push(basicSetup, language(), keymap.of([indentWithTab]))
     } else {
         extensions.push(minimalSetup, keymap.of(searchKeymap))
+        if (options.lineNumbers) extensions.push(lineNumbers(), highlightActiveLineGutter(), highlightActiveLine())
     }
     if (prose || options.wrap) extensions.push(EditorView.lineWrapping)
     const serialize = options.mixedEol ? mixedEndings(options.text, options.mixedEol, extensions) : null
@@ -113,7 +117,8 @@ export function create(parent, options = {}) {
     return {
         view,
         getText: () => serialize ? serialize(view.state) : view.state.doc.toString(),
-        setReadOnly: value => view.dispatch({effects: mode.reconfigure(access(value))})
+        setReadOnly: value => view.dispatch({effects: mode.reconfigure(access(value))}),
+        setDark: value => view.dispatch({effects: theme.reconfigure(value ? oneDark : [])})
     }
 }
 
