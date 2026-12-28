@@ -1,0 +1,23 @@
+:root {
+    --ui-surface: #fff;
+    --ui-bg-soft: #f8f9fb;
+    --ui-bg-muted: #eef0f3;
+    --ui-border-strong: #cfd4dc;
+    --ui-text: #1f2937;
+    --ui-text-soft: #4b5563;
+    --ui-link: #0b5cad;
+    --ui-accent-strong: #2a6db0;
+    --editor-error: #a32d12;
+}
+html.v2-dark {
+    color-scheme: dark;
+    --ui-surface: #192331;
+    --ui-bg-soft: #1f2c3d;
+    --ui-bg-muted: #27374b;
+    --ui-border-strong: #485b72;
+    --ui-text: #e2e8f0;
+    --ui-text-soft: #c1ccdc;
+    --ui-link: #86c2ff;
+    --editor-error: #ffb7a9;
+}
+body { background: var(--ui-surface); color: var(--ui-text); }

@@ -629,30 +629,11 @@ class core_LoginLog extends core_Manager
         // Кои полета да се показват
         $data->listFilter->showFields = 'users, status';
         
+        // Идва се от профила на потребител, който може да не е в списъка
+        $data->listFilter->getFieldType('users')->addUserOption(Request::get('users'));
+
         // Инпутваме заявката
         $data->listFilter->input('users, status', 'silent');
-
-        if (empty($data->listFilter->rec->users)) {
-            $usersId = Request::get('users');
-
-            if ($usersId && is_numeric($usersId)) {
-                $optArr = $data->listFilter->fields['users']->type->prepareOptions();
-
-                $uRec = core_Users::fetch((int) $usersId);
-
-                $cUserObj = new stdClass();
-                $cUserObj->keylist = "|{$usersId}|";
-                $cUserObj->title = $uRec->nick . ' (' . $uRec->names . ')';;
-
-                $optArr = array($usersId => $cUserObj) + $optArr;
-
-                $data->listFilter->fields['users']->type->options = $optArr;
-
-                $data->listFilter->setDefault('users', $usersId);
-
-                $data->listFilter->input('users', 'silent');
-            }
-        }
 
         // Ако не избран потребител
         if (empty($data->listFilter->rec->users)) {

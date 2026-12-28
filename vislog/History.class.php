@@ -171,7 +171,13 @@ class vislog_History extends core_Manager
             // $data->query->where("#HistoryResourceId = {$HistoryResourceId}");
         }
         
-        $data->query->orderBy('#createdOn=DESC');
+        if (!$ip && !$brid && !$domainId) {
+            // Без филтър: последните записи по първичния ключ, без сортиране и броене на цялата таблица
+            $data->query->orderBy('#id=DESC');
+            $data->query->useCacheForPager = true;
+        } else {
+            $data->query->orderBy('#createdOn=DESC');
+        }
     }
     
     
@@ -185,7 +191,7 @@ class vislog_History extends core_Manager
             $rec->ip = type_Ip::getRealIp();
         }
         
-        if (!empty($rec->brid)) {
+        if (empty($rec->brid)) {
             $rec->brid = log_Browsers::getBrid();
         }
         

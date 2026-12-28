@@ -39,11 +39,11 @@
                     <tr>
                         <td class="quiet aright">|Сума|*:</td>
                         <td><span class="cCode">[#currency#]</span> 
-                            <b><span style='color:darkgreen'>[#amount#]</span></b>
+                            <b><span style='color:var(--ui-positive, darkgreen)'>[#amount#]</span></b>
                              <!--ET_BEGIN equals-->
                              » 
                             <span class="cCode">[#baseCurrency#]</span>
-                            <b><span style='color:darkgreen'>[#equals#]</span></b>
+                            <b><span style='color:var(--ui-positive, darkgreen)'>[#equals#]</span></b>
                             <!--ET_END equals-->
                         </td>
                     </tr>

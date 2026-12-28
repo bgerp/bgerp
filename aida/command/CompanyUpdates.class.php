@@ -35,9 +35,9 @@ class aida_command_CompanyUpdates
                     'required'   => array('mailHandle', 'companyId'),
                 ),
             ),
-            // Без send само казва може ли да се потвърди и дали вече е потвърдено
+            // Без send само казва може ли да се потвърди и дали вече е потвърдено. От версия 2 клиентът иска за send разрешение на задачата
             'companyUpdates.confirm' => array(
-                'version' => 1,
+                'version' => 2,
                 'write'   => true,
                 'packs'   => 'crm',
                 'params'  => array(

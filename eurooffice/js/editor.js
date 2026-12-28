@@ -4,14 +4,32 @@
 function euroofficeInit() {
     var holder = document.getElementById('eurooffice-holder');
     if (typeof DocsAPI === 'undefined') {
+        filemanEditor.setState(true, false);
         holder.innerHTML = '<div id="eurooffice-error"></div>';
         holder.firstChild.textContent = holder.getAttribute('data-error');
         return;
     }
 
     var cfg = JSON.parse(holder.getAttribute('data-config'));
+    if (filemanEditor.dark && holder.dataset.darkToken) {
+        cfg.editorConfig.customization.uiTheme = 'theme-dark';
+        cfg.token = holder.dataset.darkToken;
+    }
+    holder.removeAttribute('data-dark-token');
     var saveAsUrl = holder.getAttribute('data-save-as');
-    cfg.events = {};
+    var readOnly = cfg.editorConfig.mode !== 'edit';
+    var dirty = false;
+    filemanEditor.setState(readOnly, dirty);
+    cfg.events = {
+        onInfo: function (event) {
+            readOnly = event.data.mode !== 'edit';
+            filemanEditor.setState(readOnly, dirty);
+        },
+        onDocumentStateChange: function (event) {
+            dirty = event.data === true;
+            filemanEditor.setState(readOnly, dirty);
+        }
+    };
     if (saveAsUrl) {
         cfg.events.onRequestSaveAs = euroofficeSaveAs(saveAsUrl, cfg.document.key);
     }
@@ -36,6 +54,7 @@ function euroofficeWatch(holder, cfg) {
         clearInterval(timer);
         document.getElementById('eurooffice-saveas').style.display = 'none';
         if (window.docEditor) window.docEditor.destroyEditor();
+        filemanEditor.setState(true, false);
         holder.innerHTML = '<div id="eurooffice-error"></div>';
         holder.firstChild.textContent = holder.dataset.ended;
         holder.removeAttribute('data-config');

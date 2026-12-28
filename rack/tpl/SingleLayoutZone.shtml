@@ -1,7 +1,7 @@
 <div class="singleView">
     [#SingleToolbar#]
     <h2>
-        <div style="padding:5px;" class=" [#STATE_CLASS#]">|Зона|* <b style="color:green;">[#num#]</b> [#containerId#] <!--ET_BEGIN readiness-->[#readiness#]<!--ET_END readiness--></div>
+        <div style="padding:5px;" class=" [#STATE_CLASS#]">|Зона|* <b class="rack-number">[#num#]</b> [#containerId#] <!--ET_BEGIN readiness-->[#readiness#]<!--ET_END readiness--></div>
     </h2>
     <fieldset class="detail-info no-print">
         <div class="groupList">

@@ -2,7 +2,7 @@
 
 
 /**
- * Търсене в съдържанието на файловете, като doc_Files/list: в една папка, в моите файлове или във всички папки.
+ * Търсене на файлове по съдържание, тип и размер, като doc_Files/list: в една папка, в моите файлове или във всички папки.
  * Класът минава в bgerp, затова не ползва ai_* и llm_*.
  *
  * @category  bgerp
@@ -40,21 +40,35 @@ class aida_utility_FileSearch
 
 
     /**
-     * Търси файлове по думи от съдържанието им
+     * Групите по тип => имената им във fileman_FileFilter
+     */
+    const TYPE_GROUPS = array('images' => 'Картинки', 'documents' => 'Документи', 'spreadsheets' => 'Таблици', 'presentations' => 'Презентации',
+        'design' => 'Дизайн и чертежи', 'archives' => 'Архиви', 'media' => 'Видео и аудио', 'emails' => 'Имейли');
+
+
+    /**
+     * Търси файлове по думи от съдържанието им, по тип и по размер. Без думи - само по филтър и не във всички папки
      *
-     * @param array $params search, scope, folderHandle, limit, start, force
+     * @param array $params search, scope, folderHandle, fileTypes, minSizeMb, maxSizeMb, limit, start, force
      *
      * @return array start, found, more, total (null, ако не е броено), totalIsMore и files; или грешка
      */
     public static function search($params)
     {
-        $search = $params['search'] ?? null;
+        $filter = self::getFilter($params);
+        if (isset($filter['error'])) return $filter;
+        $hasFilter = $filter['extensions'] !== null || $filter['min'] !== null || $filter['max'] !== null;
 
-        if (!is_array($search) || count(array_filter($search, 'is_string')) !== count($search) || trim(implode(' ', $search)) === '') {
+        $search = $params['search'] ?? array();
+        if (!is_array($search) || count(array_filter($search, 'is_string')) !== count($search)) {
 
             return aida_Commands::error('invalid_params', 'Missing parameter "search".');
         }
         $search = trim(implode(' ', $search));
+        if ($search === '' && !$hasFilter) {
+
+            return aida_Commands::error('invalid_params', 'Missing parameter "search".');
+        }
         $words = preg_split('/\s+/u', $search, -1, PREG_SPLIT_NO_EMPTY);
 
         // Късите и честите думи се търсят без индекса - допустими са само до дълга дума или в малък обхват
@@ -81,6 +95,11 @@ class aida_utility_FileSearch
             return aida_Commands::error('invalid_params', $scope === 'folder' ? 'scope=folder requires folderHandle.' : 'folderHandle is used only with scope=folder.');
         }
 
+        if ($scope === 'allFolders' && $search === '') {
+
+            return aida_Commands::error('invalid_params', 'scope=allFolders requires search keywords; type and size alone work in one folder or in myFiles.');
+        }
+
         if ($scope === 'allFolders' && ($params['force'] ?? false) !== true) {
 
             return aida_Commands::error('invalid_params', 'Searching the files of all folders loads the system: narrow the scope or pass force=true.', array('reason' => 'wide_scope'));
@@ -89,16 +108,18 @@ class aida_utility_FileSearch
         $limit = min(self::MAX_LIMIT, max(1, (int) ($params['limit'] ?? 10)));
         $start = max(0, (int) ($params['start'] ?? 0));
         $cu = core_Users::getCurrent();
+        // Писмата и HTML частите им са скрити, докато не се поискат (като в списъка „Файлове“)
+        $showEmails = array_intersect($filter['extensions'] ?? array(), array('eml', 'html'));
 
         if ($scope === 'myFiles') {
             $query = fileman_Log::getQuery();
             $query->where(array("#userId = '[#1#]'", $cu));
-            $query->where("#fileName NOT LIKE '%.eml' AND #fileName NOT LIKE '%.html'");
+            if (!$showEmails) $query->where("#fileName NOT LIKE '%.eml' AND #fileName NOT LIKE '%.html'");
             $query->dontUseFts = aida_utility_Query::isSmallScope('fileman_Log', array("#userId = '[#1#]'", $cu), self::SMALL_SCOPE);
             $query->orderBy('lastOn', 'DESC');
         } else {
             $query = doc_Files::getQuery();
-            $query->where("#show = 'yes'");
+            $query->where($showEmails ? "#show IN ('yes', 'isSearch')" : "#show = 'yes'");
             if ($scope === 'folder') {
                 $folderRec = doc_Folders::getByHandle($folderHandle);
                 if (empty($folderRec)) {
@@ -122,16 +143,19 @@ class aida_utility_FileSearch
             $query->notIn('dataId', $ourImgArr);
         }
 
-        $query->EXT('searchKeywords', 'fileman_Data', 'externalKey=dataId');
-        if (!$distinctive && empty($query->dontUseFts)) {
+        if ($search !== '') {
+            $query->EXT('searchKeywords', 'fileman_Data', 'externalKey=dataId');
+            if (!$distinctive && empty($query->dontUseFts)) {
 
-            return $tooCommon;
-        }
-        aida_utility_Query::applySearch($search, $query, 'searchKeywords');
-        if (!empty($query->isSlowQuery) && empty($query->dontUseFts)) {
+                return $tooCommon;
+            }
+            aida_utility_Query::applySearch($search, $query, 'searchKeywords');
+            if (!empty($query->isSlowQuery) && empty($query->dontUseFts)) {
 
-            return $tooCommon;
+                return $tooCommon;
+            }
         }
+        self::applyFilter($query, $filter, $scope);
 
         $countQuery = clone $query;
         $query->limit($limit + 1);
@@ -152,6 +176,75 @@ class aida_utility_FileSearch
 
         return array('start' => $start, 'found' => countR($recs), 'more' => $more, 'total' => $total === null ? null : min($total, self::COUNT_LIMIT),
             'totalIsMore' => $total !== null && $total > self::COUNT_LIMIT, 'files' => self::getFiles($recs, $scope));
+    }
+
+
+    /**
+     * Филтрите по тип и размер
+     *
+     * @param array $params
+     *
+     * @return array extensions (null - всички), min и max в байтове (null - без граница); или грешка
+     */
+    protected static function getFilter($params)
+    {
+        $res = array('extensions' => null, 'min' => null, 'max' => null);
+        foreach (array('min' => 'minSizeMb', 'max' => 'maxSizeMb') as $key => $param) {
+            $size = $params[$param] ?? null;
+            if ($size === null) continue;
+            if (!(is_int($size) || is_float($size)) || $size < 0 || $size > 1048576) {
+
+                return aida_Commands::error('invalid_params', "{$param} must be a size in MB, 0 or more.");
+            }
+            $res[$key] = (int) round($size * 1048576);
+        }
+        if ($res['min'] !== null && $res['max'] !== null && $res['min'] > $res['max']) {
+
+            return aida_Commands::error('invalid_params', 'minSizeMb must not exceed maxSizeMb.');
+        }
+
+        $types = aida_utility_Query::normalizeTextList($params['fileTypes'] ?? null, 'fileTypes');
+        if (isset($types['error'])) return aida_Commands::error('invalid_params', $types['error']);
+        if (!$types) return $res;
+        // Класът е в bgerp от 26.12.2026
+        if (!cls::load('fileman_FileFilter', true)) {
+
+            return aida_Commands::error('unavailable', 'This bgERP version cannot filter files by type yet. Repeat without fileTypes and choose by extension.');
+        }
+        $extensions = array();
+        foreach ($types as $type) {
+            $type = strtolower($type);
+            $isGroup = isset(self::TYPE_GROUPS[$type]);
+            if (!$isGroup) $type = preg_replace('/^\*?\./', '', $type);
+            $found = $isGroup || preg_match('/^[a-z0-9_$]{1,10}$/D', $type) ? fileman_FileFilter::getExtensions($isGroup ? self::TYPE_GROUPS[$type] : $type) : null;
+            if (!$found) {
+
+                return aida_Commands::error('invalid_params', 'fileTypes accepts extensions (pdf, dxf) and the groups ' . implode(', ', array_keys(self::TYPE_GROUPS)) . '.');
+            }
+            $extensions = array_merge($extensions, $found);
+        }
+        $res['extensions'] = array_values(array_unique($extensions));
+
+        return $res;
+    }
+
+
+    /**
+     * Добавя филтрите към заявката
+     */
+    protected static function applyFilter($query, $filter, $scope)
+    {
+        if ($filter['extensions'] !== null) fileman_FileFilter::apply($query, $filter['extensions'], null);
+        if ($filter['min'] === null && $filter['max'] === null) return;
+
+        // В журнала на потребителя размерът е в самия запис
+        $field = 'fileSize';
+        if ($scope !== 'myFiles') {
+            $field = 'dataLen';
+            $query->EXT($field, 'fileman_Data', 'externalName=fileLen,externalKey=dataId');
+        }
+        if ($filter['min'] !== null) $query->where("#{$field} >= {$filter['min']}");
+        if ($filter['max'] !== null) $query->where("#{$field} <= {$filter['max']}");
     }
 
 

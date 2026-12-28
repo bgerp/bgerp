@@ -57,10 +57,11 @@ class aida_ServerLink
      * @param string $token
      * @param string $operation
      * @param array  $params
+     * @param int    $timeout   секундите, които чакаме отговор
      *
      * @return array result или error с code, retryable, notSent - заявката не е тръгнала, и, когато е от сървъра, requestId
      */
-    public static function call($address, $token, $operation, $params)
+    public static function call($address, $token, $operation, $params, $timeout = self::TIMEOUT)
     {
         if (!self::isAllowed($address)) return self::error('bad_address');
         // Знаците за нов ред биха добавили заглавия към заявката
@@ -79,7 +80,7 @@ class aida_ServerLink
             CURLOPT_HTTPHEADER => array('Content-Type: application/json', 'Accept: application/json', 'X-Aida-Protocol: ' . self::PROTOCOL, 'Authorization: Bearer ' . $token, 'Expect:'),
             CURLOPT_PROTOCOLS => CURLPROTO_HTTP | CURLPROTO_HTTPS,
             // Пренасочване би отнесло токъна на друг адрес
-            CURLOPT_FOLLOWLOCATION => false, CURLOPT_CONNECTTIMEOUT => 5, CURLOPT_TIMEOUT => self::TIMEOUT,
+            CURLOPT_FOLLOWLOCATION => false, CURLOPT_CONNECTTIMEOUT => 5, CURLOPT_TIMEOUT => $timeout,
             CURLOPT_SSL_VERIFYPEER => true, CURLOPT_SSL_VERIFYHOST => 2,
             CURLOPT_WRITEFUNCTION => function ($curl, $chunk) use (&$body) {
                 $body .= $chunk;

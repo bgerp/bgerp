@@ -452,14 +452,14 @@ class hr_Schedules extends core_Master
                     if($shiftId = hr_Shifts::getShiftByInterval($cDate, $Interval)){
                         $shiftRec = hr_Shifts::fetch($shiftId);
                         $shiftName = "<i>" . hr_Shifts::getTitleById($shiftId) . "</i>";
-                        $shiftTextColor = !empty($shiftRec->color) ? str::getReadableTextColor($shiftRec->color) : "#000000";
+                        $shiftTextColor = !empty($shiftRec->color) ? str::getReadableTextColor($shiftRec->color) : "var(--ui-emphasis, #000000)";
                         $shiftName = "<div style='font-size:0.8em;margin-top:3px;padding:2px; border-radius:5px;background-color:{$shiftRec->color};color:{$shiftTextColor};'>{$shiftName}</div>";
                     }
 
                     if($h >= 20 || $h < 4) {
                         $color = "background-color: hsl(0, 0%, 10%);color : hsl($c, 100%, 80%)";
                     } else {
-                        $color = "background-color:  hsl(0, 0%, 90%); color : hsl($c, 100%, 20%)";
+                        $color = "background-color: var(--ui-section-bg, hsl(0, 0%, 90%)); color: hsl($c, 100%, var(--shift-text-lightness, 20%))";
                     }    
                     $add = "<span class='add' style='font-size:0.9em; padding:2px; border-radius:5px; {$color}'>" .  $time  . "</span>{$shiftName}";
                     $dayColor = '';

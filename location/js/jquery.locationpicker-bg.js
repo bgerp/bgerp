@@ -53,7 +53,8 @@
                 
                 var id = $(this).attr('id');
                 
-                var searchButton = $("<input class='picker-search-button noicon' type='button' value='...'/>");
+                var searchButton = $("<input class='picker-search-button noicon' type='button' value='...'/>")
+                    .attr({title: 'Избор от картата', 'aria-label': 'Избор от картата'});
                 $(this).after(searchButton);
                 
                 var picker = $("<div id='" + id + "-picker' class='pickermap'></div>").css({

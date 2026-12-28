@@ -1,26 +1,26 @@
-body { margin: 0; background: #202225; }
+body { margin: 0; }
 #mp-editor {
     position: fixed; inset: 0; display: flex; flex-direction: column;
-    font: 14px/1.35 system-ui, sans-serif; color: #eef0f3;
+    font: 14px/1.35 system-ui, sans-serif; color: var(--ui-text);
 }
 #mp-editor header, .mp-row, .mp-actions { display: flex; gap: .75rem; align-items: center; }
-#mp-editor header { padding: .5rem .85rem; background: #222529; border-bottom: 1px solid #44494d; }
+#mp-editor header { padding: .5rem .85rem; background: var(--ui-bg-soft); border-bottom: 1px solid var(--ui-border-strong); }
 #mp-editor iframe { border: 0; width: 100%; min-height: 0; flex: 1; }
-#mp-editor a { color: #d3e2f5; text-decoration: none; white-space: nowrap; }
+#mp-editor a { color: var(--ui-link); text-decoration: none; white-space: nowrap; }
 #mp-editor a:hover { text-decoration: underline; }
 #mp-name { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
-#mp-status { margin-left: auto; font-size: .92em; color: #b5d7c6; }
-#mp-status.error { color: #ffb7a9; }
+#mp-status { margin-left: auto; font-size: .92em; color: var(--ui-text-soft); }
+#mp-status.error { color: var(--editor-error); }
 #mp-editor button, #mp-editor input, #mp-editor select {
-    border: 1px solid #697078; border-radius: 5px; background: transparent;
+    border: 1px solid var(--ui-border-strong); border-radius: 5px; background: transparent;
     color: inherit; padding: .45rem .8rem; font: inherit; box-sizing: border-box;
 }
 #mp-editor button { cursor: pointer; white-space: nowrap; }
 #mp-editor button:disabled { opacity: .55; cursor: default; }
-#mp-editor #mp-save, #mp-editor .mp-primary { background: #1767b7; color: white; border-color: #307ac3; }
+#mp-editor #mp-save, #mp-editor .mp-primary { background: var(--ui-accent-strong); color: white; border-color: transparent; }
 #mp-editor button:hover { filter: brightness(1.13); }
 #mp-editor dialog {
-    border: 0; padding: 1.4rem; border-radius: 10px; color: #202933;
+    border: 0; padding: 1.4rem; border-radius: 10px; color: var(--ui-text); background: var(--ui-surface);
     width: min(25rem, 94vw); box-sizing: border-box; max-height: 95dvh;
 }
 #mp-editor dialog::backdrop { background: rgb(0 0 0 / 55%); }
@@ -28,7 +28,7 @@ body { margin: 0; background: #202225; }
 #mp-editor label { display: block; min-width: 0; flex: 1; }
 #mp-editor input, #mp-editor select {
     display: block; width: 100%; margin-top: .3rem; padding: .55rem;
-    background: white; border-color: #adb6c0; font-size: 16px;
+    background: var(--ui-bg-soft); font-size: 16px;
 }
 #mp-editor label:has([name="format"]) { flex: 0 0 6.5rem; }
 #mp-editor fieldset { margin: 0; padding: 0; border: 0; min-width: 0; }

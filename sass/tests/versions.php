@@ -109,6 +109,30 @@ $reportCount = count($reports);
 $simpleCss = sass_Converter::convert($simple, true);
 expect(strpos($simpleCss, '8px') !== false && count($reports) === $reportCount, 'Simple SCSS fell back');
 if (isset($argv[4])) expect(sass_BaselineConverter::convert($simple, true) === $simpleCss, 'Legacy compiler output changed');
+if ($mode === 'phpsass') {
+    $has = $output . '/sources/has.scss';
+    file_put_contents($has, <<<'SCSS'
+@media screen {
+    .printing.v2-content:has(> .document),
+    .printing.v2-content:has(> .print-break > .document) {
+        .document { padding: 0; }
+    }
+}
+.row {
+    &:has(> .icon:not(.hidden), + .note), &:hover { display: block; }
+    &:has([data-label=")"], ~ .item) { display: flex; }
+    --value:has(1);
+}
+SCSS
+    );
+    $hasCss = preg_replace('/\s+/', ' ', sass_Converter::convert($has, true));
+    $printSelectors = '.printing.v2-content:has(> .document) .document, '
+        . '.printing.v2-content:has(> .print-break > .document) .document';
+    expect(strpos($hasCss, $printSelectors . ' { padding: 0;') !== false, 'Nested :has() selectors changed');
+    expect(strpos($hasCss, '.row:has(> .icon:not(.hidden), + .note), .row:hover { display: block;') !== false, 'Selector list inside :has() was split');
+    expect(strpos($hasCss, '.row:has([data-label=")"], ~ .item) { display: flex;') !== false, 'Quoted parenthesis closed :has()');
+    expect(strpos($hasCss, '--value: has(1);') !== false, 'Property value mistaken for :has()');
+}
 if ($mode !== '1.13.0') {
     $savedConfig = $config;
     $config = array('USE_COMPOSER' => 'yes', 'VERSION' => '1.13.0');

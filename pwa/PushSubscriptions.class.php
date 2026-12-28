@@ -181,6 +181,11 @@ class pwa_PushSubscriptions extends core_Manager
      */
     public static function sendAlert($userId, $title, $text, $url = null, $tag = null, $icon = null, $image = null, $brid = null, $domainId = null, $sound = true, $vibration = null, $otherParamsArr = array())
     {
+        // Тестовата инсталация не праща до истинските абонати
+        if (defined('DEV_SERVER') && (DEV_SERVER === true)) {
+            return array();
+        }
+
         setIfNot($otherParamsArr['ttl'], 3600);
         setIfNot($otherParamsArr['badge'], null);
 

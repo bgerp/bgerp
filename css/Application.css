@@ -573,7 +573,7 @@ tr.row-subProduct {
     color: white;
     font-weight: bold;
     border-radius: 5px 5px 0 0; }
-      .user-profile .user-title.statusClass .timeSpan {
+      .user-profile .user-title.statusClass .timeSpan:not(.modern-v2 *) {
         color: white !important; }
     .user-profile .user-title .linkWithIcon {
       color: white !important; }

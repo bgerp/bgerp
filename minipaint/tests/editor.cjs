@@ -27,6 +27,9 @@ async function run(context) {
     const errors = [];
     page.on('pageerror', e => errors.push(e.message));
     await page.goto('/minipaint_Editor/new/');
+    const icon = page.locator('#fileman-editor-icon');
+    const palette = await icon.getAttribute('href');
+    assert.match(palette, /\/palette[^/]*\.png$/);
     await page.fill('input[name=filename]', name);
     await page.fill('input[name=width]', '320');
     await page.fill('input[name=height]', '210');
@@ -34,16 +37,23 @@ async function run(context) {
     await page.click('[type=submit]');
     await page.locator('#mp-save:enabled').waitFor();
     const editor = page.frames().at(-1);
+    const dark = await page.evaluate(() => filemanEditor.dark);
+    assert.equal(await editor.evaluate(() => document.body.classList.contains('theme-dark')), dark);
+    assert.match(await icon.getAttribute('href'), /^data:image\/png/);
     assert.equal(await editor.getByText('Слоеве', {exact:true}).first().isVisible(), true);
     assert.equal(await editor.evaluate(() => window.origin), 'null');
     await addShape(editor, '#00ff00');
     await editor.evaluate(() => window.focus());
     const first = await save(page, () => page.keyboard.press('Control+s'));
     assert.equal(first.name, name + '.png');
+    assert.equal(await icon.getAttribute('href'), palette);
+    assert.equal(await page.title(), first.name + ' • miniPaint');
     await page.waitForURL(new URL(first.edit, page.url()).href);
     const other = await context.newPage();
     await other.goto(first.edit);
     await other.locator('#mp-save:enabled').waitFor();
+    const otherIcon = other.locator('#fileman-editor-icon');
+    assert.equal(await otherIcon.getAttribute('href'), palette);
     const restored = other.frames().at(-1);
     const info = await restored.evaluate(async () => {
         const bitmap = await createImageBitmap(await miniPaint.export());
@@ -63,6 +73,7 @@ async function run(context) {
     await addShape(restored, '#ff0000');
     const stale = await save(other, () => other.click('#mp-save'));
     assert.match(stale.error, /променени/);
+    assert.match(await otherIcon.getAttribute('href'), /^data:image\/png/);
     await addShape(editor, '#0000ff');
     assert.equal((await save(page, () => page.click('#mp-save'))).fh, first.fh);
     await other.click('#mp-copy');
@@ -71,6 +82,8 @@ async function run(context) {
     const copy = await save(other, () => other.click('[type=submit]'));
     assert.ok(copy.fh && copy.fh !== first.fh);
     assert.equal(copy.name, name + '-copy.jpg');
+    assert.equal(await otherIcon.getAttribute('href'), palette);
+    assert.equal(await other.title(), copy.name + ' • miniPaint');
     const notice = restored.locator('.ajs-message.ajs-success').last();
     assert.equal(await notice.textContent(), 'Записано: ' + copy.name);
     assert.equal(await restored.title(), copy.name + ' - miniPaint');

@@ -9,9 +9,9 @@ function fastScroll(hideAfterSec, activateRatio, topLabel, bottomLabel)
 	if ($('.scroll-btn-container').length) return;
 	if(bodyHeight / screenHeight > activateRatio){
         var buttons = $('<div class="scroll-btn-container"></div>');
-        $('<button type="button" id="scroll-to-top"></button>')
+        var topButton = $('<button type="button" id="scroll-to-top"></button>')
             .attr({'aria-label': topLabel || 'Scroll to top', title: topLabel || 'Scroll to top'}).appendTo(buttons);
-        $('<button type="button" id="scroll-to-bottom"></button>')
+        var bottomButton = $('<button type="button" id="scroll-to-bottom"></button>')
             .attr({'aria-label': bottomLabel || 'Scroll to bottom', title: bottomLabel || 'Scroll to bottom'}).appendTo(buttons);
         if($("#main-container").length && !$('.narrow .vertical .formTable').length){
             $("#main-container").append(buttons);
@@ -22,58 +22,46 @@ function fastScroll(hideAfterSec, activateRatio, topLabel, bottomLabel)
             return;
         }
 
-		$("#scroll-to-top").on('click', function(){
+		topButton.on('click', function(){
 			$("html, body").animate({ 
 				scrollTop: 0 
 				}, 500);
 			return false;
 	     });
 		
-		$('#scroll-to-bottom').on('click', function(){
+		bottomButton.on('click', function(){
 			$("html,body").animate({ 
 				scrollTop: $(document).height()  
 				}, 500 );
 			return false;
 	     });
 		
-	     var scrollTimeout;
-	     $(window).on('scroll.fastscroll', function() {
-              bodyHeight = $(document).height();
-              screenHeight = $(window).height();
-	    	  if(scrollTimeout) clearTimeout(scrollTimeout);
+        var scrollTimeout;
+        $(window).on('scroll.fastscroll resize.fastscroll', function(event) {
+            if (event.type === 'resize' && !scrollTimeout) return;
 
-		      scrollTimeout = setTimeout(function(){
-				  $('#scroll-to-bottom').stop(true, true).fadeOut('fast');
-			      $('#scroll-to-top').stop(true, true).fadeOut('fast');
-			  }, hideAfterMilisec);
-		   
-		      if($(this).scrollTop() > 200) {
-		          $('#scroll-to-top').stop(true, true).show();
-                  if($('.toast-item-wrapper').length) {
-                      if ($('.toast-type-success').length){
-                          $('.toast-type-success').parent().fadeOut('slow');
-                      }
-                      if ($('.toast-type-notice').length){
-                          $('.toast-type-notice').parent().fadeOut('slow');
-                      }
-                  }
-		      } else {
-		          $('#scroll-to-top').stop(true, true).fadeOut('fast');
-		      }
+            bodyHeight = $(document).height();
+            screenHeight = $(window).height();
+            var scrollTop = $(window).scrollTop();
+            var remaining = bodyHeight - screenHeight - scrollTop;
+            var active = bodyHeight > screenHeight * activateRatio;
 
-			  if($(this).scrollTop() + screenHeight >= bodyHeight - 1) {
-		         $('#scroll-to-bottom').stop(true, true).fadeOut('fast');
-		      } else {
-		         $('#scroll-to-bottom').stop(true, true).show();
-		         if($('.toast-item-wrapper').length) {
-                      if ($('.toast-type-success').length){
-                          $('.toast-type-success').parent().fadeOut('slow');
-                      }
-                      if ($('.toast-type-notice').length){
-                          $('.toast-type-notice').parent().fadeOut('slow');
-                      }
-		         }
-		      }
-		 });   
+            // Стрелка има само ако в съответната посока остава поне един цял екран.
+            var showTop = active && scrollTop >= screenHeight;
+            var showBottom = active && remaining >= screenHeight;
+            topButton.stop(true, true).toggle(showTop);
+            bottomButton.stop(true, true).toggle(showBottom);
+
+            if (event.type === 'resize') return;
+            clearTimeout(scrollTimeout);
+            scrollTimeout = setTimeout(function() {
+                scrollTimeout = null;
+                topButton.add(bottomButton).stop(true, true).fadeOut('fast');
+            }, hideAfterMilisec);
+
+            if ($('.toast-item-wrapper').length) {
+                $('.toast-type-success, .toast-type-notice').parent().fadeOut('slow');
+            }
+        });
 	}
 }

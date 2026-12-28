@@ -482,6 +482,80 @@ class doc_Files extends core_Manager
     }
     
     
+    /** Файловете от самите полета, включително в още незаписана форма. */
+    private static function fieldFiles($mvc, $rec)
+    {
+        $files = array();
+        foreach ($mvc->fields as $name => $field) {
+            $value = $rec->{$name} ?? null;
+            if (!$value) {
+                continue;
+            }
+            if ($field->type instanceof fileman_FileType) {
+                $files[$value] = $value;
+            } elseif ($field->type instanceof fileman_type_Files) {
+                $files += fileman_Files::idKeylistToFhs($value);
+            } elseif ($field->type instanceof type_Richtext && is_string($value)) {
+                if (stripos($value, '[img=#') !== false && core_Packs::isInstalled('cms')) {
+                    $value = cms_GalleryRichTextPlg::replaceImageTagsWithFileTag($value);
+                }
+                $files += fileman_RichTextPlg::getFiles($value);
+            }
+        }
+
+        return $files;
+    }
+
+
+    /**
+     * Индексът съдържа и файловете от детайлите, но се обновява след записа.
+     * Заместваме старите полета с подадените, за да може бланката да се махне
+     * и документът да се активира с едно действие.
+     */
+    public static function checkBlanks($mvc, $rec, $form = null)
+    {
+        $files = array();
+        if (!empty($rec->id) && ($saved = $mvc->fetch($rec->id))) {
+            if (!empty($saved->containerId)) {
+                $query = self::getQuery();
+                $query->where(array('#containerId = [#1#]', $saved->containerId));
+                $query->show('fileHnd');
+                while ($row = $query->fetch()) {
+                    $files[$row->fileHnd] = $row->fileHnd;
+                }
+                if ($files) {
+                    $files = array_diff_key($files, self::fieldFiles($mvc, $saved));
+                }
+            }
+            $rec = (object) ((array) $rec + (array) $saved);
+        }
+        $files += self::fieldFiles($mvc, $rec);
+        if (!$files) {
+            return true;
+        }
+
+        $query = fileman_Files::getQuery();
+        $query->in('fileHnd', array_keys($files));
+        $query->where("#state = 'draft' AND #dataId IS NOT NULL");
+        $query->show('name');
+        $names = array();
+        while ($file = $query->fetch()) {
+            $names[] = type_Varchar::escape($file->name);
+        }
+        if (!$names) {
+            return true;
+        }
+        $msg = '|Редактирайте и запишете или премахнете бланките преди заявка или активиране|*: ' . implode(', ', $names);
+        if ($form) {
+            $form->setError('state', $msg);
+        } else {
+            core_Statuses::newStatus($msg, 'error');
+        }
+
+        return false;
+    }
+
+
     /**
      * Записваме/Обновяваме всики файлове в модела
      *

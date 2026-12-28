@@ -270,7 +270,7 @@ class ai_TaskEngine
     {
         if (strpos($name, 'own.') === 0 && !empty(aida_OwnTools::getAll()[substr($name, 4)]['sends'])) return 'send';
         // Товарителницата е истинска пратка, която фирмата плаща; отказът при куриера е необратим
-        if ($name === 'emails.send' || $name === 'waybills.cancel' || ($name === 'waybills.submit' && ($args['action'] ?? null) === 'create')) return 'send';
+        if ($name === 'emails.send' || ($name === 'companyUpdates.confirm' && !empty($args['send'])) || $name === 'waybills.cancel' || ($name === 'waybills.submit' && ($args['action'] ?? null) === 'create')) return 'send';
         // Бележката от името на потребителя остава чернова
         if ((in_array($name, array('documents.createNote', 'documents.createComment'), true) && ($args['author'] ?? null) !== 'user') || $name === 'threads.setState') return 'comments';
         // Оттеглянето е обратимо и следва правата на собственика върху документа

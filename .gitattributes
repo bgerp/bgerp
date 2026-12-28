@@ -1,2 +1,36 @@
 # Set the default behavior, in case people don't have core.autocrlf set.
 * text=auto
+
+# Keep PHPSass output identical to the generated files on Windows and Linux.
+bank/tpl/css/belejka.css text eol=lf
+bank/tpl/css/styles.css text eol=lf
+blogm/tpl/styles.css text eol=lf
+cal/tpl/style.css text eol=lf
+cash/tpl/styles.css text eol=lf
+css/Application.css text eol=lf
+css/common.css text eol=lf
+css/debug.css text eol=lf
+css/default-theme.css text eol=lf
+css/dialog.css text eol=lf
+css/dtree.css text eol=lf
+css/internalTheme.css text eol=lf
+css/modern-v2.css text eol=lf
+css/new-design.css text eol=lf
+css/twoColsFilter.css text eol=lf
+doc/css/dialogDoc.css text eol=lf
+doc/tpl/style.css text eol=lf
+fileman/css/default.css text eol=lf
+forum/themes/default/styles.css text eol=lf
+forum/tpl/styles.css text eol=lf
+hr/tpl/style.css text eol=lf
+planning/tpl/TaskOrderReport.css text eol=lf
+planning/tpl/TaskReordering.css text eol=lf
+planning/tpl/styles.css text eol=lf
+planning/tpl/terminal/styles.css text eol=lf
+pos/tpl/css/styles.css text eol=lf
+pos/tpl/themes/dark.css text eol=lf
+price/tpl/NormStyles.css text eol=lf
+purchase/tpl/invoiceStyles.css text eol=lf
+sales/tpl/invoiceStyles.css text eol=lf
+survey/tpl/css/styles.css text eol=lf
+trans/tpl/LineStyles.css text eol=lf

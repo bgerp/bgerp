@@ -67,6 +67,10 @@ class avatar_Plugin extends core_Plugin
         
         $url = self::getUrl($userId, $email, $width);
         $attr['src'] = $url;
+        if ($userId > 0) {
+            $userRec = core_Users::fetch($userId);
+            $attr += self::getInitialsAttr($userRec->names ?? $userRec->nick ?? '');
+        }
         
         // За случаите, когато имаме дисплей с по-висока плътност
         if (log_Browsers::isRetina()) {
@@ -82,6 +86,22 @@ class avatar_Plugin extends core_Plugin
         $img = ht::createElement('img', $attr);
         
         return $img;
+    }
+
+
+    /**
+     * Инициали за заместване на незаредена снимка в съвременната тема.
+     */
+    public static function getInitialsAttr($names)
+    {
+        if (!$names || core_page_Wrapper::getInternalTheme() !== 'core_page_InternalV2') {
+            return array();
+        }
+
+        $parts = str::parsePersonName($names);
+        $initials = mb_substr($parts['first'] ?? '', 0, 1) . mb_substr($parts['last'] ?? '', 0, 1);
+
+        return $initials !== '' ? array('data-avatar-initials' => mb_strtoupper($initials)) : array();
     }
     
     

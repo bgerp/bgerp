@@ -229,9 +229,9 @@ class sales_reports_ShipmentReadiness extends frame2_driver_TableData
                 $amountDealVerbal = currency_Currencies::decorate($documentRow->amountDeal, $documentRec->currencyId, true);
                 $amountPaidVerbal = currency_Currencies::decorate($documentRow->amountPaid, $documentRec->currencyId, true);
                 if($documentRec->amountPaid > 0){
-                    $amountPaidVerbal = "<span style='color:green;'>{$amountPaidVerbal}</span>";
+                    $amountPaidVerbal = "<span style='color:var(--ui-positive, green);'>{$amountPaidVerbal}</span>";
                 }
-                $str = tr("|* <span class='nowrap' style='border: 1px solid #ccc; border-radius:3px; padding: 0 2px; font-size: 0.75em; color: #333; box-shadow: inset 0 0 2px #fff; position: relative; top: -2px;background: rgba(240,250,250, 0.3)'>|Пор|*: {$amountDealVerbal} / |Плат|*: {$amountPaidVerbal}</span>");
+                $str = tr("|* <span class='nowrap shipment-amounts' style='border: 1px solid #ccc; border-radius:3px; padding: 0 2px; font-size: 0.75em; color: #333; box-shadow: inset 0 0 2px #fff; position: relative; top: -2px;background: rgba(240,250,250, 0.3)'>|Пор|*: {$amountDealVerbal} / |Плат|*: {$amountPaidVerbal}</span>");
                 $row->document = ($row->document ?? '') . $str;
             }
 
@@ -251,7 +251,7 @@ class sales_reports_ShipmentReadiness extends frame2_driver_TableData
             } elseif ($dRec->readiness >= 0.8) {
                 $row->readiness = "<span class='blueText'>{$row->readiness}<span>";
             } else {
-                $row->readiness = "<span style='color:green'>{$row->readiness}<span>";
+                $row->readiness = "<span style='color:var(--ui-positive, green)'>{$row->readiness}<span>";
             }
             
             if ($Document->isInstanceOf('sales_Sales')) {

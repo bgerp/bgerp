@@ -413,9 +413,13 @@ class acc_Journal extends core_Master
         
         // След всички проверки, ако трябва одобрение, вместо да се контира документът става заявка
         $isPosting = !Mode::is('recontoTransaction') && !Mode::is('closedDealCall') && !Mode::is('isBeingClosedWithDeal');
-        if ($isPosting && in_array($docRec->state, array('draft', 'pending')) && !doc_ApprovalRequests::checkOnActivation($mvc, $docRec)) {
-
-            return self::SENT_FOR_APPROVAL;
+        if ($isPosting && in_array($docRec->state, array('draft', 'pending'))) {
+            if (!doc_Files::checkBlanks($mvc, $docRec)) {
+                return false;
+            }
+            if (!doc_ApprovalRequests::checkOnActivation($mvc, $docRec)) {
+                return self::SENT_FOR_APPROVAL;
+            }
         }
 
         $transaction->rec->docType = $mvc->getClassId();

@@ -256,8 +256,21 @@ class fileman_Files extends core_Master
     }
 
 
+    /** Бланката е чернова със съдържание. Самите байтове може да се ползват и от други файлове. */
+    public static function isBlank($file)
+    {
+        return ($file->state ?? null) === 'draft' && !empty($file->dataId);
+    }
+
+
+    private static function blankLabel()
+    {
+        return " <small class='quiet'>" . tr('Бланка||Blank') . '</small>';
+    }
+
+
     /** Общ запис след приемане на байтовете или проверка на достъпен източник. */
-    public static function absorbData($dataId, $bucketId, $name, $forceNew, &$created, $source = null)
+    public static function absorbData($dataId, $bucketId, $name, $forceNew, &$created, $source = null, $blank = false)
     {
         expect($dataId, 'Липсват данни.');
         $created = false;
@@ -274,14 +287,15 @@ class fileman_Files extends core_Master
         
         // Проверяваме дали същия файл вече съществува
         $fh = null;
-        if (!$forceNew && empty($source->_version)) {
+        $blank = $blank || self::isBlank($source);
+        if (!$forceNew && !$blank && empty($source->_version)) {
             // След проверка по хеш можем да върнем само достъпния манипулатор, ако още сочи същите данни.
             $fh = static::checkFileNameExist($dataId, $bucketId, $name, $source->fileHnd ?? null);
         }
         if (!$fh) {
             
             // Създаваме запис за файла
-            $fh = static::createFile($name, $bucketId, $dataId);
+            $fh = static::createFile($name, $bucketId, $dataId, $blank);
             $created = (bool) $fh;
         } else {
             // Дори повторение от същия потребител в същата секунда е втора употреба.
@@ -559,7 +573,7 @@ class fileman_Files extends core_Master
         $newRec->name = $possibleName;
         $newRec->bucketId = $bucketId;
         $newRec->dataId = $rec->dataId;
-        $newRec->state = 'active';
+        $newRec->state = self::isBlank($rec) ? 'draft' : 'active';
         
         $id = fileman_Files::save($newRec);
         
@@ -829,7 +843,11 @@ class fileman_Files extends core_Master
         // Вземаме първия файл (по име) в съответната кофа със съответните данни
         $query = fileman_Files::getQuery();
         $query->where("#bucketId = '{$bucketId}' AND #dataId = '{$dataId}'");
-        if (isset($onlyFh)) $query->where(array("#fileHnd = '[#1#]' AND #state = 'active'", $onlyFh));
+        if (isset($onlyFh)) {
+            $query->where(array("#fileHnd = '[#1#]' AND #state = 'active'", $onlyFh));
+        } else {
+            $query->where("#state != 'draft'");
+        }
         $query->show('fileHnd, name');
         $query->orderBy('name', 'ASC');
         
@@ -1563,7 +1581,7 @@ class fileman_Files extends core_Master
     /**
      * Ако имаме права за сваляне връща html <а> линк за сваляне на файла.
      */
-    public static function getLink($fh, $title = null, $url = null)
+    public static function getLink($fh, $title = null, $url = null, $inField = false)
     {
         if (Mode::is('renderForLlm')) {
             $title = trim((string) $title);
@@ -1683,7 +1701,7 @@ class fileman_Files extends core_Master
                 
                 $versionLabel = '';
                 if (!Mode::is('printing') && !Mode::is('text', 'xhtml') && !Mode::is('pdf')) {
-                    $versionLabel = fileman_Versions::getDocLabel($fRec);
+                    $versionLabel = self::isBlank($fRec) ? self::blankLabel() : fileman_Versions::getDocLabel($fRec);
                     
                     $viewFile = is_array($url) && strtolower($url[1] ?? '') === 'viewfile';
                     if ($viewFile || static::haveRightFor('single', $fRec)) {
@@ -1701,6 +1719,14 @@ class fileman_Files extends core_Master
                     }
                 }
 
+                if ($inField) {
+                    // Свива се началото на името, а краят с разширението остава видим.
+                    $attr['title'] ??= '|*' . $name;
+                    $attr['class'] .= ' fm-file-name';
+                    $raw = $title ?: $fRec->name;
+                    $tail = -fileman_FileType::NAME_TAIL_LENGTH;
+                    $nameFix = '<span>' . core_Type::escape(mb_substr($raw, 0, $tail)) . '</span>' . core_Type::escape(mb_substr($raw, $tail));
+                }
                 $link = ht::createLink($nameFix, $url, null, $attr);
                 $link->prepend("<span class='fileHolder'>");
                 $link->append($versionLabel . '</span>');
@@ -1865,6 +1891,11 @@ class fileman_Files extends core_Master
     public function makeBtnToAddFile($title, $bucketId, $callback, $attr = array())
     {
         $attr = self::getPickerAttributes($bucketId, $callback) + arr::make($attr);
+        $attr['data-file-drop'] = 1;
+        // При пускане на файлове и гостите трябва да попаднат направо в „Качване“.
+        $attr['data-file-resume'] ??= self::getUrLForAddFile($bucketId, $callback, null, true);
+        $hint = tr('Пуснете тук или поставете с Ctrl+V||Drop here or paste with Ctrl+V');
+        $attr['title'] = !empty($attr['title']) ? tr($attr['title']) . ' · ' . $hint : $hint;
 
         return self::addPickerAssets(ht::createFnBtn($title, '', null, $attr));
     }
@@ -2032,17 +2063,18 @@ class fileman_Files extends core_Master
      * @param string          $name     - Името на файла
      * @param fileman_Buckets $bucketId - Кофата, в която ще създадем
      * @param fileman_Data    $dataId   - Данните за файла
+     * @param bool            $blank    - Начална бланка за редакция
      *
      * @return string|null $rec->fileHnd - Манипуалатор на файла; null, ако записът не е създаден
      */
-    protected static function createFile($name, $bucketId, $dataId)
+    protected static function createFile($name, $bucketId, $dataId, $blank = false)
     {
         // Паралелен процес може да заеме името между проверката и записа - тогава се търси следващото свободно
         for ($try = 0; $try < self::CREATE_FILE_TRIES; $try++) {
             $rec = new stdClass();
             $rec->name = fileman_Files::getPossibleName($name, $bucketId);
             $rec->bucketId = $bucketId;
-            $rec->state = 'active';
+            $rec->state = $blank ? 'draft' : 'active';
             $rec->dataId = $dataId;
 
             fileman_Files::save($rec, null, 'IGNORE');
@@ -2264,7 +2296,7 @@ class fileman_Files extends core_Master
         
         if ($canDownload) {
             $downloadUrl = toUrl(array('fileman_Download', 'Download', 'fh' => $fh, 'forceDownload' => true), false);
-            $download = ht::createLink(tr('Сваляне') . ' ' . $fileLen, $downloadUrl, null, array('ef_icon' => 'img/16/down16.png', 'title' => 'Сваляне на файла', 'class' => 'button'));
+            $download = ht::createLink(tr('Сваляне') . ' ' . $fileLen, $downloadUrl, null, array('ef_icon' => 'img/16/down16.png', 'title' => 'Сваляне на файла', 'class' => 'button', 'onclick' => 'render_closeContextMenu();'));
             $tpl->append($download);
         }
         
@@ -2542,6 +2574,9 @@ class fileman_Files extends core_Master
             $row->fileName .= tr('Файл с вирус|*: ');
         }
         $row->fileName .= $mvc->getVerbal($rec, 'name') . '</span>';
+        if (!$isAbsolute && self::isBlank($rec)) {
+            $row->fileName .= self::blankLabel();
+        }
 
         // Само вътрешните потребители могат да преминат към текущата версия.
         if (!empty($rec->_version)) {

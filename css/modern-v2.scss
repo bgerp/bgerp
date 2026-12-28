@@ -4,27 +4,28 @@
  * Зарежда се след common.css и Application.css от core_page_InternalV2.
  * Лейаут: постоянен сгъваем ляв панел (.v2-sidebar: лого, навигация, отметки),
  * горна лента (.v2-topbar: меню, търсене, известия, потребител) и съдържание
- * (.v2-content) в бяла карта върху светъл фон.
+ * (.v2-content) в карта.
  *
- * Състоянията (.state-*) запазват цветовете си като значение, но вместо фон
- * на целия ред се показват като лента отляво на реда и като цветен етикет
- * с рамка за надписите.
+ * Състоянията (.state-*) оцветяват лентата отляво и леко тонират целия ред.
+ * Надписите са цветни етикети с рамка.
  *
  * Бележка: компилира се и с PHPSass, затова имената на CSS променливите
  * са без цифри, а не се ползват invert()/grayscale() като филтри.
  */
 
-$ui-canvas: #f4f5f7;
-$ui-border: #e4e7ec;
-$ui-border-strong: #cfd4dc;
-$ui-bg-soft: #f8f9fb;
-$ui-bg-muted: #eef0f3;
-$ui-bg-hover: #f3f4f6;
-$ui-text: #1f2937;
-$ui-text-soft: #4b5563;
-$ui-text-muted: #6b7280;
-$ui-link: #0b5cad;
-$ui-link-hover: #083f78;
+$ui-canvas: var(--ui-canvas);
+$ui-surface: var(--ui-surface);
+$ui-border: var(--ui-border);
+$ui-border-strong: var(--ui-border-strong);
+$ui-bg-soft: var(--ui-bg-soft);
+$ui-bg-muted: var(--ui-bg-muted);
+$ui-bg-hover: var(--ui-bg-hover);
+$ui-heading: var(--ui-heading);
+$ui-text: var(--ui-text);
+$ui-text-soft: var(--ui-text-soft);
+$ui-text-muted: var(--ui-text-muted);
+$ui-link: var(--ui-link);
+$ui-link-hover: var(--ui-link-hover);
 $ui-radius: 8px;
 $ui-radius-sm: 6px;
 $ui-radius-lg: 12px;
@@ -45,6 +46,7 @@ $st-rejected: #dc2626;
 $st-waiting: #65a30d;
 $st-wakeup: #15803d;
 $st-free: #0284c7;
+$st-locked: #eab308;
 $st-template: #4f46e5;
 $st-hidden: #b58900;
 $st-revert: #a16207;
@@ -55,14 +57,78 @@ $st-debit: #16a34a;
 $st-credit: #dc2626;
 $st-late: #dc2626;
 
-/* Стойности по подразбиране. core_page_InternalV2 ги презаписва в :root според цвета на домейна */
+@mixin v2-field-icons($stroke) {
+    --ui-location-icon: url("data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 width=%2716%27 height=%2716%27 viewBox=%270 0 24 24%27 fill=%27none%27 stroke=%27%23#{$stroke}%27 stroke-width=%272%27 stroke-linejoin=%27round%27%3E%3Cpath d=%27M20 10c0 5-8 12-8 12S4 15 4 10a8 8 0 1 1 16 0Z%27/%3E%3Ccircle cx=%2712%27 cy=%2710%27 r=%273%27/%3E%3C/svg%3E");
+    --ui-combo-arrow: url("data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 width=%2716%27 height=%2716%27 viewBox=%270 0 24 24%27 fill=%27none%27 stroke=%27%23#{$stroke}%27 stroke-width=%272%27 stroke-linecap=%27round%27 stroke-linejoin=%27round%27%3E%3Cpath d=%27M6 9l6 6 6 -6%27/%3E%3C/svg%3E");
+    --ui-calendar-icon: url("data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 width=%2716%27 height=%2716%27 viewBox=%270 0 24 24%27 fill=%27none%27 stroke=%27%23#{$stroke}%27 stroke-width=%272%27 stroke-linecap=%27round%27 stroke-linejoin=%27round%27%3E%3Cpath d=%27M4 7a2 2 0 0 1 2 -2h12a2 2 0 0 1 2 2v12a2 2 0 0 1 -2 2h-12a2 2 0 0 1 -2 -2z%27/%3E%3Cpath d=%27M16 3v4%27/%3E%3Cpath d=%27M8 3v4%27/%3E%3Cpath d=%27M4 11h16%27/%3E%3Cpath d=%27M11 15h1%27/%3E%3Cpath d=%27M12 15v3%27/%3E%3C/svg%3E");
+}
+
+/* Светла палитра. core_page_InternalV2 задава акцента в :root според цвета на домейна. */
 html {
+    @include v2-field-icons('4b5563');
+    --ui-canvas: #f4f5f7;
+    --ui-thread-opened: #e2f3e7;
+    --ui-thread-meta: var(--ui-surface);
+    --ui-surface: #fff;
+    --ui-border: #e4e7ec;
+    --ui-border-strong: #cfd4dc;
+    --ui-bg-soft: #f8f9fb;
+    --ui-bg-muted: #eef0f3;
+    --ui-bg-hover: #f3f4f6;
+    --ui-heading: #111827;
+    --ui-text: #1f2937;
+    --ui-text-soft: #4b5563;
+    --ui-text-muted: #6b7280;
+    --ui-scrollbar: #818b9b;
+    --ui-scrollbar-hover: #667387;
+    --ui-link: #0b5cad;
+    --ui-link-hover: #083f78;
     --theme-color: #2a6db0;
     --ui-accent: #2a6db0;
     --ui-accent-strong: #2a6db0;
     --ui-accent-dark: #22578d;
+    --ui-accent-text: var(--ui-accent-dark);
     --ui-accent-soft: #e8f0fa;
     --ui-accent-ring: rgba(42, 109, 176, 0.25);
+}
+
+/* Само на екран. Цветът на инсталацията остава върху логото и основните бутони. */
+@media screen {
+    html.v2-dark {
+        @include v2-field-icons('c1ccdc');
+        color-scheme: dark;
+        --ui-canvas: #101722;
+        --ui-thread-opened: #12291f;
+        --ui-thread-meta: var(--ui-bg-soft);
+        --ui-surface: #192331;
+        --ui-border: #303f51;
+        --ui-border-strong: #485b72;
+        --ui-bg-soft: #1f2c3d;
+        --ui-bg-muted: #27374b;
+        --ui-bg-hover: #2b3c52;
+        --ui-heading: #f4f7fc;
+        --ui-text: #e2e8f0;
+        --ui-text-soft: #c1ccdc;
+        --ui-text-muted: #a3b3c8;
+        --ui-link: #86c2ff;
+        --ui-link-hover: #badeff;
+        --ui-emphasis: var(--ui-heading);
+        --ui-external: var(--ui-link);
+        --ui-visited: #c3a9ff;
+        --ui-highlight: #674d16;
+        --ui-at-limit: #20553a;
+        --ui-over-limit: #852936;
+        --ui-scrollbar: #748aa6;
+        --ui-scrollbar-hover: #91a6c0;
+        --ui-disabled: var(--ui-bg-muted);
+        --ui-tab-hover: var(--ui-bg-muted);
+        --ui-sort-hover: rgba(134, 194, 255, 0.12);
+        --ui-accent-text: var(--ui-link);
+        --ui-accent-strong-text: var(--ui-accent-text);
+        --ui-accent-soft: #253f5e;
+        --ui-accent-ring: rgba(111, 176, 255, 0.28);
+        --ui-tint: 48%;
+    }
 }
 
 @supports (color: color-mix(in srgb, red, blue)) {
@@ -70,15 +136,30 @@ html {
         --ui-accent-soft: color-mix(in srgb, var(--ui-accent-strong) 10%, #fff);
         --ui-accent-ring: color-mix(in srgb, var(--ui-accent-strong) 28%, transparent);
     }
+
+    @media screen {
+        html.v2-dark {
+            --ui-accent-text: color-mix(in srgb, var(--ui-accent-strong) 42%, white);
+            --ui-accent-soft: color-mix(in srgb, var(--ui-accent-strong) 32%, var(--ui-surface));
+        }
+    }
 }
 
 @mixin shadow($sh-top, $sh-left, $sh-dist, $sh-col) {
     box-shadow: $sh-top $sh-left $sh-dist $sh-col;
 }
 
-/* ред в таблица със състояние: лента отляво вместо фон */
+/* Изсветляваме цветните надписи, без да променяме лентите и точките за състояние. */
+@mixin v2-tinted-text($c) {
+    color: $c;
+    color: color-mix(in srgb, $c, white var(--ui-tint, 0%));
+}
+
+/* Ред със състояние: плътна лента отляво и лек фон в същия цвят. */
 @mixin v2-row($c) {
-    background-color: transparent !important;
+    --ui-row-hover: #{rgba($c, 0.1)};
+    --ui-row-action-hover: #{rgba($c, 0.14)};
+    background-color: rgba($c, 0.05) !important;
     > td:first-child {
         box-shadow: inset 4px 0 0 $c;
     }
@@ -87,7 +168,7 @@ html {
 /* надпис/етикет със състояние: цветен текст и тънка рамка */
 @mixin v2-label($c) {
     background-color: transparent !important;
-    color: $c;
+    @include v2-tinted-text($c);
     box-shadow: inset 0 0 0 1px rgba($c, 0.45);
     border-radius: 5px;
     padding: 0 5px;
@@ -129,6 +210,11 @@ body {
     -moz-osx-font-smoothing: grayscale;
 }
 
+/* отворена нишка: зеленият фон е на цялата страница, вместо рамка около документите */
+body:has(.doc_Containers > .thread-opened) {
+    background: var(--ui-thread-opened);
+}
+
 body.wide {
     font-size: 15px;
 }
@@ -141,20 +227,38 @@ a {
         color: $ui-link-hover;
     }
     &.out {
-        color: #1a66d6;
+        color: var(--ui-external, #1a66d6);
         &:visited {
-            color: #6633cc;
+            color: var(--ui-visited, #6633cc);
         }
     }
 }
 
 h1, h2, h3 {
-    color: #111827;
+    color: $ui-heading;
     letter-spacing: -0.01em;
 }
 
 .listTitle {
     font-weight: 600;
+}
+
+// Еднакви цветове за прозореца, менюто и десния панел с Аида или отметки.
+html, .v2-sidebar, .v2-bookmark-panel .v2-bookmarks {
+    scrollbar-color: var(--ui-scrollbar) $ui-canvas;
+}
+
+// Местим само лентата на десния панел, без да обръщаме съдържанието.
+@mixin v2-left-scrollbar {
+    direction: rtl;
+    > * {
+        direction: ltr;
+    }
+}
+
+// scrollbar-color се наследява и би отменил стила на вложените ленти в Chrome.
+body > *, .v2-sidebar > * {
+    scrollbar-color: auto;
 }
 
 .wide ::-webkit-scrollbar {
@@ -167,17 +271,17 @@ h1, h2, h3 {
 }
 
 .wide ::-webkit-scrollbar-thumb {
-    background: #c5cad3;
+    background: var(--ui-scrollbar);
     border-radius: 8px;
     border: 2px solid $ui-canvas;
     &:hover {
-        background: #aeb5c0;
+        background: var(--ui-scrollbar-hover);
     }
 }
 
 // цвят при highlight: при търсене и при селектиране в "с избраните"
 .highlight, .highlight-row {
-    background-color: #ffffbb;
+    background-color: var(--ui-highlight, #ffffbb);
 }
 
 // цвят на селектирания ред в autocomplete
@@ -214,7 +318,7 @@ h1, h2, h3 {
     bottom: 0;
     width: $sidebar-width;
     box-sizing: border-box;
-    background: #fff;
+    background: $ui-surface;
     border-right: 1px solid $ui-border;
     overflow-y: auto;
     overflow-x: hidden;
@@ -399,7 +503,7 @@ h1, h2, h3 {
     padding: 10px 10px 6px;
 }
 
-#nav-panel ul, #nav-panel ul li {
+#nav-panel nav ul, #nav-panel nav li {
     margin: 0;
     padding: 0;
     display: block;
@@ -423,17 +527,17 @@ h1, h2, h3 {
     letter-spacing: 0.01em;
     transition: color 0.15s ease, background-color 0.15s ease;
     &:hover {
-        color: #111827;
+        color: $ui-heading;
         background: $ui-bg-hover;
     }
 }
 
 #nav-panel li.selected > div, #nav-panel li.open > div {
-    color: #111827;
+    color: $ui-heading;
 }
 
 /* елемент от подменюто */
-#nav-panel li a {
+#nav-panel nav li a {
     display: block;
     color: $ui-text-soft;
     padding: 6px 10px 6px 32px;
@@ -443,14 +547,14 @@ h1, h2, h3 {
     border-radius: $ui-radius-sm;
     transition: color 0.15s ease, background-color 0.15s ease;
     &:hover {
-        color: #111827;
+        color: $ui-heading;
         background-color: $ui-bg-hover;
     }
 }
 
 #nav-panel li.selected > a {
     background: var(--ui-accent-soft);
-    color: var(--ui-accent-dark);
+    color: var(--ui-accent-text);
     font-weight: 600;
 }
 
@@ -537,40 +641,43 @@ h1, h2, h3 {
 .bookmark-links {
     font-size: 0.9em;
     margin-top: 6px;
-    ul {
-        padding-left: 0;
-    }
-    li {
+    ul, li {
+        margin: 0;
+        padding: 0;
         display: block;
     }
-    a, span {
-        background: url("../img/12/star-yellow.png") 8px center no-repeat;
-        margin-left: 0px;
-        padding-left: 28px;
+    li > a, li > span {
+        position: relative;
+        padding: 6px 6px 6px 28px;
         outline: none;
         color: $ui-text-soft;
         display: block;
         font-size: 0.97em;
         border-bottom: none;
         border-radius: $ui-radius-sm;
-        padding-top: 6px;
-        padding-bottom: 6px;
         transition: background-color 0.15s ease;
+        &:before {
+            content: "";
+            position: absolute;
+            left: 7px;
+            top: 50%;
+            transform: translateY(-50%);
+            width: 14px;
+            height: 14px;
+            background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='%23fbbf24' fill-opacity='.2' stroke='%23fbbf24' stroke-width='2' stroke-linejoin='round'%3E%3Cpath d='M12 2l3.1 6.25 6.9 1-5 4.88L18.18 21 12 17.75 5.82 21 7 14.13 2 9.25l6.9-1Z'/%3E%3C/svg%3E") center / contain no-repeat;
+        }
+        &.out:before {
+            opacity: 0.8;
+        }
         &.bookmark-external-url.out {
             color: $ui-text-soft;
             &:visited {
-                color: #6633cc;
+                color: var(--ui-visited, #6633cc);
             }
         }
         &:hover {
             background-color: $ui-bg-hover;
-            color: #111827;
-        }
-        &.out {
-            background: url("../img/12/star-out.png") 8px center no-repeat;
-            &:hover {
-                background-color: $ui-bg-hover;
-            }
+            color: $ui-heading;
         }
     }
     /* bgerp_Bookmark задава фон на реда, а заоблените ъгли са на връзката. */
@@ -578,36 +685,35 @@ h1, h2, h3 {
         background-color: transparent !important;
         > a, > span {
             background-color: var(--ui-accent-soft) !important;
-            color: var(--ui-accent-dark) !important;
+            color: var(--ui-accent-text) !important;
             font-weight: 600 !important;
         }
     }
     .ul-group {
-        margin: 0;
-        .bookmark-group {
-            border-bottom: none;
-            padding-top: 6px;
-            padding-bottom: 6px;
-            display: block;
+        > .bookmark-group {
+            position: relative;
+            padding: 6px 6px 6px 28px;
             font-weight: 600;
-        }
-        &:hover {
-            cursor: pointer;
-        }
-        &.open .bookmark-group {
-            background: url("../img/12/minus-border.png") 7px center no-repeat;
-        }
-        &:not(.open) .bookmark-group {
-            background: url("../img/12/plus-border.png") 7px center no-repeat;
-        }
-        .bookmark-group {
-            padding-left: 28px;
             color: $ui-text-soft;
+            cursor: pointer;
+            &:before {
+                content: "";
+                position: absolute;
+                left: 10px;
+                top: 50%;
+                width: 6px;
+                height: 6px;
+                border-right: 2px solid currentColor;
+                border-bottom: 2px solid currentColor;
+                transform: translateY(-50%) rotate(-45deg);
+            }
         }
-        a {
+        &.open > .bookmark-group:before {
+            transform: translateY(-70%) rotate(45deg);
+        }
+        li > a, li > span {
             padding-left: 36px;
-            background-position: 16px center;
-            margin-left: 0px;
+            &:before { left: 15px; }
         }
     }
 }
@@ -616,10 +722,37 @@ h1, h2, h3 {
     color: #dc2626;
 }
 
+@media screen {
+    html:not(.v2-dark) .bookmark-links {
+        --ui-text-soft: #374151;
+
+        // Потъмняваме само иконката, без фона на активния ред или този при посочване.
+        li > a:before, li > span:before {
+            filter: unquote("brightness(0.72)");
+        }
+
+        .bookmark-colored {
+            &.bookmark-group, > a, > span {
+                color: color-mix(in srgb, var(--bookmark-color) 78%, black) !important;
+                // Намаляваме светлотата и цветността пропорционално, без да сменяме оттенъка.
+                @supports (color: oklch(from red l c h)) {
+                    --bookmark-scale: unquote("min(0.92, 0.5 / max(l, 0.001))");
+                    color: unquote("oklch(from var(--bookmark-color) calc(l * var(--bookmark-scale)) calc(c * var(--bookmark-scale)) h)") !important;
+                }
+            }
+        }
+    }
+}
+
 
 /* =========================================================================
    Горна лента
    ========================================================================= */
+/* Лентата в цвета на инсталацията продължава над панела на Аида. */
+#framecontentTop.v2-topbar, .v2-aida-head {
+    border-top: 4px solid var(--ui-accent-strong);
+}
+
 #framecontentTop.v2-topbar {
     position: sticky;
     top: 0;
@@ -633,10 +766,8 @@ h1, h2, h3 {
     height: $topbar-height;
     box-sizing: border-box;
     padding: 0 20px;
-    background: #fff;
+    background: $ui-surface;
     border-bottom: 1px solid $ui-border;
-    /* по-дебела лента в цвета на инсталацията, продължение на блока с името в панела */
-    box-shadow: inset 0 4px 0 var(--ui-accent-strong);
 }
 
 .v2-topbar-spacer {
@@ -703,7 +834,7 @@ h1, h2, h3 {
         outline: none;
     }
     &.open, &:focus-within {
-        background: #fff;
+        background: $ui-surface;
         border-color: var(--ui-accent-strong);
         box-shadow: 0 0 0 3px var(--ui-accent-ring);
     }
@@ -715,7 +846,7 @@ h1, h2, h3 {
         width: 300px;
         max-width: 100%;
         box-sizing: border-box;
-        background: #fff;
+        background: $ui-surface;
         border: 1px solid $ui-border;
         border-radius: $ui-radius-lg;
         box-shadow: $ui-shadow-lg;
@@ -785,7 +916,7 @@ h1, h2, h3 {
     margin: 12vh auto auto;
     padding: 10px;
     box-sizing: border-box;
-    background: #fff;
+    background: $ui-surface;
     color: $ui-text;
     border: 1px solid $ui-border;
     border-radius: $ui-radius-lg;
@@ -904,30 +1035,53 @@ $v2-bell-red: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' 
     }
 }
 
+/* Инициали при липсваща снимка */
+.v2-avatar-initial {
+    --avatar-size: var(--avatar-width, 100px);
+    display: inline-block;
+    width: var(--avatar-size);
+    height: var(--avatar-size);
+    line-height: var(--avatar-size);
+    font-size: unquote("calc(var(--avatar-size) * 0.4)");
+    font-weight: 600;
+    text-align: center;
+    text-shadow: none;
+    border-radius: 50%;
+    background: var(--ui-accent-soft);
+    color: var(--ui-accent-text);
+}
+.profile-image .v2-avatar-initial {
+    --avatar-size: 100px;
+    display: block;
+}
+
 /* падащо меню (потребител) */
 .v2-dropdown {
     position: relative;
     flex: 0 0 auto;
     .v2-dropdown-toggle {
-        display: inline-flex;
+        display: flex;
         align-items: center;
         cursor: pointer;
-        padding: 2px 20px 2px 2px;
+        padding: 2px 6px 2px 2px;
         border-radius: 20px;
-        background: transparent url('../img/16/arrow_down3.png') right 3px center no-repeat;
+        background: transparent;
         transition: background-color 0.15s ease;
-        img, .v2-avatar-initial {
+        &:after {
+            content: "";
+            box-sizing: border-box;
+            width: 8px;
+            height: 8px;
+            margin-left: 6px;
+            border: solid $ui-text-muted;
+            border-width: 0 2px 2px 0;
+            transform: translateY(-2px) rotate(45deg);
+        }
+        img {
             width: 32px;
             height: 32px;
             border-radius: 50%;
             display: block;
-        }
-        .v2-avatar-initial {
-            background: var(--ui-accent-soft);
-            color: var(--ui-accent-dark);
-            font-weight: 600;
-            line-height: 32px;
-            text-align: center;
         }
         &:hover {
             background-color: $ui-bg-hover;
@@ -940,7 +1094,7 @@ $v2-bell-red: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' 
         right: 0;
         min-width: 190px;
         padding: 6px;
-        background: #fff;
+        background: $ui-surface;
         border: 1px solid $ui-border;
         border-radius: $ui-radius-lg;
         box-shadow: $ui-shadow-lg;
@@ -962,9 +1116,45 @@ $v2-bell-red: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' 
             }
         }
     }
-    &.open .v2-dropdown-menu {
-        display: block;
+    &.open {
+        .v2-dropdown-toggle:after {
+            transform: translateY(2px) rotate(225deg);
+        }
+        .v2-dropdown-menu {
+            display: block;
+        }
     }
+}
+
+.v2-display-mode {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    a {
+        flex: 1;
+    }
+    button.v2-theme-toggle {
+        padding: 0 !important;
+        margin: 0;
+        border: none !important;
+        background: transparent;
+        box-shadow: none;
+        color: $ui-text-soft;
+        &:hover, &:focus-visible {
+            color: $ui-heading;
+            background: $ui-bg-hover;
+        }
+    }
+    .v2-sun { display: none; }
+}
+
+.v2-display-mode > button:focus-visible {
+    outline: 2px solid $ui-link;
+}
+
+.v2-dark .v2-theme-toggle {
+    .v2-moon { display: none; }
+    .v2-sun { display: inline; color: #ffd16b; }
 }
 
 .menuDivider {
@@ -988,6 +1178,20 @@ $v2-bell-red: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' 
 
 #navBar {
     padding: 0 20px;
+}
+
+/* core_Tabs извежда табовете без връзка като span, а тези с AJAX като a без href. */
+div.tab-control .tab-row .tab:not(.selected) {
+    > span.tab-title {
+        color: $ui-text-muted;
+        opacity: 0.82;
+        font-weight: 400;
+        font-style: italic;
+    }
+    &:hover:has(> span.tab-title) {
+        background: transparent !important;
+        cursor: default;
+    }
 }
 
 /* табове на пакета: подчертан ред над картата */
@@ -1032,15 +1236,15 @@ $v2-bell-red: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' 
             font-weight: 500;
         }
         &:hover {
-            background: rgba(255, 255, 255, 0.7) !important;
+            background: var(--ui-tab-hover, rgba(255, 255, 255, 0.7)) !important;
             a {
-                color: #111827;
+                color: $ui-heading;
             }
         }
         &.selected {
             box-shadow: inset 0 -2px 0 var(--ui-accent-strong);
             a, span {
-                color: var(--ui-accent-dark) !important;
+                color: var(--ui-accent-text) !important;
                 font-weight: 600;
             }
         }
@@ -1052,25 +1256,16 @@ $v2-bell-red: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' 
     }
 }
 
-/* работната карта */
+/* работната област: без външна карта, съдържанието е направо върху фона на страницата */
 .v2-content > .tab-control > .tab-page {
     position: static;
     top: 0;
     margin: 0;
-    padding: 20px 20px 24px;
-    background: #fff;
-    border: 1px solid $ui-border;
-    border-radius: $ui-radius-lg;
-    box-shadow: $ui-shadow;
-}
-
-/* порталът е от карти - там картата-обвивка е прозрачна */
-.v2-content > .tab-control > .tab-page:has(> .defaultPortal),
-.v2-content > .tab-control > .tab-page:has(> .narrowPortalBlocks) {
+    padding: 0;
     background: transparent;
     border: none;
+    border-radius: 0;
     box-shadow: none;
-    padding: 0;
 }
 
 .narrow {
@@ -1098,10 +1293,6 @@ $v2-bell-red: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' 
             padding: 8px 10px 9px !important;
             font-size: 0.9em;
         }
-    }
-    .v2-content > .tab-control > .tab-page {
-        padding: 12px 10px 14px;
-        border-radius: $ui-radius;
     }
     #framecontentTop.v2-topbar {
         padding: 0 10px;
@@ -1138,7 +1329,7 @@ select.tab-control, select.tab-control option {
 
 
 /* =========================================================================
-   Състояния: цветът е в рамката и текста, не във фона
+   Състояния на редове, етикети и връзки
    ========================================================================= */
 tr.state-draft { @include v2-row($st-draft); }
 tr.state-active { @include v2-row($st-active); }
@@ -1150,6 +1341,7 @@ tr.state-rejected { @include v2-row($st-rejected); }
 tr.state-waiting { @include v2-row($st-waiting); }
 tr.state-wakeup { @include v2-row($st-wakeup); }
 tr.state-free { @include v2-row($st-free); }
+tr.state-locked { @include v2-row($st-locked); }
 tr.state-template { @include v2-row($st-template); }
 tr.state-hidden { @include v2-row($st-hidden); }
 tr.state-revert { @include v2-row($st-revert); }
@@ -1207,18 +1399,18 @@ a.state-blocked, a.state-stopped { @include v2-dot($st-stopped); }
 a.state-removed { @include v2-dot($st-closed); }
 
 /* опции в селект */
-option.state-draft { color: $st-draft; background: transparent; }
-option.state-active { color: $st-active; background: transparent; }
-option.state-opened { color: $st-opened; background: transparent; }
-option.state-pending { color: $st-pending; background: transparent; }
-option.state-closed { color: $st-closed; background: transparent; }
-option.state-stopped, option.state-blocked { color: $st-stopped; background: transparent; }
-option.state-rejected { color: $st-rejected; background: transparent; }
-option.state-waiting { color: $st-waiting; background: transparent; }
-option.state-wakeup { color: $st-wakeup; background: transparent; }
-option.state-free { color: $st-free; background: transparent; }
-option.state-template { color: $st-template; background: transparent; }
-option.state-hidden { color: $st-hidden; background: transparent; }
+option.state-draft { @include v2-tinted-text($st-draft); background: transparent; }
+option.state-active { @include v2-tinted-text($st-active); background: transparent; }
+option.state-opened { @include v2-tinted-text($st-opened); background: transparent; }
+option.state-pending { @include v2-tinted-text($st-pending); background: transparent; }
+option.state-closed { @include v2-tinted-text($st-closed); background: transparent; }
+option.state-stopped, option.state-blocked { @include v2-tinted-text($st-stopped); background: transparent; }
+option.state-rejected { @include v2-tinted-text($st-rejected); background: transparent; }
+option.state-waiting { @include v2-tinted-text($st-waiting); background: transparent; }
+option.state-wakeup { @include v2-tinted-text($st-wakeup); background: transparent; }
+option.state-free { @include v2-tinted-text($st-free); background: transparent; }
+option.state-template { @include v2-tinted-text($st-template); background: transparent; }
+option.state-hidden { @include v2-tinted-text($st-hidden); background: transparent; }
 
 /* линкове със състояние (портал, задачи) */
 .state-opened-link > a, .state-pending-link > a, .state-closed-link > a, .state-stopped-link > a,
@@ -1228,13 +1420,13 @@ option.state-hidden { color: $st-hidden; background: transparent; }
     padding-right: 0;
     font-weight: 500;
 }
-.state-opened-link > a { color: $st-opened; }
-.state-pending-link > a { color: $st-pending; }
-.state-closed-link > a { color: $st-closed; }
-.state-stopped-link > a { color: $st-stopped; }
-.state-late-link > a { color: $st-late; }
-.state-rejected-link > a { color: $st-rejected; }
-.state-waiting-link > a { color: $st-waiting; }
+.state-opened-link > a { @include v2-tinted-text($st-opened); }
+.state-pending-link > a { @include v2-tinted-text($st-pending); }
+.state-closed-link > a { @include v2-tinted-text($st-closed); }
+.state-stopped-link > a { @include v2-tinted-text($st-stopped); }
+.state-late-link > a { @include v2-tinted-text($st-late); }
+.state-rejected-link > a { @include v2-tinted-text($st-rejected); }
+.state-waiting-link > a { @include v2-tinted-text($st-waiting); }
 
 /* индикатор-точка */
 .stateIndicator {
@@ -1259,9 +1451,13 @@ span.stateIndicator.state-rejected {
     vertical-align: middle;
 }
 
-/* ховър на редовете: неутрален, състоянието остава в лентата отляво */
+/* При посочване усилваме цвета на състоянието. Вложените таблици започват с неутрален фон. */
+table.listTable {
+    --ui-row-hover: var(--ui-bg-soft);
+    --ui-row-action-hover: var(--ui-bg-muted);
+}
 table.listTable:not(.noHoverTable) > tbody > tr:hover, table.listTable:not(.noHoverTable) > tbody.rowBlock:hover > tr {
-    background-color: $ui-bg-soft !important;
+    background-color: var(--ui-row-hover) !important;
 }
 
 /* оттеглените документи остават зачертани, но без червен фон */
@@ -1272,7 +1468,7 @@ table.listTable:not(.noHoverTable) > tbody > tr:hover, table.listTable:not(.noHo
 .soft-rejected {
     background-color: transparent;
     box-shadow: inset 0 0 0 1px rgba($st-rejected, 0.45);
-    color: $st-rejected;
+    @include v2-tinted-text($st-rejected);
 }
 
 .sale-with-active-job {
@@ -1288,14 +1484,14 @@ table.listTable:not(.noHoverTable) > tbody > tr:hover, table.listTable:not(.noHo
 }
 
 .row-negative {
-    color: $st-credit;
+    @include v2-tinted-text($st-credit);
 }
 
-.core-pack-state-active { background: #fff !important; box-shadow: inset 0 3px 0 $st-active; }
-.core-pack-state-draft { background: #fff !important; box-shadow: inset 0 3px 0 $st-draft; }
-.core-pack-state-closed { background: #fff !important; box-shadow: inset 0 3px 0 $st-closed; }
-.core-pack-state-hidden { background: #fff !important; box-shadow: inset 0 3px 0 $st-hidden; }
-.core-pack-missing { background: #fff !important; box-shadow: inset 0 3px 0 $st-rejected; }
+.core-pack-state-active { background: $ui-surface !important; box-shadow: inset 0 3px 0 $st-active; }
+.core-pack-state-draft { background: $ui-surface !important; box-shadow: inset 0 3px 0 $st-draft; }
+.core-pack-state-closed { background: $ui-surface !important; box-shadow: inset 0 3px 0 $st-closed; }
+.core-pack-state-hidden { background: $ui-surface !important; box-shadow: inset 0 3px 0 $st-hidden; }
+.core-pack-missing { background: $ui-surface !important; box-shadow: inset 0 3px 0 $st-rejected; }
 
 
 /* =========================================================================
@@ -1307,7 +1503,7 @@ table.listTable:not(.noHoverTable) > tbody > tr:hover, table.listTable:not(.noHo
     border: 1px solid $ui-border;
     border-radius: $ui-radius-lg;
     box-shadow: $ui-shadow;
-    background-color: #fff;
+    background-color: $ui-surface;
     transition: transform 300ms ease-in-out, opacity 300ms;
     padding: 0px 16px 16px;
     &.detail-info {
@@ -1319,7 +1515,7 @@ table.listTable:not(.noHoverTable) > tbody > tr:hover, table.listTable:not(.noHo
         padding: 12px 16px;
         border: none;
         border-bottom: 1px solid $ui-border;
-        background: #fff;
+        background: $ui-surface;
         position: relative;
         top: 0;
         border-radius: $ui-radius-lg $ui-radius-lg 0 0 !important;
@@ -1330,7 +1526,7 @@ table.listTable:not(.noHoverTable) > tbody > tr:hover, table.listTable:not(.noHo
         z-index: 1 !important;
     }
     .pages a {
-        background-color: #fff;
+        background-color: $ui-surface;
         border-color: $ui-border-strong;
     }
 }
@@ -1340,29 +1536,29 @@ table.listTable:not(.noHoverTable) > tbody > tr:hover, table.listTable:not(.noHo
         background: transparent;
         border-radius: $ui-radius-sm;
         &.activeTab, &:hover {
-            color: #000;
-            background: #fff;
+            color: var(--ui-emphasis, #000);
+            background: $ui-surface;
         }
     }
     .portal {
         box-shadow: $ui-shadow;
         border: 1px solid $ui-border;
         .legend {
-            background-color: #fff;
+            background-color: $ui-surface;
         }
     }
 }
 
 @mixin v2-portal-color($c) {
     .portal {
-        background-color: #fff;
+        background-color: $ui-surface;
         border-top: 3px solid $c;
     }
     .legend {
-        background: #fff;
-        color: $c;
+        background: $ui-surface;
+        @include v2-tinted-text($c);
         a {
-            color: $c;
+            @include v2-tinted-text($c);
         }
     }
 }
@@ -1522,7 +1718,7 @@ a.button, input[type="button"], input[type="submit"], button {
     background-position: 6px center !important;
     padding: 0.45em 10px 0.45em 10px !important;
     background-repeat: no-repeat !important;
-    background-color: #fff;
+    background-color: $ui-surface;
     border: 1px solid $ui-border-strong !important;
     border-radius: $ui-radius !important;
     color: $ui-text;
@@ -1535,7 +1731,7 @@ a.button, input[type="button"], input[type="submit"], button {
         background-color: $ui-bg-hover;
         border-color: #b8bfc9 !important;
         &.btn-disabled {
-            background-color: #fff;
+            background-color: $ui-surface;
             border-color: $ui-border-strong !important;
         }
     }
@@ -1606,13 +1802,13 @@ form[method="post"] input[type="submit"] {
         }
     }
     &.btn-disabled {
-        background-color: #fff;
+        background-color: $ui-surface;
         border-color: $ui-border-strong !important;
     }
 }
 
 .inner-form form[method="post"] input[type="submit"] {
-    background-color: #fff;
+    background-color: $ui-surface;
     border-color: $ui-border-strong !important;
     color: $ui-text;
     &:hover {
@@ -1622,7 +1818,7 @@ form[method="post"] input[type="submit"] {
 
 .toolbar {
     form[method=post] input[type=button], form[method=post] a.button {
-        background-color: #fff;
+        background-color: $ui-surface;
         border: 1px solid $ui-border-strong !important;
         text-shadow: none;
         color: $ui-text;
@@ -1634,7 +1830,7 @@ form[method="post"] input[type="submit"] {
 
 .btn-disabled {
     color: #9ca3af !important;
-    background-color: #fafafa;
+    background-color: var(--ui-disabled, #fafafa);
 }
 
 input[type="button"].more-btn {
@@ -1683,7 +1879,7 @@ input[type="button"].more-btn {
         }
     }
     li.dimension {
-        background: #fff;
+        background: $ui-surface;
         border: 1px solid $ui-border;
         border-top: none;
         border-radius: 0 0 $ui-radius-sm $ui-radius-sm;
@@ -1743,7 +1939,7 @@ select, input, textarea, .chzn-container-single .chzn-single, .chzn-container-ac
     border: solid 1px $ui-border-strong;
     border-radius: $ui-radius-sm !important;
     box-shadow: none;
-    background-color: #fff;
+    background-color: $ui-surface;
     color: $ui-text;
     transition: border-color 0.15s ease, box-shadow 0.15s ease;
 }
@@ -1771,14 +1967,12 @@ input.combo:focus, select.combo:focus + input.combo {
 }
 
 /* Списъкът се отваря от цялото поле. SELECT остава източник на предложенията. */
-$ui-combo-arrow: url("data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 width=%2716%27 height=%2716%27 viewBox=%270 0 24 24%27 fill=%27none%27 stroke=%27%234b5563%27 stroke-width=%272%27 stroke-linecap=%27round%27 stroke-linejoin=%27round%27%3E%3Cpath d=%27M6 9l6 6 6 -6%27/%3E%3C/svg%3E");
-
 body.modern-v2 select.combo {
     visibility: hidden !important;
 }
 
 .modern-v2 select.combo + input.combo {
-    background-image: $ui-combo-arrow;
+    background-image: var(--ui-combo-arrow);
     background-repeat: no-repeat;
     background-position: right 6px center;
 }
@@ -1809,7 +2003,7 @@ body.modern-v2 select.combo {
     padding: 4px;
     border: 1px solid $ui-border-strong;
     border-radius: $ui-radius;
-    background: white;
+    background: $ui-surface;
     box-shadow: $ui-shadow-lg;
     color: $ui-text;
     font-variant-numeric: tabular-nums;
@@ -1831,13 +2025,13 @@ body.modern-v2 select.combo {
     }
 
     & [aria-selected="true"] {
-        color: var(--ui-accent-dark);
+        color: var(--ui-accent-text);
         font-weight: 600;
     }
 
     & .active, & [role="option"]:hover {
         background: var(--ui-accent-soft);
-        color: var(--ui-accent-dark);
+        color: var(--ui-accent-text);
     }
 }
 
@@ -1856,6 +2050,13 @@ body.modern-v2 select.combo {
     .modern-v2 .datepick-popup, .modern-v2 #v2-combo-options {
         animation: v2-picker-open 0.14s ease-out;
     }
+}
+
+/* На телефон фиксираната ширина на TinyMCE 4 разтяга таблицата на формата. */
+.narrow.modern-v2 .formCell .mce-tinymce:not(.mce-fullscreen) {
+    width: 100% !important;
+    box-sizing: border-box;
+    contain: inline-size;
 }
 
 /* Аида оформя полето за писане отделно, но използва същата лента с инструменти. */
@@ -1886,7 +2087,7 @@ body.modern-v2 div.richEdit {
         border: 1px solid $ui-border-strong;
         border-top-color: $ui-border;
         border-radius: 0 0 $ui-radius-sm $ui-radius-sm;
-        background: #fff;
+        background: $ui-surface;
 
         > .clearfix21 {
             display: none;
@@ -1932,7 +2133,7 @@ body.modern-v2 div.richEdit {
         a.rtbutton:hover, a.rtbutton:active, a.rtbutton:focus-visible {
             background-color: var(--ui-accent-soft);
             border-color: var(--ui-accent-strong);
-            color: var(--ui-accent-strong);
+            color: var(--ui-accent-strong-text, var(--ui-accent-strong));
         }
 
         .richtext-holder-group {
@@ -1940,7 +2141,7 @@ body.modern-v2 div.richEdit {
             padding: 4px;
             border: 1px solid $ui-border;
             border-radius: $ui-radius;
-            background: #fff;
+            background: $ui-surface;
             box-shadow: $ui-shadow-lg;
 
             // Бутоните с display: table-cell наследяват слетите граници на таблицата на формата.
@@ -2071,7 +2272,7 @@ td.keylist-group > div {
 
 .vertical .formSection {
     background-image: none;
-    background-color: #fff;
+    background-color: $ui-surface;
     border-left: none;
     border-right: none;
     padding: 18px 18px 0;
@@ -2084,7 +2285,7 @@ td.keylist-group > div {
 
 .formGroup, .vertical .formGroup {
     background: transparent !important;
-    color: var(--ui-accent-dark) !important;
+    color: var(--ui-accent-text) !important;
     font-weight: 600;
     font-size: 0.82em;
     text-transform: uppercase;
@@ -2097,7 +2298,7 @@ td.keylist-group > div {
 }
 
 .formGroup a {
-    color: var(--ui-accent-dark) !important;
+    color: var(--ui-accent-text) !important;
 }
 
 .formMiddleCaption {
@@ -2111,7 +2312,7 @@ td.keylist-group > div {
     border: none;
     border-top: 1px solid $ui-border;
     border-radius: 0 0 $ui-radius-lg $ui-radius-lg;
-    background: #fff;
+    background: $ui-surface;
 }
 
 .narrow .vertical .formToolbar {
@@ -2119,7 +2320,7 @@ td.keylist-group > div {
     border: none;
     border-top: 1px solid $ui-border;
     padding: 8px !important;
-    background-color: #fff;
+    background-color: $ui-surface;
     input {
         margin-right: 5px;
     }
@@ -2143,8 +2344,54 @@ td.keylist-group > div {
    Таблици: без вертикални линии, светло заглавие
    ========================================================================= */
 @media screen {
+    table.listTable {
+        background-color: $ui-surface;
+    }
+
+    // В type_Table полетата са без рамки. Самите клетки очертават и празните редове.
+    .formFields table.typeTable {
+        border: 1px solid $ui-border-strong !important;
+
+        > tbody > tr {
+            > td.formTypeTable {
+                background-color: $ui-bg-soft;
+                color: $ui-text-soft;
+            }
+            > td + td { border-left: 1px solid $ui-border; }
+            > td:focus-within {
+                outline: 2px solid $ui-link;
+                outline-offset: -3px;
+            }
+        }
+
+        select:not(.combo) {
+            appearance: none;
+            background-image: var(--ui-combo-arrow) !important;
+            background-repeat: no-repeat;
+            background-position: right center;
+            padding-right: 20px;
+            margin-right: 0;
+            text-overflow: ellipsis;
+        }
+    }
+
+    // При една колона дългите опции не трябва да изместват стрелката извън екрана.
+    .narrow .formFields table.typeTable:has(td:only-child > select:not(.combo)) {
+        table-layout: fixed;
+        width: 100%;
+        select { width: 100%; }
+    }
+
     // Ширината се определя от колоната на самата таблица, включително при отворена Аида.
     .v2-content {
+        // Изместената надолу икона в последния ред не трябва да добавя височина за превъртане.
+        .frontTooltip { line-height: 0; }
+        .scrolling-holder .tab-control.alphabet {
+            // На телефон редът е широк 100%, включително отстъпа при долните табове.
+            > .tab-row { box-sizing: border-box; }
+            // Отместването с 1px от common.scss излиза под блока на детайлите.
+            > div.tab-page { top: 0; }
+        }
         .listRows, .listRowsDetail, .scrolling-holder:has(table),
         .groupList:has(> table), .listBlock:has(> table.listTable) {
             min-width: 0;
@@ -2412,9 +2659,64 @@ table.listTable {
     @include cell-preview-mobile();
 }
 
+@media screen {
+    .printing.v2-content {
+        background: $ui-surface;
+
+        // Мащабираме целия лист, за да запазим подредбата и на тесен екран.
+        > .listBlock, > .document, > .print-break > .document, > .print-break-last > .document {
+            width: 840px;
+            margin-left: auto;
+            margin-right: auto;
+            padding-left: 0;
+            padding-right: 0;
+            border-radius: 0;
+            zoom: var(--print-scale, 1);
+        }
+
+        // При много колони измерваме пълната ширина на таблицата преди мащабиране.
+        > .listBlock {
+            display: table;
+        }
+
+        .noMediaPrint .formElement {
+            select, select + .select2 { max-width: 60vw; }
+        }
+    }
+}
+
+@media screen and (min-width: 944px) {
+    // Горният отстъп на листа не трябва да измества body и позицията на менюто на Select2.
+    html body:has(> .printing.v2-content) {
+        display: flow-root;
+    }
+
+    // Само на екрана очертаваме листа. scalePrintingDocument измерва височината
+    // на съдържанието и на копията, затова полетата са върху външната обвивка.
+    .printing.v2-content:has(> .listBlock),
+    .printing.v2-content:has(> .document),
+    .printing.v2-content:has(> .print-break > .document) {
+        max-width: 904px; // 840px за съдържанието и по 32px отстрани
+        margin: 24px auto;
+        padding: 16px 32px 12px;
+        box-sizing: border-box;
+        box-shadow: 0 0 0 1px $ui-border, 0 4px 18px rgba(16, 24, 40, 0.1);
+
+        > .noMediaPrint:first-child, > .print-break:first-child > .noMediaPrint:first-child {
+            background: $ui-bg-soft;
+            border-radius: $ui-radius-sm;
+        }
+    }
+}
+
 @media print {
     .v2-cell-dialog[open] {
         display: none;
+    }
+    .printing.v2-content {
+        padding: 0;
+        div.folder-cover { box-shadow: none; }
+        .listRows, .listRowsDetail, table.listTable { overflow: visible !important; }
     }
 }
 
@@ -2436,7 +2738,7 @@ table.listTable > thead > tr > th:has(> .rowtools > a > .sortBtn) {
                 inset: 0;
             }
             &:hover::after, &:focus-visible::after {
-                background: rgba($ui-link, 0.06);
+                background: var(--ui-sort-hover, rgba(11, 92, 173, 0.06));
             }
         }
 
@@ -2455,22 +2757,23 @@ table.listTable > thead > tr > th:has(> .rowtools > a:focus-visible > .sortBtn) 
     outline-offset: -2px;
 }
 
-/* Меню за действия с реда */
-body.modern-v2 .listRows > table.listTable > tbody > tr > td.rowtools-column:has(> .rowtoolsGroup) {
-    padding: 2px 0 2px 4px;
-}
-
-/* В списъците отместваме менюто от цветната лента и центрираме инструментите над него. */
-.listRows > table.listTable.listAction {
+/* Единичното действие без надпис заема същото място като менюто на реда. */
+$single-row-action: "span:only-child > a.linkWithIcon:only-child:empty";
+body.modern-v2 .listRows > table.listTable {
+    // Заглавието и действията отстъпват еднакво място за цветната лента.
+    --rowtools-inset: 4px;
+    &.listAction { --rowtools-inset: 8px; }
     > thead > tr > th > img[src*="/tools"] {
-        margin-left: 8px;
+        margin-left: var(--rowtools-inset);
     }
-    > tbody > tr > td.rowtools-column > .rowtoolsGroup + img.toolbar-btn {
-        margin-left: 4px;
+    > tbody > tr > td.rowtools-column:has(> .rowtoolsGroup, > #{$single-row-action}) {
+        padding: 2px 0 2px var(--rowtools-inset);
+        text-align: center;
     }
 }
 
-.rowtoolsGroup + img.toolbar-btn {
+.rowtoolsGroup + img.toolbar-btn,
+td.rowtools-column > #{$single-row-action} {
     box-sizing: border-box;
     width: 28px;
     height: 28px;
@@ -2482,10 +2785,20 @@ body.modern-v2 .listRows > table.listTable > tbody > tr > td.rowtools-column:has
     touch-action: manipulation;
 }
 
+td.rowtools-column > #{$single-row-action} {
+    display: inline-block;
+    padding: 0 !important;
+    background-position: center;
+}
+
 .rowtoolsGroup + img.toolbar-btn:hover,
-.rowtoolsGroup.iw-dropdown-open + img.toolbar-btn {
+.rowtoolsGroup.iw-dropdown-open + img.toolbar-btn,
+td.rowtools-column > span > a.linkWithIcon:hover,
+td.rowtools-column > span > a.linkWithIcon:focus-visible,
+td.rowtools-column > a.linkWithIcon:hover,
+td.rowtools-column > a.linkWithIcon:focus-visible {
     opacity: 1;
-    background-color: $ui-bg-muted;
+    background-color: var(--ui-row-action-hover, $ui-bg-muted);
 }
 .rowtoolsGroup.iw-dropdown-up + img.toolbar-btn {
     transform: rotate(180deg);
@@ -2502,8 +2815,19 @@ body.modern-v2 .listRows > table.listTable > tbody > tr > td.rowtools-column:has
     transform: rotate(180deg);
 }
 
-.narrow.modern-v2 .toolbar-first > .button {
-    vertical-align: middle;
+// Разстоянието между бутоните не зависи от интервалите в HTML на лентата.
+.narrow.modern-v2 .toolbar .toolbar-first {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 4px;
+    > .button {
+        margin: 0;
+        &:not(.more-btn):not(.linkWithIcon) {
+            padding-inline: 6px !important;
+        }
+    }
+    > input.more-btn { margin-right: 2px; }
 }
 
 .narrow.modern-v2 .toolbar-first > input.more-btn.arrowDown:not(.textBtn) {
@@ -2520,7 +2844,7 @@ body.modern-v2 .listRows > table.listTable > tbody > tr > td.rowtools-column:has
     padding: 4px;
     overflow-y: auto;
     overscroll-behavior: contain;
-    background: white !important;
+    background: $ui-surface !important;
     border: 1px solid $ui-border-strong;
     border-radius: $ui-radius;
     box-shadow: $ui-shadow-lg;
@@ -2537,7 +2861,7 @@ body.modern-v2 .listRows > table.listTable > tbody > tr > td.rowtools-column:has
         overflow-wrap: anywhere;
         line-height: 20px;
         &:hover, &:focus {
-            background-color: $ui-bg-muted;
+            background-color: var(--ui-row-action-hover, $ui-bg-muted);
         }
     }
 }
@@ -2570,7 +2894,8 @@ body.modern-v2 .listRows > table.listTable > tbody > tr > td.rowtools-column:has
 }
 
 @mixin v2-touch-menu {
-    .rowtoolsGroup + img.toolbar-btn {
+    .rowtoolsGroup + img.toolbar-btn,
+    td.rowtools-column > #{$single-row-action} {
         width: 44px;
         height: 44px;
         padding: 8px;
@@ -2600,6 +2925,7 @@ body.modern-v2 .listRows > table.listTable > tbody > tr > td.rowtools-column:has
         }
         > .button {
             max-width: none;
+            min-height: 36px;
             padding: 0 12px !important;
         }
     }
@@ -2651,7 +2977,7 @@ body.modern-v2 .listRows > table.listTable > tbody > tr > td.rowtools-column:has
     border-radius: $ui-radius-sm;
     float: left;
     color: $ui-text-soft;
-    background-color: #fff;
+    background-color: $ui-surface;
     display: table-cell;
     font-size: 0.85em;
     transition: background-color 0.15s ease, border-color 0.15s ease;
@@ -2659,7 +2985,7 @@ body.modern-v2 .listRows > table.listTable > tbody > tr > td.rowtools-column:has
         border: 1px solid #b8bfc9;
         border-radius: $ui-radius-sm !important;
         padding: 4px 7px;
-        color: #111;
+        color: var(--ui-emphasis, #111);
         &.pager {
             background-color: $ui-bg-hover !important;
         }
@@ -2693,7 +3019,7 @@ body.modern-v2 .listRows > table.listTable > tbody > tr > td.rowtools-column:has
    ========================================================================= */
 div.tab-control div.tab-page {
     border: 1px solid $ui-border;
-    background: #fff;
+    background: $ui-surface;
     border-radius: 0 $ui-radius $ui-radius $ui-radius;
 }
 
@@ -2725,7 +3051,7 @@ div.tab-control.alphabet div.tab-row .tab {
         background-color: $ui-bg-hover !important;
     }
     &:hover a {
-        color: #111827 !important;
+        color: $ui-heading !important;
     }
     &.selected {
         box-shadow: $ui-shadow !important;
@@ -2733,9 +3059,9 @@ div.tab-control.alphabet div.tab-row .tab {
         top: 0px !important;
         margin: 0 4px 4px 0;
         padding: 5px 11px !important;
-        background: #fff !important;
+        background: $ui-surface !important;
         a {
-            color: #111827 !important;
+            color: $ui-heading !important;
             font-weight: 600;
         }
     }
@@ -2781,8 +3107,8 @@ div.tab-control.alphabet div.tab-row .ef-drag-scroll .tab.selected {
 .swipe-tabs-container, .swipe-tab-content {
     outline: none !important;
 }
-$swipe-tab-color: #6b7280;
-$swipe-active-tab-color: #111827;
+$swipe-tab-color: $ui-text-muted;
+$swipe-active-tab-color: $ui-heading;
 .slick-initialized {
     .swipe-tab-content {
         position: relative;
@@ -2811,7 +3137,7 @@ $swipe-active-tab-color: #111827;
         color: $swipe-tab-color;
         cursor: pointer;
         text-align: center;
-        border-bottom: 2px solid rgba($swipe-active-tab-color, 0);
+        border-bottom: 2px solid transparent;
         transition: all 0.5s;
         text-overflow: ellipsis;
 
@@ -2835,7 +3161,7 @@ div.statuses-message {
     margin: 16px auto 0px;
     font-family: inherit;
     font-size: 1em;
-    background-color: #fff !important;
+    background-color: $ui-surface !important;
     border: 1px solid;
     border-left-width: 4px;
     border-radius: $ui-radius;
@@ -2869,6 +3195,115 @@ div.statuses-error {
     padding: 6px 8px 6px 46px;
     font-size: 1em;
     border-radius: $ui-radius-sm;
+}
+
+// Монохромни SVG икони, които следват цвета на елемента при смяна на темата.
+@mixin v2-symbol($path, $fill: none) {
+    --ui-symbol: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='#{$fill}' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='#{$path}'/%3E%3C/svg%3E");
+}
+
+@mixin v2-symbol-mask {
+    background: currentColor;
+    -webkit-mask: var(--ui-symbol) center / contain no-repeat;
+    mask: var(--ui-symbol) center / contain no-repeat;
+}
+
+@media screen {
+    .modern-v2 .toast-container {
+        // При много съобщения и най-горното остава достъпно на малък екран.
+        &.toast-position-bottom-right {
+            right: 0;
+            bottom: 0;
+            width: 396px;
+            max-width: 100%;
+            max-height: 100vh;
+            max-height: unquote("100dvh");
+            box-sizing: border-box;
+            padding: 18px;
+            padding-bottom: unquote("max(18px, env(safe-area-inset-bottom))");
+            overflow-y: auto;
+            pointer-events: none;
+        }
+
+        .toast-item {
+            --toast-accent: var(--ui-link);
+            @include v2-symbol("M21 12a9 9 0 1 1-18 0 9 9 0 1 1 18 0M12 8h.01M11 12h1v4h1");
+            margin: 10px 0 0;
+            padding: 14px 44px 14px 46px;
+            border: 1px solid $ui-border;
+            border-left: 4px solid var(--toast-accent);
+            border-radius: $ui-radius-lg;
+            box-shadow: 0 4px 14px rgba(16, 24, 40, 0.14);
+            background: $ui-surface;
+            color: $ui-text;
+            font: inherit;
+            line-height: 22px;
+            opacity: 1;
+            pointer-events: auto;
+
+            &.toast-type-success {
+                --toast-accent: var(--ui-positive, #15803d);
+                @include v2-symbol("M21 12a9 9 0 1 1-18 0 9 9 0 1 1 18 0M8 12l3 3 5-6");
+            }
+            &.toast-type-warning {
+                --toast-accent: var(--ui-warning, #a16207);
+                @include v2-symbol("M10.3 4a2 2 0 0 1 3.4 0l8 13.8a2 2 0 0 1-1.7 3H4a2 2 0 0 1-1.7-3zM12 9v4m0 4h.01");
+            }
+            &.toast-type-error {
+                --toast-accent: var(--ui-negative, #dc2626);
+                @include v2-symbol("M8 3h8l5 5v8l-5 5H8l-5-5V8zM12 8v5m0 3h.01");
+            }
+            > p {
+                margin: 0;
+                padding: 0;
+                font-family: inherit !important;
+                overflow-wrap: anywhere;
+            }
+            a {
+                color: $ui-link !important;
+                font-weight: 600;
+                text-decoration: underline;
+                text-underline-offset: 2px;
+            }
+            .debug-notice { color: var(--ui-negative, #b91c1c); }
+        }
+
+        .toast-item-image, .toast-item-close:before {
+            @include v2-symbol-mask;
+        }
+        .toast-item-image {
+            position: absolute;
+            top: 14px;
+            left: 12px;
+            width: 22px;
+            height: 22px;
+            margin: 0;
+            color: var(--toast-accent);
+        }
+        .toast-item-close {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            width: 36px;
+            height: 36px;
+            right: 6px;
+            top: 7px;
+            border-radius: $ui-radius;
+            background: none;
+            color: $ui-text-muted;
+            cursor: pointer;
+            &:before {
+                @include v2-symbol("M6 6l12 12M18 6L6 18");
+                content: "";
+                width: 18px;
+                height: 18px;
+            }
+            &:hover {
+                color: $ui-text;
+                background: $ui-bg-hover;
+            }
+        }
+    }
 }
 
 
@@ -2919,7 +3354,7 @@ $ui-control-height: 32px;
         height: $ui-control-height;
         border: 1px solid $ui-border-strong;
         border-radius: $ui-radius-sm;
-        background: #fff;
+        background: $ui-surface;
         .select2-selection__rendered {
             line-height: 30px;
             padding-left: 10px;
@@ -2934,7 +3369,7 @@ $ui-control-height: 32px;
         min-height: $ui-control-height;
         border: 1px solid $ui-border-strong;
         border-radius: $ui-radius-sm;
-        background: #fff;
+        background: $ui-surface;
         .select2-selection__choice {
             border-radius: 4px;
             border: 1px solid $ui-border;
@@ -3038,7 +3473,7 @@ $ui-control-height: 32px;
         .listSummary {
             padding: 0 0 6px;
             table {
-                background: #fff;
+                background: $ui-surface;
                 border: 1px solid $ui-border;
                 border-radius: $ui-radius;
                 td {
@@ -3078,11 +3513,12 @@ $ui-control-height: 32px;
    Документ: заглавието носи цвета на състоянието, печатът на състояние е етикет
    ========================================================================= */
 @mixin v2-doc-header($c) {
+    --ui-doc-action-hover: #{rgba($c, 0.14)};
     background: rgba($c, 0.08) !important;
     box-shadow: inset 4px 0 0 $c;
-    color: darken($c, 12%);
-    a, span {
-        color: darken($c, 12%);
+    @include v2-tinted-text(darken($c, 12%));
+    a:not(.profile), span:not(.timeSpan) {
+        @include v2-tinted-text(darken($c, 12%));
     }
 }
 
@@ -3120,7 +3556,7 @@ $ui-control-height: 32px;
 
 /* обобщение вдясно от филтъра (продажби, покупки и др.) */
 .wide .summary-block, .narrow .summary-block {
-    background: #fff;
+    background: $ui-surface;
     border: 1px solid $ui-border;
     border-radius: $ui-radius;
     padding: 8px 12px;
@@ -3134,7 +3570,7 @@ $ui-control-height: 32px;
 /* отворена нишка: зеленото е в заглавието на таблицата, не във фона на редовете */
 .doc_Containers > .thread-opened > .listRows > table.listTable > tbody > tr,
 .doc_Containers > .thread-opened > .listRows > table.listTable > tbody > tr:hover {
-    background-color: #fff;
+    background-color: $ui-surface;
 }
 
 .thread-opened > div > table.listTable > tbody > tr > td {
@@ -3264,7 +3700,7 @@ $ui-control-height: 32px;
         padding: 0 24px 0 4px;
         border: 1px solid $ui-border-strong;
         border-radius: $ui-radius-sm;
-        background: #fff;
+        background: $ui-surface;
         input {
             box-sizing: border-box;
             height: 24px;
@@ -3313,11 +3749,11 @@ $ui-control-height: 32px;
 
 .doc_Containers > .thread-opened > .listRows > table.listTable > thead > tr > th {
     border-bottom-color: $st-opened;
-    color: $st-opened;
+    @include v2-tinted-text($st-opened);
 }
 
 .thread-opened div.alphabet .tab.selected {
-    background: #fff !important;
+    background: $ui-surface !important;
 }
 
 /* празен контейнер за филтър/обобщение не се показва */
@@ -3342,7 +3778,7 @@ $ui-control-height: 32px;
     margin: 0;
     padding: 18px 18px 16px;
     box-sizing: border-box;
-    background: #fff !important;
+    background: $ui-surface !important;
     border: 1px solid $ui-border;
     border-radius: 14px;
     box-shadow: none;
@@ -3411,7 +3847,7 @@ $ui-control-height: 32px;
         padding-right: 24px;
         &:hover, &:hover b {
             text-decoration: none;
-            color: var(--ui-accent-dark);
+            color: var(--ui-accent-text);
         }
     }
     > div:first-child > b {
@@ -3458,7 +3894,7 @@ $ui-control-height: 32px;
             padding: 5px 12px;
             border: 1px solid $ui-border-strong;
             border-radius: $ui-radius-sm;
-            background: #fff no-repeat 8px center;
+            background: $ui-surface no-repeat 8px center;
             color: $ui-text !important;
             line-height: 18px;
             transition: background-color 0.15s ease, border-color 0.15s ease;
@@ -3611,7 +4047,7 @@ $ui-control-height: 32px;
                 &.selected {
                     background: var(--ui-accent-soft) !important;
                     box-shadow: inset 0 -2px var(--ui-accent) !important;
-                    a { color: var(--ui-accent-strong) !important; }
+                    a { color: var(--ui-accent-strong-text, var(--ui-accent-strong)) !important; }
                 }
             }
         }
@@ -3671,6 +4107,11 @@ $ui-control-height: 32px;
     max-width: 100%;
 }
 
+// В светлата тема iframe-ите следват избора в bgERP дори при тъмна системна тема.
+html:not(.v2-dark) .modern-v2 #fileDetail .webdrvIframe {
+    color-scheme: light;
+}
+
 // Рамката включва отстъпите, а само съдържанието на файла се превърта.
 .modern-v2 #fileDetail .webdrvTabBody:has(> .webdrvFieldset > .webdrvIframe) {
     min-width: 0;
@@ -3718,12 +4159,32 @@ $bookmark-width: 280px;
     font-weight: 600;
     color: $ui-text-soft;
     text-decoration: none;
+    &.v2-aida-toggle {
+        position: relative;
+        background-image: none !important;
+        padding-left: 39px !important;
+        &:before {
+            content: "";
+            position: absolute;
+            left: 8px;
+            width: 23px;
+            height: 23px;
+            @include v2-symbol("M10 5C11.3 11 12 11.7 18 13C12 14.3 11.3 15 10 21C8.7 15 8 14.3 2 13C8 11.7 8.7 11 10 5ZM19 2v6m-3-3h6M19 17v4m-2-2h4", black);
+            @include v2-symbol-mask;
+            color: #267d83;
+        }
+    }
     &[aria-expanded="true"] {
         display: none;
     }
     &:hover, &:focus-visible {
         background-color: $ui-bg-muted;
-        color: var(--ui-accent-strong);
+        color: var(--ui-accent-strong-text, var(--ui-accent-strong));
+    }
+}
+@media screen {
+    html.v2-dark #framecontentTop > a.v2-aida-toggle:before {
+        color: #65cbd2;
     }
 }
 @media screen and (max-width: 700px) {
@@ -3734,6 +4195,10 @@ $bookmark-width: 280px;
         overflow: hidden;
         text-indent: 100%;
         white-space: nowrap;
+        &.v2-aida-toggle {
+            padding: 0 !important;
+            &:before { left: 6px; width: 24px; height: 24px; }
+        }
     }
     #framecontentTop.v2-topbar {
         padding: 0 8px;
@@ -3771,7 +4236,7 @@ $bookmark-width: 280px;
     width: $aida-width;
     max-width: 100%;
     box-sizing: border-box;
-    background: #fff;
+    background: $ui-surface;
     border-left: 1px solid $ui-border;
     box-shadow: -8px 0 24px rgba(16, 24, 40, 0.08);
     z-index: 960;
@@ -3783,21 +4248,24 @@ $bookmark-width: 280px;
 
 .v2-bookmark-panel {
     width: $bookmark-width;
+    // При лента вдясно бутонът за затваряне не трябва да я застъпва.
+    --bookmark-close-right: 20px;
     .v2-panel-close {
         position: absolute;
         z-index: 1;
         top: 9px;
-        right: 8px;
+        right: var(--bookmark-close-right);
         color: $ui-text-muted;
     }
     .v2-bookmarks {
         flex: 0 1 auto;
         overflow-y: auto;
+        overscroll-behavior: contain;
         border-top: 0;
         padding-top: 15px;
     }
     .sideBarTitle {
-        padding-right: 40px;
+        padding-right: unquote("calc(32px + var(--bookmark-close-right))");
         margin-bottom: 12px;
         line-height: 20px;
     }
@@ -3808,6 +4276,15 @@ $bookmark-width: 280px;
         span {
             display: block;
             margin-top: 6px;
+        }
+    }
+}
+
+@media screen and (min-width: 900px) {
+    .wide .v2-bookmark-panel {
+        --bookmark-close-right: 8px;
+        .v2-bookmarks {
+            @include v2-left-scrollbar;
         }
     }
 }
@@ -3872,7 +4349,6 @@ $bookmark-width: 280px;
     box-sizing: border-box;
     padding: 0 8px 0 16px;
     border-bottom: 1px solid $ui-border;
-    box-shadow: inset 0 3px 0 var(--ui-accent);
     flex: 0 0 auto;
     .v2-aida-title {
         position: relative;
@@ -4008,7 +4484,7 @@ html:not(.v2-aida-expanded) .v2-aida-title[title] ~ .v2-aida-all span {
     min-height: 0;
     width: 100%;
     border: none;
-    background: #fff;
+    background: $ui-surface;
 }
 
 @media screen and (max-width: 600px) {
@@ -4046,8 +4522,19 @@ html.v2-embed .singleView, .singleView:has(> .aiChat) {
    ========================================================================= */
 html.v2-embed {
     overscroll-behavior: contain;
+    // Firefox оставя лентата на прозореца вдясно дори при rtl.
+    // В страничния панел превъртаме body, а съдържанието запазва посоката си.
+    &.v2-aida-side {
+        overflow: hidden;
+        body {
+            height: 100vh;
+            overflow-y: auto;
+            overscroll-behavior: contain;
+            @include v2-left-scrollbar;
+        }
+    }
     body {
-        background: #fff;
+        background: $ui-surface;
     }
     /* След приложението има и 1px .checkBrowser. При 100vh той създава излишен скрол. */
     .v2-app {
@@ -4144,7 +4631,7 @@ html.v2-embed {
     .aiChat-ask, form.aiChat-newDialog .aiChat-composer {
         margin: 14px -12px -16px;
         padding: 10px 12px 12px;
-        background: #fff;
+        background: $ui-surface;
         border: none !important;
         border-top: 1px solid $ui-border !important;
         border-radius: 0 !important;
@@ -4179,7 +4666,7 @@ html.v2-embed {
         border: none !important;
         border-top: 1px solid $ui-border !important;
         border-radius: 0 0 12px 12px !important;
-        background: #fff;
+        background: $ui-surface;
     }
     .aiChat-askToolbar {
         margin-top: 6px;
@@ -4226,6 +4713,18 @@ html.v2-embed {
     }
 }
 
+/* В мобилния панел оставяме място за разговора и за изпращане дори при дълъг въпрос. */
+html.v2-embed body.narrow .aiChat-askFields div.richEdit textarea[name="question"] {
+    max-height: unquote("clamp(5em, 34vh, 12em)") !important;
+    overflow-y: auto !important;
+    // Autosize задава височина в самото поле и не го свива след изтриване.
+    @supports (field-sizing: content) {
+        field-sizing: content;
+        height: auto !important;
+        min-height: unquote("calc(2lh + 20px)") !important;
+    }
+}
+
 @media screen and (max-width: 440px) {
     html.v2-embed .aiChat-composer .aiChat-askToolbar .toolbar .button:not(.onlyIcon) {
         padding-left: 10px !important;
@@ -4246,10 +4745,10 @@ html.v2-embed {
     width: auto;
     /* документите са най-много 855px (.wide .document) - картата на нишката не е по-широка от тях */
     max-width: 1050px;
-    border: 1px solid $ui-border;
+    border: none;
     border-radius: $ui-radius-lg;
-    box-shadow: $ui-shadow;
-    background: #fff;
+    box-shadow: none;
+    background: $ui-surface;
     overflow: hidden;
     /* заглавен ред на нишката */
     > thead {
@@ -4262,7 +4761,7 @@ html.v2-embed {
                 align-items: center;
                 border: none;
                 border-bottom: 1px solid $ui-border;
-                background: $ui-bg-soft;
+                background: var(--ui-thread-meta);
                 padding: 8px 16px;
                 font-size: 0.8em;
                 font-weight: 600;
@@ -4280,7 +4779,7 @@ html.v2-embed {
         display: grid;
         grid-template-columns: unquote("150px minmax(0, 1fr)");
         border-bottom: 1px solid $ui-border;
-        background: #fff !important;
+        background: $ui-surface !important;
         &:last-child {
             border-bottom: none;
         }
@@ -4299,24 +4798,25 @@ html.v2-embed {
         align-items: center;
         gap: 4px;
         padding: 16px 12px;
-        background: $ui-bg-soft;
+        background: var(--ui-thread-meta);
         border-right: 1px solid $ui-border !important;
         text-align: center;
         .wide-profile-info, .wide-profile-info > tbody, .wide-profile-info > tbody > tr, .wide-profile-info > tbody > tr > td {
             display: contents;
         }
-        .gravatar-box img {
+        .gravatar-box img, .gravatar-box .v2-avatar-initial {
+            --avatar-size: 52px;
             order: -1;
-            width: 52px !important;
-            height: 52px !important;
+            width: var(--avatar-size) !important;
+            height: var(--avatar-size) !important;
             min-height: 0 !important;
             border-radius: 50%;
             object-fit: cover;
             display: block;
             margin-bottom: 6px;
-            box-shadow: 0 0 0 2px #fff, 0 1px 3px rgba(16, 24, 40, 0.15);
+            box-shadow: 0 0 0 2px $ui-surface, 0 1px 3px rgba(16, 24, 40, 0.15);
         }
-        .gravatar-box img[src*="/img/1x1"] {
+        .gravatar-box img[src*="/img/1x1"]:not([data-avatar-initials]) {
             display: none;
         }
         .name-box {
@@ -4330,22 +4830,46 @@ html.v2-embed {
         ul.history.summary {
             display: flex;
             flex-wrap: wrap;
+            max-width: 100%;
             justify-content: center;
-            gap: 4px 10px;
+            gap: 4px;
             margin: 8px 0 0;
             padding: 0;
-            font-size: 0.85em;
+            font-size: 12px;
             li {
-                display: inline-block;
+                display: flex;
+                max-width: 100%;
                 margin: 0;
                 padding: 0;
-                a {
-                    color: $ui-text-muted;
-                    b {
-                        color: $ui-text;
-                        margin-right: 3px;
-                    }
+                > a, > span {
+                    display: inline-flex;
+                    align-items: center;
+                    justify-content: center;
+                    flex-wrap: wrap;
+                    min-width: 0;
+                    white-space: normal;
+                    overflow-wrap: anywhere;
+                    gap: 4px;
+                    padding: 4px 7px;
+                    min-height: 18px;
+                    background: $ui-bg-muted;
+                    border-radius: $ui-radius-sm;
+                    color: $ui-text-soft;
                 }
+                a:hover { background: var(--ui-accent-soft); }
+                b {
+                    background: none !important;
+                    color: $ui-heading !important;
+                    font-size: 13px;
+                    padding: 0;
+                    margin: 0;
+                }
+                span { color: $ui-text-soft; padding: 0; margin: 0; font-size: inherit; }
+                &.open b, &._received b, &.export b { color: $ui-link !important; }
+                &.send b, &.fax b { color: var(--ui-positive, #15803d) !important; }
+                &._returned b, &.changed b, &.forward b { color: var(--ui-negative, #b91c1c) !important; }
+                &.download b { color: var(--ui-visited, #78278c) !important; }
+                &.expenseSummary b { color: var(--ui-warning, #99520a) !important; }
             }
         }
     }
@@ -4382,11 +4906,9 @@ html.v2-embed {
     }
 }
 
-/* отворена нишка: зелена рамка на картата, зелени разделители и точка пред заглавието,
+/* отворена нишка: зелени разделители и точка пред заглавието (фонът е на body),
    за да се вижда състоянието по цялата дължина на нишката */
 .doc_Containers > .thread-opened > .listRows > table.listTable {
-    border-color: $st-opened;
-    box-shadow: inset 0 3px 0 $st-opened, 0 1px 2px rgba(21, 128, 61, 0.12), 0 1px 3px rgba(16, 24, 40, 0.06);
     > thead > tr > th {
         border-bottom-color: rgba($st-opened, 0.45);
     }
@@ -4426,40 +4948,265 @@ html.v2-embed {
     max-width: 1050px;
 }
 
-/* тесен екран: лявата колона става ред над документа */
+/* На телефон авторът и документът са в една и съща клетка. */
 .narrow .doc_Containers > .single-thread > .listRows > table.listTable {
-    border-radius: $ui-radius;
+    background: transparent;
+    border-radius: 0;
     > thead {
         display: none;
     }
+    > tbody {
+        display: grid;
+        grid-template-columns: unquote("minmax(0, 1fr)");
+        gap: 12px;
+    }
     > tbody > tr {
         grid-template-columns: unquote("minmax(0, 1fr)");
+        border: 1px solid $ui-border;
+        border-radius: $ui-radius-lg;
     }
     > tbody > tr > td:first-child {
-        flex-direction: row;
-        flex-wrap: wrap;
-        justify-content: flex-start;
-        gap: 4px 10px;
-        padding: 8px 10px;
-        border-right: none !important;
-        border-bottom: 1px solid $ui-border !important;
+        display: block;
+        padding: 10px;
+        background: transparent;
+        border: none !important;
         text-align: left;
-        .gravatar-box img {
-            width: 32px !important;
-            height: 32px !important;
-            margin: 0;
+        .profile-summary {
+            display: flex;
+            align-items: center;
+            justify-content: flex-end;
+            flex-wrap: wrap;
+            gap: 3px 4px;
+            margin-bottom: 8px;
+            font-size: 13px;
+            color: $ui-text-soft;
+            .clearfix21 { display: none; }
+            .fleft {
+                float: none;
+                padding: 0;
+                min-width: 0;
+                white-space: normal;
+                overflow-wrap: anywhere;
+            }
+            > .fleft:first-child {
+                display: flex;
+                align-items: center;
+                gap: 8px;
+                margin-right: auto;
+                order: -2;
+                > .fleft:first-child { flex-shrink: 0; }
+                .profile { font-size: 14px; font-weight: 600; white-space: normal; }
+                img, .v2-avatar-initial {
+                    --avatar-size: 36px;
+                    display: block;
+                    width: 36px !important;
+                    height: 36px !important;
+                    min-height: 0 !important;
+                    border-radius: 50%;
+                    object-fit: cover;
+                }
+            }
+            // Всеки брояч участва в реда на автора. Пренасят се само тези,
+            // за които не остава място, като вижданията са с предимство.
+            > .fleft + .fleft, ul.history.summary { display: contents; }
+            ul.history.summary li {
+                &.open { order: -1; }
+                > a, > span {
+                    padding: 3px 5px;
+                    gap: 3px;
+                }
+            }
         }
-        ul.history.summary {
-            margin: 0;
-        }
-    }
-    > tbody > tr > td:nth-child(2) {
-        padding: 10px 10px 14px;
     }
 }
 
-.narrow .doc_Containers > .thread-opened > .listRows > table.listTable > tbody > tr > td:first-child {
-    border-bottom-color: rgba($st-opened, 0.45) !important;
+.narrow .doc_Containers > .thread-opened > .listRows > table.listTable > tbody > tr {
+    border-color: rgba($st-opened, 0.45);
+}
+
+@media screen {
+    .document .header .document-state > .timeSpan {
+        color: var(--ui-document-time, inherit);
+    }
+
+    // Действията остават вдясно от заглавието, независимо от дължината му.
+    .single-thread .document .header > .docBgIcon {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: flex-start;
+        background-position: 2px 7px;
+        padding: 0;
+        > .clearfix21, .pluginCountButtonNub { display: none; }
+        .document-title-group {
+            flex: 1;
+            min-width: 0;
+            overflow-wrap: anywhere;
+            padding: 5px 4px 5px 0;
+            line-height: 20px;
+            .document-name { color: inherit !important; }
+        }
+        .document-settings-left { display: contents; }
+        .documentTags {
+            order: 2;
+            top: 0;
+            white-space: normal;
+            flex-basis: 100%;
+        }
+        .document-settings, .document-settings > span, .document-settings-left > span:not(.documentTags) {
+            display: inline-flex;
+            align-items: center;
+            height: auto;
+            position: static;
+            float: none;
+        }
+        .document-settings { margin-left: auto; }
+        .document-settings .linkWithIcon, .document-settings-left > span:not(.documentTags) > .linkWithIcon {
+            top: auto;
+            margin: 0;
+            padding: 0 !important;
+            background-position: center !important;
+            height: 32px;
+            width: 32px;
+            border-radius: $ui-radius-sm;
+            opacity: 1;
+        }
+        a.linkWithIcon:hover, a.linkWithIcon:focus-visible {
+            background-color: var(--ui-doc-action-hover, $ui-bg-muted);
+        }
+        .docSettingsCnt {
+            top: auto;
+            background: none;
+            border: 0;
+            padding: 0 4px 0 0;
+            line-height: 30px;
+            font-size: 13px;
+            font-weight: 600;
+            > span { color: $ui-text-soft !important; }
+        }
+        $heart: "M20.5 5.5a5.6 5.6 0 0 0-8 .2L12 6.3l-.5-.6a5.6 5.6 0 0 0-8 7.8L12 21l8.5-7.5a5.6 5.6 0 0 0 0-8Z";
+        .linkWithIcon.liked, .linkWithIcon.disliked {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            background-image: none !important;
+            &:before {
+                content: "";
+                width: 19px;
+                height: 19px;
+                @include v2-symbol($heart);
+                @include v2-symbol-mask;
+                background: $ui-text-soft;
+            }
+            &.liked:before {
+                @include v2-symbol($heart, black);
+                background: var(--ui-heart, #db2777);
+            }
+        }
+    }
+    .narrow .single-thread .document .header {
+        padding: 5px 4px 5px 9px;
+        // Състоянието заема цял ред под заглавието и бутоните.
+        .document-title-group:has(> .document-name) { display: contents; }
+        .document-state:empty { display: none; }
+        .document-name {
+            flex: 1;
+            min-width: 0;
+            padding: 5px 4px 5px 0;
+        }
+        .document-state:not(:empty) {
+            order: 1;
+            flex-basis: 100%;
+            padding-bottom: 3px;
+            font-size: 0.9em;
+            color: $ui-text-soft !important;
+        }
+    }
+
+    .document div.sharing-history {
+        display: flow-root;
+        padding: 4px 0 0;
+        margin-top: 12px;
+        border-color: $ui-border;
+        // Само първият ред на получателите отстъпва място за заглавието.
+        .sharing-history-title {
+            float: right;
+            display: flex;
+            align-items: center;
+            gap: 4px;
+            margin: 4px 0 0 4px;
+            min-height: 30px;
+            padding: 0;
+            position: static;
+            background: none !important;
+            border: none;
+            font-size: 13px;
+            font-weight: 600;
+            color: $ui-text-soft !important;
+            &:before {
+                content: "";
+                width: 16px;
+                height: 16px;
+                @include v2-symbol("M9 12a3 3 0 1 1-6 0a3 3 0 1 1 6 0m12-7a3 3 0 1 1-6 0a3 3 0 1 1 6 0m0 14a3 3 0 1 1-6 0a3 3 0 1 1 6 0M8.6 10.5l6.8-4M8.6 13.5l6.8 4");
+                @include v2-symbol-mask;
+            }
+        }
+        .share-separator { display: none; }
+        .share-recipient {
+            display: inline-flex;
+            align-items: center;
+            vertical-align: middle;
+            background: $ui-bg-soft;
+            border: 1px solid $ui-border;
+            border-radius: 16px;
+            padding: 0 6px;
+            margin: 4px 4px 0 0;
+            min-height: 30px;
+            font-size: 13px;
+            overflow-wrap: anywhere;
+            max-width: unquote("calc(100% - 4px)");
+            box-sizing: border-box;
+            .profile { white-space: normal; }
+        }
+        button.v2-read-receipt {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            flex: none;
+            width: 28px;
+            height: 28px;
+            margin: 0 -6px 0 0;
+            padding: 0 !important;
+            border: none !important;
+            border-radius: 16px !important;
+            background: none;
+            box-shadow: none;
+            color: $ui-link;
+            cursor: pointer;
+            &:hover, &:focus-visible { background: var(--ui-accent-soft); }
+            &:before {
+                content: "";
+                width: 17px;
+                height: 17px;
+                @include v2-symbol("M2 12Q12-3 22 12Q12 27 2 12ZM15 12a3 3 0 1 1-6 0a3 3 0 1 1 6 0");
+                @include v2-symbol-mask;
+            }
+        }
+    }
+    .v2-read-hint {
+        position: fixed;
+        z-index: 10000;
+        pointer-events: none;
+        max-width: unquote("calc(100vw - 16px)");
+        box-sizing: border-box;
+        border: 1px solid $ui-border-strong;
+        border-radius: $ui-radius;
+        box-shadow: $ui-shadow-lg;
+        background: $ui-surface;
+        color: $ui-text;
+        padding: 7px 10px;
+        font-size: 14px;
+    }
+    html.v2-dark { --ui-heart: #ff82b7; }
 }
 
 /* бутонът "Изпращане" в чата на Аида е без икона (chat.css го оформя като цветен пил) */
@@ -4468,13 +5215,11 @@ html.v2-embed {
     background-image: none !important;
 }
 
-$ui-calendar-icon: url("data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 width=%2716%27 height=%2716%27 viewBox=%270 0 24 24%27 fill=%27none%27 stroke=%27%234b5563%27 stroke-width=%272%27 stroke-linecap=%27round%27 stroke-linejoin=%27round%27%3E%3Cpath d=%27M4 7a2 2 0 0 1 2 -2h12a2 2 0 0 1 2 2v12a2 2 0 0 1 -2 2h-12a2 2 0 0 1 -2 -2z%27/%3E%3Cpath d=%27M16 3v4%27/%3E%3Cpath d=%27M8 3v4%27/%3E%3Cpath d=%27M4 11h16%27/%3E%3Cpath d=%27M11 15h1%27/%3E%3Cpath d=%27M12 15v3%27/%3E%3C/svg%3E");
-
 /* Иконата е част от полето за дата и споделя неговия фокус. */
 .modern-v2 input[type="text"].jqDateInput {
     min-width: unquote("calc(9.5ch + 40px)");
     padding-right: 28px;
-    background-image: $ui-calendar-icon;
+    background-image: var(--ui-calendar-icon);
     background-repeat: no-repeat;
     background-position: right 6px center;
     font-variant-numeric: tabular-nums;
@@ -4483,7 +5228,7 @@ $ui-calendar-icon: url("data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/200
     &.combo {
         min-width: unquote("calc(9.5ch + 60px)");
         padding-right: 48px !important;
-        background-image: $ui-calendar-icon, $ui-combo-arrow;
+        background-image: var(--ui-calendar-icon), var(--ui-combo-arrow);
         background-position: right 28px center, right 6px center;
     }
 }
@@ -4495,6 +5240,7 @@ $ui-calendar-icon: url("data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/200
 
 .modern-v2 .datepick {
     box-sizing: content-box;
+    background-color: $ui-surface;
     border: 1px solid $ui-border-strong;
     border-radius: $ui-radius-lg;
     box-shadow: $ui-shadow-lg;
@@ -4528,7 +5274,7 @@ $ui-calendar-icon: url("data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/200
         line-height: 30px;
         padding: 0 10px;
         border-radius: $ui-radius-sm;
-        color: var(--ui-accent-dark);
+        color: var(--ui-accent-text);
         text-transform: capitalize;
 
         &:hover, &:focus-visible {
@@ -4567,7 +5313,7 @@ $ui-calendar-icon: url("data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/200
         display: flex;
         gap: 8px;
         height: auto;
-        background: #fff;
+        background: $ui-surface;
         color: $ui-text;
 
         .datepick-month-year {
@@ -4576,7 +5322,7 @@ $ui-calendar-icon: url("data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/200
             min-width: 0;
             height: $ui-control-height;
             padding: 0 28px 0 10px !important;
-            background-color: #fff;
+            background-color: $ui-surface;
             background-position: right 6px center !important;
             border: 1px solid $ui-border-strong;
             color: $ui-text;
@@ -4629,7 +5375,7 @@ $ui-calendar-icon: url("data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/200
 
     td a.datepick-weekend {
         background: $ui-bg-soft;
-        color: var(--ui-accent-dark);
+        color: var(--ui-accent-text);
     }
 
     td span {
@@ -4643,13 +5389,13 @@ $ui-calendar-icon: url("data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/200
 
     td .datepick-today {
         background-color: transparent !important;
-        box-shadow: inset 0 0 0 1px var(--ui-accent-strong);
+        box-shadow: inset 0 0 0 1px var(--ui-accent-strong-text, var(--ui-accent-strong));
         font-weight: 600;
     }
 
     td a.datepick-highlight, td a:hover, td a:focus-visible {
         background-color: var(--ui-accent-soft) !important;
-        color: var(--ui-accent-dark);
+        color: var(--ui-accent-text);
     }
 
     td a.datepick-selected {
@@ -4688,6 +5434,39 @@ $ui-calendar-icon: url("data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/200
     }
 }
 
+/* Избор на координати в десния край на полето, без да покрива стойността. */
+.modern-v2 .location-input {
+    max-width: 100%;
+    vertical-align: middle;
+    > input.lnglat {
+        display: block;
+        box-sizing: border-box;
+        max-width: 100%;
+        padding-right: $ui-control-height + 6px;
+    }
+    > input.picker-search-button {
+        box-sizing: border-box;
+        top: 0;
+        width: $ui-control-height;
+        height: 100% !important;
+        padding: 0 !important;
+        border-radius: 0 $ui-radius-sm $ui-radius-sm 0 !important;
+        background-color: $ui-bg-soft;
+        background-image: var(--ui-location-icon);
+        background-position: center !important;
+        text-indent: -9999px;
+        box-shadow: none;
+        cursor: pointer;
+        &:hover { background-color: $ui-bg-hover; }
+        &:focus-visible { @include field-focus(); }
+    }
+}
+
+.narrow.modern-v2 .location-input > .pickermap {
+    box-sizing: border-box;
+    max-width: 100%;
+}
+
 /* Бутони за избор на дата и цвят до полето. */
 .modern-v2 img[src*="/calendarpicker/img"],
 .modern-v2 img[src*="/jquery.colourPicker"] {
@@ -4707,7 +5486,7 @@ $ui-calendar-icon: url("data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/200
 }
 
 .modern-v2 img[src*="/calendarpicker/img"] {
-    content: $ui-calendar-icon;
+    content: var(--ui-calendar-icon);
 }
 
 /* Календарът показва само картинката. За Tab трябва да е видима и връзката. */
@@ -4750,7 +5529,7 @@ $ui-calendar-icon: url("data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/200
 /* Плъгинът позиционира палитрата върху бутона и задава фиксирана ширина. */
 .modern-v2 #jquery-colour-picker {
     margin-top: $ui-control-height + 4px;
-    background: #fff;
+    background: $ui-surface;
     border: 1px solid $ui-border;
     border-radius: $ui-radius;
     box-shadow: $ui-shadow-lg;
@@ -4804,7 +5583,9 @@ $ui-calendar-icon: url("data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/200
     }
 }
 
-// В тясната клетка изборът и неговият надпис се пренасят заедно.
+// Бутонът и надписът се пренасят заедно. Във филтрите ги обединява
+// twoColsFilterRadioOption, а при автоматична подредба — самата клетка.
+table.keylist.autoRadioGroup,
 .narrow.modern-v2 .listFilter table.keylist:has(.twoColsFilterRadioOption) {
     display: block;
     tbody {
@@ -4812,14 +5593,26 @@ $ui-calendar-icon: url("data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/200
         flex-wrap: wrap;
         gap: 4px 12px;
     }
-    tr, td { display: contents; }
+    tr { display: contents; }
     br { display: none; }
-    .twoColsFilterRadioOption {
-        display: inline-flex;
-        align-items: center;
-        max-width: 100%;
-    }
+    input[type="radio"] { flex-shrink: 0; }
     label { white-space: normal; overflow-wrap: anywhere; }
+}
+
+table.keylist.autoRadioGroup td,
+.narrow.modern-v2 .listFilter .twoColsFilterRadioOption {
+    display: inline-flex;
+    align-items: center;
+    max-width: 100%;
+}
+
+table.keylist.autoRadioGroup {
+    tbody { padding-top: 0.3em; }
+    td { padding: 0; }
+}
+
+.narrow.modern-v2 .listFilter table.keylist:has(.twoColsFilterRadioOption) td {
+    display: contents;
 }
 
 /* Във формите select2 следва широчината на класа си (w25/w50/w75) както инпутите,
@@ -4884,23 +5677,22 @@ $v2-filter-width: unquote("calc(var(--two-cols-filter-width, 0px)*1 - var(--two-
 
 /* =========================================================================
    Визитки (корици на папки: фирми, лица, локации, складове, каси, проекти...)
-   бяла карта без текстура; цветът на състоянието е в заглавието и в горния кант
+   Цветът на състоянието се вижда в заглавието и горния кант.
    ========================================================================= */
 @mixin v2-cover-state($c) {
     box-shadow: inset 0 3px 0 $c, $ui-shadow;
     > .inner-folder > .block_title {
-        color: darken($c, 12%);
-        box-shadow: inset 4px 0 0 $c;
+        @include v2-tinted-text(darken($c, 12%));
     }
 }
 
 div.folder-cover {
-    background: #fff !important;
+    background: $ui-surface !important;
     border: 1px solid $ui-border;
     border-radius: $ui-radius-lg;
     box-shadow: $ui-shadow;
     padding: 18px 22px 10px;
-    margin-top: 0;
+    margin-top: 6px;
     line-height: 1.45;
     &.state-draft { @include v2-cover-state($st-draft); }
     &.state-active { @include v2-cover-state($st-active); }
@@ -4915,14 +5707,14 @@ div.folder-cover {
     &.state-template { @include v2-cover-state($st-template); }
     &.state-hidden { @include v2-cover-state($st-hidden); }
 
-    /* заглавие: без фон и сянка, цветна лява черта в цвета на състоянието */
+    /* заглавие */
     .block_title {
         background: none !important;
         border: none;
         border-bottom: 1px solid $ui-border;
         border-radius: 0;
-        box-shadow: inset 4px 0 0 $ui-border-strong;
-        padding: 4px 0 12px 14px !important;
+        box-shadow: none;
+        padding: 4px 0 12px !important;
         margin-bottom: 16px;
         font-size: 1.35em;
         line-height: 1.3;
@@ -4951,7 +5743,7 @@ div.folder-cover {
             text-shadow: none;
         }
         .folder-handle:hover {
-            background: #fff;
+            background: $ui-surface;
             color: $ui-text;
         }
     }
@@ -4966,7 +5758,7 @@ div.folder-cover {
             border: 1px solid $ui-border;
             border-radius: $ui-radius;
             padding: 4px;
-            background: #fff;
+            background: $ui-surface;
             box-sizing: content-box;
         }
     }
@@ -5032,10 +5824,10 @@ div.folder-cover {
         &.overdue {
             background: rgba($st-rejected, 0.05);
             border-color: rgba($st-rejected, 0.5);
-            color: darken($st-rejected, 10%);
+            @include v2-tinted-text(darken($st-rejected, 10%));
             box-shadow: none;
             a, b {
-                color: darken($st-rejected, 10%);
+                @include v2-tinted-text(darken($st-rejected, 10%));
             }
         }
     }
@@ -5045,15 +5837,89 @@ div.folder-cover {
     }
 }
 
+@media screen {
+    // Само вградената картинка за липсваща снимка или лого във визитките.
+    .modern-v2 .crmImage img.hgsImage[src*="/img/noimage120"] {
+        background-color: $ui-bg-soft;
+        content: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='120' viewBox='0 0 60 60' fill='none' stroke='%238397af' stroke-width='1.5' stroke-linejoin='round'%3E%3Cpath d='M23 23l3-4h8l3 4h5a3 3 0 0 1 3 3v12a3 3 0 0 1-3 3H18a3 3 0 0 1-3-3V26a3 3 0 0 1 3-3Z'/%3E%3Ccircle cx='30' cy='31.5' r='5.5'/%3E%3Ccircle cx='40' cy='27' r='1' fill='%238397af' stroke='none'/%3E%3C/svg%3E");
+    }
+}
+
 .narrow div.folder-cover {
     border-radius: $ui-radius;
+    margin-top: 14px;
     padding: 12px 12px 6px !important;
     .block_title {
         font-size: 1.2em;
-        padding-left: 12px !important;
     }
     .crmImage {
         padding: 0 0 10px;
+    }
+}
+
+@media screen {
+    // В широкия профил статусът е върху градиент. Датите и заместниците
+    // имат нужда от същия фон като в останалата част на визитката.
+    .wide .user-profile .user-title .personStatus {
+        background: $ui-surface;
+        color: $ui-text-soft !important;
+        text-shadow: none;
+        padding: 2px 6px;
+        border-radius: $ui-radius-sm;
+        width: fit-content;
+    }
+    // Външната корица си остава на място. Само секцията с широка таблица се превърта.
+    .narrow .v2-content {
+        .singleView > .scrolling-holder:has(> .user-profile) {
+            overflow: visible !important;
+        }
+        div.folder-cover, .user-profile {
+            box-sizing: border-box;
+            min-width: 0;
+            max-width: 100% !important;
+            overflow-wrap: anywhere;
+            .detail-info, .top-tab-content, .inner-folder {
+                box-sizing: border-box;
+                min-width: 0;
+                max-width: 100%;
+            }
+            .groupList, .scrolling-holder {
+                max-width: 100% !important;
+                overflow-x: auto;
+            }
+            .block_title, .group-link, .groupTitle { white-space: normal; }
+        }
+        .user-profile {
+            display: block;
+            background: $ui-surface !important;
+            border: 1px solid $ui-border;
+            border-radius: $ui-radius;
+            .user-title {
+                height: auto;
+                padding: 12px;
+                align-items: center;
+                gap: 12px;
+                text-shadow: none;
+                color: $ui-heading;
+                background: $ui-bg-soft;
+                .nickBlock { min-width: 0; white-space: normal; }
+                .user-name { font-size: 1.05em; }
+                .personStatus, .linkWithIcon:not(.profile) {
+                    color: $ui-text-soft !important;
+                }
+            }
+            .profile-image > div, .profile-image > a {
+                position: static;
+                width: 60px;
+                height: 60px;
+                border: 2px solid $ui-surface;
+                .v2-avatar-initial { --avatar-size: 60px; }
+            }
+            .detail-info {
+                line-height: 1.45;
+                .groupTitle { background: $ui-surface; }
+            }
+        }
     }
 }
 
@@ -5098,7 +5964,7 @@ fieldset.top-tab-content + fieldset.top-tab-content {
         border-radius: $ui-radius;
         overflow: hidden;
         margin-top: 12px;
-        background: #fff;
+        background: $ui-surface;
         &:first-child {
             margin-top: 8px;
         }
@@ -5121,7 +5987,7 @@ fieldset.top-tab-content + fieldset.top-tab-content {
         box-shadow: none;
         width: 100%;
         th, tr:first-child th {
-            background: #fff !important;
+            background: $ui-surface !important;
             color: $ui-text-muted;
             font-size: 0.85em;
             font-weight: 500;
@@ -5143,4 +6009,632 @@ fieldset.top-tab-content + fieldset.top-tab-content {
     font-weight: 600;
     border-top: 1px solid $ui-border !important;
     border-bottom: none !important;
+}
+
+// crm_Profiles::createLink определя ролята и активността. Цветът на документа
+// или на околния текст не трябва да замества цвета на ника.
+@mixin v2-profile-colors($active, $recent, $inactive) {
+    color: $recent !important;
+    &.active { color: $active !important; }
+    &.inactive { color: $inactive !important; }
+}
+
+@media screen {
+    body.modern-v2 a.profile:not(.state-rejected) {
+        &.ceo { @include v2-profile-colors(#0000ff, #0000cc, #333399); }
+        &.manager { @include v2-profile-colors(#bb00cb, #a000b0, #773387); }
+        &.officer { @include v2-profile-colors(#008029, #006619, #476e47); }
+        &.executive { @include v2-profile-colors(#ab5600, #874800, #805f2b); }
+        &.partner { @include v2-profile-colors(#dc0000, #b00000, #993333); }
+    }
+    html.v2-dark body.modern-v2 a.profile:not(.state-rejected) {
+        &.ceo { @include v2-profile-colors(#73caff, #8db4ff, #9aaad1); }
+        &.manager { @include v2-profile-colors(#faacff, #e59aff, #c3a3ce); }
+        &.officer { @include v2-profile-colors(#68fa94, #7de89d, #94b9a0); }
+        &.executive { @include v2-profile-colors(#ffdc6b, #ffc574, #cbb18b); }
+        &.partner { @include v2-profile-colors(#ffada6, #ff918c, #d5a4a2); }
+    }
+}
+
+/* Общите стилове и отделните пакети все още задават цветове за светъл фон. */
+@media screen {
+    html.v2-dark {
+        // Резервните стойности в PHP и шаблоните остават за светла тема и печат.
+        --ui-positive: #7de2a1;
+        --ui-negative: #ff9197;
+        --ui-warning: #ffd28b;
+        --ui-secondary: var(--ui-text-soft);
+        --ui-info: var(--ui-link);
+        --ui-section-bg: var(--ui-bg-muted);
+        --ui-error-bg: #452531;
+        --shift-text-lightness: 80%;
+
+        .v2-topbar .menuIcon, .bookmarkLink img, .v2-notify .noNtf {
+            filter: unquote("brightness(0) invert(1)");
+        }
+        .v2-notify .haveNtf {
+            background-color: #3c212b;
+            border-color: #73323f;
+            color: #ffa1aa !important;
+            &:hover { background-color: #562936; }
+        }
+        .v2-dropdown-menu, .rowtoolsGroup.iw-contextMenu, .select2-dropdown {
+            box-shadow: 0 12px 32px rgba(0, 0, 0, 0.4);
+        }
+        .rowtoolsGroup.iw-contextMenu {
+            > a, > span:not(.highlight) {
+                color: $ui-text !important;
+                &:hover, &:focus { color: $ui-heading !important; }
+            }
+        }
+        .folder-cover .detail-info > legend.groupTitle { color: $ui-text-muted; }
+        img[src*="/img/32/info-gray"] { filter: unquote("invert(1)"); }
+        .additionalInfo-holder .additionalInfo, .fuiHintLayer {
+            background-color: $ui-bg-muted;
+            border-color: $ui-border-strong;
+            color: $ui-text;
+        }
+        .fm-media-player .fm-slide-nav {
+            output { color: $ui-text-soft; }
+            button {
+                color: var(--ui-accent-strong-text);
+                &:enabled:hover { background-color: $ui-bg-hover; }
+            }
+        }
+        .v2-search-icon img { opacity: 0.9; }
+        a .highlight { color: $ui-link-hover; }
+        input::placeholder, textarea::placeholder { color: $ui-text-muted; }
+
+        // Запазваме нюанса на динамичните цветове на датите и приоритетите.
+        .timeSpan[style], .sharing-history .timespan[style], .v2-read-receipt[style*="color:"]:before,
+        .group-by-date-row > td > div[style],
+        .portal td.centerCol > span[title][style], .cal_Calendar td.portal-date > span[title][style],
+        .core_LoginLog td.centerCol > span[title][style], .log_Browsers td.centerCol > span[title][style],
+        .vislog-ip > span, .vislog-browser, .vislog-cnt[style*="color:"],
+        .antetkaCell .progress[style], a.ajaxContext[style*="color:"] {
+            filter: unquote("contrast(0.35) brightness(1.95)");
+        }
+        a.profile[style*="color:#333"] { color: $ui-text !important; }
+        // Имената в заглавията на корици, единични изгледи и филтри са зелени в шаблоните.
+        h2[style="color:green"]:not(.richtext *), .info-table > h3[style*="color:green;"],
+        .document h4[style$=";color:green"]:not(.richtext *),
+        h2 > span[style^="color:green"]:not(.richtext *), h2 b[style^="color:green"]:not(.richtext *),
+        h3 b[style^="color:green"]:not(.richtext *),
+        .block_title > b[style^="color:green"], .listTitle b[style^="color:green"],
+        .formInfo b[style^="color:green"], .formInfo i[style^="color:green"],
+        .groupTitle b[style^="color:darkgreen"], .formInfo span[style^="color:darkgreen"] {
+            color: var(--ui-positive) !important;
+        }
+        .singleView .title-style { color: $ui-text-muted; }
+        .listTitle small[style^="color:#666"], .sale-summary i[style="color:#555"],
+        .shortDesc[style*="color: #666"], .linkedView > ol[style*="color:#888"],
+        .state-rejected[style*="color: #666"] { color: $ui-text-muted !important; }
+        .portal > p[style^="color: #333"] { color: $ui-text !important; }
+        .green, .discount, .noteBomCol, .state-opened-link > a, .statuses-success,
+        .doc-positive-quantity, fieldset.sharing-history li.seen { color: #7de2a1; }
+        .red, .statuses-error, .aiChat-error, .dangerTitle, .document .corrected,
+        .doc-negative-quantity, fieldset.sharing-history li.unseen { color: #ff9197; }
+        .doc-warning-quantity { color: #ffad85; }
+        .priority-critical, .dangerFile, .closedFrameUpdateTimeTitle,
+        .closedFrameUpdateTime, .closedFrameUpdateTime span { color: #ff9197 !important; }
+        .priority-high { color: #ffad85 !important; }
+        .priority-low, .blueText, .blueText .richtext, a.linkInTitle { color: $ui-link !important; }
+        .noteExpectedCol, td.td-clamp[data-overflow="true"] .clamp-ellipsis { color: $ui-link; }
+        .statuses-warning { color: var(--ui-warning); }
+        .statuses-notice { color: $ui-link; }
+        .quiet, .quiet a, .dt, .listTable td.shortTime.quiet,
+        .listTable span.linkWithIcon[style*="color:#777"] {
+            color: $ui-text-muted !important;
+        }
+        .toolbar [id^="binBtn"] { color: $ui-text-soft !important; }
+        .toolbar [id^="btnPrint"][style*="color:"] { color: #7de2a1 !important; }
+        // При пренареждане на бутоните браузърът записва цветовете от core_Html като rgb().
+        .toolbar, .modal-toolbar, .formToolbar {
+            .button[style*="color:#008800"],
+            .button[style*="color: rgb(0, 136, 0)"] { color: #7de2a1 !important; }
+            .button[style*="color:#772200"],
+            .button[style*="color: rgb(119, 34, 0)"],
+            .button[style*="color:#9a5919" i],
+            .button[style*="color: rgb(154, 89, 25)"] { color: #ffad85 !important; }
+        }
+        #scroll-to-top, #scroll-to-bottom {
+            background: $ui-bg-muted;
+            color: $ui-text;
+            &:hover { background: $ui-bg-hover; }
+        }
+
+        // Списък със събития – датата и редовете под нея имат общ фон.
+        .cal_Calendar {
+            --cal-past-bg: #151f2c;
+            --cal-yesterday-bg: var(--ui-surface);
+            --cal-today-bg: #3b3424;
+            --cal-tomorrow-bg: #263c31;
+            --cal-day-after-bg: #213832;
+            --cal-future-bg: #1d3132;
+        }
+
+        // Календар в портала и пълните изгледи за ден, седмица, месец и година.
+        .portal-cal-day {
+            color: $ui-text-soft;
+            border-color: $ui-border;
+            &.portal-cal-today { background: #254537; }
+            &.portal-cal-tomorrow { background: #213b34; }
+            &.portal-cal-nextday { background: #1d3132; }
+            .title.workday { color: $ui-heading; }
+        }
+        .portal-select, .mc-calendar .mc-wd-name { color: $ui-text; }
+        table.mc-calendar, table.mc-calendar-year {
+            td.mc-day, td.mc-today, td.calDay, td.calWeek, td.mc-todayD {
+                background-color: $ui-bg-soft;
+                border-color: $ui-border;
+            }
+            tr.calDayC, td.calDayN, td.calWeekN, td.mc-todayN {
+                background-color: $ui-surface;
+                border-color: $ui-border;
+            }
+            tr.calDayC th, tr.calDayD th {
+                background: $ui-bg-muted;
+                color: $ui-text-soft;
+            }
+            td.mc-today, td.mc-todayD, td.mc-todayN {
+                border-color: $ui-link;
+            }
+            td.mc-day:hover, td.mc-today:hover, td.calDay:hover, td.calDayN:hover,
+            td.calWeek:hover, td.calWeekN:hover, td.mc-todayD:hover, td.mc-todayN:hover {
+                background-color: $ui-bg-hover !important;
+            }
+            .saturday, .sunday { color: #7de2a1; }
+            .holiday { color: #ff9197; }
+        }
+        .holiday-title p.calWeek {
+            background: var(--ui-accent-soft);
+            color: $ui-text;
+            box-shadow: inset 0 0 0 1px $ui-border-strong;
+        }
+        .calTitle.saturday, .calTitle.sunday,
+        .portal-cal-day .title.saturday, .portal-cal-day .title.sunday,
+        table.mc-calendar td.mc-saturday, table.mc-calendar td.mc-sunday { color: #7de2a1; }
+        .calTitle.holiday, .portal-cal-day .title.holiday, table.mc-calendar td.mc-holiday { color: #ff9197; }
+
+        // Формуляри, падащи списъци и съобщения
+        input[type="radio"] + label, input[type="checkbox"] + label {
+            color: $ui-text-muted;
+        }
+        input[type="radio"]:checked + label, input[type="checkbox"]:checked + label {
+            color: $ui-heading;
+            text-shadow: none;
+        }
+        input[type="radio"], input[type="checkbox"], .checkbox, .radiobutton {
+            &.inputWarning ~ label { color: $ui-link !important; }
+            &.inputError ~ label { color: #ff9197 !important; }
+        }
+        .inputWarning { border-color: $ui-link; }
+        .const-default-value { color: $ui-text-muted; }
+        .const-default-value option, .shortSelect option { color: $ui-text; }
+        option[style="color:#777;"] { color: $ui-text-muted !important; }
+        option[style^="color:#00f;" i] { color: $ui-link !important; }
+        .selectMenuItem input:checked + label { color: $ui-heading !important; }
+        .formInfo > div[style^="color:#333"] { color: $ui-text !important; }
+        .missing-dependencies pre {
+            background-color: $ui-canvas !important;
+            border-color: $ui-border-strong !important;
+        }
+        .formInfo > div[style*="background-color:yellow"],
+        .formInfo > div[style*="background-color:#ffffcc"],
+        .formInfo > div[style*="background-color:#ffff99"],
+        .formInfo > div[style*="background-color:#ffff66"] {
+            background-color: #403422 !important;
+            border-color: #886531 !important;
+            color: #ffda92 !important;
+        }
+        // createSmartSelect задава сив цвят в самия етикет на празната опция.
+        input[type="radio"][value=""]:not(:checked) + label[style*="color:#777"] { color: $ui-text-muted !important; }
+        input[type="radio"][value=""]:checked + label[style*="color:#777"],
+        .formFooter input[type="checkbox"]:checked + label { color: $ui-heading !important; }
+        .formFields label, .formMiddleCaption, .select2-results__option,
+        .narrow .select2-container .select2-selection--single .select2-selection__rendered {
+            color: $ui-text;
+        }
+        .narrow .portal-filter .hFormField, .narrow .select2-container--default .select2-selection {
+            background-color: $ui-surface;
+            border-color: $ui-border-strong;
+        }
+        // При една опция createSmartSelect извежда обикновен select с цвят в style.
+        select[readonly], select:disabled,
+        .select2-container--default.select2-container--disabled .select2-selection {
+            background-color: var(--ui-disabled);
+            border-color: $ui-border;
+            color: $ui-text-soft !important;
+        }
+        .select2-container--disabled .select2-selection__rendered,
+        .select2-container--disabled .select2-selection__choice {
+            color: $ui-text-soft !important;
+        }
+        // Същият триъгълник като при единичния избор в Select2, вместо черната darrow.png.
+        .select2-selection--multiple, select.datepick-month-year {
+            background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16'%3E%3Cpath fill='%23888' d='M4 6h8l-4 5z'/%3E%3C/svg%3E") !important;
+        }
+        .select2-selection__clear::before, .select2-selection__choice__remove::before {
+            filter: unquote("invert(1)");
+        }
+        .select2-container--default .select2-selection--multiple .select2-selection__choice {
+            background-color: $ui-bg-muted;
+            border-color: $ui-border-strong;
+            color: $ui-text;
+        }
+        .narrow .select2-container--default .select2-results__option--highlighted[aria-selected] {
+            background-color: var(--ui-accent-strong) !important;
+        }
+        .select2-dropdown, .dropdown-menu, .chzn-container .chzn-drop, .v2-cell-dialog, .treelist {
+            background-color: $ui-surface;
+            color: $ui-text;
+        }
+        .select2-container--default .select2-results__option[aria-selected="true"],
+        .inputLackOfChoice, .richtext-quote, .richtext-text, .richtext .oneLineCode,
+        .typeTable .formTypeTable, .staticFormView .formFieldValue,
+        .document-settings .docSettingsCnt, .document-settings-left .docSettingsCnt {
+            background-color: $ui-bg-muted;
+            color: $ui-text;
+            border-color: $ui-border-strong;
+        }
+        .treelist {
+            border-color: $ui-border-strong;
+            .verbal a, .verbal span {
+                background-color: $ui-bg-muted;
+                border-color: $ui-border-strong;
+                color: $ui-text !important;
+            }
+        }
+        .typeTable td { background: $ui-surface; }
+        form .inputAdvanced { background-color: #203d34 !important; }
+        .flashElem, .flashElem.select2 > .selection > .select2-selection {
+            background-color: var(--ui-highlight) !important;
+        }
+        .select2-results__option--highlighted[aria-selected] { color: #fff; }
+        .select2-results__option[aria-disabled="true"] { color: $ui-text-muted; }
+        .richtext-success, .earlyPaymentDiscountActive, .type-badge, span.ins {
+            background-color: #203d34;
+            border-color: #347259;
+            color: #7de2a1;
+        }
+        .formError, .errorMsg, .inputLackOfChoiceMandatory, .richtext-error, .invoiceNoteWarning,
+        .type-badge-red, span.del {
+            background-color: #452531;
+            border-color: #a44c5d;
+            color: #ffb0b6;
+        }
+        .formWarning, .formCustomInfo, .warningMsg, .richtext-warning, .richtext-tip,
+        .type-badge-amber, .amberBadge, .report-new-version-info, span.cng {
+            background-color: #403422;
+            border-color: #886531;
+            color: #ffda92;
+        }
+        .formNotice, .richtext-info, .richtext-info-no-image, .richtext-question,
+        .type-badge-blue, .amountBadge {
+            background-color: var(--ui-accent-soft);
+            border-color: $ui-border-strong;
+            color: $ui-text;
+        }
+        .type-badge-purple { background-color: #352a49; border-color: #73599c; color: #d7bcff; }
+        .type-badge-teal { background-color: #193b40; border-color: #32777d; color: #83e3dd; }
+        .type-badge-gray { background-color: $ui-bg-muted; border-color: $ui-border-strong; color: $ui-text-soft; }
+        .ef-confirm-modal {
+            background: $ui-surface;
+            .ef-confirm-title, .ef-confirm-message { color: $ui-text; }
+            .ef-confirm-btn:not(.ef-confirm-ok) {
+                background: $ui-bg-muted;
+                &:hover { background: $ui-bg-hover; }
+            }
+        }
+
+        // Редакторът показва цвета на буквите и примерен текст върху избрания фон.
+        .interface-container[style*="color:green"], .rtbutton[style*="color:green"] { color: #7de2a1 !important; }
+        .interface-container[style*="color:red"], .rtbutton[style*="color:red"] { color: #ff9197 !important; }
+        .rtbutton[style*="color:blue"] { color: $ui-link !important; }
+        .rtbutton[style*="color:#666"], .rtbutton[style*="color:#888"] { color: $ui-text-soft !important; }
+        .rtbutton > span[style*="background:"] { color: #111827; }
+
+        // Текстът в документите, детайлите и бележките ползва общ цвят.
+        .richtext, .document div.richtext-holder .richtext, .detail-info .general-product-description .richtext,
+        .detail-info .general-product-description .groupList { color: $ui-text; }
+        h3.richtext-title { color: $ui-heading; }
+        .strike-text, .strike-text .oneLineCode { color: $ui-text-muted; }
+        pre.rich-text, div.richtext pre .code {
+            background: $ui-canvas;
+            border-color: $ui-border-strong;
+            color: $ui-text;
+        }
+        .json-view {
+            .json-key { color: $ui-link; }
+            .json-string { color: #7de2a1; }
+            .json-number { color: #ffd28b; }
+            .json-literal { color: #c3a9ff; }
+        }
+        .richtext-code-copy:hover, .richtext-code-copy:focus {
+            background-color: $ui-bg-hover;
+            border-color: $ui-border-strong;
+        }
+
+        // Редове „Общо“ и редове с нулево количество в документите и справките.
+        table.listTable > tbody > tr {
+            &[style*="background-color:#eee;"], &[style="background-color:#eee"], &[style="background-color: #eee"],
+            &[style="background-color:#efefef" i], &[style="background-color:#aaa; color:white;"] {
+                background-color: $ui-bg-muted !important;
+            }
+            &[style*="background-color:#f1f1f1;color:#777"] {
+                background-color: $ui-bg-soft !important;
+                color: $ui-text-muted !important;
+            }
+            // Справките за натоварване и наличности различават редовете по цвят.
+            &[style="background-color:#99ffff;"], &[style="background-color:#9ff"] {
+                background-color: #193b40 !important;
+            }
+            &[style="background-color:#ffff99;"], &[style="background-color:#ff9"] {
+                background-color: #403422 !important;
+                > td > b[style="color:red"] { color: var(--ui-negative) !important; }
+            }
+            &[style="background-color:#e0ffe0"] { background-color: #203d34 !important; }
+            // При движенията фонът на реда е вграден с !important. Оцветяваме клетките.
+            &[style="background-color:#cfc !important;"] > td { background-color: #203d34; }
+            &[style="background-color:#fdd !important;"] > td { background-color: var(--ui-error-bg); }
+            > td[colspan][style*="background: #eee;"] { background-color: $ui-bg-muted !important; }
+            &.group-by-field-row > td[style^="background-color:#dde8f3;"] {
+                background-color: var(--ui-accent-soft) !important;
+            }
+        }
+        .listTable {
+            td > span[style="color:green"]:not(.richtext *), td > span[style="color:green;"]:not(.richtext *),
+            td > i[style="float:left;color:green"], .mc-day[style*="color:green"] { color: var(--ui-positive) !important; }
+            td > span[style="color:red"]:not(.richtext *), td > span[style="color:red;"]:not(.richtext *),
+            .mc-day[style*="color:red"] { color: var(--ui-negative) !important; }
+            td > span[style="color:#777"]:not(.richtext *) { color: $ui-text-muted !important; }
+            td.td-clamp[style*="background:#fff;"] { background-color: transparent !important; }
+        }
+        // Справки и сравнения на периоди
+        tr.group-by-field-row, .reportTableDataTotal {
+            background-color: $ui-bg-muted !important;
+            color: $ui-heading;
+        }
+        .frame2Table tr.group-by-field-row:hover { background-color: $ui-bg-hover !important; }
+        .document table.listTable > tbody > tr > td.amountCell { background-color: $ui-bg-muted; }
+        .reportDebugStats {
+            background-color: $ui-bg-soft !important;
+            border-color: $ui-border-strong !important;
+        }
+        .reportLogHolder {
+            background-color: $ui-bg-soft;
+            border-color: $ui-border;
+        }
+        .reportLogTitle, .reportLogTable .reportLogTime { color: $ui-text-muted; }
+        .reportLogTable {
+            th, .reportLogMsg { color: $ui-text; }
+            td { border-color: $ui-border; }
+            tr:hover td { background-color: $ui-bg-hover; }
+        }
+        .newCol, .stageCol, table.listTable > tbody > tr > td.wasteCol,
+        .document .details .safeKeepingDetail, .selectTaskOptions tr.selectTaskFromJobRow,
+        .rateDiffDocumentTable td.rateDifferenceDocumentGroup { background-color: $ui-bg-muted; }
+        tr:not(.zeroQuantityRow) .mainQuantityCol, tr.n18-no-payment > td { background-color: #403422; }
+        .product-component-list {
+            .level0.product-component-title td { background-color: $ui-bg-muted; }
+            .product-component-title { color: $ui-text; }
+            .level4.product-component-title, .level5.product-component-title { color: $ui-text-soft; }
+        }
+
+        table.styled-table {
+            td { border-color: $ui-border-strong; }
+            tr:hover td { background-color: $ui-bg-hover !important; }
+        }
+        tr.row-added { background-color: #203d34; }
+        tr.row-removed { background-color: var(--ui-accent-soft); }
+        tr.row-subProduct { background-color: #403422; }
+        // Зоните със зададен цвят запазват фона и контрастния си надпис и в документите.
+        .zoneMovement.rack-default-zone {
+            background-color: $ui-bg-muted !important;
+            border-color: $ui-border-strong;
+            color: $ui-text;
+            a { color: $ui-link !important; }
+        }
+
+        // Сметкоплан и обобщена оборотна ведомост
+        table.listTable > tbody > tr {
+            &.level-1 > td {
+                background-color: var(--ui-accent-soft);
+                color: $ui-heading;
+                font-weight: 700;
+            }
+            &.level-2 > td {
+                background-color: $ui-bg-muted;
+                color: $ui-text;
+            }
+            &.level-3 > td, &.level-4 > td, &.level-5 > td {
+                background-color: transparent;
+            }
+        }
+        .acc-detail {
+            background-color: $ui-bg-soft;
+            border-color: $ui-border-strong;
+        }
+
+        // Профил и документи
+        .productName { color: $ui-text; }
+        .threadSubTitle, .history-reason, div.change-log, fieldset.sharing-history ul .user,
+        .quote_title, .receiver, .dark-gray { color: $ui-text-soft; }
+        div.attachments .aHeader {
+            background-color: $ui-bg-soft;
+            border-color: $ui-border;
+        }
+        .document {
+            background-color: $ui-surface;
+            border-color: $ui-border;
+            .cell[style*="background-color:#eee"] {
+                background-color: $ui-bg-muted !important;
+            }
+            .custom-header-bg > span[style*="color:#000"] {
+                color: $ui-heading !important;
+                border-color: $ui-text-soft !important;
+            }
+            .jobTable span[style^="color:darkblue"], td[style="color:darkblue"] {
+                color: $ui-link !important;
+            }
+            .groupList > a.group-link {
+                background-color: $ui-bg-muted;
+                border-color: $ui-border-strong;
+                &:hover { background-color: $ui-bg-hover; }
+            }
+            .detail-info.portal table.listTable > thead > tr > th {
+                background: $ui-bg-muted !important;
+                border-color: $ui-border-strong !important;
+            }
+            .antetka {
+                background: $ui-bg-soft;
+                border-color: $ui-border;
+                .top-table td.aleft {
+                    border-color: $ui-border-strong !important;
+                    color: $ui-text-soft;
+                }
+            }
+            // Лентата пред процента в задачата се състои от две отсечки.
+            .antetkaCell span:has(+ .progress) {
+                > span:first-child { border-bottom-color: $ui-link !important; }
+                > span:last-child { border-bottom-color: $ui-border-strong !important; }
+            }
+            table.listTable > tbody > tr.state-rejected > td {
+                &, i, .no-border td { color: $ui-text-muted !important; }
+            }
+        }
+        .portal > .legend[style*="background-color:#ffc"] {
+            background-color: $ui-bg-muted !important;
+            color: $ui-heading !important;
+        }
+        .task-progress-scroll, .secondMeasure[style*="color:darkblue"] { color: $ui-link !important; }
+        .warning-balloon[style*="background-color:#ff9494"] { background-color: #542731 !important; }
+        .costObjectCoverClassRow > td, .blast-table > div[style^="background-color:#ddd"],
+        .partnerTable > div[style^="background-color:#eee"] {
+            background-color: $ui-bg-muted !important;
+            border-color: $ui-border-strong !important;
+            color: $ui-heading !important;
+        }
+        .blast-table > div[style^="color: #333"], .blast-table table th { color: $ui-heading !important; }
+        .shipment-amounts {
+            background: $ui-bg-muted !important;
+            border-color: $ui-border-strong !important;
+            box-shadow: none !important;
+            color: $ui-text !important;
+        }
+        // Етикетът се визуализира върху хартия и когато шаблонът няма собствен фон.
+        td.label-template > .clamp-body, .preview-label {
+            color-scheme: light;
+            background-color: #fff;
+            color: #111;
+        }
+        .preview-label > .legend {
+            background-color: $ui-bg-muted;
+            color: $ui-text;
+            border-color: $ui-border-strong;
+            box-shadow: none;
+        }
+        .user-profile, .user-profile .user-title,
+        .document .cCode, .document .custom-header-bg, .document .custom-header-bg b, .custom-bg-block,
+        .document table th, .sale-summary table .sum-th, ul.history.summary li a b {
+            background: $ui-bg-muted !important;
+            color: $ui-text !important;
+        }
+        .user-profile .detail-info, .user-profile .groupTitle {
+            background: $ui-surface;
+        }
+        .user-profile .profile-image > a, .user-profile .profile-image > div {
+            background: $ui-surface;
+            border-color: $ui-border-strong;
+        }
+        .user-profile, .document table td, .document table th, .document .cCode,
+        .confidential-field, .sharing-history, .sharing-history-title { border-color: $ui-border-strong; }
+        // Потребителски и системен лог, входове и история на документите
+        tr.logs-type-read, tr.logs-type-info { background-color: $ui-surface; }
+        tr.logs-type-debug { background-color: $ui-canvas; }
+        tr.logs-type-write, tr.logs-type-notice, tr.logs-type-logNotice { background-color: var(--ui-accent-soft); }
+        tr.logs-type-login, tr.loginLog-success { background-color: #203d34 !important; }
+        tr.logs-type-warning, tr.loginLog-first_login, .debug-stat-message { background-color: #403422 !important; }
+        tr.logs-type-err, tr.logs-type-logErr, tr.logs-type-alert, tr.loginLog-other { background-color: #452531 !important; }
+        // Клетките в историята трябва да показват цвета на реда.
+        .single-thread .document .docStatistic {
+            .detail-info .listTable td, div.alphabet .tab-page .detail-info .listTable td {
+                background-color: transparent;
+            }
+            div.alphabet .tab-page {
+                &, .listTable td, .listTable th { border-color: $ui-border; }
+                .detail-info tr[class*="logs-type-"] td { background-color: transparent !important; }
+            }
+            tr.row-state-returned { background-color: #452531; }
+        }
+        .listTable .change-selected-version td { background-color: var(--ui-highlight) !important; }
+        // Състояния на обаждания, SMS и адреси в списъци за изпращане
+        .callcenter_Talks tr.group-by-date-row, .dialStatus-redirected { background-color: $ui-bg-muted; }
+        .dialStatus-answered, .sms-received { background-color: $ui-surface; }
+        .dialStatus-opened, .sms-sended { background-color: var(--ui-accent-soft); }
+        .dialStatus-failed, .sms-sendError, .state-error-email { background-color: #452531; }
+        .sms-receiveError, .state-blocked-email { background-color: #403422; }
+        div[class*="dialStatus-"] > b[style*="color:green"],
+        div[class*="sms-"] > b[style*="color:green"] { color: #7de2a1 !important; }
+        .vislog-ip, .vislog-country, .vislog-cnt, #packWrapper .debugLink {
+            background-color: $ui-bg-muted;
+            border-color: $ui-border-strong;
+        }
+        .vislog-country:not([href]) { color: #7de2a1 !important; }
+        // Запазваме индивидуалните цветове на IP адресите и браузърите.
+        .vislog-ip > span, .vislog-browser, .vislog-cnt[style*="color:"] {
+            background-color: transparent !important;
+            border-color: rgba(0, 0, 0, 0.3) !important;
+        }
+        #packWrapper .debugLink:hover { background-color: $ui-bg-hover; }
+        .debug-stat-note { color: $ui-text-muted; }
+        .debug-stat-card {
+            border-left-color: $ui-border;
+            border-right-color: $ui-border;
+            border-bottom-color: $ui-border;
+        }
+
+        tr.zebra0 { background-color: $ui-surface; }
+        tr.zebra1 { background-color: $ui-bg-soft; }
+        .confidential-field, .sharing-history, ul.history.summary li a span,
+        .state-rejected .docBgIcon, .state-rejected .document .docBgIcon b,
+        .state-rejected .document .docBgIcon a { color: $ui-text-muted !important; }
+
+        // Аида в панела и на цяла страница
+        .aiChat-welcome, .aiChat-composer, .aiChat-askLabel, .aiChat-settingsPanel,
+        .aiChat-welcomeFeatures li, .aiChat-suggestion button, .aiChat-aida {
+            background: $ui-bg-soft;
+            border-color: $ui-border;
+            color: $ui-text;
+        }
+        .aiChat-newDialog .aiChat-welcomeAvatar { box-shadow: 0 0 0 3px $ui-border; }
+        .aiChat-user { background: var(--ui-accent-soft); border-color: $ui-border-strong; }
+        .aiChat-comment { background: #403422; border-color: #886531; }
+        .aiChat-body .richtext { color: inherit; }
+        .aiChat-user .aiChat-messageCollapsed::after { background: linear-gradient(transparent, var(--ui-accent-soft)); }
+        .aiChat-aida .aiChat-messageCollapsed::after { background: linear-gradient(transparent, $ui-bg-soft); }
+        .aiChat-card, .aiChat-summary div {
+            background: $ui-surface;
+            border-color: $ui-border-strong;
+            color: $ui-text;
+        }
+        .aiChat-msg button.aiChat-messageToggle, .aiChat-cardOptions .aiChat-cardBtn {
+            background: $ui-bg-muted !important;
+            border-color: $ui-border-strong !important;
+            color: $ui-link !important;
+            &:hover { background: $ui-bg-hover !important; color: $ui-link-hover !important; }
+        }
+        .aiChat-cardOption { border-color: $ui-border-strong; color: $ui-text-soft; }
+        .aiChat-cardChosen { background: #12392e; border-color: #347259; color: #7de2a1; }
+        .aiChat-cardHint, .aiChat-commentShared { color: $ui-text-soft; }
+        .aiChat-welcomeTitle, .aiChat-welcomeFeatures strong { color: $ui-text; }
+        .aiChat-composer .aiChat-askToolbar .button:not([name="Cmd[save]"]) {
+            color: $ui-text-soft !important;
+            &:hover { background-color: $ui-bg-hover !important; }
+        }
+        .aiChat-context, .aiChat-head, .aiChat-meta, .aiChat-note, .aiChat-working,
+        .aiChat-pending, .aiChat-startCaption, .aiChat-welcomeSubtitle, .aiChat-welcomeLead,
+        .aiChat-welcomeExamples span, .aiChat-welcomeFeatures span, .aiChat-settingScale,
+        .aiChat-settingHeading output, .aiPortal-time, .aiPortal-empty { color: $ui-text-soft; }
+    }
 }

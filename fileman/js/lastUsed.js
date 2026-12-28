@@ -1,5 +1,5 @@
 // „Последни“ запазва избора между страниците само в текущия диалог.
-function lastUsedActions()
+function lastUsedActions(infoUrl)
 {
     if (filemanPicker.embedded) {
         const frame = filemanPicker.host?.source ? window.parent.frameElement : window.frameElement;
@@ -12,6 +12,28 @@ function lastUsedActions()
         }
     } else {
         $('.narrow.dialog-window .listRows').height($(window).height() - 200);
+    }
+    // При връщане от редактора пазим филтрите, страницата и мястото в списъка.
+    const blanks = '.fm-recent-actions .fm-blank-edit';
+    if (infoUrl && document.querySelector(blanks)) {
+        document.addEventListener('visibilitychange', () => {
+            if (document.hidden) return;
+            const links = [...document.querySelectorAll(blanks)];
+            const refs = links.map(link => link.closest('tr').querySelector('.file-log-link').dataset.fileHandle);
+            filemanPicker.fetchFileInfo(infoUrl, refs, (ref, info, index) => {
+                if (info?.editUrl) return;
+                const link = links[index];
+                const row = link.closest('tr');
+                link.remove();
+                if (!row || !info) return;
+                const size = row.querySelector('.fm-recent-size');
+                size.dataset.bytes = info.size;
+                size.textContent = filemanPicker.embedded && window.parent.filemanUploadSize
+                    ? window.parent.filemanUploadSize(info.size) : info.details.size;
+                const image = row.querySelector('.file-log-link img');
+                if (image && info.preview) image.src = info.preview;
+            });
+        });
     }
     const chosen = filemanPicker.host?.chosen || new Set();
     if (!filemanPicker.embedded) {

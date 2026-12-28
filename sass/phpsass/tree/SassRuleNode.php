@@ -242,8 +242,9 @@ class SassRuleNode extends SassNode
     $this->parentSelectors = $this->getParentSelectors($context);
 
     foreach ($this->selectors as $selector) {
-      $selector = $this->interpolate($selector, $context);
-      $selectors = SassList::_build_list($selector);
+      // Only interpolation can introduce another selector after addSelectors().
+      $interpolated = $this->interpolate($selector, $context);
+      $selectors = $interpolated === $selector ? array($selector) : SassList::_build_list($interpolated);
 
       foreach ($selectors as $selector_inner) {
 	    $selector_inner = trim($selector_inner, ' \'"'); // strip whitespace and quotes, just-in-case.
@@ -351,25 +352,30 @@ class SassRuleNode extends SassNode
   /**
    * Explodes a string of selectors into an array.
    * We can't use PHP::explode as this will potentially explode attribute
-   * matches in the selector, e.g. div[title="some,value"] and interpolations.
+   * matches, interpolations or relative selector lists inside :has().
    * @param string $string selectors
    * @return array selectors
    */
   private function explode($string)
   {
     $selectors = array();
-    $inString = false;
-    $interpolate = false;
+    $hasDepth = 0;
     $selector = '';
 
     for ($i = 0, $l = strlen($string); $i < $l; $i++) {
       $c = $string[$i];
-      if ($c === self::CONTINUED && !$inString && !$interpolate) {
+      if ($c === self::CONTINUED && $hasDepth === 0) {
         $selectors[] = trim($selector);
         $selector = '';
       } else {
         $selector .= $c;
-        if ($c === '"' || $c === "'") {
+        if ($hasDepth && $c === '\\' && isset($string[$i + 1])) {
+          $selector .= $string[++$i];
+        } elseif ($c === '(' && ($hasDepth || strcasecmp(substr($selector, -5), ':has(') === 0)) {
+          $hasDepth++;
+        } elseif ($c === ')' && $hasDepth) {
+          $hasDepth--;
+        } elseif ($c === '"' || $c === "'") {
           do {
             $_c = $string[++$i];
             $selector .= $_c;

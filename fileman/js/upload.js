@@ -31,7 +31,7 @@ $(function () {
         }
     }).addClass('fm-stop-batch').hide().insertAfter('#uploads');
     let hosted = false, deleting = false;
-    if (embedded) {
+    function sizeDialog() {
         const frame = window.frameElement;
         const dialog = frame.closest('dialog');
 
@@ -39,24 +39,28 @@ $(function () {
         // Добавяме и скритите редове, а CSS ограничава резултата до екрана.
         function fitDialog() {
             if (!frame.offsetHeight) return;
-            if (document.querySelector('.fm-other-source')) {
-                dialog.style.setProperty('--ef-dialog-height', dialog.ownerDocument.documentElement.clientHeight);
-                return;
-            }
             let height = dialog.offsetHeight - frame.offsetHeight + document.body.offsetHeight;
             for (const list of document.querySelectorAll('.tab-page, #add-file-info, .fm-in-text, #uploads, .uploaded-filenames')) {
                 height += list.scrollHeight - list.clientHeight;
             }
             // Оставяме 1 px, за да отчетем и следващо нарастване на body до 100vh.
-            dialog.style.setProperty('--ef-dialog-height', height + 1);
+            dialog.style.setProperty('--ef-dialog-height', (height + 1) + 'px');
         }
-        const resizeObserver = new ResizeObserver(() => requestAnimationFrame(fitDialog));
-        resizeObserver.observe(document.body);
+        let resizeObserver;
+        if (document.querySelector('.fm-source-tabs')) {
+            // Всички табове ползват една и съща височина до ограничението на диалога в CSS.
+            dialog.style.setProperty('--ef-dialog-height', '100vh');
+        } else {
+            resizeObserver = new ResizeObserver(() => requestAnimationFrame(fitDialog));
+            resizeObserver.observe(document.body);
+        }
         window.addEventListener('pagehide', () => {
-            resizeObserver.disconnect();
+            resizeObserver?.disconnect();
             dialog.style.removeProperty('--ef-dialog-height');
         });
+    }
 
+    if (embedded) {
         options.page = target?.page;
         document.addEventListener('efdialogbeforeleave', event => {
             if (deleting) event.preventDefault();
@@ -298,7 +302,7 @@ $(function () {
     }
     if (!hosted) {
         // Предварителният избор е за конкретно поле, кофа и потребител.
-        if (embedded && (target?.files?.length || target?.hasSelection)) {
+        if (embedded && (target?.files?.length || target?.hasSelection || target?.initialFiles && target.connect)) {
             $('#uploadform').hide();
             $('<div class="red" role="alert">').text(messages.noTarget).prependTo('#add-error-info');
             return;
@@ -338,12 +342,22 @@ $(function () {
         manager.group.showDeletion = showDeletion;
         attachedRows = filemanUploadSelection(attachedList, manager.group.items, messages, item => item,
             target.refresh, manager.group);
+        // След първия запис в другия таб файлът вече не е бланка.
+        document.addEventListener('visibilitychange', () => {
+            if (!document.hidden) attachedRows.loadInfo(options.infoUrl, manager.group, true);
+        });
     }
     selection = filemanUploadSelection(document.querySelector('.uploaded-filenames'), files, messages, describe, showSelection);
+    // Същите правила за един или много файлове като при пускане в отворения диалог.
+    if (target?.initialFiles && canAttach()) {
+        selection.select(target.initialFiles, input.multiple);
+        delete target.initialFiles;
+    }
     if (hosted) {
         loadPreviews();
         filemanPicker.sources();
     }
+    if (embedded) sizeDialog();
     input.addEventListener('change', () => {
         if (!singleUpload) selection.select(input.files, input.multiple);
         input.value = '';
@@ -363,6 +377,7 @@ $(function () {
     window.addEventListener('dragover', e => e.preventDefault());
     for (const type of ['paste', 'drop']) {
         window.addEventListener(type, e => {
+            if (e.defaultPrevented) return;
             const data = e.clipboardData || e.dataTransfer;
             if (type === 'drop') e.preventDefault();
             if (!data || !data.files.length) return;

@@ -347,6 +347,11 @@ class remote_BgerpDriver extends core_Mvc
      */
     public function cron_UpdateRemoteNotification()
     {
+        // Тестовата инсталация не се представя пред другите системи за истинската
+        if (defined('DEV_SERVER') && (DEV_SERVER === true)) {
+            return ;
+        }
+
         $query = remote_Authorizations::getQuery();
         
         $dc = core_Classes::getId(__CLASS__);

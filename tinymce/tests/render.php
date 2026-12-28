@@ -92,6 +92,12 @@ if ($argv[3] !== 'raw') {
     $absolute = $probe;
     minify_Plugin::on_BeforeSaveFile(null, null, $absolute, dirname(__DIR__) . '/8.10.1/tinymce.min.js', true);
     expect($absolute === $probe, 'Absolute TinyMCE path is modified');
+    $codeMirror = 'tinymce/4.7.13/plugins/codemirror/CodeMirror/lib/codemirror';
+    foreach (array($codeMirror . '.js', 'sbf/bgerp/' . $codeMirror . '_1024175903.js') as $path) {
+        $script = $probe;
+        minify_Plugin::on_BeforeSaveFile(null, null, $script, $path);
+        expect($script === $probe, 'TinyMCE 4 CodeMirror is modified');
+    }
 }
 $output = $argv[1];
 if (!is_dir($output)) mkdir($output, 0775, true);

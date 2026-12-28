@@ -597,6 +597,11 @@ class sens2_Controllers extends core_Master
      */
     public static function setOutput($output, $value)
     {
+        // Тестовата инсталация не управлява истинските контролери
+        if (defined('DEV_SERVER') && (DEV_SERVER === true)) {
+            return 'Тестова инсталация - изходът не е зададен';
+        }
+
         $value = round($value, 4);
         
         // Парсраме входа и получаваме името на контролера и изхода

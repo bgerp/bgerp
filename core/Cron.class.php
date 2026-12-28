@@ -650,7 +650,7 @@ class core_Cron extends core_Manager
         
         $row->title = '<p>' . $row->systemId . "</p><p><i>{$row->description}</i></p>";
         
-        $row->parameters = "<p style='color:green'><b>\${$row->controller}->{$row->action}</b><p>" .
+        $row->parameters = "<p class='green'><b>\${$row->controller}->{$row->action}</b><p>" .
         tr('Всеки') . " <b>{$row->period}</b> + <b>{$row->offset}</b>";
         
         if ($rec->delay) {

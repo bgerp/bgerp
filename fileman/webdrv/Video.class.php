@@ -101,11 +101,11 @@ class fileman_webdrv_Video extends fileman_webdrv_Media
         $videoTpl = null;
         if (defined('FILEMAN_FFMPEG_CONVERTER_PATH')) {
             $previewUrl = toUrl(array(get_called_class(), 'preview', $fRec->fileHnd));
-            $previewHtml = "<div class='webdrvTabBody'><div class='webdrvFieldset'>{$prevLink}{$nextLink} <iframe src='{$previewUrl}' frameBorder='0' ALLOWTRANSPARENCY='true' class='webdrvIframe' id='imgIframe'></iframe></div></div>";
+            $previewHtml = "<div class='webdrvTabBody'><div class='webdrvFieldset'>{$prevLink}{$nextLink} <iframe src='{$previewUrl}' frameBorder='0' allowfullscreen ALLOWTRANSPARENCY='true' class='webdrvIframe' id='imgIframe'></iframe></div></div>";
         } else {
             // Шаблона за видеото
             $videoTpl = self::getVideoTpl($fRec->fileHnd);
-            $previewHtml = "<div class='webdrvTabBody' style='white-space:pre-wrap;'><div class='webdrvFieldset'>{$prevLink}{$nextLink}{$videoTpl}</div></div>";
+            $previewHtml = "<div class='webdrvTabBody fm-video-tab'><div class='webdrvFieldset'>{$prevLink}{$nextLink}{$videoTpl}</div></div>";
         }
 
         // Таб за съдържанието
@@ -183,16 +183,20 @@ class fileman_webdrv_Video extends fileman_webdrv_Media
      */
     protected static function getVideoTpl($fileHnd)
     {
-        // Определяме широчината на видеото в зависимост от мода
-        if (mode::is('screenMode', 'narrow')) {
-            $width = 567;
-            $height = 400;
-        } else {
-            $width = 868;
-            $height = 500;
+        // Размерите следват таба или iframe-а на конвертирания файл.
+        $tpl = mejs_Adapter::createVideo($fileHnd, array('setDimensions' => false));
+        $tpl->prepend("<div class='fm-video-preview'>");
+        $tpl->append('</div>');
+        $tpl->push('fileman/css/videoPreview.css', 'CSS');
+
+        // 2.20 избира режима едва при пускане. Преди това бутонът запълва само iframe-а.
+        if (mejs_Setup::get('VERSION') === '2.20.0') {
+            jquery_Jquery::run($tpl, "jQuery('.fm-video-preview video').each(function () {
+                if (this.player && this.player.media.pluginType === 'native') this.player.detectFullscreenMode();
+            });");
         }
 
-        return mejs_Adapter::createVideo($fileHnd, array('width' => $width, 'height' => $height));
+        return $tpl;
     }
     
 

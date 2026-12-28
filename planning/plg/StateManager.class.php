@@ -341,6 +341,9 @@ class planning_plg_StateManager extends core_Plugin
                 $logAction = ($rec->state == 'wakeup') ? 'Събуждане' : 'Пускане';
                 break;
             case 'activate':
+                if (!doc_Files::checkBlanks($mvc, $rec)) {
+                    return;
+                }
                 $activateErrMsg = null;
                 $rec->brState = $rec->state;
                 $rec->state = ($mvc->activateNow($rec, $activateErrMsg)) ? 'active' : 'waiting';
@@ -576,6 +579,9 @@ class planning_plg_StateManager extends core_Plugin
         $rec = $form->rec;
         if ($form->isSubmitted()) {
             if ($form->cmd == 'active') {
+                if (!doc_Files::checkBlanks($mvc, $rec, $form)) {
+                    return;
+                }
                 $msg = null;
                 $rec->state = ($mvc->activateNow($rec, $msg)) ? 'active' : 'waiting';
                 $rec->lastChangeStateOn = dt::now();

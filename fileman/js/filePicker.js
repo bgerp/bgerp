@@ -4,6 +4,22 @@
     if (window.filemanPicker) return;
     const embedded = window.efFrameDialog?.embedded;
     const host = embedded && window.frameElement.filemanPicker;
+    // Всяка от страниците в диалога е отделен документ, включително вложените източници.
+    if (embedded) {
+        const frame = window.frameElement;
+        const parentDoc = frame.ownerDocument;
+        if (parentDoc.body.classList.contains('modern-v2') || parentDoc.documentElement.classList.contains('fm-modern')) {
+            const root = document.documentElement;
+            const theme = parentDoc.defaultView.getComputedStyle(parentDoc.body);
+            root.classList.add('fm-modern');
+            root.style.colorScheme = theme.colorScheme;
+            for (const key of ['surface', 'bg-soft', 'bg-muted', 'border', 'border-strong', 'text', 'text-muted',
+                'text-soft', 'accent-text', 'accent-soft', 'accent-strong', 'accent-dark', 'link']) {
+                root.style.setProperty('--ui-' + key, theme.getPropertyValue('--ui-' + key));
+            }
+            frame.closest('dialog.ef-frame-dialog')?.classList.add('fm-picker');
+        }
+    }
     const queues = new WeakMap();
     const panels = new WeakMap();
     let settings;
@@ -191,6 +207,28 @@
         return !!result;
     }
 
+    // „В текста“ и „Последни“ използват еднакви данни за текущата версия.
+    async function fetchFileInfo(url, refs, apply, signal) {
+        for (let i = 0; i < refs.length; i += 32) {
+            const batch = refs.slice(i, i + 32);
+            let info;
+            try {
+                const res = await fetch(url, {method: 'POST', mode: 'same-origin', redirect: 'error',
+                    headers: {'Content-Type': 'application/json'}, body: JSON.stringify(batch), signal});
+                if (!res.ok) return;
+                info = await res.json();
+            } catch (error) {
+                // Надписите и командите остават достъпни и при прекъснала връзка.
+                return;
+            }
+            if (!Array.isArray(info) || signal?.aborted) return;
+            for (const [j, ref] of batch.entries()) {
+                if (apply(ref, info[j], i + j) === false) return;
+            }
+        }
+        return true;
+    }
+
     // Само изрично обозначен бутон може да качва без поле. Липсващо поле е null.
     function uploadOnly(button, field) {
         return field === undefined && button.dataset.fileUploadOnly === '1';
@@ -347,7 +385,7 @@
         if (!editor) panel?.start();
         const group = shortcut?.group || (editor && !restore && !selection ? panel?.selected() : null);
         // Формата за качване остава монтирана при смяна на източника.
-        const upload = restore || selection || group || panel?.pending || page && settings;
+        const upload = restore || selection || shortcut?.files || group || panel?.pending || page && settings;
         if (group?.items.length && !panel?.pending) group.select();
         if (window.efFrameDialog?.open(upload ? data.fileResume : filePicker, {
             title: dialogTitle, closeLabel: dialogClose, restore,
@@ -368,6 +406,7 @@
                 const picker = frame.filemanPicker = bind(window, fileCallback, status);
                 const {attach} = picker;
                 picker.files = selection?.files || [];
+                picker.initialFiles = shortcut?.files;
                 picker.hasSelection = !!group?.items.length;
                 let chosen = false, started = panel?.pending, media;
                 picker.refresh = () => {
@@ -464,7 +503,7 @@
                     return action;
                 }
                 picker.page = page || frame.name;
-                if (page) picker.connect = (owner, bucket, view) => {
+                if (page && settings) picker.connect = (owner, bucket, view) => {
                     if (!picker.valid() || owner !== settings?.owner || data.fileScope !== owner + '-' + bucket) return;
                     const queue = queueFor(button, page);
                     if (!queue) return;
@@ -597,7 +636,47 @@
         });
     }
 
-    window.filemanPicker = {open, openMedia, openRecent, sources, prepare, panelFor, target, close, select, selectImage, embedded, host, configure, insertFile};
+    window.filemanPicker = {open, openMedia, openRecent, sources, prepare, panelFor, target, close, select, selectImage, embedded, host, configure, insertFile, fetchFileInfo};
+
+    // Само бутоните на файловите полета. Делегирането обхваща и обновени по AJAX форми.
+    const dropSelector = '[data-file-drop][data-file-picker]';
+    function acceptsFiles(button) {
+        return !button.matches(':disabled, [readonly], [aria-disabled="true"]') &&
+            !button.closest('[inert]') && bind(window, button.dataset.fileCallback).valid();
+    }
+
+    document.addEventListener('dragover', event => {
+        const button = event.target.closest?.(dropSelector);
+        if (!button || event.defaultPrevented || !event.dataTransfer?.types.includes('Files')) return;
+        event.preventDefault();
+        const allowed = acceptsFiles(button);
+        event.dataTransfer.dropEffect = allowed ? 'copy' : 'none';
+        button.classList.toggle('fm-drag-over', allowed);
+    });
+    document.addEventListener('dragleave', event => {
+        event.target.closest?.(dropSelector)?.classList.remove('fm-drag-over');
+    });
+    for (const type of ['paste', 'drop']) {
+        document.addEventListener(type, event => {
+            const target = event.target === document ? document.activeElement : event.target;
+            let button = target?.closest?.(dropSelector);
+            // При фокус в текстово поле поставянето остава в него.
+            if (type === 'paste' && (button || target === document.body)) {
+                button = document.querySelector(dropSelector + ':hover') || button;
+            }
+            if (!button) return;
+            button.classList.remove('fm-drag-over');
+            if (event.defaultPrevented) return;
+            const data = event.clipboardData || event.dataTransfer;
+            if (!data) return;
+            // DataTransfer е достъпен само по време на събитието.
+            const files = data.files?.length ? Array.from(data.files) :
+                Array.from(data.items || [], item => item.getAsFile()).filter(Boolean);
+            if (!files.length) return;
+            event.preventDefault();
+            if (acceptsFiles(button)) open(button, button.dataset, false, null, {files});
+        });
+    }
 
     document.addEventListener('click', event => {
         const button = event.target.closest('[data-file-picker]');
@@ -649,6 +728,15 @@
     function ready() {
         if (host?.source) document.documentElement.classList.add('fm-source-page');
         else if (host?.picture) pictureTab(host.picture);
+        const blank = document.querySelector('form.fm-blank');
+        if (blank) {
+            const submit = blank.querySelector('button[type=submit]');
+            const sync = () => { submit.disabled = !blank.querySelector('input[name=blankFormat]:checked'); };
+            blank.addEventListener('change', sync);
+            blank.addEventListener('submit', () => { submit.disabled = true; });
+            window.addEventListener('pageshow', sync);
+            sync();
+        }
         const result = document.querySelector('.fileman-url-result[data-file-handle]');
         if (result) select(result);
         if (embedded || !history.state?.efDialog || !history.state.filemanPicker) return;

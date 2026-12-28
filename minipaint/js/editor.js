@@ -39,6 +39,11 @@
             document.title = name + ' • miniPaint';
         }
 
+        function setDirty(value) {
+            dirty = value;
+            filemanEditor.setState(false, dirty || !state.fh);
+        }
+
         function pending(value) {
             busy = value;
             save.disabled = copy.disabled = value;
@@ -133,7 +138,7 @@
                 name = result.name;
                 displayName();
                 message(config.saved);
-                dirty = false;
+                setDirty(false);
                 writing = false;
                 port.postMessage({type:'stored', name});
                 if (!config.dialog) {
@@ -163,6 +168,7 @@
             switch (data.type) {
                 case 'ready':
                     clearTimeout(timeout);
+                    setDirty(data.dirty);
                     pending(false);
                     message('');
                     frame.focus();
@@ -186,7 +192,7 @@
                     finishInsert(data.ok);
                     break;
                 case 'dirty':
-                    dirty = data.value;
+                    setDirty(data.value);
                     if (dirty && !busy) message('');
                     break;
                 case 'copy':
@@ -242,11 +248,13 @@
             const policy = "default-src 'none'; script-src 'nonce-" + nonce + "'; style-src 'unsafe-inline'; " +
                 "img-src data: blob:; font-src data: blob:; worker-src blob:; connect-src data: blob:; form-action 'none'";
             frame.addEventListener('load', () => {
-                frame.contentWindow.postMessage({type:'open', lang:config.lang, source, options, name, canCopy}, '*', [channel.port2]);
+                frame.contentWindow.postMessage({type:'open', lang:config.lang, source, options, name, canCopy,
+                    dark:filemanEditor.dark}, '*', [channel.port2]);
+                window.addEventListener('filemanThemeChange', e => port.postMessage({type:'theme', dark:e.detail}));
             }, {once:true});
             frame.srcdoc = '<!doctype html><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="' +
                 policy + '"><title>miniPaint</title><script nonce="' + nonce + '" src="' + bundle.href +
-                '"></script><script nonce="' + nonce + '" src="' + bridge.href + '"></script><body class="theme-dark">' +
+                '"></script><script nonce="' + nonce + '" src="' + bridge.href + '"></script><body>' +
                 root.querySelector('template').innerHTML + '</body>';
         }
 

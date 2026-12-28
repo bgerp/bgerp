@@ -253,7 +253,7 @@ class rack_Racks extends core_Master
     {
         $storeId = store_Stores::getCurrent();
         $data->query->where("#storeId = {$storeId}");
-        $data->title = 'Стелажи в склад |*<b style="color:green">' . store_Stores::getHyperlink($storeId, true) . '</b>';
+        $data->title = 'Стелажи в склад |*<b class="green">' . store_Stores::getHyperlink($storeId, true) . '</b>';
         $data->query->orderBy('#num', 'ASC');
     }
     
@@ -493,7 +493,7 @@ class rack_Racks extends core_Master
 
         if (isset($fields['-single'])) {
             $row->places = self::renderRack($rec);
-            $row->comment = ($row->comment ?? '') . "<div style='font-size:0.8em;color:999;'>" .
+            $row->comment = ($row->comment ?? '') . "<div class='quiet' style='font-size:0.8em;'>" .
                 tr('Клик върху клетка, за да я редактирате или задръжте мишката за информация') .
                 '</div>';
         }
@@ -501,7 +501,7 @@ class rack_Racks extends core_Master
         if ($rec->total) {
             $row->free = $rec->total - $rec->reserved - $rec->used;
             $row->free .= ' (' . round(100 * $row->free / $rec->total, 2) . '%)';
-            $row->free = "<span style='color:green;'>" . $row->free . '</div>';
+            $row->free = "<span class='rack-free'>" . $row->free . '</span>';
         }
 
         $firstRowTo = array();
@@ -551,8 +551,6 @@ class rack_Racks extends core_Master
              foreach (range($from, $to) as $i){
                 $attr = array();
                 
-                $attr['style'] = 'color:#ccc;';
-                
                 $pos = "{$row}-{$i}";
                 $posFull = "{$rec->num}-{$row}-{$i}";
 
@@ -564,7 +562,6 @@ class rack_Racks extends core_Master
                 $pId = null;
 
                 $bgColorAll = '';
-                $tdBackground = '';
                 // Ако е заето с нещо
                 if (!isset($title) && ($pArr = $used[$posFull] ?? null)) {
                     $prodTitle = '';
@@ -590,16 +587,10 @@ class rack_Racks extends core_Master
 
                     $attrA['title'] = $prodTitle;
 
-                    $color = self::getColor($prodTitle, 0, 110);
-                    $bgColor = self::getColor($prodTitle, 130, 240);
-
-                    if(countR($pArr) > 1) {
-                        $attrA['style'] = "color:#{$color};";
-                        $tdBackground = "background: linear-gradient(to right{$bgColorAll});";
-                    } else {
-                        $attrA['style'] = "color:#{$color};";
-                        $tdBackground = "background-color:#{$bgColor};";
-                    }
+                    $attr['class'] = 'rack-occupied';
+                    $attr['style'] = countR($pArr) > 1
+                        ? "background-image:linear-gradient(to right{$bgColorAll});"
+                        : 'background-color:#' . self::getColor($prodTitle, 130, 240) . ';';
 
                     $title = ht::createLink($pos, array('rack_Pallets', 'list', 'search' => "{$rec->num}-{$pos}"), null, $attrA);
                 }
@@ -608,64 +599,57 @@ class rack_Racks extends core_Master
                 if (!isset($title) && !empty($unusable[$posFull])) {
                     $hint = $posFull . " " . tr('е неизползваемо|*!');
                     $title = 'X';
-                    $attr['style'] = 'text-align:center;color:#7c7c7c;';
-                    $tdBackground = "background-color:#d3d3d35c;";
+                    $attr['class'] = 'rack-unusable';
                 }
                 
                 // Ако е резервирано за нещо
                 if (!isset($title) && ($pId = $reserved[$posFull] ?? null)) {
                     $title = $pos;
-                    $attr['style'] = 'color:#ffe666;';
+                    $attr['class'] = 'rack-reserved';
                     $hint = tr('Запазено място');
                     
                     if ($pId > 0) {
                         $prodTitle = cat_Products::getTitleById($pId);
                         $hint = tr('Запазено място за') . ': ' . $prodTitle;
-                        $tdBackground = "background-color:#000b80c7;";
+                        $attr['class'] .= ' rack-reserved-product';
                     }
                 }
                 
                 // Ако се очаква палет
                 if (!isset($title) && !empty($movedTo[$posFull])) {
                     $title = $pos;
-                    $attr['style'] = 'color:#6c6;';
+                    $attr['class'] = 'rack-incoming';
                     $hint = tr('Очаква се палет') . ": " . ($prodTitle ?? '');
                 }
                 
                 // Ако ще се премества палет
                 if (!empty($movedFrom[$posFull])) {
-                    $attr['style'] .= ';text-decoration:underline;';
+                    $attr['class'] = trim(($attr['class'] ?? '') . ' rack-outgoing');
                     $hint = tr('Предстои преместване');
                 }
                 
                 if (!isset($title)) {
                     $title = $pos;
-                    $attr['style'] = 'color:#bbb;';
                 }
                 
                 
-                $border = 'border-left:solid 1px #bbb;border-right:solid 1px #bbb;';
                 if ($c = $rec->constrColumnsStep) {
                     if ($i % $c == 1) {
-                        $border = 'border-left:solid 2px #999;';
-                    }
-                    if ($i % $c == 0) {
-                        $border = 'border-right:solid 2px #999;';
+                        $attr['class'] = trim(($attr['class'] ?? '') . ' rack-column-start');
+                    } elseif ($i % $c == 0) {
+                        $attr['class'] = trim(($attr['class'] ?? '') . ' rack-column-end');
                     }
                 }
 
-                $attr['style'] .= $border;
-                
                 $attr['nowrap'] = 'nowrap';
-                $attr['style'] .= "font-size:0.8em;{$tdBackground};padding:3px;";
 
                 if ($hint) {
                     $attr['title'] = "{$hint}";
                 }
-                 $resArr[$row] .= ht::createElement('td', $attr, $title);
+                $resArr[$row] .= ht::createElement('td', $attr, $title);
             }
 
-            $resArr[$row] .= '</td>';
+            $resArr[$row] .= '</tr>';
 
             $row = chr(ord($row) - 1);
         }
@@ -675,7 +659,7 @@ class rack_Racks extends core_Master
         }
         $res = implode('', $resArr);
 
-        $res = "<table style='border: 1px solid #bbb;margin-bottom:15px;'>{$res}</table>";
+        $res = "<table class='rack-grid'>{$res}</table>";
         
         return $res;
     }
@@ -924,7 +908,7 @@ class rack_Racks extends core_Master
         $Int = core_Type::getByName('int');
         $rowBefore = (object) array('totalTotal' => $Int->toVerbal($summaryRec->totalTotal), 'usedTotal' => $Int->toVerbal($summaryRec->usedTotal), 'reservedTotal' => $Int->toVerbal($summaryRec->reservedTotal), 'freeTotal' => $Int->toVerbal($summaryRec->totalTotal - $summaryRec->usedTotal - $summaryRec->reservedTotal));
         
-        $rowBeforeTpl = new core_ET("<tr style='background-color:#aaa;color:white;text-align:center;'><td colspan='2'></td><td><b>[#freeTotal#]</b></td><td><b>[#usedTotal#]</b></td><td><b>[#reservedTotal#]</b></td><td><b>[#totalTotal#]</b></td><td colspan='3'></td></tr>");
+        $rowBeforeTpl = new core_ET("<tr class='rack-summary'><td colspan='2'></td><td><b>[#freeTotal#]</b></td><td><b>[#usedTotal#]</b></td><td><b>[#reservedTotal#]</b></td><td><b>[#totalTotal#]</b></td><td colspan='3'></td></tr>");
         $rowBeforeTpl->placeObject($rowBefore);
         $tpl->replace($rowBeforeTpl, 'ROW_BEFORE');
     }

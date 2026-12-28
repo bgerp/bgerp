@@ -257,6 +257,16 @@ class aida_command_Documents
                     'required'   => array('docHandle'),
                 ),
             ),
+            // Както от бутона „Експорт“; params - полетата на формата за вида
+            'documents.export' => array(
+                'version' => 1,
+                'write'   => true,
+                'params'  => array(
+                    'type'       => 'object',
+                    'properties' => array('docHandle' => $text, 'type' => $text, 'params' => array('type' => 'object')),
+                    'required'   => array('docHandle', 'type'),
+                ),
+            ),
             // Само с docHandle - редовете и отнасянията им към разходни обекти
             'documents.allocateExpense' => array(
                 'version' => 1,
@@ -345,6 +355,9 @@ class aida_command_Documents
             case 'documents.link':
 
                 return aida_Commands::fromRefusal(aida_utility_DocumentLinks::create($args));
+            case 'documents.export':
+
+                return aida_Commands::fromRefusal(aida_utility_DocumentExport::export($args));
             case 'documents.allocateExpense':
 
                 return aida_Commands::fromRefusal(aida_utility_ExpenseAllocation::allocate($args));

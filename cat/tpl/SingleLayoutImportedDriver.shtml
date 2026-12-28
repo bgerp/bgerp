@@ -6,7 +6,7 @@
 <!--ET_BEGIN moq-->
 <div class="groupList"><span class='quiet'>|МКП|*:</span> [#moq#]</div>
 <!--ET_END moq-->
-<div style='background-color:#eee;padding:5px;margin-top:5px'>
+<div style='background-color:var(--ui-section-bg, #eee);padding:5px;margin-top:5px'>
 [#html#]
 </div>
 

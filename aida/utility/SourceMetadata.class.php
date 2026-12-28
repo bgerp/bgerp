@@ -2,7 +2,7 @@
 
 
 /**
- * Записаните заглавни части на входящ имейл или метаданните на файл, без съдържанието му.
+ * Записаните заглавни части на входящ имейл или метаданните на файл и документите с него, без съдържанието му.
  * Класът минава в bgerp, затова не ползва ai_* и llm_*.
  *
  * @category  bgerp
@@ -16,6 +16,12 @@ class aida_utility_SourceMetadata
 {
     const DEFAULT_LENGTH = 4000;
     const MAX_LENGTH = 12000;
+
+    /** Най-много документи с файла в отговора */
+    const MAX_DOCUMENTS = 30;
+
+    /** До толкова връзки се проверяват: лого от подпис може да е в хиляди писма */
+    const DOCUMENTS_SCAN = 200;
 
     public static function read($params)
     {
@@ -79,6 +85,14 @@ class aida_utility_SourceMetadata
             return aida_Commands::error('forbidden', 'The user does not have access to the file.');
         }
 
+        $res = self::fileMetadata($fh, $fileRec, $selected, $offset, $maxLength);
+
+        // Следващите порции са само за метаданните
+        return $offset ? $res : $res + self::fileDocuments($fileRec->dataId ?? null);
+    }
+
+    protected static function fileMetadata($fh, $fileRec, $selected, $offset, $maxLength)
+    {
         $metadata = fileman_Indexes::getInfoContentByFh($fh, 'metadata');
         if ($metadata === false) {
             $lockId = fileman_webdrv_Generic::getLockId('metadata', $fileRec->dataId);
@@ -96,6 +110,52 @@ class aida_utility_SourceMetadata
         }
         list($content, $availableKeys) = self::tikaMetadata($metadata, $selected);
         return self::result($fh, 'file_metadata', $content, $availableKeys, $selected, $offset, $maxLength);
+    }
+
+    /**
+     * Видимите за потребителя документи със същото съдържание, последните първи (като fileman_Files::getDocumentsWithFile).
+     * Секретните папки ги изключва самата заявка (aida_SecretFolders::restrictQuery).
+     */
+    protected static function fileDocuments($dataId)
+    {
+        $documents = $seen = array();
+        $more = false;
+        if ($dataId) {
+            $query = doc_Files::getQuery();
+            $query->where(array("#dataId = '[#1#]'", $dataId));
+            $query->orderBy('id', 'DESC');
+            $query->limit(self::DOCUMENTS_SCAN + 1);
+            $scanned = 0;
+            while ($rec = $query->fetch()) {
+                if (++$scanned > self::DOCUMENTS_SCAN) {
+                    $more = true;
+                    break;
+                }
+                $containerId = $rec->containerId ?? null;
+                if (!$containerId || isset($seen[$containerId])) continue;
+                $seen[$containerId] = true;
+                try {
+                    $document = doc_Containers::getDocument($containerId);
+                    if (!$document || !$document->haveRightFor('single')) continue;
+                    if (count($documents) >= self::MAX_DOCUMENTS) {
+                        $more = true;
+                        break;
+                    }
+                    $docRec = $document->fetch();
+                    $documents[] = array(
+                        'docHandle' => '#' . $document->getHandle(),
+                        'title' => (string) ($document->getDocumentRow()->title ?? ''),
+                        'folder' => doc_Folders::getHandle($docRec->folderId ?? null),
+                        'createdOn' => $docRec->createdOn ?? null,
+                        'state' => $docRec->state ?? null,
+                    );
+                } catch (core_exception_Expect $e) {
+                    continue;
+                }
+            }
+        }
+
+        return array('documents' => $documents, 'documentsTruncated' => $more);
     }
 
     protected static function emailHeaders($headers, $selected)

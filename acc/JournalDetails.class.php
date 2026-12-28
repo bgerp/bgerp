@@ -158,7 +158,7 @@ class acc_JournalDetails extends core_Detail
                         
                         if (!empty($rec->{$ent})) {
                             $row->{$ent} = $mvc->recToVerbal($rec, $ent)->{$ent};
-                            $ents .= "<li><span style='margin-left:10px; font-size: 11px; color: #747474;'>{$i}.</span> " . $row->{$ent} . '</li>';
+                            $ents .= "<li><span style='margin-left:10px; font-size: 11px; color: var(--ui-secondary, #747474);'>{$i}.</span> " . $row->{$ent} . '</li>';
                         }
                     }
                     
@@ -340,7 +340,7 @@ class acc_JournalDetails extends core_Detail
         
         if (!empty($rec->reasonCode)) {
             $reasonCodeVerbal = $row->reasonCode ?? $mvc->getVerbal($rec, 'reasonCode');
-            $row->reasonCode = "<div style='color:#444;font-size:0.9em;margin-left:10px'>{$reasonCodeVerbal}</div>";
+            $row->reasonCode = "<div style='color:var(--ui-secondary, #444);font-size:0.9em;margin-left:10px'>{$reasonCodeVerbal}</div>";
         }
     }
     

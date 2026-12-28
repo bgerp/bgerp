@@ -667,7 +667,8 @@ class crm_Persons extends core_Master
             $mArr = array(600, 450);
 
             if (!empty($rec->photo)) {
-                $row->image = $Fancybox->getImage($rec->photo, $tArr, $mArr);
+                $imgAttr = avatar_Plugin::getInitialsAttr($rec->name ?? '');
+                $row->image = $Fancybox->getImage($rec->photo, $tArr, $mArr, null, $imgAttr);
             } else {
 
                 // Ако има профил
@@ -703,7 +704,8 @@ class crm_Persons extends core_Master
                         $imgUrl = trim($imgUrl, '"');
                         $imgUrl = trim($imgUrl, "'");
 
-                        $row->image = '<img class="hgsImage" src="' . $imgUrl . "\" alt='no image'>";
+                        $imgAttr = array('class' => 'hgsImage', 'src' => $imgUrl, 'alt' => 'no image');
+                        $row->image = ht::createElement('img', $imgAttr + avatar_Plugin::getInitialsAttr($rec->name ?? ''));
                     }
                 }
             }
@@ -798,9 +800,9 @@ class crm_Persons extends core_Master
             $lStyle = array();
             $cRec = crm_Companies::fetch($rec->buzCompanyId);
             if (($cRec->state ?? null) == 'closed') {
-                $lStyle = array('style' => 'background-color:#ddd;');
+                $lStyle = array('style' => 'background-color:var(--ui-section-bg, #ddd);');
             } elseif (($cRec->state ?? null) == 'rejected') {
-                $lStyle = array('style' => 'background-color:#f3c9c8;');
+                $lStyle = array('style' => 'background-color:var(--ui-error-bg, #f3c9c8);');
             }
 
             $row->buzCompanyId = ht::createLink(crm_Companies::getVerbal($rec->buzCompanyId, 'name'), array('crm_Companies', 'single', $rec->buzCompanyId), false, $lStyle);

@@ -675,6 +675,9 @@ class log_Data extends core_Manager
         $data->listFilter->FNC('class', 'varchar', 'caption=Клас,placeholderType=all,removeAndRefreshForm=object, allowEmpty, silent');
         $data->listFilter->FNC('object', 'varchar', 'caption=Обект,placeholderType=all,autoFilter, allowEmpty, silent');
         
+        // Идва се от профила на потребител, който може да не е в списъка
+        $data->listFilter->getFieldType('users')->addUserOption(Request::get('users'));
+
         $def = setIfNot($def, Request::get('users'), 'all_users');
         $default = $data->listFilter->getField('users')->type->fitInDomain($def);
         $data->listFilter->setDefault('users', $default);
@@ -691,28 +694,6 @@ class log_Data extends core_Manager
         $data->listFilter->view = 'vertical';
         
         $data->listFilter->input($data->listFilter->showFields, 'silent');
-
-        if (empty($data->listFilter->rec->users)) {
-            $usersId = Request::get('users');
-
-            if ($usersId && is_numeric($usersId)) {
-                $optArr = $data->listFilter->fields['users']->type->prepareOptions();
-
-                $uRec = core_Users::fetch((int) $usersId);
-
-                $cUserObj = new stdClass();
-                $cUserObj->keylist = "|{$usersId}|";
-                $cUserObj->title = $uRec->nick . ' (' . $uRec->names . ')';;
-
-                $optArr = array($usersId => $cUserObj) + $optArr;
-
-                $data->listFilter->fields['users']->type->options = $optArr;
-
-                $data->listFilter->setDefault('users', $usersId);
-
-                $data->listFilter->input('users', 'silent');
-            }
-        }
 
         $rec = $data->listFilter->rec;
         $query = $data->query;

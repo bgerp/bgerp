@@ -2461,7 +2461,7 @@ class planning_Tasks extends core_Master
         $data->listFields = core_TableView::filterEmptyColumns($data->rows, $fields, 'assetId,costsCount,taskWastePercent,notConvertedQuantity');
         $this->invoke('BeforeRenderListTable', array($tpl, &$data));
         if (($data->masterMvc ?? null) instanceof planning_Jobs) {
-            $data->listFields['expectedTimeStart'] = "|*<span style='color:#176b2c'>|Начало|*</span>/<span style='color:#444'>|Край|*</span>";
+            $data->listFields['expectedTimeStart'] = "|*<span style='color:var(--ui-positive, #176b2c)'>|Начало|*</span>/<span style='color:var(--ui-secondary, #444)'>|Край|*</span>";
             foreach ((array)($data->recs ?? array()) as $id => $rec) {
                 if (!isset($data->rows[$id])) continue;
                 list($date, $color, $hint) = planning_TargetTimes::getJobTime($rec);

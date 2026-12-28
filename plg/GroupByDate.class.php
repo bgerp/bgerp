@@ -96,9 +96,9 @@ class plg_GroupByDate extends core_Plugin
             if (trim($t) && ($t != '00:00:00')) {
                 $color = dt::getColorByTime($dateVal);
                 list($h, $m, $s) = explode(':', $t);
-                $rows[$id]->{$field} = "<span style='color:#{$color}' title={$h}:{$m}:{$s}>{$h}:{$m}</span>";
+                $rows[$id]->{$field} = "<span class='timeSpan' style='color:#{$color}' title={$h}:{$m}:{$s}>{$h}:{$m}</span>";
                 if ($origVerbDate) {
-                    $origDate = "<span style='color: #{$color};' title='{$origVerbDate}'>®</span>";
+                    $origDate = "<span class='timeSpan' style='color: #{$color};' title='{$origVerbDate}'>®</span>";
                     $rows[$id]->{$field} .= $origDate;
                 }
             } else {

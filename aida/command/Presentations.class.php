@@ -24,19 +24,17 @@ class aida_command_Presentations
         $int = array('type' => 'integer');
         $bool = array('type' => 'boolean');
 
-        // folderId: папката, когато няма folderHandle
+        // folderId: папката, когато няма folderHandle. Регистърът е и там, където няма пакет presentation
         return array(
             'presentations.find' => array(
                 'version' => 1,
                 'write'   => false,
-                'packs'   => 'presentation',
                 'params'  => array('type' => 'object', 'properties' => array('kind' => $text, 'folderHandle' => $text, 'folderId' => $int,
                     'query' => $text, 'language' => $text, 'offset' => $int, 'limit' => $int), 'required' => array('kind')),
             ),
             'presentations.archive' => array(
                 'version' => 1,
                 'write'   => true,
-                'packs'   => 'presentation',
                 'params'  => array('type' => 'object', 'properties' => array('title' => $text, 'language' => $text, 'audience' => $text, 'folderHandle' => $text,
                     'folderId' => $int, 'keywords' => $text, 'requested' => $bool, 'final' => $bool, 'pdf_fh' => $text, 'pptx_fh' => $text, 'source_fh' => $text),
                     'required' => array('title', 'language', 'audience', 'final')),
@@ -55,7 +53,7 @@ class aida_command_Presentations
     public function run($command, $args, $context)
     {
         $register = $context['presentations'] ?? null;
-        if (!$register) return aida_Commands::error('unavailable', 'The presentation register is not available.');
+        if (!$register || !cls::load($register, true)) return aida_Commands::error('unavailable', 'The presentation register is not available.');
         $isArchive = $command === 'presentations.archive';
         $args = array_filter($args, function ($value) { return $value !== null; });
 

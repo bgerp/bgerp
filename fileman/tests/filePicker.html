@@ -9,6 +9,7 @@
 <link rel="stylesheet" href="../../css/frameDialog.css">
 <link rel="stylesheet" href="../css/uploadSelection.css">
 <link rel="stylesheet" href="../css/filePicker.css">
+<link rel="stylesheet" href="../css/recent.css">
 <body class="modern-theme modern-v2">
 <main id="main-container">
     <pre id="report">Running…</pre>
@@ -57,9 +58,13 @@
                 '<button type="button" class="choose-image">Select</button>';
             find('.choose-image').onclick = () => filemanPicker.selectImage('placeImg_body', 'photo123');
         } else if (location.search === '?recent') {
-            find('main').insertAdjacentHTML('beforeend', '<table><tr id="last_1" class="filemanLastLog"><td>' +
+            find('main').insertAdjacentHTML('beforeend', '<table class="fileman_Log"><tr id="last_1" class="filemanLastLog"><td>' +
                 '<a class="file-log-link" data-file-callback="placeFile_two" data-file-handle="A123" ' +
-                'data-file-name="&lt;img&gt; &amp; &quot;test&quot;.txt">Choose</a></td></tr></table><a class="pager" href="?recent">2</a>');
+                'data-file-name="&lt;img&gt; &amp; &quot;test&quot;.txt">Choose</a><span class="fm-recent-size">1 B</span>' +
+                '<span class="fm-recent-actions"><a class="fm-blank-edit" href="#edit" title="Edit"></a></span>' +
+                '</td></tr></table><a class="pager" href="?recent">2</a>');
+        } else if (location.search === '?new') {
+            find('main').insertAdjacentHTML('beforeend', '<form class="fm-blank"><button type="submit">Create</button></form>');
         } else if (location.search === '?source-url') {
             find('main').insertAdjacentHTML('beforeend', '<span hidden class="fileman-url-result" data-file-callback="placeFile_body" data-file-handle="url123" data-file-name="from-url.jpg"></span>');
         } else if (location.search === '?url') {
@@ -80,12 +85,13 @@
         messages: {wait: 'Wait', attach: 'Attach', cancel: 'Cancel', copying: 'Preparing', queued:'Queued',
             upload:'Upload', files:'files', file:'file', remove:'Remove', up:'Up', down:'Down', interrupt:'Stop',
             confirmInterrupt:'Stop remaining uploads?', inlineImage:'Image', attachment:'Attachment',
-            inText:'In the text', selectAll:'Select all', selectionChanged:'Text changed',
+            inText:'In the text', selectAll:'Select all', edit:'Edit', blank:'Blank', selectionChanged:'Text changed',
             detach:'Remove from text', detachManually:'Check in text', uploadAgain:'Upload again'}};
     if (location.search === '?hosted') {
         find('main').innerHTML = '<div class="tab-row"><div class="tab"><a href="?hosted" class="tab-title fileman_Upload">Upload</a></div>' +
             '<div class="tab"><a href="?source-url" class="tab-title fileman_Get">From URL</a></div>' +
-            '<div class="tab"><a href="?recent" class="tab-title fileman_Log">Recent</a></div></div>' +
+            '<div class="tab"><a href="?recent" class="tab-title fileman_Log">Recent</a></div>' +
+            '<div class="tab"><a href="?new" class="tab-title fileman_Blanks">New</a></div></div>' +
             '<div class="tab-page"><div id="add-file-info"><div id="add-error-info"></div><div id="add-success-info"></div></div>' +
             '<div id="uploads" class="uploads-holder"><span id="uploadsTitle"></span></div><form id="uploadform">' +
             '<div class="uploaded-filenames"></div><button id="uploadBtn" type="button">Upload</button>' +
@@ -129,7 +135,7 @@
 <script>
     async function run() {
         if (location.search) {
-            if (location.search === '?recent') lastUsedActions();
+            if (location.search === '?recent') lastUsedActions('/mock-recent-info');
             return;
         }
         const output = find('#report');

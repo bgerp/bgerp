@@ -162,7 +162,7 @@ class label_Templates extends core_Master
         $this->FLD('classId', 'class(interface=label_SequenceIntf, select=title, allowEmpty)', 'caption=Източник->Клас,silent,removeAndRefreshForm=series');
         $this->FLD('series', 'varchar', 'caption=Източник->Серия,notNull,value=label');
 
-        $this->FLD('template', 'html(tinyEditor=no)', 'caption=Шаблон->HTML');
+        $this->FLD('template', 'html(tinyEditor=no)', 'caption=Шаблон->HTML,tdClass=label-template');
         $this->FLD('css', 'text', 'caption=Шаблон->CSS');
         $this->FLD('sysId', 'varchar', 'input=none');
 

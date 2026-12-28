@@ -207,7 +207,7 @@ class frame2_ReportVersions extends core_Detail
             $row->createdOn = ht::createLink($row->createdOn, $url, false, "ef_icon={$icon},title=Избор на версия");
             
             if($rec->id == $selectedId){
-                $row->ROW_ATTR['style'] = 'background-color:#fefec2';
+                $row->ROW_ATTR['style'] = 'background-color:var(--ui-highlight, #fefec2)';
             }
 
             if(($rec->oldRec->data ?? null) == frame2_Reports::DATA_ERROR_STATE){

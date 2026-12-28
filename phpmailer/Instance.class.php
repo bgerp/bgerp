@@ -96,6 +96,14 @@ class phpmailer_Instance extends core_BaseClass
             }
         }
         
+        // Тестовата инсталация не праща писма: адресът не съществува и send() връща грешка
+        if (defined('DEV_SERVER') && (DEV_SERVER === true)) {
+            $PML->Mailer = 'smtp';
+            $PML->Host = 'dev-server.invalid';
+            $PML->SMTPAuth = false;
+            $PML->Username = $PML->Password = '';
+        }
+        
         // Връщаме създадения обект
         return $PML;
     }
