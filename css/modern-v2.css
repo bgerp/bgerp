@@ -3058,17 +3058,17 @@ table.listTable {
   html body:has(> .printing.v2-content) {
     display: flow-root; }
 
-  body > .printing.v2-content:has(> .document),
-  body > .printing.v2-content:has(> .print-break > .document) {
+  .printing.v2-content:has(> .document),
+  .printing.v2-content:has(> .print-break > .document) {
     max-width: 904px;
     margin: 24px auto;
     padding: 16px 32px 12px;
     box-sizing: border-box;
     box-shadow: 0 0 0 1px var(--ui-border), 0 4px 18px rgba(16, 24, 40, 0.1); }
-    body > .printing.v2-content:has(> .document) > .noMediaPrint:first-child,
-    body > .printing.v2-content:has(> .document) > .print-break:first-child > .noMediaPrint:first-child,
-    body > .printing.v2-content:has(> .print-break > .document) > .noMediaPrint:first-child,
-    body > .printing.v2-content:has(> .print-break > .document) > .print-break:first-child > .noMediaPrint:first-child {
+    .printing.v2-content:has(> .document) > .noMediaPrint:first-child,
+    .printing.v2-content:has(> .document) > .print-break:first-child > .noMediaPrint:first-child,
+    .printing.v2-content:has(> .print-break > .document) > .noMediaPrint:first-child,
+    .printing.v2-content:has(> .print-break > .document) > .print-break:first-child > .noMediaPrint:first-child {
       background: var(--ui-bg-soft);
       border-radius: 6px; } }
 
