@@ -62,6 +62,8 @@ class SassPropertyNode extends SassNode
     'after',
     // CSS 3
     'not(',
+    // Selectors Level 4
+    'has(',
   );
 
   /**
@@ -208,7 +210,7 @@ class SassPropertyNode extends SassNode
     $matches = self::match($token, $syntax);
 
     if (!empty($matches)) {
-      if (isset($matches[self::VALUE]) && self::isPseudoSelector($matches[self::VALUE])) {
+      if (isset($matches[self::VALUE]) && self::isPseudoSelector($matches[self::VALUE], $token->opensBlock ?? true)) {
         return false;
       }
       if ($token->level === 0) {
@@ -262,13 +264,13 @@ class SassPropertyNode extends SassNode
    * content:#{$pos}
    * @see isa()
    * @param string $string the string to test
+   * @param bool $opensBlock SCSS selectors open a block. Indented Sass has no braces.
    * @return bool true if the string starts with a pseudo selector, false if not
    */
-  public static function isPseudoSelector($string)
+  public static function isPseudoSelector($string, $opensBlock = true)
   {
-    preg_match(self::MATCH_PSUEDO_SELECTOR, $string, $matches);
-
-    return (isset($matches[0]) && in_array($matches[0], self::$psuedoSelectors)) ||
+    return ($opensBlock && preg_match(self::MATCH_PSUEDO_SELECTOR, $string, $matches) &&
+      in_array(strtolower($matches[0]), self::$psuedoSelectors)) ||
       preg_match(self::MATCH_INTERPOLATION, $string) ||
       preg_match(self::MATCH_PROPRIETARY_SELECTOR, $string);
   }
