@@ -113,21 +113,7 @@ class fileman_webdrv_Generic extends core_Manager
         }
 
         if (haveRole('debug')) {
-            $pos = Request::get('pos', 'int');
-            $nPos = $pos + 1;
-            $pPos = $pos - 1;
-            $pPos = max(0, $pPos);
-
-            $cUrl = getCurrentUrl();
-            $pUrl = array();
-            if ($pos > 0) {
-                $pUrl = array_merge($cUrl, array('pos' => $pPos));
-            }
-
-            $nextLink = ht::createLink('', array_merge($cUrl, array('pos' => $nPos)), false, 'ef_icon=img/next.png,class=nextLink');
-            $prevLink = ht::createLink('', $pUrl, false, 'ef_icon=img/prev.png,class=prevLink');
-
-            $hexUrl = toUrl(array('fileman_webdrv_Generic', 'Hex', $fRec->fileHnd, 'pos' => $pos));
+            $hexUrl = toUrl(array('fileman_webdrv_Generic', 'Hex', $fRec->fileHnd));
             // Таб за информация
             $tabsArr['hex'] = (object)
             array(
@@ -779,23 +765,19 @@ class fileman_webdrv_Generic extends core_Manager
         expect($fRec);
 
         $content = fileman::getContent($fileHnd);
-        $blockSize = 4096;
-        $pos = Request::get('pos', 'int');
 
-        $max = (int) (strlen($content)/$blockSize);
-        if ($pos > $max) {
-            status_Messages::newStatus('Достигнахте края на файла');
-        }
+        $pager = cls::get('core_Pager', array('itemsPerPage' => 4096, 'exactPaging' => true, 'page' => max(1, (int) Request::get('P', 'int'))));
+        $pager->itemsCount = strlen($content);
+        $pager->calc();
 
-        $pos = min($max, $pos);
-        $pos = max(0, $pos);
-
-        $content = substr($content, $blockSize * $pos, $blockSize);
+        $content = substr($content, $pager->rangeStart, $pager->itemsPerPage);
 
         // Сменяма wrapper'а да е празна страница
         Mode::set('wrapper', 'page_PureHtml');
 
-        return fileman_HexRenderer::render($content);
+        $pages = $pager->getHtml()->getContent();
+
+        return fileman_HexRenderer::getPagerStyles() . $pages . fileman_HexRenderer::render($content, (int) $pager->rangeStart) . $pages;
     }
 
     
