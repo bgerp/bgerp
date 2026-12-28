@@ -604,11 +604,31 @@ function v2InitSidePanel($app, isNarrow) {
         setMaxWidth();
     }
 
+    // Ширината на самия iframe не различава страничен панел от телефон.
+    function syncChatLayout() {
+        if (!activeDocument || !activeDocument.body) return;
+        var root = activeDocument.documentElement;
+        var side = !expanded && !isNarrow();
+        if (root.classList.contains('v2-aida-side') === side) return;
+
+        // Между двата изгледа се сменя елементът, който превърта разговора.
+        var from = side ? root : activeDocument.body;
+        var to = side ? activeDocument.body : root;
+        var top = from.scrollTop;
+        var atEnd = top > 0 && top + from.clientHeight >= from.scrollHeight - 1;
+        root.classList.toggle('v2-aida-side', side);
+        // Изчакваме текста да се пренесе според новата ширина на рамката.
+        if (top > 0) requestAnimationFrame(function () {
+            to.scrollTop = atEnd ? to.scrollHeight : top;
+        });
+    }
+
     // Променяме размера на същия iframe, за да запазим разговора и редактора.
     function setExpanded(value) {
         expanded = value;
         var title = $expand.attr(value ? 'data-shrink' : 'data-expand');
         $expand.attr({'aria-pressed': String(value), 'aria-label': title, title: title});
+        syncChatLayout();
         document.documentElement.classList.toggle('v2-aida-expanded', value);
         $app.children('.v2-main, .v2-sidebar').prop('inert', value);
         fitSubject();
@@ -864,6 +884,7 @@ function v2InitSidePanel($app, isNarrow) {
             if (viewportWidth === window.innerWidth) return;
             viewportWidth = window.innerWidth;
             syncAidaPanel();
+            syncChatLayout();
             fitSubject();
         });
         if (dialogList) {
@@ -939,6 +960,7 @@ function v2InitSidePanel($app, isNarrow) {
             // Някои браузъри изпращат и второ load след document.close().
             if (doc !== frame.contentDocument || doc === activeDocument) return;
             activeDocument = doc;
+            syncChatLayout();
             doc.addEventListener('keydown', shrinkOnEscape);
             var state = currentChat();
             var input = field();
@@ -1013,8 +1035,18 @@ function v2InitSidePanel($app, isNarrow) {
         }, true);
     }
 
+    var bookmarks = $panel.find('.v2-bookmarks')[0];
+    if (bookmarks) {
+        // Във Firefox колелцето може да превърти страницата въпреки overscroll-behavior.
+        $panel[0].addEventListener('wheel', function (e) {
+            if (!e.deltaY || e.ctrlKey || e.shiftKey) return;
+            var remaining = bookmarks.scrollHeight - bookmarks.clientHeight - bookmarks.scrollTop;
+            if (e.deltaY < 0 ? bookmarks.scrollTop <= 0 : remaining < 1) e.preventDefault();
+        }, {passive: false});
+    }
+
     var saved = openPreference();
-    var hasBookmarks = !frame && $panel.find('.bookmark-links li').length;
+    var hasBookmarks = bookmarks && bookmarks.querySelector('.bookmark-links li');
     if (canAutoOpen() && (saved === '1' || ((dialogList || hasBookmarks) && saved === null))) {
         showPanel(null);
     } else {

@@ -72,6 +72,8 @@ html {
     --ui-text: #1f2937;
     --ui-text-soft: #4b5563;
     --ui-text-muted: #6b7280;
+    --ui-scrollbar: #818b9b;
+    --ui-scrollbar-hover: #667387;
     --ui-link: #0b5cad;
     --ui-link-hover: #083f78;
     --theme-color: #2a6db0;
@@ -107,8 +109,8 @@ html {
         --ui-highlight: #674d16;
         --ui-at-limit: #20553a;
         --ui-over-limit: #852936;
-        --ui-scrollbar: var(--ui-border-strong);
-        --ui-scrollbar-hover: #627895;
+        --ui-scrollbar: #748aa6;
+        --ui-scrollbar-hover: #91a6c0;
         --ui-disabled: var(--ui-bg-muted);
         --ui-tab-hover: var(--ui-bg-muted);
         --ui-sort-hover: rgba(134, 194, 255, 0.12);
@@ -230,6 +232,24 @@ h1, h2, h3 {
     font-weight: 600;
 }
 
+// Еднакви цветове за прозореца, менюто и десния панел с Аида или отметки.
+html, .v2-sidebar, .v2-bookmark-panel .v2-bookmarks {
+    scrollbar-color: var(--ui-scrollbar) $ui-canvas;
+}
+
+// Местим само лентата на десния панел, без да обръщаме съдържанието.
+@mixin v2-left-scrollbar {
+    direction: rtl;
+    > * {
+        direction: ltr;
+    }
+}
+
+// scrollbar-color се наследява и би отменил стила на вложените ленти в Chrome.
+body > *, .v2-sidebar > * {
+    scrollbar-color: auto;
+}
+
 .wide ::-webkit-scrollbar {
     width: 10px;
     height: 10px;
@@ -240,11 +260,11 @@ h1, h2, h3 {
 }
 
 .wide ::-webkit-scrollbar-thumb {
-    background: var(--ui-scrollbar, #c5cad3);
+    background: var(--ui-scrollbar);
     border-radius: 8px;
     border: 2px solid $ui-canvas;
     &:hover {
-        background: var(--ui-scrollbar-hover, #aeb5c0);
+        background: var(--ui-scrollbar-hover);
     }
 }
 
@@ -3988,21 +4008,24 @@ $bookmark-width: 280px;
 
 .v2-bookmark-panel {
     width: $bookmark-width;
+    // При лента вдясно бутонът за затваряне не трябва да я застъпва.
+    --bookmark-close-right: 20px;
     .v2-panel-close {
         position: absolute;
         z-index: 1;
         top: 9px;
-        right: 8px;
+        right: var(--bookmark-close-right);
         color: $ui-text-muted;
     }
     .v2-bookmarks {
         flex: 0 1 auto;
         overflow-y: auto;
+        overscroll-behavior: contain;
         border-top: 0;
         padding-top: 15px;
     }
     .sideBarTitle {
-        padding-right: 40px;
+        padding-right: unquote("calc(32px + var(--bookmark-close-right))");
         margin-bottom: 12px;
         line-height: 20px;
     }
@@ -4013,6 +4036,15 @@ $bookmark-width: 280px;
         span {
             display: block;
             margin-top: 6px;
+        }
+    }
+}
+
+@media screen and (min-width: 900px) {
+    .wide .v2-bookmark-panel {
+        --bookmark-close-right: 8px;
+        .v2-bookmarks {
+            @include v2-left-scrollbar;
         }
     }
 }
@@ -4250,6 +4282,17 @@ html.v2-embed .singleView, .singleView:has(> .aiChat) {
    ========================================================================= */
 html.v2-embed {
     overscroll-behavior: contain;
+    // Firefox оставя лентата на прозореца вдясно дори при rtl.
+    // В страничния панел превъртаме body, а съдържанието запазва посоката си.
+    &.v2-aida-side {
+        overflow: hidden;
+        body {
+            height: 100vh;
+            overflow-y: auto;
+            overscroll-behavior: contain;
+            @include v2-left-scrollbar;
+        }
+    }
     body {
         background: $ui-surface;
     }

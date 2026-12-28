@@ -94,9 +94,9 @@ function aiChatKeepPolling(awayIdleSecs) {
             getEfae().resetTimeout();
         }
     };
-    ['touchstart', 'scroll'].forEach(function (type) {
-        window.addEventListener(type, active, {passive: true});
-    });
+    window.addEventListener('touchstart', active, {passive: true});
+    // В страничния панел се превърта body, а scroll не се разпространява нагоре.
+    window.addEventListener('scroll', active, {passive: true, capture: true});
     var away = function () {
         // Преди runIdleTimer() на efCommon idleTime е undefined - записът би спрял стартирането му
         var idle = typeof getEO === 'function' ? getEO().getIdleTime() : undefined;

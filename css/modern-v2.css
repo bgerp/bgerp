@@ -33,6 +33,8 @@ html {
   --ui-text: #1f2937;
   --ui-text-soft: #4b5563;
   --ui-text-muted: #6b7280;
+  --ui-scrollbar: #818b9b;
+  --ui-scrollbar-hover: #667387;
   --ui-link: #0b5cad;
   --ui-link-hover: #083f78;
   --theme-color: #2a6db0;
@@ -69,8 +71,8 @@ html {
     --ui-highlight: #674d16;
     --ui-at-limit: #20553a;
     --ui-over-limit: #852936;
-    --ui-scrollbar: var(--ui-border-strong);
-    --ui-scrollbar-hover: #627895;
+    --ui-scrollbar: #748aa6;
+    --ui-scrollbar-hover: #91a6c0;
     --ui-disabled: var(--ui-bg-muted);
     --ui-tab-hover: var(--ui-bg-muted);
     --ui-sort-hover: rgba(134, 194, 255, 0.12);
@@ -153,6 +155,15 @@ h3 {
 .listTitle {
   font-weight: 600; }
 
+html,
+.v2-sidebar,
+.v2-bookmark-panel .v2-bookmarks {
+  scrollbar-color: var(--ui-scrollbar) var(--ui-canvas); }
+
+body > *,
+.v2-sidebar > * {
+  scrollbar-color: auto; }
+
 .wide ::-webkit-scrollbar {
   width: 10px;
   height: 10px; }
@@ -161,11 +172,11 @@ h3 {
   background: rgba(0, 0, 0, 0); }
 
 .wide ::-webkit-scrollbar-thumb {
-  background: var(--ui-scrollbar, #c5cad3);
+  background: var(--ui-scrollbar);
   border-radius: 8px;
   border: 2px solid var(--ui-canvas); }
   .wide ::-webkit-scrollbar-thumb:hover {
-    background: var(--ui-scrollbar-hover, #aeb5c0); }
+    background: var(--ui-scrollbar-hover); }
 
 .highlight,
 .highlight-row {
@@ -4446,20 +4457,22 @@ html:not(.v2-dark) .modern-v2 #fileDetail .webdrvIframe {
   visibility: hidden; }
 
 .v2-bookmark-panel {
-  width: 280px; }
+  width: 280px;
+  --bookmark-close-right: 20px; }
   .v2-bookmark-panel .v2-panel-close {
     position: absolute;
     z-index: 1;
     top: 9px;
-    right: 8px;
+    right: var(--bookmark-close-right);
     color: var(--ui-text-muted); }
   .v2-bookmark-panel .v2-bookmarks {
     flex: 0 1 auto;
     overflow-y: auto;
+    overscroll-behavior: contain;
     border-top: 0;
     padding-top: 15px; }
   .v2-bookmark-panel .sideBarTitle {
-    padding-right: 40px;
+    padding-right: calc(32px + var(--bookmark-close-right));
     margin-bottom: 12px;
     line-height: 20px; }
   .v2-bookmark-panel .v2-bookmarks-empty {
@@ -4469,6 +4482,14 @@ html:not(.v2-dark) .modern-v2 #fileDetail .webdrvIframe {
     .v2-bookmark-panel .v2-bookmarks-empty span {
       display: block;
       margin-top: 6px; }
+
+@media screen and (min-width: 900px) {
+  .wide .v2-bookmark-panel {
+    --bookmark-close-right: 8px; }
+    .wide .v2-bookmark-panel .v2-bookmarks {
+      direction: rtl; }
+  .wide .v2-bookmark-panel .v2-bookmarks > * {
+    direction: ltr; } }
 
 .v2-bookmark-panel:has(.bookmark-links li) .v2-bookmarks-empty,
 .v2-bookmark-panel:not(:has(.addBookmarkLink)) .v2-bookmarks-empty span {
@@ -4690,6 +4711,15 @@ html.v2-embed {
     /*
    * След приложението има и 1px .checkBrowser. При 100vh той създава излишен скрол.
    */ }
+  html.v2-embed.v2-aida-side {
+    overflow: hidden; }
+    html.v2-embed.v2-aida-side body {
+      height: 100vh;
+      overflow-y: auto;
+      overscroll-behavior: contain;
+      direction: rtl; }
+  html.v2-embed.v2-aida-side body > * {
+    direction: ltr; }
   html.v2-embed body {
     background: var(--ui-surface); }
   html.v2-embed .v2-app {
