@@ -46,6 +46,20 @@ class core_page_InternalV2 extends core_page_InternalModern
     {
         $this->applyTheme($this);
     }
+
+
+    /**
+     * По избор инсталацията предоставя v2CustomIconGroups във формата на v2IconGroups.
+     * Същите икони се ползват и във вградения изглед.
+     */
+    private static function pushThemeScripts($page)
+    {
+        $page->push('js/modernV2Icons.js', 'JS');
+        if (getFullPath('js/modernV2CustomIcons.js')) {
+            $page->push('js/modernV2CustomIcons.js', 'JS');
+        }
+        $page->push('js/modernV2.js', 'JS');
+    }
     
     
     /**
@@ -117,8 +131,7 @@ class core_page_InternalV2 extends core_page_InternalModern
         
         // JS: помощните функции от старата тема + поведението на новия лейаут
         $this->push('js/modernTheme.js', 'JS');
-        $this->push('js/modernV2Icons.js', 'JS');
-        $this->push('js/modernV2.js', 'JS');
+        self::pushThemeScripts($this);
         
         // Хедъри за контрол на кеша
         $this->push('Cache-Control: private, max-age=0', 'HTTP_HEADER');
@@ -376,8 +389,7 @@ class core_page_InternalV2 extends core_page_InternalModern
             $page->push('css/Application.css', 'CSS');
             $page->push('css/internalTheme.css', 'CSS');
             $this->applyTheme($page);
-            $page->push('js/modernV2Icons.js', 'JS');
-            $page->push('js/modernV2.js', 'JS');
+            self::pushThemeScripts($page);
             jquery_Jquery::run($page, 'v2Init();');
             $page->replace(new ET("<main id='main-container' class='v2-content'>[#1#]</main>", $form), 'PAGE_CONTENT');
 

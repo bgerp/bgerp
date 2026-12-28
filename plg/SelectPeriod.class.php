@@ -559,8 +559,8 @@ class plg_SelectPeriod extends core_Plugin
         $opt = $first + $second;
 
         if ($showSelect) {
-            // Добавяме избор на производлен период
-            $opt['select'] = (object) array('title' => tr('Избор'), 'attr' => array('class' => 'out-btn multipleFiles'));
+            // Избор на произволен период. Последните два класа запазват вида в класическата тема.
+            $opt['select'] = (object) array('title' => tr('Избор'), 'attr' => array('class' => 'custom-period-option out-btn multipleFiles'));
         }
 
         return $opt;
