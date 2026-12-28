@@ -64,8 +64,8 @@ class aida_command_Files
                 'write'   => false,
                 'params'  => array(
                     'type'       => 'object',
-                    'properties' => array('search' => $list, 'folderHandle' => $text, 'scope' => $text, 'limit' => $int, 'start' => $int, 'force' => array('type' => 'boolean')),
-                    'required'   => array('search'),
+                    'properties' => array('search' => $list, 'folderHandle' => $text, 'scope' => $text, 'limit' => $int, 'start' => $int, 'force' => array('type' => 'boolean'),
+                        'fileTypes' => $list, 'minSizeMb' => array('type' => 'number'), 'maxSizeMb' => array('type' => 'number')),
                 ),
             ),
             // Точно едно от docHandle и fh
