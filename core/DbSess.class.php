@@ -69,7 +69,7 @@ class core_DbSess extends core_Manager
         if(core_Session::$mute) {
             return;
         }
-        $this->ensureSessionId(true);
+        if (!$this->ensureSessionId(true)) return;
         $this->ensureLoaded();
         
         // Ако за първи път вкарваме някои от чувствителните ключове - регенерираме сесията
@@ -294,7 +294,7 @@ class core_DbSess extends core_Manager
 
         if ($createIfMissing) {
             $this->startSession();
-            return true;
+            return !empty($this->sessId);
         }
 
         return false;
