@@ -397,6 +397,14 @@ body > .funny-controls { position: fixed; z-index: 10005; left: 8px; bottom: 8px
 .funny-controls button { display: block; margin: 4px 0; font-size: 11px; cursor: pointer; }
 body > .funny-controls[open] { box-shadow: 0 2px 8px #56647833; }
 
+/* The transparent stage clips trails, portals and visitors together as panels slide. */
+.funny-stage { position: fixed; inset: 0; z-index: 890; pointer-events: none; user-select: none; }
+.v2-dark .funny-stage .funny-visitor { filter: drop-shadow(0 0 1.5px #cbe8ff99) drop-shadow(0 3px 4px #06142666); }
+.v2-dark .funny-stage .funny-spider-line i { background: #d3ddf2bb; }
+.funny-visitor[data-panel="cat"] > svg { scale: -1 1; rotate: 14deg; }
+.funny-visitor[data-panel="aida"] > svg { rotate: -14deg; }
+.funny-visitor[data-panel="pass"] { opacity: .66; }
+
 /* Keep the v2 control in the header flow, outside the notification link updated by AJAX. */
 .v2-topbar .funny-controls { position: relative; flex: none; color: var(--ui-text-soft); }
 .v2-topbar .funny-controls summary {
@@ -412,6 +420,7 @@ body > .funny-controls[open] { box-shadow: 0 2px 8px #56647833; }
 .v2-topbar .funny-controls:is([open],.funny-paused) summary { color: var(--ui-accent-text); background: var(--ui-accent-soft); }
 .v2-topbar .funny-actions {
     position: absolute; top: 44px; right: 0; width: max-content; min-width: 190px; padding: 6px;
+    max-height: calc(100dvh - 74px); overflow: auto;
     border: 1px solid var(--ui-border); border-radius: 10px; background: var(--ui-surface); box-shadow: 0 5px 16px #10182826;
 }
 .v2-topbar .funny-actions button {
@@ -420,8 +429,20 @@ body > .funny-controls[open] { box-shadow: 0 2px 8px #56647833; }
 }
 .v2-topbar .funny-actions button:hover { background: var(--ui-bg-hover); }
 .v2-topbar .funny-controls :focus-visible { outline: 2px solid var(--ui-accent-text); outline-offset: 1px; }
-@media (max-width: 1000px) {
-    .v2-topbar .funny-controls summary { width: 36px; padding: 0; gap: 0; font-size: 0; }
+.v2-topbar .funny-actions button[aria-pressed] { padding-right: 28px; position: relative; }
+.v2-topbar .funny-actions button[aria-pressed="true"] { color: var(--ui-accent-text); background: var(--ui-accent-soft); }
+.v2-topbar .funny-actions button[aria-pressed="true"]::after { content: "✓"; position: absolute; right: 9px; }
+.funny-counts { display: inline-flex; gap: 6px; font-size: 12px; font-variant-numeric: tabular-nums; }
+.funny-counts span::before { content: ""; display: inline-block; vertical-align: 1px; border-radius: 50%; width: 7px; height: 7px; background: currentColor; margin-right: 3px; }
+.funny-record { margin-top: 5px; padding: 8px 10px 4px; border-top: 1px solid var(--ui-border); color: var(--ui-text-soft); font-size: 12px; }
+@media (max-width: 1110px) {
+    .v2-topbar .funny-controls summary { min-width: 36px; padding: 0 4px; box-sizing: border-box; }
+    .v2-topbar .funny-caption { position: absolute; width: 1px; height: 1px; clip-path: inset(50%); overflow: hidden; }
+}
+@media (max-width: 440px) {
+    .v2-topbar .funny-controls summary { flex-direction: column; gap: 0; }
+    .funny-counts { font-size: 10px; gap: 3px; }
+    .funny-counts span::before { width: 4px; height: 4px; margin-right: 1px; }
 }
 @media (max-width: 520px) {
     .v2-topbar .funny-actions { position: fixed; top: 58px; right: 8px; }

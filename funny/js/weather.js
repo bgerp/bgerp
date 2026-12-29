@@ -42,7 +42,7 @@
             var frequent = options.frequency === 'frequent';
             var remaining = nextDelay();
             var lastFrame = 0, lastLayout = 0, width = 0, height = 0, weather = '';
-            var skyHeight = 0;
+            var skyHeight = 0, area = null, surfaceRoot = document.body, dark = false;
             var elapsed = 0, lastProgress = 0, maxParticles = 0;
             var particles = [], banks = [];
             var surfaces = '[id^="blockPortal_"], .listTable, .singleView, .formTable, button, input:not([type="hidden"]), select, textarea, a, span, label, summary, h1, h2, h3, h4, p, li, td, th';
@@ -261,12 +261,13 @@
 
             /** Water and resting leaves share visible edges without duplicating nested text borders. */
             function visibleEdges() {
-                var next = [], nodes = document.querySelectorAll(surfaces);
+                var next = [], nodes = (area ? surfaceRoot : document).querySelectorAll(surfaces);
                 for (var i = 0; i < nodes.length && next.length < 160; i++) {
                     var rect = nodes[i].getBoundingClientRect();
+                    if (area && (rect.top < area.top || rect.left >= area.right || rect.right <= area.left)) continue;
                     if (rect.width < 8 || rect.height < 6 || rect.top < 8 || rect.top >= height || rect.right <= 0 ||
                         rect.left >= width || nodes[i].closest('[aria-hidden="true"], .funny-weather-layer, .funny-visitor, .funny-peeker, .funny-stats') || window.getComputedStyle(nodes[i]).visibility === 'hidden') continue;
-                    var left = Math.max(0, rect.left), right = Math.min(width, rect.right);
+                    var left = Math.max(area ? area.left : 0, rect.left), right = Math.min(area ? area.right : width, rect.right);
                     if (next.some(function (b) { return Math.abs(b.top - rect.top) < 3 && b.left <= left + 2 && b.right >= right - 2; })) continue;
                     next.push({id: nodes[i].id, target: nodes[i], left: left, right: right, top: rect.top});
                 }
@@ -313,9 +314,10 @@
                 if (wind.speed < 12 || elapsed < 5000) return;
                 if (!windPicked) {
                     windPicked = true;
-                    var nodes = document.querySelectorAll(surfaces + ', img'), candidates = [];
+                    var nodes = (area ? surfaceRoot : document).querySelectorAll(surfaces + ', img'), candidates = [];
                     for (var i = 0; i < nodes.length && i < 250; i++) {
                         var node = nodes[i], rect = node.getBoundingClientRect(), style = window.getComputedStyle(node);
+                        if (area && (rect.top < area.top || rect.left < area.left || rect.right > area.right)) continue;
                         if (!node.animate || rect.width < 8 || rect.width > 360 || rect.height < 8 || rect.height > 160 ||
                             rect.top < 8 || rect.bottom > height - 8 || rect.left < 8 || rect.right > width - 8 ||
                             node.closest('[aria-hidden="true"], .funny-controls, .funny-stats, [contenteditable="true"]') ||
@@ -354,10 +356,16 @@
                 ], {duration:6000,easing:'ease-in-out'});
             }
 
+            /** The panel takes up visible space but never needs its own particles. */
+            function particleLimit() {
+                var pixels = area ? area.width * area.height : width * height;
+                return Math.round(Math.min(90, Math.max(25, Math.round(pixels / 15000))) * strength);
+            }
+
             /** Precipitation is recycled instead of allocating a new DOM node for every drop. */
             function resetParticle(particle) {
-                particle.x = Math.random() * (width + 80) - 40;
-                particle.y = -20;
+                particle.x = (area ? area.left : 0) + Math.random() * ((area ? area.width : width) + 80) - 40;
+                particle.y = (area ? area.top : 0) - 20;
                 particle.snow = weather.indexOf('snow') >= 0 && (weather.indexOf('rain') < 0 || Math.random() < 0.55);
                 particle.size = particle.snow ? 1.5 + Math.random() * 2 : 11 + Math.random() * 7;
                 particle.speed = particle.snow ? 22 + Math.random() * 25 : 250 + Math.random() * 150;
@@ -377,8 +385,8 @@
                 var progress = Math.max(0, Math.min(1, moon ? (hour < 12 ? hour + 6 : hour - 18) / 12 : (hour - 6) / 12));
                 var size = Math.min(moon ? 52 : 90, Math.round(skyHeight * 0.74)), x = moon ? 0.1 + 0.8 * progress : 0.9 - 0.8 * progress;
                 node.style.width = node.style.height = size + 'px';
-                node.style.left = (Math.max(0, width - size) * x).toFixed(2) + 'px';
-                node.style.top = ((skyHeight - size) * (0.06 + 0.80 * (1 - Math.sin(progress * Math.PI)))).toFixed(2) + 'px';
+                node.style.left = ((area ? area.left : 0) + Math.max(0, (area ? area.width : width) - size) * x).toFixed(2) + 'px';
+                node.style.top = ((area ? area.top : 0) + (skyHeight - size) * (0.06 + 0.80 * (1 - Math.sin(progress * Math.PI)))).toFixed(2) + 'px';
                 skyState = {kind:moon ? 'moon' : 'sun',x:Number.parseFloat(node.style.left) + size / 2,y:Number.parseFloat(node.style.top) + size / 2};
                 if (moon) {
                     // Mean phase from NASA's 2000-01-06 18:14 UTC new moon; decorative, not an ephemeris.
@@ -403,11 +411,16 @@
                 animateDetails(time);
                 if (time - lastLayout >= 1000) {
                     if (forecast() !== weather) { stop(); return; }
+                    dark = !!area && document.documentElement.classList.contains('v2-dark');
+                    if (area && area !== scene.area()) {
+                        area = scene.area();
+                        if (canvas) maxParticles = particleLimit();
+                    }
                     if (canvas || (typeof options.temperature === 'number' && options.temperature < 0)) updateBanks();
                     moveSurfaces();
                     positionSky();
                     layer.style.opacity = (Math.min(1, elapsed / 8000) * strength).toFixed(3);
-                    document.body.style.setProperty('--funny-weather-exposure', (Math.min(1, elapsed / (weather.indexOf('rain') >= 0 ? 60000 : 90000)) * strength).toFixed(3));
+                    surfaceRoot.style.setProperty('--funny-weather-exposure', (Math.min(1, elapsed / (weather.indexOf('rain') >= 0 ? 60000 : 90000)) * strength).toFixed(3));
                     lastLayout = time;
                 }
                 if (context && time - lastFrame >= 1000 / 30) {
@@ -441,10 +454,10 @@
                         if (p.y > height + 20 || p.x < -40 || p.x > width + 40) resetParticle(p);
                         context.beginPath();
                         if (p.snow) {
-                            context.fillStyle = 'rgba(245,250,255,0.9)'; context.arc(p.x, p.y, p.size, 0, Math.PI * 2); context.fill();
-                            context.strokeStyle = 'rgba(112,143,168,0.4)'; context.lineWidth = 0.6; context.stroke();
+                            context.fillStyle = dark ? '#f5fcff' : 'rgba(245,250,255,0.9)'; context.arc(p.x, p.y, p.size, 0, Math.PI * 2); context.fill();
+                            context.strokeStyle = dark ? '#a2d4f5' : 'rgba(112,143,168,0.4)'; context.lineWidth = 0.6; context.stroke();
                         } else {
-                            context.strokeStyle = 'rgba(57,129,178,0.72)'; context.lineWidth = 1.35;
+                            context.strokeStyle = dark ? 'rgba(141,205,247,0.85)' : 'rgba(57,129,178,0.72)'; context.lineWidth = 1.35;
                             context.moveTo(p.x, p.y); context.lineTo(p.x - wind.x * drift / p.speed * p.size, p.y - p.size); context.stroke();
                         }
                     });
@@ -466,16 +479,18 @@
                 windPicked = false; fallen = 0; fallAt = 14000;
                 starAt = 18000 + Math.random() * 22000;
                 lightningAt = /^thunder/.test(options.icon) ? 8000 + Math.random() * 6000 : 0;
-                width = window.innerWidth; height = window.innerHeight;
+                area = scene && scene.area();
+                width = area ? document.documentElement.clientWidth : window.innerWidth; height = window.innerHeight;
                 skyHeight = skyBand(weather);
-                layer = element('layer', document.body);
+                surfaceRoot = area ? scene.content() : document.body;
+                layer = element('layer', scene ? scene.stage() : document.body);
                 layer.style.setProperty('--funny-sky-height', skyHeight + 'px');
                 layer.setAttribute('aria-hidden', 'true'); layer.setAttribute('data-weather', weather);
                 layer.style.opacity = '0';
-                document.body.style.setProperty('--funny-weather-exposure', '0');
-                if (weather.indexOf('rain') >= 0) document.body.classList.add('funny-weather-text-wet');
-                else if (weather.indexOf('sun') >= 0 && !(options.temperature < 0)) document.body.classList.add('funny-weather-text-warm');
-                if (typeof options.temperature === 'number' && options.temperature < 0) document.body.classList.add('funny-weather-text-frost');
+                surfaceRoot.style.setProperty('--funny-weather-exposure', '0');
+                if (weather.indexOf('rain') >= 0) surfaceRoot.classList.add('funny-weather-text-wet');
+                else if (weather.indexOf('sun') >= 0 && !(options.temperature < 0)) surfaceRoot.classList.add('funny-weather-text-warm');
+                if (typeof options.temperature === 'number' && options.temperature < 0) surfaceRoot.classList.add('funny-weather-text-frost');
                 weather.split(' ').forEach(function (kind) { layer.classList.add('funny-weather-has-' + kind); });
                 ['sun', 'moon', 'clouds', 'fog'].forEach(function (kind) {
                     if (weather.indexOf(kind) < 0) return;
@@ -501,7 +516,7 @@
                     canvas.width = width; canvas.height = height; context = canvas.getContext('2d');
                     if (context) {
                         updateBanks();
-                        maxParticles = Math.round(Math.min(90, Math.max(25, Math.round(width * height / 15000))) * strength);
+                        maxParticles = particleLimit();
                     }
                 }
                 if (reason !== 'notification' && reason !== 'peek') sound();
@@ -513,8 +528,8 @@
             function finishFade() {
                 window.clearTimeout(fadeTimer); fadeTimer = 0;
                 if (fadingLayer) { fadingLayer.remove(); fadingLayer = null; }
-                document.body.classList.remove('funny-weather-text-wet', 'funny-weather-text-warm', 'funny-weather-text-frost');
-                document.body.style.removeProperty('--funny-weather-exposure');
+                surfaceRoot.classList.remove('funny-weather-text-wet', 'funny-weather-text-warm', 'funny-weather-text-frost');
+                surfaceRoot.style.removeProperty('--funny-weather-exposure');
             }
 
             /** Input may fade the visuals; losing focus always removes them and sound immediately. */
@@ -526,7 +541,7 @@
                     fadingLayer = layer; layer = null;
                     fadingLayer.classList.add('funny-weather-fading');
                     fadingLayer.style.opacity = '0';
-                    document.body.style.setProperty('--funny-weather-exposure', '0');
+                    surfaceRoot.style.setProperty('--funny-weather-exposure', '0');
                     fadeTimer = window.setTimeout(finishFade, 1000);
                 } else {
                     if (layer) { layer.remove(); layer = null; }
@@ -565,6 +580,11 @@
 
             /** Focus starts a fresh idle interval instead of resuming a nearly expired countdown. */
             function focusChanged(event) {
+                if (event && event.type === 'strength') {
+                    gentle = scene.gentle(); strength = gentle ? 0.55 : 1;
+                    if (canvas) maxParticles = particleLimit();
+                    return;
+                }
                 if (event && (event.type === 'blur' || event.type === 'pagehide')) focused = false;
                 if (event && (event.type === 'focus' || event.type === 'pageshow')) focused = document.hasFocus();
                 lastPointer = null;
@@ -577,8 +597,9 @@
             window.funnyWeather.sky = function () { return window.funnyWeather.visible() ? skyState : null; };
             /** A group chooses its portal just before starting the sky. Input releases the band after its fade. */
             window.funnyWeather.skyBottom = function (upcoming) {
-                if (layer || fadingLayer) return skyHeight;
-                return upcoming && active() ? skyBand(forecast()) : 0;
+                var bounds = scene && scene.area();
+                var band = layer || fadingLayer ? skyHeight : upcoming && active() ? skyBand(forecast()) : 0;
+                return (bounds ? bounds.top : 0) + band;
             };
             /** Local heat melts only our accumulated snow/water, using cached edges without layout reads. */
             window.funnyWeather.heat = function (x, y, radius, power) {

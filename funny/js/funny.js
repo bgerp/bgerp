@@ -14,7 +14,9 @@
             started = true;
 
             var scene = window.funnyScene;
-            if (scene) scene.init(options.labels);
+            if (scene) scene.init(options);
+            var area = scene && scene.area(), stage = scene ? scene.stage() : document.body;
+            var content = area ? scene.content() : document;
             var recentCharacters = [], recentTricks = [], voices = [], sceneTurns = [];
             var reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
             var trailKinds = {ghost:'mist',ghostgirl:'mist',ghostplay:'mist',casper:'mist',zombie:'dust',sleigh:'runners',elf:'boots',snowmaiden:'magic',deer:'hooves',pumpkin:'seeds',bat:'echo',spiderweb:'web',cat:'paws',blackcat:'paws',wolf:'paws',imp:'paws',witch:'magic',snowman:'snow',martenitsa:'thread',stork:'feather',bunny:'paws',chick:'bird',butterfly:'pollen',firefly:'glow',polarbear:'paws',penguin:'slide',mouse:'paws',squirrel:'paws',snail:'slime',robin:'bird',hedgehog:'paws'};
@@ -34,7 +36,7 @@
             var pointer = {x: window.innerWidth / 2, y: window.innerHeight / 2};
             var visitors = [], portals = [], marks = [], surfaceEffects = [], departures = [], frame = 0, timer = 0;
             var bursts = [], restorations = [], peeker = null, peeked = false, weather = '', weatherAt = -Infinity, wind = {x:0,y:0,speed:0};
-            var skyBottom = 0;
+            var skyBottom = 0, curiousAboutPanel = area && area.aida;
             var stats = null, caughtLabel = null, escapedLabel = null, bestLabel = null, caughtCount = 0, escapedCount = 0, bestCount = 0;
             var gentle = options.strength === 'gentle';
             var IMP_LIMIT = 50, MAX_VISITOR_AGE = 180000;
@@ -79,7 +81,7 @@
 
             /** Bound crowding by visible area, including manual groups and rain-born copies. */
             function visitorLimit() {
-                return clamp(Math.floor(window.innerWidth * window.innerHeight / 40000 * (gentle ? 0.5 : 1) * (scene ? scene.quality() : 1)), 4, IMP_LIMIT);
+                return clamp(Math.floor((area ? area.width * area.height : window.innerWidth * window.innerHeight) / 40000 * (gentle ? 0.5 : 1) * (scene ? scene.quality() : 1)), 4, IMP_LIMIT);
             }
 
             /** Distance to a complete movement segment, including fast pointer sweeps. */
@@ -261,7 +263,7 @@
                     pointer.x < 0 || pointer.y < 0 || pointer.x >= window.innerWidth || pointer.y >= window.innerHeight ||
                     now - lastTouch < 10000 || now - lastHeat < 600000 || Math.random() >= 0.03) return;
                 var node = document.createElement('div'); node.className = 'funny-pointer-heat'; node.setAttribute('aria-hidden', 'true');
-                document.body.appendChild(node);
+                stage.appendChild(node);
                 pointerHeat = {node:node,born:now,power:0,traceAt:0,steamAt:0,until:now+random(20000,30000),coolAt:0,coolingBonus:0,moveAt:now};
                 lastHeat = now;
             }
@@ -290,7 +292,7 @@
                 var offsets = gentle ? [[0,0]] : [[0,0],[-32,0],[32,0],[0,-32],[0,32]];
                 offsets.forEach(function (offset) {
                     var x = pointer.x+offset[0], y = pointer.y+offset[1], el = document.elementFromPoint(x,y);
-                    if (!el || el === document.body || /^(HTML|IFRAME|CANVAS|VIDEO)$/.test(el.tagName) || el.closest('[aria-hidden="true"],.funny-controls,.funny-stats') ||
+                    if (!el || el === document.body || (area && !content.contains(el)) || /^(HTML|IFRAME|CANVAS|VIDEO)$/.test(el.tagName) || el.closest('[aria-hidden="true"],.funny-controls,.funny-stats') ||
                         (el === document.activeElement && /^(INPUT|TEXTAREA|SELECT)$/.test(el.tagName)) || el.closest('[contenteditable]:not([contenteditable="false"])')) return;
                     var r = el.getBoundingClientRect();
                     if (r.width < 4 || r.height < 4) return;
@@ -572,7 +574,7 @@
             /** A group opens its portal before the weather starts drawing the same scene. */
             function readSkyBottom(upcoming) {
                 var api = window.funnyWeather;
-                return api && api.skyBottom ? api.skyBottom(upcoming) : 0;
+                return (api && api.skyBottom ? api.skyBottom(upcoming) : 0) || (area ? area.top : 0);
             }
 
             /** Centre height that clears the sky, including the sprite's bob and any raised umbrella. */
@@ -580,18 +582,24 @@
                 return skyBottom ? skyBottom + height * (outfit === 'umbrella' ? 0.95 : 0.5) + 6 : 0;
             }
 
+            /** Ignore targets covered by the fixed header or either side panel. */
+            function outsideWorkspace(x, y, margin) {
+                return area && (x < area.left + margin || x > area.right - margin || y < area.top);
+            }
+
             /** Finds a destination near the pointer, proportional to the viewport and apart from other visitors. */
             function safePosition(width, height, origin, outfit) {
                 var marginX = width / 2 + 20, marginY = height / 2 + 20;
                 var top = Math.max(marginY, minimumY(height, outfit));
-                if (window.innerWidth < width + 80 || window.innerHeight < height + 100 || top > window.innerHeight - marginY) return null;
-                var size = Math.min(window.innerWidth, window.innerHeight);
+                var left = area ? area.left : 0, right = area ? area.right : window.innerWidth;
+                if (right-left < width + 80 || window.innerHeight < height + 100 || top > window.innerHeight - marginY) return null;
+                var size = area ? Math.min(area.width,area.height) : Math.min(window.innerWidth, window.innerHeight);
                 var best = null, bestGap = -1;
                 // A nearby ring scales with the viewport; never push the visitor to a far corner.
                 for (var i = 0; i < 24; i++) {
                     var angle = random(0, Math.PI * 2), radius = origin ? random(size * 0.07, size * 0.14) : random(size * 0.23, size * 0.34);
                     var center = origin || pointer;
-                    var x = clamp(center.x + Math.cos(angle) * radius, marginX, window.innerWidth - marginX);
+                    var x = clamp(center.x + Math.cos(angle) * radius, left + marginX, right - marginX);
                     var y = clamp(center.y + Math.sin(angle) * radius, top, window.innerHeight - marginY);
                     var distance = Math.hypot(x - pointer.x, y - pointer.y);
                     if (distance < Math.max(width, size * 0.20)) continue;
@@ -617,6 +625,7 @@
                         if (bestCount > stored) window.localStorage.setItem(options.scoreKey, String(bestCount));
                     } catch (ignore) {}
                 }
+                if (scene && scene.score(caughtCount, escapedCount, bestCount)) return;
                 if (!stats) {
                     stats = document.createElement('div');
                     stats.className = 'funny-stats';
@@ -638,6 +647,7 @@
 
             /** Leaving the active tab ends this score, while the personal record survives. */
             function resetStats() {
+                if (scene) scene.score(0);
                 if (stats) stats.remove();
                 stats = caughtLabel = escapedLabel = bestLabel = null;
                 caughtCount = escapedCount = 0;
@@ -674,7 +684,7 @@
                     node.appendChild(sprite('present-open'));
                     var lid = sprite('present-lid'); lid.setAttribute('class', 'funny-present-lid'); node.appendChild(lid);
                 }
-                document.body.appendChild(node);
+                stage.appendChild(node);
                 var portal = {node:node,timers:[],gift:present && {x:origin.x,y:present.y+present.height*.35}};
                 portals.push(portal);
                 return portal;
@@ -2556,7 +2566,7 @@
                     if (pos.y<shell-6) return {};
                     if (pos.y>shell+15 || !act.drop.catch()) { endWeatherAct(v); return {}; }
                     act.bead=document.createElement('i'); act.bead.className='funny-shell-bead';
-                    act.bead.setAttribute('aria-hidden','true');document.body.appendChild(act.bead);
+                    act.bead.setAttribute('aria-hidden','true');stage.appendChild(act.bead);
                     act.from=v.x; edgePose(v,act,'rain-on-shell',now);
                 }
                 var t=clamp((now-act.since)/850,0,1), x,y;
@@ -4029,7 +4039,7 @@
             /** Shade borrows a visible edge; scrolling, removal or a changed rectangle invalidates it. */
             function shadeSpot(v, side, previous) {
                 var found = null, nearest = 180;
-                Array.prototype.slice.call(document.querySelectorAll('button,[id^="blockPortal_"],.listTable'), 0, 180).forEach(function (block) {
+                Array.prototype.slice.call(content.querySelectorAll('button,[id^="blockPortal_"],.listTable'), 0, 180).forEach(function (block) {
                     if (block===previous || block.closest('.funny-eaten,.funny-controls,[aria-hidden="true"],details:not([open]),[hidden]')) return;
                     var r = block.getBoundingClientRect(), style = window.getComputedStyle(block);
                     if (r.width < v.width + 20 || r.height < 8 || r.top < 0 || r.bottom > window.innerHeight - (side === 'top' ? 0 : v.height) || r.left < 0 || r.right > window.innerWidth ||
@@ -4040,7 +4050,7 @@
                         if (Math.abs(wind.x)>=Math.abs(wind.y)) { x=wind.x>0?r.right+v.width/2+6:r.left-v.width/2-6; y=(r.top+r.bottom)/2; }
                         else y=wind.y>0?r.bottom+v.height/2+6:r.top-v.height/2-6;
                     }
-                    if (y < minimumY(v.height, v.outfit)) return;
+                    if (y < minimumY(v.height, v.outfit) || outsideWorkspace(x, y, v.width/2)) return;
                     var marginY = side === 'top' ? v.height/2 : v.height;
                     if (side && (x<v.width || x>window.innerWidth-v.width || y<marginY || y>window.innerHeight-marginY)) return;
                     var distance = Math.hypot(x - v.x, y - v.y);
@@ -4442,7 +4452,7 @@
                     node.appendChild(particle);
                 }
                 var lifetime = crumbs ? weatherTrace(node, 'crumbs', 2000) : knocking ? 1450 : 750;
-                document.body.appendChild(node);
+                stage.appendChild(node);
                 var effect = {node:node,kind:kind,x:v.x,y:v.y, timer:window.setTimeout(function () { removeBurst(effect); }, lifetime)};
                 bursts.push(effect);
                 if (crumbs) v.crumbTrail = {x:v.x,y:v.y,time:performance.now()};
@@ -4454,9 +4464,9 @@
                 var minTop = Math.max(90, readSkyBottom(true) + 34);
                 var pool = characters().filter(function (name) { return name !== 'fly' && name !== 'mosquito' && name !== 'present'; }), positions = [];
                 if (!pool.length) return false;
-                Array.prototype.forEach.call(document.querySelectorAll('[id^="blockPortal_"]'), function (block) {
+                Array.prototype.forEach.call(content.querySelectorAll('[id^="blockPortal_"]'), function (block) {
                     var rect = block.getBoundingClientRect(), x = (rect.left + rect.right) / 2;
-                    if (rect.width > 80 && rect.height > 0 && rect.top >= minTop && rect.top < window.innerHeight - 40 && rect.left >= 0 && rect.right <= window.innerWidth && !block.closest('[aria-hidden="true"]') && Math.hypot(x - pointer.x, rect.top - pointer.y) > 180) positions.push({x:x,y:rect.top});
+                    if (!outsideWorkspace(x, rect.top, 34) && rect.width > 80 && rect.height > 0 && rect.top >= minTop && rect.top < window.innerHeight - 40 && rect.left >= 0 && rect.right <= window.innerWidth && !block.closest('[aria-hidden="true"]') && Math.hypot(x - pointer.x, rect.top - pointer.y) > 180) positions.push({x:x,y:rect.top});
                 });
                 if (!positions.length) return false;
                 var place = positions[Math.floor(Math.random() * positions.length)];
@@ -4466,7 +4476,7 @@
                 node.style.left = place.x - 34 + 'px';
                 node.style.top = place.y - 34 + 'px';
                 node.appendChild(sprite(pool[Math.floor(Math.random() * pool.length)]));
-                document.body.appendChild(node);
+                stage.appendChild(node);
                 peeker = {node:node,x:place.x,y:place.y - 18,timer:window.setTimeout(hidePeek, 5000)};
                 if (window.funnyWeather) window.funnyWeather.trigger('peek');
                 peeked = true;
@@ -4504,6 +4514,7 @@
                     reason === 'copy' ? {x: clamp(origin.x + random(-1.2, 1.2) * width, width / 2 + 20, window.innerWidth - width / 2 - 20),
                     y: clamp(origin.y + random(-1.2, 1.2) * height, height / 2 + 20, window.innerHeight - height / 2 - 20)} : safePosition(width, height, reason === 'manual' ? null : origin);
                 if (!destination) return false;
+                if (area) destination.x = clamp(destination.x, area.left + width/2 + 8, area.right - width/2 - 8);
                 var pond=character==='frog' ? frogPool() : null;
                 if (character==='frog' && options.mode==='auto' && !pond) return false;
                 if (timer) {
@@ -4559,10 +4570,11 @@
                 if (character === 'spiders') {
                     // A vertical entry must not pass through the stationary pointer.
                     if (Math.abs(destination.x - pointer.x) < 110) destination.x = clamp(pointer.x + (pointer.x < window.innerWidth / 2 ? 130 : -130), width, window.innerWidth - width);
+                    if (area) destination.x = clamp(destination.x, area.left + width/2, area.right - width/2);
                     visitor.x = destination.x; visitor.descending = true;
                     var line = document.createElement('div'); line.className = 'funny-spider-line'; line.setAttribute('aria-hidden', 'true');
                     [25, 60, 96].forEach(function (x) { var strand = document.createElement('i'); strand.style.left = x / 120 * 100 + '%'; line.appendChild(strand); });
-                    document.body.appendChild(line); visitor.thread = line; node.setAttribute('data-descending', 'true');
+                    stage.appendChild(line); visitor.thread = line; node.setAttribute('data-descending', 'true');
                 }
                 if (scene) scene.reveal();
                 visitors.push(visitor);
@@ -4575,7 +4587,7 @@
                 }
                 if (visitor.descending) visitor.y = visitor.from.y = skyBottom ? top : -height / 2;
                 positionVisitor(visitor, now);
-                document.body.appendChild(node);
+                stage.appendChild(node);
                 // Notifications already have their own sound.
                 if (reason !== 'notification' && !silent && character!=='hedgehog') playSound(character);
                 if (!frame) frame = window.requestAnimationFrame(animate);
@@ -4649,7 +4661,63 @@
                 }
             }
 
+            /** Let a free visitor explore one panel edge without summoning another group. */
+            function peekAtPanel(v, now, right) {
+                if (v.weatherAct || v.eating || v.munchTarget || !freeForWeather(v, now) || !sceneAvailable(v, now)) return false;
+                var edge = right ? area.right : area.left;
+                if (Math.abs(v.x - edge) > 250 || segmentDistance(pointer.x, pointer.y, v.x, v.y, edge, v.y) < 110) return false;
+                var ghost = ghostKinds.indexOf(v.character) >= 0;
+                v.atPanel = {start:now, from:v.x, to:edge + (right ? 1 : -1) * v.width * (ghost ? .58 : .08)};
+                v.node.setAttribute('data-panel', ghost ? 'pass' : right ? 'aida' : 'cat');
+                v.panelTried = true;
+                reserveScene([v], now, 2300);
+                return true;
+            }
+
+            /** The stage clips the hidden part of the sprite. Its visible part stays catchable. */
+            function panelMotion(v, now) {
+                var peek = v.atPanel, t = (now - peek.start) / 2300;
+                if (t >= 1 || now < v.fleeUntil || v.leaving || v.fear || v.pursuit || v.heatFlee) {
+                    v.atPanel = null;
+                    v.node.setAttribute('data-panel', '');
+                    return false;
+                }
+                var progress = Math.min(1, Math.min(t, 1-t) * 2.8);
+                v.x = peek.from + (peek.to - peek.from) * (1-Math.cos(progress * Math.PI)) / 2;
+                return true;
+            }
+
+            /** Use the panel's actual edge, including the overlay layout on small windows. */
+            function moveWorkspace(next, previous) {
+                area = next;
+                if (next.aida !== previous.aida) curiousAboutPanel = next.aida;
+                if (!active() || !visitors.length) return;
+                var now = performance.now();
+                // Old contact points no longer align with the page after the columns move.
+                marks.slice().forEach(removeMark);
+                retreatMunchers();
+                visitors.forEach(function (v) {
+                    if (v.leaving || v.exiting) return;
+                    if (v.atPanel) {
+                        v.x = v.atPanel.from; v.atPanel = null;
+                        v.node.setAttribute('data-panel', '');
+                    }
+                    if (previous.left > next.left && v.x < previous.left + 130 && !v.weatherAct && freeForWeather(v, now)) react(v, 'jump', now);
+                    var x = clamp(v.x, next.left + v.width/2 + 12, next.right - v.width/2 - 12);
+                    if (v.perch) takeOff(v, now);
+                    if (x !== v.x) {
+                        if (v.launched) v.from.x = x;
+                        if (v.node.animate) v.node.animate([{translate:(v.x-x)+'px 0'},{translate:'0px 0'}], {duration:380,easing:'ease-out'});
+                        v.x = x; v.trail = null;
+                    }
+                    v.destination.x = clamp(v.destination.x, next.left + v.width/2, next.right - v.width/2);
+                });
+            }
+
             function positionVisitor(v, now) {
+                if (area && !v.atPanel && !v.exiting && !v.leaving && !v.launched) {
+                    v.x = clamp(v.x, area.left + v.width/2, area.right - v.width/2);
+                }
                 // Even repulsion and pursuit cannot send a mouse through the viewport edge.
                 if (v.character === 'mouse' && !v.launched && !v.leaving) {
                     v.x = clamp(v.x, v.width / 2 + 8, window.innerWidth - v.width / 2 - 8);
@@ -4660,8 +4728,9 @@
                 v.node.style.transform = 'translate(' + (v.x - v.width / 2) + 'px,' + (v.y - v.height / 2 + bob) + 'px)';
                 if (v.thread) {
                     v.thread.style.left = (v.x - v.width / 2) + 'px'; v.thread.style.width = v.width + 'px';
-                    v.thread.style.top = skyBottom + 'px';
-                    v.thread.style.height = Math.max(0, v.y - v.height / 2 - skyBottom) + 'px';
+                    var anchor = area ? area.top : skyBottom;
+                    v.thread.style.top = anchor + 'px';
+                    v.thread.style.height = Math.max(0, v.y - v.height / 2 - anchor) + 'px';
                 }
                 var kind = trailKinds[v.character], winter = v.character === 'sleigh' || v.character === 'deer';
                 if (v.character === 'snowman') {
@@ -4678,12 +4747,12 @@
                 var footY = v.y + v.height * (v.character === 'sleigh' ? 0.26 : v.character === 'deer' ? 0.39 : v.character === 'snail' ? 0.3 : 0.5) + bob;
                 var escaping = v.exiting || now < v.fleeUntil || now - v.born >= v.lifetime || !!v.pursuit || !!v.fear || !!v.holeTarget;
                 var trailDelay = (kind ? (kind === 'feather' ? 1200 : 500) * (gentle ? 1.8 : 1) : 350) * (escaping ? 2.2 : 1) / (scene ? scene.quality() : 1);
-                if (v.trail && !(v.weatherAct && (/^(hidden-tracks|snow-tunnel)$/.test(v.weatherAct.kind) || (v.character==='mouse' && v.weatherAct.kind==='runner-ride'))) && !v.launched && !v.descending && !v.leaving && now - v.trail.time >= trailDelay && Math.hypot(v.x - v.trail.x, footY - v.trail.y) >= (kind ? 14 : 8)) {
+                if (v.trail && !v.atPanel && !(v.weatherAct && (/^(hidden-tracks|snow-tunnel)$/.test(v.weatherAct.kind) || (v.character==='mouse' && v.weatherAct.kind==='runner-ride'))) && !v.launched && !v.descending && !v.leaving && now - v.trail.time >= trailDelay && Math.hypot(v.x - v.trail.x, footY - v.trail.y) >= (kind ? 14 : 8)) {
                     if (kind) characterTrail(v, footY, kind, escaping);
                     if (!winter && window.funnyWeather) window.funnyWeather.trace(v.trail.x, v.trail.y, v.x, footY);
                     v.trail = null;
                 }
-                if (!v.trail || v.launched || v.descending) v.trail = {x:v.x,y:footY,time:now};
+                if (!v.trail || v.launched || v.descending || v.atPanel) v.trail = {x:v.x,y:footY,time:now};
                 if (v.character === 'muncher' && v.eaten.length && !v.launched && !v.leaving && v.crumbTrail &&
                     now - v.crumbTrail.time >= (gentle ? 500 : 300) && Math.hypot(v.x - v.crumbTrail.x, v.y - v.crumbTrail.y) >= 16) burst(v, 'crumb');
             }
@@ -4705,7 +4774,7 @@
 
             /** Encounters never override escape, departure or the pointer's personal space. */
             function availableForEncounter(v, now, clearance) {
-                return visitors.indexOf(v) >= 0 && v.character !== 'present' && !v.heatFlee && !v.launched && !v.descending && !v.leaving && !v.exiting && now >= v.fleeUntil &&
+                return visitors.indexOf(v) >= 0 && v.character !== 'present' && !v.heatFlee && !v.atPanel && !v.launched && !v.descending && !v.leaving && !v.exiting && now >= v.fleeUntil &&
                     now - v.born < v.lifetime - 2000 && Math.hypot(v.x - pointer.x, v.y - pointer.y) > (clearance === undefined ? 120 : clearance);
             }
 
@@ -5249,7 +5318,7 @@
                 v.perchAfter = performance.now() + 2500;
                 var best = null, nearest = onElement ? 320 : 230;
                 var selector = onElement ? 'button,input:not([type="hidden"]),select,textarea,a,span,label,h1,h2,h3,p,td,th,[id^="blockPortal_"]' : shelter ? 'button,[id^="blockPortal_"],.listTable' : '[id^="blockPortal_"]';
-                Array.prototype.slice.call(document.querySelectorAll(selector), 0, 180).forEach(function (block) {
+                Array.prototype.slice.call(content.querySelectorAll(selector), 0, 180).forEach(function (block) {
                     if ((onElement || shelter) && (block === v.lastPerch || block.closest('.funny-eaten,.funny-stats,.funny-controls,[aria-hidden="true"]') ||
                         block.closest('details:not([open]),[hidden]') ||
                         (document.activeElement && block.contains(document.activeElement)))) return;
@@ -5264,7 +5333,7 @@
                         y = r.bottom + v.height / 2 - 5;
                         if (y + v.height / 2 > window.innerHeight - 20 || segmentDistance(pointer.x, pointer.y, v.x, v.y, x, y) < 130) return;
                     }
-                    if (y < minimumY(v.height, v.outfit)) return;
+                    if (y < minimumY(v.height, v.outfit) || outsideWorkspace(x, y, v.width/2)) return;
                     var distance = Math.hypot(x - v.x, y - v.y);
                     if (distance >= nearest || Math.hypot(x - pointer.x, y - pointer.y) < 150 || visitors.some(function (other) {
                         return other !== v && other.perch && Math.hypot(x - other.perch.x, y - other.perch.y) < v.width + 12;
@@ -5333,7 +5402,7 @@
                     return !mark.reserved && (!mark.contact || ['web', 'gift', 'hole', 'puddle', 'swept-pile', 'cooling-flakes', 'meal-remains', 'snow-hat', 'snow-groove', 'gift-ribbon'].indexOf(mark.contact.kind) < 0);
                 })[0] || marks[0]);
                 node.setAttribute('aria-hidden', 'true');
-                document.body.appendChild(node);
+                stage.appendChild(node);
                 lifetime = weatherTrace(node, contact && contact.kind, lifetime);
                 var mark = {node:node,contact:contact,born:performance.now(),expires:performance.now() + lifetime,timer:0};
                 var thaws = contact && contact.kind === 'snow' && climate().warm;
@@ -5398,7 +5467,7 @@
             /** One short web spans the gap between separate visible elements, never a whole container. */
             function webGap(source, downwind) {
                 var a = source.getBoundingClientRect(), best = null, nearest = 180;
-                Array.prototype.slice.call(document.querySelectorAll('button,input:not([type="hidden"]),a,span,label,h1,h2,h3,p,td,th,[id^="blockPortal_"]'), 0, 180).forEach(function (el) {
+                Array.prototype.slice.call(content.querySelectorAll('button,input:not([type="hidden"]),a,span,label,h1,h2,h3,p,td,th,[id^="blockPortal_"]'), 0, 180).forEach(function (el) {
                     if (el === source || el.contains(source) || source.contains(el) || el.closest('.funny-stats,[aria-hidden="true"]') || el.closest('details:not([open]),[hidden]')) return;
                     var b = el.getBoundingClientRect(), style = window.getComputedStyle(el);
                     if (b.width < 10 || b.height < 10 || b.top < 0 || b.left < 0 || b.right > window.innerWidth || b.bottom > window.innerHeight ||
@@ -5547,6 +5616,12 @@
                     if (v.swallowed && !v.remainsCancelled) leaveMealRemains(v);
                     removeVisitor(v, !v.leaving || v.holeEscaped || v.pondEscaped); return;
                 }
+                // Aida may take focus immediately. Wait for a free visitor in the next active scene.
+                if (curiousAboutPanel && !v.atPanel && v.character !== 'mouse' && v.x > area.right - 250 &&
+                    peekAtPanel(v, now, true)) curiousAboutPanel = false;
+                if (area && area.left > 0 && !v.panelTried && !v.atPanel && elapsed > 3500 && v.x < area.left + 165 &&
+                    (v.character === 'cat' || v.character === 'blackcat' || ghostKinds.indexOf(v.character) >= 0)) peekAtPanel(v, now, false);
+                if (v.atPanel && panelMotion(v, now)) return;
                 if (v.insect && wind.speed>=24 && v.perch && !v.pursuit) takeOff(v,now);
                 weatherScenes(v, now, delta);
                 if (v.insect && !v.weatherAct && wind.speed>=24 && now>=(v.windRestAfter || 0) && sceneAvailable(v,now)) startWindRest(v,now);
@@ -5637,8 +5712,9 @@
                         v.x += wind.x * wind.speed * 0.18 * delta;
                         v.y += wind.y * wind.speed * 0.18 * delta;
                     }
-                    if (v.character !== 'mouse' && (v.x < v.width / 2 || v.x > window.innerWidth - v.width / 2 || v.y < v.height / 2 || v.y > window.innerHeight - v.height / 2)) v.exiting = true;
-                    if (v.character !== 'mouse' && (v.x < -v.width / 2 || v.x > window.innerWidth + v.width / 2 || v.y < -v.height / 2 || v.y > window.innerHeight + v.height / 2)) {
+                    var left = area ? area.left : 0, right = area ? area.right : window.innerWidth;
+                    if (v.character !== 'mouse' && (v.x < left + v.width / 2 || v.x > right - v.width / 2 || v.y < v.height / 2 || v.y > window.innerHeight - v.height / 2)) v.exiting = true;
+                    if (v.character !== 'mouse' && (v.x < left - v.width / 2 || v.x > right + v.width / 2 || v.y < -v.height / 2 || v.y > window.innerHeight + v.height / 2)) {
                         removeVisitor(v, true);
                         return;
                     }
@@ -5653,8 +5729,8 @@
                     return;
                 }
                 var marginX = v.width / 2 + 20, marginY = v.height / 2 + 20;
-                if (v.x < marginX) v.wander.x = Math.abs(v.wander.x);
-                if (v.x > window.innerWidth - marginX) v.wander.x = -Math.abs(v.wander.x);
+                if (v.x < (area ? area.left : 0) + marginX) v.wander.x = Math.abs(v.wander.x);
+                if (v.x > (area ? area.right : window.innerWidth) - marginX) v.wander.x = -Math.abs(v.wander.x);
                 if (v.y < Math.max(marginY, minimumY(v.height) + 20)) v.wander.y = Math.abs(v.wander.y);
                 if (v.y > window.innerHeight - marginY) v.wander.y = -Math.abs(v.wander.y);
                 v.x += v.wander.x * 6 * delta; v.y += v.wander.y * 6 * delta;
@@ -5675,8 +5751,8 @@
                 }
                 if (v.wander) {
                     var marginX = v.width / 2 + 35, marginY = v.height / 2 + 35;
-                    if (v.x < marginX) v.wander.x = Math.abs(v.wander.x);
-                    if (v.x > window.innerWidth - marginX) v.wander.x = -Math.abs(v.wander.x);
+                    if (v.x < (area ? area.left : 0) + marginX) v.wander.x = Math.abs(v.wander.x);
+                    if (v.x > (area ? area.right : window.innerWidth) - marginX) v.wander.x = -Math.abs(v.wander.x);
                     if (v.y < Math.max(marginY, top + 20)) v.wander.y = Math.abs(v.wander.y);
                     if (v.y > window.innerHeight - marginY) v.wander.y = -Math.abs(v.wander.y);
                     if (distance < 140 && dx * v.wander.x + dy * v.wander.y < 0) {
@@ -5724,7 +5800,7 @@
                     crumb.style.transform = 'translate(' + random(-16, 15) + 'px,' + random(11, 20) + 'px) rotate(' + random(-35, 35) + 'deg)';
                     node.appendChild(crumb);
                 }
-                document.body.appendChild(node);
+                stage.appendChild(node);
                 weatherTrace(node, 'crumbs', 0);
                 v.mealMarks.push(node);
             }
@@ -5770,7 +5846,7 @@
             function mealPoint(v, rect) {
                 var point = {x:clamp(rect.left + rect.width / 2, v.width / 2, window.innerWidth - v.width / 2),
                     y:clamp(rect.top + rect.height / 2, v.height / 2, window.innerHeight - v.height / 2)};
-                if (point.y < minimumY(v.height, v.outfit)) return null;
+                if (point.y < minimumY(v.height, v.outfit) || outsideWorkspace(point.x, point.y, v.width/2)) return null;
                 return segmentDistance(pointer.x, pointer.y, v.x, v.y, point.x, point.y) < Math.max(90, v.width) ? null : point;
             }
 
@@ -5781,7 +5857,7 @@
 
             /** Eat visible inner content across the page before returning to its emptied containers. */
             function findMeal(v) {
-                var nodes = document.body.querySelectorAll('*'), focus = document.activeElement;
+                var nodes = (area ? content : document.body).querySelectorAll('*'), focus = document.activeElement;
                 var meals = [], containers = new Set(), eatenParents = new Set(), hidden = new Set();
                 for (var i = 0; i < nodes.length && i < 4000; i++) {
                     var el = nodes[i];
@@ -5867,6 +5943,12 @@
 
             function movePointer(event) {
                 pointerSeen = typeof event.clientX === 'number' && typeof event.clientY === 'number';
+                if (pointerSeen && outsideWorkspace(event.clientX, event.clientY, 0)) {
+                    pointerSeen = false;
+                    pointer.x = event.clientX; pointer.y = event.clientY;
+                    clearPointerHeat();
+                    return;
+                }
                 if (pointerHeat && pointerSeen) {
                     // Fast travel sheds heat; normalize by the viewport so resolution does not change the gesture.
                     var now = performance.now(), travel = Math.hypot(event.clientX-pointer.x,event.clientY-pointer.y)/Math.hypot(window.innerWidth,window.innerHeight);
@@ -5894,6 +5976,11 @@
 
             /** Returning to focus starts fresh, even if an automatic appearance was nearly due before leaving. */
             function syncActivity(event) {
+                if (event && event.type === 'strength') {
+                    gentle = scene.gentle();
+                    visitors.forEach(function (v) { v.node.classList[gentle ? 'add' : 'remove']('funny-gentle'); });
+                    return;
+                }
                 // Some browsers still report hasFocus() during blur; the event must win immediately.
                 if (event && event.type === 'blur') focused = false;
                 if (event && (event.type === 'focus' || event.type === 'pageshow')) focused = true;
@@ -5903,7 +5990,7 @@
                     window.clearTimeout(timer);
                     timer = 0;
                     clearVisitors(event && event.type === 'blur' && document.visibilityState === 'visible' && !printing && !reducedMotion.matches);
-                    if (!event || event.type !== 'focusin') resetStats();
+                    if (!event || (event.type !== 'focusin' && event.type !== 'focusout')) resetStats();
                     touchStart = lastTap = null;
                     stopSound();
                 } else {
@@ -5913,6 +6000,7 @@
             }
 
             function isBlank(target) {
+                if (area && !content.contains(target)) return false;
                 if (!(target instanceof Element) || target.closest('a,button,input,textarea,select,label,summary,[role="button"],[role="link"],[role="textbox"],[contenteditable]:not([contenteditable="false"]),[onclick],[ondblclick],[tabindex],[draggable="true"]')) return false;
                 if (String(window.getSelection() || '').trim()) return false;
                 for (var i = 0; i < target.childNodes.length; i++) {
@@ -5923,6 +6011,7 @@
 
             /** Releases unique visitors in under two seconds, using a distant portal for automatic appearances. */
             function summon(reason) {
+                if (reason === 'manual' && outsideWorkspace(pointer.x, pointer.y, 0)) return false;
                 if (!charactersEnabled) {
                     if (reason === 'manual' && active() && window.funnyWeather) window.funnyWeather.trigger(reason);
                     return false;
@@ -5935,7 +6024,7 @@
                 var count = Math.min(gentle ? 1 : 1 + Math.floor(Math.random() * 7), pool.length, visitorLimit() - visitors.length);
                 if (count <= 0) return false;
                 var width = Math.min(pool.indexOf('sleigh') !== -1 ? 120 : 76, Math.min(window.innerWidth, window.innerHeight) * 0.25);
-                var outfit = skyBottom && window.funnyWeather.current().indexOf('rain') >= 0 ? 'umbrella' : '';
+                var outfit = skyBottom && window.funnyWeather && window.funnyWeather.current().indexOf('rain') >= 0 ? 'umbrella' : '';
                 var height = width * 5 / 6;
                 var origin = reason === 'manual' ? {x: pointer.x, y: Math.max(pointer.y, minimumY(height, outfit))} : safePosition(width, height, null, outfit);
                 if (!origin) return false;
@@ -6060,6 +6149,7 @@
             window.addEventListener('afterprint', function () { printing = false; syncActivity(); });
             window.addEventListener('resize', clearVisitors);
             if (scene) scene.subscribe(syncActivity);
+            if (area) scene.onLayout(moveWorkspace);
             reducedMotion.addEventListener('change', syncActivity);
             schedule();
         }

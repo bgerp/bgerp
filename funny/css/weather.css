@@ -108,3 +108,12 @@
 @keyframes funny-refreeze-window { 0% { scale:.3; opacity:0; } 22%,50% { scale:1; opacity:1; background:transparent; } 82% { background:#d9eef4b5; } to { opacity:0; } }
 .funny-weather-grounded-leaf .funny-weather-leaf { animation:none; transform:scaleY(.5) rotate(-5deg); transition:transform .25s; }
 .funny-weather-collar-bead { position:absolute; width:7px; height:9px; margin:-3px; border-radius:54% 46% 55% 45%; background:radial-gradient(circle at 32% 28%,#f0fcff 8%,#9dc8d9 35%,#5990a8 85%); pointer-events:none; }
+
+/* The header stays clear even when there is no sun or moon in the forecast. */
+.funny-stage .funny-weather-clouds { top: var(--funny-top); }
+.v2-dark .funny-weather-sun { filter: brightness(.8) saturate(.75); box-shadow: 0 0 64px 26px #ffc66a24; }
+.v2-dark .funny-weather-moon { filter: brightness(.84); }
+.v2-dark .funny-weather-clouds { opacity: .63; }
+.v2-dark .funny-weather-fog { opacity: .31; background: repeating-linear-gradient(174deg, transparent 0%, #72899f66 14%, #a9bed588 20%, transparent 31%); }
+.v2-dark .funny-weather-bank { background-color: #83c8e4bf; }
+.v2-dark .funny-weather-lightning { filter: brightness(.78); }

@@ -68,6 +68,24 @@ function environment(settings = {}, config = {}) {
         requestAnimationFrame(fn) { const id = ++serial; raf.set(id, fn); return id; }, cancelAnimationFrame:id => raf.delete(id),
         render_notificationsCnt(data) { window.originalCalls = (window.originalCalls || 0) + 1; return data.cnt; }
     });
+    // Small synthetic v2 shell. Keep actual viewport coordinates, including its scrollbar.
+    const shell=config.v2;
+    if(shell) {
+        const app=new Element(),header=new Element(),side=new Element(),panel=new Element(),content=new Element();
+        Object.assign(shell,{app,header,side,panel,content});
+        document.documentElement=new Element();
+        document.documentElement.clientWidth=window.innerWidth-15;
+        for(const node of [document.documentElement,app,panel])node.classList.contains=name=>node.className.split(' ').includes(name);
+        header.rect={left:240,right:985,bottom:54};side.rect={right:240};
+        panel.rect={width:345};panel.className='v2-side-panel v2-aida';
+        content.querySelectorAll=()=>[];
+        app.querySelector=selector=>({'.v2-topbar':header,'.v2-sidebar':side,'.v2-side-panel':panel,'.v2-content':content})[selector];
+        document.querySelector=selector=>selector==='.v2-app'?app:selector==='.v2-topbar > .v2-notify'?{parentNode:header}:
+            shell.popup && selector.includes(shell.popup)?panel:null;
+        document.querySelectorAll=selector=>shell.picker && selector.includes(shell.picker)?[{getClientRects:()=>[{}]}]:[];
+        header.insertBefore=node=>{shell.menu=node;};
+        window.sessionStorage={getItem:key=>storage.get(key),setItem:(key,value)=>storage.set(key,value)};
+    }
     window.top = window.self = window;
     const traces=[], weatherTriggers=[];
     if(config.weather) window.funnyWeather={current:()=>config.weather,trace:(...args)=>traces.push(args),trigger:reason=>weatherTriggers.push(reason),wind:()=>config.wind || {x:0,y:0,speed:0}};
@@ -77,7 +95,7 @@ function environment(settings = {}, config = {}) {
     if (config.realWeather) window.funnyWeather.init({mode:'on',icon:'cloudy',expires:Infinity,standalone:settings.mode==='off',frequency:'normal'});
     const options=Object.assign({mode:'auto', characters:['ghost'], trigger:'random',sound:'yes',spriteUrl:'/characters.svg',easterDates:{2026:'2026-04-12',2027:'2027-05-02'}},settings);
     window.funnyEffects.init(options);
-    const visitors = () => document.body.children.filter(n => n.className.includes('funny-visitor'));
+    const visitors = () => (shell ? window.funnyScene.stage() : document.body).children.filter(n => n.className.includes('funny-visitor'));
     const center = node => {const m = node.style.transform.match(/translate\(([-\d.]+)px,([-\d.]+)px\)/); return {x:Number(m[1])+parseFloat(node.style.width)/2,y:Number(m[2])+parseFloat(node.style.height)/2};};
     function tick(ms, step=16) {
         const end = now+ms;
@@ -88,6 +106,7 @@ function environment(settings = {}, config = {}) {
         }
     }
     const blank = new Element();
+    if(shell)shell.content.appendChild(blank);
     const event = (extra={}) => Object.assign({target:blank,button:0,clientX:500,clientY:400,pointerType:'mouse'},extra);
     const click = extra => {document.emit('pointerdown',event(extra));document.emit('dblclick',event(extra));};
     const touch = (x,y) => {document.emit('pointerdown',event({pointerType:'touch',clientX:x,clientY:y}));tick(50);document.emit('pointerup',event({pointerType:'touch',clientX:x,clientY:y}));};
@@ -410,6 +429,95 @@ check('v2 inserts a single non-blocking menu beside the bell and preserves pause
     assert(menu.className.includes('funny-paused'));assert(!menu.open);
     actions.children[2].emit('click');assert(!menu.className.includes('funny-paused'));
     e.click();assert.equal(e.visitors().length,1);assert.equal(header.length,1);
+});
+check('v2 pickers, dialogs, Aida and dragging release both controllers only after a fresh wait',()=>{
+    for(const kind of ['.v2-dropdown.open','.select2-container--open','dialog[open]','.datepick-popup','#v2-combo-options','dragstart','pointermove','aida']) {
+        const shell={},e=environment({trigger:'both',mode:'selected',characters:['elf','cat']},{v2:shell,scene:true,realWeather:true,random:()=>.5});
+        e.click();e.tick(40);assert(e.window.funnyWeather.visible());assert(e.visitors().length);
+        if(kind==='dragstart'||kind==='pointermove')e.document.emit(kind,e.event({buttons:1}));
+        else if(kind==='aida'){
+            shell.app.classList.add('v2-panel-open');shell.app.emit('transitionend',{target:shell.panel});
+            shell.panel.emit('pointerenter');
+        } else {
+            if(['.datepick-popup','#v2-combo-options'].includes(kind))shell.picker=kind;else shell.popup=kind;
+            e.document.emit('click');
+        }
+        e.tick(50);assert(e.window.funnyScene.paused(),kind);assert(!e.window.funnyWeather.visible());assert.equal(e.visitors().length,0);
+        e.tick(150000,150000);idleNotification(e);assert.equal(e.visitors().length,0);assert(!e.window.funnyWeather.visible());
+        shell.picker=shell.popup=null;e.document.emit('dragend');shell.panel.emit('pointerleave');e.tick(16);
+        assert(!e.window.funnyScene.paused());e.tick(89999,89999);assert.equal(e.visitors().length,0);
+        e.tick(1);assert(e.window.funnyWeather.visible());assert(e.visitors().length);
+    }
+});
+check('v2 controls use a forecast snapshot, a timed pause, tab mute and temporary gentle strength',()=>{
+    const shell={},storage=new Map(),settings={mode:'selected',characters:['cat','elf'],scoreKey:'profile',forecast:{expires:Infinity,icon:'rain',temperature:8.7},labels:{rain:'Rain',forecast:'Forecast',minute:'min'}};
+    const e=environment(settings,{v2:shell,scene:true,realWeather:true,storage,random:()=>.5});
+    e.click();e.tick(1800);const [summary,menu]=shell.menu.children;
+    assert(summary.title.includes('Forecast - Rain · 9 °C'));
+    const [pause,,resume,mute,gentle]=menu.children;
+    mute.emit('click');assert.equal(mute.attrs['aria-pressed'],'true');
+    assert(!e.window.funnyScene.cue(0,200,()=>{},'wind'));assert(!e.window.funnyScene.cue(1,200,()=>{},'elf'));
+    gentle.emit('click');assert(e.visitors().every(n=>n.className.includes('funny-gentle')));
+    pause.emit('click');assert(summary.title.includes('15 min'));
+    e.tick(61100,1000);assert(summary.title.includes('14 min'));assert(e.window.funnyScene.paused());
+    resume.emit('click');e.click();e.tick(1800);assert.equal(e.visitors().length,1);
+    const next=environment(settings,{scene:true,v2:{},storage});
+    assert(!next.window.funnyScene.gentle());assert(!next.window.funnyScene.cue(1,200,()=>{},'elf'));
+    const other=environment(settings,{scene:true,v2:{}});
+    assert(other.window.funnyScene.cue(1,200,()=>{},'elf'));
+});
+check('v2 first catch shows the score beside the bell, keeps the record in the menu and clears both on blur',()=>{
+    const shell={},e=environment({mode:'selected',characters:['cat'],labels:{caught:'Hit',escaped:'Out',best:'Best'}},{scene:true,v2:shell});
+    e.click();e.tick(1000);
+    const [summary,menu]=shell.menu.children;
+    assert.equal(summary.children.length,1);
+    const {x,y}=e.center(e.visitors()[0]);e.document.emit('pointermove',e.event({clientX:x,clientY:y}));
+    assert.equal(summary.children[1].children[0].textContent,'1');assert.equal(menu.children.at(-1).textContent,'Best: 1');
+    assert(!e.document.body.children.some(n=>n.className==='funny-stats'));
+    shell.menu.open=true;e.document.emit('toggle');e.tick(16);assert.equal(e.visitors().length,0);
+    menu.children[0].emit('click');e.document.emit('toggle');e.tick(16);
+    assert.equal(summary.children[1].children[0].textContent,'1');
+    e.window.emit('blur');assert.equal(summary.children.length,1);assert.equal(menu.children.length,5);
+});
+check('v2 stage keeps portals beneath the bar, spiders tethered to it and effects outside navigation',()=>{
+    const shell={},e=environment({mode:'selected',characters:['spiders']},{scene:true,v2:shell,realWeather:true});
+    const stage=e.window.funnyScene.stage();
+    assert.equal(stage.style.clipPath,'inset(54px 0px 0px 240px)');
+    e.click({clientX:40,target:shell.side});assert.equal(e.visitors().length,0);assert(!e.window.funnyWeather.visible());
+    e.click();e.tick(300);
+    const thread=stage.children.find(n=>n.className==='funny-spider-line');
+    assert.equal(thread.style.top,'54px');assert(e.center(e.visitors()[0]).y>186);
+    shell.app.classList.add('v2-panel-open');shell.app.emit('transitionend',{target:shell.panel});
+    assert.equal(stage.style.clipPath,'inset(54px 345px 0px 240px)');
+    e.tick(2000);assert(e.center(e.visitors()[0]).x<=640);assert(!stage.children.includes(thread));
+});
+check('v2 cats peek, ghosts pass behind the sidebar and nearby visitors jump on collapse',()=>{
+    for(const character of ['cat','ghost','elf']) {
+        const shell={},e=environment({mode:'selected',characters:[character]},{scene:true,v2:shell,random:()=>.5});
+        e.click();e.tick(800);
+        const actor=e.visitors()[0];
+        assert(e.center(actor).x<370);
+        if(character==='elf'){
+            shell.side.rect.right=shell.header.rect.left=0;
+            shell.app.emit('transitionend',{target:shell.side});
+            assert.equal(actor.attrs['data-reaction'],'jump');
+        } else {
+            e.tick(3700);
+            assert.equal(actor.attrs['data-panel'],character==='cat'?'cat':'pass');
+            assert(e.center(actor).x<240);
+            e.tick(2000);assert.equal(actor.attrs['data-panel'],'');assert(e.center(actor).x>=240);
+        }
+        assert.equal(e.visitors().length,1);
+    }
+});
+check('v2 Aida invites a single existing visitor, but actual panel focus has priority',()=>{
+    const shell={},e=environment({mode:'selected',characters:['elf']},{scene:true,v2:shell,random:()=>.5});
+    e.click({clientX:900});e.tick(1000);
+    shell.app.classList.add('v2-panel-open');shell.app.emit('transitionend',{target:shell.panel});
+    e.tick(1100);assert.equal(e.visitors().length,1);assert.equal(e.visitors()[0].attrs['data-panel'],'aida');
+    const field=new e.Element();shell.panel.appendChild(field);e.document.activeElement=field;
+    e.document.emit('focusin',{target:field});e.tick(16);
+    assert(e.window.funnyScene.paused());assert.equal(e.visitors().length,0);
 });
 check('a focused editor blocks visitors and standalone weather until a full idle interval after focusout',()=>{
     for(const mode of ['selected','off']) {
