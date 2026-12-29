@@ -162,7 +162,7 @@ function v2Init(comboLabels, cellLabels, editorCss) {
         });
     }
 
-    // Бързо меню (от modernTheme.js), без вградения режим - там търсенето би се отворило в панела
+    // Бързо търсене (от modernTheme.js), без вградения режим - там търсенето би се отворило в панела
     if (!isEmbed && typeof quickMenuActions == 'function') quickMenuActions();
 
     $(window).smartresize(function () {

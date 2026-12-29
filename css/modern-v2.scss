@@ -823,7 +823,7 @@ body > *, .v2-sidebar > * {
     border: 1px solid $ui-border;
     border-radius: $ui-radius;
     padding: 0 8px 0 10px;
-    transition: border-color 0.15s ease, box-shadow 0.15s ease, background-color 0.15s ease;
+    transition: border-color 0.15s ease, background-color 0.15s ease;
     .v2-search-icon {
         display: inline-flex;
         flex: 0 0 auto;
@@ -920,82 +920,67 @@ body > *, .v2-sidebar > * {
     opacity: 0 !important;
 }
 
-/* бързо меню - Ctrl+K */
-#quick-menu {
-    width: 520px;
-    max-width: 92vw;
-    margin: 12vh auto auto;
-    padding: 10px;
-    box-sizing: border-box;
-    background: $ui-surface;
-    color: $ui-text;
-    border: 1px solid $ui-border;
-    border-radius: $ui-radius-lg;
-    box-shadow: $ui-shadow-lg;
-    &::backdrop {
-        background: rgba(16, 24, 40, 0.35);
+/* бързо търсене - Ctrl+K */
+// Над левия панел, за да се затъмни и той
+#framecontentTop.v2-topbar:has(.v2-search.open.quick-typing) {
+    z-index: 1001;
+}
+
+.v2-search {
+    .v2-search-types a.selected {
+        background-color: var(--ui-accent-ring);
     }
-    input {
-        box-sizing: border-box;
-        width: 100%;
-        height: 40px;
-        padding: 4px 12px;
-        font-size: 1.05em;
+    &.open.quick-typing {
+        box-shadow: 0 0 0 200vmax rgba(16, 24, 40, 0.35);
+        .v2-search-types {
+            max-height: unquote("calc(100vh - 70px)");
+            overflow-y: auto;
+        }
+        .wide & .v2-search-types {
+            width: 100%;
+        }
     }
-    a {
+    &.quick-found .v2-search-recent {
+        display: none;
+    }
+    .quick-search a {
         display: flex;
         justify-content: space-between;
-        padding: 7px 10px;
-        color: $ui-text !important;
-        text-decoration: none !important;
-        border-radius: $ui-radius-sm;
-        &:hover {
-            background: $ui-bg-hover;
-        }
-        &.selected {
-            background: var(--ui-accent-soft);
-        }
-    }
-    small {
-        margin-left: 15px;
-        color: $ui-text-muted;
-    }
-    .quick-menu-item {
-        margin: 2px 0 2px 8px;
-        font-weight: 600;
+        margin: 2px 0;
+        padding: 6px 10px !important;
         border-left: 4px solid $ui-link;
         border-radius: 0 $ui-radius-sm $ui-radius-sm 0;
     }
-    .quick-menu-tab {
-        margin: 1px 0 1px 28px;
-        padding: 5px 10px;
-        font-size: 0.95em;
-        border-left: 4px solid $st-active;
-        border-radius: 0 $ui-radius-sm $ui-radius-sm 0;
+    .quick-search a.quick-search-tab {
+        border-left-color: $st-active;
     }
-    .quick-menu-docs {
-        margin-top: 6px;
-        border-top: 1px solid $ui-border;
-        border-radius: 0;
+    .quick-search a.quick-search-class {
+        border-left-color: $ui-text-muted;
+    }
+    .quick-search span {
+        font-weight: 600;
+    }
+    .quick-search small {
+        margin-left: 15px;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+        color: $ui-text-muted;
     }
 }
 
-#quick-menu-list {
-    max-height: 50vh;
-    margin-top: 8px;
-    overflow-y: auto;
-}
-
-.quick-menu-group {
+.quick-search-title {
+    margin-top: 6px;
     padding: 8px 10px 3px;
     font-size: 0.72em;
     font-weight: 600;
     text-transform: uppercase;
     letter-spacing: 0.05em;
     color: $ui-text-muted;
+    border-top: 1px solid $ui-border;
 }
 
-.quick-menu-empty {
+.quick-search-empty {
     padding: 7px 10px;
     color: $ui-text-muted;
 }
