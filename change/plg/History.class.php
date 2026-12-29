@@ -8,7 +8,7 @@
  * @package   change
  *
  * @author    Ivelin Dimov <ivelin_pdimov@abv.bg>
- * @copyright 2006 - 2026 Experta OOD
+ * @copyright 2006 - 2026 Experta EOOD
  * @license   GPL 3
  *
  * @since     v 0.1
@@ -44,6 +44,25 @@ class change_plg_History extends core_Plugin
 
 
     /**
+     * Стойността за сравнение - формата презаписва разделителя между имейлите, а това не е промяна
+     *
+     * @param core_Mvc $mvc
+     * @param string $field
+     * @param string $value
+     * @return string
+     */
+    private static function getComparableValue($mvc, $field, $value)
+    {
+        $type = $mvc->fields[$field]->type ?? null;
+        if ($type instanceof type_Emails) {
+            return type_Emails::fromArray(type_Emails::toArray($value, type_Emails::ALL));
+        }
+
+        return $value;
+    }
+
+
+    /**
      * Връща хеша на новите полета
      *
      * @param core_Mvc $mvc
@@ -62,7 +81,7 @@ class change_plg_History extends core_Plugin
             $fieldArr[$field] = property_exists($rec, $field) ? trim($rec->{$field} ?? '') : tr($exRec->{$field});
             $noArr[$field] = $fieldArr[$field];
 
-            $fieldArr[$field] = (string) $fieldArr[$field];
+            $fieldArr[$field] = self::getComparableValue($mvc, $field, (string) $fieldArr[$field]);
             $fieldArr[$field] = str_replace("\n\r", '', $fieldArr[$field]);
             $fieldArr[$field] = str_replace("\r\n", '', $fieldArr[$field]);
             $fieldArr[$field] = str_replace("\n", '', $fieldArr[$field]);
@@ -90,7 +109,7 @@ class change_plg_History extends core_Plugin
             $exRec = $mvc->fetch($rec->id, '*', false);
             if ($exRec) {
                 foreach ($loggableFields as $field){
-                    $fieldArr[$field] = trim($exRec->{$field} ?? '');
+                    $fieldArr[$field] = self::getComparableValue($mvc, $field, trim($exRec->{$field} ?? ''));
                     $noArr[$field] = $fieldArr[$field];
                     $fieldArr[$field] = str_replace("\n\r", '', $fieldArr[$field]);
                     $fieldArr[$field] = str_replace("\r\n", '', $fieldArr[$field]);

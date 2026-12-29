@@ -115,6 +115,8 @@ class cond_type_Varchar extends cond_type_abstract_Proto
             }
 
             // Моделът може да подрежда и проверява избора според записа, на който е параметърът
+            // Някои драйвери подават целия запис вместо ид
+            $domainId = is_object($domainId) ? ($domainId->id ?? null) : $domainId;
             if (isset($domainClass, $domainId)) {
                 $params['domainClass'] = $domainClass;
                 $params['domainId'] = $domainId;
