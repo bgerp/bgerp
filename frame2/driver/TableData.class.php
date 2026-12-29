@@ -9,7 +9,7 @@
  * @package   frame2
  *
  * @author    Ivelin Dimov <ivelin_pdimov@abv.bg>
- * @copyright 2006 - 2023 Experta OOD
+ * @copyright 2006 - 2026 Experta EOOD
  * @license   GPL 3
  *
  * @since     v 0.1
@@ -1083,12 +1083,12 @@ abstract class frame2_driver_TableData extends frame2_driver_Proto
         $newValuesToCheck = $oldValuesToCheck = array();
         
         // Извличане на стойностите за следене от текущата версия
-        if (is_array($rec->data->recs)) {
+        if (is_array($rec->data->recs ?? null)) {
             $newValuesToCheck = static::extractFieldsFromArr($rec->data->recs, $newFieldsToCheck);
         }
         
-        // Извличане на стойностите за следене от предишната версия
-        if (is_array($oldRec->data->recs)) {
+        // Извличане на стойностите за следене от предишната версия (при грешка в нея данните са текст)
+        if (is_array($oldRec->data->recs ?? null)) {
             $oldValuesToCheck = static::extractFieldsFromArr($oldRec->data->recs, $newFieldsToCheck);
         }
        

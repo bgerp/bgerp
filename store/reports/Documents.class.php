@@ -718,8 +718,8 @@ class store_reports_Documents extends frame2_driver_TableData
             return true;
         }
         $oldRec = $all[key($all)]->oldRec;
-        $dataRecsNew = $rec->data->recs;
-        $dataRecsOld = $oldRec->data->recs;
+        $dataRecsNew = $rec->data->recs ?? null;
+        $dataRecsOld = $oldRec->data->recs ?? null;
         
         if (!is_array($dataRecsOld)) {
             

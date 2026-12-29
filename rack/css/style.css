@@ -40,12 +40,12 @@
 }
 
 .rack_Zones .rack-zone-head:not(.zonesCommonRow) a,
-.rack_Zones .zonesCommonRow .row-added a {
+.rack_Zones .zonesCommonRow .row-added > td:not([colspan]) a {
     color: #badeff;
 }
 
 .rack_Zones .rack-zone-head:not(.zonesCommonRow) .quiet,
-.rack_Zones .zonesCommonRow .row-added .quiet {
+.rack_Zones .zonesCommonRow .row-added > td:not([colspan]) .quiet {
     color: #ddd !important;
 }
 
@@ -63,6 +63,15 @@
     margin-bottom: 0;
     width: 100%;
 }
+
+/* core_TableView копира row-added и върху реда с вложените движения.
+   Те имат собствен фон по състояние и не наследяват белия текст на артикула. */
+.rack_Zones .zonesCommonRow .simpleTable {
+    background-color: var(--ui-surface, #fff);
+    color: var(--ui-text, #000);
+}
+.rack_Zones .zonesCommonRow .simpleTable a { color: var(--ui-link, #004488); }
+.rack_Zones .zonesCommonRow .simpleTable span.quiet { color: inherit; }
 
 .rack_Zones .zonesCommonRow tr.state-active { background: var(--rack-active, #ffeedd) !important; }
 .rack_Zones .zonesCommonRow tr.state-active:hover { background: var(--rack-active-hover, #f7c58b) !important; }
@@ -128,7 +137,7 @@ html:not(.v2-dark) .singleView .rack_ZoneDetails .minusImg {
     max-width: none !important;
 }
 
-.rack_Zones .row-added .red { color: #ffbcbe !important; }
+.rack_Zones .row-added > td:not([colspan]) .red { color: #ffbcbe !important; }
 
 .zoneLighter > td {
     max-width: none !important;
