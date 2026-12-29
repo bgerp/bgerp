@@ -981,6 +981,8 @@ async function testPictureShortcut() {
     let frame = await shortcut();
     check(!preview() && !frame.contentDocument.querySelector('.fm-choice') &&
         find('dialog.ef-frame-dialog[open] strong').textContent === 'Insert picture', 'picture without selection starts a fresh common picker');
+    check(document.activeElement === frame && frame.contentDocument.activeElement.id === 'ulfile',
+        'the picture picker accepts paste immediately without a click');
     await closePicker(true);
     check(editor.value === before + after, 'cancel picture shortcut without edits');
     frame = await shortcut();
@@ -1193,6 +1195,11 @@ async function testRichSelection() {
     await closePicker();
     check(editor.value === 'first last' && !started.includes('ignore.txt'), 'Close discards an unstarted selection');
     doc = await prepare(false, 'undoImage.png');
+    check(document.activeElement === doc.defaultView.frameElement && doc.activeElement.id === 'uploadBtn' &&
+        !started.includes('undoImage.png'), 'pasting a picture focuses Upload and waits for confirmation');
+    const key = {bubbles:true, cancelable:true, ctrlKey:true, code:'KeyV'};
+    check(!doc.activeElement.dispatchEvent(new KeyboardEvent('keydown', {...key, repeat:true})) &&
+        doc.activeElement.dispatchEvent(new KeyboardEvent('keydown', key)), 'holding paste is blocked but a fresh paste is allowed');
     doc.querySelector('#uploadBtn').click();
     await waitFor(() => blocked.has('undoImage.png'));
     blocked.get('undoImage.png')();
