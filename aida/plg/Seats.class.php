@@ -116,7 +116,7 @@ class aida_plg_Seats extends core_Plugin
     private static function serverForChange($mvc, $rec, $fields)
     {
         if (self::$rebuilding || !core_Packs::isInstalled('aida') || cls::load('ai_Setup', true)) return null;
-        $keys = $mvc instanceof core_Users ? 'roles,state' : 'role,inheritInput,inheritAdd,inheritRemove';
+        $keys = $mvc instanceof core_Users ? 'roles,state,nick' : 'role,inheritInput,inheritAdd,inheritRemove';
         $written = $fields ? arr::make($fields, true) : (array) $rec;
         if (!array_intersect_key($written, arr::make($keys, true))) return null;
         $server = aida_Servers::getDefault();
@@ -137,7 +137,12 @@ class aida_plg_Seats extends core_Plugin
         if ($mvc instanceof core_Users) {
             $before = ($old->state ?? '') === 'active' && keylist::isIn($ai, $old->roles ?? '');
             $after = ($candidate->state ?? '') === 'active' && keylist::isIn($ai, $candidate->roles ?? '');
-            if ($before === $after) return null;
+            if ($before === $after) {
+                if (!$after || ($candidate->nick ?? '') === ($old->nick ?? '')) return null;
+
+                // Преименуването изисква сверка след записа, без заявка за ново място.
+                return array('add' => array(), 'remove' => array());
+            }
 
             return array('add' => $after ? array($id => (string) ($candidate->nick ?? '')) : array(),
                 'remove' => $before ? array($id => $id) : array());
