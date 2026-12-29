@@ -8,7 +8,7 @@
  * @package   acc
  *
  * @author    Ivelin Dimov <ivelin_pdimov@abv.com>
- * @copyright 2006 - 2015 Experta OOD
+ * @copyright 2006 - 2026 Experta EOOD
  * @license   GPL 3
  *
  * @since     v 0.1
@@ -361,6 +361,67 @@ class acc_transaction_ValueCorrection extends acc_DocumentTransactionSource
             }
         }
         
+        return $entries;
+    }
+
+
+    /**
+     * Контировка на разпределянето на разход от документ с точната му сума
+     *
+     * Без сума редовете по 60201 се изписват по средна цена с другите документи за същия разход.
+     *
+     * Dt: 60201 / Ct: 60201 (Разходни обекти, Артикули)   - изважда разхода от средната цена
+     * следвани от редовете на @see getCorrectionEntries с к-во 0 и сума
+     *
+     * @param array  $products      - артикули, @see getCorrectionEntries
+     * @param int    $productId     - ид на артикула на разхода
+     * @param int    $expenseItemId - ид на разходен обект
+     * @param float  $quantity      - количество на разхода
+     * @param float  $amount        - сума на разхода в основна валута
+     * @param string $allocateBy    - начин на разпределяне
+     * @param bool   $reverse       - дали сумите да са отрицателни
+     *
+     * @return array $entries
+     */
+    public static function getExactCorrectionEntries($products, $productId, $expenseItemId, $quantity, $amount, $allocateBy, $reverse = false)
+    {
+        $entries = self::getCorrectionEntries($products, $productId, $expenseItemId, $amount, $allocateBy, $reverse);
+        if (!countR($entries)) {
+
+            return $entries;
+        }
+
+        $sign = ($reverse) ? -1 : 1;
+        $restAmount = $sign * $amount;
+        $lastKey = null;
+
+        foreach ($entries as $key => &$entry) {
+            // Разпределена е сумата, затова количеството по кредита е стойността на реда
+            if (!isset($entry['amount'])) {
+                $entry['amount'] = $entry['credit']['quantity'];
+                $entry['credit']['quantity'] = 0;
+            }
+
+            if ($entry['credit'][1] == $expenseItemId && $entry['credit'][2][1] == $productId) {
+                $restAmount -= $entry['amount'];
+                $lastKey = $key;
+            }
+        }
+        unset($entry);
+
+        // Остатъкът от закръгляне е в последния ред
+        if (isset($lastKey)) {
+            $entries[$lastKey]['amount'] = core_Math::roundNumber($entries[$lastKey]['amount'] + $restAmount);
+        }
+
+        $expenseArr = array('60201', $expenseItemId, array('cat_Products', $productId));
+        array_unshift($entries, array(
+            'amount' => -1 * $sign * $amount,
+            'debit' => $expenseArr + array('quantity' => -1 * $sign * $quantity),
+            'credit' => $expenseArr + array('quantity' => 0),
+            'reason' => 'Разпределяне на разходи',
+        ));
+
         return $entries;
     }
 }

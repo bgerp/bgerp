@@ -169,13 +169,76 @@ class bgerp_Menu extends core_Manager
 
 
     /**
-     * Табовете за бързото меню (Ctrl+K), извиква се по AJAX
+     * Табовете за бързото търсене (Ctrl+K), извиква се по AJAX
      */
     public function act_Tabs()
     {
         requireRole('user');
 
         core_App::outputJson((object) self::getTabs());
+    }
+
+
+    /**
+     * Класовете за бързото търсене (Ctrl+K), извиква се по AJAX
+     */
+    public function act_Classes()
+    {
+        requireRole('powerUser');
+
+        core_App::outputJson(self::findClasses(Request::get('q', 'varchar') ?? ''));
+    }
+
+
+    /**
+     * Намира мениджъри по начало на дума в името или заглавието, чийто списък е достъпен за текущия потребител
+     *
+     * @param string $search
+     * @param int    $limit
+     *
+     * @return array - масив с обекти (name, title, url)
+     */
+    public static function findClasses($search, $limit = 15)
+    {
+        $words = preg_split('/[^\p{L}\p{N}]+/u', mb_strtolower($search), -1, PREG_SPLIT_NO_EMPTY);
+        if (!$words || mb_strlen(implode(' ', $words)) < 3) {
+
+            return array();
+        }
+
+        $query = core_Classes::getQuery();
+        $query->where("#state = 'active'");
+        $query->show('name, title');
+        foreach ($words as $word) {
+            // Името на класа се пази с различаване на малки и главни букви
+            $query->where(array("LOWER(#name) LIKE '%[#1#]%' OR LOWER(#title) LIKE '%[#1#]%'", $word));
+        }
+
+        $recs = array();
+        while ($rec = $query->fetch()) {
+            foreach ($words as $word) {
+                // LIKE намира и в средата на думата
+                if (!preg_match('/(?<![\p{L}\p{N}])' . $word . '/iu', "{$rec->name} {$rec->title}")) continue 2;
+            }
+
+            // Първи са класовете, чието име (без пакета) или заглавие започва с търсеното
+            $isFirst = preg_match("/(^|_){$words[0]}[^_]*$/iu", $rec->name) || preg_match("/^{$words[0]}/iu", $rec->title ?? '');
+            $recs[($isFirst ? '0' : '1') . $rec->name] = $rec;
+        }
+        ksort($recs);
+
+        $res = array();
+        foreach ($recs as $rec) {
+            if (!cls::load($rec->name, true) || !is_subclass_of($rec->name, 'core_Manager')) continue;
+            // Детайлите се виждат само в мастъра си
+            if (is_subclass_of($rec->name, 'core_Detail')) continue;
+            if (!cls::get($rec->name)->haveRightFor('list')) continue;
+
+            $res[] = (object) array('name' => $rec->name, 'title' => tr($rec->title), 'url' => toUrl(array($rec->name, 'list')));
+            if (countR($res) >= $limit) break;
+        }
+
+        return $res;
     }
 
 

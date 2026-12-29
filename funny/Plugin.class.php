@@ -58,9 +58,15 @@ class funny_Plugin extends core_Plugin
             'easterDates' => $easterDates,
             'forecast' => $forecast,
             'labels' => array(
+                'mute' => tr('Без звук в този таб||Mute this tab'), 'gentle' => tr('Деликатни ефекти||Gentle effects'),
+                'minute' => tr('мин.||min'), 'forecast' => tr('Прогноза||Forecast'),
+                'clear' => tr('Ясно||Clear'), 'partly' => tr('Разкъсана облачност||Partly cloudy'),
+                'cloudy' => tr('Облачно||Cloudy'), 'fog' => tr('Мъгла||Fog'), 'wind' => tr('Ветровито||Windy'),
+                'rain' => tr('Дъжд||Rain'), 'snow' => tr('Сняг||Snow'), 'sleet' => tr('Суграшица||Sleet'),
+                'thunder' => tr('Гръмотевична буря||Thunderstorm'), 'hail' => tr('Градушка||Hail'),
                 'caught' => tr('Уцелени'), 'escaped' => tr('Избягали'), 'best' => tr('Рекорд'),
-                'pause' => tr('Временна пауза на ефектите'), 'paused' => tr('На пауза'),
-                'pause15' => tr('Пауза за 15 минути'), 'pauseReload' => tr('Пауза до презареждане'), 'resume' => tr('Продължи'),
+                'pause' => tr('Временна пауза на ефектите||Pause effects'), 'paused' => tr('На пауза'),
+                'pause15' => tr('Пауза за 15 минути||Pause for 15 minutes'), 'pauseReload' => tr('Пауза до презареждане||Pause until reload'), 'resume' => tr('Продължи'),
             ),
             'spriteUrl' => sbf('funny/img/characters.svg', ''),
         );

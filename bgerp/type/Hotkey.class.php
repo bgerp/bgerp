@@ -4,7 +4,7 @@
 /**
  * Клас 'bgerp_type_Hotkey' - Клавишна комбинация, която се въвежда с натискането ѝ
  *
- * Допустими са Ctrl+буква, Ctrl+Shift+буква и F1-F12. Стойността е "Ctrl+K", "F2" или "none" (изключено).
+ * Допустими са Ctrl+буква, Ctrl+Shift+буква, F1-F12 и двоен Shift. Стойността е "Ctrl+K", "F2", "Shift+Shift" или "none" (изключено).
  *
  *
  * @category  bgerp
@@ -66,8 +66,8 @@ class bgerp_type_Hotkey extends type_Varchar
             return 'none';
         }
 
-        if (!preg_match('/^(Ctrl\+(Shift\+)?[A-Z]|F([1-9]|1[0-2]))$/', $value)) {
-            $this->error = 'Изберете Ctrl и буква или функционален клавиш';
+        if (!preg_match('/^(Ctrl\+(Shift\+)?[A-Z]|F([1-9]|1[0-2])|Shift\+Shift)$/', $value)) {
+            $this->error = 'Изберете Ctrl и буква, функционален клавиш или двоен Shift';
 
             return false;
         }
