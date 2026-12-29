@@ -967,3 +967,73 @@ body > .funny-controls[open] { box-shadow: 0 2px 8px #56647833; }
 @keyframes funny-silk-snap { 0% { scale:.65 1; } 32% { scale:1.05 .6; } 55% { scale:.25 1; } 100% { scale:0 1; opacity:0; } }
 @keyframes funny-silk-swing { 22% { rotate:29deg; } 52% { rotate:-21deg; } 80% { rotate:9deg; } }
 @keyframes funny-scarf-draft { from { rotate:-7deg; } to { rotate:11deg; scale:1.15 1; } }
+
+/* Only the tiny borrowed props may cross the clipped workspace. */
+.funny-prop, .funny-prop * { pointer-events:none !important; user-select:none; }
+.funny-prop { position:fixed; z-index:9998; }
+.funny-lens {
+    position:absolute; width:86%; aspect-ratio:1; top:-29%; left:7%; z-index:3;
+    border-radius:50%; background:#d5ecfedb; box-shadow:0 0 0 3px #647992,0 0 0 5px #ddebf7,1px 5px 7px #102a4655;
+    animation:funny-magnify 1.55s ease both;
+}
+.funny-lens svg { border-radius:50%; overflow:hidden; }
+.funny-lens::before { content:''; position:absolute; inset:6%; border-radius:50%; z-index:1; border-top:3px solid #fff9; rotate:-28deg; }
+.funny-lens::after { content:''; position:absolute; width:13%; height:53%; left:85%; top:86%; transform-origin:50% 0; rotate:-43deg; border-radius:5px; background:#50617b; box-shadow:0 0 0 1px #dae4ed; }
+.funny-fly .funny-lens { width:125%; left:-12%; top:-46%; }
+@keyframes funny-magnify { 0%,100% { scale:.42; opacity:0; } 20%,80% { scale:1; opacity:1; } }
+.funny-borrowed-star {
+    width:23px; height:23px; margin:-11px; background:radial-gradient(circle at 43% 38%,#fffad3,#ffd142 35%,#e68417 74%);
+    clip-path:polygon(50% 0,64% 32%,100% 37%,74% 62%,81% 100%,50% 82%,19% 100%,26% 62%,0 37%,36% 32%);
+    animation:funny-borrowed-twinkle .4s ease-in-out infinite alternate;
+}
+@keyframes funny-borrowed-twinkle { from { rotate:-14deg; } to { rotate:14deg; scale:1.13; } }
+.funny-borrowed-star.funny-star-home { animation:funny-star-home .36s ease-out both; }
+@keyframes funny-star-home { to { scale:.5; rotate:144deg; opacity:0; } }
+.funny-visitor[data-scene-step="pull-arrows"] > svg { animation:funny-stretch-arrows 1.5s cubic-bezier(.42,0,.4,1) both; }
+.funny-visitor[data-scene-step="pull-arrows"]::after {
+    content:'↙\00a0\00a0\00a0↗'; position:absolute; inset:38% -5% auto; text-align:center;
+    color:var(--ui-accent-text,#57a1cf); text-shadow:0 1px 2px #fff; font:bold 22px/1 sans-serif;
+    animation:funny-stretch-arrows 1.5s ease both;
+}
+@keyframes funny-stretch-arrows {
+    46% { transform:rotate(-45deg) scale(1.48,.72) rotate(45deg); }
+    57% { transform:rotate(-45deg) scale(.73,1.22) rotate(45deg); }
+    70% { transform:translate(11px,-10px) rotate(9deg); }
+    84% { transform:translate(-5px,4px) rotate(-5deg); }
+}
+.funny-visitor[data-scene-step="avatar-peek"] { opacity:0; transition:opacity .2s; }
+.funny-avatar-eyes {
+    width:28px; height:15px; margin:-2px -14px; border-radius:0 0 14px 14px; background:#dbecfb;
+    box-shadow:0 2px 3px #1e385444; transform-origin:top; animation:funny-look-down 1.55s ease both;
+}
+.funny-avatar-eyes::before { content:''; position:absolute; width:5px; height:7px; top:3px; left:6px; border-radius:50%; background:#253449; box-shadow:11px 0 #253449; animation:funny-glance 1.4s ease; }
+@keyframes funny-look-down { 0%,100% { scale:1 0; } 18%,82% { scale:1; } }
+@keyframes funny-glance { 30% { translate:-2px; } 56% { translate:2px; } 70% { scale:1 .1; } }
+.funny-stashed { animation:funny-store-nut .68s ease-out both; }
+@keyframes funny-store-nut { from { translate:var(--nut-trip) 0; } 65% { translate:0 -4px; } to { scale:.54; translate:5px 3px; opacity:.72; } }
+
+/* The real page numbers and cell contents stay visible and interactive. */
+.funny-page-ring, .funny-page-frost { width:23px; height:6px; margin:-3px -11px; border-radius:50%; border:1px solid #53a2d9; background:#86cef37a; animation:funny-page-ripple 1.4s ease-out both; }
+.funny-page-frost { background:#e9faff; border-color:#bfddf5; }
+@keyframes funny-page-ripple { to { scale:1.6 1; opacity:0; } }
+.funny-row-ice { border-top:2px solid #cef0ff; background:linear-gradient(#98dffc66,transparent); border-radius:8px; animation:funny-row-freeze .55s ease-out; }
+.funny-row-ice::after { content:''; display:block; height:9px; width:var(--track,0%); margin-left:21px; background:radial-gradient(ellipse 4px 2px at 5px 3px,#7797bc,transparent),radial-gradient(ellipse 4px 2px at 14px 6px,#7797bc,transparent); background-size:20px 10px; }
+.funny-row-ice[data-track="penguin"]::after { background:linear-gradient(transparent 1px,#fff 2px 3px,transparent 4px 6px,#fff 7px 8px,transparent); }
+.funny-row-ice[data-track="polarbear"]::after { background:radial-gradient(ellipse 6px 4px at 8px 4px,#6485af99 55%,#fff 70%,transparent 90%) 0 0/24px 9px; }
+@keyframes funny-row-freeze { from { opacity:0; scale:.3 1; } to { opacity:1; } }
+.funny-visitor:is([data-scene-step="ice-penguin"],[data-scene-step="glide-pages"]) > svg { rotate:-65deg; translate:0 9%; transition:rotate .25s; }
+.funny-visitor[data-scene-step="ice-polarbear"] > svg { animation:funny-bear-walk .4s ease-in-out infinite alternate; }
+@keyframes funny-bear-walk { from { rotate:-3deg; } to { rotate:3deg; translate:0 -2px; } }
+.funny-visitor[data-scene-step="lose-footing"] > svg { animation:funny-ice-slip .78s ease-in-out; }
+@keyframes funny-ice-slip { 22% { rotate:20deg; } 48% { rotate:-73deg; translate:-8px 6px; } 77% { rotate:11deg; } }
+
+/* Brief reactions to a genuine change of the v2 colour scheme. */
+.funny-visitor[data-light="squint"] { --funny-cat-blink:.13; }
+.funny-visitor[data-light="squint"] > svg { animation:funny-glance-away 1s ease-in-out; }
+.funny-visitor[data-light="wake"] > svg { animation:funny-quick-flap .22s ease-in-out 6 alternate; }
+.funny-visitor[data-light="shine"] > svg { animation:funny-lamp-on .65s ease-in-out 2; }
+.funny-visitor[data-light="pale"] { opacity:.26; transition:opacity .5s; }
+@keyframes funny-glance-away { 45% { rotate:9deg; translate:0 4px; } }
+@keyframes funny-quick-flap { to { scale:1.14 .85; translate:0 -10px; } }
+@keyframes funny-lamp-on { 50% { filter:brightness(1.6) drop-shadow(0 0 11px #fff784); } }
+@media print, (prefers-reduced-motion: reduce) { .funny-prop { display:none !important; } }

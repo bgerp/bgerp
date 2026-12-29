@@ -4309,3 +4309,134 @@ check('v2 the icon responds to weather, wolf, a new record and pause without cha
         icon.children[1].children[2].emit('click');assert(!icon.attrs['data-mood']);
     }
 });
+
+/** Actual v2 anchor shapes, with deterministic positions and no changes to application controls. */
+function landmarkFixture(weather='',temperature=14) {
+    const e=workspaceFixture(weather?{weather}:{},{forecast:{temperature,expires:Infinity}});
+    const anchors=new Map();
+    function anchor(selector,left,top,width=24,height=22,text='') {
+        const node=new e.Element();
+        node.isConnected=true;node.rect={left,top,width,height,right:left+width,bottom:top+height};node.textContent=text;
+        if(!anchors.has(selector))anchors.set(selector,[]);
+        anchors.get(selector).push(node);
+        return node;
+    }
+    for(const root of [e.document,e.shell.content]){
+        const original=root.querySelectorAll;
+        root.querySelectorAll=selector=>anchors.get(selector)||original(selector);
+    }
+    if(weather)e.window.funnyWeather.visible=()=>true;
+    const chrome=name=>e.document.body.children.filter(n=>n.className.includes(name));
+    const refresh=()=>e.shell.app.emit('transitionend',{target:e.shell.side});
+    return Object.assign(e,{anchor,chrome,refresh});
+}
+check('v2 landmarks: an enlarged fly startles a cat without redirecting search or changing hit boxes',()=>{
+    const e=landmarkFixture(),icon=e.anchor('.v2-search-icon',342,15);
+    const fly=e.place('fly',355,136),cat=e.place('cat',463,175);cat.chaseAfter=2500;
+    e.tick(520);
+    assert.equal(fly.node.attrs['data-scene-step'],'lens');
+    assert(fly.y-fly.height >= e.shell.header.rect.bottom);
+    assert.equal(cat.node.attrs['data-reaction'],'startled');
+    assert(fly.node.children.some(n=>n.className==='funny-lens'));assert.equal(fly.width,58);
+    assert.equal(icon.children.length,0);assert.deepEqual(icon.attrs,{});
+    e.tick(1900);assert(!fly.node.children.some(n=>n.className==='funny-lens'));
+    assert.equal(e.visitors().length,2);
+});
+check('v2 landmarks: an existing elf and firefly follow the stolen bookmark and return it',()=>{
+    for(const friends of [true,false]){
+        const e=landmarkFixture();
+        const button=e.anchor('.v2-panel-toggle[aria-controls="v2-bookmark-panel"], .addBookmarkLink img',925,14);
+        const imp=e.place('imp',924,156);let elf,light;
+        if(friends){elf=e.place('elf',795,170);light=e.place('firefly',662,110);}
+        e.tick(700);
+        assert.equal(e.chrome('borrowed-star').length,1);assert.equal(imp.node.attrs['data-scene-step'],'star-thief');
+        if(friends)assert.equal(light.node.attrs['data-weather-act'],'bookmark-star');
+        e.tick(2300);
+        if(friends)assert(elf.node.history.some(([k,v])=>k==='data-scene-step'&&v==='return-star'));
+        else assert(e.props('burst-star').length);
+        assert.equal(e.chrome('borrowed-star').length,0);
+        assert.equal(e.visitors().length,friends?3:1);assert.deepEqual(button.attrs,{});
+    }
+});
+check('v2 landmarks: the frog hops between numbers, the penguin glides only in snow',()=>{
+    for(const [kind,weather] of [['frog','rain'],['penguin','snow'],['penguin','rain']]){
+        const e=landmarkFixture(weather);
+        const page=e.anchor('.pages a',300,235,30,26,'1');
+        e.anchor('.pages a',340,235,30,26,'2');e.anchor('.pages a',380,235,30,26,'3');
+        e.anchor('.pages a',420,235,30,26,'>');
+        const v=e.place(kind,314,202);
+        e.tick(240);
+        if(kind==='penguin'&&weather==='rain'){assert.notEqual(v.node.attrs['data-weather-act'],'page-slide');continue;}
+        assert.equal(v.node.attrs['data-scene-step'],kind==='frog'?'hop-pages':'glide-pages');
+        if(kind==='frog')assert(v.y<v.weatherAct.y-15);
+        e.tick(1000);assert(Math.abs(v.x-395)<16);
+        assert(e.props(kind==='frog'?'page-ring':'page-frost').length>=2);
+        assert.equal(page.textContent,'1');e.document.emit('scroll');assert(!e.props('funny-page-').length);
+    }
+});
+check('v2 landmarks: switching the user menu theme reuses the same actors and original deadlines',()=>{
+    for(const [dark,cast] of [[true,['bat','firefly','cat']],[false,['vampire','ghost','blackcat']]]){
+        const e=landmarkFixture();
+        if(!dark){e.document.documentElement.classList.add('v2-dark');e.refresh();}
+        const actors=cast.map((kind,i)=>e.place(kind,315+245*i,220)),born=actors.map(v=>v.born);
+        if(!dark)actors[0].perch={block:e.tab};
+        e.shell.header.querySelector=selector=>selector.includes('v2-theme-toggle')?e.tab:null;
+        e.shell.popup='.v2-dropdown.open';e.refresh();e.tick(650);assert(!e.visitors().length);
+        e.document.documentElement.classList[dark?'add':'remove']('v2-dark');
+        e.shell.popup=null;e.refresh();
+        assert.deepEqual(e.visitors(),actors.map(v=>v.node));assert.deepEqual(actors.map(v=>v.born),born);
+        if(!dark)assert(!actors[0].perch && actors[0].lightCloak);
+        assert.deepEqual(actors.map(v=>v.node.attrs['data-light']),dark?['wake','shine','squint']:['cover','pale','squint']);
+        e.tick(1500);assert(actors.every(v=>!v.lightCloak&&!v.node.attrs['data-light']));
+    }
+});
+check('v2 landmarks: menus never resume a cast after blur, a long pause or no theme change',()=>{
+    for(const reason of ['blur','wait','same']){
+        const e=landmarkFixture();e.place('cat',362,450);
+        e.shell.header.querySelector=()=>e.tab;e.shell.popup='.v2-dropdown.open';e.refresh();
+        if(reason==='blur'){e.window.emit('blur');e.window.emit('focus');}
+        if(reason==='wait')e.tick(10100,100);
+        if(reason!=='same')e.document.documentElement.classList.add('v2-dark');
+        e.shell.popup=null;e.refresh();assert(!e.visitors().length);
+    }
+});
+check('v2 landmarks: cell arrows are decorative and a replaced button releases the pose',()=>{
+    for(const kind of ['imp','ghost']){
+        const e=landmarkFixture(),button=e.anchor('button.v2-cell-more',790,190);
+        const v=e.place(kind,793,244);e.tick(550);
+        assert.equal(v.node.attrs['data-scene-step'],'pull-arrows');
+        button.isConnected=false;e.tick(400);assert(!v.weatherAct);assert.deepEqual(button.attrs,{});
+    }
+});
+check('v2 landmarks: a hidden acorn falls on collapse, the mouse and squirrel race to it',()=>{
+    const e=landmarkFixture(),icon=e.anchor('.v2-nav li > div > .arrow',18,196);
+    const squirrel=e.place('squirrel',332,205);
+    e.tick(1400);assert.equal(e.chrome('funny-stashed').length,1);assert.deepEqual(icon.attrs,{});
+    const mouse=e.place('mouse',291,327);e.collapse();e.tick(40);
+    assert.equal(mouse.node.attrs['data-weather-act'],'acorn-run');assert.equal(squirrel.node.attrs['data-weather-act'],'acorn-chase');
+    assert(e.props('funny-acorn').length);e.tick(2450);assert.equal(mouse.node.attrs['data-weather-act'],'stolen-acorn');
+    assert(!e.props('funny-acorn').length);e.window.emit('blur');assert(!e.chrome('funny-stashed').length);
+});
+check('v2 landmarks: row ice and species tracks require visible sub-zero weather and yield to scroll',()=>{
+    for(const kind of ['penguin','wolf','polarbear'])for(const temp of [-3,0]){
+        const e=landmarkFixture('clouds',temp);
+        const row=e.anchor('table.listTable tbody > tr',275,251,600,29);
+        const v=e.place(kind,322,222);e.tick(450);
+        if(temp===0){assert(!e.props('funny-row-ice').length);continue;}
+        const track=e.props('funny-row-ice')[0];assert.equal(track.attrs['data-track'],kind);
+        e.tick(1200);assert(parseFloat(track.style['--track'])>0);
+        assert.equal(v.node.attrs['data-scene-step'],kind==='wolf'?'lose-footing':'ice-'+kind);
+        assert.deepEqual(row.attrs,{});e.document.emit('scroll');assert(!e.props('funny-row-ice').length);
+    }
+});
+check('v2 landmarks: eyes under the avatar belong to a real ghost and scare a wolf only once',()=>{
+    const e=landmarkFixture();e.anchor('.v2-user > .v2-dropdown-toggle',882,9,32,32);
+    const ghost=e.place('ghost',885,131);e.tick(500);assert.equal(ghost.node.attrs['data-scene-step'],'avatar-peek');
+    assert.equal(e.chrome('avatar-eyes').length,1);
+    const wolf=e.place('wolf',730,120);e.tick(80);assert(wolf.knowsGhosts);
+    const until=wolf.frightUntil;e.tick(400);assert.equal(wolf.frightUntil,until);assert.equal(e.visitors().length,2);
+    e.document.emit('pointermove',e.event({clientX:ghost.x,clientY:ghost.y}));
+    assert(!ghost.leaving);
+    e.document.activeElement={tagName:'TEXTAREA'};e.document.emit('focusin');
+    assert(!e.chrome('avatar-eyes').length);assert(!e.visitors().length);
+});

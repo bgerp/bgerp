@@ -26,12 +26,13 @@
         if (panelOpen) right = Math.min(right, viewport - panel.getBoundingClientRect().width);
         var top = Math.max(0, bar.bottom), previous = area;
         area = {left:left, right:right, top:top, width:right-left, height:window.innerHeight-top,
+            dark:document.documentElement.classList.contains('v2-dark'),
             aida:!!(panelOpen && panel.classList.contains('v2-aida'))};
         stage.style.clipPath = 'inset(' + top + 'px ' + Math.max(0,viewport-right) + 'px 0px ' + left + 'px)';
         stage.style.setProperty('--funny-left', left + 'px');
         stage.style.setProperty('--funny-width', area.width + 'px');
         stage.style.setProperty('--funny-top', top + 'px');
-        if (previous && (previous.left !== left || previous.right !== right || previous.top !== top || previous.aida !== area.aida)) {
+        if (previous && (previous.left !== left || previous.right !== right || previous.top !== top || previous.aida !== area.aida || previous.dark !== area.dark)) {
             layoutListeners.forEach(function (fn) { fn(area, previous); });
         }
     }
@@ -52,7 +53,7 @@
         }
         if (busy === open) return;
         busy = open;
-        sync({type: open ? 'focusin' : 'focusout'});
+        sync({type: open ? 'focusin' : 'focusout', themeMenu:open && !!header.querySelector('.v2-user.open .v2-theme-toggle')});
     }
 
     /** Wait for bgERP's click/key handlers to finish before looking for newly opened pickers. */
