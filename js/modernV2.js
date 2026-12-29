@@ -224,9 +224,11 @@ function v2InitDarkMode(editorCss) {
     }
 
     if (toggle) {
-        toggle.addEventListener('click', function () {
+        toggle.addEventListener('click', function (e) {
             var dark = !root.classList.contains('v2-dark');
             apply(dark);
+            var $menu = $(this).closest('.v2-dropdown').removeClass('open');
+            if (e.detail === 0) $menu.children('.v2-dropdown-toggle').trigger('focus');
             try { localStorage.setItem(key, dark ? '1' : '0'); } catch (e) {}
         });
     }
