@@ -1263,15 +1263,12 @@ class fileman_webdrv_Generic extends core_Manager
             // Опитваме се да вземем манипулатора на файла
             $fileHnd = static::uploadFileFromArchive($fRec, $index);
         } catch (ErrorException $e) {
-            // 7z връща и 255, когато няма откъде да прочете парола интерактивно.
-            if (in_array($e->getCode(), array(2, 255)) && ($archiveAddPassUrl = static::getAddPasswordUrl($fileHnd))) {
+            if (archive_Adapter::isPasswordError($e) && ($archiveAddPassUrl = static::getAddPasswordUrl($fileHnd))) {
                 
                 return new Redirect($archiveAddPassUrl, '|Добавете парола за отключване на архива', 'warning');
-            } else {
-                wp('Грешка при качване на файла от архива', $e->getMessage(), $fRec, $index, $e);
-
-                return new Redirect(array('fileman_Files', 'single', $fileHnd), '|' . $e->getMessage());
             }
+
+            return new Redirect(array('fileman_Files', 'single', $fileHnd), '|' . $e->getMessage(), 'error');
         }
         
         // Редиреткваме към single'а на качения файл

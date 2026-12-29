@@ -264,8 +264,13 @@ class Archive_7z
             if ($code !== 0 || $output === false) {
                 rewind($errors);
                 $reason = trim((string) fread($errors, 512));
+                // With closed stdin some versions only print the password prompt on stdout.
+                $prompted = !in_array('-so', $options, true) && preg_match('/^Enter password(?: \(will not be echoed\))?:/mi', (string) $output);
+                $kind = Archive_7z_Exception::classify($reason, $prompted);
                 if (strlen((string) $this->password)) $reason = str_replace($this->password, '[redacted]', $reason);
-                throw new Archive_7z_Exception("7-Zip exit {$code}: {$reason}", $code);
+                $error = new Archive_7z_Exception("7-Zip exit {$code}: {$reason}", $code);
+                $error->reason = $kind;
+                throw $error;
             }
 
             return $output;

@@ -51,8 +51,8 @@ class fileman_webdrv_Archive extends fileman_webdrv_Generic
             // Вземаме съдържанието
             $contentStr = static::getArchiveContent($fRec, $path);
         } catch (ErrorException $e) {
-            $contentStr = tr('Възникна грешка при показване на съдържанието на архива');
-            if (in_array($e->getCode(), array(2, 255)) && ($archiveAddPassUrl = static::getAddPasswordUrl($fRec->fileHnd ?? null, false, true))) {
+            $contentStr = tr($e->getPrevious() instanceof Archive_7z_Exception ? $e->getMessage() : 'Възникна грешка при показване на съдържанието на архива');
+            if (archive_Adapter::isPasswordError($e) && ($archiveAddPassUrl = static::getAddPasswordUrl($fRec->fileHnd ?? null, false, true))) {
                 $contentStr .= ' - ' . ht::createLink(tr('добавете парола'), $archiveAddPassUrl, false, 'ef_icon=img/16/archive.png');
             }
         }
