@@ -300,7 +300,7 @@ class fileman_webdrv_Generic extends core_Manager
     {
         $wrapper = Mode::get('wrapper');
         $isTab = in_array($wrapper, array('page_PreText', 'page_Waiting'), true)
-            || ($wrapper === 'page_Empty' && strtolower($act) === 'preview')
+            || ($wrapper === 'page_Empty' && in_array(strtolower($act), array('preview', 'grid'), true))
             || ($wrapper === 'page_PureHtml' && strtolower($act) === 'hex');
         if (!$isTab || Mode::isReadOnly() || core_page_Wrapper::getInternalTheme() !== 'core_page_InternalV2') {
             return;

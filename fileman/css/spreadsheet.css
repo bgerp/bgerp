@@ -20,7 +20,8 @@ html, body { height: 100%; margin: 0; padding: 0; overflow: hidden; }
 #spreadsheet p { margin: auto; padding: 1em; color: #536679; }
 #spreadsheet button, #sheetNav select { font: inherit; color: inherit; cursor: pointer; border: 0; background: transparent; }
 #spreadsheet button:focus-visible, #sheetNav select:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
-#sheetGrid { flex: 1; overflow: auto; outline: none; overscroll-behavior: contain; }
+/* Allow the page to scroll vertically when the sheet fits or reaches either edge. */
+#sheetGrid { flex: 1; overflow: auto; outline: none; overscroll-behavior-x: contain; }
 #sheetCanvas { position: relative; min-width: 100%; }
 #sheetCanvas [role=row] { position: absolute; width: 100%; height: var(--row); }
 #sheetCanvas [role=row].letters { position: sticky; top: 0; z-index: 3; background: var(--head); }

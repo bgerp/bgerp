@@ -4845,12 +4845,15 @@ h2 .button.btn-settings {
       padding-left: 26px !important;
       background-position: 6px center !important; }
 
-@media (max-width: 375px) {
+@media (max-width: 430px) {
   .narrow.modern-v2 .fileSingle > .toolbar > div:first-child {
     gap: 2px; }
     .narrow.modern-v2 .fileSingle > .toolbar > div:first-child > input.button:not(.more-btn) {
       font-size: 13px;
-      padding: 0 3px !important; } }
+      padding: 0 3px !important; }
+    .narrow.modern-v2 .fileSingle > .toolbar > div:first-child > #btn-download {
+      padding-left: 22px !important;
+      background-position: 3px center !important; } }
 
 /*
  * преглед на файл: рамката и iframe-ът не излизат от картата
@@ -4881,6 +4884,51 @@ html:not(.v2-dark) .modern-v2 #fileDetail .webdrvIframe {
       display: block;
       height: 100%;
       min-height: 0; }
+
+.modern-v2 #fileDetail .fm-sheet-preview {
+  display: grid !important;
+  grid-template-columns: 1fr 1fr;
+  grid-template-rows: minmax(0, 1fr) auto;
+  min-height: 300px !important;
+  overflow: hidden !important;
+  background: var(--ui-bg-soft); }
+  .modern-v2 #fileDetail .fm-sheet-preview > iframe.webdrvIframe {
+    grid-area: 1 / 1 / 2 / -1;
+    height: 100% !important;
+    min-height: 0 !important; }
+  .modern-v2 #fileDetail .fm-sheet-preview > a.prevLink,
+  .modern-v2 #fileDetail .fm-sheet-preview > a.nextLink {
+    position: static;
+    grid-row: 2;
+    display: grid;
+    place-items: center;
+    margin: 0;
+    padding: 0 !important;
+    width: 44px;
+    height: 38px;
+    border-radius: 6px;
+    background-image: none !important;
+    color: var(--ui-text-soft);
+    opacity: 1; }
+    .modern-v2 #fileDetail .fm-sheet-preview > a.prevLink:hover,
+    .modern-v2 #fileDetail .fm-sheet-preview > a.nextLink:hover,
+    .modern-v2 #fileDetail .fm-sheet-preview > a.prevLink:focus-visible,
+    .modern-v2 #fileDetail .fm-sheet-preview > a.nextLink:focus-visible {
+      background-color: var(--ui-bg-hover);
+      color: var(--ui-link); }
+    .modern-v2 #fileDetail .fm-sheet-preview > a.prevLink::before,
+    .modern-v2 #fileDetail .fm-sheet-preview > a.nextLink::before {
+      content: "";
+      width: 9px;
+      height: 9px;
+      border: solid currentColor;
+      border-width: 0 2px 2px 0;
+      transform: rotate(135deg); }
+  .modern-v2 #fileDetail .fm-sheet-preview > a.nextLink {
+    grid-column: 2;
+    justify-self: end; }
+    .modern-v2 #fileDetail .fm-sheet-preview > a.nextLink::before {
+      transform: rotate(-45deg); }
 
 /*
  * списъчният блок заема цялата карта (JS на старата тема го правеше display:table)

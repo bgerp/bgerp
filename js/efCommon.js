@@ -6940,7 +6940,7 @@ function setFilemanPreviewSize() {
     }
 
     // Скриваме само стрелките над прегледа. Действията в съдържанието остават видими.
-    $('.webdrvFieldset').each(function () {
+    $('.webdrvFieldset').not('.modern-v2 .fm-sheet-preview').each(function () {
         var arrows = $(this).children('a.prevLink, a.nextLink');
         if (!arrows.length) return;
 
