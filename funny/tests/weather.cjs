@@ -48,7 +48,7 @@ function environment(config = {}) {
     const block = new Element(); block.id = 'blockPortal_fixture';
     let images = config.missing ? [] : [image], blocks = [block];
     Object.assign(document, {baseURI:'http://fixture.test/', visibilityState:config.visibilityState || 'visible', focused:config.focused !== false, body:new Element(),
-        hasFocus(){return this.focused;}, createElement(){return new Element();}, querySelectorAll(selector) {
+        hasFocus(){return this.focused;}, createElement(){return new Element();}, querySelector(){return null;}, querySelectorAll(selector) {
             if(selector==='.bgerp_drivers_Calendar .portal-cal-today > .title img') return images;
             if(selector.replace(/, img$/, '')==='[id^="blockPortal_"], .listTable, .singleView, .formTable, button, input:not([type="hidden"]), select, textarea, a, span, label, summary, h1, h2, h3, h4, p, li, td, th') return blocks;
             throw new Error('Unexpected selector '+selector);

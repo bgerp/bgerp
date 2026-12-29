@@ -33,6 +33,10 @@
 .funny-stats-caught { color: #267746; }
 .funny-stats-escaped { color: #b63e48; }
 .funny-stats-best { color: #8b6a24; }
+.modern-v2 .funny-stats { background: var(--ui-surface); border-color: var(--ui-border-strong); }
+.v2-dark .funny-stats-caught { color: #89e0aa; }
+.v2-dark .funny-stats-escaped { color: #ffa1a8; }
+.v2-dark .funny-stats-best { color: #f5ce75; }
 .funny-visitor.funny-gentle { opacity: .65; }
 .funny-visitor svg { display: block; width: 100%; height: 100%; overflow: visible; }
 .funny-visitor .funny-accessory { position: absolute; left: 0; top: 0; }
@@ -388,10 +392,40 @@
 @media print, (prefers-reduced-motion: reduce) { .funny-spider-line { display: none !important; } }
 
 /* Shared controls are real controls; decorative props remain outside hit testing. */
-.funny-controls { position: fixed; z-index: 10005; left: 8px; bottom: 8px; font: 11px/1.5 sans-serif; color: #566478; background: #f8fafce8; border: 1px solid #a8b4c3; border-radius: 5px; padding: 3px 6px; }
+body > .funny-controls { position: fixed; z-index: 10005; left: 8px; bottom: 8px; font: 11px/1.5 sans-serif; color: #566478; background: #f8fafce8; border: 1px solid #a8b4c3; border-radius: 5px; padding: 3px 6px; }
 .funny-controls summary { cursor: pointer; }
 .funny-controls button { display: block; margin: 4px 0; font-size: 11px; cursor: pointer; }
-.funny-controls[open] { box-shadow: 0 2px 8px #56647833; }
+body > .funny-controls[open] { box-shadow: 0 2px 8px #56647833; }
+
+/* Keep the v2 control in the header flow, outside the notification link updated by AJAX. */
+.v2-topbar .funny-controls { position: relative; flex: none; color: var(--ui-text-soft); }
+.v2-topbar .funny-controls summary {
+    display: flex; align-items: center; justify-content: center; gap: 6px; height: 36px;
+    padding: 0 9px; border-radius: 7px; list-style: none; white-space: nowrap; font-size: 13px; font-weight: 600;
+}
+.v2-topbar .funny-controls summary::-webkit-details-marker { display: none; }
+.v2-topbar .funny-controls summary::before {
+    content: ""; width: 19px; height: 19px; background: currentColor;
+    mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath fill='none' stroke='black' stroke-width='2' stroke-linejoin='round' stroke-linecap='round' d='M4 21V10a8 8 0 0 1 16 0v11l-4-3-4 3-4-3zM9 9v1m6-1v1m-5 3q2 2 4 0'/%3E%3C/svg%3E") center/contain no-repeat;
+}
+.v2-topbar .funny-controls summary:hover { background: var(--ui-bg-hover); }
+.v2-topbar .funny-controls:is([open],.funny-paused) summary { color: var(--ui-accent-text); background: var(--ui-accent-soft); }
+.v2-topbar .funny-actions {
+    position: absolute; top: 44px; right: 0; width: max-content; min-width: 190px; padding: 6px;
+    border: 1px solid var(--ui-border); border-radius: 10px; background: var(--ui-surface); box-shadow: 0 5px 16px #10182826;
+}
+.v2-topbar .funny-actions button {
+    width: 100%; text-align: left; margin: 0; border: none !important; color: var(--ui-text);
+    box-shadow: none; font-size: 13px; font-weight: 500;
+}
+.v2-topbar .funny-actions button:hover { background: var(--ui-bg-hover); }
+.v2-topbar .funny-controls :focus-visible { outline: 2px solid var(--ui-accent-text); outline-offset: 1px; }
+@media (max-width: 1000px) {
+    .v2-topbar .funny-controls summary { width: 36px; padding: 0; gap: 0; font-size: 0; }
+}
+@media (max-width: 520px) {
+    .v2-topbar .funny-actions { position: fixed; top: 58px; right: 8px; }
+}
 .funny-visitor .funny-sun-shadow { position: absolute; top: 0; left: 0; z-index: -1; filter: blur(1px); transition: opacity 1s; }
 .funny-visitor[data-pair="guest"] .funny-accessory { opacity: 0; }
 .funny-visitor[data-pair="share"] .funny-accessory { transform: scale(1.6); transform-origin: 70% 0; }
