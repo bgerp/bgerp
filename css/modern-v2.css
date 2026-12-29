@@ -6766,6 +6766,9 @@ fieldset.top-tab-content + fieldset.top-tab-content {
     html.v2-dark .bookmarkLink img,
     html.v2-dark .v2-notify .noNtf {
       filter: brightness(0) invert(1); }
+    html.v2-dark .core_Packs .elem-img {
+      background-color: var(--ui-text-muted);
+      background-color: color-mix(in srgb, var(--ui-bg-muted), var(--ui-text)); }
     html.v2-dark .v2-notify .haveNtf {
       background-color: #3c212b;
       border-color: #73323f;

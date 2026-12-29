@@ -6275,6 +6275,11 @@ fieldset.top-tab-content + fieldset.top-tab-content {
         .v2-topbar .menuIcon, .bookmarkLink img, .v2-notify .noNtf {
             filter: unquote("brightness(0) invert(1)");
         }
+        // Прозрачните икони на пакетите имат както черни, така и бели детайли.
+        .core_Packs .elem-img {
+            background-color: $ui-text-muted;
+            background-color: color-mix(in srgb, $ui-bg-muted, $ui-text);
+        }
         .v2-notify .haveNtf {
             background-color: #3c212b;
             border-color: #73323f;
