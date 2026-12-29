@@ -58,6 +58,8 @@ function environment(settings = {}, config = {}) {
     block.isConnected=true;
     Object.assign(document, {visibilityState:config.visibilityState || 'visible', focused:config.focused !== false, body:new Element(), hasFocus() {return this.focused;}, querySelectorAll:()=>Array.isArray(config.blocks)?config.blocks:config.blocks?[block]:[], getElementById() {return {textContent:'5'};}, createElement() {return new Element();}, createElementNS() {return new Element();}});
     if(config.heat) document.elementFromPoint=(x,y)=>{const r=block.getBoundingClientRect();return x>=r.left&&x<=r.right&&y>=r.top&&y<=r.bottom?block:null;};
+    document.querySelector=selector=>selector==='.v2-topbar > .v2-notify' && config.bell || null;
+    if(config.focus) document.activeElement=config.focus;
     document.body.querySelectorAll = () => config.meals ? [block] : [];
     Object.assign(window, {innerWidth:config.width || 1000, innerHeight:config.height || 800, AudioContext,
         getComputedStyle:el=>Object.assign({visibility:'visible',opacity:'1'},el.computedStyle),
@@ -367,6 +369,47 @@ check('an embedded editor can retain focus on tab activation without starting ei
         e.tick(89999,89999);assert(!e.window.funnyWeather.visible());assert.equal(e.visitors().length,0);
         e.tick(1);assert(e.window.funnyWeather.visible());assert.equal(e.visitors().length,mode==='off'?0:1);
     }
+});
+check('untouched list autofocus permits idle scenes, but explicit input stops both controllers until blur',()=>{
+    for (const mode of ['selected','off']) for (const type of ['pointerdown','keydown','beforeinput','input','compositionstart','paste','cut','drop']) {
+        const field={tagName:'INPUT',matches:selector=>selector.includes('input:read-write')};
+        const e=environment({mode,trigger:'both',characters:['ghost','elf']},{focus:field,scene:true,realWeather:true,random:()=>0.5});
+        e.document.emit('focusin',{target:field});
+        e.tick(90000,90000);assert(e.window.funnyWeather.visible());assert.equal(e.visitors().length,mode==='off'?0:1);
+        e.document.emit(type,e.event({target:field,key:'a'}));
+        assert(e.window.funnyScene.paused());assert.equal(e.timers.size,0);assert.equal(e.visitors().length,0);
+        e.window.emit('blur');e.window.emit('focus');e.tick(300000,300000);idleNotification(e);
+        assert.equal(e.visitors().length,0);assert(!e.window.funnyWeather.visible());
+        e.document.activeElement=e.document.body;e.document.emit('focusout',{target:field});
+        e.tick(89999,89999);assert(!e.window.funnyWeather.visible());
+        e.tick(1);assert(e.window.funnyWeather.visible());
+    }
+});
+check('Tab into a filter, ordinary editors and forced scanner focus all protect writing',()=>{
+    for(const kind of ['tab','editor','scanner']) {
+        const e=environment({trigger:'both'},{scene:true});
+        if(kind==='tab')e.document.emit('keydown',{target:e.document.body,key:'Tab'});
+        const field={tagName:'INPUT',matches(selector){
+            if(kind==='editor' && selector.includes('.listFilter'))return false;
+            if(kind==='scanner' && selector.includes(':not([data-focus="forceFocus"])'))return false;
+            return selector.includes('input:read-write');
+        }};
+        e.document.activeElement=field;e.document.emit('focusin',{target:field});
+        e.tick(180000,180000);idleNotification(e);
+        assert(e.window.funnyScene.paused());assert.equal(e.visitors().length,0);assert.equal(e.timers.size,0);
+    }
+});
+check('v2 inserts a single non-blocking menu beside the bell and preserves pause and resume',()=>{
+    const header=[],bell={parentNode:{insertBefore(node,before){assert.equal(before,bell);header.push(node);}}};
+    const e=environment({mode:'selected',characters:['cat']},{scene:true,bell});
+    e.click();e.click();assert.equal(header.length,1);
+    const menu=header[0],actions=menu.children[1];
+    assert(!e.document.body.children.includes(menu));assert.equal(actions.className,'funny-actions');
+    menu.open=true;e.document.emit('pointerdown',e.event());assert(!menu.open);
+    menu.open=true;actions.children[1].emit('click');e.click();assert.equal(e.visitors().length,0);
+    assert(menu.className.includes('funny-paused'));assert(!menu.open);
+    actions.children[2].emit('click');assert(!menu.className.includes('funny-paused'));
+    e.click();assert.equal(e.visitors().length,1);assert.equal(header.length,1);
 });
 check('a focused editor blocks visitors and standalone weather until a full idle interval after focusout',()=>{
     for(const mode of ['selected','off']) {

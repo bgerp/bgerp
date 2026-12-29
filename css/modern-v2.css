@@ -2358,6 +2358,12 @@ form[method="post"] input[type="submit"] {
   color: #9ca3af !important;
   background-color: var(--ui-disabled, #fafafa); }
 
+.modern-v2 input.btn-with-selected-disabled {
+  background-color: var(--ui-disabled, #fafafa) !important;
+  border-color: var(--ui-border-strong) !important;
+  color: var(--ui-text-muted) !important;
+  box-shadow: none; }
+
 input[type="button"].more-btn {
   padding-right: 0.1em !important; }
 

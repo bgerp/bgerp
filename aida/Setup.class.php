@@ -195,6 +195,8 @@ class aida_Setup extends core_ProtoSetup
         $res .= $Plugins->installPlugin('Бутон Аида в документите', 'ai_plg_AidaButton', 'core_Master', 'family');
         $res .= $Plugins->installPlugin('Бутон Аида в папките', 'ai_plg_AidaButton', 'doc_Threads', 'private');
         $res .= $Plugins->installPlugin('Служебен потребител на Аида', 'aida_plg_ServiceUser', 'core_Users', 'private');
+        $res .= $Plugins->installPlugin('Места за Аида при потребителите', 'aida_plg_Seats', 'core_Users', 'private');
+        $res .= $Plugins->installPlugin('Места за Аида при ролите', 'aida_plg_Seats', 'core_Roles', 'private');
         $res .= $Plugins->installPlugin('Редактиране на черновите на Аида', 'aida_plg_DocumentRights', 'core_Master', 'family');
         $res .= $Plugins->installPlugin('Последни файлове без работата на Аида', 'aida_plg_RecentFiles', 'fileman_Log', 'private');
         $res .= $Plugins->installPlugin('Клиентски презентации в папката', 'presentation_plg_FolderPresentations', 'doc_Threads', 'private');
