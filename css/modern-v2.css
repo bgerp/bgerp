@@ -931,6 +931,7 @@ body > *,
     .v2-dropdown .v2-dropdown-toggle img {
       width: 32px;
       height: 32px;
+      object-fit: cover;
       border-radius: 50%;
       display: block; }
     .v2-dropdown .v2-dropdown-toggle:hover {
@@ -5378,6 +5379,9 @@ html.v2-embed {
 @media (pointer: coarse) {
   .modern-v2 .aiChat-actions {
     margin: -5px -7px -5px 6px; } }
+
+.modern-v2 form.aiChat-newDialog .aiChat-welcomeAvatar {
+  border-radius: 50%; }
 
 /*
  * чатът с Аида в панела: като месинджър - балончета, полето за писане е долу

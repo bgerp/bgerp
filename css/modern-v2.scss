@@ -1099,6 +1099,7 @@ $v2-bell-red: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' 
         img {
             width: 32px;
             height: 32px;
+            object-fit: cover;
             border-radius: 50%;
             display: block;
         }
@@ -4958,6 +4959,11 @@ html.v2-embed {
 }
 @media (pointer: coarse) {
     .modern-v2 .aiChat-actions { margin: -5px -7px -5px 6px; }
+}
+
+// Един и същ кръгъл контур за 40px в панела и 56px на цяла страница.
+.modern-v2 form.aiChat-newDialog .aiChat-welcomeAvatar {
+    border-radius: 50%;
 }
 
 /* чатът с Аида в панела: като месинджър - балончета, полето за писане е долу */
