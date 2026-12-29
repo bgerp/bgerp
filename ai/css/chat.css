@@ -24,6 +24,47 @@ form[data-mvc='listFilter_ai_Dialogs'] .formToolbar .toolbar { display: flex; fl
     form[data-mvc='listFilter_ai_Dialogs'] input[name='search'] { box-sizing: border-box; width: 100%; }
     form[data-mvc='listFilter_ai_Dialogs'] .formToolbar input.button { min-height: 40px; margin: 0; }
 }
+/* Състояние пред темата в списъка с диалози. */
+.aiChat-listStatus {
+    display: inline-block;
+    margin-right: 0.25em;
+    padding: 0.1em 0.55em;
+    border-radius: 0.5em;
+    font-size: 0.8em;
+    font-weight: 600;
+    line-height: 1.5;
+    vertical-align: 0.08em;
+    white-space: nowrap;
+}
+.aiChat-listStatus-active { color: #086460; background: rgba(13, 148, 136, 0.12); }
+.aiChat-listStatus-pending { color: #794400; background: rgba(217, 119, 6, 0.14); }
+.aiChat-listStatus-stopped { color: #a3273d; background: rgba(225, 29, 72, 0.1); }
+@media screen {
+    .v2-dark .aiChat-listStatus-active { color: #69e1d4; }
+    .v2-dark .aiChat-listStatus-pending { color: #ffcd7a; }
+    .v2-dark .aiChat-listStatus-stopped { color: #ff9aab; }
+}
+/* При намалено движение остава надписът. Вълната не променя ширината или удебеляването на темата. */
+@media screen and (prefers-reduced-motion: no-preference) and (forced-colors: none) {
+    @supports (mask-image: linear-gradient(black, transparent)) {
+        .aiChat-listStatus-active {
+            position: absolute;
+            width: 1px;
+            height: 1px;
+            padding: 0;
+            clip-path: inset(50%);
+        }
+        .aiChat-listStatus-active + a, .aiChat-listStatus-active + strong > a {
+            mask-image: linear-gradient(105deg, black 36%, rgba(0, 0, 0, 0.73) 50%, black 64%);
+            mask-size: 300% 100%;
+            animation: aiChatSubjectWave 3.2s ease-in-out infinite;
+        }
+    }
+}
+@keyframes aiChatSubjectWave {
+    from { mask-position: 100% 0; }
+    70%, to { mask-position: 0 0; }
+}
 .aiChat-head { font-size: 0.85em; color: #666; margin-bottom: 4px; }
 /* Копиране на балончето - икона вдясно от заглавния ред, по-ярка при посочване */
 .aiChat-head > button.aiChat-copy { float: right; width: 22px; height: 22px; margin: -3px -6px 0 8px !important; padding: 0 !important; border: 1px solid transparent !important; border-radius: 4px !important; background: transparent url('../../img/16/page_copy.png') center no-repeat !important; box-shadow: none !important; opacity: 0.55; cursor: pointer; }
