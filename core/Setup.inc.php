@@ -23,42 +23,48 @@ if ((($_GET['Ctr'] ?? '') == 'core_Cron' || ($_GET['Act'] ?? '') == 'cron')) {
 }
       
  
-// Колко време е валидно заключването - в секунди
+// Срок за стартиране на процеса и за неактивния помощник. Не е срок на авторизацията.
 DEFINE('SETUP_LOCK_PERIOD', 240);
 
 defIfNot('BGERP_GIT_PATH', strtoupper(substr(PHP_OS, 0, 3)) === 'WIN' ? '"C:/Program Files (x86)/Git/bin/git.exe"' : 'git');
 
-if (setupKeyValid() && !setupProcess()) {
-    // Опит за стартиране на сетъп
-    if (!setupLock()) {
-        halt('Грешка при стартиране на Setup.');
+// Файлът се включва и от „За bgERP“. Отворен помощник и проблем с базата не дават права.
+$setupCsrf = null;
+if (($_GET['setupAccess'] ?? null) === '1') {
+    header("Content-Security-Policy: frame-ancestors 'self'; base-uri 'none'; form-action 'self'");
+    // Проверката от сървъра не получава бисквитката на администратора.
+    if (($_GET['step'] ?? '') === 'testSelfUrl') {
+        exit(md5('setupAccess:probe'));
     }
-    setcookie('setup', setupKey(), time() + SETUP_LOCK_PERIOD);
-} elseif (!setupKeyValid() && !setupProcess()) {
-    // Ако не сме в setup режим и няма изискване за такъв връщаме в нормалното изпълнение на приложението
-    // Ако има останало cookie го чистим
-    if (isset($_COOKIE['setup'])) {
-        setcookie('setup', '', time() - 3600);
+    require_once __DIR__ . '/SetupRecovery.class.php';
+    $setupCsrf = core_SetupRecovery::sessionCsrf(core_SetupRecovery::settings());
+    if (!$setupCsrf) {
+        header('Location: ?Step=BackReset', true, 303);
+        exit;
     }
-    
+    if (!in_array($_GET['step'] ?? '1', array('1', '2', '4', 'setup'), true)
+        || isset($_GET['update']) || isset($_GET['revert']) || isset($_GET['checkout'])
+        || isset($_GET['checkoutMaxVersion']) || isset($_REQUEST['cancel'])) {
+        core_SetupRecovery::verifyPost($setupCsrf);
+    }
+} elseif (!setupKeyValid()) {
     return;
-} elseif (!setupKeyValid() && setupProcess() && !isset($_COOKIE['setup'])) {
-    // Стартиран setup режим - неоторизиран потребител - връща подходящо съобщение и излиза
-    // Не спираме bgERP-a на потребителите по време на сетъп процес
-    
-    return;
-    // halt("Процес на обновяване - опитайте по късно.");
-} 
+}
+if (!setupProcess() && !setupLock()) {
+    halt('Грешка при стартиране на Setup.');
+}
 
+header('Cache-Control: no-store');
+header('Referrer-Policy: no-referrer');
 // header("Content-Encoding: none"); чупи behat/mink тестовете
 header('X-Accel-Buffering: no');
 
 // На коя стъпка се намираме в момента?
 $step = ($_GET['step'] ?? '') ?: 1;
-$texts['currentStep'] = $step;
+$texts['currentStep'] = in_array($step, array(1, 2, 3)) ? (int) $step : 4;
 $efSaltGenerated = false;
 
-$flagOK = MD5($_GET['SetupKey'] . 'flagOK');
+$flagOK = $setupCsrf ? md5('setupAccess:probe') : md5($_GET['SetupKey'] . 'flagOK');
 if ($step == 'testSelfUrl') {
     echo $flagOK;
     die;
@@ -82,8 +88,7 @@ $selfUri = "{$protocol}{$auth}{$_SERVER['HTTP_HOST']}{$_SERVER['REQUEST_URI']}";
 $opts = array(
     'http' => array(
                     'method' => 'GET',
-                    'header' => "Accept-language: en\r\n" .
-                    "Cookie: setup=bar\r\n",
+                    'header' => "Accept-language: en\r\n",
                     'timeout' => 2
       ),
     "ssl" => array(
@@ -99,9 +104,9 @@ if (defined('BGERP_ABSOLUTE_HTTP_HOST')) {
     $localUrl = $selfUri;
 }
 
-// URL на следващата стъпка
-$selfUrl = addParams($selfUri, array('step' => $step));
-$nextUrl = addParams($selfUri, array('step' => round((float) $step) + 1));
+// Адреси за навигация. Командата за текущата заявка остава в $_GET.
+$selfUrl = setupStepUrl($selfUri, $step);
+$nextUrl = setupStepUrl($selfUri, round((float) $step) + 1);
  
 // Определяме линка към приложението
 $appUri = $selfUrl;
@@ -130,319 +135,232 @@ if (($step == 2 && (isset($_GET['update']) || isset($_GET['revert']) || isset($_
  
 header('Content-Type: text/html; charset=UTF-8');
 
-// Стилове
-$texts['styles'] = '
-<style type="text/css">
+// При обновяване статичните ресурси и шаблоните на приложението може да са недостъпни.
+$texts['styles'] = <<<'CSS'
+<style>
+* { box-sizing: border-box; }
 body {
-    background-color:#7bb6f8; 
-    color:#000;
-    font-family:Verdana,Arial;
-	margin:0;
-}
-
-.setup-body{
-	margin:5px;
-}
-
-ul{
-	padding:0;
-}
-
-a {
-    color:#081dd8;
-}
-
-a:hover {
-    text-decoration:none;
-}
-
-#license {
-    text-align:justify;
-}
-
-.holder{
-	width:800px;
-	padding:20px;
-}
-
-.msg {
-    width:100%;
-	padding:0;
-}
-
-.msg li.step , .msg.stats li{
-    padding:10px;
-    font-weight:normal;
-	box-shadow:0 0 5px rgba(0,0,0,0.5);
-    background-color:#94cbf9;
-	width:24.8%;
-	float:left;
-	padding:1em 0;
-	text-align:center;
-	margin:0 0.1%;
-	list-style:none;
-}
-
-.msg li a {
-	line-height:normal !important;
-	outline:none;
-	-webkit-tap-highlight-color: rgba(0, 0, 0, 0);
-}
-
-.msg li.step{
-	margin-bottom:0.3%;
-	white-space:nowrap;
-}
-
-.msg li.step a{
-	display:block;
-}
-
-li.clear{
-	list-style:none;
-	clear:both;
-}		
-
-.msg.stats li{
-	width:99.8%;
-	margin:0 0.1% 20px;
-}
-		
-h1 {
-   	font-size:2.2em;
-	margin:0px;
-	color: #FFF;
-	text-shadow: 2px 4px 3px rgba(0, 0, 0, 0.3);
-}
-
-#logo {
-    box-shadow: 2px 4px 3px rgba(0,0,0,0.3);
-	background: #FFF;
-	display:block; 
-	float:left;
-	margin-right:10px;
-}
-
-#step' . $step . ' {
-    color:black !important;
-    background-color:#fbfbab !important;
-}
-
-#astep' . $step . ' {
- color:000 !important;
-}
-
-a.menu {
- color:#000 !important;
- text-decoration:none;
-}
-
-#logo td {
-    width:8px;
-    height:8px;
-    background-color:white;
-}
-
-.h {
-    margin-top:5px;
-    line-height:1.5em;
-    font-weight:bold;
-}
-
-.err, .err b {
-    color:#e00 !important;
-    text-decoration:blink;
-    line-height:1.5em;
-}
-
-.inf {
-    line-height:1.5em;
-}
-
-.new {
-    line-height:1.5em;
-    color:#006600 !important;
-}
-
-.wrn, .wrn b {
-    color:#aa5500 !important;
-    line-height:1.5em;
-}
-
-#progress {
-    list-style-type: none;
-	padding-bottom:10px;
-}
-
-#progressTitle {
-    width: 180px;
-    display: block;
-    float: left;
-    text-align:right;
-}
-
-#progressIndicator {
- 	text-align: right;
- 	padding-right: 2px;
- 	background-color: #ffcc00;
-}
-
-#progressPercents {
-    font-size: .8em;
-    font-weight: bold;
-    margin-left:3px;
-}
-
-#init {
-    border: 0px;
     margin: 0;
-    padding: 0;
-    width: 800px;
-    height: 610px;
-    overflow: hidden;
+    color: #23344b;
+    font: 15px/1.5 system-ui, "Segoe UI", sans-serif;
+    overflow-wrap: anywhere;
 }
+.setup-body { padding: 0 24px 24px; background: #f2f5f9; }
+.setup-body > h1, .holder { max-width: 1080px; margin: auto; }
+.setup-body > h1 {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    min-height: 84px;
+    overflow-wrap: normal;
+    font-size: 24px;
+    color: #132d4f;
+}
+h1 span { border-left: 1px solid #c8d3e1; padding-left: 14px; font-size: 18px; font-weight: 500; }
+#logo { flex: none; border-spacing: 2px; background: white; border-radius: 4px; }
+#logo td { width: 9px; height: 9px; padding: 0; }
+.holder {
+    padding: 0 30px 28px;
+    background: white;
+    border: 1px solid #dae2ec;
+    border-radius: 14px;
+    box-shadow: 0 4px 16px #16395f0a;
+}
+h2, h3 { margin: 0 0 12px; line-height: 1.35; color: #132d4f; }
+h2 { font-size: 21px; }
+h3 { font-size: 17px; }
+a { color: #155eb5; }
+:focus-visible { outline: 3px solid #4487cc; outline-offset: 2px; }
+.msg { margin: 0; padding: 0; list-style: none; }
+.steps {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 4px;
+    margin-bottom: 24px;
+    border-bottom: 1px solid #dfe6ef;
+}
+.menu {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 9px;
+    padding: 17px 0;
+    margin-bottom: -1px;
+    border-bottom: 3px solid transparent;
+    font-weight: 600;
+    color: #506079;
+    text-decoration: none;
+}
+.menu span {
+    display: grid;
+    place-items: center;
+    width: 28px;
+    height: 28px;
+    border-radius: 50%;
+    background: #edf1f7;
+    font-size: 14px;
+}
+.menu:hover, .menu[aria-current] { color: #125eb5; border-color: #176bc9; }
+.menu[aria-current] span, .menu:hover span { background: #176bc9; color: white; }
+.stats { display: flex; flex-wrap: wrap; gap: 10px; }
+.msg form { margin: 0; }
+.msg button { background: transparent; padding-inline: 0; border: 0; cursor: pointer; font: inherit; width: 100%; }
+.steps button.menu { padding: 17px 0; border-bottom: 3px solid transparent; font-weight: 600; }
+.steps button.menu:hover, .steps button.menu[aria-current] { border-color: #176bc9; }
+.stats a, .stats button {
+    display: block;
+    padding: 10px 16px;
+    border-radius: 7px;
+    background: #155eb5;
+    color: white;
+    text-decoration: none;
+    text-align: center;
+    font-weight: 600;
+}
+.stats a:hover, .stats button:hover { filter: brightness(.92); }
+.stats .wrn, .stats .secondary { color: #244b7b; background: #edf3fa; }
+.stats a[href*="revert="], .stats form[action*="revert="] button, .stats .err { background: #fff0ef; color: #ad2222; }
+#setupUpdateLinks .stats:has(li:nth-child(3)) { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 400px), 1fr)); }
+#setupUpdateLinks a.new:not([href*="update=all"]), #setupUpdateLinks form:not([action*="update=all"]) button.new { color: #155eb5; background: #edf5ff; text-align: left; }
+.holder > .stats .wrn { color: #8c4a06; background: #fff6df; }
+#license { max-width: 80ch; margin: 30px auto; line-height: 1.7; }
+#license h3 { margin-top: 24px; }
+#license pre, #setupLog pre { white-space: pre-wrap; overflow-wrap: anywhere; }
+.license-actions { justify-content: center; }
+.lock-option, .hint {
+    margin: 0 0 18px;
+    padding: 14px 18px;
+    background: #f3f7fc;
+    border-radius: 8px;
+    color: #415774;
+}
+.lock-option label { display: flex; align-items: center; gap: 8px; color: #192f4c; font-weight: 600; cursor: pointer; }
+#lockUpdate { width: 18px; height: 18px; margin: 0; accent-color: #155eb5; }
+.lock-option p { margin: 4px 0 0 26px; font-size: 14px; }
+.repos { margin-top: 24px; border-collapse: collapse; width: 100%; text-align: left; }
+.repos th, .repos td { padding: 9px 14px; border-bottom: 1px solid #e3eaf3; }
+.repos th { background: #f3f6fa; color: #4a607d; font-size: 14px; font-weight: 600; }
+.repos td:first-child { font-weight: 600; }
+.repos td:last-child { color: #23588b; font-family: monospace; }
+.check-title { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.check-title a { padding: 5px 10px; font-size: 14px; font-weight: 600; border-radius: 6px; text-decoration: none; }
+.check-title a:hover { text-decoration: underline; }
+.checks { margin-top: 18px; font-size: 14px; }
+.checks > div { padding: 4px 10px; }
+.checks .h {
+    margin: 16px 0 4px;
+    padding: 8px 10px;
+    background: #f3f6fa;
+    border-radius: 5px;
+    font-weight: 600;
+}
+.checks b { font-weight: 600; }
+.checks .inf { color: #43556f; }
+.checks .new, #success, .debug-new, .debug-update { color: #16704f; }
+.checks .err, .debug-error, .issues b.debug-error { color: #ad2222 !important; background: #fff0ef; }
+.checks .wrn, .debug-warning, .issues b.debug-warning { color: #8c4a06 !important; background: #fff6df; }
+.checks .err, .checks .wrn { border-left: 3px solid; margin: 4px 0; }
+.checks .err::before { content: "Грешка · "; font-weight: 700; }
+.checks .wrn::before { content: "Предупреждение · "; font-weight: 700; }
 
+/* Вътрешният документ получава лога на части с напредването на инициализацията. */
+#init { display: block; width: 100%; height: 600px; height: clamp(580px, 100vh - 230px, 900px); border: 0; }
+.progress-view { display: flex; flex-direction: column; height: 100vh; gap: 16px; }
+#progress { display: grid; grid-template-columns: 1fr auto; align-items: center; gap: 8px; }
+#progressTitle { margin: 0; font-size: 19px; }
+#progressPercents { margin-left: auto; color: #155eb5; font-size: 18px; font-weight: 700; }
+#progressTrack { grid-column: 1 / -1; border-radius: 6px; background: #e6edf6; }
+#progressIndicator { height: 9px; width: 0; border-radius: inherit; background: #176bc9; }
+#startHeader { order: 1; display: flex; flex-wrap: wrap; gap: 12px; align-items: center; }
+#startHeader h3 { flex: 1 1 320px; margin: 0; font-size: 16px; }
+#startHeader .wrn { color: #8c4a06; }
+#startHeader .debug-error { background: none; }
+#startHeader a { font-size: 14px; }
+#startHeader .debug-error + .stats .wrn { background: #155eb5; color: white; }
+#startHeader .debug-error + .stats a.new { background: #edf3fa; color: #244b7b; }
+.issues { order: 2; display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+.issues section { border: 1px solid #dce4ef; border-radius: 9px; min-width: 0; overflow: hidden; }
+.issues h3, .log-title { display: flex; align-items: center; gap: 8px; font-size: 15px; }
+.issues h3 { padding: 11px 14px; margin: 0; }
+.issues b {
+    min-width: 25px;
+    padding: 2px 7px;
+    border-radius: 6px;
+    background: #edf1f7;
+    color: #51637c;
+    font-size: 13px;
+    text-align: center;
+    margin-left: auto;
+}
+.issues .active h3::before {
+    content: "!";
+    width: 18px;
+    line-height: 18px;
+    text-align: center;
+    color: white;
+    background: #c53737;
+    border-radius: 50%;
+    font-size: 13px;
+}
+.issues .active:last-child h3::before { background: #b66a0c; }
+.issue-list { overflow: auto; max-height: 28vh; font-size: 14px; }
+.issue-list:empty::before { content: attr(data-empty); display: block; padding: 0 14px 12px; color: #536782; }
+.issue-list a {
+    display: block;
+    padding: 8px 14px;
+    border-top: 1px solid white;
+    white-space: pre-line;
+    text-decoration: none;
+}
+.issue-list a:hover, .issue-list a:focus { text-decoration: underline; }
+.log-area { order: 3; display: flex; flex-direction: column; flex: 1; min-height: 140px; }
+.log-title { margin: 0 0 8px; }
 #setupLog {
-    position:absolute;
-    left: 0px;
-    top: 180px;
-    width: 800px;
-    height: 425px;
-    overflow:auto;
-	background-color: rgba(255, 255, 255, 0.3);
+    flex: 1;
+    overflow: auto;
+    border-radius: 8px;
+    border: 1px solid #dce4ef;
+    background: #f7f9fc;
+    padding: 10px 14px;
+    color: #3c526f;
+    font: 14px/1.55 Consolas, monospace;
 }
-
-
-.debug-info {
-    color:black;
+#setupLog ul { margin: 0; padding: 0; }
+#setupLog li { list-style: none; }
+#setupLog li::before { content: "• "; }
+#setupLog h2, #setupLog h3, #setupLog h4 { margin: 8px 0 4px; font: bold 15px/1.5 system-ui, sans-serif; }
+#setupLog :target, .checks :target { outline: 2px solid; scroll-margin: 48px; }
+@media (max-width: 780px) {
+    .setup-body { padding: 0 10px 10px; }
+    .setup-body > h1 { min-height: 64px; gap: 8px; font-size: 20px; }
+    h1 span { font-size: 15px; padding-left: 8px; }
+    .holder { padding: 0 14px 16px; }
+    .steps { grid-template-columns: 1fr 1fr; margin: 6px 0 16px; gap: 0; }
+    .menu { padding: 10px 0; justify-content: flex-start; font-size: 14px; gap: 6px; }
+    .menu span { width: 22px; height: 22px; font-size: 12px; }
+    .stats li { width: 100%; }
+    .repos th, .repos td { padding: 8px 5px; font-size: 13px; }
+    #init { height: 720px; height: max(720px, 100vh - 208px); }
 }
-
-.debug-notice, .debug-warning {
-    color:#800;
+@media (max-width: 630px) {
+    .check-title span { width: 100%; }
+    .progress-view { gap: 12px; }
+    #progressTitle, #progressPercents { font-size: 16px; }
+    .issues { grid-template-columns: 1fr; gap: 10px; }
+    .issue-list { max-height: 15vh; }
+    .issues h3 { padding: 8px 12px; }
+    .issue-list:empty::before { padding: 0 12px 8px; }
+    #startHeader .stats { width: 100%; }
+    #setupLog { padding: 8px; font-size: 13px; }
 }
-
-.debug-new {
-    color:#0a0;
+@media (max-width: 380px) {
+    #progressTitle, #progressPercents { font-size: 15px; }
+    .steps { grid-template-columns: 42% 58%; }
+    .menu { font-size: 13px; }
+    .stats a, .stats button { padding: 10px; }
 }
-
-.debug-update {
-	color:#0a0;
-}
-
-.debug-error {
-	color:#d00;
-}
-#setupLog li.debug-error {
-    font-size: 1.5em;
-}
-
-#setupLog li {
-    font-size: 0.6em;
-}
-
-#setupLog h2 {
-    font-size: 0.8em;
-}
-
-
-/*край на цветове*/
-
-#success {
-    position:absolute;
-    top:110px;
-    padding-left:190px;
-}
-
-#startHeader li{
-	font-size:0.85em;
-}
-		
-@media handheld, only screen and (max-width: 768px){
-	.holder{
-		width:100%;
-		padding:0;
-	}
-	
-	.holder > table{
-		width:100% !important;
-	}
-}
-
-@media handheld, only screen and (max-width: 320px), only screen and (max-width:533px), only screen and (max-width: 480px), only screen and (max-width: 640px) {  
-	
-	.msg li.step{
-		width:99.8%;
-		margin-bottom:0.2em;
-	}
-	.msg li.step a{
-		text-align:left;
-		font-size:1.1em;
-		padding-left:1em;
-	}
-	.holder{
-		width:100%;
-		padding:0;
-	}
-	#progress{
-		width:100%;
-		overflow:hidden;
-	}
-	.holder > table{
-		width:100% !important;
-	}
-	
-	#init {
-		width:100%;
-	}
-	#logo td{
-		height:4px;
-		width:4px;
-	}
-	#setupLog{
-		width:100%;
-		overflow:auto;
-	}
-	#init {
-		width:100%;
-		overflow:hidden;
-	}
-	.msg{
-		margin:0 0 20px;	
-	}
-	
-	h1{
-		font-size:1.6em;
-	}
-	
-	#progressTitle {
-		float:none;
-		width:100%;
-		text-align:center;
-	}
-		
-	#progressPercents{
-		display: block;
-		text-align:center;
-	}
-	
-	#success {
-		position: relative;
-		top: -26px;
-		font-size: 1.1em;
-		padding-left: 0;
-		padding-bottom: 20px;
-	}
-	
-	#setupLog {
-		top:200px;
-		width:100%;
-	}
-	#startHeader li{
-		background-color:#fbfbab !important;
-	}
-}	
 </style>
-';
+CSS;
 
 $texts['scripts'] = '<script>
 ' .
@@ -459,13 +377,25 @@ var hexcase=0;function hex_md5(a){return rstr2hex(rstr_md5(str2rstr_utf8(a)))}fu
 '
 </script>';
 
-// Лейаута на HTML страницата
+// Инициализацията продължава на четвъртата стъпка и при показването на журнала.
+$texts['steps'] = '';
+foreach (array(1 => 'Лиценз', 'Обновяване', 'Проверки', 'Инициализиране') as $number => $title) {
+    $current = $number === $texts['currentStep'] ? " aria-current='step'" : '';
+    $href = htmlspecialchars(setupStepUrl($selfUri, $number), ENT_QUOTES, 'UTF-8');
+    if (!empty($setupCsrf) && $number === 3) {
+        $texts['steps'] .= "<li class='step' id='step3'>" . setupPostButton($href, 'menu', "<span>3.</span> {$title}", '', " id='astep3'{$current}") . '</li>';
+        continue;
+    }
+    $texts['steps'] .= "<li class='step' id='step{$number}'><a class='menu' id='astep{$number}'{$current}"
+        . " href='{$href}'><span>{$number}.</span> {$title}</a></li>";
+}
+
 $layout =
-" <!DOCTYPE HTML PUBLIC \"-//W3C//DTD HTML 4.01 Transitional//EN\"\n \"http://www.w3.org/TR/html4/loose.dtd\">
-<html>
+"<!doctype html>
+<html lang='bg'>
 <head>
 <meta http-equiv=\"Content-Type\" content=\"text/html; charset=UTF-8\">
-<meta name=\"viewport\" content=\"width=device-width, initial-scale=1, maximum-scale=2\">
+<meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">
 <title>bgERP - настройване на системата (стъпка [#currentStep#] )</title>
 [#styles#]
 
@@ -478,8 +408,7 @@ href=\"data:image/icon;base64,AAABAAEAEBAAAAAAAABoBAAAFgAAACgAAAAQAAAAIAAAAAEAIA
 [#scripts#]
 </head>
 <body class='setup-body'>
-<div class='holder'>
-<h1><table id='logo'>
+<h1><table id='logo' aria-hidden='true'>
     <tr>
         <td style='background-color:#F79600'> </td>
         <td style='background-color:#00B8EF'> </td>
@@ -495,16 +424,9 @@ href=\"data:image/icon;base64,AAABAAEAEBAAAAAAAABoBAAAFgAAACgAAAAQAAAAIAAAAAEAIA
         <td style='background-color:#00B8EF'> </td>
         <td style='background-color:#F79600'> </td>
     </tr>
-    </table>bgERP - настройване на системата</h1>
-<br>
-<ul class='msg'>
-    <li class='step' id='step1'><a class=menu id='astep1' href='" . $selfUri. "&amp;step=1'>1. Лиценз</a></li>
-    <li class='step' id='step2'><a class=menu id='astep2' href='" . $selfUri. "&amp;step=2'>2. Обновяване</a></li>
-    <li class='step' id='step3'><a class=menu id='astep3' href='" . $selfUri. "&amp;step=3'>3. Проверки</a></li>
-    <li class='step' id='step4'><a class=menu id='astep4' href='" . $selfUri. "&amp;step=4'>4. Инициализиране</a></li>
-    <li class='clear'></li>
-</ul>
-
+    </table>bgERP <span>Настройване на системата</span></h1>
+<div class='holder'>
+<ul class='msg steps' aria-label='Стъпки'>[#steps#]</ul>
 [#body#]
 
 <!-- filled_with_start_initialization_JS --!>
@@ -528,11 +450,11 @@ if (function_exists('opcache_reset')) {
 // Стъпка 1: Лиценз
 if ($step == 1) {
     $licenseText =  markdown_Render::Convert(file_get_contents(__DIR__ . '/../LICENSE.md'), true);
-    $texts['body'] = "<ul class='msg stats'><li>" .
-        "\n<a href='{$nextUrl}'>&#9746; Ако приемате лиценза по-долу, може да продължите »</a></li></ul><br>";
+    $texts['body'] = "<ul class='msg stats license-actions'><li>" .
+        "\n<a href='{$nextUrl}'>Ако приемате лиценза по-долу, може да продължите »</a></li></ul>";
     $texts['body'] .= "\n<div id='license'>" . $licenseText . '</div>';
-    $texts['body'] .= "\n<br><ul class='msg stats'><li>" .
-        "\n<a href='{$nextUrl}'>&#9746; Ако приемате лиценза по-горе, може да продължите »</a></li></ul>";
+    $texts['body'] .= "\n<ul class='msg stats license-actions'><li>" .
+        "\n<a href='{$nextUrl}'>Ако приемате лиценза по-горе, може да продължите »</a></li></ul>";
 }
 
 
@@ -559,9 +481,11 @@ if ($step == 2) {
     switch ($checkUpdate) {
         // Не се изисква сетъп
         case false:
-            $reposLastDate = '<table>';
+            $reposLastDate = "<table class='repos'><tr><th>Хранилище</th><th>Последен комит</th><th>Клон</th></tr>";
             foreach ($repos as $repoPath => $branch) {
-                $reposLastDate .= "<tr><td align='right'>" . basename($repoPath).": </td><td style='font-weight: bold;'>" . gitLastCommitDate($repoPath, $log) . ' (' . gitCurrentBranch($repoPath, $log) . ')</td></tr> ';
+                $reposLastDate .= '<tr><td>' . htmlspecialchars(basename($repoPath), ENT_QUOTES, 'UTF-8') . '</td><td>'
+                    . gitLastCommitDate($repoPath, $log) . '</td><td>'
+                    . htmlspecialchars((string) gitCurrentBranch($repoPath, $log), ENT_QUOTES, 'UTF-8') . '</td></tr>';
             }
             $reposLastDate .= '</table>';
 
@@ -575,10 +499,6 @@ if ($step == 2) {
             $links[] = "wrn|{$nextUrl}|Продължаване без обновяване »";
             break;
         case true:
-            // Не пренасяме еднократните Git команди в следващите стъпки и техните връзки.
-            $clearActions = array('update' => null, 'revert' => null, 'checkout' => null, 'checkoutMaxVersion' => null);
-            $selfUrl = addParams($selfUrl, $clearActions);
-            $nextUrl = addParams($nextUrl, $clearActions);
             $update = $_GET['update'] ?? null;
             $revert = $_GET['revert'] ?? null;
             $checkoutMaxVersion = isset($_GET['checkoutMaxVersion']);
@@ -628,20 +548,27 @@ if ($step == 2) {
             }
 
             if ($checkoutMaxVersion) {
-                checkoutMaxVersion($log);
-                $links[] = "inf|{$nextUrl}|Продължете »";
+                $links[] = checkoutMaxVersion($log) === false
+                    ? "wrn|{$nextUrl}|Превключването не завърши. Продължаване с наличния код »"
+                    : "inf|{$nextUrl}|Продължете »";
                 break;
             }
             
             // Масив - лог за извършените действия
             $newVer = 0;
             $changed = 0;
+            $failed = false;
             
             foreach ($repos as $repoPath => $branch) {
                 $repoName = basename($repoPath);
 
                 // Текущият бранч (при tag checkout е 'HEAD' = detached HEAD)
                 $currBranch = gitCurrentBranch($repoPath, $log);
+                if (!$currBranch) {
+                    $log[] = 'err:[' . htmlspecialchars($repoName, ENT_QUOTES, 'UTF-8') . '] Не може да се определи текущият клон.';
+                    $failed = true;
+                    continue;
+                }
 
                 if (!isset($branch)) {
                     $branch = $currBranch;
@@ -656,28 +583,42 @@ if ($step == 2) {
                 } else {
                     // Без заключване променяме кода само на избраните хранилища.
                     if ($branch && (!$updateWithoutLock || $update === 'all' || $update === $repoName) && !gitSetBranch($repoPath, $log, $branch)) {
+                        $failed = true;
                         continue;
                     }
                 }
                      
                 // Ако имаме команда за revert на репозиторито - изпълняваме я
-                if ($revert == $repoName) {
-                    gitRevertRepo($repoPath, $log);
+                if ($revert == $repoName && !gitRevertRepo($repoPath, $log)) {
+                    $failed = true;
                 }
                 
                 // Ако имаме команда за обновяване на репозитори - изпълняваме я
+                $pullFailed = false;
                 if ($update === $repoName || $update === 'all') {
                     if (!$updateWithoutLock) {
                         core_SystemLock::block('Pulling new bgERP code...', 7);
                     }
-                    gitPullRepo($repoPath, $log, $branch);
+                    $pullFailed = !gitPullRepo($repoPath, $log, $branch);
                 }
                  
                 // Проверяваме за променени файлове в репозитори или за нова версия
-                if (gitHasChanges($repoPath, $log)) {
+                $localChanges = gitHasChanges($repoPath, $log);
+                if ($pullFailed || $localChanges === null) {
+                    $failed = true;
+                }
+                if ($localChanges) {
                     $links[] = "wrn|{$selfUrl}&amp;revert={$repoName}|В <b>[{$repoName}]</b> има променени файлове. Възстановете ги »";
                     $changed++;
-                } elseif (gitHasNewVersion($repoPath, $log, $branch)) {
+                } elseif (!$pullFailed && $localChanges !== null) {
+                    // При отказ не чакаме втори fetch за същото хранилище.
+                    $available = gitHasNewVersion($repoPath, $log, $branch);
+                    if ($available === null) {
+                        $failed = true;
+                    }
+                    if (!$available) {
+                        continue;
+                    }
                     if ($phpVersionOkForUpdate) {
                         $links[] = "new|{$selfUrl}&amp;update={$repoName}|Има по-нова версия на <b>[{$repoName}]</b>. Обновете я »";
                     } else {
@@ -690,7 +631,9 @@ if ($step == 2) {
                 $links[] = "new|{$selfUrl}&amp;update=all|Обновете едновременно цялата система »";
             }
             
-            if ($newVer || $changed) {
+            if ($failed) {
+                $links[] = "wrn|{$nextUrl}|Не всички хранилища са проверени или обновени. Продължаване с наличния код »";
+            } elseif ($newVer || $changed) {
                 $links[] = "wrn|{$nextUrl}|Продължете, без да променяте системата »";
             } else {
                 $links[] = "inf|{$nextUrl}|Вие имате последната версия на <b>bgERP</b>, може да продължите »";
@@ -700,20 +643,22 @@ if ($step == 2) {
     }
         
     $lockChecked = $lockUpdate ? " checked='checked'" : '';
-    $texts['body'] = "<div style='margin-bottom: 15px;'>
+    $texts['body'] = "<h2>Обновяване на кода</h2>
+        <div class='lock-option'>
         <label><input type='checkbox' id='lockUpdate'{$lockChecked}> Заключване при обновяване</label>
-        <div style='font-size: 0.9em; margin-top: 5px;'>Отметката важи само за изтеглянето на новия код. При инициализация системата винаги се заключва.</div>
+        <p>Отметката важи само за изтеглянето на новия код. При инициализация системата винаги се заключва.</p>
         </div><div id='setupUpdateLinks'>" . linksToHtml($links) . '</div>';
     $texts['body'] .= "<script>
         (function () {
             var checkbox = document.getElementById('lockUpdate');
-            var links = document.querySelectorAll('#setupUpdateLinks a');
+            var links = document.querySelectorAll('#setupUpdateLinks a, #setupUpdateLinks form');
             function updateLockLinks() {
                 for (var i = 0; i < links.length; i++) {
-                    var url = new URL(links[i].href);
+                    var attr = links[i].tagName === 'FORM' ? 'action' : 'href';
+                    var url = new URL(links[i][attr]);
                     if (url.searchParams.get('step') === '2' && url.searchParams.has('update')) {
                         url.searchParams.set('lockUpdate', checkbox.checked ? '1' : '0');
-                        links[i].href = url.href;
+                        links[i][attr] = url.href;
                     }
                 }
             }
@@ -726,7 +671,12 @@ if ($step == 2) {
     $stat = array();
     
     $texts['body'] = ($texts['body'] ?? '') . logToHtml($log, $stat);
-    $texts['body'] .= "<div style='font-size:14px;margin-top: 10px; clear:both;'> {$reposLastDate}</div>";
+    $texts['body'] .= $reposLastDate;
+    if (!empty($setupCsrf)) {
+        $texts['body'] .= "<p>Клоновете и комитите се запазват преди промяна. <a href='?Step=BackReset'>Връщане на кода</a></p>";
+    } elseif (defined('EF_SALT') && EF_SALT && defined('EF_INDEX_PATH') && is_file(__DIR__ . '/SetupRecovery.class.php')) {
+        $texts['body'] .= "<p class='wrn'>Входът е през стара връзка. За връщане с бисквитка отворете обновяването от Пакети през HTTPS.</p>";
+    }
 }
 
 
@@ -1007,30 +957,36 @@ if ($step == 3) {
     $stat = array();
     $texts['body'] = ($texts['body'] ?? '') . logToHtml($log, $stat);
     
-    if (!empty($stat['err'])) {
-        $texts['body'] = "<ul class='msg stats'><li>" .
-        "<a href='{$selfUrl}' class='err'>Отстранете грешките и опитайте пак...</a></li><ul><br>" .
-        $texts['body'];
-    } elseif (!empty($stat['wrn'])) {
-        $texts['body'] = "<ul class='msg stats'><li>" .
-        "<a href='{$nextUrl}' class='wrn'>Има предупреждения. Ще продължите ли нататък? »</a></li><ul><br>" .
-        $texts['body'];
+    $errors = $stat['err'] ?? 0;
+    $warnings = $stat['wrn'] ?? 0;
+    if ($errors) {
+        $action = "err|{$selfUrl}|Отстранете грешките и опитайте пак...";
+    } elseif ($warnings) {
+        $action = "wrn|{$nextUrl}|Има предупреждения. Ще продължите ли нататък? »";
     } else {
-        $texts['body'] = "<ul class='msg stats'><li>" .
-        "<a href='{$nextUrl}'>&#10003; Всичко е наред. Продължете с инициализирането »</a></li><ul><br>" .
-        $texts['body'];
+        $action = "inf|{$nextUrl}|&#10003; Всичко е наред. Продължете с инициализирането »";
     }
+    $heading = "<h2 class='check-title'><span>Проверки на системата</span>";
+    if ($errors) {
+        $heading .= " <a href='#check-err' class='debug-error'>Грешки · {$errors}</a>";
+    }
+    if ($warnings) {
+        $heading .= " <a href='#check-wrn' class='debug-warning'>Предупреждения · {$warnings}</a>";
+    }
+    $texts['body'] = $heading . '</h2>' . linksToHtml(array($action)) . $texts['body'];
 }
 
 // Ако се намираме на етапа на инициализиране, по-долу стартираме setup-а
 if ($step == 4) {
     $stat = $log = array();
-    $texts['body'] = ($texts['body'] ?? '') . linksToHtml(array("new|{$selfUrl}&step=5| Стартиране инициализация »"));
+    $texts['body'] = "<h2>Инициализиране на системата</h2>"
+        . "<p class='hint'>Докато се инициализират пакетите, системата ще бъде заключена за потребителите.</p>";
+    $links = array("new|{$nextUrl}|Стартиране на инициализацията »");
 
     // Ако базата не е празна и се намираме в dev бранча - даваме възможност за директно стартиране
     if(getDbRows() > 0) {
         if (strtolower(BGERP_GIT_BRANCH) == 'dev') {
-            $texts['body'] .= linksToHtml(array("new|{$selfUrl}&cancel| Стартирай bgERP »"));
+            $links[] = "secondary|{$selfUrl}&cancel| Стартирай bgERP »";
         }
     } elseif(getDbRows() === 0) {
         if(defined('BGERP_BACKUP_RESTORE_PATH')) {
@@ -1041,16 +997,16 @@ if ($step == 4) {
             } elseif(file_exists(BGERP_BACKUP_RESTORE_PATH . 'app.cfg.php.zip')) {
                 $log[] .= "err: Липсва файла `" . BGERP_BACKUP_RESTORE_PATH . "/app.cfg.php.zip`";
             } else {
-                $texts['body'] .= linksToHtml(array("new|{$selfUrl}&step=restore| Възстановяване от BACKUP »"));
+                $links[] = 'secondary|' . setupStepUrl($selfUrl, 'restore') . '| Възстановяване от BACKUP »';
             }
         }
     } else {
-        $texts['body'] .= "<h2 style='color:red;'>Има проблем с връзката са базата данни</h2>";
+        $texts['body'] .= "<h2 class='debug-error'>Има проблем с връзката с базата данни</h2>";
     }
 
     // Статистика за различните класове съобщения
     
-    $texts['body'] = ($texts['body'] ?? '') . logToHtml($log, $stat);
+    $texts['body'] .= linksToHtml($links) . logToHtml($log, $stat);
 }
 
 if(substr($step, 0, 7) == 'restore') {
@@ -1079,12 +1035,14 @@ if ($step == 5) {
     $progressUrl = '?' . parse_url(addParams($selfUrl, array('step' => 'setup')), PHP_URL_QUERY);
     $startUrl = '?' . parse_url(addParams($selfUrl, array('step' => 'start')), PHP_URL_QUERY);
     $texts['body'] = ($texts['body'] ?? '') . "<iframe src='" . htmlspecialchars($progressUrl, ENT_QUOTES, 'UTF-8')
-        . "' name='init' id='init'></iframe>";
+        . "' name='init' id='init' title='Инициализация на системата'></iframe>";
 
+    $startMethod = !empty($setupCsrf) ? 'POST' : 'GET';
+    $startBody = !empty($setupCsrf) ? "new URLSearchParams({setupCsrf: '{$setupCsrf}'})" : 'null';
     $jsStart = "<script>
         var xmlHttp = new XMLHttpRequest();
-        xmlHttp.open('GET', " . json_encode($startUrl, JSON_HEX_TAG) . ", true);
-        xmlHttp.send(null);
+        xmlHttp.open('{$startMethod}', " . json_encode($startUrl, JSON_HEX_TAG) . ", true);
+        xmlHttp.send({$startBody});
     </script>";
     $layout = str_replace('<!-- filled_with_start_initialization_JS --!>', $jsStart, $layout);
 }
@@ -1106,51 +1064,77 @@ if ($step == 'setup') {
     $total = $totalTables * $calibrate + $totalRecords;
     
     
-    contentFlush("<html><head>");
-
-    
-    // Пращаме стиловете
+    contentFlush("<!doctype html><html lang='bg'><head><meta charset='utf-8'>");
     contentFlush($texts['styles']);
-     
+    contentFlush(<<<'HTML'
+</head>
+<body class="progress-view">
+<div id="progress">
+    <h2 id="progressTitle">Инициализация на системата</h2>
+    <span id="progressPercents" role="status">0 %</span>
+    <div id="progressTrack"><div id="progressIndicator"></div></div>
+</div>
+<div class="issues" id="issueSummary">
+    <section>
+        <h3 id="errorTitle">Грешки <b id="errorCount" aria-live="polite">0</b></h3>
+        <div class="issue-list" id="errors" data-empty="Няма записани грешки" aria-labelledby="errorTitle"></div>
+    </section>
+    <section>
+        <h3 id="warningTitle">Предупреждения <b id="warningCount" aria-live="polite">0</b></h3>
+        <div class="issue-list" id="warnings" data-empty="Няма записани предупреждения" aria-labelledby="warningTitle"></div>
+    </section>
+</div>
+<div class="log-area">
+    <h3 class="log-title" id="logTitle">Пълен журнал</h3>
+    <div id="setupLog" tabindex="0" role="region" aria-labelledby="logTitle"></div>
+</div>
+<script>
+var log = document.getElementById('setupLog');
+var followLog = true;
+log.onscroll = function () {
+    followLog = log.scrollHeight - log.clientHeight - log.scrollTop <= 4;
+};
+function scrollSetupLog() {
+    if (followLog) log.scrollTop = log.scrollHeight;
+}
+window.addEventListener('resize', scrollSetupLog);
 
-    // Тялото на документа
-    contentFlush("</head><body>");
-
-
-    // Пращаме javascript-a за smooth скрол-а
-    contentFlush("<script>
-    var mouseDown = 0;
-    document.body.onmousedown = function() { 
-        mouseDown = 1;
-    }
-    document.body.onmouseup = function() {
-        mouseDown = 0;
-    }
-    function scroll()
-     {
-        var objDiv = document.getElementById('setupLog');
-        if ((objDiv.scrollTop+objDiv.offsetHeight) < objDiv.scrollHeight && mouseDown == 0)
-        {
-           objDiv.scrollTop+=objDiv.scrollHeight/500;
+function collectSetupIssues(part) {
+    // Обхождаме само новите редове. В отделните списъци пренасяме само текста.
+    var issues = part.querySelectorAll('.debug-error, .debug-warning');
+    for (var i = 0; i < issues.length; i++) {
+        var row = issues[i];
+        var type = row.classList.contains('debug-error') ? 'error' : 'warning';
+        // Някои checkConfig() връщат собствен <li>. Браузърът затваря външния преди текста.
+        if (type === 'warning') {
+            var detail = row.nextElementSibling;
+            if (row.textContent.trim() === '|*' && detail && detail.matches('li.red')) {
+                row.textContent = '';
+                while (detail.firstChild) row.appendChild(detail.firstChild);
+                detail.remove();
+            }
+            if (!row.childElementCount && row.textContent.indexOf('|*') !== -1) {
+                row.textContent = row.textContent.replace(/\|([^|]+)\|\*/g, '$1').replace(/\|\*/g, '');
+            }
         }
+        var list = document.getElementById(type + 's');
+        var count = document.getElementById(type + 'Count');
+        var link = document.createElement('a');
+        if (!row.id) row.id = 'setup-' + type + '-' + list.childElementCount;
+        link.href = '#' + row.id;
+        link.title = 'Покажи в пълния журнал';
+        link.className = 'debug-' + type;
+        link.textContent = row.innerText || row.textContent;
+        list.appendChild(link);
+        list.parentNode.className = 'active';
+        count.textContent = list.childElementCount;
+        count.className = link.className;
     }
-    var handle=setInterval('scroll()', 4);
-    </script>
-    ");
+}
+</script>
+HTML
+    );
 
-    // Стартираме инициализацията
-    contentFlush("<h3 id='startHeader'>Стартиране на инициализацията ... </h3>");
-    
-    // Слагаме div за лог-а и шаблон за прогрес бар-а
-    contentFlush("<div id='setupLog'></div>
-                    <li id=\"progress\" >
-                    <span id=\"progressTitle\">Прогрес:&nbsp</span>
-                    <span id=\"progressIndicator\" style=\"padding-left:0px;\">
-                    <span style=\"width: 0;\">&nbsp;</span>
-                    </span>
-                    <span id=\"progressPercents\">0 %</span>
-                    </li>
-                ");
     $percentsLog = 0;
     $hasNotices = false;
     do {
@@ -1176,21 +1160,23 @@ if ($step == 'setup') {
         if ($percents > 98) {
             $percents = 98;
         }
-        $width = 4.5 * $percents;
-        
-        // Прогресбар
-        contentFlush('<script>
-                        document.getElementById("progressIndicator").style.paddingLeft="' . $width ."px\";
-                        document.getElementById(\"progressPercents\").innerHTML = '" . $percents . " %';
-                    </script>");
-        
-        // Изтриваме Log-a - ако има нещо в него
-        $setupLog = preg_replace(array("/\r?\n/", "/\//"), array('\\n', "\/"), addslashes($setupLog));
-        
-        contentFlush("<script>
-                        document.getElementById('setupLog').innerHTML += '" . $setupLog . "';
-                </script>\n");
-                
+        showSetupProgress($percents);
+        if ($setupLog !== '') {
+            // Пълният журнал се допълва независимо от отделните списъци със съобщения.
+            $html = json_encode($setupLog, JSON_HEX_TAG | JSON_UNESCAPED_UNICODE | JSON_INVALID_UTF8_SUBSTITUTE);
+            contentFlush("<script>
+                var part = document.createElement('div');
+                part.innerHTML = {$html};
+                document.getElementById('setupLog').appendChild(part);
+                try {
+                    collectSetupIssues(part);
+                } catch (error) {
+                    document.getElementById('issueSummary').style.display = 'none';
+                }
+                if (typeof scrollSetupLog === 'function') scrollSetupLog();
+            </script>\n");
+        }
+
         if (!$running || $result === 'success' || $result === 'failed') {
             break;
         }
@@ -1198,25 +1184,19 @@ if ($step == 'setup') {
     } while (true);
 
     $completed = $result === 'success';
-    if ($completed && $percents < 100) {
-        $percents = 100;
-        $width = 4.5 * $percents;
-        // Прогресбар
-        contentFlush('<script>
-                        document.getElementById("progressIndicator").style.paddingLeft="' . $width ."px\";
-                        document.getElementById(\"progressPercents\").innerHTML = '" . $percents . " %';
-                    </script>");
+    if ($completed) {
+        showSetupProgress(100);
     }
-     
-        
-    
+
     sleep(1);
     Debug::log('Sleep 1 sec. in ' . __CLASS__);
 
+    // Крайният резултат и връзките остават достъпни и при грешка в скрипта за журнала.
+    contentFlush("<div id='startHeader' role='status'>");
     if (!$completed) {
-        contentFlush("<h3 class='debug-error'>Инициализацията не завърши успешно. Проверете лога преди повторен опит.</h3>");
+        contentFlush("<h3 class='debug-error'>Неуспешна инициализация. Проверете журнала преди нов опит.</h3>");
     } elseif ($hasNotices) {
-        contentFlush("<h3 class='wrn'>Инициализацията завърши със съобщения за проверка. Прегледайте лога.</h3>");
+        contentFlush("<h3 class='wrn'>Инициализацията завърши. Прегледайте съобщенията в журнала.</h3>");
     } else {
         contentFlush("<h3 id='success'>Инициализирането завърши успешно!</h3>");
     }
@@ -1233,7 +1213,6 @@ if ($step == 'setup') {
         $needUpdate = false;
         $needSwitchBranch = false;
 
-        $selfUrl = addParams($selfUrl, array('update' => null, 'checkout' => null, 'checkoutMaxVersion' => null, 'revert' => null));
         $currBranch = gitCurrentBranch(EF_APP_PATH, $log);
 
         // При detached HEAD или различен бранч от конфигурирания – предлагаме превключване
@@ -1260,33 +1239,25 @@ if ($step == 'setup') {
             $needUpdate = false;
         }
 
+        $updateUrl = setupStepUrl($selfUrl, 2);
         if ($needSwitchBranch) {
-            $links[] = "inf|{$selfUrl}&amp;step=2&amp;checkout=1|Кодът е на <b>{$currBranch}</b>. Превключете към <b>" . BGERP_GIT_BRANCH . "</b> »|_parent";
+            $from = htmlspecialchars($currBranch, ENT_QUOTES, 'UTF-8');
+            $to = htmlspecialchars(BGERP_GIT_BRANCH, ENT_QUOTES, 'UTF-8');
+            $links[] = "inf|{$updateUrl}&amp;checkout=1|Кодът е на <b>{$from}</b>. Превключете към <b>{$to}</b> »|_parent";
         } elseif ($needUpdate) {
-            $links[] = "inf|{$selfUrl}&amp;step=2&amp;update=all|Има по-нова версия. Обновете я »|_parent";
+            $links[] = "inf|{$updateUrl}&amp;update=all|Има по-нова версия. Обновете я »|_parent";
         }
         $links[] = "new|{$appUri}|Стартиране на bgERP »|_parent";
     }
 
-    $l = linksToHtml($links);
-    $l = preg_replace(array("/\r?\n/", "/\//"), array('\\n', "\/"), addslashes($l));
-    contentFlush("<script>
-                        document.getElementById('startHeader').innerHTML = '" .
-                         $l . "';
-                </script>");
-    // Спираме и smooth скрол-а и чистим setup cookie
+    contentFlush(linksToHtml($links) . "</div><script>if (typeof scrollSetupLog === 'function') scrollSetupLog();</script>");
     sleep(1);
     Debug::log('Sleep 1 sec. in ' . __CLASS__);
 
     contentFlush("<script>
-                        clearInterval(handle);
                         document.cookie = 'setup=; expires=Thu, 01 Jan 1970 00:00:01 GMT;';
                 </script>");
-
-    
- 
-
-    contentFlush("</body>");
+    contentFlush("</body></html>");
 
     setupUnlock();
 
@@ -1336,6 +1307,7 @@ if ($step == 'start') {
             throw new RuntimeException('Не може да се запише състоянието на инициализацията.');
         }
         core_SystemLock::block('Starting bgERP initialization...');
+        setupMarkInitialization(false);
         setlocale(LC_ALL, 'en_US.UTF8');
         $ef = new core_Setup();
         $res = $ef->install();
@@ -1343,6 +1315,7 @@ if ($step == 'start') {
         $Packs = cls::get('core_Packs');
         $Packs->setupPack('bgerp');
         if (!core_ProtoSetup::$setupFailed) {
+            setupMarkInitialization(true);
             $result = 'success';
         }
     } catch (core_exception_Redirect $redirect) {
@@ -1369,7 +1342,7 @@ foreach ($texts as $place => $str) {
     $layout = str_replace("[#{$place}#]", $str, $layout);
 }
 
-if ($efSaltGenerated) {
+if ($efSaltGenerated && !$setupCsrf) {
     $setKeyFortune = setupKey($efSaltGenerated);
     $layout = str_replace($_GET['SetupKey'], $setKeyFortune, $layout);
 }
@@ -1394,14 +1367,15 @@ function logToHtml($log, &$stat)
 
     foreach ($log as $line) {
         list($class, $text) = explode(':', $line ?? '', 2) + array('', '');
-        $html .= "\n<div class='{$class}'>{$text}</div>";
+        $id = !isset($stat[$class]) && ($class === 'err' || $class === 'wrn') ? " id='check-{$class}'" : '';
+        $html .= "\n<div class='{$class}'{$id}>{$text}</div>";
         if (!isset($stat[$class])) {
             $stat[$class] = 0;
         }
         $stat[$class]++;
     }
 
-    return $html;
+    return $html !== '' ? "<div class='checks'>{$html}</div>" : '';
 }
 
 
@@ -1416,13 +1390,26 @@ function linksToHtml($links)
 
     foreach ($links as $l) {
         list($class, $url, $text, $target, $info) = array_pad(explode('|', $l, 5), 5, '');
-        $html .= "\n<li>" .  "\n<a href='{$url}' class='{$class}' target='{$target}'>{$text}</a>\n{$info}</li>";
+        $url = htmlspecialchars($url, ENT_QUOTES, 'UTF-8', false);
+        $action = !empty($GLOBALS['setupCsrf']) && preg_match('~(?:\?|&amp;)(?:step=(?:3|5|restore)|update|revert|checkout|cancel)(?:=|&|$)~', $url)
+            ? setupPostButton($url, $class, $text, $target)
+            : "<a href='{$url}' class='{$class}' target='{$target}'>{$text}</a>";
+        $html .= "\n<li>\n{$action}\n{$info}</li>";
     }
 
-    $html .= "</ul><br>";
+    $html .= "</ul>";
 
     return $html;
 }
+
+function setupPostButton($url, $class, $text, $target, $attributes = '')
+{
+    $csrf = $GLOBALS['setupCsrf'];
+
+    return "<form method='post' action='{$url}' target='{$target}'><input type='hidden' name='setupCsrf' value='{$csrf}'>"
+        . "<button type='submit' class='{$class}'{$attributes}>{$text}</button></form>";
+}
+
 
 /**
  * Изпълнява git команда и връща стринговия резултат
@@ -1432,6 +1419,44 @@ function gitExec($cmd, &$output)
     @exec(BGERP_GIT_PATH . " {$cmd}", $output, $returnVar);
     
     return ($returnVar == 0);
+}
+
+
+/**
+ * Изтеглянето има собствен срок дори когато PHP не отчита чакането на външни процеси.
+ */
+function setupGitFetch($repoPath, $args, &$log)
+{
+    $seconds = defined('BGERP_GIT_FETCH_TIMEOUT') ? max(1, (int) BGERP_GIT_FETCH_TIMEOUT) : 60;
+    $name = htmlspecialchars(basename($repoPath), ENT_QUOTES, 'UTF-8');
+    $code = null;
+    $helper = __DIR__ . '/SetupGit.class.php';
+    if (is_readable($helper)) {
+        try {
+            require_once $helper;
+        } catch (ParseError $e) {
+            // Дори повреден помощен файл трябва да може да се поправи през Git.
+            $log[] = "wrn:[{$name}] Грешка при зареждане на SetupGit.class.php.";
+        }
+    }
+    if (class_exists('core_SetupGit', false) && method_exists('core_SetupGit', 'fetch')) {
+        $code = core_SetupGit::fetch(BGERP_GIT_PATH, $repoPath, $args, $seconds);
+    }
+
+    // При непълна подмяна на файловете или ограничен PHP запазваме досегашния път до Git.
+    if ($code === null) {
+        $log[] = "wrn:[{$name}] Няма контрол на времето за Git. Ограничено е само чакането при бавна HTTP връзка.";
+        $command = ' --git-dir=' . escapeshellarg($repoPath . '/.git')
+            . ' -c http.lowSpeedLimit=1 -c http.lowSpeedTime=' . $seconds . ' fetch '
+            . implode(' ', array_map('escapeshellarg', $args)) . ' 2>&1';
+
+        return gitExec($command, $unused);
+    }
+    if ($code === 124) {
+        $log[] = "err:[{$name}] Изтеглянето беше прекратено след {$seconds} сек. Опитайте отново.";
+    }
+
+    return $code === 0;
 }
 
 
@@ -1532,6 +1557,65 @@ function gitCommitsBehind($repoPath, $branch, $fetch = false)
 
 
 /**
+ * Помощникът и BackReset ползват една и съща ключалка. Подготвяме записа
+ * и при влизане с валидна връзка, издадена преди подмяна на кода.
+ */
+function setupRecoverySettings()
+{
+    if (!defined('EF_INDEX_PATH') || !is_file(__DIR__ . '/SetupRecovery.class.php')) return null;
+    require_once __DIR__ . '/SetupRecovery.class.php';
+    $config = core_SetupRecovery::settings() ?: core_SetupRecovery::prepare();
+    if ($config) require_once __DIR__ . '/SetupRollback.class.php';
+
+    return $config;
+}
+
+
+function setupBeforeGitChange($repo, $revision, $branch, &$log)
+{
+    try {
+        $config = setupRecoverySettings();
+        if (!$config) {
+            $log[] = 'wrn:Няма достъпно хранилище за BackReset. Автоматичното връщане на тази промяна няма да е възможно.';
+
+            return null;
+        }
+        if ($config['lock'] !== EF_SETUP_LOG_PATH . '.lock') {
+            throw new RuntimeException('Пътят на ключалката е сменен. Потвърдете ключа от Пакети.');
+        }
+
+        return core_SetupRollback::begin($config, $repo, $revision, $branch);
+    } catch (RuntimeException $e) {
+        $log[] = 'err:[' . htmlspecialchars(basename($repo), ENT_QUOTES, 'UTF-8')
+            . '] Обновяването е спряно преди подмяната на кода. ' . htmlspecialchars($e->getMessage(), ENT_QUOTES, 'UTF-8');
+
+        return false;
+    }
+}
+
+
+function setupAfterGitChange($change, &$log)
+{
+    if (!$change) return;
+    try {
+        core_SetupRollback::finish($change);
+    } catch (RuntimeException $e) {
+        $log[] = 'wrn:Проверете запазените версии в BackReset. ' . htmlspecialchars($e->getMessage(), ENT_QUOTES, 'UTF-8');
+    }
+}
+
+
+function setupMarkInitialization($success)
+{
+    try {
+        if (setupRecoverySettings()) core_SetupRollback::initialization($success);
+    } catch (RuntimeException $e) {
+        file_put_contents(EF_SETUP_LOG_PATH, "<li class='debug-warning'>Проверете данните за връщане на кода.</li>", FILE_APPEND | LOCK_EX);
+    }
+}
+
+
+/**
  * Сетва репозиторито в зададен бранч. Ако не е зададен го взима от конфигурацията
  */
 function gitSetBranch($repoPath, &$log, $branch = null, $revision = null)
@@ -1552,12 +1636,16 @@ function gitSetBranch($repoPath, &$log, $branch = null, $revision = null)
     $git = ' --git-dir=' . escapeshellarg($repoPath . '/.git') . ' --work-tree=' . escapeshellarg($repoPath);
     $exists = gitExec($git . ' show-ref --verify --quiet ' . escapeshellarg('refs/heads/' . $branch), $unused);
     $target = $exists ? escapeshellarg($branch) : '-b ' . escapeshellarg($branch) . ' ' . escapeshellarg($revision);
+    $change = setupBeforeGitChange($repoPath, $revision, $branch, $log);
+    if ($change === false) return false;
     if (!gitExec($git . ' checkout ' . $target . ' 2>&1', $output)) {
+        setupAfterGitChange($change, $log);
         $log[] = "err:[{$repoName}] Неуспешно превключване към {$branch}.";
         return false;
     }
     // Съществуващият локален клон се изравнява с отдалечения. Локалните комити остават за обновяването.
     gitExec($git . ' merge --ff-only ' . escapeshellarg($revision) . ' 2>&1', $unused);
+    setupAfterGitChange($change, $log);
     $log[] = "new:[{$repoName}] Превключен клон {$branch}.";
 
     return true;
@@ -1578,7 +1666,7 @@ function gitHasNewVersion($repoPath, &$log, $branch = BGERP_GIT_BRANCH, &$revisi
     $tracking = 'refs/remotes/origin/' . $branch;
     if (!$current || !$branch || $branch === 'HEAD'
         || !gitExec($git . ' check-ref-format --branch ' . escapeshellarg($branch) . ' 2>&1', $unused)
-        || !gitExec($git . ' fetch origin ' . escapeshellarg('+refs/heads/' . $branch . ':' . $tracking) . ' 2>&1', $fetch)
+        || !setupGitFetch($repoPath, array('origin', '+refs/heads/' . $branch . ':' . $tracking), $log)
         || !gitExec($git . ' rev-parse --verify ' . escapeshellarg($tracking) . ' 2>&1', $remote)) {
         $log[] = "err:[{$repoName}] Неуспешна проверка на origin/{$branch}. Проверете клона и достъпа до хранилището.";
         return null;
@@ -1670,9 +1758,12 @@ function gitPullRepo($repoPath, &$log, $branch, $revision = null)
     $git = ' --git-dir=' . escapeshellarg($repoPath . '/.git') . ' --work-tree=' . escapeshellarg($repoPath);
     // При локални комити сливаме, освен ако вече има започнато сливане - то е на човек и не го пипаме
     $mergeHead = $git . ' rev-parse -q --verify MERGE_HEAD 2>&1';
+    $change = setupBeforeGitChange($repoPath, $revision, $branch, $log);
+    if ($change === false) return false;
     $merged = gitCurrentBranch($repoPath, $log) === $branch
         && (gitExec($git . ' merge --ff-only ' . escapeshellarg($revision) . ' 2>&1', $output)
             || (!gitExec($mergeHead, $unused) && gitMergeLocal($git, $revision, $mergeHead)));
+    setupAfterGitChange($change, $log);
     if (!$merged) {
         $log[] = "err:[{$repoName}] Неуспешно обновяване на {$branch}. Проверете текущия клон и локалните промени.";
         return false;
@@ -1717,6 +1808,15 @@ function contentFlush($content)
     ob_flush();
     flush();
 }
+
+function showSetupProgress($percents)
+{
+    contentFlush("<script>
+        document.getElementById('progressIndicator').style.width = '{$percents}%';
+        document.getElementById('progressPercents').textContent = '{$percents} %';
+    </script>");
+}
+
 
 /**
  * Ключалката се освобождава и при прекъсване на PHP процеса.
@@ -1860,13 +1960,11 @@ function setupUnlock()
  */
 function setupProcess()
 {
-    clearstatcache(true, EF_TEMP_PATH . '/setupLock.tmp');
-    if (@file_exists(EF_TEMP_PATH . '/setupLock.tmp')) {
+    $path = EF_TEMP_PATH . '/setupLock.tmp';
+    clearstatcache(true, $path);
+    $started = is_file($path) ? @filemtime($path) : false;
 
-        return true;
-    }
-
-    return false;
+    return ($started && time() - $started < SETUP_LOCK_PERIOD) || readSetupResult() === 'running';
 }
     
 
@@ -1877,46 +1975,12 @@ function setupProcess()
  */
 function setupKeyValid()
 {
-    static $res;
-
-    // При празна база връща валиден setup ключ
-    $DB = new core_Db();
-    
-    if(!isset($res)) {
-        try {
-            $DB->connect(true);
-        } catch (core_exception_Expect $e) {
-
-            $res = true;
-        }
-    }
-    
-    if (!isset($res) && ($DB->getDBInfo('Rows') == 0) && !setupProcess()) {
-
-        $res = true;
-    }
-    
-    // Ако има setup cookie и има пуснат сетъп процес връща валиден ключ
-    if (!isset($res) && isset($_COOKIE['setup']) && setupProcess()) {
-
-        $res = true;
-    }
-
-    // Ако сетъп-а е стартиран от локален хост или инсталатор
-    // Определяме масива с локалните IP-та
-    $localIpArr = array('::1', '127.0.0.1');
-    $isLocal = in_array($_SERVER['REMOTE_ADDR'], $localIpArr);
     $key = $_GET['SetupKey'] ?? null;
-    if (!isset($res) && $key == setupKey() && $isLocal) {
 
-        $res = true;
-    }
-    
-    if(!isset($res)) {
-        $res = (($_GET['SetupKey'] ?? null) == setupKey()) || (($_GET['SetupKey'] ?? null) == setupKey(null, -1));
-    }
-
-    return $res;
+    // Същите два периода като преди подмяната на кода. Не зареждаме модели,
+    // сесия или таблици, които може още да не са мигрирани.
+    return is_string($key) && $key !== ''
+        && (hash_equals(setupKey(), $key) || hash_equals(setupKey(null, -1), $key));
 }
 
 
@@ -2010,7 +2074,8 @@ function addParams($url, $newParams)
         $res .= ':' . $purl['port'];
     }
     
-    $res .= $purl['path'];
+    // При вход през /?Step=BackReset второто добавяне може да получи URL без path.
+    $res .= $purl['path'] ?? '/';
     
     if (isset($purl['query'])) {
         $res = rtrim($res, '/');
@@ -2022,6 +2087,16 @@ function addParams($url, $newParams)
     }
 
     return $res;
+}
+
+
+/**
+ * След подмяна на Setup старият код може да е оставил еднократна Git команда
+ * в адреса на следващата стъпка. Не я повтаряме при връщане към обновяването.
+ */
+function setupStepUrl($url, $step)
+{
+    return addParams($url, array('step' => $step, 'update' => null, 'revert' => null, 'checkout' => null, 'checkoutMaxVersion' => null));
 }
 
 
@@ -2056,25 +2131,25 @@ function gitSetTag($repoPath, &$log, $tag)
 {
     $repoName = basename($repoPath);
 
-    $commandFetch = " --git-dir=\"{$repoPath}/.git\" fetch --all --tags --prune 2>&1";
-    
-    $commandCheckOut = " --git-dir=\"{$repoPath}/.git\" --work-tree=\"{$repoPath}\" checkout {$tag} 2>&1";
- 
-    $comm = 'fetch';
+    if (!setupGitFetch($repoPath, array('--all', '--tags', '--prune'), $log)) {
+        $log[] = "err:[{$repoName}] Неуспешно изтегляне на версиите.";
 
-    if (gitExec($commandFetch, $arrRes)) {
-        $comm = 'checkOut';
-        
-        if (gitExec($commandCheckOut, $arrRes)) {
-            // Ако и двете команди са успешни значи всичко е ОК
-            $log[] = "new: [<b>{$repoName}</b>] превключен {$tag} таг.";
-            
-            return true;
-        }
+        return false;
+    }
+    $commandCheckOut = ' --git-dir=' . escapeshellarg($repoPath . '/.git') . ' --work-tree=' . escapeshellarg($repoPath)
+        . ' checkout ' . escapeshellarg($tag) . ' 2>&1';
+    $change = setupBeforeGitChange($repoPath, $tag, 'HEAD', $log);
+    if ($change === false) return false;
+    $checkedOut = gitExec($commandCheckOut, $arrRes);
+    setupAfterGitChange($change, $log);
+    if ($checkedOut) {
+        $log[] = "new: [<b>{$repoName}</b>] превключен {$tag} таг.";
+
+        return true;
     }
 
     foreach ($arrRes as $val) {
-        $log[] = (!empty($val))?("err: [<b>{$repoName}</b>] грешка при превключване в {$tag} {$comm}:" . $val):'';
+        $log[] = "err: [<b>{$repoName}</b>] грешка при превключване в {$tag}: " . htmlspecialchars($val, ENT_QUOTES, 'UTF-8');
     }
 
     return false;
