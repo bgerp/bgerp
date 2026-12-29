@@ -590,7 +590,7 @@ if ($step == 2) {
                     $selectedRepos[] = $repoPath;
                 }
             }
-            $updateWithoutLock = !$lockUpdate && $update !== 'all' && !$doRevert && !$doCheckout && !$checkoutMaxVersion && count($selectedRepos) === 1;
+            $updateWithoutLock = !$lockUpdate && !$doRevert && !$doCheckout && !$checkoutMaxVersion && ($update === 'all' || count($selectedRepos) === 1);
 
             // Ако PHP е по-старо от минималната версия, забраняваме обновяване на кода
             $wantsCodeUpdate = (!empty($update) && $update !== '0') || !empty($checkout);
@@ -654,8 +654,8 @@ if ($step == 2) {
                         $log[] = "wrn:[{$repoName}] PHP (" . PHP_VERSION . ") < {$minPhpForUpdate}. Репозиторито е на release tag (detached HEAD) – пропускаме превключване към бранч '{$branch}'.";
                     }
                 } else {
-                    // Без заключване променяме кода само на избраното хранилище.
-                    if ($branch && (!$updateWithoutLock || $update === $repoName) && !gitSetBranch($repoPath, $log, $branch)) {
+                    // Без заключване променяме кода само на избраните хранилища.
+                    if ($branch && (!$updateWithoutLock || $update === 'all' || $update === $repoName) && !gitSetBranch($repoPath, $log, $branch)) {
                         continue;
                     }
                 }
@@ -702,7 +702,7 @@ if ($step == 2) {
     $lockChecked = $lockUpdate ? " checked='checked'" : '';
     $texts['body'] = "<div style='margin-bottom: 15px;'>
         <label><input type='checkbox' id='lockUpdate'{$lockChecked}> Заключване при обновяване</label>
-        <div style='font-size: 0.9em; margin-top: 5px;'>При обновяване на всички хранилища или инициализация системата се заключва автоматично, независимо от отметката.</div>
+        <div style='font-size: 0.9em; margin-top: 5px;'>Отметката важи само за изтеглянето на новия код. При инициализация системата винаги се заключва.</div>
         </div><div id='setupUpdateLinks'>" . linksToHtml($links) . '</div>';
     $texts['body'] .= "<script>
         (function () {

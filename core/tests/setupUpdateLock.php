@@ -154,7 +154,8 @@ foreach (array('private_a', 'bgerp') as $repository) {
     checkUpdate(strpos($result['html'], "checked='checked'") === false, 'Checkbox reflects explicit opt-out');
 }
 $result = runUpdateCase(array('update' => 'all', 'lockUpdate' => '0'));
-checkUpdate(count(updateCallsOf($result, 'lock')) === 3, 'Updating all repositories must lock');
+checkUpdate(updateCallsOf($result, 'lock') === array(), 'Opt-out must skip locking when updating all repositories');
+checkUpdate(updateCallsOf($result, 'switch') === array_keys(core_App::$repos), 'Updating all repositories keeps the branch check for each');
 checkUpdate(updateCallsOf($result, 'pull') === array_keys(core_App::$repos), 'All repositories are still updated');
 foreach (array('revert', 'checkout') as $operation) {
     foreach (array('', 'private_b') as $value) {
@@ -203,7 +204,7 @@ foreach (array('private_a', 'all') as $update) {
 $auditCases = array(
     array(array('update' => 'private_a'), 'Обновяване на системата - хранилище: private_a', array('със заключване', 'без заключване')),
     array(array('update' => 'bgerp'), 'Обновяване на системата - хранилище: bgerp', array('със заключване', 'без заключване')),
-    array(array('update' => 'all'), 'Обновяване на системата - всички хранилища', array('със заключване', 'със заключване')),
+    array(array('update' => 'all'), 'Обновяване на системата - всички хранилища', array('със заключване', 'без заключване')),
     array(array('update' => '', 'checkoutMaxVersion' => ''), 'Обновяване на системата - следваща версия на bgerp', array('без заключване', 'без заключване')),
 );
 foreach ($auditCases as list($request, $message, $lockModes)) {
