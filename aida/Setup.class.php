@@ -36,7 +36,7 @@ defIfNot('AIDA_USER_ID', 0);
  * @category  bgerp
  * @package   aida
  *
- * @copyright 2006 - 2026 Experta OOD
+ * @copyright 2006 - 2026 Experta EOOD
  * @license   GPL 3
  *
  * @since     v 0.1
@@ -65,6 +65,10 @@ class aida_Setup extends core_ProtoSetup
      * Описание на модула
      */
     public $info = 'Аида - разговори с ИИ асистента';
+
+
+    /** Блокът ползва само последната сверка със сървъра. */
+    public $defClasses = 'aida_drivers_PortalUsage';
 
 
     /**
@@ -204,6 +208,12 @@ class aida_Setup extends core_ProtoSetup
             $res .= $Plugins->installPlugin('Отношения с контрагента ' . $cover, 'ai_plg_ContragentProfile', $cover, 'private');
         }
         aida_ServiceUser::ensure();
+        $driver = aida_drivers_PortalUsage::getClassId();
+        $scope = type_UserOrRole::getAllSysTeamId();
+        if (!bgerp_Portal::fetch(array('#driverClass = [#1#] AND #userOrRole = [#2#]', $driver, $scope), 'id')) {
+            bgerp_Portal::save((object) array('driverClass' => $driver, 'userOrRole' => $scope,
+                'column' => 'right', 'order' => 400, 'color' => 'lightgray', 'state' => 'yes', 'title' => 'Потребление на Аида'));
+        }
         $Buckets = cls::get('fileman_Buckets');
         $res .= $Buckets->createBucket('aiDialogs', 'Прикачени файлове в разговорите с Аида', null, '100MB', 'user', 'user');
         $res .= $Buckets->createBucket('aiVisuals', 'Визуални учебни материали', 'png,jpg,jpeg,webp,gif,svg', '20MB', 'aiMaster,admin', 'ai,aiMaster,admin');
