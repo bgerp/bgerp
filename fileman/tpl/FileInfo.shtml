@@ -1,0 +1,52 @@
+<div class="fileInfo">
+    [#dangerRate#]
+    <dl class="fileInfoSummary">
+        <!--ET_BEGIN createdOn-->
+        <div>
+            <dt>
+                <svg aria-hidden="true" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M7 3v4m10-4v4M3 10h18M8 15h3"/></svg>
+                |Добавен на|
+            </dt>
+            <dd>[#createdOn#]</dd>
+        </div>
+        <!--ET_END createdOn-->
+        <!--ET_BEGIN createdBy-->
+        <div>
+            <dt>
+                <svg aria-hidden="true" viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 21v-2a5 5 0 0 1 5-5h6a5 5 0 0 1 5 5v2"/></svg>
+                |Добавен от|
+            </dt>
+            <dd>[#createdBy#]</dd>
+        </div>
+        <!--ET_END createdBy-->
+        <!--ET_BEGIN size-->
+        <div>
+            <dt>
+                <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M4 14l3-9h10l3 9"/><rect x="3" y="13" width="18" height="7" rx="2"/><path d="M7 16.5h.01m3 0h.01"/></svg>
+                |Размер|
+            </dt>
+            <dd>[#size#]</dd>
+        </div>
+        <!--ET_END size-->
+    </dl>
+    <!--ET_BEGIN documents-->
+    <section>
+        <h2>|Съдържа се в|</h2>
+        <ul>[#documents#]</ul>
+    </section>
+    <!--ET_END documents-->
+    <!--ET_BEGIN linked-->
+    <section>
+        <h2>|Свързани документи и файлове|</h2>
+        <ul>[#linked#]</ul>
+    </section>
+    <!--ET_END linked-->
+    [#history#]
+    [#error#]
+    <!--ET_BEGIN metadata-->
+    <section>
+        <h2>|Метаданни||Metadata|</h2>
+        <dl class="fileInfoMetadata">[#metadata#]</dl>
+    </section>
+    <!--ET_END metadata-->
+</div>

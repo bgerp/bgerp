@@ -1,26 +1,283 @@
-/* Таб „Информация“ в прегледа на файл в тема v2. */
+/* Самостоятелна страница в iframe. Тъмната палитра идва от fileTabs.css само при v2. */
+:root {
+    --info-surface: #fff;
+    --info-soft: #f8f9fb;
+    --info-border: #e4e7ec;
+    --info-text: #1f2937;
+    --info-muted: #59677b;
+    --info-link: #0b5cad;
+    --info-hover: #083f78;
+}
+
 body {
-    color: #1f2937;
-    font-size: 15px;
-    overflow-wrap: anywhere;
+    background: transparent;
+}
+
+body.narrow {
+    min-width: 0;
 }
 
 .fileInfo {
     display: grid;
-    grid-template-columns: max-content minmax(0, 1fr);
-    gap: 8px 20px;
-    margin: 0 0 16px;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 14px;
+    max-width: 1120px;
+    color: var(--info-text);
+    font-size: 15px;
+    line-height: 1.45;
     white-space: normal;
+    overflow-wrap: anywhere;
 }
 
-.fileInfo dt {
-    color: #6b7280;
-}
-
-.fileInfo dd {
+.fileInfo dl, .fileInfo dd, .fileInfo ul {
     margin: 0;
+    padding: 0;
 }
 
-.fileInfo .timeSpan {
-    color: inherit !important;
+.fileInfoSummary, .fileInfo > section {
+    background: var(--info-surface);
+    border: 1px solid var(--info-border);
+    border-radius: 8px;
+}
+
+.fileInfoSummary {
+    display: grid;
+    grid-auto-columns: minmax(0, 1fr);
+    grid-auto-flow: column;
+}
+
+.fileInfoSummary:not(:has(dd)) {
+    display: none;
+}
+
+.fileInfoSummary > div {
+    margin: 12px 0;
+    padding: 0 16px;
+}
+
+.fileInfoSummary > div + div {
+    border-left: 1px solid var(--info-border);
+}
+
+.fileInfoSummary dt {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    color: var(--info-muted);
+    font-size: 13px;
+}
+
+.fileInfoSummary svg {
+    flex: none;
+    width: 16px;
+    height: 16px;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 1.8;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+}
+
+.fileInfoSummary dd {
+    margin: 3px 0 0 22px;
+    font-weight: bold;
+}
+
+.fileInfo h2, .fileInfo .fileLinkHistory > b {
+    display: block;
+    margin: 0;
+    padding: 9px 16px;
+    background: var(--info-soft);
+    border-radius: 8px 8px 0 0;
+    border-bottom: 1px solid var(--info-border);
+    font-size: 14px;
+}
+
+.fileInfo li {
+    padding: 10px 16px;
+    list-style: none;
+}
+
+.fileInfo li + li {
+    border-top: 1px solid var(--info-border);
+}
+
+.fileInfo a:not(.profile) {
+    color: var(--info-link);
+    text-decoration: none;
+}
+
+.fileInfo li > a {
+    font-weight: bold;
+}
+
+.fileInfo li .linkWithIcon {
+    display: inline-block;
+    box-sizing: border-box;
+    max-width: 100%;
+    background-position: left 0.18em;
+    background-color: transparent;
+}
+
+.fileInfo li .state-rejected {
+    text-decoration: line-through;
+}
+
+.fileInfoPath, .fileInfoNote {
+    margin: 3px 0 0 25px;
+    font-size: 14px;
+    color: var(--info-muted);
+}
+
+.fileInfoPath a:not(.profile) {
+    color: inherit;
+}
+
+.fileInfoPath > span[aria-hidden] {
+    margin: 0 4px;
+}
+
+.fileInfo a:not(.profile):is(:hover, :focus-visible) {
+    color: var(--info-hover);
+    text-decoration: underline;
+}
+
+.fileInfo .fileInfoMetadata {
+    display: grid;
+    grid-template-columns: fit-content(40%) minmax(0, 1fr);
+    gap: 6px 16px;
+    padding: 12px 16px;
+    font-size: 14px;
+    white-space: pre-wrap;
+}
+
+.fileInfoMetadata dt {
+    color: var(--info-muted);
+}
+
+.fileInfoLine {
+    grid-column: 1 / -1;
+}
+
+/* Само таблицата на издадените линкове може да е по-широка от екрана. */
+.fileInfo .fileLinkHistory {
+    margin: 0 !important;
+}
+
+.fileInfo table.listTable {
+    width: 100%;
+    margin: 0;
+    border: 0;
+    font-size: 14px;
+}
+
+.fileInfo table.listTable > thead > tr > th,
+.fileInfo table.listTable > tbody > tr > td {
+    padding: 7px 12px;
+    border: 0;
+    text-align: left;
+    white-space: nowrap;
+}
+
+.fileInfo table.listTable > thead > tr > th {
+    color: var(--info-muted);
+    background: var(--info-surface);
+}
+
+.fileInfo table.listTable > tbody > tr > td {
+    border-top: 1px solid var(--info-border);
+}
+
+.fileInfo table.listTable:not(.noHoverTable) > tbody > tr:hover {
+    background: var(--info-soft);
+}
+
+@media (min-width: 821px) {
+    .fileInfo table.listTable > tbody > tr > td:first-child {
+        min-width: 10em;
+        white-space: normal;
+    }
+}
+
+@media (max-width: 820px) {
+    .fileInfo table.listTable thead {
+        position: absolute;
+        clip-path: inset(50%);
+        width: 1px;
+        height: 1px;
+        overflow: hidden;
+    }
+
+    .fileInfo table.listTable, .fileInfo table.listTable tbody, .fileInfo table.listTable tr {
+        display: block;
+    }
+
+    .fileInfo table.listTable tr {
+        padding: 8px 0;
+    }
+
+    .fileInfo table.listTable tr + tr {
+        border-top: 1px solid var(--info-border);
+    }
+
+    .fileInfo table.listTable > tbody > tr > td {
+        display: block;
+        padding: 3px 10px;
+        border: 0;
+        white-space: normal;
+    }
+
+    .fileInfo table.listTable td:first-child {
+        font-weight: bold;
+    }
+
+    .fileInfo table.listTable td:not(:first-child)::before {
+        content: attr(data-label);
+        display: inline-block;
+        width: 44%;
+        margin-right: 6px;
+        color: var(--info-muted);
+        font-size: 13px;
+    }
+}
+
+@media (max-width: 520px) {
+    .fileInfo {
+        gap: 10px;
+    }
+
+    .fileInfo .fileInfoSummary {
+        grid-auto-flow: row;
+        padding: 6px 0;
+    }
+
+    .fileInfoSummary > div {
+        display: grid;
+        grid-template-columns: 44% minmax(0, 1fr);
+        align-items: center;
+        gap: 6px;
+        margin: 0;
+        padding: 4px 10px;
+    }
+
+    .fileInfoSummary > div + div {
+        border: 0;
+    }
+
+    .fileInfoSummary dd {
+        margin: 0;
+    }
+
+    .fileInfo li, .fileInfo h2, .fileInfo .fileLinkHistory > b, .fileInfo .fileInfoMetadata {
+        padding-inline: 10px;
+    }
+
+    .fileInfoPath > span[aria-hidden] {
+        display: none;
+    }
+
+    .fileInfoPath .linkWithIcon {
+        display: block;
+        margin-top: 5px;
+    }
 }

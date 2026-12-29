@@ -385,4 +385,13 @@ $(function () {
             if (!singleUpload) selection.select(data.files, input.multiple);
         });
     }
+    // Фокусът трябва да е в рамката и когато първата снимка вече е в списъка.
+    if (embedded && document.activeElement === document.body) {
+        const initial = accepted.length ? button[0] : input;
+        // Задържаният Ctrl+V от редактора не бива да добавя още копия в диалога.
+        initial.addEventListener('keydown', e => {
+            if (e.repeat && (e.ctrlKey || e.metaKey) && e.code === 'KeyV') e.preventDefault();
+        });
+        initial.focus({preventScroll: true});
+    }
 });

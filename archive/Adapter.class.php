@@ -135,7 +135,7 @@ class archive_Adapter
             // Вземаме информация за всички файлове/папки
             $entriesArr = $this->inst->getEntries();
         } catch (Archive_7z_Exception $e) {
-            throw new ErrorException($e->getMessage(), $e->getCode());
+            throw self::archiveError($e, 'Възникна грешка при показване на съдържанието на архива');
         }
         
         // Ако е подаден номер на файл
@@ -164,10 +164,8 @@ class archive_Adapter
      */
     public function getFile($index)
     {
+        $entry = $this->getEntries($index);
         try {
-            // Вземаме обекта за съответния файл
-            $entry = $this->getEntries($index);
-            
             // Размера на файла
             $size = $entry->getSize();
             
@@ -182,7 +180,7 @@ class archive_Adapter
         expect($size, 'Не е файл');
         
         // Разархивирането не трябва да запълва временната папка
-        expect(core_Os::hasFreeSpace($this->dir ? $this->dir : ARCHIVE_TEMP_PATH, $size), 'Няма достатъчно свободно място за разархивиране на файла');
+        expect(core_Os::hasFreeSpace(ARCHIVE_TEMP_PATH, $size), 'Няма достатъчно свободно място за разархивиране на файла');
         
         try {
             // Вземаме пътя до файла в архива
@@ -236,13 +234,7 @@ class archive_Adapter
      */
     protected function absorbFile($path)
     {
-        try {
-            // Екстрактваме файла от архива и връщаме пътя във файловата система
-            $path = $this->extractEntry($path);
-        } catch (ErrorException $e) {
-            // Ако възникне грешка
-            throw new ErrorException('Не може да се извлече файла от архива', $e->getCode());
-        }
+        $path = $this->extractEntry($path);
         
         // Име в друга кодировка 7z може да запише под друго име; в новата директория е само този файл
         if (!is_file($path)) {
@@ -282,11 +274,87 @@ class archive_Adapter
             // Екстрактваме файла
             $this->inst->extractEntry($path);
         } catch (Archive_7z_Exception $e) {
-            throw new ErrorException($e->getMessage(), $e->getCode());
+            core_Os::deleteDir($this->dir);
+            if ($e->reason === Archive_7z_Exception::UNSUPPORTED_METHOD) {
+                $file = $this->extractRarMember($path);
+                if ($file !== false) return $file;
+            }
+
+            throw self::archiveError($e, 'Не може да се извлече файлът от архива');
         }
         
         // Връщаме пълния път до файла
         return $this->dir . '/' . $path;
+    }
+
+
+    /** До потребителя и Аида не трябва да стигат локални пътища или произволен текст от архива. */
+    protected static function archiveError(Archive_7z_Exception $e, $message)
+    {
+        $messages = array(
+            Archive_7z_Exception::PASSWORD => 'Необходима е парола за архива или въведената парола е грешна',
+            Archive_7z_Exception::UNSUPPORTED_METHOD => '7-Zip на сървъра не поддържа този метод на компресия',
+            Archive_7z_Exception::DAMAGED => 'Данните в архива са повредени или непълни',
+        );
+
+        return new ErrorException($messages[$e->reason] ?? $message, $e->getCode(), E_ERROR, __FILE__, __LINE__, $e);
+    }
+
+
+    public static function isPasswordError(ErrorException $error)
+    {
+        $cause = $error->getPrevious();
+
+        return $cause instanceof Archive_7z_Exception && $cause->reason === Archive_7z_Exception::PASSWORD;
+    }
+
+
+    /** Някои пакети на 7-Zip четат списъка на RAR, но нямат декодер за съдържанието. */
+    protected function extractRarMember($path)
+    {
+        if (PHP_OS_FAMILY === 'Windows') return false;
+        $unrar = is_executable('/usr/bin/unrar') ? '/usr/bin/unrar' : '/usr/local/bin/unrar';
+        if (!is_executable($unrar) || file_get_contents($this->path, false, null, 0, 6) !== "Rar!\x1a\x07") return false;
+        if (!is_string($path) || $path === '' || preg_match('~(^[/@-]|(^|/)\.{1,2}(/|$)|[\\\\:\x00-\x1f*?])~', $path)) return false;
+
+        $member = null;
+        foreach ($this->getEntries() as $entry) {
+            if ($entry->getPath() !== $path) continue;
+            if ($member) return false;
+            $member = $entry;
+        }
+        if (!$member || $member->isDirectory() || $member->getEncrypted() !== '-') return false;
+        $size = (int) $member->getSize();
+        $crc = strtolower((string) $member->getCrc());
+        if ($size <= 0 || $size >= archive_Setup::get('MAX_LEN') || !preg_match('/^[0-9a-f]{8}$/D', $crc)) return false;
+
+        // unrar подава само байтовете. Името, мястото и размерът на файла остават под наш контрол.
+        $this->setOutputDirectory();
+        $target = $this->dir . '/' . basename($path);
+        $args = array($unrar, 'p', '-cfg-', '-inul', '-p-', '-@', '--', $this->path, $path);
+        $descriptors = array(array('file', '/dev/null', 'r'), array('pipe', 'w'), array('file', '/dev/null', 'w'));
+        $ok = false;
+        try {
+            $out = fopen($target, 'xb');
+            if (!$out) return false;
+            $process = null;
+            try {
+                $process = proc_open($args, $descriptors, $pipes);
+                if (!is_resource($process)) return false;
+                $written = stream_copy_to_stream($pipes[1], $out, $size + 1);
+            } finally {
+                fclose($out);
+                if (is_resource($process)) {
+                    fclose($pipes[1]);
+                    $code = proc_close($process);
+                }
+            }
+            $ok = $code === 0 && $written === $size && hash_file('crc32b', $target) === $crc;
+
+            return $ok ? $target : false;
+        } finally {
+            if (!$ok) core_Os::deleteDir($this->dir);
+        }
     }
     
     
