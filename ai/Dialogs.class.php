@@ -1329,6 +1329,10 @@ class ai_Dialogs extends core_Master
         $eligibleUsers = core_Users::getUsersByRoles('ai');
         $otherParticipants = array_intersect_key(self::getParticipants($rec), $eligibleUsers);
         unset($otherParticipants[core_Users::getCurrent()]);
+        $replyToUser = Request::get('replyToUser', 'int');
+        if (isset($replyToUser)) {
+            $otherParticipants = array_intersect_key($otherParticipants, array($replyToUser => true));
+        }
         $form->setDefault('sharedUsers', keylist::fromArray($otherParticipants));
         $form->input();
 
