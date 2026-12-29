@@ -928,6 +928,8 @@ class bgerp_Portal extends embed_Manager
         $cArr[] = dt::now(false);
         $cArr[] = core_Lg::getCurrent();
         $cArr[] = Mode::get('screenMode');
+        // Иконите са различни в двете теми
+        $cArr[] = core_page_Wrapper::getInternalTheme();
         
         return $cArr;
     }

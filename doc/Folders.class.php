@@ -525,7 +525,7 @@ class doc_Folders extends core_Master
         if (cls::load($rec->coverClass, true)) {
             $typeMvc = cls::get($rec->coverClass);
             $signleIcon = $typeMvc->getSingleIcon($rec->coverId);
-            $attr['style'] = 'background-image:url(' . sbf($signleIcon) . ');';
+            $attr['style'] = 'background-image:url(' . sbf(ht::getThemeIcon($signleIcon)) . ');';
             
             $singleTitle = $typeMvc->getSingleTitle($rec->coverId);
 
@@ -1895,9 +1895,9 @@ class doc_Folders extends core_Master
         
         
         // Връщаме sbf линка до иконата
-        $imgSrc = 'img/16/' . $img;
+        $imgSrc = ht::getThemeIcon('img/16/' . $img);
         
-        if (log_Browsers::isRetina()) {
+        if ($imgSrc === 'img/16/' . $img && log_Browsers::isRetina()) {
             $tempIcon = 'img/32/' . $img;
             if (getFullPath($tempIcon)) {
                 $imgSrc = $tempIcon;

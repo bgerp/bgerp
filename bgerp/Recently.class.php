@@ -409,7 +409,7 @@ class bgerp_Recently extends core_Manager
         $query->orderBy('#last', 'DESC');
         $lastRec = $query->fetch();
         $lastModifiedOn = $lastRec->last ?? null;
-        $key = md5($userId . '_' . Request::get('ajax_mode') . '_' . Mode::get('screenMode') . '_' . Request::get('P_bgerp_Recently') . '_' . Request::get('recentlySearch') . '_' . core_Lg::getCurrent());
+        $key = md5($userId . '_' . Request::get('ajax_mode') . '_' . Mode::get('screenMode') . '_' . Request::get('P_bgerp_Recently') . '_' . Request::get('recentlySearch') . '_' . core_Lg::getCurrent() . '_' . core_page_Wrapper::getInternalTheme());
         $cachedData = core_Cache::get('RecentDoc', $key);
         list($tpl, $createdOn) = is_array($cachedData) ? $cachedData : array(null, null);
         

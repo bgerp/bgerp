@@ -101,6 +101,13 @@ html {
     --ui-accent-text: var(--ui-accent-dark);
     --ui-accent-soft: #e8f0fa;
     --ui-accent-ring: rgba(42, 109, 176, 0.25);
+    /* SVG иконите сменят цветовете си според color-scheme. Без изричен режим следват този на устройството. */
+    color-scheme: light;
+}
+
+/* Иконата на основния бутон е бяла и в двата режима (ht::getIconStyle). */
+.modern-v2 form[method="post"] input[type="submit"][style*="--icon-white"] {
+    background-image: var(--icon-white) !important;
 }
 
 /* Само на екран. Цветът на инсталацията остава върху логото и основните бутони. */

@@ -371,7 +371,7 @@ class cat_products_Relations extends core_Manager
         $data->storageKey = 'prodRelTabs_' . $data->masterId;
         $data->imageSize = array('width' => 40, 'height' => 40);
 
-        $isExternalKey = $isExternal ? ("{$isExternal}|" . cms_Domains::getPublicDomain()->id) : "{$isExternal}" . core_Lg::getCurrent();
+        $isExternalKey = $isExternal ? ("{$isExternal}|" . cms_Domains::getPublicDomain()->id) : "{$isExternal}" . core_Lg::getCurrent() . '|' . core_page_Wrapper::getInternalTheme();
         $cacheKey = "relTabs{$isExternalKey}";
         $cachedTabs = core_Cache::get("{$this->className}_{$data->masterId}", $cacheKey, 120);
         $isFromCache = is_array($cachedTabs);
