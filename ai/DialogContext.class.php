@@ -277,9 +277,14 @@ class ai_DialogContext
             return $classId ? self::withListFilter(array('objectClassId' => $classId), $screen['ctr']) : array('screen' => $screen);
         }
 
-        $recId = (int) Request::get('id', 'int');
-        if ($recId) $screen['id'] = $recId;
-        if ($act !== 'single' || !$recId || !($mvc instanceof core_Master)) return array('screen' => $screen);
+        // При някои действия id е файлов манипулатор или друг текстов ключ.
+        $id = Request::get('id');
+        if (!is_int($id) && !is_string($id)) return array('screen' => $screen);
+        $recId = (int) $id;
+        if ($recId <= 0 || (string) $recId !== (string) $id) return array('screen' => $screen);
+
+        $screen['id'] = $recId;
+        if ($act !== 'single' || !($mvc instanceof core_Master)) return array('screen' => $screen);
         if ($mvc->hasPlugin('doc_DocumentPlg')) {
             $page = array('containerId' => (int) $mvc->fetchField($recId, 'containerId'));
 

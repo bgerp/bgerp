@@ -53,11 +53,12 @@ class doc_FilesPlg extends core_Plugin
      * Прихваща извикването на getDocumentsWithFile във fileman_Files
      *
      * @param core_Mvc      $mvc   -
-     * @param string        $res   - Променливата, в която се записва
+     * @param string|array  $res   - Пътища като текст или отделни връзки за таб „Информация“
      * @param fileman_Files $rec   - Записите за файла
      * @param int           $limit - Брой записи, които да се показват
+     * @param bool          $asRows - Връщане на документа, нишката и папката поотделно
      */
-    public function on_AfterGetDocumentsWithFile($mvc, &$res, $rec, $limit = false)
+    public function on_AfterGetDocumentsWithFile($mvc, &$res, $rec, $limit = false, $asRows = false)
     {
         // Ако не е обект, а е подаден id
         if (!is_object($rec)) {
@@ -67,7 +68,7 @@ class doc_FilesPlg extends core_Plugin
         }
         
         // Очакваме да има такъв запис
-        expect($rec && $rec->dataId, 'Няма такъв запис');
+        expect(!empty($rec->dataId), 'Няма такъв запис');
         
         // Запитваме за извличане на данните
         $query = doc_Files::getQuery();
@@ -85,6 +86,10 @@ class doc_FilesPlg extends core_Plugin
         $threadArr = array();
         $folderArr = array();
         $containerArr = array();
+        $titleLength = $asRows ? 120 : 35;
+        if ($asRows) {
+            $res = array();
+        }
         
         // Обхождаме всички извлечени резултати
         while ($fRec = $query->fetch()) {
@@ -125,10 +130,10 @@ class doc_FilesPlg extends core_Plugin
             $attr = array();
             
             // Атрибутеите на линка
-            $attr['title'] = 'Документ|*: ' . $docRow->title;
+            $attr['title'] = 'Документ|*: ' . ($docRow->title ?? '');
             
             // Документа да е линк към single' а на документа
-            $documentLink = $doc->getLink(35, $attr);
+            $documentLink = $doc->getLink($titleLength, $attr);
             
             // id' то на контейнера на пъривя документ
             $firstContainerId = doc_Threads::fetchField($fRec->threadId, 'firstContainerId');
@@ -156,10 +161,10 @@ class doc_FilesPlg extends core_Plugin
                     $attr = array();
                     
                     // Атрибутеите на линка
-                    $attr['title'] = 'Нишка|*: ' . $docProxyRow->title;
+                    $attr['title'] = 'Нишка|*: ' . ($docProxyRow->title ?? '');
                     
                     // Темата да е линк към single' а на първиа документ документа
-                    $threadLink = $docProxy->getLink(35, $attr);
+                    $threadLink = $docProxy->getLink($titleLength, $attr);
                     
                     // Отбелязваме, че сме отработили нишката
                     $threadArr[$fRec->threadId] = $threadLink;
@@ -174,7 +179,7 @@ class doc_FilesPlg extends core_Plugin
             if (empty($folderArr[$fRec->folderId])) {
                 
                 // Линка към папката
-                $folderLink = doc_Folders::getLink($fRec->folderId, 35);
+                $folderLink = doc_Folders::getLink($fRec->folderId ?? null, $asRows ? false : 35);
                 
                 // Отбелязваме, че сме отработили папката
                 $folderArr[$fRec->folderId] = $folderLink;
@@ -184,6 +189,11 @@ class doc_FilesPlg extends core_Plugin
                 $folderLink = $folderArr[$fRec->folderId];
             }
             
+            if ($asRows) {
+                $res[] = array('document' => $documentLink, 'thread' => $threadLink, 'folder' => $folderLink);
+                continue;
+            }
+
             // Създаваме стринга за съответния път
             $str = "{$documentLink}";
             

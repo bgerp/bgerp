@@ -12,4 +12,24 @@
  */
 class Archive_7z_Exception extends Exception
 {
+    const PASSWORD = 'password';
+    const UNSUPPORTED_METHOD = 'unsupportedMethod';
+    const DAMAGED = 'damaged';
+
+    public $reason;
+
+
+    /** Exit codes 2 and 255 alone do not identify a password error. */
+    public static function classify($diagnostic, $prompted)
+    {
+        if ($prompted || preg_match('/^ERROR:\s*(?:Wrong password\b|(?:Data Error|CRC Failed) in encrypted file\b|(?:.* : )?Can\s*not open encrypted archive\b)/im', $diagnostic)) {
+            return self::PASSWORD;
+        }
+        if (preg_match('/^ERROR:\s*Unsupported Method\b/im', $diagnostic)) {
+            return self::UNSUPPORTED_METHOD;
+        }
+        if (preg_match('/^(?:ERROR:\s*)?(?:CRC Failed|Data Error|Unexpected end of (?:data|archive)|Headers Error)\b/im', $diagnostic)) {
+            return self::DAMAGED;
+        }
+    }
 }

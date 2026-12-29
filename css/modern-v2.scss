@@ -1844,6 +1844,13 @@ form[method="post"] input[type="submit"] {
     background-color: var(--ui-disabled, #fafafa);
 }
 
+.modern-v2 input.btn-with-selected-disabled {
+    background-color: var(--ui-disabled, #fafafa) !important;
+    border-color: $ui-border-strong !important;
+    color: $ui-text-muted !important;
+    box-shadow: none;
+}
+
 input[type="button"].more-btn {
     padding-right: 0.1em !important;
 }
