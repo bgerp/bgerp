@@ -394,6 +394,19 @@
                 $single.select2('destroy');
                 $single.select2(options());
                 check('destroy and reinitialize', $('#single').next().hasClass('select2-container'));
+                if (modernV2) {
+                    var $filter = $('<div class="horizontal"><select class="select2-src w50" style="width:auto">' +
+                        '<option value=""></option><option value="1" selected>localhost (ab)</option></select></div>').appendTo('body');
+                    var $domain = $filter.find('select').select2(options());
+                    var rendered = $domain.next().find('.select2-selection__rendered')[0];
+                    var clear = $domain.next().find('.select2-selection__clear')[0];
+                    check('horizontal filter fits the selected domain', rendered.scrollWidth <= rendered.clientWidth);
+                    $domain.next().width(120);
+                    check('truncated single selection ends before the clear icon',
+                        rendered.getBoundingClientRect().right - parseFloat(getComputedStyle(rendered).paddingRight) <= clear.getBoundingClientRect().left);
+                    $domain.select2('destroy');
+                    $filter.remove();
+                }
             } catch (error) {
                 check('uncaught error: ' + error.stack, false);
             }

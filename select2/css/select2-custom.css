@@ -236,6 +236,20 @@ span.all-users, span.all-reg-users, span.all-human, span.all-teams, span.system-
     right: 20px;
 }
 
+/* Select2 измерва оригиналния select преди да го скрие. При автоматична ширина
+   предвиждаме място за стрелката и за изчистване, ако има празна опция. */
+.modern-v2 .horizontal select.select2-src:not([multiple]):not(.select2-hidden-accessible) {
+    padding-right: 22px;
+}
+.modern-v2 .horizontal select.select2-src:not([multiple]):not(.select2-hidden-accessible):has(option[value=""], option[value=" "], option:empty) {
+    padding-right: 44px;
+}
+
+/* В 4.0 кръстчето е в текста, а в 4.1 е съседен бутон. Многоточието остава пред него. */
+.modern-v2 .select2-selection--single:has(.select2-selection__clear) .select2-selection__rendered {
+    padding-right: 42px;
+}
+
 /* Select2 4.1 използва бутони; темите задават общи стилове с !important. */
 .select2-container--default .select2-selection button.select2-selection__choice__remove,
 .select2-container--default .select2-selection button.select2-selection__clear {

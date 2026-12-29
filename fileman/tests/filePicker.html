@@ -149,7 +149,11 @@
         const open = async key => {
             trigger(key).click();
             const frame = find('dialog iframe');
+            const dialog = frame.closest('dialog');
+            check(dialog.classList.contains('fm-picker') && getComputedStyle(frame).visibility === 'hidden',
+                'dialog is themed before the first frame paint');
             await once(frame, 'load');
+            check(getComputedStyle(frame).visibility === 'visible', 'loaded picker is visible');
             return frame;
         };
         const editor = find('#two');
@@ -178,6 +182,7 @@
         let frame = await open('placeFile_two');
         const choose = () => frame.contentDocument.querySelector('.file-log-link').click();
         check(frame.contentDocument.documentElement.classList.contains('ef-dialog-content'), 'embedded file picker');
+        check(!frame.contentDocument.documentElement.classList.contains('fm-dark'), 'light picker follows the page');
         check(!frame.contentWindow.filemanPicker.target('placeFile_setInputFilemany'), 'cannot redirect a selection to another field');
         choose();
         choose();
@@ -203,6 +208,7 @@
         back = once(window, 'popstate');
         find('dialog button').click();
         await back;
+        document.documentElement.classList.add('v2-dark');
         frame = await open('setInputFilesource');
         const child = frame.contentWindow;
         await new Promise(resolve => child.$(() => resolve()));
@@ -210,6 +216,10 @@
         data.items.add(new File(['file'], 'file.txt'));
         child.dispatchEvent(new ClipboardEvent('paste', {clipboardData: data, cancelable: true}));
         check(submit() && !child.copyAttempted && !child.completeUpload, 'paste prepares the file without starting a transfer');
+        const header = getComputedStyle(find('.ef-frame-dialog-bar')).backgroundColor;
+        const background = selector => child.getComputedStyle(child.document.querySelector(selector)).backgroundColor;
+        check(child.document.documentElement.classList.contains('fm-dark') &&
+            background('.fm-total') === header && background('.fm-ext') === header, 'selection uses the dark dialog palette');
         child.document.querySelector('#uploadBtn').click();
         check(!submit() && history.state.filemanPicker, 'busy form and recovery state');
         find('dialog button').click();

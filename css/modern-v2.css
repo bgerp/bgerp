@@ -71,6 +71,7 @@ html {
     --ui-thread-opened: #12291f;
     --ui-thread-meta: var(--ui-bg-soft);
     --ui-surface: #192331;
+    --ui-panel: #192f3b;
     --ui-border: #303f51;
     --ui-border-strong: #485b72;
     --ui-bg-soft: #1f2c3d;
@@ -2500,6 +2501,14 @@ textarea,
 input[type="checkbox"],
 input[type="radio"] {
   accent-color: var(--ui-accent-strong); }
+  input[type="checkbox"]:checked + label,
+  input[type="radio"]:checked + label {
+    text-shadow: none; }
+
+@media screen {
+  .modern-v2 .select2-selection--multiple,
+  .modern-v2 select.datepick-month-year {
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16'%3E%3Cpath fill='%23888' d='M4 6h8l-4 5z'/%3E%3C/svg%3E") !important; } }
 
 .chzn-container .chzn-drop {
   border: solid 1px var(--ui-border-strong);
@@ -5342,6 +5351,8 @@ html.v2-embed {
     box-shadow: none;
     background: var(--ui-bg-muted);
     border-color: rgba(0, 0, 0, 0); }
+  html.v2-embed form.aiChat-newDialog .aiChat-welcome {
+    background: rgba(0, 0, 0, 0); }
   html.v2-embed .aiChat-welcomeAvatar {
     width: 40px;
     height: 40px;
@@ -6772,6 +6783,15 @@ fieldset.top-tab-content + fieldset.top-tab-content {
     --ui-section-bg: var(--ui-bg-muted);
     --ui-error-bg: #452531;
     --shift-text-lightness: 80%; }
+    html.v2-dark .v2-sidebar,
+    html.v2-dark .v2-side-panel,
+    html.v2-dark .v2-aida-frame,
+    html.v2-dark.v2-embed body {
+      background: var(--ui-panel);
+      border-color: var(--ui-border-strong); }
+    html.v2-dark #nav-panel li.selected > a {
+      background: var(--ui-bg-hover);
+      color: var(--ui-heading); }
     html.v2-dark .v2-topbar .menuIcon,
     html.v2-dark .bookmarkLink img,
     html.v2-dark .v2-notify .noNtf {
@@ -6785,10 +6805,6 @@ fieldset.top-tab-content + fieldset.top-tab-content {
       color: #ffa1aa !important; }
       html.v2-dark .v2-notify .haveNtf:hover {
         background-color: #562936; }
-    html.v2-dark .v2-dropdown-menu,
-    html.v2-dark .rowtoolsGroup.iw-contextMenu,
-    html.v2-dark .select2-dropdown {
-      box-shadow: 0 12px 32px rgba(0, 0, 0, 0.4); }
       html.v2-dark .rowtoolsGroup.iw-contextMenu > a,
       html.v2-dark .rowtoolsGroup.iw-contextMenu > span:not(.highlight) {
         color: var(--ui-text) !important; }
@@ -6806,6 +6822,65 @@ fieldset.top-tab-content + fieldset.top-tab-content {
       background-color: var(--ui-bg-muted);
       border-color: var(--ui-border-strong);
       color: var(--ui-text); }
+    html.v2-dark .modern-v2 dialog.fm-picker,
+    html.v2-dark dialog.fm-selection-dialog,
+    html.v2-dark dialog.fm-upload-center {
+      background: var(--ui-surface);
+      color: var(--ui-text);
+      border-color: var(--ui-border-strong); }
+      html.v2-dark .modern-v2 dialog.fm-picker::backdrop,
+      html.v2-dark dialog.fm-selection-dialog::backdrop,
+      html.v2-dark dialog.fm-upload-center::backdrop {
+        background: rgba(3, 8, 16, 0.74); }
+    html.v2-dark .modern-v2 dialog.fm-picker .ef-frame-dialog-bar,
+    html.v2-dark dialog.fm-upload-center header,
+    html.v2-dark dialog.fm-selection-dialog .fm-total,
+    html.v2-dark dialog.fm-selection-dialog .fm-ext {
+      background: var(--ui-bg-muted);
+      border-color: var(--ui-border-strong); }
+    html.v2-dark .modern-v2 dialog.fm-picker {
+      box-shadow: 0 16px 64px rgba(0, 0, 0, 0.55); }
+      html.v2-dark .modern-v2 dialog.fm-picker > .ef-frame-dialog-bar button,
+      html.v2-dark .modern-v2 dialog.fm-picker .fm-layouts button {
+        background: var(--ui-surface);
+        color: var(--ui-text-soft); }
+        html.v2-dark .modern-v2 dialog.fm-picker > .ef-frame-dialog-bar button:hover,
+        html.v2-dark .modern-v2 dialog.fm-picker .fm-layouts button:hover,
+        html.v2-dark .modern-v2 dialog.fm-picker > .ef-frame-dialog-bar button[aria-pressed=true],
+        html.v2-dark .modern-v2 dialog.fm-picker .fm-layouts button[aria-pressed=true] {
+          background: var(--ui-bg-hover);
+          color: var(--ui-text); }
+      html.v2-dark .modern-v2 dialog.fm-picker .fm-media-preview {
+        background: var(--ui-canvas); }
+      html.v2-dark .modern-v2 dialog.fm-picker .fm-media-error {
+        color: var(--ui-negative); }
+      html.v2-dark dialog.fm-selection-dialog .fm-choice {
+        border-color: var(--ui-border); }
+      html.v2-dark dialog.fm-selection-dialog .fm-ext,
+      html.v2-dark dialog.fm-selection-dialog .fm-total,
+      html.v2-dark dialog.fm-selection-dialog small {
+        color: var(--ui-text-soft); }
+      html.v2-dark dialog.fm-selection-dialog .fm-actions button {
+        color: var(--ui-link); }
+      html.v2-dark dialog.fm-selection-dialog .fm-actions button:last-child {
+        color: var(--ui-negative); }
+      html.v2-dark dialog.fm-upload-center section,
+      html.v2-dark dialog.fm-upload-center .fm-upload-item {
+        border-color: var(--ui-border); }
+      html.v2-dark dialog.fm-upload-center small,
+      html.v2-dark dialog.fm-upload-center .fm-upload-item span + span,
+      html.v2-dark dialog.fm-upload-center button {
+        color: var(--ui-text-soft); }
+      html.v2-dark dialog.fm-upload-center .fm-upload-actions button,
+      html.v2-dark dialog.fm-upload-center button.fm-upload-attach {
+        background: var(--ui-bg-muted);
+        color: var(--ui-text); }
+      html.v2-dark dialog.fm-upload-center .fm-upload-actions .fm-upload-delete,
+      html.v2-dark dialog.fm-upload-center .fm-upload-recent [role=alert] {
+        background: var(--ui-error-bg);
+        color: var(--ui-negative); }
+      html.v2-dark dialog.fm-upload-center button:enabled:hover {
+        background: var(--ui-bg-hover); }
       html.v2-dark .fm-media-player .fm-slide-nav output {
         color: var(--ui-text-soft); }
       html.v2-dark .fm-media-player .fm-slide-nav button {
@@ -7017,7 +7092,7 @@ fieldset.top-tab-content + fieldset.top-tab-content {
     html.v2-dark .holiday-title p.calWeek {
       background: var(--ui-accent-soft);
       color: var(--ui-text);
-      box-shadow: inset 0 0 0 1px var(--ui-border-strong); }
+      box-shadow: 0 0 2px var(--ui-border-strong); }
     html.v2-dark .calTitle.saturday,
     html.v2-dark .calTitle.sunday,
     html.v2-dark .portal-cal-day .title.saturday,
@@ -7034,8 +7109,7 @@ fieldset.top-tab-content + fieldset.top-tab-content {
       color: var(--ui-text-muted); }
     html.v2-dark input[type="radio"]:checked + label,
     html.v2-dark input[type="checkbox"]:checked + label {
-      color: var(--ui-heading);
-      text-shadow: none; }
+      color: var(--ui-heading); }
       html.v2-dark input[type="radio"].inputWarning ~ label,
       html.v2-dark input[type="checkbox"].inputWarning ~ label,
       html.v2-dark .checkbox.inputWarning ~ label,
@@ -7094,9 +7168,6 @@ fieldset.top-tab-content + fieldset.top-tab-content {
     html.v2-dark .select2-container--disabled .select2-selection__rendered,
     html.v2-dark .select2-container--disabled .select2-selection__choice {
       color: var(--ui-text-soft) !important; }
-    html.v2-dark .select2-selection--multiple,
-    html.v2-dark select.datepick-month-year {
-      background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16'%3E%3Cpath fill='%23888' d='M4 6h8l-4 5z'/%3E%3C/svg%3E") !important; }
     html.v2-dark .select2-selection__clear::before,
     html.v2-dark .select2-selection__choice__remove::before {
       filter: invert(1); }
@@ -7341,8 +7412,7 @@ fieldset.top-tab-content + fieldset.top-tab-content {
         color: var(--ui-link) !important; }
       html.v2-dark table.listTable > tbody > tr.level-1 > td {
         background-color: var(--ui-accent-soft);
-        color: var(--ui-heading);
-        font-weight: 700; }
+        color: var(--ui-heading); }
       html.v2-dark table.listTable > tbody > tr.level-2 > td {
         background-color: var(--ui-bg-muted);
         color: var(--ui-text); }
@@ -7419,7 +7489,7 @@ fieldset.top-tab-content + fieldset.top-tab-content {
     html.v2-dark .shipment-amounts {
       background: var(--ui-bg-muted) !important;
       border-color: var(--ui-border-strong) !important;
-      box-shadow: none !important;
+      box-shadow: inset 0 0 2px var(--ui-border-strong) !important;
       color: var(--ui-text) !important; }
     html.v2-dark td.label-template > .clamp-body,
     html.v2-dark .preview-label {
@@ -7430,7 +7500,7 @@ fieldset.top-tab-content + fieldset.top-tab-content {
       background-color: var(--ui-bg-muted);
       color: var(--ui-text);
       border-color: var(--ui-border-strong);
-      box-shadow: none; }
+      box-shadow: 0 0 1px var(--ui-border-strong); }
     html.v2-dark .user-profile,
     html.v2-dark .user-profile .user-title,
     html.v2-dark .document .cCode,
@@ -7553,7 +7623,7 @@ fieldset.top-tab-content + fieldset.top-tab-content {
       border-color: var(--ui-border);
       color: var(--ui-text); }
     html.v2-dark .aiChat-newDialog .aiChat-welcomeAvatar {
-      box-shadow: 0 0 0 3px var(--ui-border); }
+      box-shadow: 0 0 0 6px var(--ui-border); }
     html.v2-dark .aiChat-user {
       background: var(--ui-accent-soft);
       border-color: var(--ui-border-strong); }
@@ -7565,7 +7635,15 @@ fieldset.top-tab-content + fieldset.top-tab-content {
     html.v2-dark .aiChat-user .aiChat-messageCollapsed::after {
       background: linear-gradient(rgba(0, 0, 0, 0), var(--ui-accent-soft)); }
     html.v2-dark .aiChat-aida .aiChat-messageCollapsed::after {
-      background: linear-gradient(rgba(0, 0, 0, 0), var(--ui-bg-soft)); }
+      background: linear-gradient(rgba(0, 0, 0, 0), var(--ui-chat-reply, var(--ui-bg-soft))); }
+      html.v2-dark.v2-embed .aiChat-user,
+      html.v2-dark.v2-embed .aiChat-aida {
+        border-color: rgba(0, 0, 0, 0); }
+      html.v2-dark.v2-embed .aiChat-aida {
+        --ui-chat-reply: var(--ui-surface);
+        background: var(--ui-chat-reply); }
+    html.v2-dark .aiChat-composer .aiChat-askToolbar {
+      border-top-color: var(--ui-border); }
     html.v2-dark .aiChat-card,
     html.v2-dark .aiChat-summary div {
       background: var(--ui-surface);
