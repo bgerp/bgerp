@@ -34,6 +34,18 @@ class aida_utility_FileSearch
 
 
     /**
+     * При празен резултат: за толкова от най-новите файлове се проверява дали съдържанието им е търсено
+     */
+    const COVERAGE_FILES = 50;
+
+
+    /**
+     * Колко от нетърсените файлове се изброяват
+     */
+    const COVERAGE_LIST = 10;
+
+
+    /**
      * Обхватите на търсенето
      */
     const SCOPES = array('folder', 'myFiles', 'allFolders');
@@ -51,7 +63,7 @@ class aida_utility_FileSearch
      *
      * @param array $params search, scope, folderHandle, fileTypes, minSizeMb, maxSizeMb, limit, start, force
      *
-     * @return array start, found, more, total (null, ако не е броено), totalIsMore и files; или грешка
+     * @return array start, found, more, total (null, ако не е броено), totalIsMore и files; coverage, ако думите не са намерени; или грешка
      */
     public static function search($params)
     {
@@ -143,6 +155,9 @@ class aida_utility_FileSearch
             $query->notIn('dataId', $ourImgArr);
         }
 
+        // Обхватът без думите - за отчета при празен резултат
+        $scopeQuery = ($search !== '' && $scope !== 'allFolders' && $start == 0) ? clone $query : null;
+
         if ($search !== '') {
             $query->EXT('searchKeywords', 'fileman_Data', 'externalKey=dataId');
             if (!$distinctive && empty($query->dontUseFts)) {
@@ -165,17 +180,106 @@ class aida_utility_FileSearch
         // Общият брой - само на първата страница и само ако не се вижда целият резултат
         $total = null;
         if ($start == 0 && countR($recs) > $limit) {
-            $total = $countQuery->mvc->callOnReplica(function () use ($countQuery) {
-
-                return $countQuery->count(null, self::COUNT_LIMIT + 1);
-            });
+            $total = self::countFiles($countQuery);
         }
 
         $more = countR($recs) > $limit;
         $recs = array_slice($recs, 0, $limit);
 
-        return array('start' => $start, 'found' => countR($recs), 'more' => $more, 'total' => $total === null ? null : min($total, self::COUNT_LIMIT),
+        $res = array('start' => $start, 'found' => countR($recs), 'more' => $more, 'total' => $total === null ? null : min($total, self::COUNT_LIMIT),
             'totalIsMore' => $total !== null && $total > self::COUNT_LIMIT, 'files' => self::getFiles($recs, $scope));
+        if (!$recs && $scopeQuery) {
+            self::applyFilter($scopeQuery, $filter, $scope);
+            $res['coverage'] = self::getCoverage($scopeQuery, $scope);
+        }
+
+        return $res;
+    }
+
+
+    /**
+     * Брой на файловете в заявката, най-много COUNT_LIMIT + 1
+     */
+    protected static function countFiles($query)
+    {
+        return $query->mvc->callOnReplica(function () use ($query) {
+
+            return $query->count(null, self::COUNT_LIMIT + 1);
+        });
+    }
+
+
+    /**
+     * Какво е обхванало търсенето без резултат: без това липсата на думата не се различава от неизвлечен текст
+     *
+     * @param core_Query $query обхватът с филтрите, без думите
+     * @param string     $scope
+     *
+     * @return array total, totalIsMore, newestOn, checked, unread (брой) и unreadFiles
+     */
+    protected static function getCoverage($query, $scope)
+    {
+        $countQuery = clone $query;
+        $query->limit(self::COVERAGE_FILES);
+        $query->selectOnReplica();
+        $recs = $query->fetchAll();
+        $total = countR($recs);
+        if ($total >= self::COVERAGE_FILES) {
+            $total = self::countFiles($countQuery);
+        }
+
+        $newestOn = null;
+        if ($first = reset($recs)) {
+            $newestOn = $scope === 'myFiles' ? ($first->lastOn ?? null) : doc_Containers::fetchField($first->containerId ?? null, 'createdOn');
+        }
+
+        $dataIds = array();
+        foreach ($recs as $rec) {
+            if (!empty($rec->dataId)) $dataIds[$rec->dataId] = $rec->dataId;
+        }
+        $read = self::getReadData($dataIds);
+        $unread = array();
+        foreach ($recs as $rec) {
+            if (!isset($read[$rec->dataId ?? 0])) $unread[] = $rec;
+        }
+
+        return array('total' => min($total, self::COUNT_LIMIT), 'totalIsMore' => $total > self::COUNT_LIMIT, 'newestOn' => $newestOn ?: null,
+            'checked' => countR($recs), 'unread' => countR($unread), 'unreadFiles' => self::getFiles(array_slice($unread, 0, self::COVERAGE_LIST), $scope));
+    }
+
+
+    /**
+     * Данните, чиито ключови думи съдържат и текста. Преди обработката, и при файл без текст, в тях са само имената
+     * (fileman_Data.processed не върши работа - вдига се преди самата обработка)
+     *
+     * @param array $dataIds
+     *
+     * @return array dataId => dataId
+     */
+    protected static function getReadData($dataIds)
+    {
+        if (!$dataIds) return array();
+
+        $names = array();
+        $query = fileman_Files::getQuery();
+        $query->in('dataId', $dataIds);
+        $query->show('dataId,name');
+        while ($rec = $query->fetch()) {
+            $names[$rec->dataId] = ($names[$rec->dataId] ?? '') . $rec->name . ' ';
+        }
+
+        $res = array();
+        $query = fileman_Data::getQuery();
+        $query->in('id', $dataIds);
+        $query->XPR('keywordsLen', 'int', 'CHAR_LENGTH(TRIM(#searchKeywords))');
+        $query->show('id,keywordsLen');
+        while ($rec = $query->fetch()) {
+            if ((int) ($rec->keywordsLen ?? 0) > strlen(plg_Search::normalizeText($names[$rec->id] ?? ''))) {
+                $res[$rec->id] = $rec->id;
+            }
+        }
+
+        return $res;
     }
 
 
