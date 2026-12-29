@@ -1881,8 +1881,11 @@ table.listTable:not(.noHoverTable) > tbody.rowBlock:hover > tr {
   background-color: var(--ui-row-hover) !important; }
 
 /*
- * оттеглените документи остават зачертани, но без червен фон
+ * В нишката статусът е върху заглавието, без да засяга текста и действията.
  */
+.single-thread .document .header.state-rejected .document-name {
+  text-decoration: line-through; }
+
 .state-rejected .document img,
 .state-rejected .anchor-arrow {
   opacity: 0.5; }
@@ -3730,7 +3733,12 @@ div.statuses-error {
   border-radius: 6px; }
 
 @media screen {
-  .modern-v2 .toast-container.toast-position-bottom-right {
+  .narrow.modern-v2 .toast-item p {
+    max-height: none;
+    overflow: visible;
+    line-height: 1.35; }
+
+    .modern-v2 .toast-container.toast-position-bottom-right {
       right: 0;
       bottom: 0;
       width: 396px;
@@ -5362,6 +5370,15 @@ html.v2-embed {
     bottom: 0;
     z-index: 5; } }
 
+.modern-v2 .aiChat-actions {
+  --ui-row-action-hover: rgba(38, 125, 131, 0.16); }
+  .modern-v2 .aiChat-actions .rowtoolsGroup a.aiChat-reject {
+    color: var(--ui-negative, #b42318) !important; }
+
+@media (pointer: coarse) {
+  .modern-v2 .aiChat-actions {
+    margin: -5px -7px -5px 6px; } }
+
 /*
  * чатът с Аида в панела: като месинджър - балончета, полето за писане е долу
  */
@@ -6666,6 +6683,10 @@ div.folder-cover {
     border-radius: 6px;
     width: fit-content; }
 
+    .narrow .v2-content .details .groupList {
+      overflow-x: auto !important; }
+    .narrow .v2-content .groupList > .richtext {
+      line-height: 1.45; }
     .narrow .v2-content .singleView > .scrolling-holder:has(> .user-profile) {
       overflow: visible !important; }
     .narrow .v2-content div.folder-cover,
@@ -6687,7 +6708,11 @@ div.folder-cover {
       .narrow .v2-content div.folder-cover .scrolling-holder,
       .narrow .v2-content .user-profile .groupList,
       .narrow .v2-content .user-profile .scrolling-holder {
-        max-width: 100% !important;
+        max-width: 100% !important; }
+      .narrow .v2-content div.folder-cover .groupList:has(table, img, iframe, .nowrap),
+      .narrow .v2-content div.folder-cover .scrolling-holder,
+      .narrow .v2-content .user-profile .groupList:has(table, img, iframe, .nowrap),
+      .narrow .v2-content .user-profile .scrolling-holder {
         overflow-x: auto; }
       .narrow .v2-content div.folder-cover .block_title,
       .narrow .v2-content div.folder-cover .group-link,
@@ -7732,8 +7757,6 @@ fieldset.top-tab-content + fieldset.top-tab-content {
     html.v2-dark .state-rejected .document .docBgIcon a {
       color: var(--ui-text-muted) !important; }
     html.v2-dark .aiChat-welcome,
-    html.v2-dark .aiChat-composer,
-    html.v2-dark .aiChat-askLabel,
     html.v2-dark .aiChat-settingsPanel,
     html.v2-dark .aiChat-welcomeFeatures li,
     html.v2-dark .aiChat-suggestion button,
@@ -7761,8 +7784,23 @@ fieldset.top-tab-content + fieldset.top-tab-content {
       html.v2-dark.v2-embed .aiChat-aida {
         --ui-chat-reply: var(--ui-surface);
         background: var(--ui-chat-reply); }
-    html.v2-dark .aiChat-composer .aiChat-askToolbar {
-      border-top-color: var(--ui-border); }
+    html.v2-dark:not(.v2-embed) body.modern-v2 .aiChat-composer {
+      background: var(--ui-bg-soft);
+      border-color: var(--ui-border-strong);
+      &: focus-within;
+      &-border-color: #51adb2; }
+      html.v2-dark:not(.v2-embed) body.modern-v2 .aiChat-composer .aiChat-askLabel {
+        background: var(--ui-bg-soft);
+        color: var(--ui-text); }
+      html.v2-dark:not(.v2-embed) body.modern-v2 .aiChat-composer:has(.inputError) {
+        border-color: var(--ui-negative); }
+        html.v2-dark:not(.v2-embed) body.modern-v2 .aiChat-composer:has(.inputError) .aiChat-askLabel {
+          color: var(--ui-negative); }
+    html.v2-dark .aiChat-composer .aiChat-askFields div.richEdit textarea.inputError {
+      background: var(--ui-error-bg) !important; }
+    html.v2-dark body.modern-v2 .aiChat-composer .aiChat-askToolbar,
+    html.v2-dark body.modern-v2 .aiChat-composer .aiChat-askFields div.richEdit div.richedit-toolbar {
+      border-top-color: var(--ui-border) !important; }
     html.v2-dark .aiChat-card,
     html.v2-dark .aiChat-summary div {
       background: var(--ui-surface);

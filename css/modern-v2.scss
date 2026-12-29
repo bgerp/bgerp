@@ -1479,7 +1479,11 @@ table.listTable:not(.noHoverTable) > tbody > tr:hover, table.listTable:not(.noHo
     background-color: var(--ui-row-hover) !important;
 }
 
-/* оттеглените документи остават зачертани, но без червен фон */
+/* В нишката статусът е върху заглавието, без да засяга текста и действията. */
+.single-thread .document .header.state-rejected .document-name {
+    text-decoration: line-through;
+}
+
 .state-rejected .document img, .state-rejected .anchor-arrow {
     opacity: 0.5;
 }
@@ -3368,6 +3372,13 @@ div.statuses-error {
 }
 
 @media screen {
+    // На телефон превъртаме целия списък със статуси, без втори скрол в текста.
+    .narrow.modern-v2 .toast-item p {
+        max-height: none;
+        overflow: visible;
+        line-height: 1.35;
+    }
+
     .modern-v2 .toast-container {
         // При много съобщения и най-горното остава достъпно на малък екран.
         &.toast-position-bottom-right {
@@ -4941,6 +4952,14 @@ html.v2-embed {
     }
 }
 
+.modern-v2 .aiChat-actions {
+    --ui-row-action-hover: rgba(38, 125, 131, 0.16);
+    .rowtoolsGroup a.aiChat-reject { color: var(--ui-negative, #b42318) !important; }
+}
+@media (pointer: coarse) {
+    .modern-v2 .aiChat-actions { margin: -5px -7px -5px 6px; }
+}
+
 /* чатът с Аида в панела: като месинджър - балончета, полето за писане е долу */
 html.v2-embed {
     .aiChat, form.aiChat-newDialog .aiChat-start {
@@ -6228,6 +6247,13 @@ div.folder-cover {
     }
     // Външната корица си остава на място. Само секцията с широка таблица се превърта.
     .narrow .v2-content {
+        // В детайлите старият стил изисква лента дори при един къс ред.
+        .details .groupList {
+            overflow-x: auto !important;
+        }
+        .groupList > .richtext {
+            line-height: 1.45;
+        }
         .singleView > .scrolling-holder:has(> .user-profile) {
             overflow: visible !important;
         }
@@ -6243,6 +6269,8 @@ div.folder-cover {
             }
             .groupList, .scrolling-holder {
                 max-width: 100% !important;
+            }
+            .groupList:has(table, img, iframe, .nowrap), .scrolling-holder {
                 overflow-x: auto;
             }
             .block_title, .group-link, .groupTitle { white-space: normal; }
@@ -7007,7 +7035,7 @@ fieldset.top-tab-content + fieldset.top-tab-content {
         .state-rejected .document .docBgIcon a { color: $ui-text-muted !important; }
 
         // Аида в панела и на цяла страница
-        .aiChat-welcome, .aiChat-composer, .aiChat-askLabel, .aiChat-settingsPanel,
+        .aiChat-welcome, .aiChat-settingsPanel,
         .aiChat-welcomeFeatures li, .aiChat-suggestion button, .aiChat-aida {
             background: $ui-bg-soft;
             border-color: $ui-border;
@@ -7026,7 +7054,23 @@ fieldset.top-tab-content + fieldset.top-tab-content {
                 background: var(--ui-chat-reply);
             }
         }
-        .aiChat-composer .aiChat-askToolbar { border-top-color: $ui-border; }
+        &:not(.v2-embed) body.modern-v2 .aiChat-composer {
+            background: $ui-bg-soft;
+            border-color: $ui-border-strong;
+            .aiChat-askLabel { background: $ui-bg-soft; color: $ui-text; }
+            &:focus-within { border-color: #51adb2; }
+            &:has(.inputError) {
+                border-color: var(--ui-negative);
+                .aiChat-askLabel { color: var(--ui-negative); }
+            }
+        }
+        .aiChat-composer .aiChat-askFields div.richEdit textarea.inputError {
+            background: var(--ui-error-bg) !important;
+        }
+        body.modern-v2 .aiChat-composer .aiChat-askToolbar,
+        body.modern-v2 .aiChat-composer .aiChat-askFields div.richEdit div.richedit-toolbar {
+            border-top-color: $ui-border !important;
+        }
         .aiChat-card, .aiChat-summary div {
             background: $ui-surface;
             border-color: $ui-border-strong;

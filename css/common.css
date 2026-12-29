@@ -1326,29 +1326,29 @@ a.profile {
   color: #888888;
   text-decoration: line-through; }
 
-  .state-rejected td,
-  .state-rejected .document th,
-  .state-rejected .document td a,
-  .state-rejected .document p,
-  .state-rejected .document h3,
-  .state-rejected .document h4,
-  .state-rejected .richtext,
-  .state-rejected .document a,
-  .state-rejected .document span:not(.state),
-  .state-rejected .richtext div,
-  .state-rejected .cCode,
-  .state-rejected .antetka,
-  .state-rejected .row-fluid div,
-  .state-rejected .document ul,
-  .state-rejected .document ol,
-  .state-rejected .document li,
-  .state-rejected .document b,
-  .state-rejected .document font,
-  .state-rejected .document legend,
-  .state-rejected .small {
+  .state-rejected:where(:not(.modern-v2 .single-thread tr[data-document-handle])) td,
+  .state-rejected:where(:not(.modern-v2 .single-thread tr[data-document-handle])) .document th,
+  .state-rejected:where(:not(.modern-v2 .single-thread tr[data-document-handle])) .document td a,
+  .state-rejected:where(:not(.modern-v2 .single-thread tr[data-document-handle])) .document p,
+  .state-rejected:where(:not(.modern-v2 .single-thread tr[data-document-handle])) .document h3,
+  .state-rejected:where(:not(.modern-v2 .single-thread tr[data-document-handle])) .document h4,
+  .state-rejected:where(:not(.modern-v2 .single-thread tr[data-document-handle])) .richtext,
+  .state-rejected:where(:not(.modern-v2 .single-thread tr[data-document-handle])) .document a,
+  .state-rejected:where(:not(.modern-v2 .single-thread tr[data-document-handle])) .document span:not(.state),
+  .state-rejected:where(:not(.modern-v2 .single-thread tr[data-document-handle])) .richtext div,
+  .state-rejected:where(:not(.modern-v2 .single-thread tr[data-document-handle])) .cCode,
+  .state-rejected:where(:not(.modern-v2 .single-thread tr[data-document-handle])) .antetka,
+  .state-rejected:where(:not(.modern-v2 .single-thread tr[data-document-handle])) .row-fluid div,
+  .state-rejected:where(:not(.modern-v2 .single-thread tr[data-document-handle])) .document ul,
+  .state-rejected:where(:not(.modern-v2 .single-thread tr[data-document-handle])) .document ol,
+  .state-rejected:where(:not(.modern-v2 .single-thread tr[data-document-handle])) .document li,
+  .state-rejected:where(:not(.modern-v2 .single-thread tr[data-document-handle])) .document b,
+  .state-rejected:where(:not(.modern-v2 .single-thread tr[data-document-handle])) .document font,
+  .state-rejected:where(:not(.modern-v2 .single-thread tr[data-document-handle])) .document legend,
+  .state-rejected:where(:not(.modern-v2 .single-thread tr[data-document-handle])) .small {
     color: #999999 !important;
     text-decoration: line-through !important; }
-  .state-rejected .tagColumn {
+  .state-rejected:where(:not(.modern-v2 .single-thread tr[data-document-handle])) .tagColumn {
     opacity: 0.5; }
 
 .soft-rejected {
