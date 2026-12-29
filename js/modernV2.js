@@ -1215,7 +1215,8 @@ function v2InitIcons() {
     });
 
     // В страницата влизат само правилата за действително срещнатите икони.
-    function addRules(id) {
+    function addRules(id, cssSelector) {
+        if (id === undefined) return;
         var group = groups[id];
         var name = group.names[0];
         var size = name.indexOf('img/24/') === 0 ? 24 : 16;
@@ -1230,9 +1231,8 @@ function v2InitIcons() {
         function addIcon(prefix, url, media) {
             var rules = prefix + bg + '{background-image:' + url + ' !important;' + sizeRule + '}' +
                 prefix + 'img[data-v2-src="' + id + '"]{content:' + url + '}';
-            if (name === 'img/16/rowtools-btn') {
-                // Стрелката на лентата идва от CSS на контекстното меню, без src или style.
-                rules += prefix + '.toolbar-first input.more-btn.arrowDown:not(.textBtn){background-image:' + url + ' !important;}';
+            if (cssSelector) {
+                rules += prefix + cssSelector + '{background-image:' + url + ' !important;}';
             }
             styles.sheet.insertRule('@media ' + media + '{' + rules + '}');
         }
@@ -1314,7 +1314,12 @@ function v2InitIcons() {
         root.querySelectorAll('img, [style], [data-v2-bg], [data-rt-icon], [data-nav-arrow], [data-read-at], #btn-download, .btn-settings, .datepick-cmd-prev, .datepick-cmd-next, .elem-holder .btns a').forEach(update);
     }
 
-    if (byName['img/16/rowtools-btn'] !== undefined) addRules(byName['img/16/rowtools-btn']);
+    // Тези икони идват от CSS. Смяната на класа при избор на ред сменя и иконата.
+    addRules(byName['img/16/rowtools-btn'], '.toolbar-first input.more-btn.arrowDown:not(.textBtn)');
+    if (document.body.classList.contains('wide')) {
+        addRules(byName['img/16/checked'], 'input.btn-with-selected');
+        addRules(byName['img/16/unchecked'], 'input.btn-with-selected-disabled');
+    }
     scan(document.body);
     // AJAX може да замени както целия ред, така и само иконата му.
     if (!window.MutationObserver) return;
