@@ -46,6 +46,7 @@
             var elapsed = 0, lastProgress = 0, maxParticles = 0;
             var particles = [], banks = [];
             var surfaces = '[id^="blockPortal_"], .listTable, .singleView, .formTable, button, input:not([type="hidden"]), select, textarea, a, span, label, summary, h1, h2, h3, h4, p, li, td, th';
+            var roofSnow = null;
             var details = [], gustAt = 6000, lastTrace = -Infinity, rippleAt = 0;
             var starSeen = false, starAt = 0, rainbowSeen = false, lightningAt = 0;
             var windMotions = [], windPicked = false, fallen = 0, fallAt = 14000;
@@ -401,6 +402,44 @@
                 }
             }
 
+            /** A single snow shelf grows below the toolbar. Only its falling piece can touch an actor. */
+            function slideSnow(time) {
+                if (!roofSnow) return;
+                var roof = roofSnow, effects = window.funnyEffects;
+                if (!roof.piece) {
+                    if (elapsed < roof.dropAt) return;
+                    var aim = effects && effects.snowTarget && effects.snowTarget(time);
+                    roof.x = Math.max(area.left + 20, Math.min(area.right - 20, aim || area.left + area.width * (.2 + Math.random() * .6)));
+                    roof.piece = element('snowball', layer);
+                    roof.piece.style.left = roof.x + 'px';
+                    roof.node.style.setProperty('--break-at', roof.x - area.left + 'px');
+                    roof.node.classList.add('funny-weather-broken');
+                    roof.start = elapsed;
+                    roof.y = area.top;
+                }
+                var y = area.top + 510 * Math.pow((elapsed - roof.start) / 1000, 2);
+                if (y > height + 24 || (effects && effects.landSnow && effects.landSnow(roof.x, roof.y, y, time))) {
+                    roof.piece.remove();
+                    roofSnow = null;
+                    return;
+                }
+                roof.piece.style.transform = 'translateY(' + y + 'px)';
+                roof.y = y;
+            }
+
+            /** Deflect only loose pieces already in flight, including the last second of a fade. */
+            function panelGust(next, previous) {
+                var sky = layer || fadingLayer;
+                if (!sky || !active() || wind.speed < 20) return;
+                var direction = Math.sign(next.left - previous.left || next.right - previous.right);
+                if (!direction) return;
+                var push = direction * Math.min(115, wind.speed * 3) * strength;
+                sky.querySelectorAll('.funny-weather-wind-piece:not(.funny-weather-resting,.funny-weather-borrowed,.funny-weather-snagged)').forEach(function (piece) {
+                    if (piece.animate) piece.animate([{translate:'0px 0px'}, {translate:push + 'px -24px'}, {translate:'0px 0px'}],
+                        {duration:1050, easing:'ease-out'});
+                });
+            }
+
             /** One canvas, at most 90 particles and 30 painted frames per second. */
             function animate(time) {
                 frame = 0;
@@ -409,6 +448,7 @@
                 // Cap delayed callbacks so a stalled tab cannot suddenly acquire full accumulation.
                 elapsed += Math.min(1000, time - lastProgress); lastProgress = time;
                 animateDetails(time);
+                slideSnow(time);
                 if (time - lastLayout >= 1000) {
                     if (forecast() !== weather) { stop(); return; }
                     dark = !!area && document.documentElement.classList.contains('v2-dark');
@@ -484,6 +524,10 @@
                 skyHeight = skyBand(weather);
                 surfaceRoot = area ? scene.content() : document.body;
                 layer = element('layer', scene ? scene.stage() : document.body);
+                if (area) {
+                    scene.sky(weather);
+                    if (weather.indexOf('snow') >= 0) roofSnow = {node:element('snow-shelf', layer), dropAt:15000 + Math.random() * 9000};
+                }
                 layer.style.setProperty('--funny-sky-height', skyHeight + 'px');
                 layer.setAttribute('aria-hidden', 'true'); layer.setAttribute('data-weather', weather);
                 layer.style.opacity = '0';
@@ -536,6 +580,8 @@
             function stop(fade) {
                 window.clearTimeout(timer); timer = 0;
                 window.cancelAnimationFrame(frame); frame = 0; stopSound();
+                if (area && layer) scene.sky('');
+                roofSnow = null;
                 windMotions.forEach(function (item) { item.animation.cancel(); }); windMotions = [];
                 if (layer && fade === true && active()) {
                     fadingLayer = layer; layer = null;
@@ -896,6 +942,7 @@
             window.addEventListener('pageshow', focusChanged);
             window.addEventListener('beforeprint', function () { printing = true; stop(); });
             window.addEventListener('afterprint', function () { printing = false; focusChanged(); });
+            if (scene && scene.onLayout) scene.onLayout(panelGust);
             if (scene) scene.subscribe(focusChanged);
             if (reduced.addEventListener) reduced.addEventListener('change', focusChanged);
             schedule();

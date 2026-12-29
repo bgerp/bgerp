@@ -12,6 +12,7 @@
         mute:'Без звук в този таб',gentle:'Деликатни ефекти',minute:'мин.',forecast:'Прогноза',caught:'Уцелени',escaped:'Избягали',best:'Рекорд'};
 
     var app, content, header, side, panel, stage, area = null, layoutListeners = [];
+    var skyMood = '', wolf = false, smileTimer = 0;
     var busy = false, dragging = false, panelHover = false, pendingCheck = 0;
     var menu, caption, score, record, countdown = 0, muted = false, gentle = false, muteKey, forecast;
 
@@ -27,6 +28,8 @@
         area = {left:left, right:right, top:top, width:right-left, height:window.innerHeight-top,
             aida:!!(panelOpen && panel.classList.contains('v2-aida'))};
         stage.style.clipPath = 'inset(' + top + 'px ' + Math.max(0,viewport-right) + 'px 0px ' + left + 'px)';
+        stage.style.setProperty('--funny-left', left + 'px');
+        stage.style.setProperty('--funny-width', area.width + 'px');
         stage.style.setProperty('--funny-top', top + 'px');
         if (previous && (previous.left !== left || previous.right !== right || previous.top !== top || previous.aida !== area.aida)) {
             layoutListeners.forEach(function (fn) { fn(area, previous); });
@@ -155,9 +158,11 @@
         }
         previous = measured = slow = stable = 0;
         if (!foreground() || paused()) {
+            window.clearTimeout(smileTimer); smileTimer = 0;
             if (cancelCue) cancelCue();
             cancelCue = null; cueUntil = 0; cuePriority = -1;
         }
+        updateFace();
         listeners.forEach(function (fn) { fn(event); });
         if (foreground() && pausedUntil && Number.isFinite(pausedUntil)) pauseTimer = window.setTimeout(sync, pausedUntil - performance.now());
     }
@@ -202,12 +207,24 @@
         menu.appendChild(button);
     }
 
+    /** Keep one icon and its original hit area, even when several expressions apply. */
+    function updateFace() {
+        if (!menu) return;
+        var mood = pausedUntil ? 'sleep' : smileTimer ? 'smile' : wolf ? 'fear' : skyMood;
+        controls.setAttribute('data-mood', mood);
+    }
+
     /** Only the compact counts belong in the top bar. The record stays inside the menu. */
-    function showScore(caught, escaped, best) {
+    function showScore(caught, escaped, best, newRecord) {
         if (!menu) return false;
         if (!caught) {
             if (score) { score.remove(); record.remove(); score = record = null; }
             return true;
+        }
+        if (newRecord) {
+            window.clearTimeout(smileTimer);
+            smileTimer = window.setTimeout(function () { smileTimer = 0; updateFace(); }, 1700);
+            updateFace();
         }
         if (!score) {
             score = document.createElement('span'); score.className = 'funny-counts';
@@ -291,6 +308,12 @@
         content: function () { return content || document.body; },
         area: function () { return area; },
         onLayout: function (fn) { layoutListeners.push(fn); },
+        wolf: function (present) { wolf = present; updateFace(); },
+        sky: function (kind) {
+            skyMood = /rain/.test(kind) ? 'rain' : /snow|cold/.test(kind) ||
+                (kind && forecast && Number.isFinite(forecast.temperature) && forecast.temperature <= 9) ? 'cold' : '';
+            updateFace();
+        },
         score: showScore,
         gentle: function () { return gentle; },
         paused: paused,

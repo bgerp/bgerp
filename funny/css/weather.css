@@ -117,3 +117,14 @@
 .v2-dark .funny-weather-fog { opacity: .31; background: repeating-linear-gradient(174deg, transparent 0%, #72899f66 14%, #a9bed588 20%, transparent 31%); }
 .v2-dark .funny-weather-bank { background-color: #83c8e4bf; }
 .v2-dark .funny-weather-lightning { filter: brightness(.78); }
+
+/* One shallow drift follows the clipped workspace instead of covering the toolbar. */
+.funny-weather-snow-shelf {
+    position:absolute; top:var(--funny-top); left:var(--funny-left); width:var(--funny-width); height:13px;
+    background:radial-gradient(ellipse at 50% 0,#fff 40%,#dbedfb 66%,transparent 71%) 0 0/78px 12px repeat-x,
+        linear-gradient(#f3fcff 5px,transparent 6px);
+    transform-origin:top; animation:funny-pack-snow 15s ease-out both;
+}
+.funny-weather-snow-shelf.funny-weather-broken { mask:radial-gradient(ellipse 20px 11px at var(--break-at) 8px,transparent 80%,black); }
+.funny-weather-snowball { position:absolute; top:0; width:31px; height:12px; margin-left:-15px; border-radius:44% 56% 65% 35%; background:#fff; box-shadow:inset 1px -3px 3px #c7e4f8,8px -6px 0 -4px #effaff,-9px -10px 0 -5px #fff,0 1px 3px #6895bd80; }
+@keyframes funny-pack-snow { from { transform:scaleY(0); } to { transform:scaleY(1); } }

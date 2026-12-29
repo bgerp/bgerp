@@ -31,7 +31,7 @@ class aida_plg_Seats extends core_Plugin
     }
 
 
-    /** Само номера, без имена и роли. Четем запаметените роли, без временните на задачите. */
+    /** За избора на служебни акаунти изпращаме само номера и никове на активните с роля ai. */
     private static function activeUsers()
     {
         $ai = core_Roles::fetchByName('ai');
@@ -39,9 +39,9 @@ class aida_plg_Seats extends core_Plugin
         $query = core_Users::getQuery();
         $query->where("#id > 0 AND #state = 'active'");
         $query->likeKeylist('roles', keylist::fromArray(array($ai => $ai)));
-        $query->show('id');
+        $query->show('id,nick');
         $users = array();
-        while ($rec = $query->fetch()) $users[$rec->id] = (int) $rec->id;
+        while ($rec = $query->fetch()) $users[(int) ($rec->id ?? 0)] = (string) ($rec->nick ?? '');
 
         return $users;
     }
@@ -50,7 +50,8 @@ class aida_plg_Seats extends core_Plugin
     /** При прекъсване отнемането остава в сила локално до следващата сверка. */
     private static function sendUsers($server)
     {
-        $params = array('userIds' => array_values(self::activeUsers()));
+        $users = self::activeUsers();
+        $params = array('userIds' => array_keys($users), 'nicks' => $users);
         $reply = aida_Servers::call('seats.sync', $params, $server->id, 8);
         if (isset($reply['error'])) aida_Servers::logWarning('Неуспешна сверка на местата за Аида', $server->id);
     }
@@ -124,7 +125,7 @@ class aida_plg_Seats extends core_Plugin
     }
 
 
-    /** Връща броя нови и номерата на отпадналите потребители според записваните полета. */
+    /** Връща добавяните акаунти и номерата на отпадналите според записваните полета. */
     private static function change($mvc, $rec, $fields)
     {
         $id = (int) ($rec->id ?? 0);
@@ -138,7 +139,8 @@ class aida_plg_Seats extends core_Plugin
             $after = ($candidate->state ?? '') === 'active' && keylist::isIn($ai, $candidate->roles ?? '');
             if ($before === $after) return null;
 
-            return array('add' => (int) $after, 'remove' => $before ? array($id => $id) : array());
+            return array('add' => $after ? array($id => (string) ($candidate->nick ?? '')) : array(),
+                'remove' => $before ? array($id => $id) : array());
         }
 
         // Роля без номер още няма потребители. Не обхождаме хората при несвързана редакция.
@@ -148,17 +150,17 @@ class aida_plg_Seats extends core_Plugin
         $expanded = array();
         core_Roles::expand(array($id), $expanded, array(), $roles);
         if (!isset($expanded[$ai]) && !keylist::isIn($ai, $old->inherit ?? '')) return null;
-        $add = 0;
+        $add = array();
         $remove = array();
         $query = core_Users::getQuery();
         $query->where("#id > 0 AND #state = 'active'");
-        $query->show('id,rolesInput,roles');
+        $query->show('id,nick,rolesInput,roles');
         while ($user = $query->fetch()) {
             $expanded = array();
             core_Roles::expand($user->rolesInput ?? '', $expanded, array(), $roles);
             $before = keylist::isIn($ai, $user->roles ?? '');
             if ($before && !isset($expanded[$ai])) $remove[$user->id] = (int) $user->id;
-            if (!$before && isset($expanded[$ai])) $add++;
+            if (!$before && isset($expanded[$ai])) $add[(int) ($user->id ?? 0)] = (string) ($user->nick ?? '');
         }
 
         return $add || $remove ? array('add' => $add, 'remove' => $remove) : null;
@@ -170,7 +172,8 @@ class aida_plg_Seats extends core_Plugin
     {
         if (!$change['add']) return null;
         $users = array_diff_key(self::activeUsers(), $change['remove']);
-        $params = array('userIds' => array_values($users), 'additional' => $change['add']);
+        // Запазваме и броя за сървърите без поддръжка на изключения.
+        $params = array('userIds' => array_keys($users), 'nicks' => $users, 'additional' => count($change['add']), 'adding' => $change['add']);
         $reply = aida_Servers::call('seats.sync', $params, $server->id, 8);
         // Между две проверки на връзката обслужването на други инсталации може да е спряно.
         if (($reply['error']['code'] ?? null) === 'not_serving') {

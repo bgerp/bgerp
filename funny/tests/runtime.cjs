@@ -91,8 +91,17 @@ function environment(settings = {}, config = {}) {
     if(config.weather) window.funnyWeather={current:()=>config.weather,trace:(...args)=>traces.push(args),trigger:reason=>weatherTriggers.push(reason),wind:()=>config.wind || {x:0,y:0,speed:0}};
     const math = Object.create(Math); math.random = config.random || (() => ((seed = seed * 16807 % 2147483647) - 1) / 2147483646);
     class ClockDate extends Date { constructor() {super(config.date || '2026-10-30T12:00:00');} }
-    vm.runInNewContext((config.scene ? sceneSource : '') + (config.realWeather ? weatherSource : '') + source, {window,document,Element,performance:{now:()=>now},Math:math,Date:ClockDate});
-    if (config.realWeather) window.funnyWeather.init({mode:'on',icon:'cloudy',expires:Infinity,standalone:settings.mode==='off',frequency:'normal'});
+    // Place exact combinations in the VM without introducing public test controls into the plugin.
+    const actorSource = config.place ? source.replace('if (area) scene.onLayout(moveWorkspace);', `
+        window.place = function (character, x, y) {
+            if (!show('manual', true, character, {x:x,y:y})) throw new Error(character);
+            var v = visitors[visitors.length - 1];
+            v.x=x;v.y=y;v.launched=false;releaseThread(v);v.born-=1600;
+            return v;
+        };
+        if (area) scene.onLayout(moveWorkspace);`) : source;
+    vm.runInNewContext((config.scene ? sceneSource : '') + (config.realWeather ? weatherSource : '') + actorSource, {window,document,Element,performance:{now:()=>now},Math:math,Date:ClockDate});
+    if (config.realWeather) window.funnyWeather.init({mode:'on',icon:'cloudy',expires:Infinity,standalone:settings.mode==='off',frequency:'normal',...config.sky});
     const options=Object.assign({mode:'auto', characters:['ghost'], trigger:'random',sound:'yes',spriteUrl:'/characters.svg',easterDates:{2026:'2026-04-12',2027:'2027-05-02'}},settings);
     window.funnyEffects.init(options);
     const visitors = () => (shell ? window.funnyScene.stage() : document.body).children.filter(n => n.className.includes('funny-visitor'));
@@ -4163,4 +4172,140 @@ check('a snail cleans an actual zombie track where it crosses the ledge, then sh
     assert.equal(marked.length,1);assert(marked[0].className.includes('funny-zombie-track'));
     const at=e.center(snail);assert(Math.abs(parseFloat(marked[0].style.left)-at.x)<20);
     assert(snail.attrs['data-dust-nose']);e.tick(900);assert(!snail.attrs['data-dust-nose']);
+});
+
+/** One shared synthetic v2 page for deterministic encounters at fixed screen coordinates. */
+function workspaceFixture(config={}, settings={}) {
+    const shell={};
+    const e=environment({mode:'selected',characters:['elf'],sound:'no',scoreKey:'record',...settings},
+        {scene:true,v2:shell,place:true,random:()=>.5,...config});
+    const tab=new e.Element();
+    tab.isConnected=true;
+    tab.rect={left:300,right:430,top:66,bottom:99,width:130,height:33};
+    tab.computedStyle={getPropertyValue:()=>'#538ce0'};
+    shell.content.querySelector=selector=>selector.includes('.tab.selected')?tab:null;
+    const stage=e.window.funnyScene.stage();
+    const props=name=>stage.children.filter(n=>n.className.includes(name));
+    function collapse(){
+        shell.side.rect.right=shell.header.rect.left=60;
+        shell.app.emit('transitionend',{target:shell.side});
+    }
+    return Object.assign(e,{shell,stage,tab,props,collapse,place:e.window.place});
+}
+check('v2 paint follows the gremlin and elf back to the selected tab without mutating it',()=>{
+    const e=workspaceFixture(),imp=e.place('imp',320,222),elf=e.place('elf',455,170);
+    e.tick(900);
+    assert.equal(imp.node.attrs['data-scene-step'],'paint-run');
+    assert.equal(imp.node.style['--tab-paint'],'#538ce0');
+    assert(e.props('funny-paint-drop').length);
+    e.tick(6100);
+    assert(elf.node.history.some(([key,val])=>key==='data-scene-step'&&val==='restored'));
+    assert.equal(e.props('funny-tab-dab').length,0);
+    assert.equal(imp.node.style['--tab-paint'],undefined);
+    assert.equal(e.tab.children.length,0);assert.deepEqual(e.tab.attrs,{});
+    assert.equal(e.visitors().length,2);
+});
+check('v2 only visible selected tabs host a peek, and the same visitor emerges at the far end',()=>{
+    for(const kind of ['mouse','cat','blackcat','imp']) {
+        const e=workspaceFixture({random:()=>.8}),v=e.place(kind,320,185);
+        e.tick(550);assert.equal(v.node.attrs['data-scene-step'],'tab-peek',kind);
+        e.tick(1400);assert(Math.abs(v.x-410)<8,kind);assert.equal(v.node.attrs['data-scene-step'],'emerge');
+        e.document.emit('scroll');assert(!v.node.attrs['data-scene-step']);
+    }
+    const e=workspaceFixture({realWeather:true});e.window.funnyWeather.trigger('manual');
+    const v=e.place('cat',320,220);e.tick(100);assert(!v.weatherAct);
+});
+check('v2 moving or replacing the selected tab releases its visitors and borrowed paint',()=>{
+    for(const replace of [false,true]) {
+        const e=workspaceFixture(),v=e.place('imp',320,222);
+        e.tick(900);assert.equal(e.props('funny-tab-dab').length,1);
+        if(replace)e.shell.content.querySelector=()=>null;
+        else e.tab.rect={...e.tab.rect,left:380,right:510};
+        e.tick(340);assert.equal(e.props('funny-tab-dab').length,0);
+        assert(!v.weatherAct);assert(!v.node.style['--tab-paint']);
+    }
+});
+check('v2 toolbar snow grows once and reacts only on the falling path',()=>{
+    const e=workspaceFixture({realWeather:true,sky:{icon:'snow',temperature:-3}});
+    e.Element.prototype.getContext=()=>({clearRect(){},beginPath(){},arc(){},fill(){},stroke(){}});
+    e.window.funnyWeather.trigger('manual');
+    const sky=e.props('weather-layer')[0];
+    assert.equal(e.shell.menu.attrs['data-mood'],'cold');
+    assert(sky.children.some(n=>n.className.includes('snow-shelf')));
+    e.tick(17700,100);
+    const man=e.place('snowman',785,433);
+    e.tick(1920);assert(sky.children.some(n=>n.className.includes('snowball')));
+    e.tick(1100);assert.equal(man.node.attrs['data-snow-grown'],'true');
+    assert(!sky.children.some(n=>n.className.includes('snowball')));
+    e.window.emit('blur');assert.equal(e.stage.children.length,0);assert(!e.shell.menu.attrs['data-mood']);
+});
+check('v2 a snow shelf makes cats shake, penguins slide and bystanders dodge',()=>{
+    for(const [kind,pose] of [['cat','shake'],['penguin','slide'],['elf','scatter']]){
+        const e=workspaceFixture(),v=e.place(kind,700,400);
+        assert(!e.window.funnyEffects.landSnow(380,200,435,e.now()));
+        assert(e.window.funnyEffects.landSnow(700,300,410,e.now()));
+        assert.equal(v.node.attrs[kind==='cat'?'data-reaction':'data-weather-act'],pose);
+    }
+});
+check('v2 a sidebar web briefly holds one fly and snaps when the menu withdraws',()=>{
+    const e=workspaceFixture();
+    e.block.rect={left:380,right:490,top:130,bottom:168,width:110,height:38};
+    e.shell.content.querySelectorAll=()=>[e.block];
+    const spider=e.place('spiders',397,125);
+    e.tick(1600);assert.equal(e.props('funny-menu-web').length,1);
+    const fly=e.place('fly',295,134);
+    e.tick(250);assert.equal(fly.node.attrs['data-scene-step'],'snagged');
+    e.collapse();assert.equal(e.props('funny-web-snap').length,1);
+    assert(!fly.weatherAct);assert.equal(spider.node.attrs['data-reaction'],'swing');
+    e.tick(1050);assert.equal(e.props('funny-menu-web').length,0);
+});
+check('v2 a firefly attracts cats and repels vampires only in dark mode',()=>{
+    for(const dark of [false,true])for(const kind of ['cat','blackcat','vampire']){
+        const e=workspaceFixture();if(dark)e.document.documentElement.classList.add('v2-dark');
+        const v=e.place(kind,770,350);e.place('firefly',885,350);
+        e.tick(50);assert.equal(!!(kind==='vampire'?v.weatherAct:v.pursuit),dark);
+        if(dark&&kind==='vampire') assert(v.x<770);
+    }
+});
+check('v2 mice share the sidebar hole and a free cat guards it without blocking the entrance',()=>{
+    const e=workspaceFixture(),mouse=e.place('mouse',361,535);
+    mouse.born-=5500;e.tick(2300);
+    assert.equal(e.props('funny-menu-hole').length,1);
+    assert(mouse.holeEscaped);
+    const other=e.place('mouse',365,525);e.tick(1200);assert(other.holeEscaped);
+    const cat=e.place('cat',420,532);e.tick(2800);
+    assert.equal(cat.node.attrs['data-scene-step'],'tail-watch');assert(cat.node.style['--funny-tail-turn']);
+    e.collapse();assert(!cat.node.style['--funny-tail-turn']);assert(!e.props('funny-menu-hole').length);
+});
+check('v2 strong panel drafts affect free actors and loose leaves without starting a scene',()=>{
+    for (const [icon,speed,pose] of [['rain',24,'umbrella'],['wind',26,'flutter'],['rain',9,undefined]]){
+        const e=workspaceFixture({realWeather:true,sky:{icon,wind:speed}});
+        e.Element.prototype.getContext=()=>null;
+        let gust;
+        e.window.funnyWeather.trigger('manual');
+        const layer=e.props('weather-layer')[0];
+        layer.querySelectorAll=()=>[{animate:frames=>{gust=frames[1].translate;}}];
+        const v=e.place('imp',820,365);
+        e.tick(40);e.document.emit('pointermove',e.event());e.collapse();
+        assert.equal(v.node.attrs['data-reaction'],pose);
+        assert.equal(!!gust,speed>=20);assert(!e.window.funnyWeather.visible());
+        if(gust)assert(gust.startsWith('-'));
+        e.tick(2100);assert(!v.node.attrs['data-reaction']);
+        assert.equal(e.visitors().length,1);
+    }
+});
+check('v2 the icon responds to weather, wolf, a new record and pause without changing counts',()=>{
+    for(const record of [0,5]){
+        const e=workspaceFixture({realWeather:true,sky:{icon:'rain'},storage:new Map([['record',String(record)]])});
+        e.Element.prototype.getContext=()=>null;
+        e.window.funnyWeather.trigger('manual');
+        const icon=e.shell.menu;
+        assert.equal(icon.attrs['data-mood'],'rain');
+        const wolf=e.place('wolf',730,454);e.tick(50);assert.equal(icon.attrs['data-mood'],'fear');
+        const p=e.center(wolf.node);e.document.emit('pointermove',e.event({clientX:p.x,clientY:p.y}));e.tick(600);
+        assert.equal(icon.attrs['data-mood'],record?'':'smile');
+        e.tick(1800);assert(!icon.attrs['data-mood']);
+        icon.children[1].children[1].emit('click');assert.equal(icon.attrs['data-mood'],'sleep');
+        icon.children[1].children[2].emit('click');assert(!icon.attrs['data-mood']);
+    }
 });

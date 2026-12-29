@@ -916,3 +916,54 @@ body > .funny-controls[open] { box-shadow: 0 2px 8px #56647833; }
 .funny-snail[data-scene-step="shake-dust"] { --funny-snail-head:.66; }
 .funny-snail[data-scene-step="shake-dust"]::after { animation:funny-speck-falls .55s ease-in forwards; }
 @keyframes funny-speck-falls { to { opacity:0; transform:translate(6px,9px); } }
+
+/* Expressions reuse the compact summary mask without changing the tap target. */
+.v2-topbar .funny-controls[data-mood="sleep"] summary::before {
+    mask-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath fill='none' stroke='black' stroke-width='2' stroke-linejoin='round' stroke-linecap='round' d='M4 21V10a8 8 0 0 1 16 0v11l-4-3-4 3-4-3zM7 10q1 2 3 0m4 0q1 2 3 0M11 15h2M16 5h4l-4 3h4'/%3E%3C/svg%3E");
+}
+.v2-topbar .funny-controls[data-mood="fear"] summary::before {
+    mask-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath fill='none' stroke='black' stroke-width='2' stroke-linejoin='round' stroke-linecap='round' d='M4 21V10a8 8 0 0 1 16 0v11l-4-3-4 3-4-3zM8 8v2m8-2v2M10 14a2 2 0 1 1 4 0a2 2 0 1 1-4 0'/%3E%3C/svg%3E");
+}
+.v2-topbar .funny-controls[data-mood="smile"] summary::before {
+    mask-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath fill='none' stroke='black' stroke-width='2' stroke-linejoin='round' stroke-linecap='round' d='M4 21V10a8 8 0 0 1 16 0v11l-4-3-4 3-4-3zM7 10l2-2 1 2m4 0 1-2 2 2M8 13q4 6 8 0z'/%3E%3C/svg%3E");
+}
+.v2-topbar .funny-controls[data-mood="cold"] summary::before {
+    mask-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath fill='none' stroke='black' stroke-width='2' stroke-linejoin='round' stroke-linecap='round' d='M4 21V10a8 8 0 0 1 16 0v11l-4-3-4 3-4-3zM9 9v1m6-1v1M3 13q10 3 18 0M3 16q10 3 18 0M18 16l4 4'/%3E%3C/svg%3E");
+}
+.v2-topbar .funny-controls[data-mood="rain"] summary::before {
+    mask-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath fill='none' stroke='black' stroke-width='2' stroke-linejoin='round' stroke-linecap='round' d='M2 9Q12-5 22 9Q17 7 12 9Q7 7 2 9zM12 2V1M5 10v12l4-3 3 3 3-3 4 3V10M9 13v1m6-1v1'/%3E%3C/svg%3E");
+}
+.v2-topbar .funny-controls[data-mood="smile"] summary::before { color:var(--ui-accent-text); animation:funny-puddle-jump .55s ease; }
+
+/* The v2 stage owns every prop, including paint and the doorway attached to the sidebar. */
+.funny-stage .funny-tab-dab, .funny-stage .funny-paint-drop {
+    position:fixed; z-index:9999; pointer-events:none; border-radius:50%;
+}
+.funny-tab-dab { width:21px; height:3px; margin-left:-10px; background:var(--ui-surface,#e2e8ee); }
+.funny-tab-dab.funny-paint-restored { background:var(--tab-paint); box-shadow:0 0 7px var(--tab-paint); }
+.funny-paint-drop { width:7px; height:9px; rotate:24deg; border-radius:35% 65% 60% 40%; animation:funny-paint-drip 2.6s ease-out both; }
+.funny-visitor:is([data-scene-step="paint-run"],[data-scene-step="paint-return"])::after {
+    content:''; position:absolute; left:22%; top:53%; width:12px; height:13px; border-radius:60% 35% 60% 40%;
+    background:var(--tab-paint); box-shadow:0 1px 3px #14233a66,4px 8px 0 -4px var(--tab-paint);
+}
+.funny-visitor[data-weather-act="tab-hide"] { transition:clip-path .28s; clip-path:inset(0); }
+.funny-visitor[data-scene-step="tab-peek"] { clip-path:inset(0 0 46%); }
+.funny-visitor[data-scene-step="tab-peek"] > svg { scale:1 -.92; translate:0 -36%; }
+.funny-visitor[data-scene-step="emerge"] > svg { animation:funny-puddle-jump .5s ease-out; }
+.funny-stage .funny-menu-hole { width:32px; height:26px; margin:-13px -19px; border-radius:0 80% 75% 0; box-shadow:inset -3px 1px 2px #bca889; }
+.funny-mouse[data-scene-step="menu-gnaw"] > svg { scale:-1 1; animation:funny-menu-bite .16s ease-in-out infinite alternate; }
+.funny-visitor[data-scene-step="tail-watch"] > svg { rotate:-8deg; }
+.funny-menu-web { filter:drop-shadow(0 1px 1px #5a678699); }
+.funny-menu-web.funny-web-snap { animation:funny-silk-snap .9s ease-in-out both; }
+.funny-visitor[data-reaction="swing"] > svg { transform-origin:50% -50%; animation:funny-silk-swing .9s ease-out; }
+.funny-fly[data-scene-step="snagged"] > svg { animation:funny-web-tremble .11s ease-in-out infinite alternate; }
+.funny-visitor[data-reaction="flutter"] .funny-accessory { transform-origin:48% 49%; animation:funny-scarf-draft .18s ease-in-out 4 alternate; }
+.funny-snowman[data-snow-grown="true"] > svg { scale:1.13; transform-origin:50% 90%; transition:scale .45s; }
+.v2-dark .funny-stage .funny-firefly::before { opacity:.9; background:radial-gradient(ellipse,#fff5acaf, #ffdb5338 39%,transparent 71%); }
+.v2-dark .funny-stage .funny-firefly[data-fog-glow="true"]::before { scale:1.5; opacity:.62; filter:blur(7px); }
+.v2-dark .funny-stage .funny-firefly[data-weather-act="lantern-reply"]::before { opacity:0; }
+@keyframes funny-paint-drip { 70% { translate:0 17px; opacity:.85; } 100% { translate:0 19px; opacity:0; } }
+@keyframes funny-menu-bite { to { translate:-5px 2px; rotate:-6deg; } }
+@keyframes funny-silk-snap { 0% { scale:.65 1; } 32% { scale:1.05 .6; } 55% { scale:.25 1; } 100% { scale:0 1; opacity:0; } }
+@keyframes funny-silk-swing { 22% { rotate:29deg; } 52% { rotate:-21deg; } 80% { rotate:9deg; } }
+@keyframes funny-scarf-draft { from { rotate:-7deg; } to { rotate:11deg; scale:1.15 1; } }

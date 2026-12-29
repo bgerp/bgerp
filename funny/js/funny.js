@@ -615,17 +615,18 @@
             /** First-catch focused-session score with a separate per-user browser record. */
             function updateStats() {
                 if (!active()) return;
-                bestCount = Math.max(bestCount, caughtCount);
+                var previousBest = bestCount;
                 // Storage is local to this origin, application and user; blocked/quota-full storage is optional.
                 if (options.scoreKey) {
                     try {
                         var stored = Number(window.localStorage.getItem(options.scoreKey));
                         if (!Number.isSafeInteger(stored) || stored < 0) stored = 0;
-                        bestCount = Math.max(bestCount, stored);
-                        if (bestCount > stored) window.localStorage.setItem(options.scoreKey, String(bestCount));
+                        previousBest = Math.max(previousBest, stored);
+                        if (caughtCount > stored) window.localStorage.setItem(options.scoreKey, String(caughtCount));
                     } catch (ignore) {}
                 }
-                if (scene && scene.score(caughtCount, escapedCount, bestCount)) return;
+                bestCount = Math.max(previousBest, caughtCount);
+                if (scene && scene.score(caughtCount, escapedCount, bestCount, caughtCount > previousBest)) return;
                 if (!stats) {
                     stats = document.createElement('div');
                     stats.className = 'funny-stats';
@@ -666,6 +667,7 @@
                 if (depart && !v.leaving) departVisitor(v);
                 else v.node.remove();
                 visitors.splice(visitors.indexOf(v), 1);
+                if (area && v.character === 'wolf') scene.wolf(visitors.some(function (other) { return other.character === 'wolf'; }));
                 if (!visitors.length) {
                     remaining = nextDelay();
                     schedule();
@@ -1048,10 +1050,11 @@
             }
 
             /** A bounded fallback also lets mice escape from pages with no suitable gnawing surface. */
-            function openMouseHole(v, now) {
-                var x = v.x + v.contact.x, y = v.y + v.contact.y;
+            function openMouseHole(v, now, menu) {
+                var x = menu ? area.left + 10 : v.x + v.contact.x, y = menu ? v.y : v.y + v.contact.y;
                 var hole = document.createElement('div'); hole.className = 'funny-mouse-hole'; hole.style.left = x + 'px'; hole.style.top = y + 'px';
                 var mark = addMark(hole, 10000, {kind:'hole',x:x,y:y});
+                if (menu) { mark.menuHole = true; hole.classList.add('funny-menu-hole'); }
                 if (climate().snow) { mark.snowCovered = true; hole.setAttribute('data-snow-covered', 'true'); }
                 enterMouseHole(v, {x:x,y:y}, now);
             }
@@ -1101,7 +1104,7 @@
                 if (hideMouseTracks(v,hole,now,delta) || snowTunnel(v,hole,nearest,now,delta)) return true;
                 var dx = hole.contact.x - v.x, dy = hole.contact.y - v.y, step = Math.min(nearest, 165 * delta);
                 if (nearest < 45 && (clearMouseSnow(v, hole, now) || coverMouseHole(v, hole, now))) return true;
-                if (nearest < 18) { enterMouseHole(v, hole.contact, now); return true; }
+                if (nearest < (hole.menuHole ? v.width / 2 + 5 : 18)) { enterMouseHole(v, hole.contact, now); return true; }
                 var px = v.x - pointer.x, py = v.y - pointer.y, pointerDistance = Math.hypot(px, py);
                 dx /= nearest; dy /= nearest;
                 if (pointerDistance < 115 && dx * px + dy * py < 0) {
@@ -1145,6 +1148,15 @@
                 react(cat, 'gulp', now); if (!cat.silent) playSound('munch');
             }
 
+            /** Sidebar drafts and forecast gusts share one reversible umbrella pose. */
+            function flipUmbrella(v, now, direction) {
+                v.gustDone = v.umbrellaInverted = true;
+                v.accessory.firstChild.setAttribute('href', options.spriteUrl + '#accessory-umbrella-flipped');
+                v.node.style.setProperty('--funny-gust-angle', (direction * (gentle ? 8 : 15)) + 'deg');
+                react(v, 'umbrella', now);
+                reserveScene([v], now, v.reactionUntil - now);
+            }
+
             /** Weather props share the actor's frame and lifetime; danger always cancels their poses. */
             function weatherProps(v, now, delta) {
                 var fogGlow = !v.leaving && weather.indexOf('fog') >= 0;
@@ -1161,11 +1173,7 @@
                 if (v.outfit === 'umbrella' && wind.speed >= 20 && !v.gustDone) {
                     if (!v.gustAfter) v.gustAfter = now + random(7000, 12000);
                     if (free && now >= v.gustAfter) {
-                        v.gustDone = v.umbrellaInverted = true;
-                        v.accessory.firstChild.setAttribute('href', options.spriteUrl + '#accessory-umbrella-flipped');
-                        v.node.style.setProperty('--funny-gust-angle', (wind.x * (gentle ? 8 : 15)) + 'deg');
-                        react(v, 'umbrella', now);
-                        reserveScene([v], now, v.reactionUntil - now);
+                        flipUmbrella(v, now, wind.x);
                     }
                 } else v.gustAfter = 0;
                 if (v.insect || !faceAnchors[v.character]) return;
@@ -1211,6 +1219,8 @@
                     if (v.cloak) { v.cloak.remove(); v.cloak = null; }
                     dress(v);
                 }
+                if (act.kind === 'guard') v.node.style.removeProperty('--funny-tail-turn');
+                if (act.kind === 'tab-paint') v.node.style.removeProperty('--tab-paint');
                 if (act.kind === 'balance') { v.node.style.removeProperty('--funny-tail-turn'); v.node.style.removeProperty('--funny-balance'); v.node.style.removeProperty('--funny-carry-acorn'); }
                 if (act.kind === 'wipe-glasses') { v.glassesWiped = true; v.glassesWet = 0; v.node.style.removeProperty('--funny-lens-wet'); v.node.style.removeProperty('--funny-glasses-wipe'); v.node.style.removeProperty('--funny-wipe-x'); dress(v); }
                 if (act.kind === 'rain-roof') act.mark.roofer = null;
@@ -2986,7 +2996,13 @@
                     var host=act.leader.weatherAct;
                     if (!host) return {};
                     if (!host.step) return walkTo(v,host.hit.x,host.hit.y,135) || {};
-                    if (now-host.since<240) return {};
+                    if (host.mark.contact.menu) {
+                        if (now-host.since < 660) {
+                            if (!act.step) edgePose(v,act,'snagged',now);
+                            return {};
+                        }
+                        if (act.step === 'snagged') edgePose(v,act,'slip-free',now);
+                    } else if (now-host.since<240) return {};
                     return walkTo(v,host.escapeX,host.escapeY,195) || {};
                 }
                 if (!act.step) {
@@ -3013,7 +3029,7 @@
                     var move=walkTo(v,act.hit.x,act.hit.y,175);
                     if (move) return move;
                 }
-                if (now-act.since>(act.drop?650:850)) endWeatherAct(v);
+                if (now-act.since>(act.drop?650:act.mark.contact.menu?1300:850)) endWeatherAct(v);
                 return {};
             }
 
@@ -3376,7 +3392,11 @@
 
             /** A spun thread belongs to the two visible edges at their original coordinates. */
             function webAnchorsStable(gap) {
-                return [[gap.source,gap.sourceRect],[gap.target,gap.targetRect]].every(function (anchor) {
+                var anchors = [[gap.target,gap.targetRect]];
+                if (gap.menu) {
+                    if (area.left !== gap.x) return false;
+                } else anchors.push([gap.source,gap.sourceRect]);
+                return anchors.every(function (anchor) {
                     var r=anchor[0].getBoundingClientRect(), old=anchor[1];
                     return anchor[0].isConnected && Math.abs(r.left-old.left)+Math.abs(r.top-old.top)+Math.abs(r.width-old.width)+Math.abs(r.height-old.height)<4;
                 });
@@ -4577,6 +4597,7 @@
                     stage.appendChild(line); visitor.thread = line; node.setAttribute('data-descending', 'true');
                 }
                 if (scene) scene.reveal();
+                if (area && character === 'wolf') scene.wolf(true);
                 visitors.push(visitor);
                 weather = window.funnyWeather ? window.funnyWeather.current() : '';
                 dress(visitor);
@@ -4661,9 +4682,181 @@
                 }
             }
 
+            /** Borrow neither an actor already eating nor one taking its turn in a nearby scene. */
+            function freeInWorkspace(v, now) {
+                return !v.weatherAct && !v.eating && !v.munchTarget && freeForWeather(v, now) && sceneAvailable(v, now);
+            }
+
+            /** Pick a lane once, preferring a free visitor with a specific snow reaction. */
+            window.funnyEffects.snowTarget = function (now) {
+                if (!area || !active()) return;
+                var free = visitors.filter(function (v) { return freeInWorkspace(v, now); });
+                var target = free.find(function (v) { return /^(snowman|penguin|cat|blackcat)$/.test(v.character); }) || free[0];
+                return target && target.x;
+            };
+
+            /** A falling piece only affects the first actor actually crossing its path. */
+            window.funnyEffects.landSnow = function (x, from, to, now) {
+                if (!area || !active()) return false;
+                return visitors.some(function (v) {
+                    if (Math.abs(v.x - x) > v.width / 2 + 19 || v.y < from || v.y - v.height / 2 > to + 12 || !freeInWorkspace(v, now)) return false;
+                    if (v.character === 'snowman') {
+                        v.node.setAttribute('data-snow-grown', 'true');
+                        if (v.repairPatch) v.repairAmount = 1;
+                        react(v, 'grow', now);
+                    } else if (v.character === 'cat' || v.character === 'blackcat') {
+                        v.snowAmount = 0;
+                        react(v, 'shake', now);
+                    } else {
+                        var side = v.x < x ? -1 : 1;
+                        if (v.x < area.left + 130 || v.x > area.right - 130) side = v.x < area.left + 130 ? 1 : -1;
+                        var slide = v.character === 'penguin';
+                        beginWeatherAct(v, slide ? 'slide' : 'scatter', now, slide ? 750 : 380, {dx:side,dy:.12});
+                    }
+                    if (!v.weatherAct) reserveScene([v], now, 1000);
+                    burst({x:x,y:v.y-v.height/2}, 'snow');
+                    return true;
+                });
+            };
+
+            /** Check a visible selected tab once per attempt. Never style or move the real link. */
+            function visitTab(v, now) {
+                var selector = '.tab-control > .tab-row .tab.selected';
+                var tab = content.querySelector(selector);
+                if (!tab) return;
+                var r = tab.getBoundingClientRect(), style = window.getComputedStyle(tab);
+                if (r.width < 58 || r.left < area.left || r.right > area.right || r.bottom < skyBottom ||
+                    r.bottom > window.innerHeight - 100 || !r.height || style.visibility !== 'visible') return;
+                var left = r.left + 20, right = r.right - 20, x = v.x < (left + right) / 2 ? left : right;
+                var y = r.bottom + v.height / 2 + 5;
+                if (Math.hypot(x-v.x, y-v.y) > 400 || segmentDistance(pointer.x, pointer.y, v.x, v.y, x, y) < 140) return;
+                var paint = v.character === 'imp' && Math.random() < .65;
+                var elf = paint && visitors.find(function (p) {
+                    return p.character === 'elf' && freeInWorkspace(p, now) && Math.hypot(p.x-x,p.y-y) < 320 &&
+                        segmentDistance(pointer.x,pointer.y,p.x,p.y,x,y) > 140;
+                });
+                var checkAt = now + 300;
+                var props = {x:x,y:y,far:x === left ? right : left, motion:tabMotion,
+                    valid:function () {
+                        if (!tab.isConnected || r.bottom < skyBottom) return false;
+                        var time = performance.now();
+                        if (time < checkAt) return true;
+                        checkAt = time + 300;
+                        var rect = tab.getBoundingClientRect();
+                        return tab === content.querySelector(selector) &&
+                            Math.abs(rect.left-r.left) + Math.abs(rect.right-r.right) + Math.abs(rect.bottom-r.bottom) < 3;
+                    }};
+                if (paint) props.color = style.getPropertyValue('--ui-accent-strong').trim() || style.color;
+                v.tabVisited = true;
+                if (elf) startForecastPair(v, elf, 'tab-paint', now, 8300, props);
+                else beginWeatherAct(v, paint ? 'tab-paint' : 'tab-hide', now, 6200, props);
+            }
+
+            /** The same accent travels from the underline to the gremlin and back with its pursuer. */
+            function tabMotion(v, act, now) {
+                var leader = act.leader || v, trip = leader.weatherAct;
+                if (!trip) return;
+                if (act.leader) {
+                    if (!act.step && trip.step !== 'paint-run') return;
+                    if (!act.step && now-trip.since > 930 && Math.hypot(v.x-leader.x, v.y-leader.y) < 53) {
+                        edgePose(v, act, 'paint-return', now);
+                        edgePose(leader, trip, 'paint-lost', now);
+                        v.node.style.setProperty('--tab-paint', trip.color);
+                    }
+                    if (!act.step) return now-trip.since > 440 ? walkTo(v, leader.x, leader.y, 215) : null;
+                }
+                if (!act.step || act.step === 'paint-return') {
+                    var move = walkTo(v, trip.x, trip.y, 172);
+                    if (move) return move;
+                    if (act.step) {
+                        trip.prop.node.classList.add('funny-paint-restored');
+                        edgePose(v, act, 'restored', now);
+                        return;
+                    }
+                    if (!act.color) { edgePose(v, act, 'tab-peek', now); return; }
+                    var dab = document.createElement('i');
+                    dab.className = 'funny-tab-dab';
+                    dab.style.left = act.x + 'px'; dab.style.top = (act.y - v.height / 2 - 7) + 'px';
+                    dab.style.setProperty('--tab-paint', act.color);
+                    act.prop = addMark(dab, 6000); act.prop.reserved = true;
+                    v.node.style.setProperty('--tab-paint', act.color);
+                    edgePose(v, act, 'paint-run', now);
+                }
+                if (act.step === 'tab-peek') {
+                    if (now - act.since < 400) return;
+                    var across = walkTo(v, act.far, act.y, 100);
+                    if (across) return across;
+                    edgePose(v, act, 'emerge', now);
+                }
+                if (act.step === 'paint-run' || act.step === 'paint-lost') {
+                    if (act.step === 'paint-run' && now >= (act.dropAfter || 0) && now-act.since < 1800) {
+                        var dot = document.createElement('i');
+                        dot.className = 'funny-paint-drop'; dot.style.backgroundColor = act.color;
+                        dot.style.left = v.x + 'px'; dot.style.top = v.y + 'px';
+                        addMark(dot, 2600);
+                        act.dropAfter = now + 295;
+                    }
+                    return walkTo(v, clamp(act.far + (act.far > act.x ? 105 : -105), area.left+40, area.right-40), act.y + 174, 123);
+                }
+                if (now - act.since > 500) endWeatherAct(v);
+            }
+
+            /** A menu entrance uses the normal shared mouse route and remains just inside the clip. */
+            function digAtMenu(v, act, now) {
+                var move = walkTo(v, area.left + v.width/2 + 3, act.y, 138);
+                if (move) return move;
+                if (!act.step) edgePose(v, act, 'menu-gnaw', now);
+                if (now - act.since < 1150) return;
+                endWeatherAct(v);
+                openMouseHole(v, now, true);
+            }
+
+            /** Only free actors borrow the workspace. Try again slowly as their surroundings change. */
+            function workspaceAct(v, now) {
+                if (v.weatherAct || now < (v.workspaceAfter || v.born + 1450) ||
+                    !/^(cat|blackcat|imp|mouse|vampire)$/.test(v.character)) return;
+                v.workspaceAfter = now + 740;
+                if (!freeInWorkspace(v, now)) return;
+                if (v.character === 'vampire') {
+                    if (!document.documentElement.classList.contains('v2-dark')) return;
+                    var light = visitors.find(function (p) { return p.character === 'firefly' && !p.leaving && !p.launched && Math.hypot(p.x-v.x,p.y-v.y) < 148; });
+                    if (light) beginWeatherAct(v, 'scatter', now, 550, {dx:v.x-light.x,dy:v.y-light.y});
+                    return;
+                }
+                if (area.left && v.x < area.left + 255 && v.character !== 'imp') {
+                    var door = marks.find(function (m) { return m.contact && m.contact.kind === 'hole'; });
+                    if (v.character === 'mouse') {
+                        if (!door && now-v.born > 6200 && now-v.born < v.lifetime-6000 &&
+                            segmentDistance(pointer.x,pointer.y,v.x,v.y,area.left,v.y) > 135 &&
+                            !visitors.some(function (p) { return p.weatherAct && p.weatherAct.kind === 'menu-dig'; })) {
+                            beginWeatherAct(v, 'menu-dig', now, 3800, {y:v.y, motion:digAtMenu});
+                            return;
+                        }
+                    } else if (door && door.menuHole && !door.guarded && door.expires-now > 2300) {
+                        door.guarded = true;
+                        beginWeatherAct(v, 'guard', now, Math.min(4200,door.expires-now), {
+                            valid:function () { return marks.indexOf(door) >= 0; },
+                            motion:function (cat,act,time) {
+                                var move = walkTo(cat, door.contact.x + 57, door.contact.y, 155);
+                                if (!move) {
+                                    cat.node.style.setProperty('--funny-tail-turn', (Math.sin((time-act.born)/140)*14) + 'deg');
+                                    if (!act.step) edgePose(cat,act,'tail-watch',time);
+                                }
+                                return move;
+                            }
+                        });
+                        return;
+                    }
+                }
+                if (!v.tabVisited && v.y < area.top + 415 && now >= (v.tabAfter || 0)) {
+                    v.tabAfter = now + 8500;
+                    visitTab(v, now);
+                }
+            }
+
             /** Let a free visitor explore one panel edge without summoning another group. */
             function peekAtPanel(v, now, right) {
-                if (v.weatherAct || v.eating || v.munchTarget || !freeForWeather(v, now) || !sceneAvailable(v, now)) return false;
+                if (!freeInWorkspace(v, now)) return false;
                 var edge = right ? area.right : area.left;
                 if (Math.abs(v.x - edge) > 250 || segmentDistance(pointer.x, pointer.y, v.x, v.y, edge, v.y) < 110) return false;
                 var ghost = ghostKinds.indexOf(v.character) >= 0;
@@ -4691,10 +4884,23 @@
             function moveWorkspace(next, previous) {
                 area = next;
                 if (next.aida !== previous.aida) curiousAboutPanel = next.aida;
-                if (!active() || !visitors.length) return;
+                if (!active() || (!visitors.length && !marks.length)) return;
                 var now = performance.now();
+                var gust = window.funnyWeather && window.funnyWeather.wind();
+                var direction = Math.sign(next.left - previous.left || next.right - previous.right);
+                var strands = marks.filter(function (m) { return previous.left > next.left && m.contact && m.contact.menu && !m.ending; });
                 // Old contact points no longer align with the page after the columns move.
                 marks.slice().forEach(removeMark);
+                strands.forEach(function (m) {
+                    m.node.style.left = next.left + 'px';
+                    m.node.style.width = (m.contact.toX-next.left) + 'px';
+                    m.node.style.transform = 'rotate(' + Math.atan2(m.contact.toY-m.contact.y,m.contact.toX-next.left) + 'rad)';
+                    m.node.classList.add('funny-web-snap');
+                    addMark(m.node, 900);
+                    var spider = m.owner;
+                    if (spider.weatherAct && spider.weatherAct.mark === m) endWeatherAct(spider);
+                    if (availableForEncounter(spider, now) && !spider.pursuit && !spider.weatherAct) react(spider,'swing',now);
+                });
                 retreatMunchers();
                 visitors.forEach(function (v) {
                     if (v.leaving || v.exiting) return;
@@ -4702,7 +4908,19 @@
                         v.x = v.atPanel.from; v.atPanel = null;
                         v.node.setAttribute('data-panel', '');
                     }
-                    if (previous.left > next.left && v.x < previous.left + 130 && !v.weatherAct && freeForWeather(v, now)) react(v, 'jump', now);
+                    if (v.weatherAct && /^(menu-dig|guard|tab-hide|tab-paint)$/.test(v.weatherAct.kind)) endWeatherAct(v);
+                    if (direction && gust && gust.speed >= 20 && !v.weatherAct && !v.eating && !v.munchTarget && freeForWeather(v, now)) {
+                        if (v.outfit === 'umbrella' || v.outfit === 'scarf') v.weatherReacted = true;
+                        if (v.outfit === 'umbrella' && v.accessory) flipUmbrella(v, now, direction);
+                        else if (v.outfit === 'scarf') react(v, 'flutter', now);
+                        if (v.width <= 65) {
+                            var pushed = clamp(v.x + direction * (gentle ? 17 : 38), next.left+v.width/2+12, next.right-v.width/2-12);
+                            if (segmentDistance(pointer.x,pointer.y,v.x,v.y,pushed,v.y) > 120) {
+                                if (v.node.animate) v.node.animate([{translate:(v.x-pushed)+'px 0'},{translate:'0px 0'}], {duration:420,easing:'ease-out'});
+                                v.x = pushed;
+                            }
+                        }
+                    } else if (previous.left > next.left && v.x < previous.left + 130 && !v.weatherAct && freeForWeather(v, now)) react(v, 'jump', now);
                     var x = clamp(v.x, next.left + v.width/2 + 12, next.right - v.width/2 - 12);
                     if (v.perch) takeOff(v, now);
                     if (x !== v.x) {
@@ -4725,6 +4943,8 @@
                 }
                 if (skyBottom) v.y = Math.max(v.y, minimumY(v.height, v.outfit));
                 var bob = v.leaving || v.descending || (v.perch && v.perch.arrived) ? 0 : Math.sin((now - v.born) / (v.fed ? 650 : 380)) * 3;
+                var peeking = v.weatherAct && v.weatherAct.step === 'tab-peek';
+                if (peeking) bob = v.weatherAct.y - v.y - 5;
                 v.node.style.transform = 'translate(' + (v.x - v.width / 2) + 'px,' + (v.y - v.height / 2 + bob) + 'px)';
                 if (v.thread) {
                     v.thread.style.left = (v.x - v.width / 2) + 'px'; v.thread.style.width = v.width + 'px';
@@ -4747,7 +4967,7 @@
                 var footY = v.y + v.height * (v.character === 'sleigh' ? 0.26 : v.character === 'deer' ? 0.39 : v.character === 'snail' ? 0.3 : 0.5) + bob;
                 var escaping = v.exiting || now < v.fleeUntil || now - v.born >= v.lifetime || !!v.pursuit || !!v.fear || !!v.holeTarget;
                 var trailDelay = (kind ? (kind === 'feather' ? 1200 : 500) * (gentle ? 1.8 : 1) : 350) * (escaping ? 2.2 : 1) / (scene ? scene.quality() : 1);
-                if (v.trail && !v.atPanel && !(v.weatherAct && (/^(hidden-tracks|snow-tunnel)$/.test(v.weatherAct.kind) || (v.character==='mouse' && v.weatherAct.kind==='runner-ride'))) && !v.launched && !v.descending && !v.leaving && now - v.trail.time >= trailDelay && Math.hypot(v.x - v.trail.x, footY - v.trail.y) >= (kind ? 14 : 8)) {
+                if (v.trail && !v.atPanel && !peeking && !(v.weatherAct && (/^(hidden-tracks|snow-tunnel)$/.test(v.weatherAct.kind) || (v.character==='mouse' && v.weatherAct.kind==='runner-ride'))) && !v.launched && !v.descending && !v.leaving && now - v.trail.time >= trailDelay && Math.hypot(v.x - v.trail.x, footY - v.trail.y) >= (kind ? 14 : 8)) {
                     if (kind) characterTrail(v, footY, kind, escaping);
                     if (!winter && window.funnyWeather) window.funnyWeather.trace(v.trail.x, v.trail.y, v.x, footY);
                     v.trail = null;
@@ -4817,7 +5037,9 @@
                         if (passenger) { beginWeatherAct(hunter, 'boat-watch', now, Math.min(3000, passenger.weatherAct.until - now), {leader:passenger,turn:passenger.weatherAct.turn}); return; }
                     }
                     var prey = visitors.filter(function (v) {
-                        return !(v.weatherAct && (/^(hidden-tracks|snow-tunnel)$/.test(v.weatherAct.kind) || (v.weatherAct.kind === 'boat' && v.weatherAct.boarded))) && choices.indexOf(v.character) >= 0 && !v.pair && !v.pursuit && !(now < v.chaseAfter) && availableForEncounter(v, now) &&
+                        return !(v.weatherAct && (/^(hidden-tracks|snow-tunnel)$/.test(v.weatherAct.kind) || (v.weatherAct.kind === 'boat' && v.weatherAct.boarded))) &&
+                            (choices.indexOf(v.character) >= 0 || (v.character === 'firefly' && area && document.documentElement.classList.contains('v2-dark') &&
+                                (hunter.character === 'cat' || hunter.character === 'blackcat'))) && !v.pair && !v.pursuit && !(now < v.chaseAfter) && availableForEncounter(v, now) &&
                             Math.hypot(hunter.x - v.x, hunter.y - v.y) < 240 && segmentDistance(pointer.x, pointer.y, hunter.x, hunter.y, v.x, v.y) > 100;
                     })[0];
                     if (!prey) return;
@@ -5486,13 +5708,20 @@
 
             /** Weaving and sailing use the same visible edges and maximum thread length. */
             function weaveWeb(v) {
-                var best = webGap(v.perch.block, false);
+                var best, rect = area && v.perch.block.getBoundingClientRect();
+                var menu = area && area.left > 0 && rect.left - area.left >= 14 && rect.left - area.left <= 190 &&
+                    segmentDistance(pointer.x, pointer.y, area.left, v.y-24, rect.left, v.y) > 125;
+                if (menu) {
+                    var toY = clamp(v.y + v.contact.y, rect.top, rect.bottom), y = Math.max(skyBottom, toY - 24);
+                    best = {kind:'web',menu:true,target:v.perch.block,targetRect:rect,x:area.left,y:y,toX:rect.left,toY:toY,angle:Math.atan2(toY-y,rect.left-area.left)};
+                } else best = webGap(v.perch.block, false);
                 if (!best) return;
                 var node = document.createElement('div'); node.className = 'funny-insect-mark funny-spider-thread';
                 node.style.left = best.x + 'px'; node.style.top = best.y + 'px'; node.style.width = Math.hypot(best.toX-best.x,best.toY-best.y) + 'px';
                 node.style.transform = 'rotate(' + best.angle + 'rad)';
                 var web = sprite('spider-thread'); web.setAttribute('viewBox', '0 0 120 32'); web.setAttribute('preserveAspectRatio', 'none'); node.appendChild(web);
                 var mark = addMark(node, 16000, best); mark.owner = v; mark.woven = true;
+                if (menu) node.classList.add('funny-menu-web');
             }
 
             /** Small temporary marks stay at the actual foot/proboscis contact and never intercept input. */
@@ -5624,6 +5853,7 @@
                 if (v.atPanel && panelMotion(v, now)) return;
                 if (v.insect && wind.speed>=24 && v.perch && !v.pursuit) takeOff(v,now);
                 weatherScenes(v, now, delta);
+                if (area && !v.leaving && !v.exiting) workspaceAct(v, now);
                 if (v.insect && !v.weatherAct && wind.speed>=24 && now>=(v.windRestAfter || 0) && sceneAvailable(v,now)) startWindRest(v,now);
                 weatherProps(v, now, delta);
                 if (v.character === 'snail' && !v.launched && !v.leaving && !v.exiting && !v.heatFlee) {
