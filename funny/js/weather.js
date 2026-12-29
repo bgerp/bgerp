@@ -262,7 +262,7 @@
 
             /** Water and resting leaves share visible edges without duplicating nested text borders. */
             function visibleEdges() {
-                var next = [], nodes = (area ? surfaceRoot : document).querySelectorAll(surfaces);
+                var next = [], nodes = (area ? surfaceRoot : document).querySelectorAll(area ? surfaces + ", .portal > .legend" : surfaces);
                 for (var i = 0; i < nodes.length && next.length < 160; i++) {
                     var rect = nodes[i].getBoundingClientRect();
                     if (area && (rect.top < area.top || rect.left >= area.right || rect.right <= area.left)) continue;
@@ -296,7 +296,56 @@
                 });
                 banks.forEach(function (bank) { if (next.indexOf(bank) < 0) bank.node.remove(); });
                 banks = next;
+                updateGutters();
             }
+
+            /** Route established rain deposits along the outer edges of visible v2 portal cards. */
+            function updateGutters() {
+                if (!area || !/rain|snow/.test(weather)) return;
+                var frozen = typeof options.temperature==='number' && options.temperature<0;
+                if (!frozen && weather.indexOf('rain')<0) return;
+                var headers = surfaceRoot.querySelectorAll('.portal > .legend'), used = [];
+                for (var i=0; i<Math.min(48,headers.length) && used.length<(gentle?1:2); i++) {
+                    var header = headers[i], r = header.getBoundingClientRect();
+                    if (r.width<136 || r.top<area.top || r.top>height-76 || r.right>area.right || r.left<area.left ||
+                        window.getComputedStyle(header).visibility!=='visible') continue;
+                    var bank = banks.find(function (b) {
+                        return b.amount>=.65 && Math.abs(b.top-r.top)<5 && b.left<=r.left+4 && b.right>=r.right-4;
+                    });
+                    if (!bank || used.indexOf(bank)>=0) continue;
+                    var x = wind.x>0 ? r.right-3 : r.left+3;
+                    if (document.elementFromPoint && !header.contains(document.elementFromPoint(x,r.top+r.height/2))) continue;
+                    var floor = Math.min(height-32,header.parentElement.getBoundingClientRect().bottom+9,r.top+200);
+                    if (floor-r.top<54) continue;
+                    if (!bank.gutter) bank.gutter = element(frozen?'frozen-gutter':'gutter',bank.node);
+                    var size = Math.min(1,(bank.amount-.5)/1.4);
+                    var span = frozen ? 8+size*41 : floor-r.top;
+                    bank.gutter.style.left = x-bank.left+'px';
+                    bank.gutter.style.height = span+'px';
+                    bank.gutter.style.opacity = (.3+.65*size).toFixed(2);
+                    bank.gutter.style.width = (frozen?9+size*7:2+size*4)+'px';
+                    bank.stream = frozen ? null : {x:x,y:floor,header:header};
+                    used.push(bank);
+                }
+                banks.forEach(function (b) {
+                    if (b.gutter && used.indexOf(b)<0) { b.gutter.remove(); b.gutter = b.stream = null; }
+                });
+            }
+
+            /** Only running water has a landing spot. Moving, replacing or drying the edge releases it. */
+            window.funnyWeather.gutterNear = function (x,y,radius) {
+                if (!window.funnyWeather.visible()) return null;
+                var bank = banks.find(function (b) {
+                    return b.stream && Math.hypot(x-b.stream.x,y-b.stream.y)<radius;
+                });
+                if (!bank) return null;
+                var flow = bank.stream;
+                return {x:flow.x,y:flow.y,valid:function () {
+                    return window.funnyWeather.visible() && banks.indexOf(bank)>=0 && bank.amount>=.65 &&
+                        flow.header.isConnected && bank.stream && bank.stream.header===flow.header &&
+                        Math.abs(flow.x-bank.stream.x)+Math.abs(flow.y-bank.stream.y)<4;
+                }};
+            };
 
             /** Native animations move a few visible items without changing their layout or inline styles. */
             function sway(item) {

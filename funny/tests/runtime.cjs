@@ -4311,8 +4311,8 @@ check('v2 the icon responds to weather, wolf, a new record and pause without cha
 });
 
 /** Actual v2 anchor shapes, with deterministic positions and no changes to application controls. */
-function landmarkFixture(weather='',temperature=14) {
-    const e=workspaceFixture(weather?{weather}:{},{forecast:{temperature,expires:Infinity}});
+function landmarkFixture(weather='',temperature=14,value=.5) {
+    const e=workspaceFixture({weather,random:()=>value},{forecast:{temperature,expires:Infinity}});
     const anchors=new Map();
     function anchor(selector,left,top,width=24,height=22,text='') {
         const node=new e.Element();
@@ -4439,4 +4439,144 @@ check('v2 landmarks: eyes under the avatar belong to a real ghost and scare a wo
     assert(!ghost.leaving);
     e.document.activeElement={tagName:'TEXTAREA'};e.document.emit('focusin');
     assert(!e.chrome('avatar-eyes').length);assert(!e.visitors().length);
+});
+
+// Short v2 plays use real cast members. Exercise both the approach and the release of every prop.
+check('v2 plays: one spider lifts a passenger two or three rows and a broken thread drops it safely',()=>{
+    for(const snap of [false,true]) {
+        const e=landmarkFixture('',14,snap ? .1 : .5);
+        for(let i=0;i<4;i++)e.anchor('td.rowtools-column .toolbar-btn',792,162+i*39,28,28);
+        const spider=e.place('spiders',806,121),rider=e.place(snap?'mouse':'chick',806,293);
+        e.tick(810);
+        assert.equal(spider.weatherAct.kind,'silk-lift');assert(rider.y<260 && rider.y>191);
+        assert(e.props('lift-line').length===1);
+        e.tick(1450);assert(Math.abs(rider.y-(snap?293:176))<8);
+        assert.equal(rider.node.attrs['data-scene-step'],snap?'tumble':'on-silk');
+        e.tick(475);assert(!spider.weatherAct && !e.props('lift-line').length);assert.equal(e.visitors().length,2);
+    }
+});
+check('v2 plays: a sort image guides the march, the gremlin bumps once and neutral sorting is ignored',()=>{
+    for(const direction of ['down','up','none']){
+        const e=landmarkFixture(),arrow=e.anchor('th .sortBtn',792,112,16,16);
+        const src='icon_sort'+(direction==='none'?'':'_'+direction)+(direction==='up'?'_1224123456':'')+'.gif';
+        arrow.setAttribute('src',src);
+        const elf=e.place('elf',800,direction==='up'?344:170);
+        const imp=e.place('imp',800,direction==='up'?170:344);
+        e.tick(320);
+        if(direction==='none'){assert(!elf.weatherAct && !imp.weatherAct);continue;}
+        assert.equal(elf.node.attrs['data-scene-step'],'march-'+direction);
+        assert.equal(imp.node.attrs['data-scene-step'],direction==='up'?'march-down':'march-up');
+        e.tick(440);assert.equal(imp.node.attrs['data-scene-step'],'bumped');
+        e.tick(800);assert(!elf.weatherAct && !imp.weatherAct);assert.equal(arrow.getAttribute('src'),src);
+    }
+});
+check('v2 plays: the sidebar shadow requires darkness and a mouse, and vanishes on a light theme',()=>{
+    for(const setup of ['light','dark','alone']){
+        const e=landmarkFixture();
+        if(setup!=='light'){e.document.documentElement.classList.add('v2-dark');e.refresh();}
+        const light=e.place('firefly',408,172);
+        if(setup!=='alone')e.place('mouse',303,172);
+        const cat=e.place('cat',342,259);
+        e.tick(850);assert.equal(e.chrome('giant-mouse').length,setup==='dark'?1:0);
+        if(setup!=='dark') continue;
+        assert.equal(cat.node.attrs['data-scene-step'],'shadow-fright');
+        e.document.documentElement.classList.remove('v2-dark');e.refresh();e.tick(50);
+        assert(!e.chrome('giant-mouse').length && !light.weatherAct);
+    }
+});
+check('v2 plays: in the absence of a suitable play the cat still chases the mouse immediately',()=>{
+    const e=landmarkFixture(),cat=e.place('cat',718,169),mouse=e.place('mouse',858,185);
+    e.tick(30);
+    assert.equal(cat.pursuit.other,mouse);
+    assert(!cat.landmarkDone && !mouse.landmarkDone);
+});
+check('v2 plays: a snowy bridge supports the squirrel and releases both actors when either card moves',()=>{
+    const e=landmarkFixture('snow clouds',-3);
+    e.anchor('.portal > .legend',346,222,225,38);
+    const right=e.anchor('.portal > .legend',602,222,231,38);
+    const spider=e.place('spiders',522,208),squirrel=e.place('squirrel',471,202);
+    e.tick(2000);assert.equal(squirrel.node.attrs['data-scene-step'],'tightrope');
+    assert(squirrel.x>550 && squirrel.y>203);
+    assert.equal(e.props('funny-bridge')[0].firstChild.firstChild.attrs.class,'snowy');
+    assert(squirrel.node.style['--funny-tail-turn']);
+    right.rect={...right.rect,top:257};e.tick(360);
+    assert(!spider.weatherAct && !squirrel.weatherAct && !e.props('funny-bridge').length);
+    assert(!squirrel.node.style['--funny-tail-turn']);
+});
+check('v2 plays: the empty bookmarks panel hosts a nest with an acorn or a stolen twig',()=>{
+    for(const kind of ['imp','squirrel']){
+        const e=landmarkFixture();
+        e.shell.panel.className='v2-side-panel v2-bookmark-panel';
+        e.shell.app.classList.add('v2-panel-open');e.refresh();
+        const hint=e.anchor('.v2-panel-open .v2-bookmark-panel .v2-bookmarks-empty',656,98,288,36);
+        const bird=e.place('robin',593,161),guest=e.place(kind,512,234);
+        e.tick(3010);assert.equal(e.chrome('funny-nest')[0].children.length,3);
+        e.tick(1160);assert.equal(guest.node.attrs['data-scene-step'],kind==='imp'?'nest-thief':'nest-acorn');
+        if(kind==='imp')assert(guest.node.children.some(c=>c.className==='funny-stolen-twig'));
+        else assert.equal(e.chrome('funny-nest')[0].children.length,4);
+        hint.isConnected=false;e.tick(450);assert(!bird.weatherAct && !guest.weatherAct && !e.chrome('funny-nest').length);
+    }
+});
+check('v2 plays: one Aida glint lands on each eligible species without touching the button',()=>{
+    for(const [kind,pose] of [['ghost','fade'],['imp','hair'],['firefly','bright'],['snowman','thaw']]){
+        const e=landmarkFixture(),button=e.anchor('a.v2-aida-toggle',749,9,83,36);
+        const v=e.place(kind,817,159);e.tick(300);
+        assert.equal(e.chrome('aida-glint').length,1);assert(!v.node.attrs['data-scene-step']);
+        e.tick(1600);assert.equal(v.node.attrs['data-scene-step'],'spark-'+pose);
+        assert.equal(e.props('melt-pool').length,kind==='snowman'?1:0);
+        assert.deepEqual(button.attrs,{});assert.equal(e.visitors().length,1);
+        e.window.emit('blur');assert(!e.chrome('aida-glint').length && !e.props('melt-pool').length);
+    }
+});
+check('v2 plays: a running gutter attracts a frog but sends a cat around the spray',()=>{
+    for(const kind of ['cat','frog']){
+        const e=landmarkFixture('rain clouds');
+        let running=true;
+        e.window.funnyWeather.gutterNear=()=>({x:784,y:270,valid:()=>running});
+        const v=e.place(kind,kind==='cat'?699:784,250);
+        e.tick(860);
+        assert.equal(v.node.attrs['data-scene-step'],kind==='cat'?'skip-water':'shower');
+        if(kind==='cat')assert(v.y>305);else assert.equal(e.props('page-ring').length,1);
+        running=false;e.tick(50);assert(!v.weatherAct);
+    }
+});
+check('v2 plays: the mouse lifts a corner, the ghost peeks and the cat flattens only the overlay',()=>{
+    const e=landmarkFixture(),card=e.anchor('.portal > .legend, .singleView, .document',528,186,320,240);
+    const mouse=e.place('mouse',798,214),ghost=e.place('ghost',720,174),cat=e.place('cat',694,271);
+    e.tick(1500);assert.equal(ghost.node.attrs['data-scene-step'],'paper-peek');assert(e.props('paper-fold').length);
+    e.tick(1300);assert.equal(cat.node.attrs['data-scene-step'],'paper-paw');
+    assert(e.props('paper-fold')[0].className.includes('funny-flatten'));
+    e.tick(950);assert(!mouse.weatherAct && !e.props('paper-fold').length);
+    assert.deepEqual(card.attrs,{});assert.equal(card.children.length,0);assert.equal(e.visitors().length,3);
+});
+check('v2 plays: no props when the route crosses the pointer or a user is editing',()=>{
+    const e=landmarkFixture();
+    e.anchor('a.v2-aida-toggle',481,384,42,37);
+    const v=e.place('snowman',322,198);
+    e.tick(2000);assert(!v.weatherAct && !e.chrome('aida-glint').length);
+    e.document.activeElement={tagName:'TEXTAREA'};e.document.emit('focusin');
+    e.tick(61000,1000);assert(!e.visitors().length && !e.chrome('aida-glint').length);
+});
+check('v2 plays: actual accumulated rain activates the portal stream, frost replaces it and blur removes it',()=>{
+    for(const temperature of [8,-2]){
+        const e=workspaceFixture({realWeather:true,sky:{icon:'rain',temperature,wind:0}});
+        e.Element.prototype.getContext=()=>({clearRect(){},beginPath(){},moveTo(){},lineTo(){},stroke(){}});
+        const card=new e.Element(),heading=new e.Element();card.appendChild(heading);heading.isConnected=true;
+        card.rect={left:460,top:192,right:760,bottom:342,width:300,height:150};
+        heading.rect={...card.rect,bottom:226,height:34};
+        e.shell.content.querySelectorAll=s=>s.includes('.portal > .legend')?[heading]:[];
+        const api=e.window.funnyWeather;
+        api.trigger('manual');e.tick(6500,50);
+        assert(!api.gutterNear(757,351,25));
+        e.tick(15200,50);
+        const bank=e.props('weather-layer')[0].children.find(n=>n.className==='funny-weather-bank');
+        const stream=api.gutterNear(757,351,25);
+        assert(bank.children.some(c=>c.className===(temperature<0?'funny-weather-frozen-gutter':'funny-weather-gutter')));
+        if(temperature<0)assert(!stream);
+        else{
+            assert(stream && stream.valid());
+            heading.isConnected=false;assert(!stream.valid());
+        }
+        e.window.emit('blur');assert(!api.gutterNear(757,351,25));assert(!e.props('weather-layer').length);
+    }
 });

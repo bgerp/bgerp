@@ -1221,7 +1221,7 @@
                     if (v.cloak) { v.cloak.remove(); v.cloak = null; }
                     dress(v);
                 }
-                if (act.kind === 'guard') v.node.style.removeProperty('--funny-tail-turn');
+                if (act.kind === 'guard' || act.kind === 'silk-bridge') v.node.style.removeProperty('--funny-tail-turn');
                 if (act.kind === 'tab-paint') v.node.style.removeProperty('--tab-paint');
                 if (act.kind === 'balance') { v.node.style.removeProperty('--funny-tail-turn'); v.node.style.removeProperty('--funny-balance'); v.node.style.removeProperty('--funny-carry-acorn'); }
                 if (act.kind === 'wipe-glasses') { v.glassesWiped = true; v.glassesWet = 0; v.node.style.removeProperty('--funny-lens-wet'); v.node.style.removeProperty('--funny-glasses-wipe'); v.node.style.removeProperty('--funny-wipe-x'); dress(v); }
@@ -1991,7 +1991,7 @@
                 } else if ((act.step==='frog-gulp' || act.step==='pond-miss') && age>=420) {
                     edgePose(v,act,'pond-dive',now);
                 } else if (act.step==='pond-dive' && age>=550) {
-                    if (area && !v.landmarkDone && pageRoute(v,now)) { v.landmarkDone = true; return {}; }
+                    if (area && !v.landmarkDone && (visitGutter(v,now) || pageRoute(v,now))) { v.landmarkDone = true; return {}; }
                     endWeatherAct(v);v.leaving=now;v.leaveDuration=180;v.pondEscaped=true;
                     v.node.classList.add('funny-pond-gone');
                 }
@@ -4816,7 +4816,7 @@
             }
 
             /** Limit layout reads to visible v2 anchors, outside the user's current pointer path. */
-            function workspacePoints(root, selector, numbers) {
+            function workspacePoints(root, selector, numbers, corner) {
                 var nodes = root.querySelectorAll(selector), points = [];
                 for (var i = 0; i < Math.min(nodes.length, 48); i++) {
                     var node = nodes[i];
@@ -4824,9 +4824,11 @@
                     var r = node.getBoundingClientRect();
                     if (r.width < 5 || r.height < 5 || r.bottom <= 0 || r.top >= window.innerHeight ||
                         r.right < 0 || r.left > window.innerWidth) continue;
-                    var x = (r.left+r.right)/2, y = (r.top+r.bottom)/2;
+                    var x = corner?r.right-16:(r.left+r.right)/2, y = corner?r.top+17:(r.top+r.bottom)/2;
                     if (root === content && (outsideWorkspace(x,y,0) || y < skyBottom)) continue;
-                    if (document.elementFromPoint && !node.contains(document.elementFromPoint(x,y))) continue;
+                    // The full-cell sort link can be the hit target above its arrow.
+                    var hit = selector==='th .sortBtn' ? node.closest('a') || node : node;
+                    if (document.elementFromPoint && !hit.contains(document.elementFromPoint(x,y))) continue;
                     if (window.getComputedStyle(node).visibility !== 'visible') continue;
                     points.push({node:node,rect:r,x:x,y:y});
                 }
@@ -5081,6 +5083,376 @@
                 if (now-act.done>400) endWeatherAct(v);
             }
 
+            /** A partner may join a nearby scene only once and only when already free. */
+            function playmate(v, kinds, now, x, y) {
+                return visitors.find(function (p) {
+                    return p !== v && kinds.indexOf(p.character) >= 0 && !p.landmarkDone && !p.lightUntil &&
+                        Math.hypot(p.x-x,p.y-y) < 340 && freeInWorkspace(p,now);
+                });
+            }
+
+            /** Validate the whole approach before reserving any visitor, including the shared quiet interval. */
+            function playAt(kind, now, roles, plan, motion) {
+                var group = roles.map(function (role) { return role.actor; });
+                if (roles.some(function (role) {
+                    var p = role.actor;
+                    return outsideWorkspace(role.x,role.y,p.width/2) || role.y < minimumY(p.height,p.outfit) ||
+                        role.y > window.innerHeight-p.height/2 || segmentDistance(pointer.x,pointer.y,p.x,p.y,role.x,role.y)<135;
+                })) return false;
+                plan.waiting = roles.length;
+                plan.motion = motion;
+                roles.forEach(function (role) {
+                    role.actor.landmarkDone = true;
+                    beginWeatherAct(role.actor,kind,now,7400,{workspace:true,group:group,plan:plan,goal:role,
+                        valid:plan.valid,motion:meetAt});
+                });
+                return true;
+            }
+
+            /** Keep one shared prop ahead of disposable tracks in the existing mark limit. */
+            function playProp(act,name,x,y,lifetime,chrome) {
+                act.prop = act.plan.prop = workspaceProp(name,x,y,lifetime,chrome);
+                act.prop.reserved = true;
+            }
+
+            /** Start together after the last participant reaches its mark. Any interruption releases the group. */
+            function meetAt(v,act,now) {
+                var plan = act.plan;
+                if (!act.ready) {
+                    var move = walkTo(v,act.goal.x,act.goal.y,165);
+                    if (move) return move;
+                    act.ready = true;
+                    if (!--plan.waiting) plan.start = now;
+                }
+                if (!plan.start) return;
+                if (plan.prop && marks.indexOf(plan.prop)<0) { endWeatherAct(v); return; }
+                return plan.motion(v,act,now,plan,now-plan.start);
+            }
+
+            /** The real sort image describes the current order. Its link describes the NEXT order. */
+            function followSort(v,now) {
+                var arrows = workspacePoints(content,'th .sortBtn');
+                for (var i=0; i<arrows.length; i++) {
+                    var point = arrows[i], src = point.node.getAttribute('src') || '';
+                    var order = /icon_sort_(up|down)(?:_\d+)?\.gif(?:[?#]|$)/.exec(src);
+                    if (!order || Math.hypot(v.x-point.x,v.y-point.y)>225) continue;
+                    var sign = order[1] === 'up' ? -1 : 1;
+                    var other = playmate(v,v.character==='imp'?['elf','zombie','bunny','chick','snowman','deer','pumpkin']:['imp'],now,point.x,point.y);
+                    var top = Math.max(point.rect.bottom+42,minimumY(80,'umbrella'));
+                    var bottom = Math.min(window.innerHeight-46,top+174);
+                    if (bottom-top<120 || segmentDistance(pointer.x,pointer.y,point.x,top,point.x,bottom)<150) continue;
+                    var first = other && v.character==='imp' ? other : v;
+                    var roles = [{actor:first,x:point.x,y:sign>0?top:bottom}];
+                    if (other) roles.push({actor:first===v?other:v,x:point.x,y:sign>0?bottom:top});
+                    if (playAt('follow-sort',now,roles,{valid:anchored([point]),length:bottom-top,sign:sign},marchColumn)) return true;
+                }
+                return false;
+            }
+
+            /** A contrary gremlin stops at shoulder distance, then both bounce apart. */
+            function marchColumn(v,act,now,plan,age) {
+                var pair = act.group.length===2, sign = act.group[0]===v?plan.sign:-plan.sign;
+                if (!act.step) edgePose(v,act,sign>0?'march-down':'march-up',now);
+                var run = pair ? (plan.length-51)/2 : plan.length;
+                var travel = Math.min(age*.11,run);
+                if (travel===run && pair) {
+                    if (act.step!=='bumped') edgePose(v,act,'bumped',now);
+                    travel -= Math.min(34,(now-act.since)*.14);
+                }
+                if (age>run/.11+720) { endWeatherAct(v); return; }
+                return walkTo(v,act.goal.x,act.goal.y+sign*travel,182);
+            }
+
+            /** Only aligned tool buttons from the same table can serve as elevator stops. */
+            function spiderLift(v,now) {
+                var rider = playmate(v,['chick','mouse'],now,v.x,v.y);
+                if (!rider) return false;
+                var stops = workspacePoints(content,'td.rowtools-column .toolbar-btn');
+                for (var i=0; i<stops.length; i++) {
+                    var top = stops[i];
+                    if (Math.hypot(top.x-v.x,top.y-v.y)>230) continue;
+                    var column = stops.slice(i,i+4).filter(function (p) {
+                        return Math.abs(p.x-top.x)<6 && p.node.closest('table')===top.node.closest('table');
+                    });
+                    var bottom = column[column.length-1];
+                    if (column.length<3 || bottom.y-top.y<56 || bottom.y-top.y>191 ||
+                        segmentDistance(pointer.x,pointer.y,top.x,top.y-56,bottom.x,bottom.y)<145) continue;
+                    var roles = [{actor:v,x:top.x,y:top.y-55},{actor:rider,x:top.x,y:bottom.y}];
+                    if (playAt('silk-lift',now,roles,{valid:anchored(column),top:top.y,fall:Math.random()<.22},rideSilk)) return true;
+                }
+                return false;
+            }
+
+            /** The load stays attached to the moving end of the silk until a possible snap. */
+            function rideSilk(v,act,now,plan,age) {
+                if (v===act.group[0]) {
+                    if (!act.step) {
+                        edgePose(v,act,'hauling',now);
+                        playProp(act,'lift-line',v.x,v.y+10,4000);
+                    }
+                    act.prop.node.style.height = Math.max(0,act.group[1].y-v.y-23)+'px';
+                    if (plan.fall && age>1330 && !plan.snapped) {
+                        plan.snapped = true;
+                        act.prop.node.classList.add('funny-snapped');
+                    }
+                    if (age>2550) endWeatherAct(v);
+                    return;
+                }
+                if (!act.step) edgePose(v,act,'on-silk',now);
+                var t = clamp(age/1700,0,1), rise = (act.goal.y-plan.top)*t;
+                if (plan.fall && age>1330) {
+                    if (act.step!=='tumble') edgePose(v,act,'tumble',now);
+                    rise *= 1-Math.pow(clamp((age-1330)/620,0,1),2);
+                }
+                return walkTo(v,act.goal.x,act.goal.y-rise,plan.fall?440:170);
+            }
+
+            /** Span the inner corners of two neighbouring portal headings, never two rows of the same card. */
+            function spinBridge(v,now) {
+                var cards = workspacePoints(content,'.portal > .legend').sort(function (a,b) { return a.x-b.x; });
+                for (var i=0; i<cards.length; i++) {
+                    var a = cards[i], b = cards.slice(i+1).find(function (p) {
+                        return Math.abs(p.rect.top-a.rect.top)<15 && p.rect.left>=a.rect.right-2;
+                    });
+                    if (!b || b.rect.left-a.rect.right>170 || Math.min(a.rect.width,b.rect.width)<100) continue;
+                    var left = a.rect.right-49, right = b.rect.left+49, y = a.rect.top;
+                    if (Math.hypot(v.x-(left+right)/2,v.y-y)>260 || segmentDistance(pointer.x,pointer.y,left,y,right,y)<155) continue;
+                    var squirrel = playmate(v,['squirrel'],now,left,y);
+                    var roles = [{actor:v,x:left,y:y-14}];
+                    if (squirrel) roles.push({actor:squirrel,x:left-51,y:y-squirrel.height*.4});
+                    if (playAt('silk-bridge',now,roles,{valid:anchored([a,b]),x:left,y:y,width:right-left,dy:b.rect.top-y},crossSilk)) return true;
+                }
+                return false;
+            }
+
+            /** The line and the squirrel use the same parabola, including gusts and accumulated snow. */
+            function crossSilk(v,act,now,plan,age) {
+                var outside = visibleForecast(), snow = outside && climate().snow;
+                var gust = outside ? Math.sin(age/320)*clamp(wind.x*wind.speed*.19,-7,7) : 0;
+                var sag = 7+gust+(snow?Math.min(age/220,16):0);
+                var spun = clamp(age/(plan.width*5),0,1), span = plan.width*spun;
+                if (v===act.group[0]) {
+                    if (!act.step) {
+                        edgePose(v,act,'weave-bridge',now);
+                        playProp(act,'bridge',plan.x,plan.y,5800);
+                        var svg = document.createElementNS('http://www.w3.org/2000/svg','svg');
+                        plan.path = document.createElementNS('http://www.w3.org/2000/svg','path');
+                        svg.appendChild(plan.path); act.prop.node.appendChild(svg);
+                    }
+                    plan.path.setAttribute('d','M0 0 Q'+span/2+' '+(2*sag+plan.dy/2)*spun+' '+span+' '+plan.dy*spun);
+                    plan.path.setAttribute('class',snow?'snowy':'');
+                    if (age>plan.width*5+(act.group.length>1?3240:1450)) { endWeatherAct(v); return; }
+                    return walkTo(v,plan.x+span,plan.y+plan.dy*spun-14+(spun===1?61:0),226);
+                }
+                if (spun<1) return;
+                if (!act.step) edgePose(v,act,'tightrope',now);
+                var t = clamp((now-act.since-350)/2250,0,1);
+                v.node.style.setProperty('--funny-tail-turn',(-gust*3+12*Math.sin(age/175))+'deg');
+                return walkTo(v,plan.x+t*plan.width,plan.y+t*plan.dy+4*sag*t*(1-t)-v.height*.42,175);
+            }
+
+            /** A nearby firefly projects a mouse onto the sidebar. The real navigation stays untouched. */
+            function shadowPlay(v,now) {
+                if (!area.dark || area.left<128 || v.x>area.left+360) return false;
+                var x = area.left+63, y = clamp(v.y,minimumY(100)+44,window.innerHeight-110);
+                var mouse = playmate(v,['mouse'],now,x,y);
+                if (!mouse) return false;
+                var cat = playmate(v,['cat','blackcat'],now,x,y);
+                var roles = [{actor:v,x:x+105,y:y},{actor:mouse,x:x,y:y}];
+                if (cat) roles.push({actor:cat,x:x+39,y:y+87});
+                return playAt('shadow-play',now,roles,{x:x,y:y,valid:function () { return area.dark && area.left>=128; }},castMouse);
+            }
+
+            /** The silhouette shrinks as the light flies away, revealing the real mouse. */
+            function castMouse(v,act,now,plan,age) {
+                if (v===act.group[0]) {
+                    if (!act.step) {
+                        edgePose(v,act,'project',now);
+                        playProp(act,'giant-mouse',area.left/2,plan.y,3500,true);
+                        act.prop.node.style.width = Math.min(196,area.left-12)+'px';
+                        act.prop.node.appendChild(sprite('mouse'));
+                    }
+                    if (age>2880) { endWeatherAct(v); return; }
+                    if (age>1610) return walkTo(v,plan.x+190,plan.y-72,147);
+                } else if (v===act.group[2]) {
+                    if (age>580 && !act.step) edgePose(v,act,'shadow-fright',now);
+                    if (age>580 && age<1640) return walkTo(v,plan.x+154,plan.y+86,182);
+                    if (age>2160 && act.step!=='relief') edgePose(v,act,'relief',now);
+                }
+            }
+
+            /** A star leaves only a visible, closed Aida button. No panel or conversation is opened. */
+            function aidaSpark(v,now) {
+                var icon = workspacePoints(document,'a.v2-aida-toggle')[0];
+                if (!icon) return false;
+                var x = icon.rect.left+Math.min(20,icon.rect.width/2);
+                var y = minimumY(v.height,v.outfit)+35;
+                if (Math.hypot(x-v.x,y-v.y)>238 || y-icon.y>218 || Math.hypot(pointer.x-x,pointer.y-icon.y)<135) return false;
+                return playAt('aida-spark',now,[{actor:v,x:clamp(v.x,area.left+50,area.right-50),y:Math.max(v.y,y)}],
+                    {x:x,y:icon.y,valid:anchored([icon])},touchSpark);
+            }
+
+            /** One travelling glint, followed by a short species-specific reaction on contact. */
+            function touchSpark(v,act,now,plan,age) {
+                var light = v.character==='firefly';
+                if (!act.prop) {
+                    playProp(act,'aida-glint',plan.x,plan.y,3600,true);
+                    plan.to = light ? clamp(v.x+(v.x<plan.x?65:-65),area.left+42,area.right-42) : v.x;
+                }
+                var t = clamp(age/1180,0,1);
+                var x = plan.x+(plan.to-plan.x)*t+20*Math.sin(t*Math.PI*2);
+                var y = plan.y+(act.goal.y-plan.y)*t;
+                act.prop.node.style.left = x+'px'; act.prop.node.style.top = y+'px';
+                if (light && age>380 && !act.step) {
+                    var chase = walkTo(v,x,Math.max(minimumY(v.height,v.outfit),y),172);
+                    if (chase) return chase;
+                }
+                if (t===1 && !act.step) {
+                    edgePose(v,act,light?'spark-bright':v.character==='imp'?'spark-hair':v.character==='snowman'?'spark-thaw':'spark-fade',now);
+                    act.prop.node.classList.add('funny-glint-out');
+                    if (v.character==='snowman') workspaceProp('melt-pool',v.x,v.y+v.height*.42,1750);
+                }
+                if (act.step && now-act.since>1550) endWeatherAct(v);
+            }
+
+            /** A robin can use the blank space below the empty bookmarks hint, never a saved link. */
+            function buildNest(v,now) {
+                if (area.aida || area.right>=window.innerWidth-100 || v.x<area.right-290) return false;
+                var hint = workspacePoints(document,'.v2-panel-open .v2-bookmark-panel .v2-bookmarks-empty')[0];
+                if (!hint || hint.rect.left<area.right-3 || hint.rect.bottom>window.innerHeight-85) return false;
+                var x = area.right-47, y = Math.max(minimumY(v.height,v.outfit)+16,hint.rect.bottom+27);
+                if (Math.hypot(v.x-x,v.y-y)>290 || Math.hypot(pointer.x-x,pointer.y-y)<155) return false;
+                var roles = [{actor:v,x:x,y:y}], friend = playmate(v,['imp','squirrel'],now,x,y);
+                if (friend) roles.push({actor:friend,x:x-81,y:y+73});
+                return playAt('nest',now,roles,{x:x,y:y,valid:anchored([hint])},weaveNest);
+            }
+
+            /** Each trip adds a twig. A guest may leave an acorn or make off with the last twig. */
+            function weaveNest(v,act,now,plan,age) {
+                if (v===act.group[0]) {
+                    if (!act.step) {
+                        edgePose(v,act,'nest-builder',now);
+                        playProp(act,'nest',area.right+6,plan.y+12,5700,true);
+                        plan.twigs = 0;
+                    }
+                    if (age>4900) { endWeatherAct(v); return; }
+                    if (age<3150) {
+                        var trip = Math.abs(Math.sin(age*Math.PI/1050));
+                        if (age>plan.twigs*1050+825 && plan.twigs<3) {
+                            plan.twigs++;
+                            act.prop.node.appendChild(document.createElement('i'));
+                        }
+                        return walkTo(v,plan.x-56*trip,plan.y+33*trip,218);
+                    }
+                    return walkTo(v,plan.x-116,plan.y,165);
+                }
+                if (age<3150 || !plan.prop) return;
+                if (!act.step) {
+                    var move = walkTo(v,plan.x,plan.y+18,172);
+                    if (move) return move;
+                    if (v.character==='squirrel') {
+                        edgePose(v,act,'nest-acorn',now);
+                        plan.prop.node.appendChild(sprite('acorn'));
+                    } else {
+                        edgePose(v,act,'nest-thief',now);
+                        act.wings = plan.prop.node.children[2];
+                        if (act.wings) { act.wings.className = 'funny-stolen-twig'; v.node.appendChild(act.wings); }
+                    }
+                }
+                return walkTo(v,plan.x-139,plan.y+89,163);
+            }
+
+            /** Pick a real upper corner with space for a fold, clear of the active pointer. */
+            function curlCorner(v,now) {
+                var cards = workspacePoints(content,'.portal > .legend, .singleView, .document',false,true);
+                for (var i=0; i<cards.length; i++) {
+                    var card = cards[i], x = card.rect.right-16, y = card.rect.top+17;
+                    if (card.rect.width<158 || card.rect.height<27 || Math.hypot(v.x-x,v.y-y)>210 ||
+                        Math.hypot(pointer.x-x,pointer.y-y)<154) continue;
+                    var roles = [{actor:v,x:x-34,y:y+11}];
+                    var ghost = playmate(v,ghostKinds,now,x,y), cat = playmate(v,['cat','blackcat'],now,x,y);
+                    if (ghost) roles.push({actor:ghost,x:x-112,y:y-29});
+                    if (cat) roles.push({actor:cat,x:x-138,y:y+68});
+                    if (playAt('paper-corner',now,roles,{x:x,y:y,valid:anchored([card])},foldPaper)) return true;
+                }
+                return false;
+            }
+
+            /** The fold is a painted overlay. A paw flattens it sooner than it settles on its own. */
+            function foldPaper(v,act,now,plan,age) {
+                if (v.character==='mouse') {
+                    if (!act.step) {
+                        edgePose(v,act,'chew-paper',now);
+                        playProp(act,'paper-fold',plan.x+16,plan.y-17,5200);
+                    }
+                    if (age>3220 && !plan.flat) plan.flat = now;
+                    if (plan.flat) {
+                        if (act.step!=='fold-flat') {
+                            edgePose(v,act,'fold-flat',now);
+                            act.prop.node.classList.add('funny-flatten');
+                        }
+                        if (now-plan.flat>760) { endWeatherAct(v); return; }
+                    }
+                    if (age>1050) return walkTo(v,plan.x-140,plan.y+8,177);
+                } else if (ghostKinds.indexOf(v.character)>=0) {
+                    if (age<1190) return;
+                    if (!act.step) edgePose(v,act,'paper-peek',now);
+                    return walkTo(v,plan.x-(plan.flat?103:33),plan.y-25,168);
+                } else if (age>1920 && !plan.flat) {
+                    var move = walkTo(v,plan.x-41,plan.y+25,195);
+                    if (move) return move;
+                    edgePose(v,act,'paper-paw',now);
+                    plan.flat = now;
+                }
+            }
+
+            /** A frog seeks a real running gutter. Cats detour around its landing point. */
+            function visitGutter(v,now) {
+                var api = window.funnyWeather;
+                if (!visibleForecast() || !api.gutterNear) return false;
+                var stream = api.gutterNear(v.x,v.y,235);
+                if (!stream || stream.y-v.height*.4<minimumY(v.height,v.outfit)) return false;
+                var frog = v.character==='frog', side = v.x<stream.x?-1:1;
+                var x = stream.x+(frog?0:85*side), y = stream.y-v.height*.4;
+                if (outsideWorkspace(x,y,v.width/2) || y+v.height/2>window.innerHeight ||
+                    segmentDistance(pointer.x,pointer.y,v.x,v.y,x,y)<143) return false;
+                if (v.weatherAct) endWeatherAct(v);
+                beginWeatherAct(v,'portal-gutter',now,4100,{workspace:true,x:x,y:y,side:side,valid:stream.valid,motion:dodgeGutter});
+                return true;
+            }
+
+            /** Only the frog splashes. A cat passes below the spray and stays inside the workspace. */
+            function dodgeGutter(v,act,now) {
+                var frog = v.character==='frog';
+                if (!act.step) {
+                    var move = walkTo(v,act.x,act.y,182);
+                    if (move) return move;
+                    edgePose(v,act,frog?'shower':'skip-water',now);
+                    if (frog) workspaceProp('page-ring',act.x,act.y+v.height*.4,1400);
+                }
+                var age = now-act.since;
+                if (age>1650) { endWeatherAct(v); return; }
+                if (!frog) {
+                    var t = clamp(age/1600,0,1);
+                    var x = act.x-act.side*170*t;
+                    var y = act.y+92*Math.sin(t*Math.PI);
+                    if (!outsideWorkspace(x,y,v.width/2) && y<window.innerHeight-v.height/2) return walkTo(v,x,y,216);
+                }
+            }
+
+            /** Special scenes use the same staggered probe and one-visit limit as other landmarks. */
+            function playInWorkspace(v,now) {
+                var kind = v.character;
+                if (kind==='spiders') return spiderLift(v,now) || spinBridge(v,now);
+                if (kind==='robin') return buildNest(v,now);
+                if (kind==='mouse' && curlCorner(v,now)) return true;
+                if (kind==='firefly' && shadowPlay(v,now)) return true;
+                if ((kind==='cat' || kind==='blackcat' || kind==='frog') && visitGutter(v,now)) return true;
+                if ((kind==='imp' || kind==='firefly' || kind==='snowman' || ghostKinds.indexOf(kind)>=0) &&
+                    v.y<area.top+370 && aidaSpark(v,now)) return true;
+                return /^(imp|elf|chick|zombie|bunny|snowman|deer|pumpkin)$/.test(kind) && followSort(v,now);
+            }
+
             /** Pick a nearby landmark by geometry, never by opening a menu or reading the user's data. */
             function visitLandmark(v,now) {
                 var kind = v.character, ghost = ghostKinds.indexOf(kind)>=0;
@@ -5108,7 +5480,7 @@
                 if (kind === 'squirrel' && area.left && v.x < area.left+235 && !marks.some(function (m) { return m.stash; })) {
                     consider('menu-stash',document,'.v2-nav li > div > .arrow');
                 }
-                if (kind !== 'squirrel' && v.y < area.top+325) consider('lens',document,'.v2-search-icon');
+                if ((ghost || /^(cat|blackcat|imp|mouse|fly)$/.test(kind)) && v.y < area.top+325) consider('lens',document,'.v2-search-icon');
                 if (!best) return false;
                 if (best.kind === 'bookmark-star') borrowStar(v,best.point,best.x,best.y,now);
                 else beginWeatherAct(v,best.kind,now,4200,best);
@@ -5121,9 +5493,9 @@
                 v.workspaceAfter = now + 740;
                 if (!freeInWorkspace(v, now)) return;
                 if (!v.landmarkDone && now >= (v.landmarkAfter || 0) && (ghostKinds.indexOf(v.character)>=0 ||
-                    /^(cat|blackcat|imp|mouse|fly|squirrel|frog|penguin|wolf|polarbear)$/.test(v.character))) {
+                    /^(cat|blackcat|imp|mouse|fly|squirrel|frog|penguin|wolf|polarbear|spiders|robin|firefly|snowman|elf|chick|zombie|bunny|deer|pumpkin)$/.test(v.character))) {
                     v.landmarkAfter = now + 4200;
-                    if (visitLandmark(v,now)) { v.landmarkDone = true; return; }
+                    if (playInWorkspace(v,now) || visitLandmark(v,now)) { v.landmarkDone = true; return; }
                 }
                 if (!/^(cat|blackcat|imp|mouse|vampire)$/.test(v.character)) return;
                 if (v.character === 'vampire') {
@@ -5382,6 +5754,17 @@
                     now - v.born < v.lifetime - 2000 && Math.hypot(v.x - pointer.x, v.y - pointer.y) > (clearance === undefined ? 120 : clearance);
             }
 
+            /** Give the cat one chance to join a local play before the ordinary chase takes the pair. */
+            function playBeforeChase(cat,prey,now) {
+                if (!area || (cat.character!=='cat' && cat.character!=='blackcat') ||
+                    (prey.character!=='mouse' && prey.character!=='firefly') ||
+                    cat.landmarkDone || prey.landmarkDone || cat.lightUntil || prey.lightUntil ||
+                    !freeInWorkspace(cat,now) || !freeInWorkspace(prey,now)) return false;
+                var light = prey.character==='firefly' ? prey : area.dark && playmate(prey,['firefly'],now,prey.x,prey.y);
+                if (light && shadowPlay(light,now)) return true;
+                return prey.character==='mouse' && curlCorner(prey,now);
+            }
+
             /** Only nearby compatible pairs chase; each actor has one partner and a rest afterwards. */
             function updatePursuits(now) {
                 updateGhostFear(now);
@@ -5415,18 +5798,18 @@
                 visitors.forEach(function (hunter) {
                     var choices = pursuitPartners[hunter.character];
                     if (!choices || hunter.pursuit || now < hunter.chaseAfter || hunter.reactionUntil || hunter.pair || !availableForEncounter(hunter, now)) return;
-                    if (hunter.weatherAct && /^(boat-watch|sneeze|windbreak|nose-fly|snow-pounce|lost-tracks|bookmark-star|lens)$/.test(hunter.weatherAct.kind)) return;
+                    if (hunter.weatherAct && (hunter.weatherAct.plan || /^(boat-watch|sneeze|windbreak|nose-fly|snow-pounce|lost-tracks|bookmark-star|lens)$/.test(hunter.weatherAct.kind))) return;
                     if ((hunter.character === 'cat' || hunter.character === 'blackcat') && !hunter.weatherAct && !hunter.weatherDone) {
                         var passenger = visitors.filter(function (v) { return v.weatherAct && v.weatherAct.kind === 'boat' && v.weatherAct.boarded && Math.hypot(v.x - hunter.x, v.y - hunter.y) < 240; })[0];
                         if (passenger) { beginWeatherAct(hunter, 'boat-watch', now, Math.min(3000, passenger.weatherAct.until - now), {leader:passenger,turn:passenger.weatherAct.turn}); return; }
                     }
                     var prey = visitors.filter(function (v) {
-                        return !(v.weatherAct && (/^(hidden-tracks|snow-tunnel|bookmark-star|lens)$/.test(v.weatherAct.kind) || (v.weatherAct.kind === 'boat' && v.weatherAct.boarded))) &&
+                        return !(v.weatherAct && (v.weatherAct.plan || /^(hidden-tracks|snow-tunnel|bookmark-star|lens)$/.test(v.weatherAct.kind) || (v.weatherAct.kind === 'boat' && v.weatherAct.boarded))) &&
                             (choices.indexOf(v.character) >= 0 || (v.character === 'firefly' && area && document.documentElement.classList.contains('v2-dark') &&
                                 (hunter.character === 'cat' || hunter.character === 'blackcat'))) && !v.pair && !v.pursuit && !(now < v.chaseAfter) && availableForEncounter(v, now) &&
                             Math.hypot(hunter.x - v.x, hunter.y - v.y) < 240 && segmentDistance(pointer.x, pointer.y, hunter.x, hunter.y, v.x, v.y) > 100;
                     })[0];
-                    if (!prey) return;
+                    if (!prey || playBeforeChase(hunter,prey,now)) return;
                     if (prey.character === 'fly' && (hunter.character === 'cat' || hunter.character === 'blackcat') &&
                         !hunter.weatherDone && !prey.weatherDone && !hunter.weatherAct && !prey.weatherAct &&
                         climate().sun && wind.speed < 15 && sceneAvailable(hunter,now) && sceneAvailable(prey,now) &&

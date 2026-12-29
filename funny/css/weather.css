@@ -128,3 +128,11 @@
 .funny-weather-snow-shelf.funny-weather-broken { mask:radial-gradient(ellipse 20px 11px at var(--break-at) 8px,transparent 80%,black); }
 .funny-weather-snowball { position:absolute; top:0; width:31px; height:12px; margin-left:-15px; border-radius:44% 56% 65% 35%; background:#fff; box-shadow:inset 1px -3px 3px #c7e4f8,8px -6px 0 -4px #effaff,-9px -10px 0 -5px #fff,0 1px 3px #6895bd80; }
 @keyframes funny-pack-snow { from { transform:scaleY(0); } to { transform:scaleY(1); } }
+
+/* Accumulated rain spills at the outside corner, with a quiet splash at the foot of the card. */
+.funny-weather-gutter, .funny-weather-frozen-gutter { position:absolute; top:65%; translate:-50% 0; transition:height 1s,opacity 1s,width 1s; }
+.funny-weather-gutter { border-radius:4px; background:repeating-linear-gradient(#67b8e3aa,#c4f4ff 16px,#67b8e3aa 29px); animation:funny-running-water .68s linear infinite; }
+.funny-weather-gutter::after { content:''; position:absolute; bottom:-3px; left:50%; margin-left:-10px; width:20px; height:5px; background:#64b7dc99; border:1px solid #abeeff; border-radius:50%; animation:funny-spray .82s ease-out infinite; }
+.funny-weather-frozen-gutter { background:linear-gradient(90deg,#85b9df,#fbfeff 44%,#96cdea); clip-path:polygon(0 0,100% 0,84% 54%,68% 32%,44% 100%,27% 43%,14% 64%); }
+@keyframes funny-running-water { to { background-position:0 29px; } }
+@keyframes funny-spray { to { scale:1.5 1; translate:0 -3px; opacity:.1; } }
