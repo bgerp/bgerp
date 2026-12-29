@@ -9,15 +9,29 @@
         color: #e2e8f0;
     }
 
-    .fileInfo dt {
-        color: #a3b3c8;
+    .fileInfo {
+        --info-surface: #192331;
+        --info-soft: #1f2c3d;
+        --info-border: #303f51;
+        --info-text: #e2e8f0;
+        --info-muted: #a3b3c8;
+        --info-link: #86c2ff;
+        --info-hover: #badeff;
     }
 
-    body a {
+    .fileInfo .dangerFile {
+        color: #ff9393 !important;
+    }
+
+    .fileInfo .timeSpan[style], .fileInfo a.profile {
+        filter: contrast(0.35) brightness(1.95);
+    }
+
+    body a:not(.fileInfo a) {
         color: #86c2ff !important;
     }
 
-    body a:hover {
+    body a:not(.fileInfo a):hover {
         color: #badeff !important;
     }
 

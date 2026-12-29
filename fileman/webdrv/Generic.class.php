@@ -638,6 +638,7 @@ class fileman_webdrv_Generic extends core_Manager
         
         // Вземаме записа за файла
         $fRec = fileman_Files::fetchByFh($fileHnd);
+        expect404($fRec);
         
         // Очакваме да има права за разглеждане на записа
         $this->requireRightFor('view', $fRec);
@@ -645,94 +646,69 @@ class fileman_webdrv_Generic extends core_Manager
         // Вземаме текста
         $content = fileman_Indexes::getInfoContentByFh($fileHnd, 'metadata');
         $history = bgerp_F::renderFileHistory($fRec);
-        
-        // Ако нама такъв запис
-        if ($content === false) {
-            
-            // Сменяме мода на page_Waiting
-            Mode::set('wrapper', 'page_Waiting');
-            return $history;
+        $screen = !Mode::isReadOnly();
+        $waiting = $content === false;
+        $error = is_object($content) && !empty($content->errorProc) ? tr($content->errorProc) : '';
+        Mode::set('wrapper', $waiting ? 'page_Waiting' : 'page_PreText');
+        if (!$screen && ($waiting || $error)) {
+            return $history . $error;
         }
-        
-        // Ако е обект и има съобщение за грешка
-        if (is_object($content) && $content->errorProc) {
-            
-            // Сменяме мода
-            Mode::set('wrapper', 'page_PreText');
-            
-            // Връщаме съобщението за грешка
-            return $history . tr($content->errorProc);
-        }
-        
-        // Парсираме информцията и превеждаме таговете на редовете
-        $content = static::parseInfo($content);
-        
-        // Сменяма wrapper'а да е празна страница
-        Mode::set('wrapper', 'page_PreText');
-        
-        $documentWithFile = '';
 
-        if (haveRole('powerUser')) {
+        $powerUser = haveRole('powerUser');
+        $documents = $linked = null;
+        // Не обхождаме документите при всяко опресняване, докато се извличат метаданните.
+        if ($powerUser && !$waiting) {
             try {
-                // Опитваме се да вземем, документите, в които се използва файла
-                $documentWithFile = fileman_Files::getDocumentsWithFile($fRec, static::$metaInfoDocLimit);
-                $documentWithFile2 = doc_Linked::getListView('file', $fRec->id, 'file', true, 20);
-
-                if ($documentWithFile && $documentWithFile2) {
-                    $documentWithFile .= "\n" . $documentWithFile2;
-                }
-
-                if (!$documentWithFile && $documentWithFile2) {
-                    $documentWithFile = $documentWithFile2;
-                }
+                $documents = fileman_Files::getDocumentsWithFile($fRec, static::$metaInfoDocLimit, $screen);
+                $linked = doc_Linked::getListView('file', $fRec->id ?? null, $screen ? 'row' : 'file', true, 20);
             } catch (core_exception_Expect $e) {
                 // Няма да се показват документите
             }
         }
 
-        $dangerRate = '';
-        if (haveRole('powerUser') && fileman_Files::isDanger($fRec, 0.00001)) {
-            $dangerRate = fileman_Files::getVerbal($fRec, 'dangerRate');
-            $dangerRate = '<span class = "dangerFile">' . tr('Ниво на опасност|*: ') . $dangerRate . "</span>\n";
-        }
-        
-        // Ако сме намерили някой файлове, където се използва
-        $containsIn = '';
-        if ($documentWithFile) {
-            
-            // Добавяме към съдържанието на инфото
-            $containsIn = tr('Съдържа се в|*: ') . $documentWithFile . "\n";
-        }
-        
-        // Типа на файла
-        $type = fileman_Mimes::getMimeByExt(fileman_Files::getExt($fRec->name));
-        
-        // Вербалния размер на файла
-        $size = fileman_Data::getFileSize($fRec->dataId);
-        
-        $tpl = new ET();
-        $powerUser = haveRole('powerUser');
+        $dangerRate = $createdOn = $createdBy = '';
         if ($powerUser) {
+            if (fileman_Files::isDanger($fRec, 0.00001)) {
+                $dangerRate = '<span class="dangerFile">' . tr('Ниво на опасност|*: ')
+                    . fileman_Files::getVerbal($fRec, 'dangerRate') . "</span>\n";
+            }
             $createdOn = fileman_Files::getVerbal($fRec, 'createdOn');
             $createdBy = fileman_Files::getVerbal($fRec, 'createdBy');
         }
 
-        // Информацията се показва в отделен iframe, който не наследява темата на страницата.
-        if ($powerUser && !Mode::isReadOnly() && core_page_Wrapper::getInternalTheme() === 'core_page_InternalV2') {
+        $size = !empty($fRec->dataId) ? fileman_Data::getFileSize($fRec->dataId) : '';
+        $metadata = is_string($content) ? static::parseInfo($content, $screen) : '';
+        if ($screen) {
+            $tpl = getTplFromFile('fileman/tpl/FileInfo.shtml');
             $tpl->push('fileman/css/fileInfo.css', 'CSS');
-            $summary = '<dl class="fileInfo">'
-                . '<dt>' . tr('Добавен на') . '</dt><dd>' . $createdOn . '</dd>'
-                . '<dt>' . tr('Добавен от') . '</dt><dd>' . $createdBy . '</dd>'
-                . ($size ? '<dt>' . tr('Размер') . '</dt><dd>' . $size . '</dd>' : '')
-                . '</dl>';
+            $tpl->replace($dangerRate, 'dangerRate');
+            $tpl->replace($createdOn, 'createdOn');
+            $tpl->replace($createdBy, 'createdBy');
+            $tpl->replace($size, 'size');
+            $tpl->replace($history, 'history');
+            $tpl->replace($metadata, 'metadata');
+            $tpl->replace(core_Type::escape($error), 'error');
+
+            foreach ($documents ?? array() as $row) {
+                $path = array_filter(array($row['thread'], $row['folder']));
+                $context = $path ? '<div class="fileInfoPath">' . implode(' <span aria-hidden="true">«</span> ', $path) . '</div>' : '';
+                $tpl->append('<li>' . $row['document'] . $context . '</li>', 'documents');
+            }
+            foreach ($linked ?? array() as $row) {
+                $comment = trim($row['comment'] ?? '');
+                $note = $comment !== '' ? '<div class="fileInfoNote">' . $comment . '</div>' : '';
+                $tpl->append('<li>' . $row['docLink'] . $note . '</li>', 'linked');
+            }
         } else {
+            $tpl = new ET();
+            $paths = implode("\n", array_filter(array($documents, $linked)));
+            $containsIn = $paths ? tr('Съдържа се в|*: ') . $paths . "\n" : '';
             $summary = $powerUser ? tr("|Добавен на|*: {$createdOn} |от|* {$createdBy}") . "\n" : '';
             if ($size) {
                 $summary .= tr("|Размер|*: {$size}") . "\n";
             }
+            $tpl->append($dangerRate . $containsIn . $summary . $history . core_Type::escape($metadata));
         }
-
-        $tpl->append($dangerRate . $containsIn . $summary . $history . core_Type::escape($content));
         
         // Линковете вътре в документа, да се отварят в родителската страница
         $tpl->appendOnce('<base target="_parent" />', 'HEAD');
@@ -1817,10 +1793,11 @@ class fileman_webdrv_Generic extends core_Manager
      * Парсира стринга, превежда стринговете, които се явяват таговете на реда
      *
      * @param string $content - Стринга, който ще обработваме
+     * @param bool $asHtml - Екранирани двойки име и стойност за таб „Информация“
      *
      * @return string
      */
-    public static function parseInfo($content)
+    public static function parseInfo($content, $asHtml = false)
     {
         $newContent = '';
         
@@ -1878,19 +1855,15 @@ class fileman_webdrv_Generic extends core_Manager
                     // Ако няма двуеточни, само превеждаме и добавяме към реда
                     $nLink .= tr($tag);
                 }
-                
-                // Към реда добавяме и стойността, без да я превеждаме
-                $nLink .= ': ' . $value;
-            } else {
-                
-                // Ако няма таг
-                
-                // Добавяме стойността
-                $nLink .= $value;
             }
-            
-            // Получения ред го добавяме към новото съдържание
-            $newContent .= ($newContent) ? "\n" . $nLink : $nLink;
+
+            if ($asHtml) {
+                $value = core_Type::escape($value);
+                $newContent .= $tag ? '<dt>' . core_Type::escape($nLink) . '</dt><dd>' . $value . '</dd>'
+                    : '<dd class="fileInfoLine">' . $value . '</dd>';
+            } else {
+                $newContent .= ($newContent ? "\n" : '') . ($tag ? $nLink . ': ' : '') . $value;
+            }
         }
         
         // Връщаме новото съдържание

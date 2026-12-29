@@ -604,6 +604,7 @@ class bgerp_F extends core_Manager
         $pager = cls::get('core_Pager', array('itemsPerPage' => 20));
         $pager->setLimit($query);
         $rows = '';
+        $columns = array_map('tr', array('Име', 'Предназначение', 'Издал', 'Създаден на', 'Валиден до', 'Състояние'));
         while ($rec = $query->fetch()) {
             $view = $rec->linkType == 'view';
             $type = tr($view ? 'Разглеждане' : 'Сваляне');
@@ -621,16 +622,20 @@ class bgerp_F extends core_Manager
                         array('ef_icon' => 'img/16/close-red.png', 'title' => 'Оттегляне', 'target' => '_parent'));
                 }
             }
-            $rows .= '<tr><td>' . $caption . '</td><td>' . $type . '</td><td>' . self::getVerbal($rec, 'createdBy')
-                . '</td><td>' . dt::mysql2verbal($rec->createdOn) . '</td><td>' . dt::mysql2verbal(self::expiresOn($rec))
-                . '</td><td>' . $status . '</td></tr>';
+            $cells = array($caption, $type, self::getVerbal($rec, 'createdBy'),
+                dt::mysql2verbal($rec->createdOn ?? null), dt::mysql2verbal(self::expiresOn($rec)), $status);
+            $rows .= '<tr>';
+            foreach ($cells as $i => $value) {
+                $rows .= '<td data-label="' . ht::escapeAttr($columns[$i]) . '">' . $value . '</td>';
+            }
+            $rows .= '</tr>';
         }
         if (!$rows) {
             return '';
         }
         $head = '';
-        foreach (array('Име', 'Предназначение', 'Издал', 'Създаден на', 'Валиден до', 'Състояние') as $column) {
-            $head .= '<th>' . tr($column) . '</th>';
+        foreach ($columns as $column) {
+            $head .= '<th scope="col">' . $column . '</th>';
         }
         // The file info iframe opens document links in its parent, but paging stays inside the tab.
         $pages = str_replace('<a href=', '<a target="_self" href=', (string) $pager->getHtml());
