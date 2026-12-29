@@ -9,7 +9,7 @@
  * @category  bgerp
  * @package   aida
  * @author    Yusein Yuseinov <yyuseinov@gmail.com>
- * @copyright 2006 - 2026 Experta OOD
+ * @copyright 2006 - 2026 Experta EOOD
  * @license   GPL 3
  * @since     v 0.1
  */
@@ -121,6 +121,8 @@ class aida_utility_ProductParams
         } elseif ($search !== '') {
             $result['addableCount'] = count($addable);
         }
+
+        foreach ($result['addable'] as $i => $row) $result['addable'][$i] += self::describeSelect($row['paramId'], $row['type']);
 
         $driver = self::customDriver($product);
         if (isset($driver)) {
@@ -285,7 +287,24 @@ class aida_utility_ProductParams
             $res['options'] = array_slice($options, 0, 40);
         }
 
-        return $res;
+        return $res + self::describeSelect($rec->paramId, $type);
+    }
+
+
+    /**
+     * Моделът и полето, от които се избира стойността (напр. taric_Codes.code), ако параметърът е такъв
+     */
+    protected static function describeSelect($paramId, $type)
+    {
+        $fields = array('cond_type_Varchar' => array('selectClass', 'selectKey'), 'cond_type_Key' => array('class', 'select'));
+        if (!isset($fields[$type])) return array();
+
+        list($classField, $keyField) = $fields[$type];
+        $rec = cat_Params::fetch($paramId);
+        $class = $rec->{$classField} ?? null;
+        $key = $rec->{$keyField} ?? null;
+
+        return ($class && $key) ? array('selectFrom' => "{$class}.{$key}") : array();
     }
 
 
@@ -757,6 +776,9 @@ class aida_utility_ProductParams
             $newValue = $parsed['value'];
 
             $receipt = array('docHandle' => $product['docHandle'], 'paramId' => $paramId, 'name' => $paramName);
+            if (isset($parsed['warning'])) {
+                $receipt['warning'] = $parsed['warning'];
+            }
             if ($existing && (string) $previousValue === (string) $newValue) {
                 return array('success' => true, 'changed' => false, 'value' => self::inputValue($pRec, $newValue)) + $receipt;
             }
@@ -1012,7 +1034,12 @@ class aida_utility_ProductParams
             return self::refuse('invalid_value', 'The value is not valid for this parameter type.');
         }
 
-        return array('value' => $parsed);
+        $res = array('value' => $parsed);
+        if (is_array($valid) && !empty($valid['warning'])) {
+            $res['warning'] = aida_utility_Text::plain(tr($valid['warning']));
+        }
+
+        return $res;
     }
 
 
