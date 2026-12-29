@@ -954,7 +954,8 @@ class core_Html
         
         if ($url) {
             if (($warning || ($attr['rel'] ?? null) == 'nofollow') && ((!Mode::is('text', 'xhtml') && !Mode::is('printing') && !Mode::is('pdf') && !Mode::is('text', 'plain')))) {
-                $attr['onclick'] = ($attr['onclick'] ?? '') . " document.location='{$url}'";
+                // Във Firefox изпълнението и на javascript: адреса заменя текущата страница в историята.
+                $attr['onclick'] = ($attr['onclick'] ?? '') . " document.location='{$url}'; return false;";
                 $attr['href'] = 'javascript:void(0)';
             } else {
                 $attr['href'] = $url;

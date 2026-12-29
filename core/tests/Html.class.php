@@ -13,6 +13,26 @@
 class core_tests_Html extends unit_Class
 {
     /**
+     * След навигация от onclick браузърът не трябва да изпълнява и href.
+     */
+    public static function test_LinkNavigation(core_Html $Html)
+    {
+        $url = '/example/?a=1&b=2';
+        $link = $Html->createLink('Link', $url)->getContent();
+        ut::expectEqual(strpos($link, 'href="/example/?a=1&amp;b=2"') !== false, true);
+        ut::expectEqual(strpos($link, 'onclick=') === false, true);
+
+        $attr = array('rel' => 'nofollow', 'onclick' => 'prepare();');
+        $link = html_entity_decode($Html->createLink('Link', $url, false, $attr)->getContent(), ENT_QUOTES);
+        ut::expectEqual(strpos($link, "prepare(); document.location='{$url}'; return false;") !== false, true);
+
+        $link = html_entity_decode($Html->createLink('Link', $url, 'Continue?')->getContent(), ENT_QUOTES);
+        ut::expectEqual(strpos($link, 'efConfirmClick(') !== false, true);
+        ut::expectEqual(strpos($link, "document.location='{$url}'; return false;") !== false, true);
+    }
+
+
+    /**
      * Автоматичните радиогрупи във V2 запазват реда на опциите при пренасяне.
      */
     public static function test_AutoRadioGroup(core_Html $Html)
