@@ -2896,6 +2896,7 @@ td.rowtools-column > a.linkWithIcon:focus-visible {
     height: 32px;
 }
 
+.modern-v2 .modal-toolbar.iw-contextMenu[data-sizestyle="context"],
 .rowtoolsGroup.modal-toolbar.iw-contextMenu,
 .modern-v2 .modal-toolbar.twoColsContext.iw-contextMenu {
     box-sizing: border-box;
@@ -2909,6 +2910,36 @@ td.rowtools-column > a.linkWithIcon:focus-visible {
     border: 1px solid $ui-border-strong;
     border-radius: $ui-radius;
     box-shadow: $ui-shadow-lg;
+}
+
+// Менютата на файловете и известията пристигат по AJAX като преки деца на менюто.
+.modern-v2 .modal-toolbar.iw-contextMenu[data-sizestyle="context"] {
+    min-height: 0 !important;
+    min-width: unquote("min(176px, 100vw - 16px)") !important;
+    > .button {
+        display: block;
+        box-sizing: border-box;
+        max-width: none;
+        height: auto;
+        margin: 0 !important;
+        padding: 6px 12px 6px 34px !important;
+        line-height: 20px;
+        font-size: 14px;
+        font-weight: 500;
+        white-space: normal;
+        overflow-wrap: anywhere;
+        border: none !important;
+        border-radius: $ui-radius-sm !important;
+        box-shadow: none;
+        background-color: transparent;
+        background-position: 9px center !important;
+        color: $ui-text;
+        &:not(.btn-disabled):hover, &:focus-visible {
+            background-color: $ui-bg-hover !important;
+            color: $ui-heading;
+            text-decoration: none;
+        }
+    }
 }
 
 .rowtoolsGroup.modal-toolbar.iw-contextMenu {
@@ -2961,11 +2992,11 @@ td.rowtools-column > a.linkWithIcon:focus-visible {
         height: 44px;
         padding: 8px;
     }
-    .rowtoolsGroup.modal-toolbar.iw-contextMenu {
-        > a, > span:not(.highlight) {
-            padding-top: 12px !important;
-            padding-bottom: 12px !important;
-        }
+    .modal-toolbar.iw-contextMenu[data-sizestyle="context"] > .button.linkWithIcon,
+    .rowtoolsGroup.modal-toolbar.iw-contextMenu > a,
+    .rowtoolsGroup.modal-toolbar.iw-contextMenu > span:not(.highlight) {
+        padding-top: 12px !important;
+        padding-bottom: 12px !important;
     }
     .modal-toolbar.twoColsContext.iw-contextMenu .context-column > .button {
         min-height: 44px;
@@ -2977,18 +3008,28 @@ td.rowtools-column > a.linkWithIcon:focus-visible {
 }
 
 .narrow.modern-v2 .modal-toolbar.twoColsContext.iw-contextMenu {
-    .context-column {
-        display: block;
+    &.iw-dropdown-open.iw-two-columns {
+        display: grid !important;
+        width: 100%;
+        grid-template-columns: unquote("repeat(2, minmax(0, 1fr))");
+        grid-template-rows: unquote("repeat(var(--menu-rows), auto)");
+        grid-auto-flow: column;
+        column-gap: 4px;
+        .context-column { display: contents; }
+        // Оттеглянето е последно вдясно и при нечетен брой действия.
+        .button.fright[id^="btnDelete"] {
+            grid-column: 2;
+            grid-row: -2;
+        }
+    }
+    .context-column > .button {
+        min-width: 0;
         max-width: none;
-        &.sideBorder {
-            border-left: none;
-            border-top: 1px solid $ui-border;
-        }
-        > .button {
-            max-width: none;
-            min-height: 36px;
-            padding: 0 12px !important;
-        }
+        min-height: 36px;
+        padding: 5px 8px !important;
+        line-height: 1.25;
+        white-space: normal;
+        overflow-wrap: anywhere;
     }
 }
 
@@ -3803,9 +3844,8 @@ h2 .button.btn-settings {
     }
 }
 
-/* Select2 в десктоп: select2-custom.css се зарежда след темата, затова тук
-   селекторите са с по-висока специфичност, а размерите с !important */
-.wide.modern-v2 {
+/* select2-custom.css се зарежда след темата. Рамките и фокусът са общи за двата изгледа. */
+.wide.modern-v2, .narrow.modern-v2 {
     .select2-container--default .select2-selection--single,
     .select2-container--default .select2-selection--multiple,
     .select2-container--default.select2-container--focus .select2-selection--multiple,
@@ -3815,7 +3855,35 @@ h2 .button.btn-settings {
     }
     .select2-dropdown {
         border-radius: $ui-radius;
+        overflow: hidden;
+        box-shadow: $ui-shadow-lg;
     }
+}
+
+.narrow.modern-v2 {
+    .select2-container .select2-selection--single {
+        height: 38px;
+        .select2-selection__rendered {
+            line-height: 36px;
+            max-height: 36px;
+            padding-left: 10px;
+            color: $ui-text;
+        }
+        .select2-selection__arrow { height: 36px; }
+    }
+    // Пет цели едноредови опции. Дългите надписи могат да се пренасят.
+    .select2-container--default .select2-results > .select2-results__options {
+        max-height: 200px;
+        overflow-y: auto;
+        overscroll-behavior: contain;
+    }
+    .select2-results__option[aria-selected] {
+        padding: 9px 10px;
+        line-height: 22px;
+    }
+}
+
+.wide.modern-v2 {
     .select2-container .select2-selection--multiple {
         min-height: $ui-control-height !important;
         box-sizing: border-box;
@@ -3876,6 +3944,9 @@ h2 .button.btn-settings {
     .select2-container--default .select2-selection--multiple .select2-selection__rendered > .select2-selection__clear {
         right: -30px;
     }
+}
+
+.wide.modern-v2, .narrow.modern-v2 {
     .select2-container--default.select2-container--focus .select2-selection--single,
     .select2-container--default.select2-container--focus .select2-selection--multiple,
     .select2-container--default.select2-container--open .select2-selection--single,
@@ -3887,12 +3958,10 @@ h2 .button.btn-settings {
     .select2-selection {
         box-shadow: none !important;
     }
-}
-
-.wide.modern-v2, .narrow.modern-v2 {
     .select2-container--default .select2-results__option--highlighted[aria-selected],
     .select2-container--default .select2-results__option--highlighted[aria-selected] span:not(.expand-collapse, .non-leaf) {
         background-color: var(--ui-accent-strong) !important;
+        color: #fff !important;
     }
     .select2-results__group, span.team, .select2-results__option span.group {
         background-color: $ui-bg-muted;

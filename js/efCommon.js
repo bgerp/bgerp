@@ -7509,6 +7509,11 @@ function efConfirm(message, opts) {
     opts = opts || {};
     var severity = opts.severity || 'notice';
 
+    // Потвърждението спира клика преди менюто да го получи. Отворен popover е над всеки z-index.
+    if (document.querySelector('.iw-contextMenu.iw-dropdown-open')) {
+        render_closeContextMenu();
+    }
+
     return new Promise(function (resolve) {
         var overlay = $('<div class="ef-confirm-overlay"></div>');
         var modal = $('<div class="ef-confirm-modal"></div>');
