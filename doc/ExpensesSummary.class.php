@@ -7,7 +7,7 @@
  * @package   doc
  *
  * @author    Ivelin Dimov <ivelin_pdimov@abv.bg>
- * @copyright 2006 - 2016 Experta OOD
+ * @copyright 2006 - 2026 Experta EOOD
  * @license   GPL 3
  *
  * @since     v 0.1
@@ -303,6 +303,11 @@ class doc_ExpensesSummary extends core_Manager
             foreach ($entries as $ent) {
                 $add = false;
 
+                // Редът, който само вади разпределения разход от средната цена, не е нов разход
+                if ($ent->debitAccId == $accId && $ent->creditAccId == $accId && $ent->debitItem1 == $ent->creditItem1 && $ent->debitItem2 == $ent->creditItem2) {
+                    continue;
+                }
+
                 if ($ent->debitItem1 == $itemRec->id && $ent->debitAccId == $accId) {
                     $add = true;
                     $arr = &$recs;
@@ -362,7 +367,12 @@ class doc_ExpensesSummary extends core_Manager
                 // Преразпределяне на сумата спрямо тази, която е разпределена (не искаме усреднената сума)
                 foreach ($foundArr as $key => $f1) {
                     $f2 = clone $f1;
-                    $f2->amount = ($rec1->quantity) ? $rec1->amount * $f1->quantity / $rec1->quantity : $rec1->amount * $f1->quantity;
+                    if (empty($f1->quantity) && !empty($f1->amount)) {
+                        // Редът е с точна сума - количеството е делът ѝ от разхода
+                        $f2->quantity = !empty($rec1->amount) ? $rec1->quantity * $f1->amount / $rec1->amount : 0;
+                    } else {
+                        $f2->amount = ($rec1->quantity) ? $rec1->amount * $f1->quantity / $rec1->quantity : $rec1->amount * $f1->quantity;
+                    }
                     $foundClone[] = $f2;
 
                     // Премахване на разпределения запис от $notDistributed
