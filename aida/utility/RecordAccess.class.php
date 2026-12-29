@@ -128,7 +128,7 @@ class aida_utility_RecordAccess
             unset($rec->sharedViews, $rec->searchKeywords, $rec->lastUsedOn, $rec->modifiedOn, $rec->modifiedBy);
         }
 
-        return hash('sha256', serialize($rec));
+        return aida_utility_ShortCode::format(hash('sha256', serialize($rec)));
     }
 
 

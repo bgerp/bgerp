@@ -320,7 +320,7 @@ class aida_utility_DocumentEdit extends aida_utility_DocumentForm
         if (isset($target->error)) {
             return self::refuse($target->error, $target->reason ?? 'invalid_document');
         }
-        if (!is_string($expectedVersion) || !hash_equals(self::editVersion($target->rec), $expectedVersion)) {
+        if (!aida_utility_ShortCode::matches(self::editVersion($target->rec), $expectedVersion)) {
             return self::refuse('stale_document: The document changed since ' . aida_Commands::name('documents.getEditForm') . '. Read it again and request a new edit schema. Nothing was saved.', 'stale_document');
         }
         // Редакцията променя само нашия запис. Получателите може да са сменени във формата за изпращане.
@@ -400,7 +400,7 @@ class aida_utility_DocumentEdit extends aida_utility_DocumentForm
         try {
             $rec = $form->rec;
             $current = $mvc->fetch($rec->id, '*', false);
-            if (!$current || !hash_equals($expectedVersion, self::editVersion($current))) {
+            if (!$current || !aida_utility_ShortCode::matches(self::editVersion($current), $expectedVersion)) {
                 return self::refuse('stale_document: The document changed before saving. Read it again and request a new edit schema. Nothing was saved.', 'stale_document');
             }
             self::trace($mvc, 'saving edit');

@@ -98,7 +98,7 @@ class aida_utility_TemplateForm extends aida_utility_FormSimulation
         $params = is_array($params) ? $params : array();
         $mvc = $target->mvc;
         $isNew = !is_object($target->pRec);
-        if (!$isNew && (!is_string($expectedVersion) || !hash_equals(self::editVersion($target->pRec), $expectedVersion))) {
+        if (!$isNew && (!aida_utility_ShortCode::matches(self::editVersion($target->pRec), $expectedVersion))) {
 
             return array('error' => 'The template setting changed since the schema. Read ' . aida_Commands::name('documents.getEditForm') . ' with form=template again. Nothing was saved.', 'reason' => 'stale_document');
         }
