@@ -1483,7 +1483,8 @@ class eshop_Groups extends core_Master
             if (($rec->menuId ?? null) != $menuId) {
                 $rec->altMenuId = $menuId;
             }
-            $res[] = (object) array('title' => $rec->name ?? null, 'loc' => $this->getUrl($rec, true), 'description' => $rec->seoDescription ?? null, 'richtext' => $rec->info ?? null, 'level' => 0);
+            $res[] = (object) array('title' => $rec->name ?? null, 'loc' => $this->getUrl($rec, true), 'description' => $rec->seoDescription ?? null, 'richtext' => $rec->info ?? null, 'level' => 0,
+                'sourceClass' => __CLASS__, 'sourceId' => $rec->id ?? null, 'seoTitle' => $rec->seoTitle ?? null);
 
             $showWithoutPrices = $rec->showProductsWithoutPrices ?? 'auto';
             if ($showWithoutPrices == 'auto') {
@@ -1509,7 +1510,8 @@ class eshop_Groups extends core_Master
                 if (($pRec->groupId ?? null) != $groupId) {
                     $pRec->altGroupId = $groupId;
                 }
-                $res[] = (object) array('title' => $pRec->name ?? null, 'loc' => eshop_Products::getUrl($pRec, true), 'description' => $pRec->seoDescription ?? null, 'richtext' => $pRec->info ?? null, 'level' => 1);
+                $res[] = (object) array('title' => $pRec->name ?? null, 'loc' => eshop_Products::getUrl($pRec, true), 'description' => $pRec->seoDescription ?? null, 'richtext' => $pRec->info ?? null, 'level' => 1,
+                    'sourceClass' => 'eshop_Products', 'sourceId' => $pRec->id ?? null, 'seoTitle' => $pRec->seoTitle ?? null);
             }
         }
 

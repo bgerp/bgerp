@@ -1822,7 +1822,8 @@ class blogm_Articles extends core_Master
                 $loc = $this->getUrl($rec, true);
                 $loc[2] = urldecode((string) ($loc[2] ?? ''));
 
-                $articles[] = (object) array('title' => $rec->title ?? null, 'loc' => $loc, 'description' => $rec->seoDescription ?? null, 'richtext' => $rec->body ?? null, 'date' => $rec->publishedOn ?? $rec->createdOn ?? null, 'level' => 1);
+                $articles[] = (object) array('title' => $rec->title ?? null, 'loc' => $loc, 'description' => $rec->seoDescription ?? null, 'richtext' => $rec->body ?? null, 'date' => $rec->publishedOn ?? $rec->createdOn ?? null, 'level' => 1,
+                    'sourceClass' => __CLASS__, 'sourceId' => $rec->id ?? null, 'seoTitle' => $rec->seoTitle ?? null);
             }
 
             if (countR($articles)) {
