@@ -284,10 +284,7 @@ function changePinIcon(){
 function userMenuActions() {
 	$('body').on('click', function(e){
     	if($(e.target).is('.menu-options') || $(e.target).is('.menu-options > img') ) {
-			var selText = getSelText().trim();
-			if (selText) {
-				$('.search-input-modern').val(selText.substring(0,32));
-			}
+			var marked = getMarkedForSearch();
             var element = $(e.target).parent().find('.menu-holder');
             if ( $(element).css('display') == 'none' ){
                 $('.menu-holder').css('display', 'none');
@@ -300,6 +297,9 @@ function userMenuActions() {
             var input = $(e.target).parent().find('.menu-holder > input');
             if (input) {
             	input.focus();
+            }
+            if (input.is('.search-input-modern:visible')) {
+            	searchMarked(input, marked);
             }
     	}
     	else{
@@ -350,6 +350,24 @@ function sidebarBookmarkActions() {
 		$(this).parent().find('ul').slideToggle();
 		setBookmarkCookie();
 	});
+}
+
+
+/**
+ * Маркираният в страницата текст, ако става за търсене - на един ред, от 3 до 14 символа
+ */
+function getMarkedForSearch() {
+	var text = getSelText().trim();
+
+	return text.length >= 3 && text.length < 15 && !/[\r\n]/.test(text) ? text : '';
+}
+
+
+/**
+ * Попълва маркирания текст в търсенето и го търси
+ */
+function searchMarked(input, text) {
+	if (text) input.val(text).trigger('input');
 }
 
 
@@ -413,7 +431,7 @@ function quickMenuActions() {
 		}
 	});
 
-	// Попълненото при отваряне не се търси, докато не се пише
+	// Останалото от предишно търсене не се търси, докато не се пише
 	function reset() {
 		moved = false;
 		best = null;
@@ -558,8 +576,8 @@ function quickMenuActions() {
 					if (this == menus[0]) best = row;
 				});
 			});
-			if (!menus.length && !found.length) {
-				$('<div class="quick-search-empty"></div>').text(texts.attr(loading ? 'data-loading' : 'data-empty')).appendTo(section);
+			if (loading && !menus.length && !found.length) {
+				$('<div class="quick-search-empty"></div>').text(texts.attr('data-loading')).appendTo(section);
 			}
 			if (found.length) addTitle(texts.attr('data-classes'));
 			$.each(found, function() {
@@ -580,7 +598,7 @@ function quickMenuActions() {
 
 	function open() {
 		returnTo = document.activeElement;
-		var selText = getSelText().trim();
+		var marked = getMarkedForSearch();
 		$('.menu-holder').hide();
 		$('.v2-dropdown').removeClass('open');
 		if (isV2) {
@@ -589,10 +607,10 @@ function quickMenuActions() {
 			holder.css('display', 'table');
 		}
 		input.trigger('focus');
-		// Попълненото остава маркирано - Enter го търси, а писането го заменя
-		if (selText) input.val(selText.substring(0, 32));
-		input[0].select();
 		reset();
+		searchMarked(input, marked);
+		// С клавиша текстът е избран - Enter го търси, а писането го заменя
+		input[0].select();
 	}
 
 	function close() {

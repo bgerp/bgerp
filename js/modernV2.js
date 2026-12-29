@@ -103,9 +103,9 @@ function v2Init(comboLabels, cellLabels, editorCss) {
     }
 
     $('.v2-search input').on('focus click', function () {
-        var selText = (typeof getSelText == 'function') ? getSelText().trim() : '';
-        if (selText && !$(this).val()) {
-            $(this).val(selText.substring(0, 32));
+        var marked = (typeof getMarkedForSearch == 'function') ? getMarkedForSearch() : '';
+        if (marked && !$(this).val()) {
+            searchMarked($(this), marked);
         }
         $(this).closest('.v2-search').addClass('open');
     });

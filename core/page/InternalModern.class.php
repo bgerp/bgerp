@@ -316,8 +316,7 @@ class core_page_InternalModern extends core_page_Active
             'data-search' => tr('Търсене'),
             'data-menus' => tr('Менюта||Menus'),
             'data-tabs' => tr('Табове||Tabs'),
-            'data-loading' => tr('Зареждане||Loading') . '...',
-            'data-empty' => tr('Няма такова меню||No such menu'));
+            'data-loading' => tr('Зареждане||Loading') . '...');
         if (haveRole('powerUser')) {
             $attr['data-classes-url'] = toUrl(array('bgerp_Menu', 'classes'));
             $attr['data-classes'] = tr('Класове||Classes');
