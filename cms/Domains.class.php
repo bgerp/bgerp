@@ -64,7 +64,7 @@ class cms_Domains extends core_Embedder
     /**
      * Необходими плъгини
      */
-    public $loadList = 'plg_RowTools2, cms_Wrapper, plg_Created, plg_Current, plg_State2, plg_Select, plg_PrevAndNext';
+    public $loadList = 'plg_RowTools2, cms_Wrapper, plg_Created, plg_Current, plg_State2, plg_Select, plg_PrevAndNext, change_Plugin';
     
     
     /**
@@ -88,7 +88,12 @@ class cms_Domains extends core_Embedder
     /**
      * Права за писане
      */
-    public $canEdit = 'ceo, admin, cms';
+    public $canEdit = 'no_one';
+    public $canChangerec = 'ceo, admin, cms';
+
+
+    /** Само настройките на домейна. Без ключове, кешове и сериализирано състояние на драйвера. */
+    public $changableFields = 'domain,lang,theme,navigationPosition,searchPosition,shared,mandatoryAgreeText,siteName,siteAltNames,homeTitle,seoTitle,seoDescription,seoKeywords,sitemap,llmsTxt,favicon,editFavicon,wrFiles';
     
     
     /**
@@ -185,6 +190,11 @@ class cms_Domains extends core_Embedder
     public static function on_AfterRecToVerbal($mvc, $row, $rec, $fields = array())
     {
         if (isset($fields['-single'])) {
+            $stored = self::fetchSiteNameFields($rec->id);
+            foreach (self::$siteNameFields as $name) {
+                $row->{$name} = $mvc->getFieldType($name)->toVerbal($stored->{$name} ?? null);
+            }
+            $row->editFavicon = $mvc->getFieldType('editFavicon')->toVerbal(self::fetchEditFavicon($rec->id));
             self::prepareSiteNameRows($row, $rec);
         }
 
@@ -283,6 +293,57 @@ class cms_Domains extends core_Embedder
     }
     
     
+    /** Публичните страници остават достъпни и между обновяването на кода и инициализацията на cms. */
+    public static function on_AfterDescription(core_Master &$mvc)
+    {
+        if (!$mvc->db->isFieldExists($mvc->dbTableName, 'change_modified_by')) {
+            $mvc->setField('version,subVersion,changeModifiedBy,changeModifiedOn', 'dbAutoselectExcluded');
+        }
+    }
+
+
+    /** Старите връзки към редакция минават през същата проверка и запис на версия. */
+    public function act_Edit()
+    {
+        return $this->action('changeFields');
+    }
+
+
+    /** change_Plugin получава пълната стара версия, включително полетата извън автоматичния SELECT. */
+    public static function on_AfterInputChanges($mvc, $old, $new)
+    {
+        self::completeRevision($mvc, $old);
+    }
+
+
+    private static function completeRevision($mvc, $rec)
+    {
+        $extra = self::fetch($rec->id, 'siteName,siteAltNames,homeTitle,editFavicon', false);
+        foreach (array('siteName', 'siteAltNames', 'homeTitle', 'editFavicon') as $name) {
+            $rec->{$name} = $extra->{$name} ?? null;
+        }
+        $theme = new core_FieldSet();
+        if ($driver = $mvc->getDriver($rec)) {
+            $driver->addEmbeddedFields($theme);
+        }
+        $fields = self::themeFields($mvc, $theme);
+        foreach ($fields as $name=>$field) {
+            $rec->{$name} = $rec->form->{$name} ?? null;
+        }
+
+        return array_keys($fields);
+    }
+
+
+    /** Настройки, въведени от потребителя, без служебните полета на драйвера. */
+    private static function themeFields($mvc, $form)
+    {
+        return array_filter(array_diff_key($form->fields, $mvc->fields), function ($field) {
+            return $field->kind === 'FLD' && !in_array($field->input ?? '', array('hidden', 'none'), true);
+        });
+    }
+
+
     /**
      * Вземаме всички публични домейни
      */
@@ -701,6 +762,20 @@ class cms_Domains extends core_Embedder
                 $form->setError('domain', 'Невалидно име на домейн');
             }
 
+            // Сравнението на плъгина само с автоматично заредените полета пропуска и изчистване на име.
+            if (!empty($form->rec->id)) {
+                $old = clone self::fetch($form->rec->id);
+                self::completeRevision($mvc, $old);
+                $old->navigationPosition = self::getNavigationPosition($old);
+                $form->rec->__noChange = true;
+                foreach (change_Plugin::getAllowedFields($form, $mvc->changableFields) as $name) {
+                    if (($form->rec->{$name} ?? null) != ($old->{$name} ?? null)) {
+                        $form->rec->__noChange = false;
+                        break;
+                    }
+                }
+            }
+
             // Без собствено име Google показва името на системата или домейна
             $siteNameField = $form->fields['siteName'] ?? null;
             if (is_object($siteNameField) && ($siteNameField->input ?? null) != 'none' && !$form->gotErrors()) {
@@ -763,12 +838,25 @@ class cms_Domains extends core_Embedder
         $query = self::getQuery();
         $query->where(array("#domain = '[#1#]' AND #id != '[#2#]'", $rec->domain, $rec->id));
         while ($sibling = $query->fetch()) {
+            $themeFields = self::completeRevision($mvc, $sibling);
+            $old = clone $sibling;
+            $changed = false;
             foreach ($shared as $name => $value) {
+                if ((string) $sibling->{$name} !== (string) $value) $changed = true;
                 $sibling->{$name} = $value;
             }
+            if (!$changed) continue;
 
-            // Без hook-овете - статичните файлове на хоста не се променят
-            $mvc->save_($sibling, implode(',', array_keys($shared)));
+            // Не влизаме повторно в разнасянето и генерирането на статичните файлове.
+            $sibling->version = $old->version ?? '0';
+            $sibling->subVersion = ($old->subVersion ?? 1) + 1;
+            $sibling->changeModifiedOn = dt::now();
+            $sibling->changeModifiedBy = core_Users::getCurrent();
+            $save = array_merge(array_keys($shared), array('version', 'subVersion', 'changeModifiedOn', 'changeModifiedBy'));
+            if ($mvc->save_($sibling, $save)) {
+                $logFields = array_merge(arr::make($mvc->changableFields), $themeFields);
+                change_Log::create($mvc->className, $logFields, $old, $sibling);
+            }
         }
     }
 
@@ -907,6 +995,11 @@ class cms_Domains extends core_Embedder
         }
         $form->fields = $orderedFields + $form->fields;
 
+        // Полетата на избраната тема се добавят след описанието на модела.
+        foreach (self::themeFields($mvc, $form) as $name=>$field) {
+            $form->setField($name, 'changable=ifInput');
+        }
+
         // Бутоните за файлове не трябва да превъртат формата при отваряне.
         foreach ($form->selectFields() as $name => $field) {
             if ($field->type instanceof fileman_FileType) {
@@ -950,6 +1043,16 @@ class cms_Domains extends core_Embedder
      */
     public static function on_AfterPrepareSingle($mvc, &$res, $data)
     {
+        // При сравнение се показват версиите на полетата, а не днешният преглед на заглавието.
+        if (!empty($data->row->FirstSelectedVersion)) {
+            $data->row->siteNameInfo = $data->row->siteName ?? '';
+            $data->row->siteAltNamesInfo = $data->row->siteAltNames ?? '';
+            $data->row->homeTitlePreview = $data->row->homeTitle ?? '';
+            $data->row->pageTitlePreview = null;
+            $data->row->LastVersion = $data->row->FirstSelectedVersion;
+            if (!empty($data->row->LastSelectedVersion)) $data->row->LastVersion .= ' → ' . $data->row->LastSelectedVersion;
+        }
+
         if (!core_Packs::isInstalled('eshop') || empty($data->rec->id)) {
 
             return;

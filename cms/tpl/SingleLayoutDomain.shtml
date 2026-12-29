@@ -1,7 +1,10 @@
 <div class="singleView">
     [#SingleToolbar#]
     <div class="info-table">
-        <h3 style='padding: 5px; color:green;' class='[#STATE_CLASS#]'><b>|Домейн|*: [#domain#]</b></h3>
+        <h3 style='padding: 5px; color:green;' class='[#STATE_CLASS#]'><b>|Домейн|*: [#domain#]</b> · |вер|*. [#LastVersion#]</h3>
+        <!--ET_BEGIN CHANGE_LOG-->
+        <div class="change-log">[#CHANGE_LOG#]</div>
+        <!--ET_END CHANGE_LOG-->
 
         <fieldset class="detail-info">
             <legend class="groupTitle">|Общи данни|*</legend>
@@ -34,15 +37,16 @@
                 <!--ET_END theme-->
 
                 <tr><td class="gray-title aright">|Положение на навигацията|*:</td><td>[#navigationPosition#]</td></tr>
+                <tr><td class="gray-title aright">|Позиция на търсачката|*:</td><td>[#searchPosition#]</td></tr>
 
-                <!--ET_BEGIN sharedUsers-->
+                <!--ET_BEGIN shared-->
                 <tr>
                     <td class="gray-title aright" style="padding-right: 5px;">
                         |Споделени|*:
                     </td>
-                    <td>[#sharedUsers#]</td>
+                    <td>[#shared#]</td>
                 </tr>
-                <!--ET_END sharedUsers-->
+                <!--ET_END shared-->
                 <tr>
                     <td class="gray-title aright" style="padding-right: 5px;">
                         |Видимост|*:
@@ -89,15 +93,15 @@
                     <td class="gray-title aright" style="padding-right: 5px;">|Заглавие на началната страница|*:</td>
                     <td>[#homeTitlePreview#]</td>
                 </tr>
+                <!--ET_BEGIN pageTitlePreview-->
                 <tr>
                     <td class="gray-title aright" style="padding-right: 5px;">|Заглавие на друга страница|*:</td>
                     <td>[#pageTitlePreview#]</td>
                 </tr>
+                <!--ET_END pageTitlePreview-->
             </table>
         </fieldset>
 
-        <!--ET_BEGIN SEO-->
-        [#SEO#]
         <fieldset class="detail-info">
             <legend class="groupTitle">SEO</legend>
             <table>
@@ -108,7 +112,7 @@
                     </td>
                     <td>[#seoDescription#]</td>
                 </tr>
-                <!--ET_BEGIN seoDescription-->
+                <!--ET_END seoDescription-->
                 <!--ET_BEGIN seoKeywords-->
                 <tr>
                     <td class="gray-title aright" style="padding-right: 5px;">
@@ -116,54 +120,28 @@
                     </td>
                     <td>[#seoKeywords#]</td>
                 </tr>
-                <!--ET_BEGIN seoKeywords-->
-                <tr>
-                    <td class="gray-title aright" style="padding-right: 5px;">
-                        |Създаване|*:
-                    </td>
-                    <td>[#createdOn#] |от|* [#createdBy#]</td>
-                </tr>
+                <!--ET_END seoKeywords-->
             </table>
         </fieldset>
-        <!--ET_END SEO-->
 
-        <!--ET_BEGIN STATIC_FILES-->
-        [#STATIC_FILES#]
         <fieldset class="detail-info">
-            <legend class="groupTitle">SEO</legend>
-            <!--ET_BEGIN favicon-->
-            <tr>
-                <td class="gray-title aright" style="padding-right: 5px;">
-                    |Иконка за файла|*:
-                </td>
-                <td>[#favicon#]</td>
-            </tr>
-            <!--ET_BEGIN favicon-->
-            <!--ET_BEGIN wrFiles-->
-            <tr>
-                <td class="gray-title aright" style="padding-right: 5px;">
-                    |Други|* (zip):
-                </td>
-                <td>[#wrFiles#]</td>
-            </tr>
-            <!--ET_BEGIN wrFiles-->
-            <!--ET_BEGIN toRemove-->
-            <tr>
-                <td class="gray-title aright" style="padding-right: 5px;">
-                    За премахване:
-                </td>
-                <td>[#toRemove#]</td>
-            </tr>
-            <!--ET_BEGIN toRemove-->
-            <tr>
-                <td class="gray-title aright" style="padding-right: 5px;">
-                    |Създаване|*:
-                </td>
-                <td>[#createdOn#] |от|* [#createdBy#]</td>
-            </tr>
+            <legend class="groupTitle">|Статични файлове|*</legend>
+            <table>
+                <!--ET_BEGIN sitemap-->
+                <tr><td class="gray-title aright">Sitemap:</td><td>[#sitemap#]</td></tr>
+                <!--ET_END sitemap-->
+                <tr><td class="gray-title aright">llms.txt:</td><td>[#llmsTxt#]</td></tr>
+                <!--ET_BEGIN favicon-->
+                <tr><td class="gray-title aright">|Икона за сайта|*:</td><td>[#favicon#]</td></tr>
+                <!--ET_END favicon-->
+                <!--ET_BEGIN editFavicon-->
+                <tr><td class="gray-title aright">|Икона за редактиране|*:</td><td>[#editFavicon#]</td></tr>
+                <!--ET_END editFavicon-->
+                <!--ET_BEGIN wrFiles-->
+                <tr><td class="gray-title aright">|Други|* (zip):</td><td>[#wrFiles#]</td></tr>
+                <!--ET_END wrFiles-->
             </table>
         </fieldset>
-        <!--ET_END STATIC_FILES-->
 
         [#DETAILS#]
     </div>
