@@ -9,7 +9,7 @@
  * @category  bgerp
  * @package   aida
  * @author    Yusein Yuseinov <y.yuseinov@gmail.com>
- * @copyright 2006 - 2026 Experta OOD
+ * @copyright 2006 - 2026 Experta EOOD
  * @license   GPL 3
  * @since     v 0.1
  */
@@ -312,6 +312,10 @@ class aida_utility_References
         if (!$matches && ($Type->params['mvc'] ?? null) === 'drdata_Countries') {
             $id = drdata_Countries::fetchField(array("#commonNameBg = '[#1#]' OR #commonName = '[#1#]' OR #formalName = '[#1#]' OR #letterCode2 = '[#1#]' OR #letterCode3 = '[#1#]'", $value), 'id');
             if ($id) $matches = self::recordTitles($Type->getOptions(1, '', $id, true));
+        }
+        // Код в началото на името („39232100-- От полимери...“)
+        if (!$matches && preg_match('/^\d{6,}$/D', $value)) {
+            $matches = array_filter($found, function ($title) use ($value) { return preg_match("/^{$value}(?!\d)/", $title); });
         }
         if (count($matches) === 1) return (string) key($matches);
 
