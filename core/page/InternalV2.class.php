@@ -176,7 +176,6 @@ class core_page_InternalV2 extends core_page_InternalModern
             'undo' => tr('Върни||Restore'),
             'empty' => tr('Върни празно поле||Restore empty field'),
             'tabs' => tr('Всички табове||All tabs'),
-            'filters' => tr('Филтри||Filters'),
             'collapse' => tr('Свий блока||Collapse block'),
             'expand' => tr('Разгъни блока||Expand block'),
             'active' => tr('Активни известия на тази страница||Active notifications on this page'),

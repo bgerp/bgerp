@@ -1,0 +1,70 @@
+<!doctype html>
+<!-- Open this file in a browser. No application, login or data required. -->
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>bgERP v2 mobile filters and field errors</title>
+<link rel="stylesheet" href="../../css/common.css">
+<link rel="stylesheet" href="../../css/modern-v2.css">
+<body class="narrow modern-theme modern-v2">
+<pre id="report">Running…</pre>
+<main class="v2-content">
+    <div class="listFilter">
+        <form><input name="search"><select name="state"><option value="all">All</option></select><button>Filter</button></form>
+    </div>
+    <form method="post" id="edit">
+        <div class="vertical">
+            <div class="formError"><ul>
+                <li data-error-for="period">Invalid period</li>
+                <li data-error-for="unit">Select a unit</li>
+                <li data-error-for="token">Hidden field</li>
+                <li>General error</li>
+            </ul></div>
+            <input type="hidden" name="token">
+            <table class="formTable vFormField">
+                <tr class="fs-toggle1"><td><div class="formGroup">Repeat</div></td></tr>
+                <tr class="fs1 hiddenFormRow"><td class="formCell"><input name="period" aria-describedby="hint"><small id="hint">Days</small></td></tr>
+                <tr class="fs1 hiddenFormRow"><td class="formCell"><input type="radio" name="unit"><input type="radio" name="unit"></td></tr>
+            </table>
+        </div>
+    </form>
+    <form id="other"><table><tr class="fs-toggle1"><td>Other form</td></tr>
+        <tr class="fs1 hiddenFormRow"><td>Unrelated field</td></tr></table></form>
+</main>
+<script src="../../jquery/3.7.1/jquery.min.js"></script>
+<script src="../efCommon.js"></script>
+<script src="../modernV2.js"></script>
+<script>
+    const find = selector => document.querySelector(selector);
+    function check(ok, label) {
+        if (!ok) throw Error(label);
+    }
+    function verify() {
+        const period = find('[name=period]');
+        const message = period.closest('td').querySelector('.v2-field-error');
+        check(find('#edit .fs-toggle1').classList.contains('openToggleRow'), 'Open the section once');
+        check(period.offsetWidth && message && message.offsetHeight, 'Reveal the section and its error');
+        check(period.getAttribute('aria-describedby') === 'hint ' + message.id, 'Preserve the field hint');
+        check(document.querySelectorAll('[name=unit][aria-invalid=true]').length === 2, 'Mark both radios');
+        check(document.querySelectorAll('.v2-field-error').length === 2, 'One error per field');
+        check(document.querySelectorAll('.formError li').length === 2, 'Keep hidden and general errors');
+        check(!find('#other .fs1').offsetHeight, 'Leave the same section number in another form closed');
+    }
+    async function run() {
+        $.fx.off = true;
+        const replacement = find('#edit').cloneNode(true);
+        v2InitForms({});
+        check(!find('.v2-filter-toggle') && find('[name=search]').offsetWidth &&
+            find('[name=state]').offsetWidth && find('.listFilter button').offsetWidth, 'Show mobile filters immediately');
+        verify();
+        find('#edit').replaceWith(replacement);
+        await new Promise(requestAnimationFrame);
+        verify();
+    }
+    run().then(() => find('#report').textContent = 'OK', error => {
+        find('#report').textContent = 'FAIL ' + error.message;
+        throw error;
+    });
+</script>
+</body>
+</html>

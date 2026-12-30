@@ -234,10 +234,7 @@ function v2InitForms(labels) {
     var errorId = 0;
 
     function prepare(form) {
-        if (narrow && form.closest('.listFilter')) {
-            v2InitMobileFilter(form, labels);
-            return;
-        }
+        if (narrow && form.closest('.listFilter')) return;
         if (form.method !== 'post' || !form.querySelector('.vertical .formTable')) return;
         var buttons = form.querySelectorAll('.formToolbar input[type="submit"]:not(:disabled):not(.btn-disabled)');
         var main = Array.from(buttons).find(function (b) { return b.name === 'Cmd[save]'; }) || buttons[0];
@@ -245,9 +242,18 @@ function v2InitForms(labels) {
 
         form.querySelectorAll('.formError li[data-error-for]').forEach(function (item) {
             var field = form.elements.namedItem(item.dataset.errorFor);
-            if (!field || !field.closest || field.type === 'hidden') return;
-            var cell = field.closest('.formElement, .formCell');
-            if (!cell || !cell.getClientRects().length) return;
+            if (!field) return;
+            var controls = field instanceof RadioNodeList ? Array.from(field) : [field];
+            var cell = controls[0].closest('.formElement, .formCell');
+            if (!cell || controls.some(function (el) { return el.type === 'hidden' || !cell.contains(el); })) return;
+
+            // Разгъваме само секцията с грешка. Ако полето още е скрито, оставяме съобщението горе.
+            var row = cell.closest('tr.hiddenFormRow');
+            var group = row && row.className.match(/(?:^|\s)fs(\d+)(?:\s|$)/);
+            if (group && !row.getClientRects().length && form.querySelector('.fs-toggle' + group[1] + ':not(.openToggleRow)')) {
+                toggleFormGroup(group[1], form);
+            }
+            if (!cell.getClientRects().length) return;
             var summary = item.closest('.formError');
             var message = document.createElement('div');
             message.id = 'v2-field-error-' + (++errorId);
@@ -255,8 +261,10 @@ function v2InitForms(labels) {
             message.setAttribute('role', 'alert');
             while (item.firstChild) message.appendChild(item.firstChild);
             cell.appendChild(message);
-            field.setAttribute('aria-invalid', 'true');
-            field.setAttribute('aria-describedby', ((field.getAttribute('aria-describedby') || '') + ' ' + message.id).trim());
+            controls.forEach(function (el) {
+                el.setAttribute('aria-invalid', 'true');
+                el.setAttribute('aria-describedby', ((el.getAttribute('aria-describedby') || '') + ' ' + message.id).trim());
+            });
             item.remove();
             if (!summary.querySelector('li')) summary.hidden = true;
         });
@@ -316,45 +324,6 @@ function v2InitForms(labels) {
             });
         });
     }).observe(content, {childList:true, subtree:true});
-}
-
-
-/** Съкращаваме приложените условия, без да променяме стойности или "Още филтри". */
-function v2InitMobileFilter(form, labels) {
-    // refreshForm заменя само формата. Запазваме отворения филтър и обновяваме обобщението.
-    var previous = form.previousElementSibling;
-    var expanded = false;
-    if (previous && previous.matches('.v2-filter-toggle')) {
-        expanded = previous.getAttribute('aria-expanded') === 'true';
-        previous.remove();
-    }
-    if (!form.querySelector('input:not([type=hidden]), select') || form.querySelector('.formError, .formWarning')) return;
-    var parts = [];
-    Array.from(form.elements).forEach(function (field) {
-        if (!field.name || field.disabled || !field.value || field.matches('button, [type=hidden], [type=submit], [type=button], [type=password], [type=file]')) return;
-        var text = field.value;
-        if (field.matches('select')) {
-            text = Array.from(field.selectedOptions).map(function (o) { return o.text; }).join(', ');
-        } else if (field.matches('[type=radio], [type=checkbox]')) {
-            if (!field.checked) return;
-            text = field.labels && field.labels.length ? field.labels[0].textContent : field.title;
-        }
-        if (text && !parts.includes(text.trim())) parts.push(text.trim());
-    });
-    var button = document.createElement('button');
-    button.type = 'button';
-    button.className = 'v2-filter-toggle';
-    button.textContent = parts.length ? parts.slice(0, 3).join(' · ') + (parts.length > 3 ? ' +' + (parts.length - 3) : '') : labels.filters;
-    button.setAttribute('aria-label', labels.filters + ' ' + parts.join(', '));
-    if (form.getAttribute('id')) button.setAttribute('aria-controls', form.getAttribute('id'));
-    button.setAttribute('aria-expanded', String(expanded));
-    form.before(button);
-    form.addEventListener('invalid', function () { button.setAttribute('aria-expanded', 'true'); }, true);
-    button.onclick = function () {
-        var open = button.getAttribute('aria-expanded') !== 'true';
-        button.setAttribute('aria-expanded', String(open));
-        if (open && typeof render_setTwoColsFilterWidth === 'function') render_setTwoColsFilterWidth();
-    };
 }
 
 
