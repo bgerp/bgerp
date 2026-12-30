@@ -134,7 +134,7 @@ class cat_ImportedProductDriver extends cat_ProductDriver
         $tpl->placeObject($data->row);
         
         $Embedder = cls::get($data->Embedder);
-        $params = $Embedder->getParams($data->rec);
+        $params = ($Embedder instanceof cat_Products) ? $Embedder->getParams($data->rec) : $this->getParams($Embedder->getClassId(), $data->rec);
 
         // В сингъла наследените от групите се виждат само от потребители с роля debug
         if (($data->isSingle ?? null) === true && ($Embedder instanceof cat_Products) && !haveRole('debug')) {
