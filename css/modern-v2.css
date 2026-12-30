@@ -936,7 +936,8 @@ body > *,
       display: none; }
   #v2-notifications .v2-notify-list {
     overflow-y: auto;
-    overscroll-behavior: contain; }
+    overscroll-behavior: contain;
+    scroll-padding-top: 2.25em; }
   #v2-notifications .v2-notify-actions:has(.v2-notify-status:not(:empty)) {
     position: sticky;
     bottom: 0;
@@ -945,6 +946,11 @@ body > *,
     font-size: 0.95em;
     line-height: 1.3; }
     #v2-notifications .v2-notify-items h3 {
+      position: sticky;
+      top: 0;
+      z-index: 1;
+      background: var(--ui-surface);
+      box-shadow: 0 1px var(--ui-border);
       margin: 0;
       padding: 12px 14px 5px;
       font-size: 0.78em;
@@ -8131,11 +8137,10 @@ fieldset.top-tab-content + fieldset.top-tab-content {
    */    .modern-v2 .document .header .document-title-group .document-name {
       font-weight: 600;
       color: var(--ui-heading) !important; }
-    .modern-v2 .document .header .document-title-group .document-state-bracket {
-      display: none; }
     .modern-v2 .document .header .document-title-group .document-state-label {
       display: inline-block;
       vertical-align: middle;
+      margin-inline-start: 5px;
       max-width: 100%;
       box-sizing: border-box;
       padding: 1px 6px;

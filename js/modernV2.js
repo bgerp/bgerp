@@ -458,7 +458,7 @@ function v2InitNotifications() {
             return current && current.msg === item.msg && current.time === item.time;
         });
         var box = $list[0].getBoundingClientRect();
-        $items.children('a').each(function (i) {
+        $items.find('a').each(function (i) {
             var rect = this.getBoundingClientRect();
             if (rect.top >= box.bottom) return false;
             if (rect.bottom <= box.top) return;
@@ -537,25 +537,26 @@ function v2InitNotifications() {
                     version = result.version;
                     hasMore = result.more;
                     $title.text(result.recent ? labels.recent : labels.pending);
-                    var rows = document.createDocumentFragment();
                     // Датата може да продължава от предишната порция.
+                    var group = $items[0].lastElementChild;
                     var previous = currentItems[result.offset - 1];
                     result.items.forEach(function (item) {
-                        if (item.day && item.day !== (previous && previous.day)) {
-                            rows.appendChild($('<h3>').text(item.day)[0]);
+                        if (!previous || item.day !== previous.day) {
+                            group = document.createElement('section');
+                            group.appendChild($('<h3>').text(item.day)[0]);
+                            $items[0].appendChild(group);
                         }
                         previous = item;
                         var $link = $('<a>').attr('href', item.url).addClass(result.recent ? 'v2-notify-recent' : 'v2-notify-' + item.priority);
                         $link[0].dataset.notificationId = item.id;
                         $link.append($('<time>').attr('title', item.time).text(item.hour), $('<span>').text(item.msg));
-                        rows.appendChild($link[0]);
+                        group.appendChild($link[0]);
                     });
-                    $items.append(rows);
                 }
                 $status.text(currentItems.length ? '' : labels.empty);
                 $more.text(moreText).prop('hidden', !hasMore);
                 if (anchor && anchor.index >= 0) {
-                    var row = $items.children('a')[anchor.index];
+                    var row = $items.find('a')[anchor.index];
                     $list[0].scrollTop += row.getBoundingClientRect().top - anchor.top;
                 }
             })
