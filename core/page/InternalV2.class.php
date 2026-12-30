@@ -172,7 +172,16 @@ class core_page_InternalV2 extends core_page_InternalModern
             'copied' => tr('Копирано||Copied'),
             'selected' => tr('Текстът е маркиран||Text selected'),
         );
-        jquery_Jquery::run($this, 'v2Init(' . json_encode($comboLabels) . ', ' . json_encode($cellLabels) . ', ' . sbf('css/modern-v2-editor.css') . ');');
+        $uiLabels = array(
+            'undo' => tr('Върни||Restore'),
+            'empty' => tr('Върни празно поле||Restore empty field'),
+            'tabs' => tr('Всички табове||All tabs'),
+            'filters' => tr('Филтри||Filters'),
+            'collapse' => tr('Свий блока||Collapse block'),
+            'expand' => tr('Разгъни блока||Expand block'),
+            'active' => tr('Активни известия на тази страница||Active notifications on this page'),
+        );
+        jquery_Jquery::run($this, 'v2Init(' . json_encode($comboLabels) . ', ' . json_encode($cellLabels) . ', ' . sbf('css/modern-v2-editor.css') . ', ' . json_encode($uiLabels) . ');');
         jquery_Jquery::run($this, 'scrollToHash();');
         
         if (Mode::is('screenMode', 'narrow')) {

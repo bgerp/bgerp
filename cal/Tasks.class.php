@@ -652,7 +652,8 @@ class cal_Tasks extends embed_Manager
         }
         
         
-        $row->progress = "<span class='progress' style='color:{$grey};{$bold}{$lineTh}'>{$progressStr}</span>";
+        $progressStyle = core_page_Wrapper::isInternalV2() ? '--task-progress:' . max(0, $progressPx) . '%;' : '';
+        $row->progress = "<span class='progress' style='{$progressStyle}color:{$grey};{$bold}{$lineTh}'>{$progressStr}</span>";
         
         // Ако имаме само начална дата на задачата
         if (($rec->timeStart ?? null) && !($rec->timeEnd ?? null)) {
