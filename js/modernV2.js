@@ -3,7 +3,7 @@
  * сгъваем ляв панел, падащи менюта в горната лента, търсене.
  * Акордеонът на навигацията и отметките се ползват от modernTheme.js.
  */
-function v2Init(comboLabels, cellLabels, editorCss) {
+function v2Init(comboLabels, cellLabels, editorCss, uiLabels) {
     v2InitDarkMode(editorCss);
     v2InitIcons();
     v2InitReadHints();
@@ -173,9 +173,238 @@ function v2Init(comboLabels, cellLabels, editorCss) {
 
     setMaxWidth();
 
-    if ($('body').hasClass('narrow')) {
-        v2InitTabRows();
+    if (uiLabels && !isEmbed) {
+        v2InitForms(uiLabels);
+        v2InitPortal(uiLabels);
     }
+    if ($('body').hasClass('narrow')) {
+        v2InitTabRows(uiLabels);
+        if (cellLabels) {
+            $('<button type="button" class="v2-search-close">×</button>').attr('aria-label', cellLabels.close)
+                .appendTo($search).on('click', function () { $search.removeClass('open'); });
+        }
+    }
+}
+
+
+/** В "За системата" преместваме съществуващите възли, за да останат връзките и AJAX статусите. */
+function v2InitAbout() {
+    var list = document.querySelector('.modern-v2 .center-content > .detail-info > .scrollable > ul.list-group');
+    if (!list) return false;
+    var box = list.parentElement;
+    var page = box.closest('.center-content');
+    if (page.classList.contains('v2-about')) return true;
+    page.classList.add('v2-about');
+
+    var headings = box.querySelectorAll(':scope > h1, :scope > h3, :scope > h4');
+    if (headings.length) {
+        var head = document.createElement('div');
+        head.className = 'v2-about-heading';
+        box.insertBefore(head, headings[0]);
+        headings.forEach(function (heading) { head.appendChild(heading); });
+    }
+
+    Array.from(list.children).forEach(function (item) {
+        var first = item.firstElementChild;
+        if (!first) return;
+        // Данните са "надпис: <b>стойност</b>". Произволното съдържание остава на цял ред.
+        if (first.matches('b') && first === item.lastElementChild) {
+            item.classList.add('v2-about-value');
+            return;
+        }
+        if (!first.matches('div') || first.children.length || !first.nextElementSibling) return;
+        var section = document.createElement('details');
+        var title = document.createElement('summary');
+        title.textContent = first.textContent.trim().replace(/:$/, '');
+        first.remove();
+        section.open = !item.firstElementChild.matches('table') || !document.body.classList.contains('narrow');
+        section.appendChild(title);
+        while (item.firstChild) section.appendChild(item.firstChild);
+        item.appendChild(section);
+        item.classList.add('v2-about-section');
+    });
+    return true;
+}
+
+
+/** Маркировката на основното действие и грешките следва подмените на формата при refreshForm. */
+function v2InitForms(labels) {
+    var narrow = document.body.classList.contains('narrow');
+    var initial = new WeakMap();
+    var errorId = 0;
+
+    function prepare(form) {
+        if (narrow && form.closest('.listFilter')) {
+            v2InitMobileFilter(form, labels);
+            return;
+        }
+        if (form.method !== 'post' || !form.querySelector('.vertical .formTable')) return;
+        var buttons = form.querySelectorAll('.formToolbar input[type="submit"]:not(:disabled):not(.btn-disabled)');
+        var main = Array.from(buttons).find(function (b) { return b.name === 'Cmd[save]'; }) || buttons[0];
+        buttons.forEach(function (b) { b.classList.toggle('v2-secondary', b !== main); });
+
+        form.querySelectorAll('.formError li[data-error-for]').forEach(function (item) {
+            var field = form.elements.namedItem(item.dataset.errorFor);
+            if (!field || !field.closest || field.type === 'hidden') return;
+            var cell = field.closest('.formElement, .formCell');
+            if (!cell || !cell.getClientRects().length) return;
+            var summary = item.closest('.formError');
+            var message = document.createElement('div');
+            message.id = 'v2-field-error-' + (++errorId);
+            message.className = 'v2-field-error';
+            message.setAttribute('role', 'alert');
+            while (item.firstChild) message.appendChild(item.firstChild);
+            cell.appendChild(message);
+            field.setAttribute('aria-invalid', 'true');
+            field.setAttribute('aria-describedby', ((field.getAttribute('aria-describedby') || '') + ' ' + message.id).trim());
+            item.remove();
+            if (!summary.querySelector('li')) summary.hidden = true;
+        });
+
+        // Пазим само стойността при отваряне на обикновено поле за редактиране.
+        var id = form.elements.namedItem('id');
+        if (!id || !id.value || !(form.getAttribute('id') || '').endsWith('-EditForm')) return;
+        var fields = form.querySelectorAll('.vFormField input, .vFormField textarea, .vFormField select');
+        fields.forEach(function (field) {
+            if (initial.has(field) || !field.name || field.readOnly || field.disabled || field.multiple ||
+                !/^(text|search|email|tel|url|number|date|time|textarea|select-one)$/.test(field.type) ||
+                field.matches('.combo, .inputError, [autocomplete="one-time-code"]') || field.closest('.richEdit') ||
+                !field.closest('.formElement, .formCell')) return;
+            var option = field.selectedOptions && field.selectedOptions[0];
+            initial.set(field, {value: field.value, text: option ? option.text : field.value});
+        });
+    }
+
+    $(document).on('input.v2Undo change.v2Undo', 'form .vFormField :input', function () {
+        var field = this;
+        var old = initial.get(field);
+        if (!old) return;
+        var changed = field.value !== old.value;
+        field.classList.toggle('v2-changed', changed);
+        if (!changed) {
+            if (old.button) old.button.remove();
+            return;
+        }
+        if (!old.button) {
+            var button = document.createElement('button');
+            button.type = 'button';
+            button.className = 'v2-undo';
+            var preview = old.text.length > 50 ? old.text.slice(0, 49) + '…' : old.text;
+            button.textContent = old.value ? labels.undo + ' "' + preview + '"' : labels.empty;
+            button.onclick = function () {
+                if (field.disabled || field.readOnly) return;
+                if (field.options && !Array.from(field.options).some(function (o) { return o.value === old.value; })) return;
+                field.value = old.value;
+                field.focus();
+                field.dispatchEvent(new Event('input', {bubbles:true}));
+                field.dispatchEvent(new Event('change', {bubbles:true}));
+            };
+            old.button = button;
+        }
+        if (!old.button.isConnected) field.closest('.formElement, .formCell').appendChild(old.button);
+    });
+
+    var content = document.querySelector('.v2-content');
+    if (!content) return;
+    content.querySelectorAll('form').forEach(prepare);
+    new MutationObserver(function (changes) {
+        changes.forEach(function (change) {
+            change.addedNodes.forEach(function (node) {
+                if (node.nodeType !== 1 || !node.isConnected) return;
+                if (node.matches('form')) prepare(node);
+                else if (node.childElementCount) node.querySelectorAll('form').forEach(prepare);
+            });
+        });
+    }).observe(content, {childList:true, subtree:true});
+}
+
+
+/** Съкращаваме приложените условия, без да променяме стойности или "Още филтри". */
+function v2InitMobileFilter(form, labels) {
+    // refreshForm заменя само формата. Запазваме отворения филтър и обновяваме обобщението.
+    var previous = form.previousElementSibling;
+    var expanded = false;
+    if (previous && previous.matches('.v2-filter-toggle')) {
+        expanded = previous.getAttribute('aria-expanded') === 'true';
+        previous.remove();
+    }
+    if (!form.querySelector('input:not([type=hidden]), select') || form.querySelector('.formError, .formWarning')) return;
+    var parts = [];
+    Array.from(form.elements).forEach(function (field) {
+        if (!field.name || field.disabled || !field.value || field.matches('button, [type=hidden], [type=submit], [type=button], [type=password], [type=file]')) return;
+        var text = field.value;
+        if (field.matches('select')) {
+            text = Array.from(field.selectedOptions).map(function (o) { return o.text; }).join(', ');
+        } else if (field.matches('[type=radio], [type=checkbox]')) {
+            if (!field.checked) return;
+            text = field.labels && field.labels.length ? field.labels[0].textContent : field.title;
+        }
+        if (text && !parts.includes(text.trim())) parts.push(text.trim());
+    });
+    var button = document.createElement('button');
+    button.type = 'button';
+    button.className = 'v2-filter-toggle';
+    button.textContent = parts.length ? parts.slice(0, 3).join(' · ') + (parts.length > 3 ? ' +' + (parts.length - 3) : '') : labels.filters;
+    button.setAttribute('aria-label', labels.filters + ' ' + parts.join(', '));
+    if (form.getAttribute('id')) button.setAttribute('aria-controls', form.getAttribute('id'));
+    button.setAttribute('aria-expanded', String(expanded));
+    form.before(button);
+    form.addEventListener('invalid', function () { button.setAttribute('aria-expanded', 'true'); }, true);
+    button.onclick = function () {
+        var open = button.getAttribute('aria-expanded') !== 'true';
+        button.setAttribute('aria-expanded', String(open));
+        if (open && typeof render_setTwoColsFilterWidth === 'function') render_setTwoColsFilterWidth();
+    };
+}
+
+
+/** Запазваме състоянието при подмяна на съдържанието на отделен портален блок. */
+function v2InitPortal(labels) {
+    var narrow = document.body.classList.contains('narrow');
+    document.querySelectorAll('[id^="blockPortal_"]').forEach(function (block) {
+        var notices = block.classList.contains('bgerp_drivers_Notifications');
+        if (narrow && !notices) return;
+        var folded = false;
+        function prepare() {
+            var head = block.querySelector('.portal > .legend');
+            if (!head) return;
+            var panel = head.parentElement;
+            if (notices) {
+                var place = narrow ? document.getElementById('tab_' + block.id) : head.firstElementChild;
+                if (place) {
+                    var count = panel.querySelectorAll('a.notification-active').length;
+                    var badge = place.querySelector('.v2-notice-count');
+                    if (!badge) {
+                        badge = document.createElement('span');
+                        badge.className = 'v2-notice-count';
+                        badge.title = labels.active;
+                        place.appendChild(badge);
+                    }
+                    badge.textContent = count;
+                    badge.hidden = !count;
+                }
+            }
+            if (narrow || head.querySelector('.v2-block-toggle')) return;
+            var button = document.createElement('button');
+            button.className = 'v2-block-toggle';
+            button.type = 'button';
+            function sync() {
+                panel.classList.toggle('v2-block-folded', folded);
+                button.setAttribute('aria-expanded', String(!folded));
+                button.title = folded ? labels.expand : labels.collapse;
+                button.setAttribute('aria-label', button.title);
+            }
+            button.onclick = function () {
+                folded = !folded;
+                sync();
+                if (!folded) window.dispatchEvent(new Event('resize'));
+            };
+            head.appendChild(button);
+            sync();
+        }
+        prepare();
+        new MutationObserver(prepare).observe(block, {childList:true});
+    });
 }
 
 
@@ -229,7 +458,7 @@ function v2InitNotifications() {
             return current && current.msg === item.msg && current.time === item.time;
         });
         var box = $list[0].getBoundingClientRect();
-        $items.children().each(function (i) {
+        $items.children('a').each(function (i) {
             var rect = this.getBoundingClientRect();
             if (rect.top >= box.bottom) return false;
             if (rect.bottom <= box.top) return;
@@ -292,7 +521,7 @@ function v2InitNotifications() {
                     if (!result.offset) {
                         anchor = scrollAnchor(result.items);
                         // Събираме порциите до видимите редове. Ако вече липсват, не четем целия списък.
-                        var limit = $items[0].childElementCount + Math.max(0, count - renderedCount);
+                        var limit = currentItems.length + Math.max(0, count - renderedCount);
                         if (anchor.missing && result.more && result.items.length <= limit) {
                             return load(0, result);
                         }
@@ -309,18 +538,24 @@ function v2InitNotifications() {
                     hasMore = result.more;
                     $title.text(result.recent ? labels.recent : labels.pending);
                     var rows = document.createDocumentFragment();
+                    // Датата може да продължава от предишната порция.
+                    var previous = currentItems[result.offset - 1];
                     result.items.forEach(function (item) {
-                        var $link = $('<a>').attr('href', item.url).addClass('v2-notify-' + item.priority).text(item.msg);
+                        if (item.day && item.day !== (previous && previous.day)) {
+                            rows.appendChild($('<h3>').text(item.day)[0]);
+                        }
+                        previous = item;
+                        var $link = $('<a>').attr('href', item.url).addClass(result.recent ? 'v2-notify-recent' : 'v2-notify-' + item.priority);
                         $link[0].dataset.notificationId = item.id;
-                        $link.append($('<time>').text(item.time));
+                        $link.append($('<time>').attr('title', item.time).text(item.hour), $('<span>').text(item.msg));
                         rows.appendChild($link[0]);
                     });
                     $items.append(rows);
                 }
-                $status.text($items.children().length ? '' : labels.empty);
+                $status.text(currentItems.length ? '' : labels.empty);
                 $more.text(moreText).prop('hidden', !hasMore);
                 if (anchor && anchor.index >= 0) {
-                    var row = $items[0].children[anchor.index];
+                    var row = $items.children('a')[anchor.index];
                     $list[0].scrollTop += row.getBoundingClientRect().top - anchor.top;
                 }
             })
@@ -377,17 +612,17 @@ function v2InitNotifications() {
         v2CloseDropdowns();
     });
     $more.on('click', function () {
-        if (!request) load(retryOffset === null ? $items.children().length : retryOffset);
+        if (!request) load(retryOffset === null ? currentItems.length : retryOffset);
     });
     $new.on('click', function () {
         $list.scrollTop(0);
         updateNewButton(0);
-        $items[0].firstElementChild.focus({preventScroll: true});
+        $items[0].querySelector('a').focus({preventScroll: true});
     });
     $list.on('scroll', function () {
         if (this.scrollTop <= 0) updateNewButton(0);
         if (!request && retryOffset === null && hasMore && $menu.hasClass('open') && this.scrollTop + this.clientHeight >= this.scrollHeight - 80) {
-            load($items.children().length);
+            load(currentItems.length);
         }
     });
     $(window).on('pagehide', function () {
@@ -495,14 +730,49 @@ function v2InitUserAvatars() {
 
 
 /** Местим само реда на отрязания таб, без вертикално превъртане на страницата. */
-function v2InitTabRows() {
+function v2InitTabRows(labels) {
+    // Собственият select на телефона отваря и табовете извън екрана.
+    // Кликът отива към оригиналния таб, включително при AJAX и права само за четене.
+    function tabPicker(row) {
+        if (!labels || row.closest('.alphabet')) return;
+        var picker = row.querySelector(':scope > .v2-tab-picker');
+        if (picker) picker.remove();
+        var holder = row.querySelector('.row-holder');
+        if (!holder || !row.clientWidth ||
+            (row.scrollWidth <= row.clientWidth && holder.scrollWidth <= holder.clientWidth)) return;
+        var tabs = Array.from(holder.querySelectorAll('.tab')).filter(function (tab) {
+            return tab.offsetWidth && tab.closest('.tab-row') === row;
+        });
+        if (tabs.length < 2) return;
+
+        picker = document.createElement('label');
+        picker.className = 'v2-tab-picker';
+        var select = document.createElement('select');
+        select.setAttribute('aria-label', labels.tabs);
+        tabs.forEach(function (tab, i) {
+            var title = tab.querySelector('.tab-title');
+            var option = new Option((title || tab).textContent.trim() || tab.title, i);
+            option.disabled = !tab.querySelector('a');
+            select.add(option);
+            option.selected = tab.classList.contains('selected');
+        });
+        select.onchange = function () {
+            var tab = tabs[select.value];
+            if (tab && tab.querySelector('a')) tab.click();
+        };
+        picker.appendChild(select);
+        row.appendChild(picker);
+    }
+
     function revealSelected(root) {
+        $(root).find('.tab-row').each(function () { tabPicker(this); });
         $(root).find('.tab-row .tab.selected').each(function () {
             // При основните табове се превърта .tab-row, при вътрешните – .row-holder.
             var row = this.closest('.tab-row');
             var scroller = this.closest('.ef-drag-scroll, .row-holder');
             if (!scroller || scroller.scrollWidth <= scroller.clientWidth) scroller = row;
-            var width = scroller.clientWidth;
+            var picker = row.querySelector(':scope > .v2-tab-picker');
+            var width = scroller.clientWidth - (picker && scroller === row ? picker.offsetWidth : 0);
             if (!width || scroller.scrollWidth <= width) return;
 
             var tab = this.getBoundingClientRect();
@@ -1464,7 +1734,7 @@ function v2InitIcons() {
         addIcon('html.v2-dark .modern-v2 ', image(darkStrokes[group.color] || group.color, shapes), 'screen');
         if (name.indexOf('img/16/') === 0) {
             var white = image('#ffffff', group.shapes.replace(/ stroke='[^']*'/g, ''));
-            styles.sheet.insertRule('.modern-v2 form[method="post"] input[type="submit"]' + bg +
+            styles.sheet.insertRule('.modern-v2 form[method="post"] input[type="submit"]:not(.v2-secondary)' + bg +
                 ', .modern-v2 .core-pack-state-draft .btns a' + bg + '{background-image:' + white + ' !important;}');
         }
         used[id] = true;
