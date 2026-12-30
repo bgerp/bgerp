@@ -3679,12 +3679,9 @@ $swipe-active-tab-color: $ui-heading;
             min-height: 500px;
         }
     }
-    .portal {
-        margin-top: 0 !important;
-        box-shadow: none;
-        border: none !important;
-        border-radius: 0 !important;
-    }
+    // Цветният блок е отделна карта под табовете, както на широк екран
+    .swipe-tab-content { padding-top: 10px; }
+    .portal { margin: 0 2px 12px !important; }
     .swipe-tab {
         outline: none;
         display: flex !important;

@@ -4247,11 +4247,10 @@ div.tab-control.alphabet div.tab-row .ef-drag-scroll .tab.selected {
     @media screen and (min-width: 767px) {
       .slick-initialized .swipe-tab-content {
     min-height: 500px; } }
+  .slick-initialized .swipe-tab-content {
+    padding-top: 10px; }
   .slick-initialized .portal {
-    margin-top: 0 !important;
-    box-shadow: none;
-    border: none !important;
-    border-radius: 0 !important; }
+    margin: 0 2px 12px !important; }
   .slick-initialized .swipe-tab {
     outline: none;
     display: flex !important;
