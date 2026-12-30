@@ -4003,13 +4003,13 @@ h2 .button.btn-settings {
     &.state-hidden { @include v2-doc-header($st-hidden); }
 }
 
-.document .state.state-draft { @include v2-label($st-draft); }
-.document .state.state-active { @include v2-label($st-active); }
-.document .state.state-opened { @include v2-label($st-opened); }
+.document .state.state-draft { @include v2-label($st-draft, 24%); }
+.document .state.state-active { @include v2-label($st-active, 34%); }
+.document .state.state-opened { @include v2-label($st-opened, 26%); }
 .document .state.state-pending { @include v2-label($st-pending); }
-.document .state.state-closed { @include v2-label($st-closed); }
-.document .state.state-stopped { @include v2-label($st-stopped); }
-.document .state.state-rejected { @include v2-label($st-rejected); }
+.document .state.state-closed { @include v2-label($st-closed, 12%); }
+.document .state.state-stopped { @include v2-label($st-stopped, 34%); }
+.document .state.state-rejected { @include v2-label($st-rejected, 15%); }
 .document .state.state-template { @include v2-label($st-template); }
 .document .state {
     display: inline-block;
@@ -5753,10 +5753,12 @@ html.v2-embed body.narrow .aiChat-askFields div.richEdit textarea[name="question
         }
         .document-state:not(:empty) {
             order: 1;
+            flex-basis: 100%;
             max-width: 100%;
             padding-bottom: 3px;
             font-size: 0.9em;
             color: $ui-text-soft !important;
+            .document-state-label:first-child { margin-inline-start: 0; }
         }
     }
 
@@ -7408,7 +7410,22 @@ fieldset.top-tab-content + fieldset.top-tab-content {
         box-shadow: inset 0 -3px var(--ui-accent-strong-text, var(--ui-accent-strong));
     }
 
+    .modern-v2 .listTable .number-block {
+        color: $ui-text-soft;
+        background: $ui-bg-soft;
+        border-color: $ui-border-strong;
+        box-shadow: none;
+    }
+
+    .modern-v2 .v2-content {
+        .listTable .quiet:not(.richtext *), .document .quiet:not(.richtext *), .summary-block .quiet,
+        .select2-selection--single .select2-selection__placeholder { color: $ui-text-muted; }
+        .listTitle > .green, .state-opened-link > a { color: var(--ui-positive, #166534); }
+        .doc_Folders .listTable td > span[style*="color:#5a6"] { color: var(--ui-positive, #166534) !important; }
+    }
+
     .modern-v2 form[method="post"] .vertical {
+        .keylist input:not(:checked):not(:disabled) + label { color: $ui-text-soft; }
         .form-required-label:before, .mandatoryMiddleCaption > .formMiddleCaption:before {
             content: "*";
             color: var(--ui-accent-text);
@@ -7433,7 +7450,7 @@ fieldset.top-tab-content + fieldset.top-tab-content {
             overflow-wrap: anywhere;
         }
         button.v2-undo {
-            max-width: 24em;
+            max-width: unquote("min(24em, 100%)");
             text-align: left;
             background: transparent;
             border: none;
@@ -7524,7 +7541,9 @@ fieldset.top-tab-content + fieldset.top-tab-content {
             }
             .portal-forecast {
                 display: inline-grid;
-                grid-template-columns: unquote("5ch 2.4ch 4.5ch auto 26px");
+                // Свободното място остава пред иконата, за да няма празнина след "~".
+                grid-template-columns: unquote("4.5ch 1.7ch max-content max-content minmax(26px, 1fr)");
+                min-width: unquote("calc(12.5ch + 26px)");
                 align-items: center;
                 justify-items: center;
                 margin-left: auto;
@@ -7532,10 +7551,9 @@ fieldset.top-tab-content + fieldset.top-tab-content {
                 font-size: 0.9em;
                 font-variant-numeric: tabular-nums;
                 white-space: nowrap;
-                .forecast-low, .forecast-high { justify-self: end; }
-                .forecast-low { color: $ui-link; }
+                .forecast-low { justify-self: end; color: $ui-link; }
                 .forecast-high { color: var(--ui-negative, #b91c1c); margin-right: 2px; }
-                img { max-width: 24px; max-height: 20px; }
+                img { justify-self: end; max-width: 24px; max-height: 20px; }
             }
             &.portal-cal-today > .title { background: var(--ui-today, #e1fba2); }
             &.portal-cal-tomorrow > .title { background: var(--ui-tomorrow, #ebfbc2); }
@@ -8022,6 +8040,30 @@ fieldset.top-tab-content + fieldset.top-tab-content {
             overflow-wrap: anywhere;
         }
         .vertical .v2-undo { min-height: 44px; }
+        form[method="post"] .vertical {
+            > .formTable, .vFormField {
+                table-layout: fixed;
+                width: 100%;
+            }
+            .formCell > .select2, .select2-search--inline, .select2-search__field {
+                box-sizing: border-box;
+                min-width: 0;
+                max-width: 100% !important;
+            }
+            // Бутонът и надписът остават заедно, дори когато първоначалните колони не се побират.
+            .formCell .keylist tbody:has(> tr > td:nth-child(3) > label) {
+                display: grid;
+                grid-template-columns: unquote("repeat(auto-fit, minmax(min(100%, 6.25em), 1fr))");
+                > tr:not(.hiddenElement) { display: contents; }
+                > tr > td {
+                    display: flex;
+                    align-items: center;
+                    min-width: 0;
+                    max-width: none !important;
+                }
+                label { white-space: normal; overflow-wrap: anywhere; }
+            }
+        }
     }
 }
 

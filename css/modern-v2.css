@@ -4443,7 +4443,7 @@ h2 .button.btn-settings {
 .document .state.state-draft {
   background-color: rgba(0, 0, 0, 0) !important;
   color: #0891b2;
-  color: color-mix(in srgb, #0891b2, white var(--ui-tint, 0%));
+  color: color-mix(in srgb, #0891b2, var(--ui-label-target, var(--ui-heading)) var(--ui-tint, 24%));
   box-shadow: inset 0 0 0 1px rgba(8, 145, 178, 0.45);
   border-radius: 5px;
   padding: 0 5px; }
@@ -4451,7 +4451,7 @@ h2 .button.btn-settings {
 .document .state.state-active {
   background-color: rgba(0, 0, 0, 0) !important;
   color: #ea7a12;
-  color: color-mix(in srgb, #ea7a12, white var(--ui-tint, 0%));
+  color: color-mix(in srgb, #ea7a12, var(--ui-label-target, var(--ui-heading)) var(--ui-tint, 34%));
   box-shadow: inset 0 0 0 1px rgba(234, 122, 18, 0.45);
   border-radius: 5px;
   padding: 0 5px; }
@@ -4459,7 +4459,7 @@ h2 .button.btn-settings {
 .document .state.state-opened {
   background-color: rgba(0, 0, 0, 0) !important;
   color: #16a34a;
-  color: color-mix(in srgb, #16a34a, white var(--ui-tint, 0%));
+  color: color-mix(in srgb, #16a34a, var(--ui-label-target, var(--ui-heading)) var(--ui-tint, 26%));
   box-shadow: inset 0 0 0 1px rgba(22, 163, 74, 0.45);
   border-radius: 5px;
   padding: 0 5px; }
@@ -4475,7 +4475,7 @@ h2 .button.btn-settings {
 .document .state.state-closed {
   background-color: rgba(0, 0, 0, 0) !important;
   color: #6b7280;
-  color: color-mix(in srgb, #6b7280, white var(--ui-tint, 0%));
+  color: color-mix(in srgb, #6b7280, var(--ui-label-target, var(--ui-heading)) var(--ui-tint, 12%));
   box-shadow: inset 0 0 0 1px rgba(107, 114, 128, 0.45);
   border-radius: 5px;
   padding: 0 5px; }
@@ -4483,7 +4483,7 @@ h2 .button.btn-settings {
 .document .state.state-stopped {
   background-color: rgba(0, 0, 0, 0) !important;
   color: #c98a00;
-  color: color-mix(in srgb, #c98a00, white var(--ui-tint, 0%));
+  color: color-mix(in srgb, #c98a00, var(--ui-label-target, var(--ui-heading)) var(--ui-tint, 34%));
   box-shadow: inset 0 0 0 1px rgba(201, 138, 0, 0.45);
   border-radius: 5px;
   padding: 0 5px; }
@@ -4491,7 +4491,7 @@ h2 .button.btn-settings {
 .document .state.state-rejected {
   background-color: rgba(0, 0, 0, 0) !important;
   color: #dc2626;
-  color: color-mix(in srgb, #dc2626, white var(--ui-tint, 0%));
+  color: color-mix(in srgb, #dc2626, var(--ui-label-target, var(--ui-heading)) var(--ui-tint, 15%));
   box-shadow: inset 0 0 0 1px rgba(220, 38, 38, 0.45);
   border-radius: 5px;
   padding: 0 5px; }
@@ -6128,10 +6128,13 @@ html.v2-embed body.narrow .aiChat-askFields div.richEdit textarea[name="question
       padding: 5px 4px 5px 0; }
     .narrow .single-thread .document .header .document-state:not(:empty) {
       order: 1;
+      flex-basis: 100%;
       max-width: 100%;
       padding-bottom: 3px;
       font-size: 0.9em;
       color: var(--ui-text-soft) !important; }
+      .narrow .single-thread .document .header .document-state:not(:empty) .document-state-label:first-child {
+        margin-inline-start: 0; }
 
   .document div.sharing-history {
     display: flow-root;
@@ -8123,6 +8126,25 @@ fieldset.top-tab-content + fieldset.top-tab-content {
     background-color: var(--ui-accent-soft) !important;
     box-shadow: inset 0 -3px var(--ui-accent-strong-text, var(--ui-accent-strong)); }
 
+  .modern-v2 .listTable .number-block {
+    color: var(--ui-text-soft);
+    background: var(--ui-bg-soft);
+    border-color: var(--ui-border-strong);
+    box-shadow: none; }
+
+    .modern-v2 .v2-content .listTable .quiet:not(.richtext *),
+    .modern-v2 .v2-content .document .quiet:not(.richtext *),
+    .modern-v2 .v2-content .summary-block .quiet,
+    .modern-v2 .v2-content .select2-selection--single .select2-selection__placeholder {
+      color: var(--ui-text-muted); }
+    .modern-v2 .v2-content .listTitle > .green,
+    .modern-v2 .v2-content .state-opened-link > a {
+      color: var(--ui-positive, #166534); }
+    .modern-v2 .v2-content .doc_Folders .listTable td > span[style*="color:#5a6"] {
+      color: var(--ui-positive, #166534) !important; }
+
+    .modern-v2 form[method="post"] .vertical .keylist input:not(:checked):not(:disabled) + label {
+      color: var(--ui-text-soft); }
     .modern-v2 form[method="post"] .vertical .form-required-label:before,
     .modern-v2 form[method="post"] .vertical .mandatoryMiddleCaption > .formMiddleCaption:before {
       content: "*";
@@ -8146,7 +8168,7 @@ fieldset.top-tab-content + fieldset.top-tab-content {
       white-space: normal;
       overflow-wrap: anywhere; }
     .modern-v2 form[method="post"] .vertical button.v2-undo {
-      max-width: 24em;
+      max-width: min(24em, 100%);
       text-align: left;
       background: rgba(0, 0, 0, 0);
       border: none;
@@ -8248,7 +8270,8 @@ fieldset.top-tab-content + fieldset.top-tab-content {
           gap: 2px 6px; }
       .modern-v2 [id^="blockPortal_"] > .portal .portal-cal-day .portal-forecast {
         display: inline-grid;
-        grid-template-columns: 5ch 2.4ch 4.5ch auto 26px;
+        grid-template-columns: 4.5ch 1.7ch max-content max-content minmax(26px, 1fr);
+        min-width: calc(12.5ch + 26px);
         align-items: center;
         justify-items: center;
         margin-left: auto;
@@ -8256,15 +8279,14 @@ fieldset.top-tab-content + fieldset.top-tab-content {
         font-size: 0.9em;
         font-variant-numeric: tabular-nums;
         white-space: nowrap; }
-        .modern-v2 [id^="blockPortal_"] > .portal .portal-cal-day .portal-forecast .forecast-low,
-        .modern-v2 [id^="blockPortal_"] > .portal .portal-cal-day .portal-forecast .forecast-high {
-          justify-self: end; }
         .modern-v2 [id^="blockPortal_"] > .portal .portal-cal-day .portal-forecast .forecast-low {
+          justify-self: end;
           color: var(--ui-link); }
         .modern-v2 [id^="blockPortal_"] > .portal .portal-cal-day .portal-forecast .forecast-high {
           color: var(--ui-negative, #b91c1c);
           margin-right: 2px; }
         .modern-v2 [id^="blockPortal_"] > .portal .portal-cal-day .portal-forecast img {
+          justify-self: end;
           max-width: 24px;
           max-height: 20px; }
       .modern-v2 [id^="blockPortal_"] > .portal .portal-cal-day.portal-cal-today > .title {
@@ -8813,7 +8835,30 @@ fieldset.top-tab-content + fieldset.top-tab-content {
       overflow-x: auto;
       overflow-wrap: anywhere; }
     .narrow.modern-v2 .vertical .v2-undo {
-      min-height: 44px; } }
+      min-height: 44px; }
+      .narrow.modern-v2 form[method="post"] .vertical > .formTable,
+      .narrow.modern-v2 form[method="post"] .vertical .vFormField {
+        table-layout: fixed;
+        width: 100%; }
+      .narrow.modern-v2 form[method="post"] .vertical .formCell > .select2,
+      .narrow.modern-v2 form[method="post"] .vertical .select2-search--inline,
+      .narrow.modern-v2 form[method="post"] .vertical .select2-search__field {
+        box-sizing: border-box;
+        min-width: 0;
+        max-width: 100% !important; }
+      .narrow.modern-v2 form[method="post"] .vertical .formCell .keylist tbody:has(> tr > td:nth-child(3) > label) {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(min(100%, 6.25em), 1fr)); }
+        .narrow.modern-v2 form[method="post"] .vertical .formCell .keylist tbody:has(> tr > td:nth-child(3) > label) > tr:not(.hiddenElement) {
+          display: contents; }
+        .narrow.modern-v2 form[method="post"] .vertical .formCell .keylist tbody:has(> tr > td:nth-child(3) > label) > tr > td {
+          display: flex;
+          align-items: center;
+          min-width: 0;
+          max-width: none !important; }
+        .narrow.modern-v2 form[method="post"] .vertical .formCell .keylist tbody:has(> tr > td:nth-child(3) > label) label {
+          white-space: normal;
+          overflow-wrap: anywhere; } }
 
 @media screen and (min-width: 360px) {
   .narrow.modern-v2 .center-content.v2-about .list-group > .v2-about-value {
