@@ -195,6 +195,7 @@ function v2InitNotifications() {
     var count = Number($bell.text());
     var $title = $menu.find('#v2-notifications-title');
     var $new = $menu.find('.v2-notify-new');
+    var $newCount = $('<span>').appendTo($new);
     var $list = $menu.find('.v2-notify-list');
     var $items = $list.find('.v2-notify-items');
     var $status = $list.find('.v2-notify-status');
@@ -204,27 +205,29 @@ function v2InitNotifications() {
     var request, version = '', hasMore = false, retryOffset = null, renderedCount = count;
     var currentItems = [], itemsAtTop = currentItems;
 
-    function showNewButton(visible) {
-        if (!visible) itemsAtTop = currentItems;
-        $new.prop('hidden', !visible);
+    function updateNewButton(newCount) {
+        if (!newCount) itemsAtTop = currentItems;
+        $newCount.text(newCount ? ' (' + newCount + ')' : '');
+        $new.prop('hidden', !newCount);
     }
 
     function clearList() {
         currentItems = [];
-        showNewButton(false);
+        updateNewButton(0);
         $items.empty();
     }
 
     // Измерваме при получаване на отговора, защото потребителят може да е продължил да превърта.
     function scrollAnchor(items) {
-        var anchor = {index: -1, missing: false};
+        var anchor = {index: -1, missing: false, newCount: 0};
         if ($list.scrollTop() <= 0) return anchor;
         var indexes = new Map();
         items.forEach(function (item, i) { indexes.set(item.id, i); });
-        // Пропускаме отпадналите известия, но помним началото до връщане най-горе.
-        var known = itemsAtTop.find(function (item) { return indexes.has(item.id); });
-        var first = items[0];
-        anchor.hasNew = first && (!known || first.id !== known.id || first.msg !== known.msg || first.time !== known.time);
+        // Новите редове са преди първото непроменено известие от предишния списък.
+        var known = itemsAtTop.find(function (item) {
+            var current = items[indexes.get(item.id)];
+            return current && current.msg === item.msg && current.time === item.time;
+        });
         var box = $list[0].getBoundingClientRect();
         $items.children().each(function (i) {
             var rect = this.getBoundingClientRect();
@@ -239,6 +242,14 @@ function v2InitNotifications() {
                 anchor.top = rect.top;
             }
         });
+        if (known) {
+            anchor.newCount = indexes.get(known.id);
+        } else if (anchor.index >= 0) {
+            anchor.newCount = items.length;
+        } else {
+            // При изцяло сменен списък няма запазен ред, спрямо който да броим.
+            anchor.reset = true;
+        }
         return anchor;
     }
 
@@ -285,10 +296,14 @@ function v2InitNotifications() {
                         if (anchor.missing && result.more && result.items.length <= limit) {
                             return load(0, result);
                         }
+                        if (anchor.reset) $list.scrollTop(0);
                         currentItems = result.items;
-                        showNewButton(anchor.hasNew && !result.recent);
+                        updateNewButton(result.recent ? 0 : anchor.newCount);
                         renderedCount = count;
                         $items.empty();
+                    } else {
+                        // При отпадане на цяла порция разпознаваме и по-старите заредени редове.
+                        currentItems.push.apply(currentItems, result.items);
                     }
                     version = result.version;
                     hasMore = result.more;
@@ -372,11 +387,11 @@ function v2InitNotifications() {
     });
     $new.on('click', function () {
         $list.scrollTop(0);
-        showNewButton(false);
+        updateNewButton(0);
         $items[0].firstElementChild.focus({preventScroll: true});
     });
     $list.on('scroll', function () {
-        if (this.scrollTop <= 0) showNewButton(false);
+        if (this.scrollTop <= 0) updateNewButton(0);
         if (!request && retryOffset === null && hasMore && $menu.hasClass('open') && this.scrollTop + this.clientHeight >= this.scrollHeight - 80) {
             load($items.children().length);
         }
