@@ -29,6 +29,11 @@ $twoColsFilterSummaryMaxWidth: unquote("var(--two-cols-filter-summary-max-width,
 	column-gap: 20px;
 	margin-bottom: 6px;
 
+	// Във flex контейнер clearfix-ът е излишен елемент и отмества обобщението с един column-gap
+	&:after {
+		display: none;
+	}
+
 	.listFilter {
 		flex: 0 1 $twoColsFilterSingleWidth;
 		min-width: 0;
@@ -41,8 +46,7 @@ $twoColsFilterSummaryMaxWidth: unquote("var(--two-cols-filter-summary-max-width,
 		overflow-wrap: break-word;
 		overflow-wrap: anywhere;
 		margin-left: auto;
-		margin-right: auto;
-		transform: translateX(20px);
+		margin-right: 0;
 		align-self: flex-start;
 	}
 
@@ -54,7 +58,6 @@ $twoColsFilterSummaryMaxWidth: unquote("var(--two-cols-filter-summary-max-width,
 		.summary-block {
 			max-width: none;
 			margin: 6px auto 0 $twoColsFilterCaptionOffset;
-			transform: none;
 		}
 	}
 
