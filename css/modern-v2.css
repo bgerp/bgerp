@@ -7306,8 +7306,14 @@ html.v2-embed body.narrow .aiChat-askFields div.richEdit textarea[name="question
   .narrow.modern-v2 .listFilter .toolbar .button {
     box-sizing: border-box;
     height: 38px; }
+  .narrow.modern-v2 .listFilter .formCell input[type="email"],
+  .narrow.modern-v2 .listFilter .hFormField input[type="email"] {
+    box-sizing: border-box;
+    height: 38px; }
   .narrow.modern-v2 .listFilter .formCell input[type="text"],
-  .narrow.modern-v2 .listFilter .hFormField input[type="text"] {
+  .narrow.modern-v2 .listFilter .hFormField input[type="text"],
+  .narrow.modern-v2 .listFilter .formCell input[type="email"],
+  .narrow.modern-v2 .listFilter .hFormField input[type="email"] {
     padding-left: 10px;
     font-size: 18px; }
   .narrow.modern-v2 .listFilter .select2-container .select2-selection--multiple {
@@ -9597,6 +9603,7 @@ fieldset.top-tab-content + fieldset.top-tab-content {
       .narrow.modern-v2 form[method="post"] .vertical .formCell input[type="text"]:not(.typeTable *),
       .narrow.modern-v2 form[method="post"] .vertical .formCell input[type="password"]:not(.typeTable *),
       .narrow.modern-v2 form[method="post"] .vertical .formCell input[type="number"]:not(.typeTable *),
+      .narrow.modern-v2 form[method="post"] .vertical .formCell input[type="email"]:not(.typeTable *),
       .narrow.modern-v2 form[method="post"] .vertical .formCell select:not(.select2-hidden-accessible):not(.typeTable *) {
         box-sizing: border-box;
         height: 38px;
@@ -9749,6 +9756,10 @@ fieldset.top-tab-content + fieldset.top-tab-content {
     .wide.modern-v2 #main-container #packWrapper form[method="post"] .vertical .formElement .select2-container {
       box-sizing: border-box;
       max-width: 100% !important; }
+    .wide.modern-v2 #main-container #packWrapper form[method="post"] .vertical .notAllowEmptyRadioHolder .keylist tr,
+    .wide.modern-v2 #main-container #packWrapper form[method="post"] .vertical .allowEmptyRadioHolder .keylist tr {
+      display: flex;
+      flex-wrap: wrap; }
     .wide.modern-v2 #main-container #packWrapper form[method="post"] .vertical .formElement .richEdit,
     .wide.modern-v2 #main-container #packWrapper form[method="post"] .vertical .formElement .richEdit textarea {
       width: 100% !important;
@@ -9768,8 +9779,78 @@ fieldset.top-tab-content + fieldset.top-tab-content {
     .wide.modern-v2 #main-container.v2-panel-open #packWrapper form[method="post"] .vertical .formElement .select2-container {
       box-sizing: border-box;
       max-width: 100% !important; }
+    .wide.modern-v2 #main-container.v2-panel-open #packWrapper form[method="post"] .vertical .notAllowEmptyRadioHolder .keylist tr,
+    .wide.modern-v2 #main-container.v2-panel-open #packWrapper form[method="post"] .vertical .allowEmptyRadioHolder .keylist tr {
+      display: flex;
+      flex-wrap: wrap; }
     .wide.modern-v2 #main-container.v2-panel-open #packWrapper form[method="post"] .vertical .formElement .richEdit,
     .wide.modern-v2 #main-container.v2-panel-open #packWrapper form[method="post"] .vertical .formElement .richEdit textarea {
       width: 100% !important;
       min-width: 0 !important; } }
+
+/*
+ * =========================================================================
+ * Система » Админ: пакети, миграции, логове
+ * =========================================================================
+ */
+@media screen {
+  /*
+   * Цветът различава адресите и браузърите; случайните двойки цветове често не се четат
+   */    html:not(.v2-dark) .modern-v2 .vislog-ip > span,
+    html:not(.v2-dark) .modern-v2 .vislog-browser {
+      color: var(--ui-text) !important;
+      background-image: linear-gradient(rgba(255, 255, 255, 0.5), rgba(255, 255, 255, 0.5)); }
+    html:not(.v2-dark) .modern-v2 .interface-container[style*="color:orange"] {
+      color: #a34700 !important; }
+
+    .modern-v2 .vislog-ip,
+    .modern-v2 .vislog-ip > span,
+    .modern-v2 .vislog-browser,
+    .modern-v2 .vislog-cnt,
+    .modern-v2 .vislog-country {
+      border-radius: 4px; }
+    .modern-v2 .vislog-ip > span,
+    .modern-v2 .vislog-browser {
+      padding: 1px 4px !important; }
+    .modern-v2 .twoColsFilter .listFilter .vFormField .formFieldCaption {
+      color: var(--ui-text-soft); }
+    .modern-v2 .maintenance {
+      display: block !important;
+      max-width: 760px; }
+    .modern-v2 .maintenance-pack {
+      margin-top: 22px !important;
+      padding: 0 0 6px !important;
+      color: var(--ui-text-soft) !important;
+      background-color: rgba(0, 0, 0, 0) !important;
+      border-bottom: 1px solid var(--ui-border); }
+      .modern-v2 .maintenance-pack > strong {
+        color: var(--ui-heading); }
+      .modern-v2 .maintenance-pack:first-child {
+        margin-top: 8px !important; }
+    .modern-v2 .maintenance-action {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      margin-top: 8px !important; }
+      .modern-v2 .maintenance-action > .button {
+        flex: none;
+        min-width: 190px;
+        margin: 0; }
+    .modern-v2 .elem-holder .deinstall-pack {
+      box-sizing: border-box;
+      width: 16px;
+      height: 16px;
+      padding: 0;
+      background-position: center; }
+
+    .narrow.modern-v2 .maintenance-action {
+      display: block;
+      margin-top: 12px !important; }
+      .narrow.modern-v2 .maintenance-action > .button {
+        display: block;
+        min-width: 0;
+        max-width: 100%;
+        margin-bottom: 4px; }
+    .narrow.modern-v2 .listFilter .vFormField .formCell.formCell > input.jqDateInput.jqDateInput:has(+ .twoColsFilterComboInput) {
+      width: calc(100% - 100px) !important; } }
 

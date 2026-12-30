@@ -6702,7 +6702,9 @@ html.v2-embed body.narrow .aiChat-askFields div.richEdit textarea[name="question
         box-sizing: border-box;
         height: $ui-touch-control-height;
     }
-    .formCell input[type="text"], .hFormField input[type="text"] {
+    .formCell input[type="email"], .hFormField input[type="email"] { box-sizing: border-box; height: $ui-touch-control-height; }
+    .formCell input[type="text"], .hFormField input[type="text"],
+    .formCell input[type="email"], .hFormField input[type="email"] {
         padding-left: 10px;
         font-size: 18px;
     }
@@ -8593,7 +8595,7 @@ fieldset.top-tab-content + fieldset.top-tab-content {
             }
             .formGroup { margin: 18px 0 0; }
             .formCell input[type="text"]:not(.typeTable *), .formCell input[type="password"]:not(.typeTable *),
-            .formCell input[type="number"]:not(.typeTable *),
+            .formCell input[type="number"]:not(.typeTable *), .formCell input[type="email"]:not(.typeTable *),
             .formCell select:not(.select2-hidden-accessible):not(.typeTable *) {
                 box-sizing: border-box;
                 height: $ui-touch-control-height;
@@ -8740,6 +8742,8 @@ fieldset.top-tab-content + fieldset.top-tab-content {
             box-sizing: border-box;
             max-width: 100% !important;
         }
+        // Възможностите за избор минават на нов ред цели, вместо да разширяват формата
+        .notAllowEmptyRadioHolder .keylist tr, .allowEmptyRadioHolder .keylist tr { display: flex; flex-wrap: wrap; }
         // Скриптът задава широчината на редактора в пиксели
         .formElement .richEdit, .formElement .richEdit textarea { width: 100% !important; min-width: 0 !important; }
     }
@@ -8750,4 +8754,65 @@ fieldset.top-tab-content + fieldset.top-tab-content {
 // Отвореният панел отдясно стеснява страницата и на широк екран
 @media screen and (min-width: 1300px) and (max-width: 1560px) {
     .wide.modern-v2 #main-container.v2-panel-open #packWrapper { @include v2-shrink-form; }
+}
+
+/* =========================================================================
+   Система » Админ: пакети, миграции, логове
+   ========================================================================= */
+
+@media screen {
+    /* Цветът различава адресите и браузърите; случайните двойки цветове често не се четат */
+    html:not(.v2-dark) .modern-v2 {
+        .vislog-ip > span, .vislog-browser {
+            color: $ui-text !important;
+            background-image: unquote("linear-gradient(rgba(255, 255, 255, 0.5), rgba(255, 255, 255, 0.5))");
+        }
+        .interface-container[style*="color:orange"] { color: #a34700 !important; }
+    }
+
+    .modern-v2 {
+        .vislog-ip, .vislog-ip > span, .vislog-browser, .vislog-cnt, .vislog-country { border-radius: 4px; }
+        .vislog-ip > span, .vislog-browser { padding: 1px 4px !important; }
+        .twoColsFilter .listFilter .vFormField .formFieldCaption { color: $ui-text-soft; }
+
+        .maintenance { display: block !important; max-width: 760px; }
+        .maintenance-pack {
+            margin-top: 22px !important;
+            padding: 0 0 6px !important;
+            color: $ui-text-soft !important;
+            background-color: transparent !important;
+            border-bottom: 1px solid $ui-border;
+            > strong { color: $ui-heading; }
+            &:first-child { margin-top: 8px !important; }
+        }
+        .maintenance-action {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            margin-top: 8px !important;
+            > .button { flex: none; min-width: 190px; margin: 0; }
+        }
+
+        // Иконата е в самия край на картата, както знакът за невъзможно деинсталиране
+        .elem-holder .deinstall-pack {
+            box-sizing: border-box;
+            width: 16px;
+            height: 16px;
+            padding: 0;
+            background-position: center;
+        }
+    }
+
+    .narrow.modern-v2 {
+        // Дългите надписи не оставят място за обяснението, затова то е под бутона
+        .maintenance-action {
+            display: block;
+            margin-top: 12px !important;
+            > .button { display: block; min-width: 0; max-width: 100%; margin-bottom: 4px; }
+        }
+        // Датата и часът са на един ред
+        .listFilter .vFormField .formCell.formCell > input.jqDateInput.jqDateInput:has(+ .twoColsFilterComboInput) {
+            width: unquote("calc(100% - 100px)") !important;
+        }
+    }
 }
