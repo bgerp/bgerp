@@ -315,6 +315,22 @@ a { color: #155eb5; }
     font-size: 13px;
 }
 .issues .active:last-child h3::before { background: #b66a0c; }
+#copyErrors {
+    display: none;
+    margin: -4px 0 -4px auto;
+    padding: 5px 10px;
+    border: 0;
+    border-radius: 6px;
+    background: #edf5ff;
+    color: #155eb5;
+    font: 600 13px/1.5 system-ui, sans-serif;
+    cursor: pointer;
+}
+.active #copyErrors { display: block; }
+.active #errorCount { margin-left: 0; }
+#copyErrors:hover, #copyErrors:focus { background: #dcecff; }
+.error-copy-text { display: block; width: 100%; height: 8em; padding: 10px; font: inherit; }
+.error-copy-text + #errors { display: none; }
 .issue-list { overflow: auto; max-height: 28vh; font-size: 14px; }
 .issue-list:empty::before { content: attr(data-empty); display: block; padding: 0 14px 12px; color: #536782; }
 .issue-list a {
@@ -373,6 +389,8 @@ a { color: #155eb5; }
 }
 @media (max-width: 380px) {
     #progressTitle, #progressPercents { font-size: 15px; }
+    .issues h3 { gap: 5px; padding-inline: 8px; }
+    #copyErrors { padding-inline: 6px; font-size: 12px; }
     .steps { grid-template-columns: 42% 58%; }
     .menu { font-size: 13px; }
     .stats a, .stats button { padding: 10px; }
@@ -1098,7 +1116,10 @@ if ($step == 'setup') {
 </div>
 <div class="issues" id="issueSummary">
     <section>
-        <h3 id="errorTitle">Грешки <b id="errorCount" aria-live="polite">0</b></h3>
+        <h3 id="errorTitle">Грешки
+            <button type="button" id="copyErrors" aria-controls="errors" aria-live="polite" title="Копирай текста на всички грешки">Копирай всички</button>
+            <b id="errorCount" aria-live="polite">0</b>
+        </h3>
         <div class="issue-list" id="errors" data-empty="Няма записани грешки" aria-labelledby="errorTitle"></div>
     </section>
     <section>
@@ -1123,6 +1144,57 @@ function scrollSetupLog() {
     if (followLog) log.scrollTop = log.scrollHeight;
 }
 window.addEventListener('resize', scrollSetupLog);
+
+var copyErrors = document.getElementById('copyErrors');
+var copyReset;
+copyErrors.onclick = function () {
+    var list = document.getElementById('errors');
+    var messages = [];
+    for (var i = 0; i < list.children.length; i++) {
+        messages.push(list.children[i].textContent.trim());
+    }
+    if (!messages.length) return;
+    var text = messages.join('\n\n');
+
+    function showCopyStatus(label) {
+        clearTimeout(copyReset);
+        copyErrors.textContent = label;
+        copyReset = setTimeout(function () { copyErrors.textContent = 'Копирай всички'; }, 2200);
+    }
+
+    function copied() { showCopyStatus('Копирани ' + messages.length); }
+
+    // При HTTP или отказан достъп до клипборда копираме само текста, без адресите на връзките.
+    function copySelection() {
+        var field = document.createElement('textarea');
+        field.className = 'error-copy-text';
+        field.readOnly = true;
+        field.value = text;
+        field.setAttribute('aria-label', 'Избрани грешки за ръчно копиране');
+        list.parentNode.insertBefore(field, list);
+        field.focus();
+        field.select();
+        var ok = false;
+        try { ok = document.execCommand('copy'); } catch (ignore) {}
+        if (ok) {
+            field.remove();
+            copyErrors.focus();
+            copied();
+        } else {
+            // При пълна забрана оставяме целия текст маркиран за ръчно копиране.
+            showCopyStatus('Копирай ръчно');
+            field.onblur = function () { field.remove(); };
+        }
+    }
+
+    try {
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+            navigator.clipboard.writeText(text).then(copied, copySelection);
+            return;
+        }
+    } catch (ignore) {}
+    copySelection();
+};
 
 function collectSetupIssues(part) {
     // Една промяна е един отчетен ред, независимо от броя оцветени полета в него.
@@ -1196,7 +1268,7 @@ HTML
             </script>\n");
         }
 
-        if (!$running || $result === 'success' || $result === 'failed') {
+        if (!$running || in_array($result, array('success', 'partial', 'failed'), true)) {
             break;
         }
         sleep(2);
@@ -1215,7 +1287,10 @@ HTML
     // Крайният резултат и връзките остават достъпни и при грешка в скрипта за журнала.
     contentFlush("<div id='startHeader' role='status'>");
     if (!$completed) {
-        contentFlush("<h3 class='debug-error'>Неуспешна инициализация. Проверете журнала преди нов опит.</h3>");
+        $status = $result === 'partial'
+            ? 'Инициализацията завърши с грешки. Проверете засегнатите пакети.'
+            : 'Инициализацията е прекъсната. Проверете журнала преди нов опит.';
+        contentFlush("<h3 class='debug-error'>{$status}</h3>");
     } elseif ($hasNotices) {
         contentFlush("<h3 class='wrn'>Инициализацията завърши. Прегледайте съобщенията в журнала.</h3>");
     } else {
@@ -1338,11 +1413,13 @@ if ($step == 'start') {
         if (!core_ProtoSetup::$setupFailed) {
             setupMarkInitialization(true);
             $result = 'success';
+        } else {
+            $result = 'partial';
         }
     } catch (core_exception_Redirect $redirect) {
         file_put_contents(EF_SETUP_LOG_PATH, "<li class='debug-error'>Инициализацията е прекъсната от пренасочване.</li>", FILE_APPEND | LOCK_EX);
     } catch (Throwable $e) {
-        $message = htmlspecialchars($e->getMessage(), ENT_QUOTES, 'UTF-8');
+        $message = core_Debug::formatSetupError($e);
         file_put_contents(EF_SETUP_LOG_PATH, "<li class='debug-error'>{$message}</li>", FILE_APPEND | LOCK_EX);
         reportException($e);
     } finally {
@@ -1934,7 +2011,7 @@ function readSetupResult()
             $state = file_get_contents($path);
             fclose($worker);
 
-            return $state === 'success' ? 'success' : 'failed';
+            return in_array($state, array('success', 'partial'), true) ? $state : 'failed';
         }
     } elseif ($state === 'pending' && time() - filemtime($path) > SETUP_LOCK_PERIOD) {
         return 'failed';

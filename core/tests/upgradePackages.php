@@ -44,11 +44,9 @@ class arr
         return $result;
     }
 }
-class core_ProtoSetup
-{
-    static $conf = array(), $setupFailed = false;
-    function install() { return ''; }
-}
+define('BGERP_GIT_BRANCH', 'dev');
+require dirname(__DIR__) . '/Debug.class.php';
+core_ProtoSetup::$dbInit = 'update';
 class core_Setup
 {
     const CURRENT_VERSION = 'v26.08';
@@ -71,7 +69,7 @@ class Debug
     static function startTimer($label) {}
     static function stopTimer($label) {}
 }
-class core_Debug extends Debug {}
+class core_Plugins { static function getMissingRes() { return ''; } }
 class core_Db { static $sqlLogEnebled; }
 class core_Cache { static $stopCaching; }
 class core_SystemLock
@@ -80,7 +78,16 @@ class core_SystemLock
     static function remove() {}
 }
 class Request { static function get($name) { return false; } }
-class ht { static function mixedToHtml($value) { return 'fixture'; } }
+class ht
+{
+    static function mixedToHtml($trace)
+    {
+        foreach ($trace as $frame) {
+            if (isset($frame['args']) || isset($frame['object'])) throw new RuntimeException('Unexpected arguments in setup log');
+        }
+        return 'fixture';
+    }
+}
 class core_Users
 {
     static $depth = 0;
@@ -98,7 +105,11 @@ class core_Cron
     static function cleanRecords() {}
     static function addOnce($rec) {}
 }
-class core_Roles { static function rebuildRoles() {} }
+class core_Roles
+{
+    static function rebuildRoles() {}
+    static function addOnce($role) {}
+}
 class bgerp_data_Translations { static function loadData() {} }
 class SetupStub
 {
@@ -123,9 +134,10 @@ class core_Manager
 {
     public $alreadySetup = array();
     static $versionWritten;
+    static $active = array('extra');
     static function fetch($where) { return false; }
     static function count() { return 30; }
-    static function getQuery() { return new SetupQuery(array('extra')); }
+    static function getQuery() { return new SetupQuery(self::$active); }
     static function save($rec)
     {
         if (isset($rec->configData)) self::$versionWritten = unserialize($rec->configData)['CORE_LAST_DB_VERSION'];
@@ -330,6 +342,8 @@ foreach (array('ok', 'core', 'package', 'migration', 'warning') as $case) {
     core_Setup::$fail = $case === 'core';
     eval($workerSource);
     $completed = readSetupResult() === 'success';
+    if ($case === 'migration') checkSetup(readSetupResult() === 'partial', 'A failed migration is not an interrupted worker');
+    if ($case === 'core') checkSetup(readSetupResult() === 'failed', 'A stopped worker must not report a finished package pass');
     $hasNotices = $case === 'warning';
     $summary = '';
     eval($summarySource);
@@ -341,4 +355,63 @@ foreach (array('ok', 'core', 'package', 'migration', 'warning') as $case) {
         checkSetup(!$main->calls['install'] && strpos($log, '&lt;error&gt;') !== false, 'Stop after core failure and escape message');
     }
 }
+
+// Реално предупреждение (PHP 8) или известие (PHP 7), а не изрично хвърлено изключение.
+class UndefinedVariableSetup extends SetupPackage
+{
+    public $warningLine;
+    function run($phase)
+    {
+        $this->calls[$phase]++;
+        if ($phase === $this->fail && $this->calls[$phase] <= $this->attempts) {
+            $this->warningLine = __LINE__ + 1;
+            if ($hasProductFiles) throw new LogicException('Unreachable');
+        }
+    }
+}
+class FollowingSetup extends SetupPackage
+{
+    public $sawFailure = false;
+    function run($phase)
+    {
+        parent::run($phase);
+        if (strpos(file_get_contents(EF_SETUP_LOG_PATH), 'hasProductFiles') !== false) $this->sawFailure = true;
+    }
+}
+
+core_Manager::$active = array('ai', 'extra');
+set_error_handler(array('core_Debug', 'errorHandler'));
+try {
+    foreach (array('install', 'load', 'load2') as $phase) {
+        foreach (array(1, 5) as $attempts) {
+            $setupWorker = lockSetupWorker();
+            file_put_contents(EF_SETUP_LOG_PATH, '');
+            cls::$models = array('core_Packs' => new SetupPackages(), 'bgerp_Setup' => new bgerp_Setup());
+            $bad = cls::$models['ai_Setup'] = new UndefinedVariableSetup();
+            $next = cls::$models['extra_Setup'] = new FollowingSetup();
+            $bad->fail = $phase;
+            $bad->attempts = $attempts;
+            core_Manager::$versionWritten = null;
+            core_ProtoSetup::$setupFailed = false;
+            eval($workerSource);
+            $log = readSetupLog();
+            $failed = $attempts === 5;
+            $stage = $phase === 'install' ? 'инсталиране' : 'зареждане на данни, етап ' . ($phase === 'load' ? 1 : 2);
+            checkSetup($next->sawFailure && $next->calls['load2'] > 0, 'Next package runs and can see the first diagnostic in the journal');
+            checkSetup($bad->calls[$phase] === min(5, $attempts + 1), 'Keep package retries for PHP warnings');
+            checkSetup(strpos($log, 'Пакет <b>ai</b>') !== false && strpos($log, $stage) !== false, 'Identify package and phase');
+            checkSetup(strpos($log, 'Undefined variable') !== false && strpos($log, 'tests/upgradePackages.php:' . $bad->warningLine) !== false, 'Show PHP message, file and line');
+            checkSetup(substr_count($log, 'debug-error') === ($failed ? 1 : 0), 'Report only unresolved PHP warnings as errors, once');
+            checkSetup(readSetupResult() === ($failed ? 'partial' : 'success') && core_Manager::$versionWritten === ($failed ? null : 'v26.08'), 'Record version only after success');
+            checkSetup(!is_resource($setupWorker) && !$setupFlag && !core_Users::$depth, 'Worker lock and system user released');
+        }
+    }
+    $setupFlag = true;
+    $ignored = @$maskedVariable;
+    checkSetup($ignored === null, 'Suppressed PHP notices stay suppressed');
+    $setupFlag = false;
+} finally {
+    restore_error_handler();
+}
+
 echo "OK: {$checks} package setup checks\n";

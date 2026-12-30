@@ -46,7 +46,10 @@ $stack = array(array('function' => 'testCall', 'args' => array($inputs, $bearer,
 $state = core_Debug::prepareErrorState('TEST', '500 rejected ' . $bearer, $url, array($dump), $stack, $_SERVER, __FILE__, __LINE__);
 check($state['httpStatusCode'] === 500 && $state['stack'][0]['function'] === 'testCall', 'Error code and call site');
 check($state['contex']['REQUEST_METHOD'] === 'GET' && $dump->value === $ticket && $dump->self === $dump, 'Diagnostic objects are copied');
-foreach (array($copy, $state) as $record) {
+$setupError = core_Debug::formatSetupError(new ErrorException("Test <message> {$ticket} {$setupCookie}", 0, E_WARNING, '/example/private/ai/Setup.class.php', 546));
+check(strpos($setupError, 'E_WARNING: Test &lt;message&gt;') !== false && strpos($setupError, 'ai/Setup.class.php:546') !== false
+    && strpos($setupError, '/example/private') === false, 'Escape setup diagnostics and show only a short source location');
+foreach (array($copy, $state, $setupError) as $record) {
     $encoded = json_encode($record, JSON_UNESCAPED_SLASHES);
     check(is_string($encoded), 'A report with recursive diagnostic objects can be encoded');
     foreach (array($bearer, $ticket, $previous, rawurlencode($previous), $pathTicket, $refererTicket, $setupCookie, $setupKey) as $secret) {

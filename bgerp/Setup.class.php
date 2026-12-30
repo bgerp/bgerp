@@ -413,7 +413,7 @@ class bgerp_Setup extends core_ProtoSetup
                 } catch (core_exception_Redirect $e) {
                     throw $e;
                 } catch (Throwable $e) {
-                    $haveError[$p] = self::packageError($p, 'инсталиране', $e);
+                    $haveError[$p] = self::packageError($p, 'инсталиране', $e, !isset($haveError[$p]));
                 }
             }
             
@@ -564,7 +564,7 @@ class bgerp_Setup extends core_ProtoSetup
             } catch (core_exception_Redirect $e) {
                 throw $e;
             } catch (Throwable $e) {
-                $haveError[$errorKey] = self::packageError($p, 'зареждане на данни, етап ' . ($itr ?: '1'), $e);
+                $haveError[$errorKey] = self::packageError($p, 'зареждане на данни, етап ' . ($itr ?: '1'), $e, !isset($haveError[$errorKey]));
             }
         }
     }
@@ -573,17 +573,29 @@ class bgerp_Setup extends core_ProtoSetup
     /**
      * Грешката остава до успешното повторение на същия етап. Прекъсванията са за целия процес.
      */
-    private static function packageError($pack, $stage, Throwable $e)
+    private static function packageError($pack, $stage, Throwable $e, $firstFailure)
     {
         if ($e instanceof core_exception_Break) {
             throw $e;
         }
-        file_put_contents(EF_TEMP_PATH . '/' . date('H-i-s') . '.log.html', ht::mixedToHtml($e->getTrace()) . "\n\n", FILE_APPEND);
-        reportException($e);
-        $message = htmlspecialchars(get_class($e) . ': ' . $e->getMessage(), ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
         $pack = htmlspecialchars($pack, ENT_QUOTES, 'UTF-8');
+        $message = "Пакет <b>{$pack}</b> · {$stage} · " . core_Debug::formatSetupError($e);
 
-        return "<h3 class='debug-error'>Грешка при {$stage} на пакета {$pack}<br>{$message} " . date('H:i:s') . '</h3>';
+        // Данните се събират до края на обхода. Покажи първия проблем веднага,
+        // но остави в списъка с грешки само етапите, които не са успели след повторенията.
+        if ($firstFailure && !empty($GLOBALS['setupFlag'])) {
+            @file_put_contents(EF_SETUP_LOG_PATH, "<li class='debug-info'>{$message} Продължаваме с останалите пакети.</li>", FILE_APPEND | LOCK_EX);
+        }
+
+        // Запазваме и локалната следа. При PHP 7 обработчикът получава дори локалните променливи.
+        $trace = $e->getTrace();
+        foreach ($trace as $index => $frame) {
+            unset($trace[$index]['args'], $trace[$index]['object']);
+        }
+        @file_put_contents(EF_TEMP_PATH . '/' . date('H-i-s') . '.log.html', "<h3>{$message}</h3>" . ht::mixedToHtml($trace) . "\n\n", FILE_APPEND | LOCK_EX);
+        reportException($e);
+
+        return "<h3 class='debug-error'>{$message}</h3>";
     }
 
     

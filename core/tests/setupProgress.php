@@ -90,7 +90,11 @@ checkProgress(strpos($html, "id='success'") === false && strpos($html, "'100%'")
 $plain = preg_replace('~<script>.*?</script>~s', '', $html);
 checkProgress(strpos($plain, 'step=3') !== false && substr_count($plain, "target='_parent'") === 2, 'Retry and exit links must work without the log script');
 checkProgress(strpos($plain, 'step=start') === false, 'Viewer must not launch another worker');
+checkProgress(substr_count($plain, 'id="copyErrors"') === 1 && strpos($plain, 'type="button" id="copyErrors" aria-controls="errors"') !== false, 'One non-submitting button for the complete error list');
 checkProgress(strpos($html, "document.cookie = 'setup=;") !== false, 'Cleanup must remain independent of the log');
+checkProgress(strpos($html, 'Инициализацията е прекъсната') !== false, 'Explain an interrupted worker');
+$html = renderProgress(array($normal, $error), 'partial');
+checkProgress(strpos($html, 'Инициализацията завърши с грешки') !== false && strpos($html, "'100%'") === false && strpos($html, 'step=3') !== false, 'Distinguish a completed pass with errors and keep retry available');
 
 $html = renderProgress(array($warning, $normal), 'success');
 checkProgress(strpos($html, "class='wrn'") !== false && strpos($html, "id='success'") === false, 'Keep warnings after a later ordinary chunk');
