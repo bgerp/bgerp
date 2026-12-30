@@ -437,6 +437,16 @@ body > *, .v2-sidebar > * {
     background: var(--ui-accent-strong);
     border-bottom: 1px solid rgba(0, 0, 0, 0.08);
     flex: 0 0 auto;
+    .logoText:before {
+        @include v2-symbol("M1 1h4v4H1zM10 1h4v4h-4zM19 1h4v4h-4zM1 10h4v4H1zM19 10h4v4h-4zM1 19h4v4H1zM10 19h4v4h-4zM19 19h4v4h-4z", black);
+        @include v2-symbol-mask;
+        content: "";
+        color: #fff;
+        width: 19px;
+        height: 19px;
+        margin-right: 9px;
+        flex: 0 0 auto;
+    }
     .v2-icon-btn {
         color: #fff;
         img {
@@ -456,16 +466,6 @@ body > *, .v2-sidebar > * {
     align-items: center;
     white-space: nowrap;
     min-width: 0;
-    &:before {
-        content: "";
-        display: inline-block;
-        width: 14px;
-        height: 14px;
-        border-radius: 4px;
-        background: rgba(255, 255, 255, 0.92);
-        margin-right: 9px;
-        flex: 0 0 auto;
-    }
     a {
         color: #fff !important;
         overflow: hidden;
@@ -799,15 +799,10 @@ body > *, .v2-sidebar > * {
     flex: 0 0 auto;
     box-sizing: border-box;
     font-size: 15px;
-    padding: 3px 11px 3px 9px;
+    padding: 3px 11px;
     border-radius: 999px;
     background: var(--ui-accent-strong);
     max-width: 34vw;
-    &:before {
-        width: 10px;
-        height: 10px;
-        margin-right: 7px;
-    }
 }
 .v2-sidebar-collapsed .v2-topbar-brand, .narrow .v2-topbar-brand {
     display: inline-flex;
@@ -1310,7 +1305,7 @@ div.tab-control .tab-row .tab:not(.selected) {
     .v2-topbar-brand {
         max-width: 24vw;
         font-size: 14px;
-        padding: 2px 9px 2px 8px;
+        padding: 2px 9px;
     }
     /* на тесен екран падащото меню на търсенето е на цялата ширина под лентата */
     .v2-search .v2-search-types {
