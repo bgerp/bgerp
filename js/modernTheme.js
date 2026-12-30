@@ -390,7 +390,8 @@ function quickMenuActions() {
 	var section = $('<div class="quick-search"></div>').appendTo(isV2 ? holder.find('.v2-search-types') : holder);
 	var classes = {}, moved = false, searched = '', best, returnTo, timer, tabs, loading;
 
-	if (key != 'none') {
+	// На мобилен няма клавиатура - клавишът не се показва
+	if (key != 'none' && !$('body').hasClass('narrow')) {
 		var title = texts.attr('data-search') + ' ' + key;
 		input.attr({placeholder: title, title: title});
 		if (!isV2) holder.closest('.menu-options').attr('title', title);
