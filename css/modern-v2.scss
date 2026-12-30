@@ -20,6 +20,9 @@ $ui-border-strong: var(--ui-border-strong);
 $ui-bg-soft: var(--ui-bg-soft);
 $ui-bg-muted: var(--ui-bg-muted);
 $ui-bg-hover: var(--ui-bg-hover);
+$ui-control: var(--ui-control);
+$ui-control-hover: var(--ui-control-hover);
+$ui-control-border: var(--ui-control-border);
 $ui-heading: var(--ui-heading);
 $ui-text: var(--ui-text);
 $ui-text-soft: var(--ui-text-soft);
@@ -93,9 +96,16 @@ html {
     --ui-bg-soft: #f8f9fb;
     --ui-bg-muted: #eef0f3;
     /* Филтърът и заглавният ред на списъците са върху --ui-canvas и трябва да се отличават от него */
-    --ui-list-head: #e6e9ee;
-    --ui-list-head-border: #cfd4dc;
-    --ui-list-head-top: #b3bbc7;
+    --ui-list-head: rgba(31, 51, 85, 0.07);
+    --ui-list-head-border: rgba(31, 51, 85, 0.18);
+    --ui-list-head-top: rgba(31, 51, 85, 0.32);
+    /* Полупрозрачни - бутоните, полетата и заглавията поемат цвета на фона под тях */
+    --ui-control: rgba(255, 255, 255, 0.65);
+    --ui-control-hover: rgba(31, 51, 85, 0.07);
+    --ui-control-border: rgba(31, 51, 85, 0.22);
+    --ui-shade: rgba(31, 51, 85, 0.08);
+    --ui-placeholder: #626a77;
+    --ui-shade-soft: rgba(31, 51, 85, 0.035);
     --ui-bg-hover: #f3f4f6;
     --ui-heading: #111827;
     --ui-text: #1f2937;
@@ -135,9 +145,15 @@ html {
         --ui-border-strong: #485b72;
         --ui-bg-soft: #1f2c3d;
         --ui-bg-muted: #27374b;
-        --ui-list-head: #1f2c3d;
-        --ui-list-head-border: #303f51;
-        --ui-list-head-top: #485b72;
+        --ui-list-head: rgba(160, 200, 255, 0.1);
+        --ui-list-head-border: rgba(160, 200, 255, 0.18);
+        --ui-list-head-top: rgba(160, 200, 255, 0.32);
+        --ui-control: rgba(160, 200, 255, 0.07);
+        --ui-control-hover: rgba(160, 200, 255, 0.16);
+        --ui-control-border: rgba(160, 200, 255, 0.3);
+        --ui-shade: rgba(160, 200, 255, 0.12);
+        --ui-placeholder: var(--ui-text-muted);
+        --ui-shade-soft: rgba(160, 200, 255, 0.05);
         --ui-bg-hover: #2b3c52;
         --ui-heading: #f4f7fc;
         --ui-text: #e2e8f0;
@@ -1780,8 +1796,8 @@ table.listTable:not(.noHoverTable) > tbody > tr:hover, table.listTable:not(.noHo
         z-index: 1 !important;
     }
     .pages a {
-        background-color: $ui-surface;
-        border-color: $ui-border-strong;
+        background-color: $ui-control;
+        border-color: $ui-control-border;
     }
 }
 
@@ -2040,8 +2056,8 @@ a.button, input[type="button"], input[type="submit"], button {
     background-position: 6px center !important;
     padding: 0.45em 10px 0.45em 10px !important;
     background-repeat: no-repeat !important;
-    background-color: $ui-surface;
-    border: 1px solid $ui-border-strong !important;
+    background-color: $ui-control;
+    border: 1px solid $ui-control-border !important;
     border-radius: $ui-radius !important;
     color: $ui-text;
     font-weight: 600;
@@ -2050,11 +2066,11 @@ a.button, input[type="button"], input[type="submit"], button {
     text-shadow: none;
     transition: background-color 0.15s ease, border-color 0.15s ease, box-shadow 0.15s ease;
     &:hover {
-        background-color: $ui-bg-hover;
+        background-color: $ui-control-hover;
         border-color: #b8bfc9 !important;
         &.btn-disabled {
-            background-color: $ui-surface;
-            border-color: $ui-border-strong !important;
+            background-color: $ui-control;
+            border-color: $ui-control-border !important;
         }
     }
     &:active {
@@ -2124,28 +2140,28 @@ form[method="post"] input[type="submit"] {
         }
     }
     &.btn-disabled {
-        background-color: $ui-surface;
-        border-color: $ui-border-strong !important;
+        background-color: $ui-control;
+        border-color: $ui-control-border !important;
     }
 }
 
 .inner-form form[method="post"] input[type="submit"] {
-    background-color: $ui-surface;
-    border-color: $ui-border-strong !important;
+    background-color: $ui-control;
+    border-color: $ui-control-border !important;
     color: $ui-text;
     &:hover {
-        background-color: $ui-bg-hover;
+        background-color: $ui-control-hover;
     }
 }
 
 .toolbar {
     form[method=post] input[type=button], form[method=post] a.button {
-        background-color: $ui-surface;
-        border: 1px solid $ui-border-strong !important;
+        background-color: $ui-control;
+        border: 1px solid $ui-control-border !important;
         text-shadow: none;
         color: $ui-text;
         &:hover {
-            background-color: $ui-bg-hover;
+            background-color: $ui-control-hover;
         }
     }
 }
@@ -2265,12 +2281,18 @@ input[type="button"].more-btn {
    Полета за въвеждане
    ========================================================================= */
 select, input, textarea, .chzn-container-single .chzn-single, .chzn-container-active .chzn-single, .chzn-container-active .chzn-single-with-drop, .staticFormView .formFieldValue {
-    border: solid 1px $ui-border-strong;
+    border: solid 1px $ui-control-border;
     border-radius: $ui-radius-sm !important;
     box-shadow: none;
-    background-color: $ui-surface;
+    background-color: $ui-control;
     color: $ui-text;
     transition: border-color 0.15s ease, box-shadow 0.15s ease;
+}
+
+// Подсказките се четат и върху цветен фон. Firefox ги прави допълнително прозрачни.
+input::placeholder, textarea::placeholder {
+    color: var(--ui-placeholder);
+    opacity: 1;
 }
 
 input[type="checkbox"], input[type="radio"] {
@@ -2394,6 +2416,47 @@ body.modern-v2 select.combo {
     width: 100% !important;
     box-sizing: border-box;
     contain: inline-size;
+}
+
+/* Език на поздрава и подписа в писмо (prepareLangBtn): всеки език е със свой цвят */
+body.modern-v2 div.richEdit a.rtbutton.lang {
+    --lang-color: #64748b;
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    box-sizing: border-box;
+    top: 7px;
+    right: 7px;
+    height: 24px;
+    margin: 0;
+    padding: 0 9px 0 8px !important;
+    border: 1px solid color-mix(in srgb, var(--lang-color) 45%, $ui-surface);
+    border-radius: 999px !important;
+    background: color-mix(in srgb, var(--lang-color) 14%, $ui-surface);
+    color: color-mix(in srgb, var(--lang-color) 45%, $ui-heading) !important;
+    font-size: 12px;
+    font-weight: 600;
+    line-height: 1;
+    letter-spacing: 0.03em;
+    text-decoration: none;
+    cursor: pointer;
+    &:before {
+        content: "";
+        width: 8px;
+        height: 8px;
+        border-radius: 50%;
+        background: var(--lang-color);
+    }
+    &.bg { --lang-color: #e0a100; }
+    &.en { --lang-color: #3b6fe0; }
+    &.ro { --lang-color: #dc2626; }
+    &.sr { --lang-color: #16a34a; }
+    &.ru { --lang-color: #0891b2; }
+    &.it { --lang-color: #9333ea; }
+    &:hover {
+        border-color: var(--lang-color);
+        background: color-mix(in srgb, var(--lang-color) 24%, $ui-surface);
+    }
 }
 
 /* Аида оформя полето за писане отделно, но използва същата лента с инструменти. */
@@ -2657,10 +2720,9 @@ $ui-touch-control-height: 38px;
     }
 }
 
-// toggleFormGroup() скрива стрелката на отворена секция - тук остава и се обръща
+// Старата тема скрива стрелката на отворена секция - тук остава и се обръща
 .openToggleRow .formGroup img.btns-icon {
     display: block !important;
-    opacity: 1 !important;
     transform: rotate(180deg);
 }
 
@@ -2819,7 +2881,7 @@ table.listTable {
     > thead > tr > th {
         border: none;
         border-bottom: 1px solid $ui-border;
-        background-color: $ui-bg-soft;
+        background-color: var(--ui-shade-soft);
         color: $ui-text-soft;
         font-weight: 600;
         font-size: 0.88em;
@@ -2837,11 +2899,14 @@ table.listTable {
     }
 }
 
+// Закрепеният заглавен ред е над данните и не трябва да прозира
+.listRows.fixedHeader .listTable thead { background: $ui-canvas; }
+
 /* Настройки на списъка, включително в общата форма на папката. */
 #listSettingsForm input[type="submit"][formaction] {
-    background-color: $ui-surface;
-    border-color: $ui-border-strong !important;
-    &:hover { background-color: $ui-bg-hover; }
+    background-color: $ui-control;
+    border-color: $ui-control-border !important;
+    &:hover { background-color: $ui-control-hover; }
 }
 
 .narrow #listSettingsForm {
@@ -3529,7 +3594,7 @@ td.rowtools-column > a.linkWithIcon:focus-visible {
 }
 
 .pages a {
-    border: 1px solid $ui-border-strong;
+    border: 1px solid $ui-control-border;
     text-align: center;
     padding: 4px 7px;
     margin: 0 4px 0 0;
@@ -3538,7 +3603,7 @@ td.rowtools-column > a.linkWithIcon:focus-visible {
     border-radius: $ui-radius-sm;
     float: left;
     color: $ui-text-soft;
-    background-color: $ui-surface;
+    background-color: $ui-control;
     display: table-cell;
     font-size: 0.85em;
     transition: background-color 0.15s ease, border-color 0.15s ease;
@@ -3548,7 +3613,7 @@ td.rowtools-column > a.linkWithIcon:focus-visible {
         padding: 4px 7px;
         color: var(--ui-emphasis, #111);
         &.pager {
-            background-color: $ui-bg-hover !important;
+            background-color: $ui-control-hover !important;
         }
     }
     &.pagerSelected {
@@ -3561,7 +3626,7 @@ td.rowtools-column > a.linkWithIcon:focus-visible {
         }
     }
     &:first-child {
-        border-left: 1px solid $ui-border-strong !important;
+        border-left: 1px solid $ui-control-border !important;
         border-radius: $ui-radius-sm !important;
     }
     &:last-child {
@@ -3609,18 +3674,18 @@ div.tab-control.alphabet div.tab-row .tab {
     &:hover {
         margin-top: 0;
         margin-bottom: 4px;
-        background-color: $ui-bg-hover !important;
+        background-color: $ui-control-hover !important;
     }
     &:hover a {
         color: $ui-heading !important;
     }
     &.selected {
         box-shadow: $ui-shadow !important;
-        border: 1px solid $ui-border-strong !important;
+        border: 1px solid $ui-control-border !important;
         top: 0px !important;
         margin: 0 4px 4px 0;
         padding: 5px 11px !important;
-        background: $ui-surface !important;
+        background: $ui-control !important;
         a {
             color: $ui-heading !important;
             font-weight: 600;
@@ -3656,7 +3721,7 @@ div.tab-control.alphabet div.tab-row .ef-drag-scroll .tab.selected {
 }
 
 .sub-header {
-    height: 44px;
+    height: 51px;
 }
 .swipe-tab-content {
     display: block;
@@ -3687,7 +3752,8 @@ $swipe-active-tab-color: $ui-heading;
         display: flex !important;
         align-items: center;
         justify-content: center;
-        height: 42px;
+        height: 44px;
+        padding-bottom: 4px;
         vertical-align: baseline;
         overflow-y: hidden;
         background: none;
@@ -3695,7 +3761,7 @@ $swipe-active-tab-color: $ui-heading;
         color: $swipe-tab-color;
         cursor: pointer;
         text-align: center;
-        border-bottom: 2px solid transparent;
+        border-bottom: 3px solid transparent;
         transition: all 0.5s;
         text-overflow: ellipsis;
 
@@ -4165,9 +4231,9 @@ $ui-control-height: 32px;
     /* select2 */
     .select2-container .select2-selection--single {
         height: $ui-control-height;
-        border: 1px solid $ui-border-strong;
+        border: 1px solid $ui-control-border;
         border-radius: $ui-radius-sm;
-        background: $ui-surface;
+        background: $ui-control;
         .select2-selection__rendered {
             line-height: 30px;
             padding-left: 10px;
@@ -4180,13 +4246,13 @@ $ui-control-height: 32px;
     }
     .select2-container .select2-selection--multiple {
         min-height: $ui-control-height;
-        border: 1px solid $ui-border-strong;
+        border: 1px solid $ui-control-border;
         border-radius: $ui-radius-sm;
-        background: $ui-surface;
+        background: $ui-control;
         .select2-selection__choice {
             border-radius: 4px;
             border: 1px solid $ui-border;
-            background: $ui-bg-muted;
+            background: var(--ui-shade);
             margin-top: 4px;
         }
     }
@@ -4198,7 +4264,7 @@ $ui-control-height: 32px;
         box-shadow: 0 0 0 3px var(--ui-accent-ring);
     }
     .select2-container--default .select2-selection--single .select2-selection__placeholder {
-        color: $ui-text-muted;
+        color: var(--ui-placeholder);
     }
     .select2-dropdown {
         border: 1px solid $ui-border;
@@ -4267,11 +4333,11 @@ $ui-control-height: 32px;
     width: $ui-control-height;
     height: $ui-control-height;
     padding: 0 !important;
-    background-color: $ui-surface;
+    background-color: $ui-control;
     background-position: center !important;
-    border-color: $ui-border-strong !important;
+    border-color: $ui-control-border !important;
     border-radius: $ui-radius-sm !important;
-    &:hover { background-color: $ui-bg-hover; }
+    &:hover { background-color: $ui-control-hover; }
 }
 
 h2 .button.btn-settings {
@@ -4304,8 +4370,8 @@ h2 .button.btn-settings {
         .listSummary {
             padding: 0 0 6px;
             table {
-                background: $ui-surface;
-                border: 1px solid $ui-border;
+                background: $ui-control;
+                border: 1px solid $ui-control-border;
                 border-radius: $ui-radius;
                 td {
                     padding: 3px 8px;
@@ -4321,6 +4387,9 @@ h2 .button.btn-settings {
     .listRows > table.listTable {
         font-size: 0.95em;
         border-top: 2px solid var(--ui-list-head-top);
+        // Заглавният ред е полупрозрачен върху страницата, затова белият фон е само под редовете
+        background-color: transparent;
+        > tbody, > tfoot { background-color: $ui-surface; }
         > thead > tr > th {
             padding: 8px 8px 7px;
             vertical-align: middle;
@@ -4395,7 +4464,7 @@ h2 .button.btn-settings {
 
 /* обобщение вдясно от филтъра (продажби, покупки и др.) */
 .wide .summary-block, .narrow .summary-block {
-    background: $ui-surface;
+    background: $ui-control;
     border: 1px solid $ui-border;
     border-radius: $ui-radius;
     padding: 8px 12px;
@@ -4421,11 +4490,11 @@ h2 .button.btn-settings {
 /* вътрешните таблици в документите на отворена нишка са неутрални */
 .thread-opened table.listTable > thead > tr > th {
     border-color: $ui-border;
-    background-color: $ui-bg-soft;
+    background-color: var(--ui-shade-soft);
 }
 
 .thread-opened div.attachments .aHeader {
-    background-color: $ui-bg-soft;
+    background-color: var(--ui-shade-soft);
 }
 
 /* Еднакво центриране на цвета и името на тага в полето и в списъка на Select2. */
@@ -4461,7 +4530,7 @@ h2 .button.btn-settings {
     .select2-container--default .select2-selection--multiple,
     .select2-container--default.select2-container--focus .select2-selection--multiple,
     .select2-dropdown {
-        border: 1px solid $ui-border-strong;
+        border: 1px solid $ui-control-border;
         border-radius: $ui-radius-sm;
     }
     .select2-dropdown {
@@ -4519,7 +4588,7 @@ h2 .button.btn-settings {
             font-size: 0.85em;
             border-radius: 4px;
             border: 1px solid $ui-border;
-            background: $ui-bg-muted;
+            background: var(--ui-shade);
             color: $ui-text;
         }
         button.select2-selection__choice__remove {
@@ -4615,9 +4684,9 @@ h2 .button.btn-settings {
         width: 12em;
         margin: 0 0 0 8px;
         padding: 0 24px 0 4px;
-        border: 1px solid $ui-border-strong;
+        border: 1px solid $ui-control-border;
         border-radius: $ui-radius-sm;
-        background: $ui-surface;
+        background: $ui-control;
         input {
             box-sizing: border-box;
             height: 24px;
@@ -4670,7 +4739,7 @@ h2 .button.btn-settings {
 }
 
 .thread-opened div.alphabet .tab.selected {
-    background: $ui-surface !important;
+    background: $ui-control !important;
 }
 
 /* празен контейнер за филтър/обобщение не се показва */
@@ -6685,6 +6754,25 @@ table.keylist.autoRadioGroup {
     min-width: 0;
 }
 
+/* Филтър като форма със заглавие (търсене на документи): формата вече е карта и не ѝ трябва панел отвън */
+.wide.modern-v2 .listBlock > .listTopContainer:has(> .listFilter > form > .vertical) {
+    padding: 0;
+    border: none;
+    background: transparent;
+    // В една колона полетата се свиват с мястото, вместо да изскачат от картата
+    &:not(.twoColsFilterActive) {
+        > .listFilter { width: 100%; }
+        > .listFilter > form { width: 100%; max-width: 640px; }
+        .formTable, .vFormField { width: 100%; }
+        .formTable .formSection, .formTable .formElement { min-width: 0 !important; }
+        .formTable .formElement { width: 100%; }
+        .formElement > .select2-container, .formElement > input[type="text"]:not(.combo) {
+            box-sizing: border-box;
+            max-width: 100% !important;
+        }
+    }
+}
+
 /* Двуколонен филтър: JS измерва полетата на всяка колона поотделно (twoColsFilter.js);
    тук двете колони получават общата по-голяма широчина, а колоните на решетката се
    разширяват със същата разлика */
@@ -7408,8 +7496,8 @@ fieldset.top-tab-content + fieldset.top-tab-content {
             color: $ui-text;
         }
         .narrow .portal-filter .hFormField, .narrow .select2-container--default .select2-selection {
-            background-color: $ui-surface;
-            border-color: $ui-border-strong;
+            background-color: $ui-control;
+            border-color: $ui-control-border;
         }
         // При една опция createSmartSelect извежда обикновен select с цвят в style.
         select[readonly], select:disabled,
@@ -7840,7 +7928,7 @@ fieldset.top-tab-content + fieldset.top-tab-content {
 
     .modern-v2 .v2-content {
         .listTable .quiet:not(.richtext *), .document .quiet:not(.richtext *), .summary-block .quiet,
-        .select2-selection--single .select2-selection__placeholder { color: $ui-text-muted; }
+        .select2-selection--single .select2-selection__placeholder { color: var(--ui-placeholder); }
         .listTitle > .green, .state-opened-link > a { color: var(--ui-positive, #166534); }
         .doc_Folders .listTable td > span[style*="color:#5a6"] { color: var(--ui-positive, #166534) !important; }
     }
@@ -7876,10 +7964,10 @@ fieldset.top-tab-content + fieldset.top-tab-content {
         }
         .formToolbar input[type="submit"].v2-secondary {
             color: var(--ui-accent-text);
-            background-color: $ui-surface;
+            background-color: $ui-control;
             border-color: var(--ui-accent-text) !important;
             // Фонът на "Подробно"/"Опростено" е инлайн с !important и се взима от тази променлива (eprod_proto_Product)
-            --form-mode-btn-bg: #{$ui-surface};
+            --form-mode-btn-bg: #{$ui-control};
             &:hover {
                 background-color: var(--ui-accent-soft);
                 --form-mode-btn-bg: var(--ui-accent-soft);
@@ -7966,6 +8054,8 @@ fieldset.top-tab-content + fieldset.top-tab-content {
         > .legend {
             margin: 0 -12px 8px;
             padding: 9px 12px;
+            // Следва вътрешната страна на рамката - 3px отгоре и 1px отстрани
+            border-radius: unquote("11px 11px 0 0 / 9px 9px 0 0") !important;
             overflow-wrap: anywhere;
             white-space: normal;
             // Заглавието е в цвета на блока, затъмнен (изсветлен в тъмната тема), за да се чете.
@@ -8400,24 +8490,58 @@ fieldset.top-tab-content + fieldset.top-tab-content {
                 min-width: 44px;
                 box-sizing: border-box;
             }
-            .v2-search { height: 44px; box-sizing: border-box; }
+            .v2-search { height: 44px; max-width: 420px; box-sizing: border-box; }
             .v2-search.open {
-                position: absolute;
-                left: 54px;
-                right: 8px;
-                z-index: 3;
-                padding-right: 0;
+                padding-right: 3px;
                 input { font-size: 16px; }
             }
             .v2-search:not(.open) .v2-search-close { display: none; }
             .v2-search-close {
-                background: transparent;
-                border: 0;
-                color: $ui-text-soft;
-                font-size: 22px;
-                min-width: 44px;
-                height: 42px;
+                display: flex;
+                flex: 0 0 36px;
+                align-items: center;
+                justify-content: center;
+                height: 36px;
+                margin: 0;
+                padding: 0;
+                border: 0 !important;
+                border-radius: $ui-radius-sm;
+                background: transparent !important;
+                box-shadow: none !important;
+                color: $ui-text-muted !important;
                 cursor: pointer;
+                &:before {
+                    content: "";
+                    width: 18px;
+                    height: 18px;
+                    @include v2-symbol("M6 6l12 12M18 6L6 18");
+                    @include v2-symbol-mask;
+                }
+                &:hover, &:focus-visible {
+                    background: $ui-bg-hover !important;
+                    color: $ui-text !important;
+                }
+            }
+            // На тесен екран отвореното търсене заема мястото на бутоните до него
+            @media screen and (max-width: 599px) {
+                .v2-search.open {
+                    position: absolute;
+                    left: 54px;
+                    right: 8px;
+                    z-index: 3;
+                }
+                .v2-search.open ~ * { visibility: hidden; }
+            }
+            // Има място - менюто е под полето, а не през целия екран
+            @media screen and (min-width: 480px) {
+                .v2-search .v2-search-types {
+                    position: absolute;
+                    top: 48px;
+                    left: -1px;
+                    right: auto;
+                    width: unquote("calc(100% + 2px)");
+                    min-width: 320px;
+                }
             }
         }
         .tab-control:not(.alphabet) > .tab-row .tab { min-height: 44px; box-sizing: border-box; }

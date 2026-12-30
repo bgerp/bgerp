@@ -180,7 +180,7 @@ function v2Init(comboLabels, cellLabels, editorCss, uiLabels) {
     if ($('body').hasClass('narrow')) {
         v2InitTabRows();
         if (cellLabels) {
-            $('<button type="button" class="v2-search-close">×</button>').attr('aria-label', cellLabels.close)
+            $('<button type="button" class="v2-search-close"></button>').attr('aria-label', cellLabels.close)
                 .appendTo($search).on('click', function () { $search.removeClass('open'); });
         }
     }

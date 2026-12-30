@@ -839,6 +839,8 @@ var comboBoxInited = [];
 function toggleFormGroup(id, form) {
     var $rows = $('.fs' + id, form);
     var $header = $('.fs-toggle' + id, form);
+    // При бързо кликане довършваме започнатото, за да е ясно дали групата е отворена
+    $rows.stop(true, true);
     if ($rows.css('display') == 'none') {
         $rows.fadeIn('slow');
         $rows.find('input.combo').each(function () {
@@ -851,7 +853,10 @@ function toggleFormGroup(id, form) {
     } else {
         $rows.fadeOut('slow');
     }
-    $header.find('.btns-icon').fadeToggle();
+    // В тема v2 стрелката остава и само се обръща (.openToggleRow)
+    if (!$('body').hasClass('modern-v2')) {
+        $header.find('.btns-icon').stop(true, true).fadeToggle();
+    }
     $header.toggleClass('openToggleRow');
     setRicheditWidth();
     setTimeout(function () {
