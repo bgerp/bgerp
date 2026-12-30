@@ -4928,7 +4928,7 @@ h2 .button.btn-settings {
 
 /*
  * =========================================================================
- * Листов изглед: филтър като панел, по-четлива таблица
+ * Листов изглед: филтър без рамка, по-четлива таблица
  * =========================================================================
  */
   .wide .listBlock .listTitle {
@@ -4939,16 +4939,14 @@ h2 .button.btn-settings {
       font-size: 1.35em;
       font-weight: 600; }
   .wide .listBlock > .listTopContainer {
-    background: var(--ui-list-head);
-    border: 1px solid var(--ui-list-head-border);
-    border-top: 2px solid var(--ui-list-head-top);
-    border-radius: 8px;
-    padding: 12px 16px 8px;
-    margin-bottom: 14px;
+    background: rgba(0, 0, 0, 0);
+    border: none;
+    padding: 0;
+    margin-bottom: 10px;
     box-sizing: border-box;
     min-width: 0;
         /*
-     * базовият стил има min-width: 760px и панелът излизаше от картата при по-тесен екран
+     * базовият стил има min-width: 760px и филтърът излизаше от картата при по-тесен екран
      */
     max-width: 100%; }
     .wide .listBlock > .listTopContainer .listSummary {
@@ -6281,8 +6279,6 @@ html.v2-embed {
     border-radius: 0;
     box-shadow: none;
     background: rgba(0, 0, 0, 0); }
-  html.v2-embed .listBlock > .listTopContainer {
-    padding: 10px 12px 6px; }
 
 /*
  * "Пред." в операциите: етикетите с проценти се пренасят, за да не е колоната широка
@@ -7381,12 +7377,8 @@ table.keylist.autoRadioGroup td,
   min-width: 0; }
 
 /*
- * Филтър като форма със заглавие (търсене на документи): формата вече е карта и не ѝ трябва панел отвън
+ * Филтър като форма със заглавие (търсене на документи): формата е карта
  */
-.wide.modern-v2 .listBlock > .listTopContainer:has(> .listFilter > form > .vertical) {
-  padding: 0;
-  border: none;
-  background: rgba(0, 0, 0, 0); }
     .wide.modern-v2 .listBlock > .listTopContainer:has(> .listFilter > form > .vertical):not(.twoColsFilterActive) > .listFilter {
       width: 100%; }
     .wide.modern-v2 .listBlock > .listTopContainer:has(> .listFilter > form > .vertical):not(.twoColsFilterActive) > .listFilter > form {
@@ -9716,9 +9708,10 @@ fieldset.top-tab-content + fieldset.top-tab-content {
       white-space: nowrap; }
 
   /*
-   * Отстоянието е само от панела - инакво под полетата остава празна ивица
+   * Разстоянието до списъка идва само от контейнера на филтъра
    */  .wide.modern-v2 .listBlock > .listTopContainer > .listFilter > form > .horizontal {
     margin-top: 0 !important; }
+    .wide.modern-v2 .listBlock > .listTopContainer > .listFilter > form > .horizontal > .formFields,
     .wide.modern-v2 .listBlock > .listTopContainer > .listFilter > form > .horizontal > .formToolbar {
       margin-bottom: 0; }
     .wide.modern-v2 .listBlock > .listTopContainer > .listFilter > form > .horizontal > .formToolbar > .toolbar {
