@@ -122,6 +122,7 @@ html {
     --ui-accent-text: var(--ui-accent-dark);
     --ui-accent-soft: #e8f0fa;
     --ui-accent-ring: rgba(42, 109, 176, 0.25);
+    --ui-form-title-end: #f0f4fa;
     /* SVG иконите сменят цветовете си според color-scheme. Без изричен режим следват този на устройството. */
     color-scheme: light;
 }
@@ -176,6 +177,7 @@ html {
         --ui-accent-strong-text: var(--ui-accent-text);
         --ui-accent-soft: #253f5e;
         --ui-accent-ring: rgba(111, 176, 255, 0.28);
+        --ui-form-title-end: var(--ui-bg-soft);
         --ui-tint: 48%;
         --ui-label-target: white;
     }
@@ -185,12 +187,14 @@ html {
     html {
         --ui-accent-soft: color-mix(in srgb, var(--ui-accent-strong) 10%, #fff);
         --ui-accent-ring: color-mix(in srgb, var(--ui-accent-strong) 28%, transparent);
+        --ui-form-title-end: color-mix(in srgb, var(--ui-accent-soft) 60%, var(--ui-bg-soft));
     }
 
     @media screen {
         html.v2-dark {
             --ui-accent-text: color-mix(in srgb, var(--ui-accent-strong) 42%, white);
             --ui-accent-soft: color-mix(in srgb, var(--ui-accent-strong) 32%, var(--ui-surface));
+            --ui-form-title-end: var(--ui-bg-soft);
         }
     }
 }
@@ -2671,6 +2675,20 @@ $ui-touch-control-height: 38px;
 
 .formTitle a, .vertical .formTitle a {
     color: $ui-text !important;
+}
+
+// Формите за създаване и редакция имат лек оттенък на активния цвят; филтрите остават сиви, за да води списъкът
+@media screen {
+    .modern-v2 form .vertical .formTitle {
+        background: unquote("linear-gradient(to right, var(--ui-accent-soft), var(--ui-form-title-end))") !important;
+        color: var(--ui-accent-text) !important;
+        a { color: var(--ui-accent-text) !important; }
+    }
+    .modern-v2 .listFilter form .vertical .formTitle {
+        background: $ui-bg-soft !important;
+        color: $ui-text !important;
+        a { color: $ui-text !important; }
+    }
 }
 
 .vertical .formSection {
