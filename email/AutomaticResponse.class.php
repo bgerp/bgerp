@@ -195,6 +195,7 @@ class email_AutomaticResponse extends core_Master
         $queryFolders = doc_Folders::getQuery();
         $queryFolders->where("#inCharge ={$rec->userId}");
 
+        $folders = array();
         while($folderRec = $queryFolders->fetch()){
             $folders[$folderRec->id] = $folderRec->title;
         }
@@ -296,7 +297,8 @@ class email_AutomaticResponse extends core_Master
             }
         }
 
-        if($action == 'add' && !$rec->userId){
+        // Без избран потребител или при изключена настройка на пакета не се добавя
+        if ($action == 'add' && (empty($rec->userId) || email_Setup::get('ALLOW_AUTOMATIC_RESPONSE') == 'no')) {
             $requiredRoles = 'no_one';
         }
     }
