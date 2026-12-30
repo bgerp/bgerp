@@ -4446,6 +4446,17 @@ $noticeColor: #1976D2;
     }
 }
 
+// Дългото описание на митническия код в хинта - на няколко реда вместо на един
+.customsCodeHint {
+    display: inline-block;
+    width: max-content;
+    max-width: 400px;
+    white-space: normal;
+}
+.narrow .customsCodeHint {
+    max-width: 260px;
+}
+
 .customsInfo {
     border-collapse: collapse;
 

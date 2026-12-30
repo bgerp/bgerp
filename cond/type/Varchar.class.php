@@ -188,7 +188,7 @@ class cond_type_Varchar extends cond_type_abstract_Proto
      * @param mixed    $domainId    - ид на домейна
      * @param string   $value       - стойност
      *
-     * @return array|null - array('hint' => ..., 'type' => noicon|warning, 'aiHint' => ...)
+     * @return array|null - array('hint' => ..., 'type' => noicon|warning, 'aiHint' => ..., 'html' => HTML вариант на хинта, ако моделът има getSelectedKeyHint($key, $params))
      */
     public function getSelectHint($rec, $domainClass, $domainId, $value)
     {
@@ -217,7 +217,12 @@ class cond_type_Varchar extends cond_type_abstract_Proto
             return null;
         }
 
-        return array('hint' => '|*' . $title, 'type' => 'noicon', 'aiHint' => (string) $title);
+        $res = array('hint' => '|*' . $title, 'type' => 'noicon', 'aiHint' => (string) $title);
+        if (cls::existsMethod($rec->selectClass, 'getSelectedKeyHint') && !Mode::is('renderForLlm')) {
+            $res['html'] = call_user_func(array($rec->selectClass, 'getSelectedKeyHint'), $value, $SelectType->params);
+        }
+
+        return $res;
     }
 
 
