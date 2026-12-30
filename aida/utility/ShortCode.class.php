@@ -12,7 +12,7 @@
  * @category  bgerp
  * @package   aida
  *
- * @copyright 2006 - 2026 Experta OOD
+ * @copyright 2006 - 2026 Experta EOOD
  * @license   GPL 3
  *
  * @since     v 0.1
@@ -44,6 +44,16 @@ class aida_utility_ShortCode
     }
 
 
+    /** Значещите знаци за точно и приблизително сравнение, включително при старите дълги отпечатъци. */
+    private static function normalize($given)
+    {
+        $given = str_replace('-', '', strtolower(trim($given)));
+        if (strlen($given) >= 20 && ctype_xdigit($given)) return substr($given, 0, self::LENGTH);
+
+        return $given;
+    }
+
+
     /**
      * Дали подаденото е този код; тиретата и регистърът са без значение, а целият отпечатък също се приема.
      * Един сгрешен, пропуснат или излишен знак се прощава: различните кодове се различават в почти всички знаци.
@@ -57,11 +67,9 @@ class aida_utility_ShortCode
     public static function matches($code, $given, $min = self::LENGTH)
     {
         if (!is_string($given)) return false;
-        $given = str_replace('-', '', strtolower(trim($given)));
+        $given = self::normalize($given);
         $code = str_replace('-', '', $code);
         if (strlen($code) !== self::LENGTH) return false;
-        // По-старите сесии имат от 20 до 64 знака
-        if (strlen($given) >= 20 && ctype_xdigit($given)) $given = substr($given, 0, self::LENGTH);
         if (strlen($given) > self::LENGTH + 1) return false;
         if (strlen($given) >= self::LENGTH - 1) return levenshtein($code, $given) <= 1;
 
@@ -112,8 +120,17 @@ class aida_utility_ShortCode
      */
     public static function resolve($owner, $given)
     {
+        if (!is_string($given)) return null;
         $codes = core_Cache::get('aidaShortCode', self::key($owner, 'issued'));
-        foreach (is_array($codes) ? array_reverse($codes) : array() as $code) {
+        if (!is_array($codes)) return null;
+
+        // По-нов близък код не трябва да измества точно преписания.
+        $plain = self::normalize($given);
+        if (strlen($plain) === self::LENGTH) {
+            $exact = self::format($plain);
+            if (in_array($exact, $codes, true)) return $exact;
+        }
+        foreach (array_reverse($codes) as $code) {
             if (self::matches($code, $given)) return $code;
         }
 
