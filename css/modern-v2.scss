@@ -84,9 +84,8 @@ $aida-color: #267d83;
     --ui-calendar-icon: url("data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 width=%2716%27 height=%2716%27 viewBox=%270 0 24 24%27 fill=%27none%27 stroke=%27%23#{$stroke}%27 stroke-width=%272%27 stroke-linecap=%27round%27 stroke-linejoin=%27round%27%3E%3Cpath d=%27M4 7a2 2 0 0 1 2 -2h12a2 2 0 0 1 2 2v12a2 2 0 0 1 -2 2h-12a2 2 0 0 1 -2 -2z%27/%3E%3Cpath d=%27M16 3v4%27/%3E%3Cpath d=%27M8 3v4%27/%3E%3Cpath d=%27M4 11h16%27/%3E%3Cpath d=%27M11 15h1%27/%3E%3Cpath d=%27M12 15v3%27/%3E%3C/svg%3E");
 }
 
-/* Светла палитра. core_page_InternalV2 задава акцента в :root според цвета на домейна. */
-html {
-    @include v2-field-icons('4b5563');
+/* Ползва се и от документите, които остават като на хартия в тъмен режим (v2-paper). */
+@mixin v2-light-palette {
     --ui-canvas: #f4f5f7;
     --ui-thread-opened: #e2f3e7;
     --ui-thread-meta: var(--ui-surface);
@@ -115,6 +114,12 @@ html {
     --ui-scrollbar-hover: #667387;
     --ui-link: #0b5cad;
     --ui-link-hover: #083f78;
+}
+
+/* Светла палитра. core_page_InternalV2 задава акцента в :root според цвета на домейна. */
+html {
+    @include v2-field-icons('4b5563');
+    @include v2-light-palette;
     --theme-color: #2a6db0;
     --ui-accent: #2a6db0;
     --ui-accent-strong: #2a6db0;
@@ -8841,5 +8846,94 @@ fieldset.top-tab-content + fieldset.top-tab-content {
             display: inline-block;
             margin-top: 4px;
         }
+    }
+}
+
+/* =========================================================================
+   Единични изгледи и форми на документите
+   ========================================================================= */
+
+/* Бланките имат собствени цветове за бял лист */
+@mixin v2-paper {
+    @include v2-light-palette;
+    --ui-accent-text: var(--ui-accent-dark);
+    --ui-accent-strong-text: var(--ui-accent-dark);
+    --ui-positive: #15803d;
+    --ui-negative: #b91c1c;
+    --ui-section-bg: #ddd;
+    --ui-tint: 0%;
+    color-scheme: light;
+    background-color: #fff;
+    color: #1f2937;
+}
+
+@media screen {
+    .modern-v2 {
+        // Редът е по-нисък от едрия шрифт и заглавията на два реда се застъпват
+        .document h1, .document h2 { line-height: 1.25; }
+
+        // Незапълнените места в договорите са в бледо розово
+        .legalscript span[style*="#ffcccc"] { color: var(--ui-negative, #b91c1c) !important; }
+
+        // Описанието слиза под картинката, когато до нея не остава място
+        .productPreviewHolder + .groupList, div:has(> .productPreview) + .groupList {
+            min-width: unquote("min(100%, 240px)");
+        }
+
+        // Вграденият изглед има широчина за печат и излиза от картата
+        .document .document[style*="min-width"] {
+            min-width: 0 !important;
+            max-width: 100% !important;
+        }
+
+        .footer-notes ol { min-width: 140px; }
+        .shipment-table .half-col {
+            width: auto;
+            min-width: 49%;
+            box-sizing: border-box;
+            padding-right: 8px;
+        }
+        // Надписите на колоните в ЧМР не се събират, затова бланката се превърта
+        .cmr-form { min-width: 800px; }
+        // Таблиците в товарителницата се превъртат, вместо да излизат от картата
+        .domestic-waybill { overflow-x: auto; }
+
+        .jobTable .vertical-scroll > div { padding: 3px 5px; }
+
+        .details .formToolbar #filter {
+            background-color: $ui-control;
+            &:hover { background-color: $ui-control-hover; }
+        }
+
+        // Първата група е точно под заглавието на формата
+        .formFields > .vFormField > tbody > tr:first-child .formGroup { margin-top: 0; }
+    }
+
+    .narrow.modern-v2 .formInfo > .richtext-info-no-image { margin-left: 0; margin-right: 0; }
+
+    html.v2-dark .modern-v2 {
+        .tds-document, .cmr-holder, .document .document[style*="background: white"] {
+            @include v2-paper;
+        }
+        .eprod-form .drawing > .code { color: #1f2937; }
+        .tds-document { padding: 1px 12px; }
+        .document span[style="color:blue"]:not(.richtext *) { color: $ui-link !important; }
+        .document b[style="color:#c00"]:not(.richtext *) { color: var(--ui-negative) !important; }
+        .document .shortDesc { color: $ui-text-muted; }
+        .document .misc.fright, .document .with-words, .lineSummary .sum-th {
+            background-color: $ui-bg-muted;
+            color: $ui-text;
+        }
+        .document .snapshot { background-color: rgba(255, 255, 210, 0.07); }
+    }
+}
+
+/* Избраното в дългите списъци и таблиците не разширяват формата над тесния прозорец */
+@media screen and (max-width: 943px) {
+    // Широчината им е в пиксели от скрипт и процентът от v2-shrink-form не я свива в таблица
+    .wide.modern-v2 #main-container #packWrapper form[method="post"] .vertical .formElement {
+        > .select2-container { max-width: unquote("min(342px, 100vw - 320px)") !important; }
+        > textarea { max-width: unquote("calc(100vw - 320px)") !important; }
+        .scrolling-holder:has(> .typeTable) { contain: inline-size; }
     }
 }

@@ -380,8 +380,9 @@ class deals_QuotationDetails extends doc_Detail
         $newRows = array();
         $error = '';
 
-        // Подготвяме бутоните за добавяне на нов артикул
-        if ($this->haveRightFor('add', (object) array('quotationId' => $data->masterId))) {
+        // Подготвяме бутоните за добавяне на нов артикул. В запазен изглед (doc_View) и при печат ги няма.
+        $showBtns = !Mode::isReadOnly();
+        if ($showBtns && $this->haveRightFor('add', (object) array('quotationId' => $data->masterId))) {
             $data->addNotOptionalBtn = ht::createBtn('Артикул', array($this, 'add', 'quotationId' => $data->masterId, 'optional' => 'no', 'ret_url' => true), false, false, "{$error} ef_icon = img/16/shopping.png, title=Добавяне на артикул към офертата");
             $data->addOptionalBtn = ht::createBtn('Опционален артикул', array($this, 'add', 'quotationId' => $data->masterId, 'optional' => 'yes', 'ret_url' => true), false, false, "{$error} ef_icon = img/16/shopping.png, title=Добавяне на опционален артикул към офертата");
 
@@ -391,7 +392,7 @@ class deals_QuotationDetails extends doc_Detail
             }
         }
 
-        if ($this->haveRightFor('import', (object) array("quotationId" => $data->masterId))) {
+        if ($showBtns && $this->haveRightFor('import', (object) array("quotationId" => $data->masterId))) {
             $data->addImportProductBtn = ht::createBtn('Импортиране', array($this, 'import', 'quotationId' => $data->masterId, 'optional' => 'no', 'ret_url' => true), false, false, 'id=btnAdd-import,title=Импортиране на артикули,ef_icon=img/16/import.png');
             $data->addImportProductOptionalBtn = ht::createBtn('Импортиране', array($this, 'import', 'quotationId' => $data->masterId, 'optional' => 'yes', 'ret_url' => true), false, false, 'id=btnAdd-import,title=Импортиране на артикули,ef_icon = img/16/import.png');
         }
