@@ -4708,6 +4708,9 @@ efae.prototype.process = function (subscribedObj, otherData, async) {
 
         // Обекст с данните, които ще изпращаме
         dataObj['subscribed'] = subscribedStr;
+        if (subscribedObj.notificationsCnt && document.querySelector('#nCntLink[aria-expanded="true"]')) {
+            dataObj.notificationBellOpen = 1;
+        }
 
         // Ако е зададено времето на извикване на страницата
         if (typeof (hitTime) != 'undefined') {
@@ -5852,6 +5855,7 @@ function changeNotificationsCnt(data) {
         } else {
             nCntLink.className = 'noNtf';
         }
+        $(nCntLink).triggerHandler('notificationsCnt', [notificationsCnt, data.bellVersion]);
 
         if ($('body').hasClass('modern-theme') && $('body').hasClass('narrow') && typeof data.notifyTime !== 'undefined' && data.notifyTime) {
             if (getCookie('portalTabs') == "notificationsPortal") {

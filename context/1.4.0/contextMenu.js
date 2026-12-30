@@ -361,17 +361,24 @@
                 menu.attr('popover', 'manual');
                 menu[0].showPopover();
             }
-            var mobileToolbar = menu.is('.narrow.modern-v2 .twoColsContext');
+            var twoColumns = false;
             menu.addClass('iw-dropdown-open').css({
                 position: 'fixed', display: 'block', left: 0, top: 0,
-                maxHeight: '', maxWidth: Math.min(mobileToolbar ? 360 : 280, width - 2 * edge) + 'px'
+                maxHeight: ''
             }).scrollTop(0);
-            if (mobileToolbar) {
-                // Count only available actions, after opening and before measuring the menu.
-                var count = menu.children('.context-column').children(':visible').length;
-                menu.toggleClass('iw-two-columns', count > 1);
-                menu[0].style.setProperty('--menu-rows', Math.ceil(count / 2));
+            if (menu.is('.narrow.modern-v2 .twoColsContext')) {
+                // The toolbar assigns ROW2 and HIDDEN separately. Only reject moves to the right.
+                var columns = menu.children('.context-column'),
+                    first = columns.not('.sideBorder').children(':visible'),
+                    second = columns.filter('.sideBorder').children(':visible'),
+                    reject = first.filter('.button.fright[id^="btnDelete"]').length;
+                twoColumns = first.length > reject && second.length > 0;
+                menu.toggleClass('iw-two-columns', twoColumns);
+                if (twoColumns) {
+                    menu[0].style.setProperty('--menu-rows', Math.max(first.length - reject, second.length + reject));
+                }
             }
+            menu.css('maxWidth', Math.min(twoColumns ? 360 : 280, width - 2 * edge) + 'px');
             function place() {
                 var up = menu[0].getBoundingClientRect().height > below && above > below;
                 var available = cursor ? height - 2 * edge : (up ? above : below);

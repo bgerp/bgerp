@@ -175,12 +175,13 @@ html {
 }
 
 /* Ред със състояние: плътна лента отляво и лек фон в същия цвят. */
+$row-stripe-width: 4px;
 @mixin v2-row($c) {
     --ui-row-hover: #{rgba($c, 0.12)};
     --ui-row-action-hover: #{rgba($c, 0.14)};
     background-color: rgba($c, 0.07) !important;
     > td:first-child {
-        box-shadow: inset 4px 0 0 $c;
+        box-shadow: inset $row-stripe-width 0 0 $c;
     }
 }
 
@@ -996,7 +997,7 @@ $v2-bell-red: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' 
 .v2-notify {
     display: inline-flex;
     flex: 0 0 auto;
-    a {
+    > a {
         display: inline-flex;
         align-items: center;
         height: 36px;
@@ -1032,6 +1033,113 @@ $v2-bell-red: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' 
             }
         }
     }
+}
+
+#v2-notifications {
+    display: none;
+    position: absolute;
+    top: 44px;
+    right: 0;
+    width: 380px;
+    max-height: unquote("min(560px, 100vh - 76px)");
+    max-height: unquote("min(560px, 100dvh - 76px)");
+    flex-direction: column;
+    background: $ui-surface;
+    color: $ui-text;
+    border: 1px solid $ui-border;
+    border-radius: $ui-radius-lg;
+    box-shadow: $ui-shadow-lg;
+    z-index: 1000;
+    overflow: hidden;
+    line-height: 1.4;
+    text-align: left;
+    white-space: normal;
+    .v2-notify-head {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        padding: 5px 8px 5px 16px;
+        border-bottom: 1px solid $ui-border;
+        color: $ui-heading;
+    }
+    button {
+        background: transparent;
+        color: $ui-text-soft;
+        margin: 0;
+        border: none !important;
+        box-shadow: none;
+        padding: 0 !important;
+        cursor: pointer;
+    }
+    .v2-notify-list {
+        overflow-y: auto;
+        overscroll-behavior: contain;
+    }
+    .v2-notify-actions:has(.v2-notify-status:not(:empty)) {
+        position: sticky;
+        bottom: 0;
+        background: $ui-surface;
+    }
+    .v2-notify-items a {
+        display: block;
+        padding: 11px 16px;
+        color: $ui-text !important;
+        font-weight: 500;
+        overflow-wrap: anywhere;
+        text-decoration: none;
+        & + a { border-top: 1px solid $ui-border; }
+        &.v2-notify-alert { color: var(--ui-negative, #b91c1c) !important; }
+        &.v2-notify-warning { color: var(--ui-warning, #99520a) !important; }
+        time {
+            display: block;
+            margin-top: 3px;
+            font-size: 0.85em;
+            font-weight: normal;
+            color: $ui-text-muted;
+        }
+    }
+    .v2-notify-status:not(:empty) {
+        padding: 14px;
+        text-align: center;
+        color: $ui-text-soft;
+    }
+    .v2-notify-portal, .v2-notify-more:not([hidden]) {
+        display: block;
+        width: 100%;
+        border-top: 1px solid $ui-border !important;
+        height: auto;
+        padding: 12px 0 !important;
+        font-weight: 600;
+        text-align: center;
+        color: $ui-link !important;
+    }
+    button:hover, a:hover, a:focus-visible {
+        background: $ui-bg-hover;
+    }
+}
+
+.v2-notify.open #v2-notifications {
+    display: flex;
+}
+
+@mixin v2-mobile-notifications {
+    position: fixed;
+    top: $topbar-height;
+    left: 0;
+    right: 0;
+    width: auto;
+    max-height: unquote("calc(100vh - 62px)");
+    max-height: unquote("calc(100dvh - 62px)");
+    border-radius: 0 0 $ui-radius-lg $ui-radius-lg;
+    .v2-notify-close {
+        height: 44px;
+        width: 44px;
+    }
+}
+
+.narrow #v2-notifications { @include v2-mobile-notifications; }
+@media screen and (max-width: 700px) {
+    #v2-notifications { @include v2-mobile-notifications; }
 }
 
 /* Инициали при липсваща снимка */
@@ -2365,7 +2473,18 @@ td.keylist-group > div {
 @media screen {
     table.listTable {
         background-color: $ui-surface;
+
+        // Лентата е вътре в клетката. В документите старият стил оставя само 3px.
+        > tbody > tr[class^="state-"]:not([data-document-handle]),
+        > tbody > tr[class*=" state-"]:not([data-document-handle]) {
+            > td:first-child:not(.rowtools-column):not(.mergedDetailWideTD) {
+                padding-left: $row-stripe-width + 6px !important;
+            }
+        }
     }
+
+    // BRID е един етикет и когато няма връзка към записа на браузъра.
+    .modern-v2 .vislog-browser { white-space: nowrap; }
 
     // В type_Table полетата са без рамки. Самите клетки очертават и празните редове.
     .formFields table.typeTable {
@@ -2405,6 +2524,11 @@ td.keylist-group > div {
     .v2-content {
         // Изместената надолу икона в последния ред не трябва да добавя височина за превъртане.
         .frontTooltip { line-height: 0; }
+        // Крайният хинт следва последния ред и когато стойността е обвита в span.
+        div.richtext:has(+ .endTooltip, + .additionalInfo-holder),
+        span:has(+ .endTooltip, + .additionalInfo-holder) > div.richtext:only-child {
+            display: inline;
+        }
         .scrolling-holder .tab-control.alphabet {
             // На телефон редът е широк 100%, включително отстъпа при долните табове.
             > .tab-row { box-sizing: border-box; }
@@ -2674,6 +2798,7 @@ table.listTable {
             white-space: normal;
             overflow-wrap: anywhere;
             outline-offset: -3px;
+            table { overflow-wrap: break-word; }
         }
     }
 }
@@ -2807,7 +2932,7 @@ table.listTable > thead > tr > th:has(> .rowtools > a:focus-visible > .sortBtn) 
 $single-row-action: "span:only-child > a.linkWithIcon:only-child:empty";
 body.modern-v2 .listRows > table.listTable {
     // Заглавието и действията отстъпват еднакво място за цветната лента.
-    --rowtools-inset: 4px;
+    --rowtools-inset: #{$row-stripe-width};
     &.listAction { --rowtools-inset: 8px; }
     > thead > tr > th > img[src*="/tools"] {
         margin-left: var(--rowtools-inset);
@@ -2993,6 +3118,14 @@ td.rowtools-column > a.linkWithIcon:focus-visible {
 }
 
 .narrow.modern-v2 .modal-toolbar.twoColsContext.iw-contextMenu {
+    .context-column {
+        display: block;
+        max-width: none;
+        &.sideBorder {
+            border-left: none;
+            padding-left: 0;
+        }
+    }
     &.iw-dropdown-open.iw-two-columns {
         display: grid !important;
         width: 100%;
@@ -3001,7 +3134,9 @@ td.rowtools-column > a.linkWithIcon:focus-visible {
         grid-auto-flow: column;
         column-gap: 4px;
         .context-column { display: contents; }
-        // Оттеглянето е последно вдясно и при нечетен брой действия.
+        .context-column > * { grid-column: 1; }
+        .context-column.sideBorder > * { grid-column: 2; }
+        // Оттеглянето остава долу вдясно и при различен брой действия в двете колони.
         .button.fright[id^="btnDelete"] {
             grid-column: 2;
             grid-row: -2;
@@ -6259,6 +6394,10 @@ div.folder-cover {
             .groupList:has(table, img, iframe, .nowrap), .scrolling-holder {
                 overflow-x: auto;
             }
+            // При anywhere таблицата може да свие цяла колона до една буква.
+            .groupList table, .scrolling-holder table { overflow-wrap: break-word; }
+            // Дългите стойности до етикет (напр. имейл) остават в ширината на визитката.
+            .groupList td.dt + td { overflow-wrap: anywhere; }
             .block_title, .group-link, .groupTitle { white-space: normal; }
         }
         .user-profile {
@@ -6266,6 +6405,11 @@ div.folder-cover {
             background: $ui-surface !important;
             border: 1px solid $ui-border;
             border-radius: $ui-radius;
+            .colabFolders {
+                overflow-x: auto;
+                // Списъкът е с една колона и не изисква зададените от шаблона 440px.
+                > table { min-width: 0 !important; }
+            }
             .user-title {
                 height: auto;
                 padding: 12px;
@@ -6339,6 +6483,14 @@ fieldset.top-tab-content + fieldset.top-tab-content {
         background: $ui-surface;
         &:first-child {
             margin-top: 8px;
+        }
+        @media screen {
+            // Всяка сметка се превърта отделно, а името ѝ остава на място.
+            overflow-x: auto;
+            > .accTitle {
+                position: sticky;
+                left: 0;
+            }
         }
     }
     .accTitle, .table-title {

@@ -302,6 +302,12 @@ defIfNot('EMAIL_DUPLICATE_INCOMING_HEADERS', '');
 
 
 /**
+ * Дали потребителите могат да добавят автоматични отговори от профила си
+ */
+defIfNot('EMAIL_ALLOW_AUTOMATIC_RESPONSE', 'yes');
+
+
+/**
  * class email_Setup
  *
  * Инсталиране/Деинсталиране на
@@ -488,6 +494,8 @@ class email_Setup extends core_ProtoSetup
         'EMAIL_IMPORT_FROM_DIRECTORY_DOMAIN_TO_OUTGOINGS' => array('text(rows=4)', 'canView=debug, caption=Домейни на получателите във входящите имейли|*&comma;|* |които ще се записват като изходящи->Домейни'),
 
         'EMAIL_SHOW_HTML_IN_SINGLE' => array('enum(no=Не,yes=Да)', 'caption=Показване на HTML изгледа в сингъла на входящите имейли->Избор, customizeBy=user'),
+
+        'EMAIL_ALLOW_AUTOMATIC_RESPONSE' => array('enum(yes=Да,no=Не)', 'caption=Добавяне на автоматични отговори от профила->Избор'),
 
         'EMAIL_DUPLICATE_INCOMING_HEADERS' => array('varchar', 'caption=Дублиране на входящите имейли до другите наши кутии сред получателите->Хедъри', array(
             'suggestions' => array('' => '', 'Envelope-To' => 'Envelope-To', 'Envelope-To,received' => 'Envelope-To,received'),

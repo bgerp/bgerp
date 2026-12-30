@@ -600,8 +600,8 @@ function quickMenuActions() {
 		returnTo = document.activeElement;
 		var marked = getMarkedForSearch();
 		$('.menu-holder').hide();
-		$('.v2-dropdown').removeClass('open');
 		if (isV2) {
+			v2CloseDropdowns();
 			holder.addClass('open');
 		} else {
 			holder.css('display', 'table');
@@ -653,7 +653,8 @@ function openNewCurrentTab(lastNotifyTime){
 	}).first();
 	var lastLoggedNotification = getCookie('notifyTime');
 
-	if(typeof lastLoggedNotification !== 'undefined' && lastLoggedNotification < lastNotifyTime) {
+	var fromBell = window.location.hash === '#notificationsPortal' && $('body').hasClass('modern-v2');
+	if (fromBell || (typeof lastLoggedNotification !== 'undefined' && lastLoggedNotification < lastNotifyTime)) {
 		current = $tabs.filter('.bgerp_drivers_Notifications').first();
 	}
 	if (!current.length) {

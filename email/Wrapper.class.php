@@ -37,6 +37,7 @@ class email_Wrapper extends plg_ProtoWrapper
 
         $this->TAB('email_Accounts', 'Акаунти', 'admin');
         $this->TAB('email_SendOnTime', 'Отложени', 'debug');
+        $this->TAB('email_AutomaticResponse', 'Автоматични отговори', 'admin');
         $this->TAB('email_SpamRules', 'Рутиране->СПАМ правила', 'admin, email');
 
         $this->TAB('email_Router', 'Дебъг->Рутиране', 'admin, email');
