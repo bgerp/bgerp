@@ -3668,6 +3668,20 @@ div.statuses-error {
 }
 
 
+/* Балончето на HTML хинтовете (ht::createHint), с и без пакета floatingui */
+@media screen {
+    .modern-v2 .additionalInfo-holder .additionalInfo, .modern-v2 .fuiHintLayer {
+        padding: 10px 12px;
+        border: 1px solid $ui-border-strong;
+        border-radius: $ui-radius;
+        background-color: $ui-surface;
+        box-shadow: $ui-shadow-lg;
+        color: $ui-text;
+        font-size: 13px;
+        line-height: 1.5;
+    }
+}
+
 /* Контекстна помощ към активния таб (help_Plugin) */
 @media screen {
     .modern-v2.narrow .alphabet .tab-row:has(.tooltip-button) {

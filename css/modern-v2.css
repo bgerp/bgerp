@@ -3993,6 +3993,21 @@ div.statuses-error {
         background: var(--ui-bg-hover); } }
 
 /*
+ * Балончето на HTML хинтовете (ht::createHint), с и без пакета floatingui
+ */
+@media screen {
+  .modern-v2 .additionalInfo-holder .additionalInfo,
+  .modern-v2 .fuiHintLayer {
+    padding: 10px 12px;
+    border: 1px solid var(--ui-border-strong);
+    border-radius: 8px;
+    background-color: var(--ui-surface);
+    box-shadow: 0 12px 32px rgba(16, 24, 40, 0.16), 0 2px 6px rgba(16, 24, 40, 0.08);
+    color: var(--ui-text);
+    font-size: 13px;
+    line-height: 1.5; } }
+
+/*
  * Контекстна помощ към активния таб (help_Plugin)
  */
 @media screen {
