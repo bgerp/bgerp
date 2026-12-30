@@ -296,7 +296,7 @@ class purchase_CustomsDeclarations extends deals_CustomsDeclarationMaster
             $row->agentPurchaseId = null;
             if (!empty($rec->agentPurchaseId)) {
                 $purchaseState = purchase_Purchases::fetchField($rec->agentPurchaseId, 'state');
-                $row->agentPurchaseId = ht::createElement('span', array('class' => "state-{$purchaseState} document-handler"), purchase_Purchases::getLink($rec->agentPurchaseId));
+                $row->agentPurchaseId = self::getPurchaseLink($rec->agentPurchaseId, $purchaseState);
                 if (in_array($purchaseState, array('active', 'closed')) && round(($rec->amountDeal ?? 0) - ($rec->amountAgent ?? 0), 2) > 0) {
                     $row->agentPurchaseId = ht::createHint($row->agentPurchaseId, 'Митото и ДДС-то още не са приети изцяло от посредника', 'warning', false);
                 }
@@ -312,6 +312,12 @@ class purchase_CustomsDeclarations extends deals_CustomsDeclarationMaster
             $row->agentId = !empty($rec->agentFolderId) ? doc_Folders::getCover($rec->agentFolderId)->getHyperlink(true) : null;
             $row->amountAgent = ht::styleNumber($mvc->getFieldType('amountAgent')->toVerbal($amountAgent), $amountAgent);
 
+            // Декларацията не се приключва преди заприхождаването
+            if ($rec->state == 'active' && $mvc->hasUnreceivedProducts($rec)) {
+                list($goodsPurchase) = cls::getInterface('acc_TransactionSourceIntf', $mvc)->getInvoicePurchase($rec);
+                $row->awaitedPurchaseId = self::getPurchaseLink($goodsPurchase->that, $goodsPurchase->fetchField('state'));
+            }
+
             // Данъчната основа - на редовете с ДДС
             $vatBase = 0;
             foreach ($mvc->getDisplayDetailRecs($rec) as $dRec) {
@@ -323,6 +329,19 @@ class purchase_CustomsDeclarations extends deals_CustomsDeclarationMaster
                 $row->journalDate = dt::mysql2verbal($rec->journalDate, 'm.Y');
             }
         }
+    }
+
+
+    /**
+     * Линк към покупка, оцветен според състоянието ѝ
+     *
+     * @param int    $purchaseId
+     * @param string $state
+     * @return core_ET
+     */
+    private static function getPurchaseLink($purchaseId, $state)
+    {
+        return ht::createElement('span', array('class' => "state-{$state} document-handler"), purchase_Purchases::getLink($purchaseId));
     }
 
 
@@ -772,9 +791,8 @@ class purchase_CustomsDeclarations extends deals_CustomsDeclarationMaster
     /**
      * Синхронизира декларацията с покупката от посредника
      *
-     * Декларацията се приключва, когато посредникът е приел цялото мито и ДДС, защото тогава салдото ѝ е нула
-     * (@see purchase_transaction_CustomsDeclaration::redirectAgentEntries).
-     * При оттегляне на покупката декларацията се отвързва и отваря. Контировката ѝ не се променя.
+     * При оттегляне на покупката декларацията се отвързва и отваря, а при възстановяване пак се свързва,
+     * ако междувременно не е платена или прехвърлена. Контировката ѝ не се променя.
      *
      * @param int $purchaseId
      * @return void
@@ -789,7 +807,8 @@ class purchase_CustomsDeclarations extends deals_CustomsDeclarationMaster
         }
 
         $isLinked = ($rec->agentPurchaseId ?? null) == $pRec->id;
-        if (!$isLinked && ($pRec->state == 'rejected' || !empty($rec->agentPurchaseId))) {
+        $canBeLinked = $pRec->state != 'rejected' && empty($rec->agentPurchaseId) && $rec->state == 'active' && empty(round($rec->amountPaid ?? 0, 2));
+        if (!$isLinked && !$canBeLinked) {
 
             return;
         }
@@ -801,20 +820,150 @@ class purchase_CustomsDeclarations extends deals_CustomsDeclarationMaster
         $isPosted = in_array($rec->state, array('active', 'closed'));
         $rec->amountAgent = $isPosted ? round(array_sum($this->getAcceptedByAgent($rec)), 2) : 0;
 
-        $fields = 'agentPurchaseId,agentFolderId,amountAgent,modifiedOn,modifiedBy';
-        $isAccepted = !empty($rec->amountAgent) && round(array_sum($this->getAgentAmounts($rec)) - $rec->amountAgent, 2) <= 0;
-        $newState = $isAccepted ? 'closed' : 'active';
-        if ($isPosted && $rec->state != $newState) {
-            $rec->state = $newState;
-            $rec->closedOn = ($newState == 'closed') ? max($rec->valior, $pRec->valior ?? '', dt::today()) : null;
-            $fields .= ',state,closedOn';
+        $this->save($rec, 'agentPurchaseId,agentFolderId,amountAgent,modifiedOn,modifiedBy');
+        if ($isPosted) {
+            $this->syncAgentClosing($rec);
         }
-        $this->save($rec, $fields);
+        doc_DocumentCache::threadCacheInvalidation($rec->threadId);
+    }
 
-        if (strpos($fields, 'closedOn') !== false) {
-            $this->logWrite(($newState == 'closed') ? 'Приключване след прехвърляне към посредник' : 'Отваряне след оттегляне на приетото от посредник', $rec->id);
+
+    /**
+     * Приключва декларацията, когато посредникът е приел цялото мито и ДДС и стоките са заприходени
+     *
+     * Салдото тогава е нула (@see purchase_transaction_CustomsDeclaration::redirectAgentEntries).
+     * Ако условието отпадне, приключващият документ се оттегля.
+     *
+     * @param stdClass $rec
+     * @return void
+     */
+    private function syncAgentClosing($rec)
+    {
+        $isAccepted = !empty($rec->amountAgent) && round(array_sum($this->getAgentAmounts($rec)) - $rec->amountAgent, 2) <= 0;
+        $canBeClosed = $isAccepted && !$this->hasUnreceivedProducts($rec);
+        if ($canBeClosed == ($rec->state == 'closed')) {
+
+            return;
         }
-        doc_DocumentCache::cacheInvalidation($rec->containerId);
+
+        $ClosedDoc = cls::get($this->closeDealDoc);
+        if ($canBeClosed) {
+            // Останалите ги приключва кронът, след като се контират или оттеглят
+            if (acc_plg_Contable::haveDocumentInThreadWithStates($rec->threadId, 'pending,draft', $rec->containerId)) {
+
+                return;
+            }
+            core_Users::forceSystemUser();
+            try {
+                $ClosedDoc->conto($ClosedDoc->create($this->className, $rec));
+            } finally {
+                core_Users::cancelSystemUser();
+            }
+
+            return;
+        }
+
+        $closedRec = $ClosedDoc->fetch(array("#docClassId = [#1#] AND #docId = [#2#] AND #state = 'active'", $this->getClassId(), $rec->id));
+        if (is_object($closedRec)) {
+            core_Users::forceSystemUser();
+            try {
+                $ClosedDoc->reject($closedRec->id);
+            } finally {
+                core_Users::cancelSystemUser();
+            }
+        } else {
+            // Приключена без документ
+            $rec->state = 'active';
+            $rec->closedOn = null;
+            $this->save($rec, 'state,closedOn,modifiedOn,modifiedBy');
+        }
+        $this->logWrite('Отваряне след промяна на приетото от посредник', $rec->id);
+    }
+
+
+    /**
+     * Има ли стоки с начислено мито, които още не са заприходени
+     *
+     * @param stdClass $rec
+     * @return bool
+     */
+    public function hasUnreceivedProducts($rec)
+    {
+        return countR(cls::getInterface('acc_TransactionSourceIntf', $this)->getUnreceivedProducts($rec)) > 0;
+    }
+
+
+    /**
+     * Преразпределя митото след промяна в заприходеното по покупката
+     *
+     * @param stdClass $pRec - покупката на стоките
+     * @return void
+     */
+    public function syncDutyStores($pRec)
+    {
+        // Фактурата може да е в нишката на покупка, обединена с тази
+        $threads = array($pRec->threadId => $pRec->threadId);
+        $pQuery = purchase_Purchases::getQuery();
+        $pQuery->where(array('#closeWith = [#1#]', $pRec->id));
+        $pQuery->show('threadId');
+        while ($mergedRec = $pQuery->fetch()) {
+            $threads[$mergedRec->threadId] = $mergedRec->threadId;
+        }
+
+        $query = $this->getQuery();
+        $query->EXT('invoiceThreadId', 'purchase_Invoices', 'externalName=threadId,externalKey=invoiceId');
+        $query->in('invoiceThreadId', $threads);
+        $query->where("#state IN ('active', 'closed') AND #dutyAmount > 0");
+        foreach ($query->fetchAll() as $rec) {
+            $this->repostDuty($rec);
+            doc_DocumentCache::threadCacheInvalidation($rec->threadId);
+            if (!empty($rec->agentPurchaseId)) {
+                $this->syncAgentPurchase($rec->agentPurchaseId);
+            }
+        }
+    }
+
+
+    /**
+     * Реконтира декларацията, ако митото вече е за други складове или артикули
+     *
+     * @param stdClass $rec
+     * @return void
+     */
+    private function repostDuty($rec)
+    {
+        list($posted, $current) = cls::getInterface('acc_TransactionSourceIntf', $this)->getDutyPlacement($rec);
+        if ($posted == $current) {
+
+            return;
+        }
+
+        $error = acc_Periods::isClosed($rec->valior) ? '|Митото не е преразпределено по складовете, защото периодът е затворен|*!' : $this->getTransactionError($rec);
+        if (!empty($error)) {
+            $this->logWarning('Митото не е преразпределено след заприхождаване', $rec->id);
+
+            // Известие до себе си не се изпраща
+            $msg = '|*#' . $this->getHandle($rec->id) . ": {$error}";
+            if ($rec->createdBy == core_Users::getCurrent()) {
+                core_Statuses::newStatus($msg, 'warning');
+            } else {
+                bgerp_Notifications::add($msg, array($this, 'single', $rec->id), $rec->createdBy, null, null, true);
+            }
+
+            return;
+        }
+
+        acc_Journal::reconto($rec->containerId);
+        $this->logWrite('Реконтиране след заприхождаване', $rec->id);
+
+        // Разходът по покупката също е променен
+        foreach (array_keys(array_diff_assoc($posted, $current) + array_diff_assoc($current, $posted)) as $key) {
+            list($sysId, $itemId) = explode('|', $key);
+            if ($sysId == '60201' && !empty($itemId)) {
+                acc_CostAllocations::notifyExpenseItemId($itemId);
+                acc_Items::notifyObject($itemId);
+            }
+        }
     }
 
 

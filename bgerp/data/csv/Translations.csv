@@ -17081,3 +17081,7 @@ en,"Преференциалното мито от TARIC ще се запише 
 en,"За кода и произхода е възможно преференциално мито. Изберете преференцията от декларацията или въведете ставката на митото","A preferential duty is possible for this code and origin. Select the preference from the declaration or enter the duty rate"
 en,"В TARIC няма такава преференция за кода и произхода. Проверете я или въведете ставката на митото","TARIC has no such preference for this code and origin. Check it or enter the duty rate"
 en,"Преференциалното мито по TARIC не е един процент. Въведете ставката на митото","The preferential TARIC duty is not a single percentage. Enter the duty rate"
+en,"Има незаприходени стоки, за които е начислено мито","Some goods with charged customs duty have not been received yet"
+en,"Митото не е преразпределено по складовете, защото периодът е затворен","The customs duty was not reallocated between warehouses because the period is closed"
+en,"Приключена с","Closed with"
+en,"Чака заприхождаване по","Awaiting receipt of goods for"

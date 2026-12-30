@@ -410,6 +410,10 @@ class eurooffice_tests_Sessions extends unit_Class
             self::check($missing['server']['fields'] == 'EUROOFFICE_URL,EUROOFFICE_BGERP_URL', 'address fields');
             self::check(strpos((string) $Setup->checkConfig(), 'адресът') !== false, 'list check without requests');
 
+            // Адресът на Euro-Office, въведен и за bgERP
+            $set(array('EUROOFFICE_URL' => 'https://office.example.com/', 'EUROOFFICE_BGERP_URL' => 'https://office.example.com'));
+            self::check(array_keys($Setup->getMissingDependencies()) == array('address'), 'same address for both');
+
             if (!$online) {
 
                 return;

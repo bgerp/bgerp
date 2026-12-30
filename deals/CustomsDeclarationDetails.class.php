@@ -386,17 +386,8 @@ abstract class deals_CustomsDeclarationDetails extends doc_Detail
         }
 
         $hint = $Driver->getSelectHint($paramRec, cat_Products::getClassId(), $productId, $code);
-        if (!$hint) {
 
-            return false;
-        }
-
-        if (!empty($hint['html'])) {
-
-            return ht::createHint($verbal, new core_ET("<span class='customsCodeHint'>[#1#]</span>", $hint['html']), $hint['type'], false, array('isHtml' => true, 'aiHint' => $hint['aiHint']));
-        }
-
-        return ht::createHint($verbal, $hint['hint'], $hint['type'], false, array('aiHint' => $hint['aiHint']));
+        return $hint ? $Driver->createSelectHint($verbal, $hint, false) : false;
     }
 
 

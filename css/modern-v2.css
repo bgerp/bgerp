@@ -1473,6 +1473,7 @@ tr.state-removed {
 
 span.state-draft,
 .document-handler.state-draft {
+  --ui-state: #0891b2;
   background-color: rgba(0, 0, 0, 0) !important;
   color: #0891b2;
   color: color-mix(in srgb, #0891b2, var(--ui-label-target, var(--ui-heading)) var(--ui-tint, 24%));
@@ -1482,6 +1483,7 @@ span.state-draft,
 
 span.state-active,
 .document-handler.state-active {
+  --ui-state: #ea7a12;
   background-color: rgba(0, 0, 0, 0) !important;
   color: #ea7a12;
   color: color-mix(in srgb, #ea7a12, var(--ui-label-target, var(--ui-heading)) var(--ui-tint, 34%));
@@ -1491,6 +1493,7 @@ span.state-active,
 
 span.state-opened,
 .document-handler.state-opened {
+  --ui-state: #16a34a;
   background-color: rgba(0, 0, 0, 0) !important;
   color: #16a34a;
   color: color-mix(in srgb, #16a34a, white var(--ui-tint, 0%));
@@ -1500,6 +1503,7 @@ span.state-opened,
 
 span.state-pending,
 .document-handler.state-pending {
+  --ui-state: #9333ea;
   background-color: rgba(0, 0, 0, 0) !important;
   color: #9333ea;
   color: color-mix(in srgb, #9333ea, white var(--ui-tint, 0%));
@@ -1509,6 +1513,7 @@ span.state-pending,
 
 span.state-closed,
 .document-handler.state-closed {
+  --ui-state: #6b7280;
   background-color: rgba(0, 0, 0, 0) !important;
   color: #6b7280;
   color: color-mix(in srgb, #6b7280, var(--ui-label-target, var(--ui-heading)) var(--ui-tint, 12%));
@@ -1518,6 +1523,7 @@ span.state-closed,
 
 span.state-rejected,
 .document-handler.state-rejected {
+  --ui-state: #dc2626;
   background-color: rgba(0, 0, 0, 0) !important;
   color: #dc2626;
   color: color-mix(in srgb, #dc2626, var(--ui-label-target, var(--ui-heading)) var(--ui-tint, 15%));
@@ -1527,6 +1533,7 @@ span.state-rejected,
 
 span.state-waiting,
 .document-handler.state-waiting {
+  --ui-state: #65a30d;
   background-color: rgba(0, 0, 0, 0) !important;
   color: #65a30d;
   color: color-mix(in srgb, #65a30d, white var(--ui-tint, 0%));
@@ -1536,6 +1543,7 @@ span.state-waiting,
 
 span.state-wakeup,
 .document-handler.state-wakeup {
+  --ui-state: #15803d;
   background-color: rgba(0, 0, 0, 0) !important;
   color: #15803d;
   color: color-mix(in srgb, #15803d, white var(--ui-tint, 0%));
@@ -1545,6 +1553,7 @@ span.state-wakeup,
 
 span.state-free,
 .document-handler.state-free {
+  --ui-state: #0284c7;
   background-color: rgba(0, 0, 0, 0) !important;
   color: #0284c7;
   color: color-mix(in srgb, #0284c7, white var(--ui-tint, 0%));
@@ -1554,6 +1563,7 @@ span.state-free,
 
 span.state-template,
 .document-handler.state-template {
+  --ui-state: #4f46e5;
   background-color: rgba(0, 0, 0, 0) !important;
   color: #4f46e5;
   color: color-mix(in srgb, #4f46e5, white var(--ui-tint, 0%));
@@ -1563,6 +1573,7 @@ span.state-template,
 
 span.state-hidden,
 .document-handler.state-hidden {
+  --ui-state: #b58900;
   background-color: rgba(0, 0, 0, 0) !important;
   color: #b58900;
   color: color-mix(in srgb, #b58900, white var(--ui-tint, 0%));
@@ -1572,6 +1583,7 @@ span.state-hidden,
 
 span.state-revert,
 .document-handler.state-revert {
+  --ui-state: #a16207;
   background-color: rgba(0, 0, 0, 0) !important;
   color: #a16207;
   color: color-mix(in srgb, #a16207, white var(--ui-tint, 0%));
@@ -1581,6 +1593,7 @@ span.state-revert,
 
 span.state-created,
 .document-handler.state-created {
+  --ui-state: #be185d;
   background-color: rgba(0, 0, 0, 0) !important;
   color: #be185d;
   color: color-mix(in srgb, #be185d, white var(--ui-tint, 0%));
@@ -1590,6 +1603,7 @@ span.state-created,
 
 span.state-restore,
 .document-handler.state-restore {
+  --ui-state: #0369a1;
   background-color: rgba(0, 0, 0, 0) !important;
   color: #0369a1;
   color: color-mix(in srgb, #0369a1, white var(--ui-tint, 0%));
@@ -1599,6 +1613,7 @@ span.state-restore,
 
 span.state-edited,
 .document-handler.state-edited {
+  --ui-state: #0f61a0;
   background-color: rgba(0, 0, 0, 0) !important;
   color: #0f61a0;
   color: color-mix(in srgb, #0f61a0, white var(--ui-tint, 0%));
@@ -1608,6 +1623,7 @@ span.state-edited,
 
 span.state-debit,
 .document-handler.state-debit {
+  --ui-state: #16a34a;
   background-color: rgba(0, 0, 0, 0) !important;
   color: #16a34a;
   color: color-mix(in srgb, #16a34a, white var(--ui-tint, 0%));
@@ -1617,6 +1633,7 @@ span.state-debit,
 
 span.state-credit,
 .document-handler.state-credit {
+  --ui-state: #dc2626;
   background-color: rgba(0, 0, 0, 0) !important;
   color: #dc2626;
   color: color-mix(in srgb, #dc2626, white var(--ui-tint, 0%));
@@ -1626,6 +1643,7 @@ span.state-credit,
 
 span.state-blocked,
 .document-handler.state-blocked {
+  --ui-state: #c98a00;
   background-color: rgba(0, 0, 0, 0) !important;
   color: #c98a00;
   color: color-mix(in srgb, #c98a00, white var(--ui-tint, 0%));
@@ -1635,6 +1653,7 @@ span.state-blocked,
 
 span.state-stopped,
 .document-handler.state-stopped {
+  --ui-state: #c98a00;
   background-color: rgba(0, 0, 0, 0) !important;
   color: #c98a00;
   color: color-mix(in srgb, #c98a00, white var(--ui-tint, 0%));
@@ -1644,12 +1663,71 @@ span.state-stopped,
 
 span.state-removed,
 .document-handler.state-removed {
+  --ui-state: #6b7280;
   background-color: rgba(0, 0, 0, 0) !important;
   color: #6b7280;
   color: color-mix(in srgb, #6b7280, white var(--ui-tint, 0%));
   box-shadow: inset 0 0 0 1px rgba(107, 114, 128, 0.45);
   border-radius: 5px;
   padding: 0 5px; }
+
+/*
+ * номер на документ: мек фон в цвета на състоянието вместо сива рамка
+ */
+.modern-v2 .document-handler[class*="state-"] {
+  background-color: color-mix(in srgb, var(--ui-state, #6b7280) 14%, rgba(0, 0, 0, 0)) !important;
+  border-color: color-mix(in srgb, var(--ui-state, #6b7280) 16%, rgba(0, 0, 0, 0));
+  box-shadow: none;
+  padding: 1px 6px;
+  color: color-mix(in srgb, var(--ui-state, #6b7280), var(--ui-label-target, var(--ui-heading)) var(--ui-tint, 34%)); }
+
+/*
+ * тагове: мек фон и точка в цвета на тага; личните са със заоблени краища
+ */
+.modern-v2 .documentTags .tags {
+  border-color: var(--ui-border-strong);
+  border-radius: 5px;
+  opacity: 1; }
+  .modern-v2 .documentTags .tags.tagType-personal {
+    border-radius: 10px; }
+  .modern-v2 .documentTags .tags:not(:empty) {
+    height: 20px;
+    line-height: 18px;
+    padding: 0 7px;
+    margin: 2px 3px !important;
+    font-size: 11px; }
+  .modern-v2 .documentTags .tags[style*="--tag-color"]:not(:empty) {
+    background-color: color-mix(in srgb, var(--tag-color) 34%, var(--ui-surface)) !important;
+    border-color: color-mix(in srgb, var(--tag-color) 65%, var(--ui-text-muted)); }
+    .modern-v2 .documentTags .tags[style*="--tag-color"]:not(:empty) a {
+      color: color-mix(in srgb, var(--tag-color) 32%, var(--ui-label-target, var(--ui-heading))) !important; }
+    .modern-v2 .documentTags .tags[style*="--tag-color"]:not(:empty):before {
+      content: "";
+      display: inline-block;
+      width: 7px;
+      height: 7px;
+      margin-right: 5px;
+      border-radius: 50%;
+      background-color: var(--tag-color);
+      box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.18); }
+
+/*
+ * в портала таговете са само цветни точки
+ */
+.modern-v2 .portal .threadSubTitle .tags,
+.modern-v2 .documentTags .tags:empty {
+  width: 9px;
+  height: 9px;
+  padding: 0;
+  border-color: rgba(0, 0, 0, 0);
+  border-radius: 50%; }
+  .modern-v2 .portal .threadSubTitle .tags[style*="--tag-color"]:not(:empty),
+  .modern-v2 .documentTags .tags:empty[style*="--tag-color"]:not(:empty) {
+    background-color: var(--tag-color) !important;
+    border-color: rgba(0, 0, 0, 0); }
+    .modern-v2 .portal .threadSubTitle .tags[style*="--tag-color"]:not(:empty):before,
+    .modern-v2 .documentTags .tags:empty[style*="--tag-color"]:not(:empty):before {
+      content: none; }
 
 a.state-draft {
   background-color: rgba(0, 0, 0, 0) !important; }
@@ -3440,6 +3518,10 @@ td.rowtools-column > span:only-child > a.linkWithIcon:only-child:empty {
   padding: 0 !important;
   background-position: center; }
 
+  body.modern-v2:not(.narrow) :not(.listRows) > table.listTable > tbody > tr > td.rowtools-column > .rowtoolsGroup + img.toolbar-btn,
+  body.modern-v2:not(.narrow) :not(.listRows) > table.listTable > tbody > tr > td.rowtools-column > span:only-child > a.linkWithIcon:only-child:empty {
+    margin: -5px 0; }
+
 .rowtoolsGroup + img.toolbar-btn:hover,
 .rowtoolsGroup.iw-dropdown-open + img.toolbar-btn,
 td.rowtools-column > span > a.linkWithIcon:hover,
@@ -3993,6 +4075,194 @@ div.statuses-error {
         background: var(--ui-bg-hover); } }
 
 /*
+ * Съобщения във формите и цветните блокове в текстовете ([bInfo], [bWarn] ...): в стила на съобщенията за статус
+ */
+@media screen {
+  .modern-v2 .formError,
+    .modern-v2 .formWarning,
+    .modern-v2 .formNotice,
+    .modern-v2 .formCustomInfo,
+    .modern-v2 .errorMsg,
+    .modern-v2 .warningMsg,
+    .modern-v2 .richtext-message,
+    .modern-v2 .richtext-info-no-image {
+      --msg-accent: var(--ui-link);
+      --msg-tint: var(--msg-accent);
+      --ui-symbol: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M21 12a9 9 0 1 1-18 0 9 9 0 1 1 18 0M12 8h.01M11 12h1v4h1'/%3E%3C/svg%3E");
+      position: relative;
+      box-sizing: border-box;
+      padding: 10px 14px 10px 42px;
+      border: 1px solid var(--ui-border);
+      border-color: color-mix(in srgb, var(--msg-tint, var(--msg-accent)) 28%, var(--ui-surface));
+      border-left: 4px solid var(--msg-accent);
+      border-radius: 8px;
+      background: var(--ui-surface);
+      background: color-mix(in srgb, var(--msg-tint, var(--msg-accent)) 8%, var(--ui-surface));
+      color: var(--ui-text);
+      font-family: inherit;
+      line-height: 1.5; }
+      .modern-v2 .formError:before,
+      .modern-v2 .formWarning:before,
+      .modern-v2 .formNotice:before,
+      .modern-v2 .formCustomInfo:before,
+      .modern-v2 .errorMsg:before,
+      .modern-v2 .warningMsg:before,
+      .modern-v2 .richtext-message:before,
+      .modern-v2 .richtext-info-no-image:before {
+        background: currentColor;
+        -webkit-mask: var(--ui-symbol) center / contain no-repeat;
+        mask: var(--ui-symbol) center / contain no-repeat;
+        content: "";
+        position: absolute;
+        top: 10px;
+        left: 12px;
+        width: 20px;
+        height: 20px;
+        color: var(--msg-accent); }
+      .modern-v2 .formError > ul,
+      .modern-v2 .formWarning > ul,
+      .modern-v2 .formNotice > ul,
+      .modern-v2 .formCustomInfo > ul,
+      .modern-v2 .errorMsg > ul,
+      .modern-v2 .warningMsg > ul,
+      .modern-v2 .richtext-message > ul,
+      .modern-v2 .richtext-info-no-image > ul {
+        margin: 4px 0 0;
+        padding-left: 18px; }
+    .modern-v2 .formError > b:first-child,
+    .modern-v2 .formWarning > b:first-child {
+      color: var(--msg-accent); }
+    .modern-v2 .formError,
+    .modern-v2 .errorMsg,
+    .modern-v2 .richtext-error {
+      --msg-accent: var(--ui-negative, #dc2626);
+      --ui-symbol: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M8 3h8l5 5v8l-5 5H8l-5-5V8zM12 8v5m0 3h.01'/%3E%3C/svg%3E"); }
+    .modern-v2 .formWarning,
+    .modern-v2 .warningMsg,
+    .modern-v2 .richtext-warning {
+      --msg-accent: var(--ui-warning, #a16207);
+      --msg-tint: #f59e0b;
+      --ui-symbol: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M10.3 4a2 2 0 0 1 3.4 0l8 13.8a2 2 0 0 1-1.7 3H4a2 2 0 0 1-1.7-3zM12 9v4m0 4h.01'/%3E%3C/svg%3E"); }
+    .modern-v2 .richtext-tip {
+      --msg-accent: var(--ui-warning, #a16207);
+      --msg-tint: #eab308;
+      --ui-symbol: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M9 18h6M10 21h4M8.5 14.5a6 6 0 1 1 7 0c-.6.5-1 1.2-1 2v1.5h-5v-1.5c0-.8-.4-1.5-1-2z'/%3E%3C/svg%3E"); }
+    .modern-v2 .richtext-success {
+      --msg-accent: var(--ui-positive, #15803d);
+      --ui-symbol: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M21 12a9 9 0 1 1-18 0 9 9 0 1 1 18 0M8 12l3 3 5-6'/%3E%3C/svg%3E"); }
+    .modern-v2 .richtext-question {
+      --ui-symbol: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M22 12a10 10 0 1 1-20 0 10 10 0 1 1 20 0ZM9 9a3 3 0 1 1 4.5 2.6C12.5 12.2 12 12.7 12 14M12 17h.01'/%3E%3C/svg%3E"); }
+    .modern-v2 .richtext-info-no-image {
+      padding-left: 14px; }
+      .modern-v2 .richtext-info-no-image:before {
+        display: none; }
+    .modern-v2 .formWarning > div[style*="border-top"] {
+      margin-top: 8px;
+      border-top-color: color-mix(in srgb, var(--msg-tint) 28%, var(--ui-surface)) !important; }
+    .modern-v2 .inputError {
+      border-color: var(--ui-negative, #dc2626); }
+    .modern-v2 .inputWarning {
+      border-color: var(--ui-warning, #a16207); }
+      .modern-v2 input[type="radio"].inputError ~ label,
+      .modern-v2 input[type="checkbox"].inputError ~ label,
+      .modern-v2 .checkbox.inputError ~ label,
+      .modern-v2 .radiobutton.inputError ~ label {
+        color: var(--ui-negative, #dc2626) !important; }
+      .modern-v2 input[type="radio"].inputWarning ~ label,
+      .modern-v2 input[type="checkbox"].inputWarning ~ label,
+      .modern-v2 .checkbox.inputWarning ~ label,
+      .modern-v2 .radiobutton.inputWarning ~ label {
+        color: var(--ui-warning, #a16207) !important; }
+    .modern-v2 span.inputLackOfChoiceMandatory {
+      padding: 4px 8px;
+      border-color: var(--ui-negative, #dc2626);
+      border-radius: 6px;
+      background-color: color-mix(in srgb, var(--ui-negative, #dc2626) 7%, var(--ui-surface));
+      color: var(--ui-text); } }
+
+/*
+ * Прозорецът за потвърждение (efConfirm)
+ */
+@media screen {
+  .modern-v2 .ef-confirm-overlay {
+    background-color: rgba(16, 24, 40, 0.45); }
+
+  .modern-v2 .ef-confirm-modal .ef-confirm-btn:focus-visible {
+    outline: 2px solid color-mix(in srgb, var(--msg-accent) 45%, rgba(0, 0, 0, 0)) !important;
+    outline-offset: 2px !important; }
+
+  .modern-v2 .ef-confirm-modal {
+    --msg-accent: var(--ui-link);
+    --msg-button: var(--ui-accent-strong);
+    --ui-symbol: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M22 12a10 10 0 1 1-20 0 10 10 0 1 1 20 0ZM9 9a3 3 0 1 1 4.5 2.6C12.5 12.2 12 12.7 12 14M12 17h.01'/%3E%3C/svg%3E");
+    box-sizing: border-box;
+    max-width: min(440px, calc(100vw - 32px));
+    padding: 24px;
+    border: 1px solid var(--ui-border);
+    border-radius: 12px;
+    background: var(--ui-surface);
+    box-shadow: 0 12px 32px rgba(16, 24, 40, 0.16), 0 2px 6px rgba(16, 24, 40, 0.08);
+    color: var(--ui-text); }
+    .modern-v2 .ef-confirm-modal.ef-confirm-warning {
+      --msg-accent: var(--ui-warning, #a16207);
+      --msg-button: #a16207;
+      --msg-tint: #f59e0b;
+      --ui-symbol: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M10.3 4a2 2 0 0 1 3.4 0l8 13.8a2 2 0 0 1-1.7 3H4a2 2 0 0 1-1.7-3zM12 9v4m0 4h.01'/%3E%3C/svg%3E"); }
+    .modern-v2 .ef-confirm-modal.ef-confirm-error {
+      --msg-accent: var(--ui-negative, #dc2626);
+      --msg-button: #dc2626;
+      --ui-symbol: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M8 3h8l5 5v8l-5 5H8l-5-5V8zM12 8v5m0 3h.01'/%3E%3C/svg%3E"); }
+    .modern-v2 .ef-confirm-modal.ef-confirm-wide {
+      max-width: min(800px, calc(100vw - 32px)); }
+    .modern-v2 .ef-confirm-modal .ef-confirm-icon {
+      width: 44px;
+      height: 44px;
+      margin-bottom: 12px;
+      background: color-mix(in srgb, var(--msg-tint, var(--msg-accent)) 14%, var(--ui-surface));
+      color: var(--msg-accent);
+      font-size: 0; }
+      .modern-v2 .ef-confirm-modal .ef-confirm-icon:before {
+        background: currentColor;
+        -webkit-mask: var(--ui-symbol) center / contain no-repeat;
+        mask: var(--ui-symbol) center / contain no-repeat;
+        content: "";
+        width: 24px;
+        height: 24px; }
+    .modern-v2 .ef-confirm-modal .ef-confirm-title {
+      color: var(--ui-heading);
+      font-size: 1.15em; }
+    .modern-v2 .ef-confirm-modal .ef-confirm-message {
+      margin-bottom: 20px;
+      padding-top: 4px;
+      color: var(--ui-text);
+      line-height: 1.5; }
+      .modern-v2 .ef-confirm-modal .ef-confirm-message hr {
+        border-top-color: var(--ui-border); }
+      .modern-v2 .ef-confirm-modal .ef-confirm-message li {
+        list-style: disc; }
+      .modern-v2 .ef-confirm-modal .ef-confirm-message pre {
+        border-radius: 6px;
+        background: var(--ui-bg-muted); }
+    .modern-v2 .ef-confirm-modal .ef-confirm-buttons {
+      justify-content: center; }
+    .modern-v2 .ef-confirm-modal .ef-confirm-btn {
+      width: auto;
+      min-width: 110px;
+      border: 1px solid var(--ui-border-strong);
+      border-radius: 6px;
+      background: var(--ui-surface);
+      color: var(--ui-text);
+      font-weight: 600; }
+      .modern-v2 .ef-confirm-modal .ef-confirm-btn:hover {
+        background: var(--ui-bg-hover); }
+    .modern-v2 .ef-confirm-modal .ef-confirm-ok {
+      border-color: var(--msg-button) !important;
+      background: var(--msg-button);
+      color: white; }
+      .modern-v2 .ef-confirm-modal .ef-confirm-ok:hover {
+        background: color-mix(in srgb, var(--msg-button) 85%, black); } }
+
+/*
  * Балончето на HTML хинтовете (ht::createHint), с и без пакета floatingui
  */
 @media screen {
@@ -4441,6 +4711,7 @@ h2 .button.btn-settings {
     color: color-mix(in srgb, #785b00, white var(--ui-tint, 0%)); }
 
 .document .state.state-draft {
+  --ui-state: #0891b2;
   background-color: rgba(0, 0, 0, 0) !important;
   color: #0891b2;
   color: color-mix(in srgb, #0891b2, var(--ui-label-target, var(--ui-heading)) var(--ui-tint, 24%));
@@ -4449,6 +4720,7 @@ h2 .button.btn-settings {
   padding: 0 5px; }
 
 .document .state.state-active {
+  --ui-state: #ea7a12;
   background-color: rgba(0, 0, 0, 0) !important;
   color: #ea7a12;
   color: color-mix(in srgb, #ea7a12, var(--ui-label-target, var(--ui-heading)) var(--ui-tint, 34%));
@@ -4457,6 +4729,7 @@ h2 .button.btn-settings {
   padding: 0 5px; }
 
 .document .state.state-opened {
+  --ui-state: #16a34a;
   background-color: rgba(0, 0, 0, 0) !important;
   color: #16a34a;
   color: color-mix(in srgb, #16a34a, var(--ui-label-target, var(--ui-heading)) var(--ui-tint, 26%));
@@ -4465,6 +4738,7 @@ h2 .button.btn-settings {
   padding: 0 5px; }
 
 .document .state.state-pending {
+  --ui-state: #9333ea;
   background-color: rgba(0, 0, 0, 0) !important;
   color: #9333ea;
   color: color-mix(in srgb, #9333ea, white var(--ui-tint, 0%));
@@ -4473,6 +4747,7 @@ h2 .button.btn-settings {
   padding: 0 5px; }
 
 .document .state.state-closed {
+  --ui-state: #6b7280;
   background-color: rgba(0, 0, 0, 0) !important;
   color: #6b7280;
   color: color-mix(in srgb, #6b7280, var(--ui-label-target, var(--ui-heading)) var(--ui-tint, 12%));
@@ -4481,6 +4756,7 @@ h2 .button.btn-settings {
   padding: 0 5px; }
 
 .document .state.state-stopped {
+  --ui-state: #c98a00;
   background-color: rgba(0, 0, 0, 0) !important;
   color: #c98a00;
   color: color-mix(in srgb, #c98a00, var(--ui-label-target, var(--ui-heading)) var(--ui-tint, 34%));
@@ -4489,6 +4765,7 @@ h2 .button.btn-settings {
   padding: 0 5px; }
 
 .document .state.state-rejected {
+  --ui-state: #dc2626;
   background-color: rgba(0, 0, 0, 0) !important;
   color: #dc2626;
   color: color-mix(in srgb, #dc2626, var(--ui-label-target, var(--ui-heading)) var(--ui-tint, 15%));
@@ -4497,6 +4774,7 @@ h2 .button.btn-settings {
   padding: 0 5px; }
 
 .document .state.state-template {
+  --ui-state: #4f46e5;
   background-color: rgba(0, 0, 0, 0) !important;
   color: #4f46e5;
   color: color-mix(in srgb, #4f46e5, white var(--ui-tint, 0%));
@@ -7512,18 +7790,6 @@ fieldset.top-tab-content + fieldset.top-tab-content {
     html.v2-dark input[type="radio"]:checked + label,
     html.v2-dark input[type="checkbox"]:checked + label {
       color: var(--ui-heading); }
-      html.v2-dark input[type="radio"].inputWarning ~ label,
-      html.v2-dark input[type="checkbox"].inputWarning ~ label,
-      html.v2-dark .checkbox.inputWarning ~ label,
-      html.v2-dark .radiobutton.inputWarning ~ label {
-        color: var(--ui-link) !important; }
-      html.v2-dark input[type="radio"].inputError ~ label,
-      html.v2-dark input[type="checkbox"].inputError ~ label,
-      html.v2-dark .checkbox.inputError ~ label,
-      html.v2-dark .radiobutton.inputError ~ label {
-        color: #ff9197 !important; }
-    html.v2-dark .inputWarning {
-      border-color: var(--ui-link); }
     html.v2-dark .const-default-value {
       color: var(--ui-text-muted); }
     html.v2-dark .const-default-value option,
@@ -7615,28 +7881,18 @@ fieldset.top-tab-content + fieldset.top-tab-content {
       color: white; }
     html.v2-dark .select2-results__option[aria-disabled="true"] {
       color: var(--ui-text-muted); }
-    html.v2-dark .richtext-success,
     html.v2-dark .earlyPaymentDiscountActive,
     html.v2-dark .type-badge,
     html.v2-dark span.ins {
       background-color: #203d34;
       border-color: #347259;
       color: #7de2a1; }
-    html.v2-dark .formError,
-    html.v2-dark .errorMsg,
-    html.v2-dark .inputLackOfChoiceMandatory,
-    html.v2-dark .richtext-error,
     html.v2-dark .invoiceNoteWarning,
     html.v2-dark .type-badge-red,
     html.v2-dark span.del {
       background-color: #452531;
       border-color: #a44c5d;
       color: #ffb0b6; }
-    html.v2-dark .formWarning,
-    html.v2-dark .formCustomInfo,
-    html.v2-dark .warningMsg,
-    html.v2-dark .richtext-warning,
-    html.v2-dark .richtext-tip,
     html.v2-dark .type-badge-amber,
     html.v2-dark .amberBadge,
     html.v2-dark .report-new-version-info,
@@ -7644,10 +7900,6 @@ fieldset.top-tab-content + fieldset.top-tab-content {
       background-color: #403422;
       border-color: #886531;
       color: #ffda92; }
-    html.v2-dark .formNotice,
-    html.v2-dark .richtext-info,
-    html.v2-dark .richtext-info-no-image,
-    html.v2-dark .richtext-question,
     html.v2-dark .type-badge-blue,
     html.v2-dark .amountBadge {
       background-color: var(--ui-accent-soft);
@@ -7665,15 +7917,6 @@ fieldset.top-tab-content + fieldset.top-tab-content {
       background-color: var(--ui-bg-muted);
       border-color: var(--ui-border-strong);
       color: var(--ui-text-soft); }
-    html.v2-dark .ef-confirm-modal {
-      background: var(--ui-surface); }
-      html.v2-dark .ef-confirm-modal .ef-confirm-title,
-      html.v2-dark .ef-confirm-modal .ef-confirm-message {
-        color: var(--ui-text); }
-      html.v2-dark .ef-confirm-modal .ef-confirm-btn:not(.ef-confirm-ok) {
-        background: var(--ui-bg-muted); }
-        html.v2-dark .ef-confirm-modal .ef-confirm-btn:not(.ef-confirm-ok):hover {
-          background: var(--ui-bg-hover); }
     html.v2-dark .interface-container[style*="color:green"],
     html.v2-dark .rtbutton[style*="color:green"] {
       color: #7de2a1 !important; }
@@ -7833,6 +8076,7 @@ fieldset.top-tab-content + fieldset.top-tab-content {
     html.v2-dark fieldset.sharing-history ul .user,
     html.v2-dark .quote_title,
     html.v2-dark .receiver,
+    html.v2-dark .lighterBold,
     html.v2-dark .dark-gray {
       color: var(--ui-text-soft); }
     html.v2-dark div.attachments .aHeader {
@@ -8834,6 +9078,10 @@ fieldset.top-tab-content + fieldset.top-tab-content {
       box-sizing: border-box;
       overflow-x: auto;
       overflow-wrap: anywhere; }
+        .narrow.modern-v2 .v2-content:not(.printing) .document table.business-doc-summary-table > tbody > tr.nowrap > td:not(:last-child),
+        .narrow.modern-v2 .v2-content:not(.printing) .document table[id="business-doc-summary-table"] > tbody > tr.nowrap > td:not(:last-child) {
+          font-size: 0.85em;
+          white-space: normal; }
     .narrow.modern-v2 .vertical .v2-undo {
       min-height: 44px; }
       .narrow.modern-v2 form[method="post"] .vertical > .formTable,

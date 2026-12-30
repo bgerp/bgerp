@@ -9,7 +9,7 @@
  * @package   sales
  *
  * @author    Ivelin Dimov <ivelin_pdimov@abv.bg>
- * @copyright 2006 - 2024 Experta OOD
+ * @copyright 2006 - 2026 Experta EOOD
  * @license   GPL 3
  *
  * @since     v 0.1
@@ -56,7 +56,7 @@ class sales_tpl_CustomsInvoiceEn extends doc_TplScript
             $row->_isLiveTariffNumber = false;
             $tariffNumber = $rec->tariffCode;
             if(empty($tariffNumber) && $getLiveTariffCode){
-                $tariffNumber = cat_Products::getParams($rec->productId, 'customsTariffNumber', true);
+                $tariffNumber = cat_Products::getParams($rec->productId, 'customsTariffNumber');
                 $tariffNumber = !empty($tariffNumber) ? $tariffNumber : self::EMPTY_TARIFF_NUMBER;
                 $row->_isLiveTariffNumber = true;
             }
