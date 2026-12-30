@@ -1088,7 +1088,7 @@ abstract class deals_CustomsDeclarationMaster extends deals_DealBase
             $dRec = (object) array(
                 $Detail->masterKey => $rec->id,
                 'productId' => $goodsRec->productId,
-                'description' => cat_Products::getTitleById($pRec, false),
+                'description' => $Detail::getDefaultDescription($pRec),
                 'quantity' => $goodsRec->quantity,
                 'measureId' => $pRec->measureId,
                 'invoiceAmount' => $baseAmount,

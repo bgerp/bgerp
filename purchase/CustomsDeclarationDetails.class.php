@@ -89,13 +89,19 @@ class purchase_CustomsDeclarationDetails extends deals_CustomsDeclarationDetails
 
 
     /**
+     * Полетата, показвани под описанието (поле => надпис)
+     */
+    public $descriptionFields = array('tariffCode' => 'Код по КН/TARIC', 'originCountryId' => 'Произход', 'preference' => 'Преференция');
+
+
+    /**
      * Описание на модела
      */
     public function description()
     {
         $this->FLD('declarationId', 'key(mvc=purchase_CustomsDeclarations)', 'input=hidden,silent,mandatory');
         self::setDetailFields($this);
-        $this->setField('productId', 'removeAndRefreshForm=tariffCode|originCountryId|description|measureId|vatRate');
+        $this->setField('productId', 'removeAndRefreshForm=tariffCode|originCountryId|preference|description|measureId|vatRate');
 
         // При внос статистическата стойност е митническата
         $this->setField('statisticalValue', 'input=none');
@@ -103,12 +109,15 @@ class purchase_CustomsDeclarationDetails extends deals_CustomsDeclarationDetails
         // Транспортът след въвеждане в ЕС (BA) не е в митническата стойност, но е в основата за ДДС (чл. 55 ЗДДС)
         $this->FLD('postEntryCosts', 'double(decimals=2,min=0)', 'caption=Стойност->След въвеждане,after=customsValue,hint=Добавка BA - транспорт след въвеждане в ЕС|*, |влиза само в основата за ДДС');
 
-        $this->FLD('dutyRate', 'percent(min=0)', 'caption=Данъци->Мито,hint=Ако е празно се взима стандартното мито от TARIC по кода и произхода');
+        $this->FLD('dutyRate', 'percent(min=0)', 'caption=Данъци->Мито,hint=Ако е празно се взима от TARIC по кода|*, |произхода и преференцията');
         $this->FLD('dutyAmount', 'double(decimals=2,min=0)', 'caption=Мито->Сума,input=none');
         $this->FLD('vatBase', 'double(decimals=2,min=0)', 'caption=ДДС->Основа,input=none');
         $this->FLD('vatRate', 'percent(min=0)', 'caption=Данъци->ДДС');
         $this->FLD('vatAmount', 'double(decimals=2,min=0)', 'caption=ДДС->Сума,input=none');
         self::setAdditionalFields($this);
+
+        // Ключовете са кодовете от кл. "Преф." на декларацията
+        $this->FLD('preference', 'enum(,p100=Без преференция \\(100\\),p300=Тарифна преференция \\(300\\),p400=Митнически съюз \\(400\\))', 'caption=Допълнително->Преференция,after=originCountryId,silent,refreshForm,hint=Кодът от полето "Преф." на декларацията');
 
         // Предложеното мито зависи от тях, а въведеното остава
         $this->setField('tariffCode', 'refreshForm');
@@ -190,7 +199,51 @@ class purchase_CustomsDeclarationDetails extends deals_CustomsDeclarationDetails
         $origin = drdata_Countries::fetchField($dRec->originCountryId, 'letterCode2');
         $dispatch = !empty($masterRec->dispatchCountryId) ? drdata_Countries::fetchField($masterRec->dispatchCountryId, 'letterCode2') : null;
 
-        return taric_Consultation::getDutyRate($dRec->tariffCode, $origin, $date, $dispatch);
+        $duty = taric_Consultation::getDutyRate($dRec->tariffCode, $origin, $date, $dispatch);
+
+        return self::applyPreference($duty, $dRec->preference ?? null);
+    }
+
+
+    /**
+     * Митото според избраната преференция - без избор не се предполага стандартното, ако е възможно по-ниско
+     *
+     * @param stdClass $duty - @see taric_Consultation::getDutyRate
+     * @param string|null $preference
+     * @return stdClass
+     */
+    protected static function applyPreference($duty, $preference)
+    {
+        $preferences = $duty->preferences ?? array();
+        if ($preference == 'p100' || (empty($preference) && !countR($preferences))) {
+
+            return $duty;
+        }
+
+        // Допълнителните мита и липсващите данни важат и при преференция
+        if (!isset($duty->rate) && $duty->reason != 'not_percent') {
+
+            return $duty;
+        }
+
+        $duty = clone $duty;
+        if (!empty($preference)) {
+            $code = substr($preference, 1);
+            $duty->rate = $preferences[$code] ?? null;
+            $duty->reason = isset($duty->rate) ? null : (array_key_exists($code, $preferences) ? 'preference_not_percent' : 'no_preference');
+
+            return $duty;
+        }
+
+        foreach ($preferences as $rate) {
+            if (!isset($rate, $duty->rate) || $rate < $duty->rate) {
+                $duty->rate = null;
+                $duty->reason = 'preference_required';
+                break;
+            }
+        }
+
+        return $duty;
     }
 
 
@@ -209,6 +262,9 @@ class purchase_CustomsDeclarationDetails extends deals_CustomsDeclarationDetails
             'not_declarable' => 'Кодът не може да се декларира по TARIC към датата на декларацията. Проверете кода или въведете ставката на митото',
             'no_measures' => 'В TARIC няма заредени мерки към датата на декларацията. Въведете ставката на митото',
             'unknown_area' => 'В TARIC няма мита за този произход. Проверете произхода или въведете ставката на митото',
+            'preference_required' => 'За кода и произхода е възможно преференциално мито. Изберете преференцията от декларацията или въведете ставката на митото',
+            'no_preference' => 'В TARIC няма такава преференция за кода и произхода. Проверете я или въведете ставката на митото',
+            'preference_not_percent' => 'Преференциалното мито по TARIC не е един процент. Въведете ставката на митото',
             'not_eu' => 'Държавата на получаване не е в ЕС и митото не може да се вземе от TARIC. Въведете ставката на митото',
         );
         $reason = $liveRec->_taricDuty->reason ?? '';
@@ -259,9 +315,10 @@ class purchase_CustomsDeclarationDetails extends deals_CustomsDeclarationDetails
             }
             if (!Mode::isReadOnly()) {
                 $rateVerbal = strip_tags($mvc->getFieldType('dutyRate')->toVerbal($liveRec->dutyRate));
-                $hint = '<b>' . tr('Ставка') . ": {$rateVerbal}</b><br>" . tr('Стандартното мито от TARIC ще се запише към момента на активиране');
+                $isPreferential = !empty($rec->preference) && $rec->preference != 'p100';
+                $hint = '<b>' . tr('Ставка') . ": {$rateVerbal}</b><br>" . tr($isPreferential ? 'Преференциалното мито от TARIC ще се запише към момента на активиране' : 'Стандартното мито от TARIC ще се запише към момента на активиране');
                 $aiHint = "Duty rate {$rateVerbal}, live from TARIC, recorded on activation";
-                $others = $liveRec->_taricDuty->others ?? array();
+                $others = $isPreferential ? array() : ($liveRec->_taricDuty->others ?? array());
                 if (countR($others)) {
                     $hint .= '<br><br><b>' . tr('Други възможни ставки') . ':</b>';
                     foreach ($others as $other) {

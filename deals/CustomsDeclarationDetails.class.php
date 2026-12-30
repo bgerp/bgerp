@@ -78,6 +78,12 @@ abstract class deals_CustomsDeclarationDetails extends doc_Detail
 
 
     /**
+     * Полетата, показвани под описанието (поле => надпис)
+     */
+    public $descriptionFields = array('tariffCode' => 'Код по КН/TARIC', 'originCountryId' => 'Произход');
+
+
+    /**
      * Копие на реда със сумите във валутата на декларацията (@see $currencyAmountFields)
      *
      * @param stdClass $rec
@@ -159,9 +165,27 @@ abstract class deals_CustomsDeclarationDetails extends doc_Detail
      */
     protected static function setAdditionalFields($mvc)
     {
-        $mvc->FLD('description', 'text(rows=2,viewrows=8)', 'caption=Допълнително->Описание,mandatory,tdClass=productCell leftCol wrap customsDescriptionCell');
+        $mvc->FLD('description', 'text(rows=2,viewrows=8)', 'caption=Допълнително->Описание,mandatory,hint=Както е в декларацията,tdClass=productCell leftCol wrap customsDescriptionCell');
         $mvc->FLD('tariffCode', 'varchar', 'caption=Допълнително->Код по КН/TARIC,smartCenter,silent');
         $mvc->FLD('originCountryId', 'key(mvc=drdata_Countries,select=commonName,selectBg=commonNameBg,allowEmpty)', 'caption=Допълнително->Произход,smartCenter,silent');
+    }
+
+
+    /**
+     * Описанието по подразбиране - името на артикула на български, както се подава декларацията
+     *
+     * @param int|stdClass $product - ид или запис на артикул
+     * @return string
+     */
+    public static function getDefaultDescription($product)
+    {
+        core_Lg::push('bg');
+        try {
+
+            return cat_Products::getTitleById($product, false);
+        } finally {
+            core_Lg::pop();
+        }
     }
 
 
@@ -193,7 +217,7 @@ abstract class deals_CustomsDeclarationDetails extends doc_Detail
 
         // Празните код и произход се взимат от артикула при активиране
         if (!empty($form->rec->productId)) {
-            $form->setDefault('description', cat_Products::getTitleById($form->rec->productId, false));
+            $form->setDefault('description', self::getDefaultDescription($form->rec->productId));
             $form->setDefault('measureId', cat_Products::fetchField($form->rec->productId, 'measureId'));
 
             cat_Params::setFieldTypeFromParam($form, 'tariffCode', 'customsTariffNumber', $form->rec->productId);
@@ -462,8 +486,7 @@ abstract class deals_CustomsDeclarationDetails extends doc_Detail
 
         // Кодът по КН и произходът са под описанието, като във фактурата за митница
         if (isset($row->description)) {
-            $captions = array('tariffCode' => 'Код по КН/TARIC', 'originCountryId' => 'Произход');
-            foreach ($captions as $fld => $caption) {
+            foreach ($mvc->descriptionFields as $fld => $caption) {
                 if (empty($row->{$fld}) && !empty($rec->{$fld})) {
                     $row->{$fld} = $mvc->getVerbal($rec, $fld);
                 }
