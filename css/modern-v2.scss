@@ -4404,6 +4404,8 @@ h2 .button.btn-settings {
     }
     .listRows > table.listTable {
         font-size: 0.95em;
+        // Светлата рамка се слива с фона на заглавния ред, затова е с цвета на чертата под него
+        border-color: var(--ui-list-head-border);
         border-top: 2px solid var(--ui-list-head-top);
         // Заглавният ред е полупрозрачен върху страницата, затова белият фон е само под редовете
         background-color: transparent;

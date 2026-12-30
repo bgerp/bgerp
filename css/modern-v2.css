@@ -4966,6 +4966,7 @@ h2 .button.btn-settings {
     padding-right: 10px; }
   .wide .listBlock .listRows > table.listTable {
     font-size: 0.95em;
+    border-color: var(--ui-list-head-border);
     border-top: 2px solid var(--ui-list-head-top);
     background-color: rgba(0, 0, 0, 0); }
     .wide .listBlock .listRows > table.listTable > tbody,
