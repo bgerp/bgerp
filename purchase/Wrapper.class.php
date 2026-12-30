@@ -27,7 +27,8 @@ class purchase_Wrapper extends plg_ProtoWrapper
         $this->TAB('purchase_CustomsDeclarations', 'Митн. декларации', 'ceo,purchase,acc');
         $this->TAB('purchase_Services', 'Протоколи->Приемателни', 'ceo,purchase');
         $this->TAB('purchase_SparePartsProtocols', 'Протоколи->Резервни части', 'ceo,purchase,acc');
-        $this->TAB('purchase_ClosedDeals', 'Приключвания', 'ceo,purchase');
+        $this->TAB('purchase_ClosedDeals', 'Приключвания->Покупки', 'ceo,purchase');
+        $this->TAB('purchase_ClosedCustomsDeclarations', 'Приключвания->Митн. декларации', 'ceo,purchase,acc');
         $this->TAB('purchase_PurchasesData', 'Дебъг->Покупки', 'admin,ceo,debug');
 
         $this->title = 'Покупки « Доставки';

@@ -122,6 +122,17 @@ class purchase_transaction_Purchase extends acc_DocumentTransactionSource
             $entries = array_merge($entries, $this->entriesLast);
         }
 
+        // Приетите от посредник мито и ДДС се отнасят като по митническата декларация
+        if (!empty($rec->customsDeclarationId)) {
+            $entries = cls::getInterface('acc_TransactionSourceIntf', 'purchase_CustomsDeclarations')->redirectAgentEntries($entries, $rec);
+        }
+
+        // Прехвърлената митническа декларация трябва да може да се реконтира
+        if (acc_Journal::throwErrorsIfFoundWhenTryingToPost() && !empty($rec->customsDeclarationId)) {
+            $declarationError = cls::get('purchase_CustomsDeclarations')->getAgentPurchaseError($rec);
+            acc_journal_RejectRedirect::expect(empty($declarationError), $declarationError);
+        }
+
         // Проверка дали артикулите отговарят на нужните свойства
         $products = arr::extractValuesFromArray($rec->details, 'productId');
         if (acc_Journal::throwErrorsIfFoundWhenTryingToPost() && countR($products)) {

@@ -4,8 +4,8 @@
 /**
  * Абстрактен клас за митническите декларации (внос и износ)
  *
- * Декларацията се създава от документ източник (deals_CustomsDeclarationSourceIntf) и взима от него каквото може,
- * а митническите данни (MRN, кодове, стойности, вземания) се дописват ръчно
+ * Декларацията е сделка в папката на митницата или на митническия посредник. Може да се налее от фактура
+ * (deals_CustomsDeclarationSourceIntf) или само да се свърже с нея, а митническите данни се дописват ръчно
  *
  *
  * @category  bgerp
@@ -17,42 +17,84 @@
  *
  * @since     v 0.1
  */
-abstract class deals_CustomsDeclarationMaster extends core_Master
+abstract class deals_CustomsDeclarationMaster extends deals_DealBase
 {
     /**
      * Интерфейси, поддържани от този мениджър
      */
-    public $interfaces = 'doc_DocumentIntf';
-
-
-    /**
-     * Дали да се добави документа като линк към оридижина си
-     */
-    public $addLinkedDocumentToOriginId = true;
+    public $interfaces = 'acc_RegisterIntf, doc_DocumentIntf, deals_DealsAccRegIntf, bgerp_DealIntf, bgerp_DealAggregatorIntf';
 
 
     /**
      * Дали в листовия изглед да се показва бутона за добавяне
      */
-    public $listAddBtn = false;
+    public $listAddBtn = true;
+
+
+    /**
+     * Списък с корици и интерфейси, където може да се създава нов документ от този клас
+     */
+    public $coversAndInterfacesForNewDoc = 'crm_Companies';
+
+
+    /**
+     * Декларациите не се обединяват
+     */
+    public $canClosewith = 'no_one';
+
+
+    /**
+     * Кой може да превалутира документите в нишката - валутата е основната
+     */
+    public $canChangerate = 'no_one';
+
+
+    /**
+     * Кой може да свързва декларацията с фактура
+     */
+    public $canLinkinvoice = 'no_one';
+
+
+    /**
+     * Платежните операции в нишката на декларацията
+     */
+    public $allowedPaymentOperations = array();
+
+
+    /**
+     * Клас на фактурите, с които се свързва декларацията
+     */
+    public $invoiceClass;
+
+
+    /**
+     * Филтър на фактурите за избор (@see deals_InvoiceMaster::getSelectArr_)
+     */
+    protected $invoiceFilter = 'state=active,type=invoice,outsideEu=yes,exceptCurrencyId=BGN,withoutCustomsDeclaration=yes';
 
 
     /**
      * Поле за филтриране по дата
      */
-    public $filterDateField = 'date,createdOn,modifiedOn';
+    public $filterDateField = 'valior,createdOn,modifiedOn';
 
 
     /**
      * Поле за вальор (@see deals_plg_SaveValiorOnActivation)
      */
-    public $valiorFld = 'date';
+    public $valiorFld = 'valior';
 
 
     /**
-     * Да не се показва в бутона "Нов..." - създава се само от фактура
+     * Групиране на документите
      */
-    public $newBtnGroup = false;
+    public $newBtnGroup = '4.3|Логистика';
+
+
+    /**
+     * Полета, които могат да се променят след активиране (@see change_Plugin)
+     */
+    public $changableFields = 'mrn,lrn,fileHnd,partnerName,partnerCountryId,partnerVatNo,partnerAddress';
 
 
     /**
@@ -64,13 +106,13 @@ abstract class deals_CustomsDeclarationMaster extends core_Master
     /**
      * Кои полета ще виждаме в листовия изглед
      */
-    public $listFields = 'date=Дата,title=Документ,mrn=MRN,originId=Фактура,partnerName=Контрагент,currencyId=Валута,customsValue=Митническа стойност,folderId=Папка,state=Състояние,createdOn=Създаване->На,createdBy=Създаване->От';
+    public $listFields = 'valior=Дата,title=Документ,mrn=MRN,invoiceId=Фактура,partnerName=Контрагент,invoiceCurrencyId=Валута,customsValue=Митническа стойност,folderId=Папка,state=Състояние,createdOn=Създаване->На,createdBy=Създаване->От';
 
 
     /**
      * Полета от които се генерират ключови думи за търсене (@see plg_Search)
      */
-    public $searchFields = 'mrn,lrn,customsOffice,partnerName,partnerVatNo,representativeName,representativeVatNo,documents,notes';
+    public $searchFields = 'mrn,lrn,invoiceId,customsOffice,partnerName,partnerVatNo,representativeName,representativeVatNo,documents,notes';
 
 
     /**
@@ -82,7 +124,7 @@ abstract class deals_CustomsDeclarationMaster extends core_Master
     /**
      * Полета, които да не се клонират
      */
-    public $fieldsNotToClone = 'mrn,lrn,fileHnd,weight,netWeight';
+    public $fieldsNotToClone = 'mrn,lrn,valior,journalDate,exitDate,fileHnd,packagesCount,weight,netWeight,invoiceId,invoiceCurrencyId,invoiceAmount,rate,customsValue,dutyAmount,vatAmount,partnerName,partnerCountryId,partnerVatNo,partnerAddress,amountDeal,amountPaid,amountBl,agentFolderId,agentPurchaseId,amountAgent,agentDutyProductId,agentVatProductId';
 
 
     /**
@@ -117,17 +159,28 @@ abstract class deals_CustomsDeclarationMaster extends core_Master
      */
     protected static function setDeclarationFields($mvc)
     {
-        $mvc->FLD('mrn', 'varchar(18)', 'caption=Декларация->MRN,mandatory');
-        $mvc->FLD('date', 'date', 'caption=Декларация->Дата');
+        $mvc->FLD('contragentClassId', 'class(interface=crm_ContragentAccRegIntf)', 'input=hidden');
+        $mvc->FLD('contragentId', 'int', 'input=hidden');
+        $mvc->FLD('currencyId', 'customKey(mvc=currency_Currencies,key=code,select=code)', 'caption=Валута,input=none');
+        $mvc->FLD('currencyRate', 'double(decimals=5)', 'caption=Курс,input=none,notNull,value=1');
+
+        $mvc->FLD('customsCompanyId', 'int', 'caption=Декларация->Митница,input=hidden');
+        $mvc->FLD('mrn', 'varchar(18)', 'caption=Декларация->MRN,hint=Може да се допълни и след контиране');
+        $mvc->FLD('valior', 'date', 'caption=Декларация->Дата');
         $mvc->FLD('lrn', 'varchar(22)', 'caption=Декларация->LRN');
-        $mvc->FLD('customsOffice', 'varchar(8)', 'caption=Декларация->Митн. учреждение');
+        $mvc->FLD('customsOffice', 'varchar(8)', 'caption=Декларация->Код на митн. бюро,hint=8 знака от декларацията - BG и 6 цифри');
         $mvc->FLD('procedure', 'varchar(4)', 'caption=Декларация->Режим,hint=Код от кл. 37 - 4 цифри без интервал (напр. 4000)');
+        $mvc->FLD('transactionNature', 'varchar(2)', 'caption=Декларация->Вид сделка,hint=Код от кл. 24 - 2 цифри без интервал (напр. 11)');
         $mvc->FLD('fileHnd', 'fileman_FileType(bucket=Documents)', 'caption=Декларация->Файл');
 
-        $mvc->FLD('partnerName', 'varchar', 'caption=Контрагент->Име,mandatory');
-        $mvc->FLD('partnerCountryId', 'key(mvc=drdata_Countries,select=commonName,selectBg=commonNameBg,allowEmpty)', 'caption=Контрагент->Държава,mandatory');
-        $mvc->FLD('partnerVatNo', 'varchar(32)', 'caption=Контрагент->ДДС/EORI №');
-        $mvc->FLD('partnerAddress', 'varchar(255)', 'caption=Контрагент->Адрес');
+        $mvc->FLD('partnerClassId', 'enum(crm_Companies=Фирма,crm_Persons=Лице)', "caption={$mvc->partnerCaption}->Вид,silent,notNull,value=crm_Companies,maxRadio=2,removeAndRefreshForm=partnerId|invoiceId|partnerName|partnerCountryId|partnerVatNo|partnerAddress|rate|dispatchCountryId|destinationCountryId|deliveryTermId");
+        $mvc->FLD('partnerId', 'int', "caption={$mvc->partnerCaption}->Доставчик,silent,removeAndRefreshForm=invoiceId|partnerName|partnerCountryId|partnerVatNo|partnerAddress|rate|dispatchCountryId|destinationCountryId|deliveryTermId");
+        $mvc->FLD('invoiceId', "key2(mvc={$mvc->invoiceClass},select=number,{$mvc->invoiceFilter},allowEmpty)", "caption={$mvc->partnerCaption}->Фактура,mandatory,silent,removeAndRefreshForm=partnerName|partnerCountryId|partnerVatNo|partnerAddress|rate|dispatchCountryId|destinationCountryId|deliveryTermId");
+        $mvc->FNC('isFromInvoice', 'enum(no,yes)', 'input=hidden,silent');
+        $mvc->FLD('partnerName', 'varchar', "caption={$mvc->partnerCaption}->Име,mandatory");
+        $mvc->FLD('partnerCountryId', 'key(mvc=drdata_Countries,select=commonName,selectBg=commonNameBg,allowEmpty)', "caption={$mvc->partnerCaption}->Държава,mandatory");
+        $mvc->FLD('partnerVatNo', 'varchar(32)', "caption={$mvc->partnerCaption}->ДДС/EORI №");
+        $mvc->FLD('partnerAddress', 'varchar(255)', "caption={$mvc->partnerCaption}->Адрес");
 
         $mvc->FLD('representationType', 'enum(none=Без представител,direct=Пряко,indirect=Косвено)', 'caption=Представител->Представителство,notNull,value=none');
         $mvc->FLD('representativeName', 'varchar', 'caption=Представител->Име');
@@ -142,40 +195,47 @@ abstract class deals_CustomsDeclarationMaster extends core_Master
         $mvc->FLD('weight', 'cat_type_Weight', 'caption=Доставка->Бруто тегло,input=none');
         $mvc->FLD('netWeight', 'cat_type_Weight', 'caption=Доставка->Нето тегло,input=none');
 
-        $mvc->FLD('currencyId', 'customKey(mvc=currency_Currencies,key=code,select=code,allowEmpty,maxRadio=0)', 'caption=Фактура->Валута');
+        $mvc->FLD('invoiceCurrencyId', 'customKey(mvc=currency_Currencies,key=code,select=code,maxRadio=0)', 'caption=Фактура->Валута');
         $mvc->FLD('invoiceAmount', 'double(decimals=2)', 'caption=Фактура->Обща стойност,input=none');
-        $mvc->FNC('invoiceAmountInCurrency', 'double(decimals=2)', 'caption=Фактура->Обща стойност,input');
-        $mvc->FLD('rate', 'double(decimals=6)', 'caption=Фактура->Курс на митницата');
-        $mvc->FLD('transactionNature', 'varchar(2)', 'caption=Фактура->Вид сделка,hint=Код от кл. 24 - 2 цифри без интервал (напр. 11)');
+        $mvc->FLD('rate', 'double(decimals=6)', 'caption=Фактура->Курс на митницата,placeholder=Автоматично,hint=Ако е празно се взима митническият курс за датата');
 
         $mvc->FLD('documents', 'text(rows=2)', 'caption=Допълнително->Представени документи');
         $mvc->FLD('notes', 'richtext(rows=3,bucket=Notes)', 'caption=Допълнително->Бележки');
 
         $mvc->FLD('customsValue', 'double(decimals=2)', 'caption=Митническа стойност,input=none');
+        $mvc->FLD('amountDeal', 'double(decimals=2)', 'caption=Плащания->Начислено,input=none');
+        $mvc->FLD('amountPaid', 'double(decimals=2)', 'caption=Плащания->Платено,input=none');
+        $mvc->FLD('amountBl', 'double(decimals=2)', 'caption=Плащания->Салдо,input=none');
 
         $mvc->setDbIndex('mrn');
+        $mvc->setDbIndex('invoiceId');
     }
 
 
     /**
-     * Проверка дали нов документ може да бъде добавен в посочената нишка
+     * Фирмата, избрана за митница в настройките на визитника
+     *
+     * @return int|null
      */
-    public static function canAddToThread($threadId)
+    public static function getCustomsCompanyId()
     {
-        $originId = Request::get('originId', 'int');
+        $companyId = (int) crm_Setup::get('CUSTOMS_COMPANY');
+        $state = !empty($companyId) ? crm_Companies::fetchField($companyId, 'state') : null;
 
-        return isset($originId);
+        return (!empty($state) && $state != 'rejected') ? $companyId : null;
     }
 
 
     /**
-     * Проверка дали нов документ може да бъде добавен в посочената папка като начало на нишка
+     * Може да е начало на нишка само в папката на фирмата, избрана за митница
      *
      * @param int $folderId - ид на папката
      */
     public static function canAddToFolder($folderId)
     {
-        return false;
+        $companyId = self::getCustomsCompanyId();
+
+        return !empty($companyId) && doc_Folders::fetchCoverClassName($folderId) == 'crm_Companies' && doc_Folders::fetchCoverId($folderId) == $companyId;
     }
 
 
@@ -184,9 +244,17 @@ abstract class deals_CustomsDeclarationMaster extends core_Master
      */
     public static function on_AfterGetRequiredRoles($mvc, &$requiredRoles, $action, $rec = null, $userId = null)
     {
-        if ($action == 'add' && isset($rec)) {
-            // Към един документ може да има само една неоттеглена декларация
-            if (empty($rec->originId) || !$mvc->canBeCreatedFrom($rec->originId) || $mvc->fetchNotRejected('originId', $rec->originId)) {
+        // Към една фактура може да има само една неоттеглена декларация
+        // При клониране се подава старият запис, а фактурата се избира наново
+        if ($action == 'add' && !empty($rec->invoiceId) && empty($rec->id)) {
+            if (!$mvc->canBeCreatedFrom($rec->invoiceId)) {
+                $requiredRoles = 'no_one';
+            }
+        }
+
+        // Без достъп до папката на митницата не се създава декларация, и от фактура
+        if ($action == 'add' && isset($rec) && empty($rec->id) && $requiredRoles != 'no_one' && ($companyId = self::getCustomsCompanyId())) {
+            if (!doc_Folders::haveRightToObject(crm_Companies::fetch($companyId), $userId)) {
                 $requiredRoles = 'no_one';
             }
         }
@@ -197,33 +265,57 @@ abstract class deals_CustomsDeclarationMaster extends core_Master
                 $requiredRoles = 'no_one';
             }
         }
+
+        // Друга фактура може да се избере само ако свързаната е оттеглена
+        if ($action == 'linkinvoice' && isset($rec)) {
+            if (!in_array($rec->state ?? null, array('draft', 'active')) || empty($rec->invoiceId) || cls::get($mvc->invoiceClass)->fetchField($rec->invoiceId, 'state') != 'rejected') {
+                $requiredRoles = 'no_one';
+            }
+        }
     }
 
 
     /**
-     * Може ли декларацията да се създаде от документа - източник с подходяща посока
+     * Може ли декларацията да е към фактурата - същите условия като при избора ѝ (@see $invoiceFilter)
      *
-     * @param int $containerId - контейнер на документа
+     * @param int $invoiceId - ид на фактурата
      * @return bool
      */
-    public function canBeCreatedFrom($containerId)
+    public function canBeCreatedFrom($invoiceId)
     {
-        $data = $this->getSourceData($containerId);
+        $params = arr::make($this->invoiceFilter) + array('id' => (int) $invoiceId);
 
-        return isset($data) && ($data['direction'] ?? null) == $this->direction;
+        return countR(cls::get($this->invoiceClass)->getSelectArr($params, 1)) > 0;
     }
 
 
     /**
-     * Данните за мастъра от документа източник
+     * Фактурата, от която се взимат данните
      *
-     * @param int $containerId - контейнер на документа
+     * @param int|null $invoiceId
+     * @return core_ObjectReference|null
+     */
+    protected function getSource($invoiceId)
+    {
+        if (empty($invoiceId) || !cls::get($this->invoiceClass)->fetchField($invoiceId, 'id')) {
+
+            return null;
+        }
+
+        return new core_ObjectReference($this->invoiceClass, $invoiceId);
+    }
+
+
+    /**
+     * Данните за мастъра от фактурата
+     *
+     * @param int $invoiceId - ид на фактурата
      * @return array|null
      */
-    protected function getSourceData($containerId)
+    protected function getSourceData($invoiceId)
     {
-        $Source = doc_Containers::getDocument($containerId);
-        if (!$Source->haveInterface('deals_CustomsDeclarationSourceIntf')) {
+        $Source = $this->getSource($invoiceId);
+        if (!$Source) {
 
             return null;
         }
@@ -284,20 +376,31 @@ abstract class deals_CustomsDeclarationMaster extends core_Master
 
 
     /**
-     * Валутата на документа източник
+     * Попълва доставчика, валутата и стойността на стоките от фактурата, както и митническия курс
      *
-     * @param int|null $originId - контейнер на източника
-     * @return string|null
+     * @param stdClass $rec
+     * @return void
      */
-    protected function getSourceCurrencyId($originId)
+    protected function setInvoiceData($rec)
     {
-        if (empty($originId)) {
+        $Source = $this->getSource($rec->invoiceId ?? null);
+        if (!$Source) {
 
-            return null;
+            return;
         }
-        $data = $this->getSourceData($originId);
 
-        return $data['currencyId'] ?? null;
+        $iRec = $Source->fetch('currencyId,rate,contragentClassId,contragentId');
+        $rec->partnerClassId = core_Classes::getName($iRec->contragentClassId);
+        $rec->partnerId = $iRec->contragentId;
+        $rec->invoiceCurrencyId = $iRec->currencyId;
+
+        // Без въведен курс се взима митническият, а ако няма обявен - този на фактурата
+        if (empty($rec->rate)) {
+            $rec->rate = self::getCustomsRate($rec->valior ?? null, $iRec->currencyId) ?? $iRec->rate;
+        }
+
+        $goods = $Source->getCustomsDeclarationGoods($Source->that);
+        $rec->invoiceAmount = countR($goods) ? round(array_sum(array_column($goods, 'invoiceAmount')) * self::getAmountRate($rec), 2) : null;
     }
 
 
@@ -355,58 +458,135 @@ abstract class deals_CustomsDeclarationMaster extends core_Master
         $form = &$data->form;
         $rec = &$form->rec;
 
-        $baseCurrencyCode = acc_Periods::getBaseCurrencyCode($rec->date ?? null);
+        $baseCurrencyCode = acc_Periods::getBaseCurrencyCode($rec->valior ?? null);
         $form->setField('customsValue', "unit={$baseCurrencyCode}");
         $form->setSuggestions('procedure', $mvc->procedureSuggestions);
+
+        // Клонира се без фактурата, затова избраните в момента доставчик и фактура се взимат от формата
+        $isClone = ($data->action ?? null) == 'clone';
+        if ($isClone) {
+            $form->input('partnerClassId,partnerId,invoiceId', 'silent');
+        }
+        $isSaved = !empty($rec->id) && !$isClone;
+
+        $mvc->prepareContragentFields($form);
+
+        // Доставчикът на избраната фактура е нейният
+        if ($sourceData = $mvc->getSourceData($rec->invoiceId ?? null)) {
+            $rec->partnerClassId = $sourceData['partnerClassId'];
+            $rec->partnerId = $sourceData['partnerId'];
+            $rec->invoiceCurrencyId = $sourceData['currencyId'];
+        }
+        if (!in_array($rec->partnerClassId ?? null, array('crm_Companies', 'crm_Persons'))) {
+            $rec->partnerClassId = 'crm_Companies';
+        }
+        $form->setField('partnerId', 'mandatory');
+
+        // Към записана декларация и при създаване от фактура те не се сменят, защото редовете са от нея (@see act_LinkInvoice)
+        $isLocked = $isSaved ? (bool) $mvc->fetchField($rec->id, 'invoiceId') : (!empty($rec->invoiceId) && ($rec->isFromInvoice ?? null) == 'yes');
+        $partnerFilter = $isLocked ? '' : ',outsideEu=yes';
+        $form->setFieldType('partnerId', core_Type::getByName("key2(mvc={$rec->partnerClassId},select=name,allowEmpty{$partnerFilter})"));
+        if ($isLocked) {
+            foreach (array('partnerClassId', 'partnerId', 'invoiceId') as $fld) {
+                $form->setReadOnly($fld);
+            }
+        }
+
+        // Първо се избира доставчикът, после негова фактура, а от нея идват валутата и курсът
+        if (empty($rec->partnerId)) {
+            $form->setField('invoiceId,partnerName,partnerCountryId,partnerVatNo,partnerAddress', 'input=none');
+        } elseif (!$isLocked) {
+            $partnerClassId = core_Classes::getId($rec->partnerClassId);
+            $InvoiceType = core_Type::getByName("key2(mvc={$mvc->invoiceClass},select=number,{$mvc->invoiceFilter},contragentClassId={$partnerClassId},contragentId={$rec->partnerId},allowEmpty)");
+            $form->setFieldType('invoiceId', $InvoiceType);
+            if (empty($rec->invoiceId) && !countR(cls::get($mvc->invoiceClass)->getSelectArr($InvoiceType->params, 1))) {
+                $form->setField('invoiceId', 'input=none');
+                $form->setError('partnerId', 'Няма контирани фактури на доставчика без митническа декларация|*!');
+            }
+        }
+        if (empty($rec->invoiceId)) {
+            $form->setField('invoiceCurrencyId,rate', 'input=none');
+        } else {
+            $form->setReadOnly('invoiceCurrencyId');
+        }
 
         // Автоматичната ширина по дължината на името е тясна за шаблона (@see core_Type)
         $form->setField('template', 'class=w75');
 
-        // Валутата е тази на фактурата
-        $sourceCurrencyId = $mvc->getSourceCurrencyId($rec->originId ?? null);
-        if (isset($sourceCurrencyId)) {
-            $form->setReadOnly('currencyId', $sourceCurrencyId);
-        }
-        if (!empty($rec->currencyId) || isset($sourceCurrencyId)) {
-            // Курсът зависи от датата, затова празен се смята при запис (@see on_AfterInputEditForm)
-            $form->setField('rate', 'placeholder=Митническият курс за датата');
-        }
-
-        // Фактурната стойност е в основна валута, а се въвежда във валутата (@see on_AfterInputEditForm)
-        if (!empty($rec->id) && isset($rec->invoiceAmount)) {
-            $rec->invoiceAmountInCurrency = round($rec->invoiceAmount / self::getAmountRate($rec), 2);
-        }
-
-        if (!empty($rec->id) || empty($rec->originId)) {
+        if ($isSaved || empty($rec->partnerId)) {
 
             return;
         }
 
-        foreach ($mvc->getDefaultsFromSource($rec->originId) as $fld => $value) {
+        // Данните на доставчика са от фактурата, а преди избора ѝ - от визитката му
+        $defaults = !empty($rec->invoiceId) ? $mvc->getDefaultsFromSource($rec->invoiceId) : $mvc->getPartnerData($rec->partnerClassId, $rec->partnerId);
+        foreach ($defaults as $fld => $value) {
             $form->setDefault($fld, $value);
         }
     }
 
 
     /**
-     * Данните, които се взимат от документа източник
+     * Контрагентът по сделката е митницата, в чиято папка е декларацията
      *
-     * @param int $originId - контейнер на източника
+     * @param core_Form $form
+     * @return void
+     */
+    protected function prepareContragentFields($form)
+    {
+        $rec = $form->rec;
+        if (empty($rec->folderId)) {
+
+            return;
+        }
+
+        $Cover = doc_Folders::getCover($rec->folderId);
+        $rec->contragentClassId = $Cover->getClassId();
+        $rec->contragentId = $Cover->that;
+        $rec->customsCompanyId = $Cover->that;
+    }
+
+
+    /**
+     * Адресните данни на избраната фирма или лице за полетата на декларацията
+     *
+     * @param string $partnerClass - crm_Companies или crm_Persons
+     * @param int $partnerId
      * @return array
      */
-    protected function getDefaultsFromSource($originId)
+    protected function getPartnerData($partnerClass, $partnerId)
     {
-        $res = $this->getSourceData($originId);
+        $data = cls::get($partnerClass)->getContragentData($partnerId);
+        if (!is_object($data)) {
+
+            return array();
+        }
+
+        $isPerson = $partnerClass == 'crm_Persons';
+
+        return array(
+            'partnerName' => $isPerson ? ($data->person ?? null) : ($data->company ?? null),
+            'partnerCountryId' => $data->countryId ?? null,
+            'partnerVatNo' => !empty($data->eori) ? $data->eori : ($data->vatNo ?? null),
+            'partnerAddress' => trim(implode(' ', array_filter(array($data->pCode ?? '', $data->place ?? '', ($isPerson ? $data->pAddress : $data->address) ?? '')))),
+        );
+    }
+
+
+    /**
+     * Данните, които се взимат от фактурата
+     *
+     * @param int $invoiceId
+     * @return array
+     */
+    protected function getDefaultsFromSource($invoiceId)
+    {
+        $res = $this->getSourceData($invoiceId);
         if (!isset($res)) {
 
             return array();
         }
-        unset($res['direction']);
-
-        // Фактурната стойност е само на стоките
-        $Source = doc_Containers::getDocument($originId);
-        $goods = $Source->getCustomsDeclarationGoods($Source->that);
-        $res['invoiceAmountInCurrency'] = countR($goods) ? round(array_sum(array_column($goods, 'invoiceAmount')), 2) : null;
+        unset($res['currencyId']);
 
         $ownCountryId = crm_Companies::fetchOwnCompany()->countryId ?? null;
         if ($this->direction == 'import') {
@@ -433,9 +613,12 @@ abstract class deals_CustomsDeclarationMaster extends core_Master
 
         $rec = $form->rec;
         $rec->mrn = strtoupper(trim($rec->mrn ?? ''));
-        if (!preg_match('/^[0-9]{2}[A-Z]{2}[A-Z0-9]{14}$/', $rec->mrn)) {
+        if ($rec->mrn === '') {
+            // Без MRN само се предупреждава в изгледа
+            $rec->mrn = null;
+        } elseif (!preg_match('/^[0-9]{2}[A-Z]{2}[A-Z0-9]{14}$/', $rec->mrn)) {
             $form->setError('mrn', 'MRN трябва да е от 18 знака - година, код на държава и 14 букви или цифри|*!');
-        } elseif ($exRec = $mvc->fetchNotRejected('mrn', $rec->mrn, $rec->id ?? null)) {
+        } elseif ($exRec = $mvc->fetchNotRejected('mrn', $rec->mrn, empty($form->_cloneForm) ? ($rec->id ?? null) : null)) {
             // При чернова потребителят трябва да продължи с нея или да я оттегли
             if ($exRec->state == 'draft') {
                 $form->setError('mrn', '|Вече има чернова на декларация с този MRN|*: #' . $mvc->getHandle($exRec->id) . ' - |продължете с нея или я оттеглете|*!');
@@ -444,30 +627,41 @@ abstract class deals_CustomsDeclarationMaster extends core_Master
             }
         }
 
+        // След активиране се сменят само полетата от $changableFields
+        if (!empty($rec->__isBeingChanged)) {
+
+            return;
+        }
+
+        $rec->currencyId = acc_Periods::getBaseCurrencyCode($rec->valior ?? null);
+        $rec->currencyRate = 1;
+
         if ($rec->representationType != 'none' && empty($rec->representativeName)) {
             $form->setError('representativeName', 'Липсва името на представителя|*!');
         }
 
-        $sourceCurrencyId = $mvc->getSourceCurrencyId($rec->originId ?? null);
-        if (isset($sourceCurrencyId)) {
-            $rec->currencyId = $sourceCurrencyId;
+        $oldRec = (!empty($rec->id) && empty($form->_cloneForm)) ? $mvc->fetch($rec->id) : null;
+        if (!empty($oldRec->invoiceId)) {
+            $rec->invoiceId = $oldRec->invoiceId;
+        } elseif (empty($rec->invoiceId)) {
+
+            return;
+        } elseif (!$mvc->canBeCreatedFrom($rec->invoiceId)) {
+            $form->setError('invoiceId', 'Фактурата трябва да е контирана, от доставчик извън ЕС, да не е в лева и да няма друга декларация|*!');
+
+            return;
         }
 
         // При смяна на датата митническият курс на старата дата се сменя с този на новата
-        $oldRec = !empty($rec->id) ? $mvc->fetch($rec->id) : null;
-        if (!empty($oldRec->rate) && !empty($rec->currencyId) && ($oldRec->date ?? null) != ($rec->date ?? null)) {
-            if ($rec->rate == self::getCustomsRate($oldRec->date ?? null, $rec->currencyId)) {
+        if (!empty($oldRec->rate) && !empty($oldRec->invoiceCurrencyId) && ($oldRec->valior ?? null) != ($rec->valior ?? null)) {
+            if ($rec->rate == self::getCustomsRate($oldRec->valior ?? null, $oldRec->invoiceCurrencyId)) {
                 $rec->rate = null;
             }
         }
-
-        // Без въведен курс се взима митническият
-        if (empty($rec->rate) && !empty($rec->currencyId)) {
-            $rec->rate = self::getCustomsRate($rec->date ?? null, $rec->currencyId);
+        $mvc->setInvoiceData($rec);
+        if (empty($rec->rate)) {
+            $form->setError('rate', 'Няма митнически курс за валутата, въведете го ръчно|*!');
         }
-
-        // Фактурната стойност се въвежда във валутата, а се пази в основна
-        $rec->invoiceAmount = isset($rec->invoiceAmountInCurrency) ? $rec->invoiceAmountInCurrency * self::getAmountRate($rec) : null;
         if (!empty($oldRec)) {
             $rec->_oldRate = self::getAmountRate($oldRec);
         }
@@ -475,16 +669,16 @@ abstract class deals_CustomsDeclarationMaster extends core_Master
 
 
     /**
-     * Неоттеглена декларация със същия MRN или към същия източник
+     * Неоттеглена декларация със същия MRN или към същата фактура
      *
-     * @param string $field - mrn или originId
+     * @param string $field - mrn или invoiceId
      * @param mixed $value
      * @param int|null $exceptId - без тази декларация
      * @return stdClass|false
      */
     public function fetchNotRejected($field, $value, $exceptId = null)
     {
-        expect(in_array($field, array('mrn', 'originId')));
+        expect(in_array($field, array('mrn', 'invoiceId')));
 
         $query = $this->getQuery();
         $query->where(array("#{$field} = '[#1#]' AND #state != 'rejected'", $value));
@@ -497,7 +691,7 @@ abstract class deals_CustomsDeclarationMaster extends core_Master
 
 
     /**
-     * Преди възстановяване - MRN или източникът може да са заети от по-нова декларация
+     * Преди възстановяване - MRN или фактурата може да са заети от по-нова декларация
      */
     protected static function on_BeforeRestore($mvc, &$res, $id)
     {
@@ -508,7 +702,7 @@ abstract class deals_CustomsDeclarationMaster extends core_Master
             return false;
         }
 
-        if (!empty($rec->originId) && ($exRec = $mvc->fetchNotRejected('originId', $rec->originId, $rec->id))) {
+        if (!empty($rec->invoiceId) && ($exRec = $mvc->fetchNotRejected('invoiceId', $rec->invoiceId, $rec->id))) {
             core_Statuses::newStatus('|Не може да се възстанови, защото към документа има друга декларация|*: #' . $mvc->getHandle($exRec->id) . '!', 'error');
 
             return false;
@@ -554,6 +748,18 @@ abstract class deals_CustomsDeclarationMaster extends core_Master
 
 
     /**
+     * Преди оттегляне - първо се оттегля приключването
+     */
+    protected static function on_BeforeReject($mvc, &$res, $id)
+    {
+        if (!$mvc->checkClosingDocBeforeReject($mvc->fetchRec($id))) {
+
+            return false;
+        }
+    }
+
+
+    /**
      * След оттегляне - MRN се изчиства от фактурата
      */
     protected static function on_AfterReject($mvc, &$res, $id)
@@ -580,20 +786,35 @@ abstract class deals_CustomsDeclarationMaster extends core_Master
     protected function syncSourceMrn($id)
     {
         $rec = $this->fetchRec($id);
-        if (empty($rec->originId)) {
+        $this->setSourceMrn($rec->invoiceId ?? null, ($rec->state == 'rejected') ? null : $rec->mrn);
+    }
+
+
+    /**
+     * Записва MRN във фактурата
+     *
+     * @param int|null $invoiceId
+     * @param string|null $mrn - null за изчистване
+     * @return void
+     */
+    protected function setSourceMrn($invoiceId, $mrn)
+    {
+        $Source = $this->getSource($invoiceId);
+        if (!$Source) {
 
             return;
         }
 
-        $Source = doc_Containers::getDocument($rec->originId);
         $SourceMvc = $Source->getInstance();
         if (!isset($SourceMvc->fields['customsDeclarationMrn'])) {
 
             return;
         }
 
-        $mrn = ($rec->state == 'rejected') ? null : $rec->mrn;
         $sourceRec = $Source->fetch('id,customsDeclarationMrn,containerId');
+
+        // Фактурата показва декларацията и без MRN
+        doc_DocumentCache::cacheInvalidation($sourceRec->containerId);
         if (($sourceRec->customsDeclarationMrn ?? null) == $mrn) {
 
             return;
@@ -602,7 +823,6 @@ abstract class deals_CustomsDeclarationMaster extends core_Master
         $sourceRec->customsDeclarationMrn = $mrn;
         $SourceMvc->save_($sourceRec, 'customsDeclarationMrn');
         plg_Search::forceUpdateKeywords($SourceMvc, $sourceRec->id, true);
-        doc_DocumentCache::cacheInvalidation($sourceRec->containerId);
     }
 
 
@@ -623,13 +843,8 @@ abstract class deals_CustomsDeclarationMaster extends core_Master
      */
     public function importFromSource($rec)
     {
-        if (empty($rec->originId)) {
-
-            return;
-        }
-
-        $Source = doc_Containers::getDocument($rec->originId);
-        if (!$Source->haveInterface('deals_CustomsDeclarationSourceIntf')) {
+        $Source = $this->getSource($rec->invoiceId ?? null);
+        if (!$Source) {
 
             return;
         }
@@ -673,7 +888,7 @@ abstract class deals_CustomsDeclarationMaster extends core_Master
         }
 
         if (countR($additions)) {
-            $amountVerbal = core_Type::getByName('double(decimals=2)')->toVerbal($servicesAmount) . ' ' . acc_Periods::getBaseCurrencyCode($rec->date);
+            $amountVerbal = core_Type::getByName('double(decimals=2)')->toVerbal($servicesAmount) . ' ' . acc_Periods::getBaseCurrencyCode($rec->valior);
             core_Statuses::newStatus('|Стойността на услугите от фактурата е разпределена пропорционално в "Добавки" на редовете|*: ' . $amountVerbal);
         }
         $this->updateMaster($rec->id);
@@ -718,11 +933,14 @@ abstract class deals_CustomsDeclarationMaster extends core_Master
 
 
     /**
-     * След активиране се записват текущите код по КН и произход на артикулите
+     * След активиране фирмата от папката влиза в групата, а текущите код по КН и произход на артикулите се записват
      */
-    protected static function on_AfterActivation($mvc, &$rec)
+    public static function on_AfterActivation($mvc, &$rec)
     {
         $rec = $mvc->fetchRec($rec);
+        if (!empty($rec->contragentId)) {
+            crm_Companies::forceGroup($rec->contragentId, 'customsAndAgents');
+        }
         $Detail = cls::get($mvc->mainDetail);
         $dQuery = $Detail->getQuery();
         $dQuery->where(array("#{$Detail->masterKey} = [#1#] AND #productId IS NOT NULL", $rec->id));
@@ -776,8 +994,323 @@ abstract class deals_CustomsDeclarationMaster extends core_Master
         foreach ($totals as $fld => $value) {
             $rec->{$fld} = isset($value) ? round($value, 2) : null;
         }
+        $rec->amountDeal = round($this->calcAmountDeal($rec), 2);
+        $fields[] = 'amountDeal';
 
         return $this->save($rec, implode(',', $fields));
+    }
+
+
+    /**
+     * Дължимото по декларацията към фирмата от папката
+     *
+     * @param stdClass $rec
+     * @return float
+     */
+    protected function calcAmountDeal($rec)
+    {
+        return 0;
+    }
+
+
+    /**
+     * Сметката за разчетите по декларацията
+     *
+     * @param stdClass $rec
+     * @return string|null
+     */
+    public function getDealAccountSysId($rec)
+    {
+        return null;
+    }
+
+
+    /**
+     * Имплементация на @link bgerp_DealIntf::getDealInfo()
+     *
+     * @param int|object $id
+     * @param bgerp_iface_DealAggregator $result
+     */
+    public function pushDealInfo($id, &$result)
+    {
+        $rec = $this->fetchRec($id);
+        $operations = $this->getPaymentOperations($rec);
+        $result->set('allowedPaymentOperations', $operations);
+        $result->set('allowedShipmentOperations', $this->getShipmentOperations($rec));
+        $result->set('involvedContragents', array((object) array('classId' => $rec->contragentClassId, 'id' => $rec->contragentId)));
+
+        $paid = $blAmount = 0;
+        $accSysId = $this->getDealAccountSysId($rec);
+        if (isset($accSysId)) {
+            $entries = acc_Journal::getEntries(array($this->className, $rec->id));
+            $paid = acc_Balances::getBlAmounts($entries, $accSysId, null, '501,503,482,481', array(), array(), $rec->valior)->amount;
+            $blAmount = acc_Balances::getBlAmounts($entries, $accSysId, null, null, array(), array(), $rec->valior)->amount;
+        }
+
+        $result->set('amount', $rec->amountDeal ?? 0);
+        $result->set('amountPaid', round($paid, 2));
+        $result->set('blAmount', round($blAmount, 4));
+        $result->set('expectedPayment', max(0, round(($rec->amountDeal ?? 0) - ($rec->amountAgent ?? 0) - $paid, 2)));
+        $result->set('agreedValior', $rec->valior ?? $rec->createdOn);
+        $result->set('currency', $rec->currencyId);
+        $result->set('rate', 1);
+        $result->set('contoActions', false);
+        $result->setIfNot('vatType', $rec->chargeVat ?? 'no');
+
+        // Предлага се плащане към контрагента, а не връщане
+        foreach ($operations as $sysId => $operation) {
+            if ($operation['credit'] == '501') {
+                $result->setIfNot('defaultCaseOperation', $sysId);
+            } elseif ($operation['credit'] == '503') {
+                $result->setIfNot('defaultBankOperation', $sysId);
+            }
+        }
+    }
+
+
+    /**
+     * Позволените платежни операции - тези по сметката на разчетите
+     *
+     * @param int|stdClass $id
+     * @return array
+     */
+    public function getPaymentOperations($id)
+    {
+        $accSysId = $this->getDealAccountSysId($this->fetchRec($id));
+
+        return array_filter($this->allowedPaymentOperations, function ($operation) use ($accSysId) {
+            return $operation['debit'] == $accSysId || $operation['credit'] == $accSysId;
+        });
+    }
+
+
+    /**
+     * В нишката не се създават складови документи
+     *
+     * @param int|stdClass $id
+     * @return array
+     */
+    public function getShipmentOperations($id)
+    {
+        return array();
+    }
+
+
+    /**
+     * След промяна в журнала се обновяват платеното и салдото
+     */
+    public static function on_AfterJournalItemAffect($mvc, $rec, $item)
+    {
+        $info = $mvc->getAggregateDealInfo($rec->id);
+        $rec = $mvc->fetch($rec->id, '*', false);
+        $rec->amountPaid = $info->get('amountPaid');
+        $rec->amountBl = round($info->get('blAmount'), 2);
+        $mvc->save($rec, 'amountPaid,amountBl');
+        doc_DocumentCache::cacheInvalidation($rec->containerId);
+    }
+
+
+    /**
+     * Перо в номенклатурите, съответстващо на декларацията (@see acc_RegisterIntf)
+     */
+    public static function getItemRec($objectId)
+    {
+        $self = cls::get(get_called_class());
+        $rec = $self->fetch($objectId);
+        if (!$rec) {
+
+            return null;
+        }
+
+        return (object) array(
+            'num' => $objectId . ' ' . mb_strtolower($self->abbr),
+            'title' => static::getRecTitle($rec, false),
+            'features' => array('Контрагент' => cls::get($rec->contragentClassId)->getTitleById($rec->contragentId, false)),
+        );
+    }
+
+
+    /**
+     * @see acc_RegisterIntf::itemInUse()
+     */
+    public static function itemInUse($objectId)
+    {
+    }
+
+
+    /**
+     * Връща разбираемо за човека заглавие, отговарящо на записа
+     */
+    public static function getRecTitle($rec, $escaped = true)
+    {
+        $me = cls::get(get_called_class());
+        $rec = $me->fetchRec($rec);
+        $parts = array($me->getHandle($rec->id), $rec->mrn ?? null, str::limitLen($rec->partnerName ?? '', 16));
+        if (!empty($rec->valior)) {
+            $parts[] = dt::mysql2verbal($rec->valior, 'd.m.Y');
+        }
+        $title = implode('/', array_filter($parts));
+
+        return $escaped ? type_Varchar::escape($title) : $title;
+    }
+
+
+    /**
+     * Отваря създаването на декларация към фактурата в папката на избраната митница
+     */
+    public function act_CreateFromInvoice()
+    {
+        $this->requireRightFor('add');
+        expect($invoiceId = Request::get('invoiceId', 'int'));
+        $this->requireRightFor('add', (object) array('invoiceId' => $invoiceId));
+        $Source = $this->getSource($invoiceId);
+        $Source->getInstance()->requireRightFor('single', $Source->that);
+
+        $retUrl = $Source->getSingleUrlArray();
+        $companyId = self::getCustomsCompanyId();
+        if (empty($companyId)) {
+
+            return new Redirect($retUrl, '|Не е избрана митница в настройките на пакет|* "crm"!', 'error');
+        }
+
+        $folderId = crm_Companies::forceCoverAndFolder($companyId);
+        $this->requireRightFor('add', (object) array('folderId' => $folderId, 'invoiceId' => $invoiceId));
+
+        return new Redirect(array($this, 'add', 'folderId' => $folderId, 'invoiceId' => $invoiceId, 'isFromInvoice' => 'yes', 'ret_url' => $retUrl));
+    }
+
+
+    /**
+     * Свързва декларацията с фактура на контрагента, без да пипа редовете
+     */
+    public function act_LinkInvoice()
+    {
+        $this->requireRightFor('linkinvoice');
+        expect($id = Request::get('id', 'int'));
+        expect($rec = $this->fetch($id));
+        $this->requireRightFor('linkinvoice', $rec);
+
+        $retUrl = array($this, 'single', $id);
+        // Редовете не се наливат наново, затова валутата трябва да е същата
+        $params = arr::make($this->invoiceFilter) + array('currencyId' => $rec->invoiceCurrencyId, 'contragentClassId' => core_Classes::getId($rec->partnerClassId), 'contragentId' => $rec->partnerId);
+        $options = cls::get($this->invoiceClass)->getSelectArr($params);
+        if (!countR($options)) {
+
+            return new Redirect($retUrl, 'Няма контирани фактури на доставчика в същата валута и без митническа декларация|*!', 'error');
+        }
+
+        $form = cls::get('core_Form');
+        $form->title = 'Избор на фактура към|* ' . $this->getFormTitleLink($id);
+        $form->FLD('invoiceId', 'int', 'caption=Фактура,mandatory');
+        $form->setOptions('invoiceId', array('' => '') + $options);
+        $form->input();
+        if ($form->isSubmitted()) {
+            expect(isset($options[$form->rec->invoiceId]));
+            $oldInvoiceId = $rec->invoiceId;
+            $rec->invoiceId = $form->rec->invoiceId;
+            $this->setInvoiceData($rec);
+
+            // Връзката се записва само ако декларацията може да се реконтира с нея
+            $isPosted = $rec->state == 'active' && acc_Journal::fetchByDoc($this, $rec->id);
+            if ($isPosted && ($error = $this->getRecontoError($rec))) {
+
+                return new Redirect($retUrl, $error, 'error');
+            }
+
+            $this->save($rec, 'invoiceId,invoiceAmount');
+            $this->setSourceMrn($oldInvoiceId, null);
+            $this->logWrite('Свързване с фактура', $id);
+            if ($isPosted) {
+                acc_Journal::reconto($rec->containerId);
+            }
+
+            return new Redirect($retUrl, 'Декларацията е свързана с фактурата|*!');
+        }
+
+        $form->toolbar->addSbBtn('Запис', 'save', 'ef_icon = img/16/disk.png,title=Свързване с фактурата');
+        $form->toolbar->addBtn('Отказ', $retUrl, 'ef_icon = img/16/close-red.png,title=Прекратяване на действията');
+        $tpl = $form->renderHtml();
+
+        return $this->renderWrapping($tpl);
+    }
+
+
+    /**
+     * Защо контираната декларация не може да се реконтира с избраната фактура
+     *
+     * @param stdClass $rec - записът с новата фактура, още незаписан
+     * @return string|null
+     */
+    protected function getRecontoError($rec)
+    {
+        if (acc_Periods::isClosed($rec->valior)) {
+
+            return 'Декларацията не може да се реконтира, защото периодът е затворен|*!';
+        }
+
+        $firstDoc = doc_Threads::getFirstDocument($this->getSource($rec->invoiceId)->fetchField('threadId'));
+        if ($firstDoc->fetchField('state') != 'active') {
+
+            return 'Декларацията не може да се реконтира, защото сделката на фактурата не е активна|*!';
+        }
+
+        return $this->getTransactionError($rec);
+    }
+
+
+    /**
+     * Защо контировката на записа не е валидна
+     *
+     * @param stdClass $rec
+     * @return string|null
+     */
+    protected function getTransactionError($rec)
+    {
+        // Същата проверка като при реконтирането, но преди да е изтрита старата контировка
+        Mode::push('saveTransaction', true);
+        Mode::push('recontoTransaction', true);
+        try {
+            $this->getValidatedTransaction($rec);
+        } catch (acc_journal_Exception $e) {
+
+            return "|Декларацията не може да се реконтира|*: |{$e->getMessage()}|*!";
+        } finally {
+            Mode::pop('recontoTransaction');
+            Mode::pop('saveTransaction');
+        }
+
+        return null;
+    }
+
+
+    /**
+     * След подготовка на тулбара на единичен изглед
+     */
+    public static function on_AfterPrepareSingleToolbar($mvc, &$data)
+    {
+        $rec = $data->rec;
+        if ($mvc->haveRightFor('linkinvoice', $rec)) {
+            $data->toolbar->addBtn('Фактура', array($mvc, 'linkInvoice', $rec->id), 'ef_icon=img/16/invoice.png,title=Избор на фактура на доставчика');
+        }
+        if ($rec->state != 'active') {
+
+            return;
+        }
+
+        $buttons = array(
+            'cash_Rko' => array('РКО', 'ef_icon=img/16/money_delete.png,title=Създаване на нов разходен касов ордер'),
+            'bank_SpendingDocuments' => array('РБД', 'ef_icon=img/16/bank_rem.png,title=Създаване на нов разходен банков документ'),
+            'cash_Pko' => array('ПКО', 'ef_icon=img/16/money_add.png,title=Създаване на нов приходен касов ордер,row=2'),
+            'bank_IncomeDocuments' => array('ПБД', 'ef_icon=img/16/bank_add.png,title=Създаване на нов приходен банков документ,row=2'),
+        );
+        if (isset($mvc->closeDealDoc)) {
+            $buttons[$mvc->closeDealDoc] = array('Приключване', 'ef_icon=img/16/closeDeal.png,title=Приключване на митническата декларация');
+        }
+        foreach ($buttons as $class => $button) {
+            if ($class::haveRightFor('add', (object) array('threadId' => $rec->threadId))) {
+                $data->toolbar->addBtn($button[0], array($class, 'add', 'originId' => $rec->containerId, 'ret_url' => true), $button[1]);
+            }
+        }
     }
 
 
@@ -800,18 +1333,24 @@ abstract class deals_CustomsDeclarationMaster extends core_Master
                     $row->{$fld} = ht::styleNumber($mvc->getFieldType($fld)->toVerbal($rec->{$fld}), $rec->{$fld});
                 }
             }
-            if (!empty($rec->originId)) {
-                $row->originId = doc_Containers::getDocument($rec->originId)->getLink(0);
+        }
+
+        if (isset($fields['-list']) || isset($fields['-single'])) {
+            $row->invoiceId = !empty($rec->invoiceId) ? cls::get($mvc->invoiceClass)->getLink($rec->invoiceId, 0) : null;
+            if (empty($rec->mrn)) {
+                $row->mrn = ht::createHint("<span class='red'>" . tr('Липсва MRN') . '</span>', 'MRN не е въведен. Може да се допълни и след контиране', 'warning', false, array('aiHint' => 'MRN is missing'));
             }
         }
 
         if (isset($fields['-single'])) {
+            $row->customsCompanyId = !empty($rec->customsCompanyId) ? crm_Companies::getHyperlink($rec->customsCompanyId, true) : null;
+            $row->partnerId = !empty($rec->partnerId) ? cls::get($rec->partnerClassId)->getHyperlink($rec->partnerId, true) : null;
             if (isset($rec->rate)) {
                 $row->rate = core_Type::getByName('double(smartRound)')->toVerbal($rec->rate);
             }
 
             // Сумите в мастъра - в основна валута, както в митническата декларация, с 0 ако няма въведени
-            $currencyCode = acc_Periods::getBaseCurrencyCode($rec->date);
+            $currencyCode = acc_Periods::getBaseCurrencyCode($rec->valior);
             foreach (arr::make($mvc->totalFields) as $fld) {
                 $amount = $rec->{$fld} ?? 0;
                 $amountVerbal = ht::styleNumber($mvc->getFieldType($fld)->toVerbal($amount), $amount);
@@ -822,8 +1361,31 @@ abstract class deals_CustomsDeclarationMaster extends core_Master
                 $row->totalAmountCurrencyId = $currencyCode;
             }
             $row->partnerCaption = tr($mvc->partnerCaption);
-            if (!empty($rec->originId)) {
-                $row->originId = doc_Containers::getDocument($rec->originId)->getLink(0);
+
+            // Сумите в статистиката
+            $Double = $mvc->getFieldType('amountDeal');
+            foreach (array('amountDeal' => null, 'amountPaid' => null, 'amountBl' => 'green') as $fld => $color) {
+                $amount = round($rec->{$fld} ?? 0, 2);
+                $row->{$fld} = ht::styleNumber($Double->toVerbal($amount), $amount, $color);
+            }
+
+            // Прехвърленото към посредника вече не е начислено тук
+            $amountAgent = round($rec->amountAgent ?? 0, 2);
+            if (!empty($amountAgent)) {
+                $amount = round(($rec->amountDeal ?? 0) - $amountAgent, 2);
+                $row->amountDeal = !empty($amount) ? ht::styleNumber($Double->toVerbal($amount), $amount) : null;
+            }
+            $row->currencyId = $currencyCode;
+
+            // Цялата сума на фактурата с услугите и ДДС, във валутата ѝ
+            $iRec = !empty($rec->invoiceId) ? cls::get($mvc->invoiceClass)->fetch($rec->invoiceId, 'dealValue,discountAmount,vatAmount,rate,currencyId') : null;
+            if (is_object($iRec)) {
+                $invoiceTotal = (($iRec->dealValue ?? 0) - ($iRec->discountAmount ?? 0) + ($iRec->vatAmount ?? 0)) / (!empty($iRec->rate) ? $iRec->rate : 1);
+                $invoiceTotal = round($invoiceTotal, 2);
+                if (!empty($invoiceTotal)) {
+                    $row->invoiceTotal = ht::styleNumber($Double->toVerbal($invoiceTotal), $invoiceTotal);
+                    $row->invoiceTotalCurrencyId = $iRec->currencyId;
+                }
             }
 
             // Общите тегла - сумата от редовете, както в складовите документи
@@ -834,11 +1396,32 @@ abstract class deals_CustomsDeclarationMaster extends core_Master
                 $row->{$placeholder} = isset($value) ? trans_plg_LinesPlugin::getTotalMeasureVerbal($fld, $mvc->getFieldType($fld), $value) : null;
             }
 
-            $ownCompanyData = crm_Companies::fetchOwnCompany(null, $rec->date);
+            $ownCompanyData = crm_Companies::fetchOwnCompany(null, $rec->valior);
             $row->MyCompany = $ownCompanyData->companyVerb;
             $row->MyVatNo = $ownCompanyData->vatNo;
             $row->MyEori = $ownCompanyData->eori;
+
+            // Имената на 'Моята фирма' и контрагента са линкове, ако потребителят има права (@see deals_Helper::getDocumentHeaderInfo)
+            if (!Mode::is('pdf') && !Mode::is('text', 'xhtml') && !Mode::is('text', 'plain')) {
+                $row->MyCompany = ht::createLink($row->MyCompany, crm_Companies::getSingleUrlArray($ownCompanyData->companyId));
+                if (!empty($rec->partnerId)) {
+                    $row->partnerName = ht::createLink($row->partnerName ?? $mvc->getVerbal($rec, 'partnerName'), cls::get($rec->partnerClassId)->getSingleUrlArray($rec->partnerId));
+                }
+            }
         }
+    }
+
+
+    /**
+     * Извиква се преди рендирането на 'опаковката'
+     */
+    public static function on_AfterRenderSingleLayout($mvc, &$tpl, &$data)
+    {
+        // Статистиката е на езика на интерфейса, а не на шаблона
+        core_Lg::pop();
+        $statisticTpl = getTplFromFile('deals/tpl/CustomsDeclarationStatisticLayout.shtml');
+        $tpl->replace($statisticTpl, 'STATISTIC_BAR');
+        core_Lg::push($data->rec->tplLang);
     }
 
 
@@ -862,7 +1445,7 @@ abstract class deals_CustomsDeclarationMaster extends core_Master
         $rec = $this->fetch($id);
         $row = new stdClass();
 
-        $row->title = $this->singleTitle . ' ' . $rec->mrn;
+        $row->title = trim($this->singleTitle . ' ' . ($rec->mrn ?? ''));
         $row->authorId = $rec->createdBy;
         $row->author = $this->getVerbal($rec, 'createdBy');
         $row->recTitle = $row->title;

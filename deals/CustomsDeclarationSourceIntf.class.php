@@ -29,7 +29,8 @@ class deals_CustomsDeclarationSourceIntf
      * @param int|stdClass $id - ид или запис на документа
      *
      * @return array|null - null, ако от документа не може да се създаде декларация
-     *               o direction        - посока: import или export
+     *               o partnerClassId   - класът на контрагента: crm_Companies или crm_Persons
+     *               o partnerId        - ид на контрагента в класа
      *               o partnerName      - име на контрагента
      *               o partnerCountryId - държава на контрагента
      *               o partnerVatNo     - ДДС/EORI № на контрагента

@@ -584,4 +584,51 @@ abstract class deals_ServiceMaster extends core_Master
         // Динамично рендиране на ДДС информацията
         deals_Helper::renderVatDataLayout($tpl, $mvc, $mvc->_total->vats ?? null, $data->row);
     }
+
+
+    /**
+     * Обновява митническата декларация, прехвърлена към покупката в нишката
+     *
+     * @param stdClass $rec
+     * @return void
+     */
+    private function syncCustomsDeclaration($rec)
+    {
+        $firstDoc = doc_Threads::getFirstDocument($rec->threadId);
+        if (is_object($firstDoc) && $firstDoc->isInstanceOf('purchase_Purchases') && $firstDoc->fetchField('customsDeclarationId')) {
+            cls::get('purchase_CustomsDeclarations')->syncAgentPurchase($firstDoc->that);
+        }
+    }
+
+
+    /**
+     * След записване на контировката
+     */
+    protected static function on_AfterSaveJournalTransaction($mvc, $success, $rec)
+    {
+        $mvc->syncCustomsDeclaration($rec);
+    }
+
+
+    /**
+     * Преди оттегляне
+     */
+    protected static function on_BeforeReject($mvc, &$res, $id)
+    {
+        $rec = $mvc->fetchRec($id);
+        if ($rec->state == 'active' && ($error = cls::get('purchase_CustomsDeclarations')->getAgentServiceError($mvc, $rec, true))) {
+            core_Statuses::newStatus($error, 'error');
+
+            return false;
+        }
+    }
+
+
+    /**
+     * След оттегляне
+     */
+    protected static function on_AfterReject($mvc, &$res, $id)
+    {
+        $mvc->syncCustomsDeclaration($mvc->fetchRec($id));
+    }
 }

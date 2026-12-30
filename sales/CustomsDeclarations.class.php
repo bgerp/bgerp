@@ -61,31 +61,43 @@ class sales_CustomsDeclarations extends deals_CustomsDeclarationMaster
     /**
      * Кой може да го разглежда?
      */
-    public $canList = 'ceo, acc, sales';
+    public $canList = 'no_one';
+
+
+    /**
+     * Да не се показва в бутона "Нов..." - износът засега е спрян
+     */
+    public $newBtnGroup = false;
+
+
+    /**
+     * Клас на фактурите, с които се свързва декларацията
+     */
+    public $invoiceClass = 'sales_Invoices';
 
 
     /**
      * Кой може да разглежда сингъла на документите?
      */
-    public $canSingle = 'ceo, acc, sales';
+    public $canSingle = 'no_one';
 
 
     /**
      * Кой може да създава?
      */
-    public $canAdd = 'debug';
+    public $canAdd = 'no_one';
 
 
     /**
      * Кой може да редактира?
      */
-    public $canEdit = 'debug';
+    public $canEdit = 'no_one';
 
 
     /**
      * Кой може да активира?
      */
-    public $canActivate = 'debug';
+    public $canActivate = 'no_one';
 
 
     /**
@@ -103,7 +115,7 @@ class sales_CustomsDeclarations extends deals_CustomsDeclarationMaster
     /**
      * Полета, които ще се показват в листов изглед
      */
-    public $listFields = 'date=Дата,title=Документ,mrn=MRN,originId=Фактура,partnerName=Получател,currencyId=Валута,customsValue=Суми->Митническа,statisticalValue=Суми->Статистическа,folderId=Папка,state=Състояние,createdOn=Създаване->На,createdBy=Създаване->От';
+    public $listFields = 'valior=Дата,title=Документ,mrn=MRN,invoiceId=Фактура,partnerName=Получател,invoiceCurrencyId=Валута,customsValue=Суми->Митническа,statisticalValue=Суми->Статистическа,folderId=Папка,state=Състояние,createdOn=Създаване->На,createdBy=Създаване->От';
 
 
     /**
@@ -125,12 +137,8 @@ class sales_CustomsDeclarations extends deals_CustomsDeclarationMaster
     {
         self::setDeclarationFields($this);
 
-        $this->FLD('declarationType', 'enum(B1=B1 Износ и реекспорт,B2=B2 Пасивно усъвършенстване,B3=B3 Митническо складиране,B4=B4 Специални данъчни територии)', 'caption=Декларация->Вид,after=date,notNull,value=B1');
+        $this->FLD('declarationType', 'enum(B1=B1 Износ и реекспорт,B2=B2 Пасивно усъвършенстване,B3=B3 Митническо складиране,B4=B4 Специални данъчни територии)', 'caption=Декларация->Вид,after=valior,notNull,value=B1');
         $this->FLD('exitDate', 'date', 'caption=Декларация->Дата на излизане,after=declarationType,hint=Дата на потвърждаване на излизането на стоките от ЕС');
-        $this->setField('partnerName', 'caption=Получател->Име');
-        $this->setField('partnerCountryId', 'caption=Получател->Държава');
-        $this->setField('partnerVatNo', 'caption=Получател->ДДС/EORI №');
-        $this->setField('partnerAddress', 'caption=Получател->Адрес');
 
         $this->FLD('statisticalValue', 'double(decimals=2)', 'caption=Статистическа стойност,input=none');
     }

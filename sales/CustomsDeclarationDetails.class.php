@@ -37,7 +37,7 @@ class sales_CustomsDeclarationDetails extends deals_CustomsDeclarationDetails
     /**
      * Полета в листовия изглед
      */
-    public $listFields = 'RowNumb=№,description,measureId=Мярка,quantity=К-во,values=Стойност,statisticalValue=Статистическа,weight=ЛЕ->Бруто,netWeight=ЛЕ->Нето';
+    public $listFields = 'RowNumb=№,description=Описание,measureId=Мярка,quantity=К-во,values=Стойност,statisticalValue=Статистическа,weight=ЛЕ->Бруто,netWeight=ЛЕ->Нето';
 
 
     /**
@@ -65,5 +65,6 @@ class sales_CustomsDeclarationDetails extends deals_CustomsDeclarationDetails
     {
         $this->FLD('declarationId', 'key(mvc=sales_CustomsDeclarations)', 'input=hidden,silent,mandatory');
         self::setDetailFields($this);
+        self::setAdditionalFields($this);
     }
 }

@@ -291,8 +291,16 @@ abstract class deals_InvoiceMaster extends core_Master
                     } elseif ($rec->invType == 'pendingVop') {
                         purchase_VopGenerator::addPendingWhere($data->query);
                     } elseif ($rec->invType == 'withCustoms') {
-                        // MRN се записва във фактурата от неоттеглената декларация (@see deals_CustomsDeclarationMaster::syncSourceMrn)
-                        $data->query->where('#customsDeclarationMrn IS NOT NULL');
+                        // MRN не е задължителен, затова се гледат самите декларации
+                        $cdQuery = cls::get($mvc->customsDeclarationClass)->getQuery();
+                        $cdQuery->where("#invoiceId IS NOT NULL AND #state != 'rejected'");
+                        $cdQuery->show('invoiceId');
+                        $invoiceIds = arr::extractValuesFromArray($cdQuery->fetchAll(), 'invoiceId');
+                        if (countR($invoiceIds)) {
+                            $data->query->in('id', $invoiceIds);
+                        } else {
+                            $data->query->where('1 = 2');
+                        }
                     } elseif(in_array($rec->invType, array('accrued', 'deducted'))){
                         $data->query->where("#dpOperation = '{$rec->invType}'");
                         if ($mvc->getField('type', false)) {
@@ -459,16 +467,11 @@ abstract class deals_InvoiceMaster extends core_Master
                 $data->toolbar->addBtn('Известие||D/C note', array($mvc, 'add', 'originId' => $rec->containerId, 'type' => 'dc_note', 'ret_url' => true), 'ef_icon=img/16/layout_join_vertical.png,title=Дебитно или кредитно известие към документа,rows=2');
             }
 
-            // Ако вече има декларация към фактурата - линк към нея, иначе бутон за създаване
+            // Към една фактура има една неоттеглена декларация - правото "add" пази от втора
             if (!empty($mvc->customsDeclarationClass)) {
                 $Declarations = cls::get($mvc->customsDeclarationClass);
-                if ($dRec = $Declarations->fetchNotRejected('originId', $rec->containerId)) {
-                    if ($Declarations->haveRightFor('single', $dRec)) {
-                        $arrow = html_entity_decode('&#9660;', ENT_COMPAT | ENT_HTML401, 'UTF-8');
-                        $data->toolbar->addBtn("МД|* {$arrow}", array($Declarations, 'single', $dRec->id, 'ret_url' => true), "ef_icon={$Declarations->singleIcon},title=Отваряне на митническата декларация към фактурата");
-                    }
-                } elseif ($Declarations->haveRightFor('add', (object) array('originId' => $rec->containerId))) {
-                    $data->toolbar->addBtn('МД', array($Declarations, 'add', 'originId' => $rec->containerId, 'threadId' => $rec->threadId, 'ret_url' => true), "ef_icon={$Declarations->singleIcon},title=Създаване на митническа декларация към фактурата");
+                if ($Declarations->haveRightFor('add', (object) array('invoiceId' => $rec->id))) {
+                    $data->toolbar->addBtn('МД', array($Declarations, 'createFromInvoice', 'invoiceId' => $rec->id, 'ret_url' => true), "ef_icon={$Declarations->singleIcon},title=Създаване на митническа декларация към фактурата");
                 }
             }
         }
@@ -1680,11 +1683,17 @@ abstract class deals_InvoiceMaster extends core_Master
                 $row->vatDate = $mvc->getFieldType('vatDate')->toVerbal($rec->date);
             }
 
-            // MRN-ът води към митническата декларация
-            if (!empty($rec->customsDeclarationMrn) && !Mode::isReadOnly()) {
-                $dRec = cls::get($mvc->customsDeclarationClass)->fetchNotRejected('originId', $rec->containerId);
+            // Връзка към митническата декларация - с MRN, а докато липсва - с номера ѝ
+            if (!empty($mvc->customsDeclarationClass) && !Mode::isReadOnly()) {
+                $Declarations = cls::get($mvc->customsDeclarationClass);
+                $dRec = $Declarations->fetchNotRejected('invoiceId', $rec->id);
                 if (is_object($dRec)) {
-                    $row->customsDeclarationMrn = ht::createLink($row->customsDeclarationMrn ?? $rec->customsDeclarationMrn, cls::get($mvc->customsDeclarationClass)->getSingleUrlArray($dRec->id));
+                    $declarationTitle = !empty($rec->customsDeclarationMrn) ? ($row->customsDeclarationMrn ?? $rec->customsDeclarationMrn) : '#' . $Declarations->getHandle($dRec->id);
+                    $row->customsDeclarationMrn = ht::createLink($declarationTitle, $Declarations->haveRightFor('single', $dRec->id) ? $Declarations->getSingleUrlArray($dRec->id) : array());
+                    $row->customsDeclarationMrn = ht::createElement('span', array('class' => "state-{$dRec->state} document-handler"), $row->customsDeclarationMrn);
+                } elseif (empty($rec->customsDeclarationMrn) && $Declarations->canBeCreatedFrom($rec->id) && $mvc->getCustomsDeclarationDetailQuery($rec, 'yes')->count()) {
+                    // Внос на стоки, за който още няма декларация
+                    $row->customsDeclarationMrn = ht::createHint("<span class='red'>N/A</span>", 'Към фактурата няма митническа декларация', 'notice', false, array('aiHint' => 'No customs declaration'));
                 }
             }
             
@@ -2170,7 +2179,7 @@ abstract class deals_InvoiceMaster extends core_Master
 
 
     /**
-     * Данни за мастъра на митническа декларация - само от контирана фактура с контрагент извън ЕС
+     * Данни за мастъра на митническа декларация
      * @see deals_CustomsDeclarationSourceIntf
      *
      * @param int|stdClass $id
@@ -2184,15 +2193,11 @@ abstract class deals_InvoiceMaster extends core_Master
         }
 
         $rec = $this->fetchRec($id);
-        if ($rec->state != 'active' || ($rec->type ?? null) != 'invoice' || drdata_Countries::isEu($rec->contragentCountryId)) {
-
-            return null;
-        }
-
         $address = trim(implode(' ', array_filter(array($rec->contragentPCode ?? '', $rec->contragentPlace ?? '', $rec->contragentAddress ?? ''))));
 
         return array(
-            'direction' => cls::get($this->customsDeclarationClass)->direction,
+            'partnerClassId' => core_Classes::getName($rec->contragentClassId),
+            'partnerId' => $rec->contragentId,
             'partnerName' => $rec->contragentName,
             'partnerCountryId' => $rec->contragentCountryId,
             'partnerVatNo' => !empty($rec->contragentEori) ? $rec->contragentEori : ($rec->contragentVatNo ?? null),
@@ -2784,5 +2789,118 @@ abstract class deals_InvoiceMaster extends core_Master
 
         // Няма да се изисква, ако се стигне до тук
         return false;
+    }
+
+
+    /**
+     * Опции за избор на фактура, от последната към първата (@see type_Key2)
+     *
+     * Филтри в $params, като няколко стойности се разделят с "|":
+     *  - полетата от $filterFields, а с "except" отпред - без тези стойности (state=active|stopped, exceptCurrencyId=BGN)
+     *  - fromDate и toDate - дата на фактурата, включително
+     *  - insideEu=yes, outsideEu=yes или outsideBg=yes - контрагентът е в ЕС, извън ЕС или извън България
+     *  - withCustomsDeclaration=yes или withoutCustomsDeclaration=yes - с или без митническа декларация
+     *
+     * @param array $params
+     * @param int|null $limit
+     * @param string $q
+     * @param int|array|null $onlyIds - посочените се връщат без филтрите, за да се покаже вече избраната
+     * @param bool $includeHiddens
+     * @return array
+     */
+    public static function getSelectArr_($params, $limit = null, $q = '', $onlyIds = null, $includeHiddens = false)
+    {
+        $me = cls::get(get_called_class());
+        $query = $me->getQuery();
+        $query->orderBy('date,id', 'DESC');
+        $query->show('id,number,contragentName,contragentClassId,contragentId,date');
+
+        if (isset($onlyIds)) {
+            // Ненамереният текст също идва като ид
+            $ids = array_filter((array) $onlyIds, function ($id) {
+                return is_numeric($id) && $id > 0;
+            });
+            if (!countR($ids)) {
+
+                return array();
+            }
+            $query->in('id', $ids);
+        } else {
+            // Само достъпните за потребителя, като в списъка (@see doc_DocumentPlg::on_AfterPrepareListFilter)
+            doc_Threads::restrictAccess($query, null, $me->haveRightFor('viewpsingle'));
+            $query->where("#state != 'rejected'");
+            $filterFields = array('id', 'state', 'type', 'currencyId', 'contragentClassId', 'contragentId', 'contragentCountryId', 'folderId', 'threadId', 'paymentType', 'vatRate');
+            foreach ($filterFields as $fld) {
+                if (!$me->getField($fld, false)) {
+                    continue;
+                }
+                if (!empty($params[$fld])) {
+                    $query->in($fld, arr::make($params[$fld], false, '|'));
+                }
+
+                // Непопълнените не са с изключените стойности
+                $exceptFld = 'except' . ucfirst($fld);
+                if (!empty($params[$exceptFld])) {
+                    $query->where("#{$fld} IS NULL");
+                    $query->notIn($fld, arr::make($params[$exceptFld], false, '|'), true);
+                }
+            }
+
+            if (!empty($params['fromDate'])) {
+                $query->where(array("#date >= '[#1#]'", $params['fromDate']));
+            }
+            if (!empty($params['toDate'])) {
+                $query->where(array("#date <= '[#1#]'", $params['toDate']));
+            }
+
+            if (($params['insideEu'] ?? null) == 'yes') {
+                $query->in('contragentCountryId', drdata_Countries::getEuCountryIds());
+            }
+            if (($params['outsideEu'] ?? null) == 'yes') {
+                $query->where('#contragentCountryId IS NOT NULL');
+                $query->notIn('contragentCountryId', drdata_Countries::getEuCountryIds());
+            }
+
+            if (($params['outsideBg'] ?? null) == 'yes') {
+                $query->where(array("#contragentCountryId != '[#1#]'", drdata_Countries::getIdByName('Bulgaria')));
+            }
+
+            $withDeclaration = ($params['withCustomsDeclaration'] ?? null) == 'yes';
+            $withoutDeclaration = ($params['withoutCustomsDeclaration'] ?? null) == 'yes';
+            if ($withDeclaration || $withoutDeclaration) {
+                $declaredIds = array();
+                if (!empty($me->customsDeclarationClass)) {
+                    $dQuery = cls::get($me->customsDeclarationClass)->getQuery();
+                    $dQuery->where("#state != 'rejected' AND #invoiceId IS NOT NULL");
+                    $dQuery->show('invoiceId');
+                    $declaredIds = arr::extractValuesFromArray($dQuery->fetchAll(), 'invoiceId');
+                }
+                if ($withDeclaration) {
+                    if (!countR($declaredIds)) {
+
+                        return array();
+                    }
+                    $query->in('id', $declaredIds);
+                }
+                if ($withoutDeclaration) {
+                    $query->notIn('id', $declaredIds);
+                }
+            }
+        }
+
+        if ($q) {
+            plg_Search::applySearch($q, $query);
+        }
+
+        if ($limit) {
+            $query->limit($limit);
+        }
+
+        $res = array();
+        while ($rec = $query->fetch()) {
+            $res[$rec->id] = '#' . $me->getHandle($rec) . " / {$rec->number} / {$rec->contragentName} / " . dt::mysql2verbal($rec->date, 'd.m.Y');
+        }
+
+        return $res;
     }
 }

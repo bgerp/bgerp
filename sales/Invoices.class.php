@@ -123,7 +123,7 @@ class sales_Invoices extends deals_InvoiceMaster
     /**
      * Полета от които се генерират ключови думи за търсене (@see plg_Search)
      */
-    public $searchFields = 'number, folderId, contragentName, dcReason, reason, additionalInfo, customsDeclarationMrn';
+    public $searchFields = 'number, folderId, contragentName, dcReason, reason, additionalInfo';
 
 
     /**
@@ -136,12 +136,6 @@ class sales_Invoices extends deals_InvoiceMaster
      * Групиране на документите
      */
     public $newBtnGroup = '3.3|Търговия';
-
-
-    /**
-     * Клас на митническите декларации, създавани от фактурата
-     */
-    public $customsDeclarationClass = 'sales_CustomsDeclarations';
 
 
     /**

@@ -483,8 +483,6 @@ class sales_Setup extends core_ProtoSetup
         'sales_InvoiceDetails',
         'sales_Proformas',
         'sales_ProformaDetails',
-        'sales_CustomsDeclarations',
-        'sales_CustomsDeclarationDetails',
         'sales_PrimeCostByDocument',
         'sales_TransportValues',
         'sales_ProductRelations',
