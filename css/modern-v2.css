@@ -7384,7 +7384,13 @@ fieldset.top-tab-content + fieldset.top-tab-content {
       background: var(--ui-bg-muted) !important;
       border-color: var(--ui-border-strong) !important;
       color: var(--ui-text);
-      font-weight: 600; } }
+      font-weight: 700; }
+
+    .portal.acc-summary table.listTable > thead > tr > th,
+    .portal.acc-summary table.listTable > thead > tr:first-child > th,
+    .top-tab-content .detail-info table.listTable > thead > tr > th,
+    .top-tab-content .detail-info table.listTable > thead > tr:first-child > th {
+      font-size: 0.95em; } }
 
 /*
  * редът "Общо" е с th клетки; специфичността надвива "tr:first-child th" от Application.scss

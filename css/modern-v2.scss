@@ -6926,8 +6926,11 @@ fieldset.top-tab-content + fieldset.top-tab-content {
             background: $ui-bg-muted !important;
             border-color: $ui-border-strong !important;
             color: $ui-text;
-            font-weight: 600;
+            font-weight: 700;
         }
+    }
+    .portal.acc-summary, .top-tab-content .detail-info {
+        table.listTable > thead > tr > th, table.listTable > thead > tr:first-child > th { font-size: 0.95em; }
     }
 }
 /* редът "Общо" е с th клетки; специфичността надвива "tr:first-child th" от Application.scss */
