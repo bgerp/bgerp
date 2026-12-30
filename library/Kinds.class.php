@@ -14,8 +14,8 @@
  */
 class library_Kinds extends core_Manager
 {
-    public $title = 'Видове файлове';
-    public $singleTitle = 'Вид файл';
+    public $title = 'Видове файлове||File types';
+    public $singleTitle = 'Вид файл||File type';
     public $loadList = 'plg_Created,plg_Modified,plg_State2,plg_RowTools2,library_Wrapper';
     public $canList = 'libraryMaster,ceo,admin';
     public $canAdd = 'libraryMaster,ceo,admin';

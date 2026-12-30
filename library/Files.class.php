@@ -2,7 +2,8 @@
 
 
 /**
- * Общите файлове на фирмата. Достъпът идва от записа тук, а не от документа, от който е взет файлът
+ * Общите файлове на фирмата: виждат се от всички, които ползват Библиотеката.
+ * Ограничение има само чрез ролите на групите. Файл за определени хора стои в документ, а не тук
  *
  * @category  bgerp
  * @package   library
@@ -17,6 +18,8 @@ class library_Files extends core_Master
     const BUCKET = 'library';
     const INPUT_BUCKET = 'libraryInput';
 
+    /** Ползват я служителите от officer нагоре; manager и ceo наследяват officer */
+    const READERS = 'officer,libraryMaster,admin';
     const MASTERS = 'libraryMaster,ceo,admin';
 
     /** Постоянният код има поне един разделител, за да се различава от манипулатор на файл */
@@ -26,49 +29,47 @@ class library_Files extends core_Master
     const MAX_TEXT = 30000;
 
     public $title = 'Библиотека';
-    public $singleTitle = 'Файл в Библиотеката';
+    public $singleTitle = 'Файл в Библиотеката||Library file';
     public $singleIcon = 'img/16/book.png';
     public $loadList = 'plg_Created,plg_Modified,plg_Rejected,plg_RowTools2,plg_Search,library_Wrapper';
-    public $canRead = 'powerUser';
-    public $canList = 'powerUser';
-    public $canSingle = 'powerUser';
-    public $canAdd = 'powerUser';
-    public $canEdit = 'powerUser';
-    public $canReject = 'powerUser';
-    public $canRestore = 'powerUser';
+    public $canRead = self::READERS;
+    public $canList = self::READERS;
+    public $canSingle = self::READERS;
+    public $canAdd = self::READERS;
+    public $canEdit = self::READERS;
+    public $canReject = self::READERS;
+    public $canRestore = self::READERS;
     public $canDelete = 'no_one';
     public $searchFields = 'title,code,description,keywords,groups,kindId';
     public $listFields = 'title';
-    public $singleFields = 'preview,code,kindId,groups,description,keywords,origin,external,language,validUntil,containerId,sharedUsers,history,uses,createdBy,createdOn';
+    public $singleFields = 'preview,code,kindId,groups,description,keywords,origin,language,validUntil,containerId,history,uses,createdBy,createdOn';
     public $listItemsPerPage = 48;
 
 
     public function description()
     {
         $this->FLD('title', 'varchar(160)', 'caption=Име,mandatory');
-        $this->FLD('groups', 'keylist(mvc=library_Groups,select=name)', 'caption=Групи');
+        $this->FLD('groups', 'keylist(mvc=library_Groups,select=name,parentId=parentId)', 'caption=Групи');
         $this->FLD('kindId', 'key(mvc=library_Kinds,select=name)', 'caption=Вид,mandatory');
         $this->FLD('description', 'text(rows=4)', 'caption=Описание');
         $this->FLD('keywords', 'varchar(500)', 'caption=Ключови думи,hint=Например вид торбичка|* - |материал|*, |цвят|*, |дръжка|*, |печат');
-        $this->FLD('origin', 'enum(own=Наш файл,client=От клиент,bought=Купен,ai=Генериран от AI,unknown=Не се знае)', 'caption=Произход,notNull,value=unknown');
-        $this->FLD('external', 'enum(ask=Да се пита,yes=Да,no=Не)', 'caption=Може навън,notNull,value=ask,maxRadio=3,hint=Може ли файлът да се праща и показва извън фирмата');
+        $this->FLD('origin', 'enum(own=Наш файл||Our file,client=От клиент||From a customer,bought=Купен||Bought,ai=Генериран от AI||AI generated,unknown=Не се знае||Unknown)', 'caption=Произход,notNull,value=unknown');
         $this->FLD('language', 'varchar(2)', 'caption=Език,hint=Двубуквен код|*: bg, en, de');
         $this->FLD('validUntil', 'date', 'caption=Валиден до');
         $this->FLD('containerId', 'key(mvc=doc_Containers)', 'caption=Към документ,input=none');
-        $this->FLD('sharedUsers', 'userList', 'caption=Видим за,hint=Празно - за всички колеги. Иначе за избраните|*, |автора и отговорниците на Библиотеката');
-        $this->FLD('code', 'varchar(80)', 'caption=Постоянен код,hint=За файлове|*, |които се търсят винаги по него|*, |например|* letterhead.en');
+        $this->FLD('code', 'varchar(80)', 'caption=Постоянен код||Permanent code,hint=За файлове|*, |които се търсят винаги по него|*, |например|* letterhead.en');
         $this->FLD('version', 'int', 'caption=Версия,input=none,notNull,value=0');
         $this->FLD('fileHnd', 'varchar(32)', 'caption=Файл,input=none,single=none');
         $this->FLD('dataId', 'key(mvc=fileman_Data)', 'input=none,column=none,single=none');
         $this->FLD('ext', 'varchar(10)', 'caption=Формат,input=none');
         $this->FLD('textState', 'enum(wait=Чака,done=Готов)', 'input=none,column=none,single=none,notNull,value=wait');
         $this->FNC('document', 'varchar(32)', 'caption=Към документ,input,single=none,hint=Артикул или друг документ|*, |например|* #Art123');
-        $this->FNC('upload', 'fileman_FileType(bucket=' . self::INPUT_BUCKET . ')', 'caption=Нова версия->Файл,input,single=none');
-        $this->FNC('versionNote', 'varchar(255)', 'caption=Нова версия->Какво е сменено,input,single=none');
+        $this->FNC('upload', 'fileman_FileType(bucket=' . self::INPUT_BUCKET . ')', 'caption=Нова версия||New version->Файл,input,single=none');
+        $this->FNC('versionNote', 'varchar(255)', 'caption=Нова версия||New version->Какво е сменено||What changed,input,single=none');
         $this->FNC('expectedVersion', 'int', 'input=hidden,single=none');
         $this->FNC('preview', 'html', 'caption=Файл,input=none,single=show');
         $this->FNC('history', 'html', 'caption=Версии,input=none,single=show');
-        $this->FNC('uses', 'html', 'caption=Ползван в,input=none,single=show');
+        $this->FNC('uses', 'html', 'caption=Ползван в||Used in,input=none,single=show');
         $this->setDbUnique('code');
         $this->setDbIndex('dataId');
         $this->setDbIndex('textState');
@@ -83,19 +84,26 @@ class library_Files extends core_Master
     }
 
 
+    /** Файл в група за определени роли се вижда само с тях, дори да е и в друга група */
     public static function visible($rec, $userId = null)
     {
-        $userId = (int) ($userId ?? core_Users::getCurrent());
+        return !array_intersect_key(keylist::toArray($rec->groups ?? ''), library_Groups::getForbidden($userId));
+    }
 
-        return empty($rec->sharedUsers) || (int) ($rec->createdBy ?? 0) === $userId || keylist::isIn($userId, $rec->sharedUsers) || self::isMaster($userId);
+
+    /**
+     * Самият файл, стигнал до колега чрез документ, връзка или постоянен код, се отваря и без достъп до Библиотеката.
+     * Ролите на групите важат и тук
+     */
+    public static function canOpen($rec, $userId = null)
+    {
+        return core_Users::haveRole('powerUser', $userId) && self::visible($rec, $userId);
     }
 
 
     public static function limitVisible($query)
     {
-        if (self::isMaster()) return;
-        $userId = (int) core_Users::getCurrent();
-        $query->where("(#sharedUsers IS NULL OR #sharedUsers = '' OR #createdBy = {$userId} OR LOCATE('|{$userId}|', #sharedUsers))");
+        foreach (library_Groups::getForbidden() as $id) $query->where("#groups IS NULL OR LOCATE('|{$id}|', #groups) = 0");
     }
 
 
@@ -162,7 +170,7 @@ class library_Files extends core_Master
     {
         $rec = is_string($code) && preg_match(self::CODE_PATTERN, $code) ? self::byCode($code) : null;
 
-        return $rec && $rec->state !== 'rejected' && self::haveRightFor('single', $rec) ? $rec : null;
+        return $rec && $rec->state !== 'rejected' && self::canOpen($rec) ? $rec : null;
     }
 
 
@@ -206,6 +214,7 @@ class library_Files extends core_Master
         $rec->title = trim($rec->title ?? '');
         $rec->groups = library_Groups::normalize($rec->groups ?? null);
         if ($rec->title === '') $errors['title'] = 'Въведете име на файла.';
+        if (!self::visible($rec)) $errors['groups'] = 'Нямате достъп до избраната група.';
         $kind = !empty($rec->kindId) ? library_Kinds::fetch($rec->kindId) : null;
         if (!$kind) $errors['kindId'] = 'Изберете вид на файла.';
         $ext = $source ? strtolower(fileman_Files::getExt($source->name)) : ($rec->ext ?? '');
@@ -306,7 +315,7 @@ class library_Files extends core_Master
     protected static function on_BeforeAction($mvc, &$res, $act)
     {
         if (strtolower($act ?? '') === 'add') {
-            $res = new Redirect(array($mvc, 'upload', 'groupId' => Request::get('groupId', 'int'), 'ret_url' => true));
+            $res = new Redirect(array($mvc, 'upload', 'groupId' => Request::get('groupId', 'varchar'), 'ret_url' => true));
 
             return false;
         }
@@ -324,7 +333,7 @@ class library_Files extends core_Master
             fileman_Files::requireRightFor('single', $source);
         }
         $form = cls::get('core_Form');
-        $form->title = 'Добавяне в Библиотеката';
+        $form->title = 'Добавяне в Библиотеката||Add to the library';
         if ($source) {
             $form->info = tr('Файл') . ': <b>' . type_Varchar::escape($source->name) . '</b>';
             $form->FNC('title', 'varchar(160)', 'caption=Име,input,mandatory');
@@ -332,7 +341,7 @@ class library_Files extends core_Master
         } else {
             $form->FNC('files', 'fileman_type_Files(bucket=' . self::INPUT_BUCKET . ',align=vertical)', 'caption=Файлове,input,mandatory');
         }
-        foreach (array('groups', 'kindId', 'origin', 'external', 'description', 'sharedUsers') as $name) {
+        foreach (array('groups', 'kindId', 'origin', 'description') as $name) {
             $form->fields[$name] = clone $this->getField($name);
             $form->fields[$name]->type = clone $this->fields[$name]->type;
             $form->fields[$name]->input = 'input';
@@ -340,10 +349,10 @@ class library_Files extends core_Master
         }
         $form->setSuggestions('groups', library_Groups::getPaths());
         $form->setOptions('kindId', array('' => '') + library_Kinds::getActive());
-        $form->setField('kindId', 'placeholder=Според файла');
+        $form->setField('kindId', 'placeholder=Според файла||By the file');
         $form->setDefault('origin', 'own');
-        $form->setDefault('external', 'ask');
-        $form->setDefault('groups', library_Groups::normalize('|' . (int) Request::get('groupId', 'int') . '|'));
+        $groupIds = array_intersect_key(keylist::toArray(Request::get('groupId', 'varchar')), library_Groups::getPaths());
+        $form->setDefault('groups', library_Groups::normalize(keylist::fromArray($groupIds)));
         $form->input();
 
         if ($form->isSubmitted()) {
@@ -358,14 +367,14 @@ class library_Files extends core_Master
                 fileman_Files::requireRightFor('single', $one);
                 $kindId = $form->rec->kindId ?: (library_Kinds::guess(fileman_Files::getExt($one->name))->id ?? null);
                 $rec = (object) array('title' => $source ? $form->rec->title : self::titleFromName($one->name), 'groups' => $form->rec->groups,
-                    'kindId' => $kindId, 'origin' => $form->rec->origin, 'external' => $form->rec->external, 'description' => $form->rec->description,
-                    'sharedUsers' => $form->rec->sharedUsers, 'state' => 'active', '_source' => $one);
+                    'kindId' => $kindId, 'origin' => $form->rec->origin, 'description' => $form->rec->description,
+                    'state' => 'active', '_source' => $one);
                 foreach (self::check($rec, $one) as $field => $error) $form->setError(isset($form->fields[$field]) ? $field : 'kindId', "{$one->name}: {$error}");
-                if (empty($form->rec->sharedUsers) && self::isRestrictedSource($one->dataId)) $restricted[] = $one->name;
+                if (self::isRestrictedSource($one->dataId)) $restricted[] = $one->name;
                 $recs[] = $rec;
             }
             if ($restricted) {
-                $form->setWarning($source ? 'title' : 'files', 'Файлът е от папка с ограничен достъп и ще стане видим за всички колеги|*: ' . type_Varchar::escape(implode(', ', $restricted)));
+                $form->setWarning($source ? 'title' : 'files', 'Файлът е от папка с ограничен достъп, а в Библиотеката ще го виждат и други колеги|*: ' . type_Varchar::escape(implode(', ', $restricted)));
             }
             if ($recs && !$form->gotErrors()) {
                 $added = $existing = 0;
@@ -397,7 +406,7 @@ class library_Files extends core_Master
         $form = $data->form;
         $rec = $form->rec;
         if (empty($rec->id)) return;
-        $form->setSuggestions('groups', library_Groups::getPaths(keylist::toArray($rec->groups ?? '')));
+        $form->setSuggestions('groups', library_Groups::getPaths($rec->groups ?? null));
         $options = library_Kinds::getActive();
         if (!empty($rec->kindId) && !isset($options[$rec->kindId])) $options[$rec->kindId] = library_Kinds::fetchField($rec->kindId, 'name');
         $form->setOptions('kindId', $options);
@@ -448,8 +457,7 @@ class library_Files extends core_Master
         $rec = !empty($rec->id) && !property_exists($rec, 'dataId') ? self::fetch($rec->id) : $rec;
         $more = '';
         if (!empty($rec->groups)) {
-            $tree = library_Groups::getTree();
-            foreach (keylist::toArray($rec->groups) as $id) $more .= ' ' . str_replace(library_Groups::SEPARATOR, ' ', library_Groups::getPath($id, $tree) ?? '');
+            foreach (keylist::toArray($rec->groups) as $id) $more .= ' ' . library_Groups::getVerbal($id, 'name');
         }
         if (!empty($rec->containerId)) {
             try {
@@ -480,30 +488,33 @@ class library_Files extends core_Master
     }
 
 
-    /** Филтрите на списъка и на инструментите */
+    /** Списъкът само с файловете от групата и подгрупите ѝ */
+    public static function getGroupUrl($groupId)
+    {
+        return array('library_Files', 'list', 'groupId' => "|{$groupId}|");
+    }
+
+
+    /** Филтрите на списъка и на инструментите. groupId е една група или keylist */
     public static function applyFilter($query, $filter)
     {
         self::limitVisible($query);
-        if (!empty($filter->groupId)) $query->likeKeylist('groups', keylist::fromArray(library_Groups::getBranch($filter->groupId)));
+        if (!empty($filter->groupId)) $query->likeKeylist('groups', keylist::fromArray(library_Groups::getDescendantArray($filter->groupId)));
         if (!empty($filter->kindId)) $query->where(array("#kindId = [#1#]", (int) $filter->kindId));
-        foreach (array('origin', 'external') as $name) {
-            if (!empty($filter->{$name})) $query->where(array("#{$name} = '[#1#]'", $filter->{$name}));
-        }
+        if (!empty($filter->origin)) $query->where(array("#origin = '[#1#]'", $filter->origin));
     }
 
 
     protected static function on_AfterPrepareListFilter($mvc, &$data)
     {
         $form = $data->listFilter;
-        $form->FNC('groupId', 'key(mvc=library_Groups,select=name,allowEmpty)', 'caption=Група,placeholder=Всички групи,input,silent');
-        $form->setOptions('groupId', array('' => '') + library_Groups::getPaths());
+        $form->FNC('groupId', 'keylist(mvc=library_Groups,select=name,parentId=parentId)', 'caption=Група,placeholder=Всички групи,input,silent');
+        $form->setSuggestions('groupId', library_Groups::getPaths());
         $form->setOptions('kindId', array('' => '') + library_Kinds::getActive());
-        $form->setField('kindId', array('mandatory' => null, 'placeholder' => 'Всички видове'));
-        foreach (array('origin' => 'Всеки произход', 'external' => 'Може навън') as $name => $label) {
-            $form->setOptions($name, array('' => $label) + $mvc->getFieldType($name)->options);
-            $form->setField($name, array('notNull' => null, 'value' => null, 'maxRadio' => null, 'mandatory' => null));
-        }
-        $form->showFields = 'search,groupId,kindId,origin,external';
+        $form->setField('kindId', array('mandatory' => null, 'placeholder' => 'Всички видове||All types'));
+        $form->setOptions('origin', array('' => 'Всеки произход||Any origin') + $mvc->getFieldType('origin')->options);
+        $form->setField('origin', array('notNull' => null, 'value' => null, 'mandatory' => null));
+        $form->showFields = 'search,groupId,kindId,origin';
         $form->view = 'horizontal';
         $form->toolbar->addSbBtn('Филтрирай', 'default', 'id=filter', 'ef_icon=img/16/funnel.png');
         $form->input($form->showFields, 'silent');
@@ -586,9 +597,8 @@ class library_Files extends core_Master
         $row->preview = new ET("<div class='library-single'>[#1#]<div>[#2#]</div></div>", self::getPicture($rec, 640, 420), $file);
         $row->preview->push('library/css/library.css', 'CSS');
         if (!empty($rec->groups)) {
-            $tree = library_Groups::getTree();
             $links = array();
-            foreach (keylist::toArray($rec->groups) as $id) $links[] = ht::createLink(type_Varchar::escape(library_Groups::getPath($id, $tree)), array($mvc, 'list', 'groupId' => $id));
+            foreach (keylist::toArray($rec->groups) as $id) $links[] = ht::createLink(library_Groups::getVerbal($id, 'name'), self::getGroupUrl($id));
             $row->groups = implode('<br>', $links);
         }
         if (self::isExpired($rec)) $row->validUntil = "<span class='red'>{$row->validUntil} - " . tr('изтекъл') . '</span>';

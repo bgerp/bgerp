@@ -18,11 +18,12 @@ class library_Setup extends core_ProtoSetup
     public $startCtr = 'library_Files';
     public $startAct = 'list';
     public $info = 'Библиотека с общите файлове на фирмата';
-    public $managers = array('library_Kinds', 'library_Groups', 'library_Files', 'library_Versions', 'library_Uses');
+    public $managers = array('library_Kinds', 'library_Groups', 'library_Files', 'library_Versions', 'library_Uses',
+        'migrate::restrictSharedFiles2652');
     public $roles = 'libraryMaster';
     public $defClasses = 'library_FileButton';
 
-    public $menuItems = array(array(1.999905, 'Документи', 'Библиотека', 'library_Files', 'default', 'powerUser'));
+    public $menuItems = array(array(1.999905, 'Документи', 'Библиотека', 'library_Files', 'default', library_Files::READERS));
 
     public $cronSettings = array(
         array('systemId' => 'Library file text', 'description' => 'Добавя текста от файловете към търсенето в Библиотеката',
@@ -49,6 +50,33 @@ class library_Setup extends core_ProtoSetup
         if (cls::load('library_Aida', true)) $res .= library_Aida::loadSetupData();
 
         return $res;
+    }
+
+
+    /**
+     * Полето „Видим за“ отпадна. Файловете с избрани хора остават скрити: влизат в група само за отговорниците,
+     * които решават къде им е мястото
+     */
+    public function restrictSharedFiles2652()
+    {
+        $Files = cls::get('library_Files');
+        if (!$Files->db->isFieldExists($Files->dbTableName, 'shared_users')) return '';
+        $query = library_Files::getQuery();
+        $query->where("`shared_users` IS NOT NULL AND `shared_users` != ''");
+        $files = $query->fetchAll();
+        if (!$files) return '';
+        $name = 'За преглед (бивши „Видим за“)';
+        $group = library_Groups::fetch(array("#name = '[#1#]' AND #parentId IS NULL", $name));
+        if (!$group) {
+            $group = (object) array('name' => $name, 'roles' => core_Roles::getRolesAsKeylist('libraryMaster'), 'state' => 'active');
+            library_Groups::save($group);
+        }
+        foreach ($files as $file) {
+            $file->groups = library_Groups::normalize(keylist::addKey($file->groups ?? '', $group->id));
+            library_Files::save($file, 'groups,searchKeywords');
+        }
+
+        return "<li class='debug-notice'>Файлове с ограничен достъп, преместени в групата „{$name}“: " . countR($files) . '</li>';
     }
 
 

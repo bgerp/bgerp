@@ -2,7 +2,8 @@
 
 
 /**
- * Групите на Библиотеката: дърво, което подреждат отговорниците
+ * Групите на Библиотеката: дърво, което подреждат отговорниците. Дървото е от plg_TreeObject.
+ * Ролите на групата ограничават файловете в нея и в подгрупите ѝ
  *
  * @category  bgerp
  * @package   library
@@ -13,33 +14,38 @@
  */
 class library_Groups extends core_Manager
 {
-    public $title = 'Групи в Библиотеката';
+    public $title = 'Групи в Библиотеката||Library groups';
     public $singleTitle = 'Група';
     public $loadList = 'plg_Created,plg_Modified,plg_State2,plg_RowTools2,plg_TreeObject,library_Wrapper';
-    public $canList = 'powerUser';
-    public $canAdd = 'libraryMaster,ceo,admin';
-    public $canEdit = 'libraryMaster,ceo,admin';
+    public $canList = library_Files::READERS;
+    public $canAdd = library_Files::MASTERS;
+    public $canEdit = library_Files::MASTERS;
 
     // И записите от инсталирането
-    public $canEditsysdata = 'libraryMaster,ceo,admin';
-    public $canChangestate = 'libraryMaster,ceo,admin';
-    public $canMerge = 'libraryMaster,ceo,admin';
+    public $canEditsysdata = library_Files::MASTERS;
+    public $canChangestate = library_Files::MASTERS;
+    public $canMerge = library_Files::MASTERS;
 
     /** Подгрупа през Аида: от името на всеки колега */
-    public $canAddsub = 'powerUser';
+    public $canAddsub = library_Files::READERS;
     public $canDelete = 'no_one';
-    public $listFields = 'name,files=Файлове,createdBy,createdOn,state';
+    public $listFields = 'name,files=Файлове,roles,createdBy,createdOn,state';
 
-    const SEPARATOR = ' » ';
+    /** Групите не са счетоводни признаци */
+    public $descendantsAsFeatures = false;
 
     /** Системната група, в която влизат файловете без избрана група. Може да се преименува, но не и да се затвори */
     const UNSORTED = 'unsorted';
 
+    /** Забранените групи по потребител */
+    private static $forbidden = array();
+
 
     public function description()
     {
-        $this->FLD('name', 'varchar(64)', 'caption=Име,mandatory');
-        $this->FLD('parentId', 'key(mvc=library_Groups,select=name,allowEmpty)', 'caption=В групата');
+        $this->FLD('name', 'varchar(64,ci)', 'caption=Име,mandatory');
+        $this->FLD('parentId', 'key(mvc=library_Groups,select=name,allowEmpty)', 'caption=В групата||In group');
+        $this->FLD('roles', 'keylist(mvc=core_Roles,select=role,groupBy=type,allowEmpty)', 'caption=Само за роли||Only for roles,hint=Празно - за всички|*, |които ползват Библиотеката|*. |Важи и за подгрупите');
         $this->FLD('sysId', 'varchar(32)', 'caption=Код,input=none');
         $this->setDbIndex('parentId');
         $this->setDbUnique('sysId');
@@ -48,7 +54,13 @@ class library_Groups extends core_Manager
 
     protected static function on_AfterPrepareEditForm($mvc, &$data)
     {
-        $data->form->setField('makeDescendantsFeatures', 'input=none');
+        $form = $data->form;
+        $rec = $form->rec;
+        $parentId = !empty($rec->id) ? self::fetchField($rec->id, 'parentId') : null;
+        $form->setOptions('parentId', array_diff_key(self::getPaths($parentId), !empty($rec->id) ? self::getDescendantArray($rec->id) : array()));
+
+        // Качените без група файлове трябва да се виждат от всички
+        if (!empty($rec->sysId)) $form->setField('roles', 'input=none');
     }
 
 
@@ -65,19 +77,17 @@ class library_Groups extends core_Manager
     {
         $rec->name = trim(preg_replace('/\s+/u', ' ', $rec->name ?? ''));
         if ($rec->name === '') return array('name' => 'Въведете име на групата.');
-        $tree = self::getTree();
         $id = (int) ($rec->id ?? 0);
-        for ($parent = (int) ($rec->parentId ?? 0), $seen = array(); $parent; $parent = (int) ($tree[$parent]->parentId ?? 0)) {
-            if (!isset($tree[$parent])) return array('parentId' => 'Групата, в която я слагате, не съществува.');
-            if ($parent === $id || isset($seen[$parent])) return array('parentId' => 'Групата не може да бъде в собствената си подгрупа.');
-            $seen[$parent] = true;
+        $parentId = (int) ($rec->parentId ?? 0);
+        if ($parentId) {
+            $parent = self::fetch($parentId);
+            if (!$parent || ($parent->state !== 'active' && ($rec->state ?? 'active') === 'active')) return array('parentId' => 'Изберете действаща група.');
+            if ($id && isset(self::getDescendantArray($id)[$parentId])) return array('parentId' => 'Групата не може да бъде в собствената си подгрупа.');
         }
-        foreach ($tree as $other) {
-            if ((int) $other->id !== $id && (int) $other->parentId === (int) ($rec->parentId ?? 0) && mb_strtolower($other->name) === mb_strtolower($rec->name)) {
-
-                return array('name' => 'Вече има такава група на същото място.');
-            }
-        }
+        $query = self::getQuery();
+        $query->where(array("#name = '[#1#]' AND #id != [#2#]", $rec->name, $id));
+        $query->where($parentId ? "#parentId = {$parentId}" : '#parentId IS NULL');
+        if ($query->fetch()) return array('name' => 'Вече има такава група на същото място.');
 
         return array();
     }
@@ -115,61 +125,54 @@ class library_Groups extends core_Manager
     }
 
 
-    /** Всички групи: id => запис, по име */
-    public static function getTree()
+    /**
+     * Групите, които потребителят няма право да вижда, с подгрупите им
+     *
+     * @return array - id => id
+     */
+    public static function getForbidden($userId = null)
     {
-        $query = self::getQuery();
-        $query->orderBy('name', 'ASC');
-        $tree = array();
-        while ($rec = $query->fetch()) $tree[$rec->id] = $rec;
+        $userId = (int) ($userId ?? core_Users::getCurrent());
+        if (!isset(self::$forbidden[$userId])) {
+            $ids = array();
+            if (!library_Files::isMaster($userId)) {
+                $query = self::getQuery();
+                $query->where("#roles IS NOT NULL AND #roles != ''");
+                while ($rec = $query->fetch()) {
+                    if (!core_Users::haveRole($rec->roles, $userId)) $ids[$rec->id] = $rec->id;
+                }
+            }
+            self::$forbidden[$userId] = $ids ? self::getDescendantArray($ids) : array();
+        }
 
-        return $tree;
+        return self::$forbidden[$userId];
     }
 
 
-    /** Пътят до групата, например „Изложения » 2027“; null при затворена група по пътя */
-    public static function getPath($id, $tree, $activeOnly = false)
+    /** Групата или някоя над нея е само за определени роли */
+    public static function isRestricted($id)
     {
-        $names = $seen = array();
-        while ($id) {
-            if (isset($seen[$id]) || !isset($tree[$id]) || ($activeOnly && $tree[$id]->state !== 'active')) return null;
-            $seen[$id] = true;
-            array_unshift($names, $tree[$id]->name);
-            $id = (int) $tree[$id]->parentId;
+        foreach (self::getParentsArray(array($id => $id)) as $groupId) {
+            if (self::fetchField($groupId, 'roles')) return true;
         }
 
-        return implode(self::SEPARATOR, $names);
+        return false;
     }
 
 
-    /** Активните групи с пътя им, подредени като дърво. Вече избраните остават, дори да са затворени */
-    public static function getPaths($selected = array())
+    /**
+     * Действащите групи за избор с пътя им, например „Изложения » 2027“
+     *
+     * @param array|string|int|null $selected - вече избраните остават, дори да са затворени
+     *
+     * @return array - id => път
+     */
+    public static function getPaths($selected = null)
     {
-        $tree = self::getTree();
-        $res = array();
-        foreach ($tree as $id => $rec) {
-            $path = self::getPath($id, $tree, !isset($selected[$id]));
-            if ($path !== null) $res[$id] = $path;
-        }
-        asort($res, SORT_NATURAL | SORT_FLAG_CASE);
+        $ids = implode(',', array_filter(array_map('intval', keylist::toArray($selected))));
+        $paths = cls::get(get_called_class())->makeArray4Select('name', "#state = 'active'" . ($ids ? " OR #id IN ({$ids})" : ''));
 
-        return $res;
-    }
-
-
-    /** Групата и всички под нея */
-    public static function getBranch($id)
-    {
-        $tree = self::getTree();
-        $res = array();
-        for ($pending = array((int) $id); $pending;) {
-            $current = array_shift($pending);
-            if (isset($res[$current])) continue;
-            $res[$current] = $current;
-            foreach ($tree as $rec) if ((int) $rec->parentId === $current) $pending[] = (int) $rec->id;
-        }
-
-        return $res;
+        return array_diff_key($paths, self::getForbidden());
     }
 
 
@@ -179,15 +182,14 @@ class library_Groups extends core_Manager
         $from = self::fetch((int) $fromId);
         $to = self::fetch((int) $toId);
         if (!$from || !$to || $to->state !== 'active') return 'Изберете действаща група.';
-        if (isset(self::getBranch($from->id)[$to->id])) return 'Групата не може да се слее със себе си или със своя подгрупа.';
-        $tree = self::getTree();
-        $names = array();
-        foreach ($tree as $rec) if ((int) $rec->parentId === (int) $to->id) $names[mb_strtolower($rec->name)] = true;
-        foreach ($tree as $rec) {
-            if ((int) $rec->parentId === (int) $from->id && isset($names[mb_strtolower($rec->name)])) return "И двете групи имат подгрупа „{$rec->name}“. Слейте първо нея.";
+        if (isset(self::getDescendantArray($from->id)[$to->id])) return 'Групата не може да се слее със себе си или със своя подгрупа.';
+        $query = self::getQuery();
+        $query->where("#parentId = {$from->id}");
+        $children = $query->fetchAll();
+        foreach ($children as $rec) {
+            if (self::fetch(array("#parentId = {$to->id} AND #name = '[#1#]'", $rec->name))) return "И двете групи имат подгрупа „{$rec->name}“. Слейте първо нея.";
         }
-        foreach ($tree as $rec) {
-            if ((int) $rec->parentId !== (int) $from->id) continue;
+        foreach ($children as $rec) {
             $rec->parentId = $to->id;
             self::save($rec, 'parentId');
         }
@@ -212,17 +214,18 @@ class library_Groups extends core_Manager
         $this->requireRightFor('merge', $rec);
         expect($rec);
         $form = cls::get('core_Form');
-        $form->title = 'Сливане на група|* „' . type_Varchar::escape($rec->name) . '“';
-        $form->FNC('toId', 'key(mvc=library_Groups,select=name)', 'caption=С групата,input,mandatory');
-        $form->setOptions('toId', array('' => '') + array_diff_key(self::getPaths(), self::getBranch($rec->id)));
+        $form->title = 'Сливане на група||Merge group|* „' . type_Varchar::escape($rec->name) . '“';
+        $form->FNC('toId', 'key(mvc=library_Groups,select=name)', 'caption=С групата||Into group,input,mandatory');
+        $form->setOptions('toId', array('' => '') + array_diff_key(self::getPaths(), self::getDescendantArray($rec->id)));
         $form->info = tr('Файловете и подгрупите се преместват в избраната група, а тази се затваря.');
+        if (self::isRestricted($rec->id)) $form->info .= ' ' . tr('Ролите на тази група няма да важат за преместените файлове.');
         $form->input();
         if ($form->isSubmitted()) {
             $error = self::merge($rec->id, $form->rec->toId);
             if (!$error) return new Redirect(array($this, 'list'), 'Групите са слети');
             $form->setError('toId', $error);
         }
-        $form->toolbar->addSbBtn('Сливане', 'save', 'ef_icon=img/16/arrow_join.png');
+        $form->toolbar->addSbBtn('Сливане||Merge', 'save', 'ef_icon=img/16/arrow_join.png');
         $form->toolbar->addBtn('Отказ', getRetUrl() ?: array($this, 'list'), 'ef_icon=img/16/close-red.png');
 
         return $this->renderWrapping($form->renderHtml());
@@ -233,22 +236,39 @@ class library_Groups extends core_Manager
     {
         if ($action === 'merge' && $rec && ($rec->state ?? null) !== 'active') $roles = 'no_one';
         if (in_array($action, array('merge', 'changestate'), true) && !empty($rec->sysId)) $roles = 'no_one';
-    }
 
-
-    protected static function on_AfterSave($mvc, &$id, $rec, $fields = null, $mode = null)
-    {
-        // Името на групата участва в търсенето на файловете
-        if (empty($rec->_oldName) || $rec->_oldName === ($rec->name ?? null)) return;
-        $query = library_Files::getQuery();
-        $query->likeKeylist('groups', keylist::addKey('', $rec->id));
-        while ($file = $query->fetch()) library_Files::save($file, 'searchKeywords');
+        // Действаща подгрупа не може да остане в затворена група
+        if ($action === 'changestate' && !empty($rec->id) && $roles !== 'no_one') {
+            if (($rec->state ?? null) === 'active') {
+                if (self::fetch("#parentId = {$rec->id} AND #state = 'active'")) $roles = 'no_one';
+            } elseif (!empty($rec->parentId) && self::fetchField($rec->parentId, 'state') !== 'active') $roles = 'no_one';
+        }
     }
 
 
     public static function on_BeforeSave($mvc, &$id, $rec, &$fields = null, $mode = null)
     {
-        if (!empty($rec->id)) $rec->_oldName = self::fetchField($rec->id, 'name', false);
+        $old = !empty($rec->id) ? self::fetch($rec->id, '*', false) : null;
+        $rec->_isMoved = $old && ((property_exists($rec, 'name') && $rec->name !== $old->name)
+            || (property_exists($rec, 'parentId') && (int) $rec->parentId !== (int) $old->parentId));
+    }
+
+
+    protected static function on_AfterSave($mvc, &$id, $rec, $fields = null, $mode = null)
+    {
+        self::$forbidden = array();
+        if (empty($rec->_isMoved)) return;
+
+        // Пътят на групата участва в търсенето на файловете в нея и в подгрупите
+        $query = library_Files::getQuery();
+        $query->likeKeylist('groups', keylist::fromArray(self::getDescendantArray($rec->id)));
+        while ($file = $query->fetch()) library_Files::save($file, 'searchKeywords');
+    }
+
+
+    protected static function on_AfterPrepareListFilter($mvc, &$data)
+    {
+        $data->query->notIn('id', self::getForbidden());
     }
 
 
@@ -256,14 +276,12 @@ class library_Groups extends core_Manager
     {
         if (!isset($fields['-list'])) return;
         $query = library_Files::getQuery();
-        library_Files::limitVisible($query);
+        library_Files::applyFilter($query, (object) array('groupId' => $rec->id));
         $query->where("#state != 'rejected'");
-        $query->likeKeylist('groups', keylist::fromArray(self::getBranch($rec->id)));
-        $count = $query->count();
-        $row->files = ht::createLink($count, array('library_Files', 'list', 'groupId' => $rec->id));
+        $row->files = ht::createLink($query->count(), library_Files::getGroupUrl($rec->id));
         if ($mvc->haveRightFor('merge', $rec)) {
             core_RowToolbar::createIfNotExists($row->_rowTools);
-            $row->_rowTools->addLink('Сливане', array($mvc, 'merge', $rec->id, 'ret_url' => true), 'ef_icon=img/16/arrow_join.png');
+            $row->_rowTools->addLink('Сливане||Merge', array($mvc, 'merge', $rec->id, 'ret_url' => true), 'ef_icon=img/16/arrow_join.png');
         }
     }
 }

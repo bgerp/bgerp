@@ -11,3 +11,5 @@ a.library-item:hover .library-thumb, a.library-item:focus-visible .library-thumb
 .library-single .library-ext { display: inline-block; padding: 24px 32px; border-radius: 6px; background: rgba(128, 128, 128, .1); }
 /* Рамката на списъка се свива като таблица и на телефон решетката излиза от екрана */
 .library_Files.listBlock { display: block !important; }
+/* Избраните групи не бива да разширяват филтъра */
+.library_Files .listFilter select.keylist + .select2-container { width: 220px !important; max-width: 100%; }
