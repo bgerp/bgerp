@@ -4437,8 +4437,13 @@ $noticeColor: #1976D2;
         color: #888;
         font-size: 0.85em;
     }
+    // Рамката на валутата да не опира в чертата над сбора
+    tr:has(.cCode) td {
+        padding-bottom: 4px !important;
+    }
     .customsAmountsTotal td {
         border-top: 1px solid #ccc !important;
+        padding-top: 3px !important;
         font-weight: bold;
     }
     .customsAmountsTax td {

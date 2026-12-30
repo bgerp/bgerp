@@ -7703,6 +7703,8 @@ fieldset.top-tab-content + fieldset.top-tab-content {
                 background-color: var(--ui-accent-soft) !important;
                 color: var(--ui-accent-text);
                 font-weight: 600;
+                padding-top: 6px !important;
+                padding-bottom: 6px !important;
                 &:first-child { border-radius: 5px 0 0 5px; }
                 &:last-child { color: $ui-heading; border-radius: 0 5px 5px 0; }
             }

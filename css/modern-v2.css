@@ -8452,7 +8452,9 @@ fieldset.top-tab-content + fieldset.top-tab-content {
       .modern-v2 .v2-content:not(.printing) .document table[id="business-doc-summary-table"] > tbody > tr.nowrap:has(> td.info-right + td.aright:last-child > b:not(.lighterBold)):not(:has(~ tr.nowrap)) > td {
         background-color: var(--ui-accent-soft) !important;
         color: var(--ui-accent-text);
-        font-weight: 600; }
+        font-weight: 600;
+        padding-top: 6px !important;
+        padding-bottom: 6px !important; }
         .modern-v2 .v2-content:not(.printing) .document table.business-doc-summary-table > tbody > tr.nowrap:has(> td.info-right + td.aright:last-child > b:not(.lighterBold)):not(:has(~ tr.nowrap)) > td:first-child,
         .modern-v2 .v2-content:not(.printing) .document table[id="business-doc-summary-table"] > tbody > tr.nowrap:has(> td.info-right + td.aright:last-child > b:not(.lighterBold)):not(:has(~ tr.nowrap)) > td:first-child {
           border-radius: 5px 0 0 5px; }
