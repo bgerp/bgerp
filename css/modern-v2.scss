@@ -1571,6 +1571,52 @@ span.state-removed, .document-handler.state-removed { @include v2-label($st-clos
     color: color-mix(in srgb, var(--ui-state, #{$st-closed}), var(--ui-label-target, var(--ui-heading)) var(--ui-tint, 34%));
 }
 
+/* тагове: мек фон и точка в цвета на тага; личните са със заоблени краища */
+.modern-v2 .documentTags .tags {
+    border-color: var(--ui-border-strong);
+    border-radius: 5px;
+    opacity: 1;
+    &.tagType-personal { border-radius: 10px; }
+
+    &:not(:empty) {
+        height: 20px;
+        line-height: 18px;
+        padding: 0 7px;
+        margin: 2px 3px !important;
+        font-size: 11px;
+    }
+
+    &[style*="--tag-color"]:not(:empty) {
+        background-color: color-mix(in srgb, var(--tag-color) 34%, var(--ui-surface)) !important;
+        border-color: color-mix(in srgb, var(--tag-color) 65%, var(--ui-text-muted));
+        a { color: color-mix(in srgb, var(--tag-color) 32%, var(--ui-label-target, var(--ui-heading))) !important; }
+        &:before {
+            content: "";
+            display: inline-block;
+            width: 7px;
+            height: 7px;
+            margin-right: 5px;
+            border-radius: 50%;
+            background-color: var(--tag-color);
+            box-shadow: inset 0 0 0 1px rgba(0, 0, 0, .18);
+        }
+    }
+}
+
+/* в портала таговете са само цветни точки */
+.modern-v2 .portal .threadSubTitle .tags, .modern-v2 .documentTags .tags:empty {
+    width: 9px;
+    height: 9px;
+    padding: 0;
+    border-color: transparent;
+    border-radius: 50%;
+    &[style*="--tag-color"]:not(:empty) {
+        background-color: var(--tag-color) !important;
+        border-color: transparent;
+        &:before { content: none; }
+    }
+}
+
 a.state-draft { @include v2-dot($st-draft); }
 a.state-active { @include v2-dot($st-active); }
 a.state-opened { @include v2-dot($st-opened); }
