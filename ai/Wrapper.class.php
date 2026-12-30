@@ -59,18 +59,21 @@ class ai_Wrapper extends plg_ProtoWrapper
     }
 
 
-    /** Само авторът вижда указанието за подновяване. Другите откази и диагностиката остават скрити. */
+    /** Само авторът вижда указанията за място и абонамент. Другите откази и диагностиката остават скрити. */
     public static function on_AfterPrepareDisplayText($mvc, &$text, $field, $rec)
     {
         if (!($mvc instanceof ai_DialogTurns) || $field !== 'error' || ($rec->state ?? null) !== 'failed') return;
 
+        $userId = (int) core_Users::getCurrent();
+        if ($userId <= 0 || $userId !== (int) ($rec->createdBy ?? 0) || core_Users::haveRole('debug')) return;
+
         // Кодът no_subscription се използва и за други ограничения, включително лични лимити.
         $reason = $rec->error ?? null;
-        if ($reason !== aida_Turns::ERRORS['no_subscription']
-            && $reason !== 'Няма наличен ресурс за Аида. Необходимо е добавяне на ресурс или подновяване на абонамента.') return;
-
-        $userId = (int) core_Users::getCurrent();
-        if ($userId > 0 && $userId === (int) ($rec->createdBy ?? 0) && !core_Users::haveRole('debug')) {
+        $noSeat = 'Нямате активно място за Аида. Обърнете се към администратора.';
+        if ($reason === $noSeat) {
+            $text = tr($noSeat);
+        } elseif ($reason === aida_Turns::ERRORS['no_subscription']
+            || $reason === 'Няма наличен ресурс за Аида. Необходимо е добавяне на ресурс или подновяване на абонамента.') {
             $text = tr('Няма наличен ресурс за Аида. Обърнете се към администратора за подновяване на абонамента или добавяне на ресурс.');
         }
     }
