@@ -200,18 +200,43 @@ function v2InitNotifications() {
     var $more = $list.find('.v2-notify-more');
     var moreText = $more.text();
     // Вече заредените редове остават само в тази страница. Проверяваме версията при всяко отваряне.
-    var request, version = '', hasMore = false, retryOffset = null;
+    var request, version = '', hasMore = false, retryOffset = null, renderedCount = count;
 
-    function load(offset) {
+    // Измерваме при получаване на отговора, защото потребителят може да е продължил да превърта.
+    function scrollAnchor(items) {
+        var anchor = {index: -1, missing: false};
+        if (!$list.scrollTop()) return anchor;
+        var indexes = new Map();
+        items.forEach(function (item, i) { indexes.set(item.id, i); });
+        var box = $list[0].getBoundingClientRect();
+        $items.children().each(function (i) {
+            var rect = this.getBoundingClientRect();
+            if (rect.top >= box.bottom) return false;
+            if (rect.bottom <= box.top) return;
+            var index = indexes.get(this.dataset.notificationId);
+            if (index === undefined) {
+                anchor.missing = true;
+            } else if (anchor.index < 0 && (index > 0 || i === 0)) {
+                // Ако самото известие е преместено най-горе, пазим позицията на следващото.
+                anchor.index = index;
+                anchor.top = rect.top;
+            }
+        });
+        return anchor;
+    }
+
+    function load(offset, pending) {
         if (request) request.abort();
         if (!offset && !version) {
             $items.empty();
             $list.scrollTop(0);
             $title.text(count ? labels.pending : labels.recent);
         }
-        if (offset || !version || retryOffset !== null) $status.text(labels.loading);
+        if (offset || !version || retryOffset !== null) {
+            $status.text(labels.loading);
+            $more.prop('hidden', true);
+        }
         retryOffset = null;
-        $more.prop('hidden', true);
 
         function failed(xhr, status) {
             if (status === 'abort') return;
@@ -225,13 +250,26 @@ function v2InitNotifications() {
             $more.text(labels.retry).prop('hidden', false);
         }
 
-        request = $.ajax({url: labels.bellUrl, data: {offset: offset, version: version}, dataType: 'json', timeout: 15000})
+        var data = pending ? {offset: pending.items.length, version: pending.version} : {offset: offset, version: version};
+        request = $.ajax({url: labels.bellUrl, data: data, dataType: 'json', timeout: 15000});
+        request.always(function () { request = null; })
             .done(function (result) {
                 if (!result || (!result.unchanged && !Array.isArray(result.items))) return failed();
+                var anchor;
                 if (!result.unchanged) {
+                    if (pending && result.offset) {
+                        result.items = pending.items.concat(result.items);
+                        result.offset = 0;
+                    }
                     if (!result.offset) {
+                        anchor = scrollAnchor(result.items);
+                        // Събираме порциите до видимите редове. Ако вече липсват, не четем целия списък.
+                        var limit = $items[0].childElementCount + Math.max(0, count - renderedCount);
+                        if (anchor.missing && result.more && result.items.length <= limit) {
+                            return load(0, result);
+                        }
+                        renderedCount = count;
                         $items.empty();
-                        $list.scrollTop(0);
                     }
                     version = result.version;
                     hasMore = result.more;
@@ -239,6 +277,7 @@ function v2InitNotifications() {
                     var rows = document.createDocumentFragment();
                     result.items.forEach(function (item) {
                         var $link = $('<a>').attr('href', item.url).addClass('v2-notify-' + item.priority).text(item.msg);
+                        $link[0].dataset.notificationId = item.id;
                         $link.append($('<time>').text(item.time));
                         rows.appendChild($link[0]);
                     });
@@ -246,9 +285,12 @@ function v2InitNotifications() {
                 }
                 $status.text($items.children().length ? '' : labels.empty);
                 $more.text(moreText).prop('hidden', !hasMore);
+                if (anchor && anchor.index >= 0) {
+                    var row = $items[0].children[anchor.index];
+                    $list[0].scrollTop += row.getBoundingClientRect().top - anchor.top;
+                }
             })
-            .fail(failed)
-            .always(function () { request = null; });
+            .fail(failed);
     }
 
     function modifiedClick(e) {
@@ -263,8 +305,9 @@ function v2InitNotifications() {
             }
             return;
         }
+        // При преминаване между неразгледани и последни известия започваме отгоре.
+        if (!count || !value || !$menu.hasClass('open')) version = '';
         count = value;
-        version = '';
         // render_html пропуска числова нула.
         if (!count) this.textContent = '0';
         this.title = count ? labels.pending : labels.none;
@@ -305,7 +348,9 @@ function v2InitNotifications() {
         }
         v2CloseDropdowns();
     });
-    $more.on('click', function () { load(retryOffset === null ? $items.children().length : retryOffset); });
+    $more.on('click', function () {
+        if (!request) load(retryOffset === null ? $items.children().length : retryOffset);
+    });
     $list.on('scroll', function () {
         if (!request && retryOffset === null && hasMore && $menu.hasClass('open') && this.scrollTop + this.clientHeight >= this.scrollHeight - 80) {
             load($items.children().length);

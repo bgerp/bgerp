@@ -1430,7 +1430,7 @@ class bgerp_Notifications extends core_Manager
     /** Общ ключ за проверката от брояча и за списъка в камбанката. */
     private static function getBellVersion($userId)
     {
-        return md5($userId . '|' . core_Lg::getCurrent() . '|' . self::getUserVersion($userId));
+        return md5('v2|' . $userId . '|' . core_Lg::getCurrent() . '|' . self::getUserVersion($userId));
     }
 
 
@@ -1489,6 +1489,7 @@ class bgerp_Notifications extends core_Manager
         $items = array();
         foreach ($recs as $rec) {
             $items[] = array(
+                'id' => (string) $this->protectId($rec->id ?? 0),
                 'msg' => html_entity_decode(tr('|*' . ($rec->msg ?? '')), ENT_QUOTES, 'UTF-8'),
                 'url' => toUrl(self::getUrl($rec)),
                 'time' => dt::mysql2verbal($rec->modifiedOn ?? null, 'd.m.y H:i'),
