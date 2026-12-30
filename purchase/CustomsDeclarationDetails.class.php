@@ -259,14 +259,17 @@ class purchase_CustomsDeclarationDetails extends deals_CustomsDeclarationDetails
             }
             if (!Mode::isReadOnly()) {
                 $rateVerbal = strip_tags($mvc->getFieldType('dutyRate')->toVerbal($liveRec->dutyRate));
-                $hint = "|Ставка|*: {$rateVerbal}. " . '|Стандартното мито от TARIC ще се запише към момента на активиране|*';
+                $hint = '<b>' . tr('Ставка') . ": {$rateVerbal}</b><br>" . tr('Стандартното мито от TARIC ще се запише към момента на активиране');
                 $aiHint = "Duty rate {$rateVerbal}, live from TARIC, recorded on activation";
-                if (countR($liveRec->_taricDuty->others ?? null)) {
-                    $others = implode('; ', $liveRec->_taricDuty->others);
-                    $hint .= ". |Други възможни ставки|*: {$others}";
-                    $aiHint .= ". Other possible rates: {$others}";
+                $others = $liveRec->_taricDuty->others ?? array();
+                if (countR($others)) {
+                    $hint .= '<br><br><b>' . tr('Други възможни ставки') . ':</b>';
+                    foreach ($others as $other) {
+                        $hint .= '<br>- ' . core_Type::escape($other);
+                    }
+                    $aiHint .= '. Other possible rates: ' . implode('; ', $others);
                 }
-                $row->dutyAmount = ht::createHint("<span class='blueText'>{$row->dutyAmount}</span>", $hint, 'notice', false, array('aiHint' => $aiHint));
+                $row->dutyAmount = ht::createHint("<span class='blueText'>{$row->dutyAmount}</span>", new core_ET($hint), 'notice', false, array('isHtml' => true, 'class' => 'left', 'aiHint' => $aiHint));
                 if (isset($liveRec->vatAmount)) {
                     $row->vatAmount = "<span class='blueText'>{$row->vatAmount}</span>";
                 }
