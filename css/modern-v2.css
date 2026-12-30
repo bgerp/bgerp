@@ -9677,3 +9677,99 @@ fieldset.top-tab-content + fieldset.top-tab-content {
     .narrow.modern-v2 #framecontentTop.v2-topbar .v2-topbar-spacer {
       display: none; } }
 
+/*
+ * =========================================================================
+ * Филтри, заключени полета и тесни форми
+ * =========================================================================
+ */
+@media screen {
+  /*
+   * Полето без избор изглежда заключено: по-светъл фон и без стрелка, която закрива текста
+   */    .modern-v2 select.readonly,
+    .modern-v2 select[readonly] {
+      box-sizing: border-box;
+      max-width: 100% !important;
+      background-color: var(--ui-disabled, var(--ui-bg-muted)) !important;
+      background-image: none !important;
+      border-color: var(--ui-border);
+      box-shadow: none;
+      text-overflow: ellipsis; }
+    .modern-v2 .select2-container--default.select2-container--disabled .select2-selection {
+      background-color: var(--ui-disabled, var(--ui-bg-muted));
+      border-color: var(--ui-border);
+      box-shadow: none; }
+    .modern-v2 .select2-container--disabled .select2-selection--single .select2-selection__arrow {
+      display: none; }
+    .modern-v2 .listFilter .keylist input:not(:checked):not(:disabled) + label {
+      color: var(--ui-text-soft); }
+    .modern-v2 .info-table .gray-title {
+      color: var(--ui-text-muted); }
+    .modern-v2 .listTable td:has(> .colorBox + .colorName) {
+      white-space: nowrap; }
+
+  /*
+   * Отстоянието е само от панела - инакво под полетата остава празна ивица
+   */  .wide.modern-v2 .listBlock > .listTopContainer > .listFilter > form > .horizontal {
+    margin-top: 0 !important; }
+    .wide.modern-v2 .listBlock > .listTopContainer > .listFilter > form > .horizontal > .formToolbar {
+      margin-bottom: 0; }
+    .wide.modern-v2 .listBlock > .listTopContainer > .listFilter > form > .horizontal > .formToolbar > .toolbar {
+      margin-bottom: 4px !important; }
+
+      .narrow.modern-v2 form[method="post"] .vertical .formCell textarea {
+        max-width: 100% !important; }
+        .narrow.modern-v2 form[method="post"] .vertical .formToolbar > .toolbar:has(> .fright + .fright) > .fright:last-child {
+          order: 1;
+          margin-left: auto; }
+        .narrow.modern-v2 form[method="post"] .vertical .formToolbar > .toolbar:has(> .fright + .fright) > .fright:nth-last-child(2) {
+          order: 2; }
+        .narrow.modern-v2 form[method="post"] .vertical .formToolbar > .toolbar:has(> .fright + .fright) > .fright:nth-last-child(3) {
+          order: 3; }
+      .narrow.modern-v2 .listFilter form.simpleForm .vertical .formSection {
+        padding-left: 0;
+        padding-right: 0; }
+      .narrow.modern-v2 .listFilter form.simpleForm .vertical .formToolbar {
+        padding-left: 0 !important;
+        padding-right: 0 !important; } }
+
+/*
+ * Формите се свиват с мястото вместо да изскачат вдясно; широчината остава желана, а не задължителна
+ */
+@media screen and (max-width: 1020px) {
+  .wide.modern-v2 #main-container #packWrapper form[method="post"] .vertical .formTable .formElement {
+    min-width: 0;
+    width: 32em; }
+  .wide.modern-v2 #main-container #packWrapper form[method="post"] .vertical .formTable .formSection {
+    min-width: 0;
+    width: 34em; }
+    .wide.modern-v2 #main-container #packWrapper form[method="post"] .vertical > .formTable {
+      max-width: 100%; }
+    .wide.modern-v2 #main-container #packWrapper form[method="post"] .vertical .formElement textarea,
+    .wide.modern-v2 #main-container #packWrapper form[method="post"] .vertical .formElement input[type="text"]:not(.combo):not(.typeTable *),
+    .wide.modern-v2 #main-container #packWrapper form[method="post"] .vertical .formElement .select2-container {
+      box-sizing: border-box;
+      max-width: 100% !important; }
+    .wide.modern-v2 #main-container #packWrapper form[method="post"] .vertical .formElement .richEdit,
+    .wide.modern-v2 #main-container #packWrapper form[method="post"] .vertical .formElement .richEdit textarea {
+      width: 100% !important;
+      min-width: 0 !important; } }
+
+@media screen and (min-width: 1300px) and (max-width: 1560px) {
+  .wide.modern-v2 #main-container.v2-panel-open #packWrapper form[method="post"] .vertical .formTable .formElement {
+    min-width: 0;
+    width: 32em; }
+  .wide.modern-v2 #main-container.v2-panel-open #packWrapper form[method="post"] .vertical .formTable .formSection {
+    min-width: 0;
+    width: 34em; }
+    .wide.modern-v2 #main-container.v2-panel-open #packWrapper form[method="post"] .vertical > .formTable {
+      max-width: 100%; }
+    .wide.modern-v2 #main-container.v2-panel-open #packWrapper form[method="post"] .vertical .formElement textarea,
+    .wide.modern-v2 #main-container.v2-panel-open #packWrapper form[method="post"] .vertical .formElement input[type="text"]:not(.combo):not(.typeTable *),
+    .wide.modern-v2 #main-container.v2-panel-open #packWrapper form[method="post"] .vertical .formElement .select2-container {
+      box-sizing: border-box;
+      max-width: 100% !important; }
+    .wide.modern-v2 #main-container.v2-panel-open #packWrapper form[method="post"] .vertical .formElement .richEdit,
+    .wide.modern-v2 #main-container.v2-panel-open #packWrapper form[method="post"] .vertical .formElement .richEdit textarea {
+      width: 100% !important;
+      min-width: 0 !important; } }
+

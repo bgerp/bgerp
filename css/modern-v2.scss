@@ -8675,3 +8675,79 @@ fieldset.top-tab-content + fieldset.top-tab-content {
         .v2-topbar-spacer { display: none; }
     }
 }
+
+/* =========================================================================
+   Филтри, заключени полета и тесни форми
+   ========================================================================= */
+
+@media screen {
+    /* Полето без избор изглежда заключено: по-светъл фон и без стрелка, която закрива текста */
+    .modern-v2 {
+        select.readonly, select[readonly] {
+            box-sizing: border-box;
+            max-width: 100% !important;
+            background-color: var(--ui-disabled, #{$ui-bg-muted}) !important;
+            background-image: none !important;
+            border-color: $ui-border;
+            box-shadow: none;
+            text-overflow: ellipsis;
+        }
+        .select2-container--default.select2-container--disabled .select2-selection {
+            background-color: var(--ui-disabled, #{$ui-bg-muted});
+            border-color: $ui-border;
+            box-shadow: none;
+        }
+        .select2-container--disabled .select2-selection--single .select2-selection__arrow { display: none; }
+        .listFilter .keylist input:not(:checked):not(:disabled) + label { color: $ui-text-soft; }
+        .info-table .gray-title { color: $ui-text-muted; }
+        // Квадратчето и кодът на цвета са на един ред
+        .listTable td:has(> .colorBox + .colorName) { white-space: nowrap; }
+    }
+
+    /* Отстоянието е само от панела - инакво под полетата остава празна ивица */
+    .wide.modern-v2 .listBlock > .listTopContainer > .listFilter > form > .horizontal {
+        margin-top: 0 !important;
+        > .formToolbar { margin-bottom: 0; }
+        > .formToolbar > .toolbar { margin-bottom: 4px !important; }
+    }
+
+    .narrow.modern-v2 {
+        form[method="post"] .vertical {
+            .formCell textarea { max-width: 100% !important; }
+            // Бутоните вдясно са в обратен ред заради float; тук редът е flex
+            .formToolbar > .toolbar:has(> .fright + .fright) {
+                > .fright:last-child { order: 1; margin-left: auto; }
+                > .fright:nth-last-child(2) { order: 2; }
+                > .fright:nth-last-child(3) { order: 3; }
+            }
+        }
+        // Филтърът без рамка започва на линията на списъка
+        .listFilter form.simpleForm .vertical {
+            .formSection { padding-left: 0; padding-right: 0; }
+            .formToolbar { padding-left: 0 !important; padding-right: 0 !important; }
+        }
+    }
+}
+
+/* Формите се свиват с мястото вместо да изскачат вдясно; широчината остава желана, а не задължителна */
+@mixin v2-shrink-form {
+    form[method="post"] .vertical .formTable .formElement { min-width: 0; width: 32em; }
+    form[method="post"] .vertical .formTable .formSection { min-width: 0; width: 34em; }
+    form[method="post"] .vertical {
+        > .formTable { max-width: 100%; }
+        .formElement textarea, .formElement input[type="text"]:not(.combo):not(.typeTable *),
+        .formElement .select2-container {
+            box-sizing: border-box;
+            max-width: 100% !important;
+        }
+        // Скриптът задава широчината на редактора в пиксели
+        .formElement .richEdit, .formElement .richEdit textarea { width: 100% !important; min-width: 0 !important; }
+    }
+}
+@media screen and (max-width: 1020px) {
+    .wide.modern-v2 #main-container #packWrapper { @include v2-shrink-form; }
+}
+// Отвореният панел отдясно стеснява страницата и на широк екран
+@media screen and (min-width: 1300px) and (max-width: 1560px) {
+    .wide.modern-v2 #main-container.v2-panel-open #packWrapper { @include v2-shrink-form; }
+}
