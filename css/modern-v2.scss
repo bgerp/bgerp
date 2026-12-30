@@ -88,6 +88,10 @@ html {
     --ui-border-strong: #cfd4dc;
     --ui-bg-soft: #f8f9fb;
     --ui-bg-muted: #eef0f3;
+    /* Филтърът и заглавният ред на списъците са върху --ui-canvas и трябва да се отличават от него */
+    --ui-list-head: #e6e9ee;
+    --ui-list-head-border: #cfd4dc;
+    --ui-list-head-top: #b3bbc7;
     --ui-bg-hover: #f3f4f6;
     --ui-heading: #111827;
     --ui-text: #1f2937;
@@ -108,8 +112,8 @@ html {
     color-scheme: light;
 }
 
-/* Иконата на основния бутон е бяла и в двата режима (ht::getIconStyle). */
-.modern-v2 form[method="post"] input[type="submit"][style*="--icon-white"]:not(.v2-secondary) {
+/* Иконата на основния бутон е бяла и в двата режима (ht::getIconStyle). Филтърът без надпис в детайлите не е основен бутон. */
+.modern-v2 form[method="post"] input[type="submit"][style*="--icon-white"]:not(.v2-secondary, :where(.details #filter[value=""])) {
     background-image: var(--icon-white) !important;
 }
 
@@ -127,6 +131,9 @@ html {
         --ui-border-strong: #485b72;
         --ui-bg-soft: #1f2c3d;
         --ui-bg-muted: #27374b;
+        --ui-list-head: #1f2c3d;
+        --ui-list-head-border: #303f51;
+        --ui-list-head-top: #485b72;
         --ui-bg-hover: #2b3c52;
         --ui-heading: #f4f7fc;
         --ui-text: #e2e8f0;
@@ -2551,8 +2558,30 @@ td.keylist-group > div {
     padding: 6px 0 4px;
     margin: 14px 0 6px;
     border: none;
-    border-bottom: 1px solid $ui-border;
     border-radius: 0;
+    // Чертата е на реда на надписа и стига до стрелката за разгъване
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    &:after {
+        content: "";
+        flex: 1;
+        min-width: 0;
+        border-top: 1px solid $ui-border-strong;
+    }
+    img.btns-icon {
+        order: 1;
+        position: static;
+        margin: 0;
+        transition: transform 0.2s;
+    }
+}
+
+// toggleFormGroup() скрива стрелката на отворена секция - тук остава и се обръща
+.openToggleRow .formGroup img.btns-icon {
+    display: block !important;
+    opacity: 1 !important;
+    transform: rotate(180deg);
 }
 
 .formGroup a {
@@ -3093,6 +3122,20 @@ td.rowtools-column > #{$single-row-action} {
     background-position: center;
 }
 
+// Действията извън менюто (напр. печат на етикет) са на една линия със стрелката
+td.rowtools-column > .rowtoolsGroup ~ a.linkWithIcon:empty {
+    display: inline-block;
+    box-sizing: border-box;
+    top: 0 !important;
+    width: 24px;
+    height: 28px;
+    padding: 0 !important;
+    margin: 0;
+    vertical-align: middle;
+    background-position: center;
+    border-radius: $ui-radius-sm;
+}
+
 // В детайлите на документите бутонът влиза в отстъпите на клетката, за да не разтяга реда
 body.modern-v2:not(.narrow) :not(.listRows) > table.listTable > tbody > tr > td.rowtools-column {
     > .rowtoolsGroup + img.toolbar-btn,
@@ -3100,7 +3143,8 @@ body.modern-v2:not(.narrow) :not(.listRows) > table.listTable > tbody > tr > td.
         margin: -5px 0;
     }
     // Стрелката се вдига до средата на текста в реда
-    > .rowtoolsGroup + img.toolbar-btn { margin: -7px 0 -3px; }
+    > .rowtoolsGroup + img.toolbar-btn,
+    > .rowtoolsGroup ~ a.linkWithIcon:empty { margin: -7px 0 -3px; }
 }
 
 .rowtoolsGroup + img.toolbar-btn:hover,
@@ -4135,6 +4179,18 @@ $ui-control-height: 32px;
 }
 
 
+// Филтърът без надпис в детайлите е неутрален бутон, колкото полетата до него
+.modern-v2 .details .formToolbar #filter[value=""] {
+    width: $ui-control-height;
+    height: $ui-control-height;
+    padding: 0 !important;
+    background-color: $ui-surface;
+    background-position: center !important;
+    border-color: $ui-border-strong !important;
+    border-radius: $ui-radius-sm !important;
+    &:hover { background-color: $ui-bg-hover; }
+}
+
 h2 .button.btn-settings {
     font-size: 0.55em;
 }
@@ -4153,8 +4209,9 @@ h2 .button.btn-settings {
         }
     }
     > .listTopContainer {
-        background: $ui-bg-soft;
-        border: 1px solid $ui-border;
+        background: var(--ui-list-head);
+        border: 1px solid var(--ui-list-head-border);
+        border-top: 2px solid var(--ui-list-head-top);
         border-radius: $ui-radius;
         padding: 12px 16px 8px;
         margin-bottom: 14px;
@@ -4180,9 +4237,12 @@ h2 .button.btn-settings {
     }
     .listRows > table.listTable {
         font-size: 0.95em;
+        border-top: 2px solid var(--ui-list-head-top);
         > thead > tr > th {
             padding: 8px 8px 7px;
             vertical-align: middle;
+            background-color: var(--ui-list-head);
+            border-bottom-color: var(--ui-list-head-border);
             .rowtools .l {
                 padding-right: 2px;
             }
@@ -4298,6 +4358,18 @@ h2 .button.btn-settings {
         height: 12px;
         padding: 0;
     }
+}
+
+// Останалите цветове са на реда на текста, за да се съкращават дългите имена. Без размер квадратчето се отрязва от полето.
+.modern-v2 .select2-container .color-preview:not([class*="tagType-"]) {
+    box-sizing: border-box;
+    width: 14px !important;
+    height: 14px !important;
+    padding: 0 !important;
+    margin: 0 !important;
+    position: relative;
+    top: -1px;
+    vertical-align: middle;
 }
 
 /* select2-custom.css се зарежда след темата. Рамките и фокусът са общи за двата изгледа. */
@@ -7261,7 +7333,6 @@ fieldset.top-tab-content + fieldset.top-tab-content {
             }
         }
         .typeTable td { background: $ui-surface; }
-        form .inputAdvanced { background-color: #203d34 !important; }
         .flashElem, .flashElem.select2 > .selection > .select2-selection {
             background-color: var(--ui-highlight) !important;
         }
@@ -7655,6 +7726,28 @@ fieldset.top-tab-content + fieldset.top-tab-content {
         .doc_Folders .listTable td > span[style*="color:#5a6"] { color: var(--ui-positive, #166534) !important; }
     }
 
+    // Полетата, които се виждат само в подробния изглед на формата
+    .modern-v2 form {
+        .inputAdvanced, .inputAdvanced + .select2 > .selection > .select2-selection {
+            background-color: var(--ui-accent-soft) !important;
+        }
+        // Радио бутоните са колкото съдържанието си, за да остане мярката на същия ред
+        div.inputAdvanced {
+            display: inline-block;
+            vertical-align: middle;
+            max-width: 100%;
+            box-sizing: border-box;
+            width: auto !important;
+            min-width: 0 !important;
+            padding: 2px 0 2px 2px;
+            border-radius: $ui-radius-sm;
+            > .keylist {
+                width: auto !important;
+                > tbody > tr > td { padding-right: 14px; }
+            }
+        }
+    }
+
     .modern-v2 form[method="post"] .vertical {
         .keylist input:not(:checked):not(:disabled) + label { color: $ui-text-soft; }
         .form-required-label:before, .mandatoryMiddleCaption > .formMiddleCaption:before {
@@ -7666,7 +7759,12 @@ fieldset.top-tab-content + fieldset.top-tab-content {
             color: var(--ui-accent-text);
             background-color: $ui-surface;
             border-color: var(--ui-accent-text) !important;
-            &:hover { background-color: var(--ui-accent-soft); }
+            // Фонът на "Подробно"/"Опростено" е инлайн с !important и се взима от тази променлива (eprod_proto_Product)
+            --form-mode-btn-bg: #{$ui-surface};
+            &:hover {
+                background-color: var(--ui-accent-soft);
+                --form-mode-btn-bg: var(--ui-accent-soft);
+            }
         }
         .v2-changed:not(.inputError) {
             border-color: var(--ui-accent-text) !important;

@@ -31,6 +31,12 @@ html {
   --ui-border-strong: #cfd4dc;
   --ui-bg-soft: #f8f9fb;
   --ui-bg-muted: #eef0f3;
+    /*
+   * Филтърът и заглавният ред на списъците са върху --ui-canvas и трябва да се отличават от него
+   */
+  --ui-list-head: #e6e9ee;
+  --ui-list-head-border: #cfd4dc;
+  --ui-list-head-top: #b3bbc7;
   --ui-bg-hover: #f3f4f6;
   --ui-heading: #111827;
   --ui-text: #1f2937;
@@ -53,9 +59,10 @@ html {
   color-scheme: light; }
 
 /*
- * Иконата на основния бутон е бяла и в двата режима (ht::getIconStyle).
+ * Иконата на основния бутон е бяла и в двата режима (ht::getIconStyle). Филтърът без надпис в детайлите не е основен бутон.
  */
-.modern-v2 form[method="post"] input[type="submit"][style*="--icon-white"]:not(.v2-secondary) {
+.modern-v2 form[method="post"] input[type="submit"][style*="--icon-white"]:not(.v2-secondary,
+:where(.details #filter[value=""])) {
   background-image: var(--icon-white) !important; }
 
 /*
@@ -76,6 +83,9 @@ html {
     --ui-border-strong: #485b72;
     --ui-bg-soft: #1f2c3d;
     --ui-bg-muted: #27374b;
+    --ui-list-head: #1f2c3d;
+    --ui-list-head-border: #303f51;
+    --ui-list-head-top: #485b72;
     --ui-bg-hover: #2b3c52;
     --ui-heading: #f4f7fc;
     --ui-text: #e2e8f0;
@@ -3049,8 +3059,27 @@ td.keylist-group > div {
   padding: 6px 0 4px;
   margin: 14px 0 6px;
   border: none;
-  border-bottom: 1px solid var(--ui-border);
-  border-radius: 0; }
+  border-radius: 0;
+  display: flex;
+  align-items: center;
+  gap: 10px; }
+  .formGroup:after,
+  .vertical .formGroup:after {
+    content: "";
+    flex: 1;
+    min-width: 0;
+    border-top: 1px solid var(--ui-border-strong); }
+  .formGroup img.btns-icon,
+  .vertical .formGroup img.btns-icon {
+    order: 1;
+    position: static;
+    margin: 0;
+    transition: transform 0.2s; }
+
+.openToggleRow .formGroup img.btns-icon {
+  display: block !important;
+  opacity: 1 !important;
+  transform: rotate(180deg); }
 
 .formGroup a {
   color: var(--ui-accent-text) !important; }
@@ -3518,10 +3547,23 @@ td.rowtools-column > span:only-child > a.linkWithIcon:only-child:empty {
   padding: 0 !important;
   background-position: center; }
 
+td.rowtools-column > .rowtoolsGroup ~ a.linkWithIcon:empty {
+  display: inline-block;
+  box-sizing: border-box;
+  top: 0 !important;
+  width: 24px;
+  height: 28px;
+  padding: 0 !important;
+  margin: 0;
+  vertical-align: middle;
+  background-position: center;
+  border-radius: 6px; }
+
   body.modern-v2:not(.narrow) :not(.listRows) > table.listTable > tbody > tr > td.rowtools-column > .rowtoolsGroup + img.toolbar-btn,
   body.modern-v2:not(.narrow) :not(.listRows) > table.listTable > tbody > tr > td.rowtools-column > span:only-child > a.linkWithIcon:only-child:empty {
     margin: -5px 0; }
-  body.modern-v2:not(.narrow) :not(.listRows) > table.listTable > tbody > tr > td.rowtools-column > .rowtoolsGroup + img.toolbar-btn {
+  body.modern-v2:not(.narrow) :not(.listRows) > table.listTable > tbody > tr > td.rowtools-column > .rowtoolsGroup + img.toolbar-btn,
+  body.modern-v2:not(.narrow) :not(.listRows) > table.listTable > tbody > tr > td.rowtools-column > .rowtoolsGroup ~ a.linkWithIcon:empty {
     margin: -7px 0 -3px; }
 
 .rowtoolsGroup + img.toolbar-btn:hover,
@@ -4501,6 +4543,17 @@ div.statuses-error {
     padding: 0 !important;
     line-height: normal; }
 
+.modern-v2 .details .formToolbar #filter[value=""] {
+  width: 32px;
+  height: 32px;
+  padding: 0 !important;
+  background-color: var(--ui-surface);
+  background-position: center !important;
+  border-color: var(--ui-border-strong) !important;
+  border-radius: 6px !important; }
+  .modern-v2 .details .formToolbar #filter[value=""]:hover {
+    background-color: var(--ui-bg-hover); }
+
 h2 .button.btn-settings {
   font-size: 0.55em; }
 
@@ -4517,8 +4570,9 @@ h2 .button.btn-settings {
       font-size: 1.35em;
       font-weight: 600; }
   .wide .listBlock > .listTopContainer {
-    background: var(--ui-bg-soft);
-    border: 1px solid var(--ui-border);
+    background: var(--ui-list-head);
+    border: 1px solid var(--ui-list-head-border);
+    border-top: 2px solid var(--ui-list-head-top);
     border-radius: 8px;
     padding: 12px 16px 8px;
     margin-bottom: 14px;
@@ -4542,10 +4596,13 @@ h2 .button.btn-settings {
     font-size: 0.92em;
     padding-right: 10px; }
   .wide .listBlock .listRows > table.listTable {
-    font-size: 0.95em; }
+    font-size: 0.95em;
+    border-top: 2px solid var(--ui-list-head-top); }
     .wide .listBlock .listRows > table.listTable > thead > tr > th {
       padding: 8px 8px 7px;
-      vertical-align: middle; }
+      vertical-align: middle;
+      background-color: var(--ui-list-head);
+      border-bottom-color: var(--ui-list-head-border); }
       .wide .listBlock .listRows > table.listTable > thead > tr > th .rowtools .l {
         padding-right: 2px; }
     .wide .listBlock .listRows > table.listTable > tbody > tr > td {
@@ -4838,6 +4895,16 @@ h2 .button.btn-settings {
     width: 12px;
     height: 12px;
     padding: 0; }
+
+.modern-v2 .select2-container .color-preview:not([class*="tagType-"]) {
+  box-sizing: border-box;
+  width: 14px !important;
+  height: 14px !important;
+  padding: 0 !important;
+  margin: 0 !important;
+  position: relative;
+  top: -1px;
+  vertical-align: middle; }
 
 /*
  * select2-custom.css се зарежда след темата. Рамките и фокусът са общи за двата изгледа.
@@ -7892,8 +7959,6 @@ fieldset.top-tab-content + fieldset.top-tab-content {
         color: var(--ui-text) !important; }
     html.v2-dark .typeTable td {
       background: var(--ui-surface); }
-    html.v2-dark form .inputAdvanced {
-      background-color: #203d34 !important; }
     html.v2-dark .flashElem,
     html.v2-dark .flashElem.select2 > .selection > .select2-selection {
       background-color: var(--ui-highlight) !important; }
@@ -8407,6 +8472,23 @@ fieldset.top-tab-content + fieldset.top-tab-content {
     .modern-v2 .v2-content .doc_Folders .listTable td > span[style*="color:#5a6"] {
       color: var(--ui-positive, #166534) !important; }
 
+    .modern-v2 form .inputAdvanced,
+    .modern-v2 form .inputAdvanced + .select2 > .selection > .select2-selection {
+      background-color: var(--ui-accent-soft) !important; }
+    .modern-v2 form div.inputAdvanced {
+      display: inline-block;
+      vertical-align: middle;
+      max-width: 100%;
+      box-sizing: border-box;
+      width: auto !important;
+      min-width: 0 !important;
+      padding: 2px 0 2px 2px;
+      border-radius: 6px; }
+      .modern-v2 form div.inputAdvanced > .keylist {
+        width: auto !important; }
+        .modern-v2 form div.inputAdvanced > .keylist > tbody > tr > td {
+          padding-right: 14px; }
+
     .modern-v2 form[method="post"] .vertical .keylist input:not(:checked):not(:disabled) + label {
       color: var(--ui-text-soft); }
     .modern-v2 form[method="post"] .vertical .form-required-label:before,
@@ -8417,9 +8499,11 @@ fieldset.top-tab-content + fieldset.top-tab-content {
     .modern-v2 form[method="post"] .vertical .formToolbar input[type="submit"].v2-secondary {
       color: var(--ui-accent-text);
       background-color: var(--ui-surface);
-      border-color: var(--ui-accent-text) !important; }
+      border-color: var(--ui-accent-text) !important;
+      --form-mode-btn-bg: var(--ui-surface); }
       .modern-v2 form[method="post"] .vertical .formToolbar input[type="submit"].v2-secondary:hover {
-        background-color: var(--ui-accent-soft); }
+        background-color: var(--ui-accent-soft);
+        --form-mode-btn-bg: var(--ui-accent-soft); }
     .modern-v2 form[method="post"] .vertical .v2-changed:not(.inputError) {
       border-color: var(--ui-accent-text) !important;
       box-shadow: inset 3px 0 var(--ui-accent-strong-text, var(--ui-accent-strong)); }
