@@ -3536,7 +3536,7 @@ td.rowtools-column > a.linkWithIcon:focus-visible {
 
 .modern-v2 .toolbar-first > input.more-btn.arrowDown:not(.textBtn) {
   background-position: center !important;
-  background-size: 26px 26px;
+  background-size: 18px 18px;
   padding: 0 !important;
   vertical-align: middle; }
 
