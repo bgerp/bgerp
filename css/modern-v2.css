@@ -149,8 +149,8 @@ body {
 /*
  * отворена нишка: зеленият фон е на цялата страница, вместо рамка около документите
  */
-body:has(.doc_Containers > .thread-opened) {
-  background: var(--ui-thread-opened); }
+  body:has(.doc_Containers > .thread-opened) {
+    background: var(--ui-thread-opened); }
 
 body.wide {
   font-size: 15px; }
@@ -4512,9 +4512,9 @@ h2 .button.btn-settings {
 /*
  * отворена нишка: зеленото е в заглавието на таблицата, не във фона на редовете
  */
-.doc_Containers > .thread-opened > .listRows > table.listTable > tbody > tr,
-.doc_Containers > .thread-opened > .listRows > table.listTable > tbody > tr:hover {
-  background-color: var(--ui-surface); }
+  .doc_Containers > .thread-opened > .listRows > table.listTable > tbody > tr,
+  .doc_Containers > .thread-opened > .listRows > table.listTable > tbody > tr:hover {
+    background-color: var(--ui-surface); }
 
 .thread-opened > div > table.listTable > tbody > tr > td {
   border-color: var(--ui-border); }
@@ -5903,7 +5903,7 @@ html.v2-embed body.narrow .aiChat-askFields div.richEdit textarea[name="question
       margin-bottom: 10px; }
 
 /*
- * отворена нишка: зелени разделители и точка пред заглавието (фонът е на body),
+ * отворена нишка: зелени разделители и точка пред заглавието,
  * за да се вижда състоянието по цялата дължина на нишката
  */
   .doc_Containers > .thread-opened > .listRows > table.listTable > thead > tr > th {
@@ -5921,6 +5921,9 @@ html.v2-embed body.narrow .aiChat-askFields div.richEdit textarea[name="question
     background: #16a34a;
     margin-right: 8px; }
 
+/*
+ * отворена нишка: зеленият фон е в документите, а блоковете в тях са полупрозрачни и се смесват с него
+ */
 /*
  * редът "видяно от" под документите
  */
@@ -6864,19 +6867,6 @@ div.folder-cover {
     background-color: var(--ui-bg-soft);
     content: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='120' viewBox='0 0 60 60' fill='none' stroke='%238397af' stroke-width='1.5' stroke-linejoin='round'%3E%3Cpath d='M23 23l3-4h8l3 4h5a3 3 0 0 1 3 3v12a3 3 0 0 1-3 3H18a3 3 0 0 1-3-3V26a3 3 0 0 1 3-3Z'/%3E%3Ccircle cx='30' cy='31.5' r='5.5'/%3E%3Ccircle cx='40' cy='27' r='1' fill='%238397af' stroke='none'/%3E%3C/svg%3E"); } }
 
-div.folder-cover.cms-cover {
-  background-color: var(--ui-surface) !important;
-  box-sizing: border-box;
-  max-width: 100% !important;
-  padding-bottom: 18px; }
-  div.folder-cover.cms-cover .cms-body {
-    line-height: 1.5;
-    overflow-x: auto; }
-
-.wide div.folder-cover.cms-cover {
-  max-width: min(100%, 1000px) !important; }
-
-/* Картите в раздела за сайт: плътен фон и съдържание, което не излиза от екрана */
 div.folder-cover.cms-cover {
   background-color: var(--ui-surface) !important;
   box-sizing: border-box;

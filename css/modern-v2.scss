@@ -57,6 +57,9 @@ $st-debit: #16a34a;
 $st-credit: #dc2626;
 $st-late: #dc2626;
 
+// Отворена нишка: false - зеленият фон е на страницата; true - вътре в документите (в разработка).
+$thread-green-inside: false;
+
 // Монохромни SVG икони, които следват цвета на елемента при смяна на темата.
 @mixin v2-symbol($path, $fill: none) {
     --ui-symbol: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='#{$fill}' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='#{$path}'/%3E%3C/svg%3E");
@@ -237,8 +240,10 @@ body {
 }
 
 /* отворена нишка: зеленият фон е на цялата страница, вместо рамка около документите */
-body:has(.doc_Containers > .thread-opened) {
-    background: var(--ui-thread-opened);
+@if not $thread-green-inside {
+    body:has(.doc_Containers > .thread-opened) {
+        background: var(--ui-thread-opened);
+    }
 }
 
 body.wide {
@@ -3955,6 +3960,9 @@ h2 .button.btn-settings {
     --ui-doc-action-hover: #{rgba($c, 0.14)};
     --ui-doc-outline: #{rgba($c, 0.50)};
     --ui-doc-label: #{darken($c, 12%)};
+    @if $thread-green-inside {
+        --ui-doc-tint: #{rgba($c, 0.08)};
+    }
     background: rgba($c, 0.08) !important;
     box-shadow: inset 4px 0 0 $c;
     @include v2-tinted-text(darken($c, 12%));
@@ -4009,9 +4017,11 @@ h2 .button.btn-settings {
 }
 
 /* отворена нишка: зеленото е в заглавието на таблицата, не във фона на редовете */
-.doc_Containers > .thread-opened > .listRows > table.listTable > tbody > tr,
-.doc_Containers > .thread-opened > .listRows > table.listTable > tbody > tr:hover {
-    background-color: $ui-surface;
+@if not $thread-green-inside {
+    .doc_Containers > .thread-opened > .listRows > table.listTable > tbody > tr,
+    .doc_Containers > .thread-opened > .listRows > table.listTable > tbody > tr:hover {
+        background-color: $ui-surface;
+    }
 }
 
 .thread-opened > div > table.listTable > tbody > tr > td {
@@ -5475,7 +5485,7 @@ html.v2-embed body.narrow .aiChat-askFields div.richEdit textarea[name="question
     }
 }
 
-/* отворена нишка: зелени разделители и точка пред заглавието (фонът е на body),
+/* отворена нишка: зелени разделители и точка пред заглавието,
    за да се вижда състоянието по цялата дължина на нишката */
 .doc_Containers > .thread-opened > .listRows > table.listTable {
     > thead > tr > th {
@@ -5495,6 +5505,52 @@ html.v2-embed body.narrow .aiChat-askFields div.richEdit textarea[name="question
         border-radius: 50%;
         background: $st-opened;
         margin-right: 8px;
+    }
+}
+
+/* отворена нишка: зеленият фон е в документите, а блоковете в тях са полупрозрачни и се смесват с него */
+@if $thread-green-inside {
+    html {
+        --ui-thread-veil: #{rgba(#fff, 0.7)};
+        --ui-thread-shade: #{rgba(#000, 0.08)};
+    }
+    @media screen {
+        html.v2-dark {
+            --ui-thread-veil: #{rgba(#fff, 0.06)};
+            --ui-thread-shade: #{rgba(#fff, 0.1)};
+        }
+        .doc_Containers > .thread-opened > .listRows > table.listTable {
+            > thead > tr > th {
+                background: var(--ui-thread-opened);
+            }
+            > tbody > tr {
+                background: var(--ui-thread-opened) !important;
+                > td, > td:first-child {
+                    background: transparent;
+                }
+            }
+            .document {
+                background-color: transparent;
+            }
+            // Цветът на състоянието е върху светлата основа, за да не се замърсява от зеленото.
+            .document .header[class*="state-"] {
+                background: linear-gradient(var(--ui-doc-tint, transparent), var(--ui-doc-tint, transparent)), var(--ui-thread-veil) !important;
+            }
+            .antetka, .document table.listTable, .share-recipient, div.attachments .aHeader,
+            ul.history.summary li > a, ul.history.summary li > span {
+                background: var(--ui-thread-veil);
+            }
+            // Таблицата вече е полупрозрачна, втори слой би я избелил.
+            .document table.listTable > thead > tr > th, .document table.listTable > tbody > tr > td.v2-cell-long {
+                background-color: transparent;
+            }
+            .document .custom-header-bg, .sale-summary table .sum-th {
+                background-color: var(--ui-thread-shade) !important;
+                b {
+                    background-color: transparent !important;
+                }
+            }
+        }
     }
 }
 
