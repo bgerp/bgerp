@@ -87,7 +87,7 @@ test('only an internal proof shows the fileman path and archive directories', as
     const {page} = await openBrowser(t);
     await page.route('http://proof.test/host*', route => {
         const mode = new URL(route.request().url()).search;
-        return route.fulfill({contentType: 'text/html', body: `
+        return route.fulfill({contentType: 'text/html; charset=utf-8', body: `
             <div class="filesContainer"><b class="filePath" hidden><span>Original.pdf</span> « Art/EN\\Final «
             <span class="fileHolder"><a href="/archive">Files.zip</a></span> «
             <a href="/thread">Order &amp; proof</a> « <span>Folder</span></b>
@@ -170,7 +170,7 @@ test('presentation fits the composite and routes mouse and keyboard input to sli
     await ready(page);
     assert(await page.evaluate(() => {
         const viewer = OpenSeadragon.getViewer(document.getElementById('canvas'));
-        return !viewer.isMouseNavEnabled() && viewer.viewport.getZoom() === viewer.viewport.getHomeZoom();
+        return !viewer.innerTracker.isTracking() && viewer.viewport.getZoom() === viewer.viewport.getHomeZoom();
     }));
     for (const [key, expected] of [['PageUp', '1'], ['ArrowRight', '2'], ['Backspace', '1'], ['Space', '2'],
         ['Home', '1'], ['End', '2'], ['p', '1'], ['n', '2'], ['1', '2'], ['Enter', '1']]) {
@@ -183,7 +183,7 @@ test('presentation fits the composite and routes mouse and keyboard input to sli
     assert(!await page.locator('#curtain').isVisible());
     await page.keyboard.press('Escape');
     await present.waitFor();
-    assert(await page.evaluate(() => OpenSeadragon.getViewer(document.getElementById('canvas')).isMouseNavEnabled()));
+    assert(await page.evaluate(() => OpenSeadragon.getViewer(document.getElementById('canvas')).innerTracker.isTracking()));
     await page.locator('#next-page').click();
     await page.keyboard.press('Shift+F5');
     assert.equal(await number(), '2');
@@ -219,12 +219,17 @@ test('one slide can be presented without page navigation or a public filename ex
     await page.locator('#present').waitFor();
 });
 
-test('a document opens at the top, scrolls vertically and keeps the selected fit across pages', async t => {
+async function openDocument(t, width = 1024, height = 1536, maxLevel = 11) {
     const fixture = await openBrowser(t);
     const {page} = fixture;
     fixture.mode = 'text';
     await page.route('**/manifest', route => route.fulfill({json: {status: 'ready', tileSize: 512,
-        pages: [0, 1].map(id => ({id, width: 1024, height: 1536, cssWidth: 768, maxLevel: 11, views: [{id: 0}]}))}}));
+        pages: [0, 1, 2].map(id => ({id, width, height, cssWidth: 768, maxLevel, views: [{id: 0}]}))}}));
+    return page;
+}
+
+test('a document opens at the top, scrolls vertically and keeps the selected fit across pages', async t => {
+    const page = await openDocument(t);
     const atTop = () => page.waitForFunction(() => {
         const vp = OpenSeadragon.getViewer(document.getElementById('canvas')).viewport;
         const bounds = vp.getBounds(true);
@@ -234,13 +239,40 @@ test('a document opens at the top, scrolls vertically and keeps the selected fit
     await ready(page);
     await atTop();
     await page.locator('#canvas').hover();
+    await page.locator('#canvas').evaluate(canvas => {
+        for (let i = 0; i < 200; i++) {
+            canvas.dispatchEvent(new WheelEvent('wheel', {deltaY: 0.25, bubbles: true, cancelable: true}));
+        }
+    });
+    const top = await page.evaluate(() => OpenSeadragon.getViewer(document.getElementById('canvas')).viewport.getBounds(true).y);
+    assert(Math.abs(top * 1024 - 50) < 0.1);
     await page.mouse.wheel(0, 160);
     await page.waitForFunction(() => {
         const vp = OpenSeadragon.getViewer(document.getElementById('canvas')).viewport;
         return vp.getBounds(true).y > 0.05 && Math.abs(vp.getZoom(true) - 1) < 0.001;
     });
+    const atBottom = () => page.waitForFunction(() => {
+        const bounds = OpenSeadragon.getViewer(document.getElementById('canvas')).viewport.getBounds(true);
+        return Math.abs(bounds.y + bounds.height - 1.5) < 0.001;
+    });
+    const onPage = n => page.waitForFunction(n => document.querySelector('#page-number').value === String(n), n);
+    await page.mouse.wheel(0, 1200);
+    await atBottom();
+    assert.equal(await page.locator('#page-number').inputValue(), '1');
+    await page.mouse.wheel(0, 120);
+    await onPage(2);
+    await atTop();
+    await page.mouse.wheel(0, -120);
+    await onPage(1);
+    await atBottom();
+    await page.keyboard.press('PageDown');
+    await onPage(2);
+    await atTop();
+    await page.keyboard.press('PageUp');
+    await onPage(1);
+    await atTop();
     await page.locator('#next-page').click();
-    await ready(page);
+    await onPage(2);
     await atTop();
     await page.locator('#present').click();
     await page.keyboard.press('Escape');
@@ -253,16 +285,133 @@ test('a document opens at the top, scrolls vertically and keeps the selected fit
         const vp = OpenSeadragon.getViewer(document.getElementById('canvas')).viewport;
         return Math.abs(vp.getZoom(true) - vp.getHomeZoom()) < 0.001;
     }));
+    await page.getByRole('button', {name: 'Fit width'}).click();
+    await atTop();
+});
+
+test('a wheel gesture turns one short sheet and Page Down continues in the embedded viewer', async t => {
+    const page = await openDocument(t, 1024, 512, 10);
+    await page.route('http://proof.test/host', route => route.fulfill({contentType: 'text/html',
+        body: '<iframe class="proofview-frame" width="900" height="640" src="/proof?internal"></iframe>'}));
+    await page.goto('http://proof.test/host');
+    const frame = page.frameLocator('iframe'), number = frame.locator('#page-number');
+    await frame.locator('#plus:enabled').waitFor();
+    await frame.locator('#canvas').hover();
+    await page.mouse.wheel(0, -120);
+    await page.mouse.wheel(0, 120);
+    await page.mouse.wheel(0, 80);
+    await page.mouse.wheel(0, 60);
+    await frame.locator('#prev-page:enabled').waitFor();
+    assert.equal(await number.inputValue(), '2');
+    await page.keyboard.press('PageDown');
+    assert.equal(await number.inputValue(), '3');
+    await page.keyboard.press('PageDown');
+    assert.equal(await number.inputValue(), '3');
+    await page.keyboard.press('PageUp');
+    assert.equal(await number.inputValue(), '2');
+});
+
+test('text loads the denser tiles automatically and double-click restores the line being read', async t => {
+    const page = await openDocument(t, 3175, 4491, 13);
+    await page.setViewportSize({width: 1400, height: 850});
+    await page.goto('http://proof.test/proof');
+    await ready(page);
+    const levels = await page.evaluate(() => OpenSeadragon.getViewer(document.getElementById('canvas'))
+        .world.getItemAt(0).lastDrawn.map(tile => tile.level));
+    assert(levels.length && levels.every(level => level === 13));
+    const canvas = page.locator('#canvas');
+    await canvas.hover();
+    await page.mouse.wheel(0, 350);
+    const line = () => page.evaluate(() => OpenSeadragon.getViewer(document.getElementById('canvas'))
+        .viewport.pointFromPixel(new OpenSeadragon.Point(420, 230), true).y);
+    await page.waitForFunction(() => OpenSeadragon.getViewer(document.getElementById('canvas')).viewport.getBounds(true).y > 0.2);
+    const y = await line();
+    const toggle = () => canvas.dblclick({position: {x: 420, y: 230}});
+    await toggle();
+    await page.waitForFunction(() => OpenSeadragon.getViewer(document.getElementById('canvas')).viewport.getZoom(true) > 1.99);
+    await toggle();
+    await page.waitForFunction(() => OpenSeadragon.getViewer(document.getElementById('canvas')).viewport.getZoom(true) === 1);
+    assert(Math.abs(await line() - y) < 0.002);
+    assert(!await page.locator('#file-path').isVisible());
+    await page.keyboard.down('Control');
+    await page.mouse.wheel(0, -120);
+    await page.keyboard.up('Control');
+    await page.waitForFunction(() => OpenSeadragon.getViewer(document.getElementById('canvas')).viewport.getZoom(true) > 1.1);
+});
+
+async function touchInput(page) {
+    const touch = await page.context().newCDPSession(page);
+    await touch.send('Emulation.setTouchEmulationEnabled', {enabled: true, maxTouchPoints: 2});
+    return (type, points) => touch.send('Input.dispatchTouchEvent', {
+        type, touchPoints: points.map(([x, y], i) => ({x, y, id: i + 1}))
+    });
+}
+
+async function doubleTap(send) {
+    for (let i = 0; i < 2; i++) {
+        await send('touchStart', [[180, 300]]);
+        await send('touchEnd', []);
+    }
+}
+
+test('one finger reads and turns pages, two fingers zoom, double tap switches back', async t => {
+    const page = await openDocument(t, 1024, 2048);
+    const send = await touchInput(page);
+    await page.setViewportSize({width: 390, height: 640});
+    await page.goto('http://proof.test/proof');
+    await ready(page);
+    const number = () => page.locator('#page-number').inputValue();
+    const drag = async (from, to) => {
+        await send('touchStart', [[180, from]]);
+        await send('touchMove', [[180, to]]);
+        await send('touchEnd', []);
+    };
+    const atWidth = () => page.waitForFunction(() => OpenSeadragon.getViewer(document.getElementById('canvas')).viewport.getZoom(true) === 1);
+    await drag(430, 310);
+    await page.waitForFunction(() => OpenSeadragon.getViewer(document.getElementById('canvas')).viewport.getBounds(true).y > 0.25);
+    await atWidth();
+    assert.equal(await number(), '1');
+    await drag(490, 180);
+    await ready(page);
+    assert.equal(await number(), '2');
+    await drag(170, 380);
+    await ready(page);
+    assert.equal(await number(), '1');
+    await page.waitForFunction(() => {
+        const b = OpenSeadragon.getViewer(document.getElementById('canvas')).viewport.getBounds(true);
+        return Math.abs(b.y + b.height - 2) < 0.001;
+    });
+    await doubleTap(send);
+    await page.waitForFunction(() => OpenSeadragon.getViewer(document.getElementById('canvas')).viewport.getZoom(true) > 1.99);
+    await drag(500, 140);
+    assert.equal(await number(), '1');
+    await page.waitForFunction(() => {
+        const bounds = OpenSeadragon.getViewer(document.getElementById('canvas')).viewport.getBounds(true);
+        return bounds.y + bounds.height <= 2.001;
+    });
+    await doubleTap(send);
+    await atWidth();
+    await send('touchStart', [[140, 320], [240, 320]]);
+    for (let d = 10; d <= 70; d += 10) await send('touchMove', [[140 - d, 320 - d], [240 + d, 320 - d]]);
+    await send('touchEnd', []);
+    await page.waitForFunction(() => OpenSeadragon.getViewer(document.getElementById('canvas')).viewport.getZoom(true) > 1.5);
+    assert.equal(await number(), '1');
+    await doubleTap(send);
+    await atWidth();
+    assert(!await page.locator('#file-path').isVisible());
+    // On a tall phone there may be no vertical distance to scroll before turning.
+    await page.setViewportSize({width: 390, height: 920});
+    await page.waitForFunction(() => OpenSeadragon.getViewer(document.getElementById('canvas')).viewport.getBounds(true).height > 2);
+    await drag(420, 400);
+    assert.equal(await number(), '1');
+    await drag(420, 290);
+    assert.equal(await number(), '2');
 });
 
 test('one-finger swipes turn fitted pages and slides without stealing zoom or taps', async t => {
     const {page} = await openBrowser(t);
     const number = () => page.locator('#page-number').inputValue();
-    const touch = await page.context().newCDPSession(page);
-    await touch.send('Emulation.setTouchEmulationEnabled', {enabled: true, maxTouchPoints: 2});
-    const send = (type, points) => touch.send('Input.dispatchTouchEvent', {
-        type, touchPoints: points.map(([x, y], i) => ({x, y, id: i + 1}))
-    });
+    const send = await touchInput(page);
     const swipe = async (x, dx, dy = 0, cancel = false) => {
         await send('touchStart', [[x, 360]]);
         await send('touchMove', [[x + dx, 360 + dy]]);
@@ -290,6 +439,17 @@ test('one-finger swipes turn fitted pages and slides without stealing zoom or ta
     await page.waitForFunction(() => parseInt(document.getElementById('percent').textContent) > 100);
     await swipe(600, -200);
     assert.equal(await number(), '1', 'A drag must pan the enlarged page');
+    await doubleTap(send);
+    await page.waitForFunction(() => {
+        const vp = OpenSeadragon.getViewer(document.getElementById('canvas')).viewport;
+        return Math.abs(vp.getZoom(true) - vp.getHomeZoom()) < 0.001;
+    });
+    await swipe(410, 0, -180);
+    assert.equal(await number(), '2');
+    await ready(page);
+    await swipe(410, 0, 180);
+    assert.equal(await number(), '1');
+    await ready(page);
     await page.locator('#present').click();
     await swipe(620, -240, 0, true);
     await swipe(620, -30);

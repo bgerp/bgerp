@@ -258,6 +258,19 @@ class RenderTest(unittest.TestCase):
         self.assertEqual(self.pixel(1, (60, 60))[3], 0)
         self.assertEqual(self.pixel(1, (10, 10)), (255, 0, 0, 255))
 
+    def test_text_preview_fits_reading_width_and_caps_long_pages(self):
+        import pymupdf as fitz
+        for height, expected in [(842, (1600, 2265)), (3000, (476, 2400))]:
+            with self.subTest(height=height), fitz.open() as pdf:
+                path = self.root / f'letter-{height}.pdf'
+                pdf.new_page(width=595, height=height).insert_text((40, 50), 'Letter to the customer')
+                pdf.save(path)
+                render.render_pdf(path, render.Output(self.root, preview_only=True, text_preview=True))
+                with Image.open(self.root / 'preview.png') as img:
+                    self.assertEqual(img.size, expected)
+                    self.assertIsNotNone(img.getbbox())
+        self.assertFalse((self.root / '0').exists())
+
     def test_pdf_preview_uses_first_page_and_default_visibility(self):
         import pymupdf
         path = self.root / 'preview-source.pdf'
