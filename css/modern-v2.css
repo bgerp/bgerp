@@ -6093,7 +6093,7 @@ html.v2-embed body.narrow .aiChat-askFields div.richEdit textarea[name="question
       display: contents; }
     .doc_Containers > .single-thread > .listRows > table.listTable > tbody > tr > td:first-child .gravatar-box img,
     .doc_Containers > .single-thread > .listRows > table.listTable > tbody > tr > td:first-child .gravatar-box .v2-avatar-initial {
-      --avatar-size: 52px;
+      --avatar-size: 100px;
       order: -1;
       width: var(--avatar-size) !important;
       height: var(--avatar-size) !important;
@@ -7297,9 +7297,9 @@ fieldset.top-tab-content {
     display: block;
     width: 100%;
     box-sizing: border-box;
-    padding: 0 0 5px;
-    margin: 0 0 8px;
-    border-bottom: 1px solid var(--ui-border);
+    padding: 8px 0 0;
+    margin: 0 0 6px;
+    border-top: 1px solid var(--ui-border);
     font-size: 0.78em;
     font-weight: 600;
     text-transform: uppercase;
