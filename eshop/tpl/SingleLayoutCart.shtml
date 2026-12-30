@@ -1,6 +1,8 @@
 <div class="singleView">
    [#SingleToolbar#]
-   <h2 class="block_title [#STATE_CLASS#]" style='padding:5px'>[#SingleIcon#] |Кошница|* <b style="color:green;display:inline-block;word-break:break-all">№[#id#]</b></h2>
+   <div class="folder-cover cms-cover [#STATE_CLASS#]">
+   <div class="inner-folder">
+   <div class="block_title [#STATE_CLASS#] special-title">[#SingleIcon#] |Кошница|* <b>№[#id#]</b></div>
    <fieldset class="detail-info">
       <legend class="groupTitle">|Информация|*</legend>
       <div class="groupList">
@@ -276,5 +278,7 @@
    <!--ET_END paymentInfo-->
    <div style='margin-top:10px'>
       [#DETAILS#]
+   </div>
+   </div>
    </div>
 </div>

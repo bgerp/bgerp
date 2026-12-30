@@ -1077,6 +1077,7 @@ class cms_Domains extends core_Embedder
 
         // Домейнът е ясен от изгледа - заглавието на настройките се заменя с общ надпис
         unset($sData->row->objectId);
+        $sData->row->blockTitle = tr('Настройки (Е-маг)');
         $data->eshopSettingsData = $sData;
     }
 
@@ -1091,10 +1092,6 @@ class cms_Domains extends core_Embedder
     public static function on_AfterRenderSingle($mvc, &$tpl, $data)
     {
         if (!empty($data->eshopSettingsData)) {
-            $state = $data->eshopSettingsData->rec->state ?? null;
-            $stateClass = !empty($state) ? "state-{$state}" : '';
-            $title = "<h3 style='padding: 5px; color:green;' class='{$stateClass}'><b>" . tr('Настройки (Е-маг)') . '</b></h3>';
-            $tpl->append($title, 'DETAILS');
             $tpl->append(cls::get('eshop_Settings')->renderSingle($data->eshopSettingsData), 'DETAILS');
         }
     }

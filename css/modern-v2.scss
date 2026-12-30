@@ -6415,6 +6415,22 @@ div.folder-cover {
     }
 }
 
+// Картите в раздела за сайт: плътен фон и съдържание, което не излиза от екрана
+div.folder-cover.cms-cover {
+    background-color: $ui-surface !important;
+    box-sizing: border-box;
+    max-width: 100% !important;
+    padding-bottom: 18px;
+    .cms-body {
+        line-height: 1.5;
+        overflow-x: auto;
+    }
+}
+.wide div.folder-cover.cms-cover {
+    min-width: unquote("min(100%, 540px)");
+    max-width: unquote("min(100%, 1000px)") !important;
+}
+
 .narrow div.folder-cover {
     border-radius: $ui-radius;
     margin-top: 14px;
