@@ -175,7 +175,7 @@ class tracking_Setup extends core_ProtoSetup
         $html .= core_Cron::addOnce($rec);
         
         if ($pid = self::Start()) {
-            $html .= "<li class='green'>Стартиран слушач за тракерите - pid={$pid}</li>";
+            $html .= "<li class='debug-info'>Стартиран слушач за тракерите - pid={$pid}</li>";
         } else {
             $html .= '<li>Процеса за тракерите е стартиран от преди това.</li>';
         }
@@ -290,7 +290,7 @@ class tracking_Setup extends core_ProtoSetup
 
         // Спираме процеса
         if (true === self::Stop()) {
-            $res .= "<li class='debug-new'>Успешно спрян процес.</li>";
+            $res .= "<li class='debug-info'>Успешно спрян процес.</li>";
             $res .= parent::deinstall();
         } else {
             $res .= "<li class='debug-error'>Неуспешно спрян процес.</li>";

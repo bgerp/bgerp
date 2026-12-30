@@ -1372,7 +1372,7 @@ class cms_Domains extends core_Embedder
             }
 
             if ($restored) {
-                $html .= '<li class="debug-new">Възстановени статични файлове или заглавки за ' . core_Type::escape($host) . ' - ' . $restored . '</li>';
+                $html .= '<li class="debug-info">Възстановени статични файлове или заглавки за ' . core_Type::escape($host) . ' - ' . $restored . '</li>';
             }
             if ($errors) {
                 $html .= '<li class="debug-error">Неуспешно възстановяване за ' . core_Type::escape($host . ' - ' . implode(', ', $errors)) . '</li>';

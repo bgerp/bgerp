@@ -337,6 +337,8 @@ class bgerp_Setup extends core_ProtoSetup
                 $rQuery->show('id,inheritInput,inherit');
                 $rQuery->where("#createdBy = -1");
                 while ($rRec = $rQuery->fetch()) {
+                    // Сравняваме с наследяването след всички пакети, а не с временно празните връзки.
+                    $Roles->setupInheritance[$rRec->id] = (string) $rRec->inheritInput;
                     if (empty($rRec->inheritInput) && empty($rRec->inherit)) {
                         continue;
                     }
@@ -493,7 +495,7 @@ class bgerp_Setup extends core_ProtoSetup
         $html .= core_Cron::cleanRecords();
         
         // Принудително обновяване на ролите
-        $html .= core_Roles::rebuildRoles();
+        $html .= core_Roles::rebuildRoles(true);
         $html .= core_Users::rebuildRoles();
 
         $html .= core_Classes::add('bgerp_plg_CsvExport');

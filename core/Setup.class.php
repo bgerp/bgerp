@@ -611,7 +611,7 @@ class core_Setup extends core_ProtoSetup
         // Изтриване на старите файлове от sbf директорията
         $delCnt = core_Os::deleteOldFiles(EF_SBF_PATH, 2 * 30 * 24 * 60 * 60, "#^_[a-z0-9\-\/_]+#i");
         if ($delCnt) {
-            $html .= "<li class=\"green\">Изтрити са {$delCnt} файла в " . EF_SBF_PATH . '/</li>';
+            $html .= "<li class=\"debug-info\">Изтрити са {$delCnt} файла в " . EF_SBF_PATH . '/</li>';
         }
         
         // Нагласяване на Крон да почиства кеша
@@ -871,7 +871,7 @@ class core_Setup extends core_ProtoSetup
         }
         
         if ($newLines > 0) {
-            $res = "<li class=\"debug-new\">Във файла <b>{$dest}</b> са копирани {$newLines} линии от файла <b>{$src}</b></li>";
+            $res = "<li class=\"debug-info\">Във файла <b>{$dest}</b> са копирани {$newLines} линии от файла <b>{$src}</b></li>";
         } else {
             $res = "<li class=\"debug-info\">Във файла <b>{$dest}</b> не са копирани линии от файла <b>{$src}</b></li>";
         }

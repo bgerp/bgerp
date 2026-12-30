@@ -174,13 +174,13 @@ class pami_Setup extends core_ProtoSetup
             $pid = $this->get('PID');
             $stopped = $this->stop();
             if (isset($stopped)) {
-                $html .= "<li class='green'>Спрян слушач за PAMI - pid={$pid}</li>";
+                $html .= "<li class='debug-info'>Спрян слушач за PAMI - pid={$pid}</li>";
                 log_System::add('pami_Setup', "Спрян слушач за PAMI - от инсталация", null, 'debug');
             }
             
             $pid = $this->start();
             if ($pid) {
-                $html .= "<li class='green'>Стартиран слушач за PAMI - pid={$pid}</li>";
+                $html .= "<li class='debug-info'>Стартиран слушач за PAMI - pid={$pid}</li>";
                 log_System::add('pami_Setup', "Стартиран слушач за PAMI - от инсталация", null, 'debug');
             } elseif ($pid === null) {
                 $html .= "<li class='red'>Грешка при пускане на PAMI слушач - не са попълнени данни</li>";
@@ -345,7 +345,7 @@ class pami_Setup extends core_ProtoSetup
 
         // Спираме процеса
         if (true === $this->stop()) {
-            $res .= "<li class='debug-new'>Успешно спрян процес.</li>";
+            $res .= "<li class='debug-info'>Успешно спрян процес.</li>";
             $res .= parent::deinstall();
         } else {
             $res .= "<li class='debug-error'>Неуспешно спрян процес.</li>";

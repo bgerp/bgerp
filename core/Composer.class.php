@@ -218,7 +218,7 @@ class core_Composer extends core_Mvc
             core_Cache::remove('COMPOSER', 'INSTALLED-PACKS');
             self::$packs = null;
 
-            return "<li class='debug-new'><strong>Composer</strong>: инсталиран е `{$pack} {$version}`";
+            return "<li class='debug-info'><strong>Composer</strong>: инсталиран е `{$pack} {$version}`";
         }
     }
 
@@ -244,7 +244,7 @@ class core_Composer extends core_Mvc
             core_Cache::remove('COMPOSER', 'INSTALLED-PACKS');
             self::$packs = null;
 
-            return "<li class='debug-new'><strong>Composer</strong>: премахнат е `{$pack}`";
+            return "<li class='debug-info'><strong>Composer</strong>: премахнат е `{$pack}`";
         }
     }
 

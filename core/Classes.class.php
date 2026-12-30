@@ -461,9 +461,9 @@ class core_Classes extends core_Manager
                 if (!$load) {
                     $rec->state = 'closed';
                     self::save($rec, 'state');
-                    $res .= "<li style='color:red;'>Деактивиран беше класа {$rec->name} защото липсва кода му.</li>";
+                    $res .= "<li class='debug-error'>Класът {$rec->name} е деактивиран, защото кодът му не може да се зареди.</li>";
                 } elseif ($inst->deprecated ?? null) {
-                    $res .= "<li style='color:green;'>Деактивиран беше класа {$rec->name} защото е пенсиониран.</li>";
+                    $res .= "<li class='debug-update'>Класът {$rec->name} е деактивиран, защото е пенсиониран.</li>";
                     $rec->state = 'closed';
                     self::save($rec, 'state');
                 } else {

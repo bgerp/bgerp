@@ -220,8 +220,20 @@ a { color: #155eb5; }
 .stats a:hover, .stats button:hover { filter: brightness(.92); }
 .stats .wrn, .stats .secondary { color: #244b7b; background: #edf3fa; }
 .stats a[href*="revert="], .stats form[action*="revert="] button, .stats .err { background: #fff0ef; color: #ad2222; }
-#setupUpdateLinks .stats:has(li:nth-child(3)) { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 400px), 1fr)); }
-#setupUpdateLinks a.new:not([href*="update=all"]), #setupUpdateLinks form:not([action*="update=all"]) button.new { color: #155eb5; background: #edf5ff; text-align: left; }
+#setupUpdateLinks .stats > li { flex: 1 1 310px; min-width: 0; }
+#setupUpdateLinks .stats > li:has(.repo-update, [href*="revert="], [action*="revert="]) { flex-basis: 100%; }
+#setupUpdateLinks .repo-update {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto auto;
+    align-items: center;
+    gap: 6px 24px;
+    padding: 14px 16px;
+    background: #edf5ff;
+    color: #155eb5;
+    text-align: left;
+}
+.repo-update b { color: #142f53; }
+.repo-update .commits { color: #375579; font-size: 14px; font-weight: 500; }
 .holder > .stats .wrn { color: #8c4a06; background: #fff6df; }
 #license { max-width: 80ch; margin: 30px auto; line-height: 1.7; }
 #license h3 { margin-top: 24px; }
@@ -314,7 +326,9 @@ a { color: #155eb5; }
 }
 .issue-list a:hover, .issue-list a:focus { text-decoration: underline; }
 .log-area { order: 3; display: flex; flex-direction: column; flex: 1; min-height: 140px; }
-.log-title { margin: 0 0 8px; }
+.log-title { margin: 0 0 8px; flex-wrap: wrap; }
+.change-total { margin-left: auto; font-size: 14px; font-weight: 500; color: #16704f; }
+#changeCount { display: inline-block; min-width: 25px; padding: 2px 7px; margin-left: 4px; background: #e4f6ed; border-radius: 6px; text-align: center; }
 #setupLog {
     flex: 1;
     overflow: auto;
@@ -339,6 +353,10 @@ a { color: #155eb5; }
     .menu { padding: 10px 0; justify-content: flex-start; font-size: 14px; gap: 6px; }
     .menu span { width: 22px; height: 22px; font-size: 12px; }
     .stats li { width: 100%; }
+    #setupUpdateLinks .stats > li { flex-basis: 100%; }
+    #setupUpdateLinks .repo-update { grid-template-columns: minmax(0, 1fr) auto; gap: 2px 8px; padding: 10px 12px; }
+    .repo-update .commits { grid-column: 1; }
+    .repo-update .update-action { grid-column: 2; grid-row: 1 / 3; }
     .repos th, .repos td { padding: 8px 5px; font-size: 13px; }
     #init { height: 720px; height: max(720px, 100vh - 208px); }
 }
@@ -612,7 +630,7 @@ if ($step == 2) {
                     $changed++;
                 } elseif (!$pullFailed && $localChanges !== null) {
                     // При отказ не чакаме втори fetch за същото хранилище.
-                    $available = gitHasNewVersion($repoPath, $log, $branch);
+                    $available = gitHasNewVersion($repoPath, $log, $branch, $revision, $behind);
                     if ($available === null) {
                         $failed = true;
                     }
@@ -620,7 +638,10 @@ if ($step == 2) {
                         continue;
                     }
                     if ($phpVersionOkForUpdate) {
-                        $links[] = "new|{$selfUrl}&amp;update={$repoName}|Има по-нова версия на <b>[{$repoName}]</b>. Обновете я »";
+                        $commits = $behind ? $behind . ($behind == 1 ? ' комит напред' : ' комита напред') : 'Смяна на клон';
+                        $label = htmlspecialchars($repoName, ENT_QUOTES, 'UTF-8');
+                        $links[] = "repo-update|{$selfUrl}&amp;update=" . rawurlencode($repoName)
+                            . "|<b>{$label}</b><span class='commits'>{$commits}</span><span class='update-action'>Обновете »</span>";
                     } else {
                         $links[] = "err|{$selfUrl}|Има по-нова версия на <b>[{$repoName}]</b>, но обновяването е забранено (PHP " . PHP_VERSION . " &lt; {$minPhpForUpdate}).";
                     }
@@ -1057,11 +1078,12 @@ if ($step == 'setup') {
 
     set_time_limit(1000);
 
-    $calibrate = 1000;
-    $totalRecords = 209972;
-    $totalTables = 395;
-    $percents = $persentsBase = $persentsLog = 0;
-    $total = $totalTables * $calibrate + $totalRecords;
+    // Ориентирът е последният завършен журнал на тази инсталация.
+    // При първо изпълнение ползваме приблизителния обем на стандартна инсталация.
+    $rowsFile = EF_SETUP_LOG_PATH . '.rows';
+    $expectedRows = is_file($rowsFile) ? (int) @file_get_contents($rowsFile) : 0;
+    if ($expectedRows <= 0) $expectedRows = 25000;
+    $logRows = $percents = 0;
     
     
     contentFlush("<!doctype html><html lang='bg'><head><meta charset='utf-8'>");
@@ -1085,11 +1107,14 @@ if ($step == 'setup') {
     </section>
 </div>
 <div class="log-area">
-    <h3 class="log-title" id="logTitle">Пълен журнал</h3>
+    <h3 class="log-title" id="logTitle">Пълен журнал
+        <span class="change-total" title="Брой съобщения за промени в базата данни">Промени <b id="changeCount">0</b></span>
+    </h3>
     <div id="setupLog" tabindex="0" role="region" aria-labelledby="logTitle"></div>
 </div>
 <script>
 var log = document.getElementById('setupLog');
+var changes = 0;
 var followLog = true;
 log.onscroll = function () {
     followLog = log.scrollHeight - log.clientHeight - log.scrollTop <= 4;
@@ -1100,15 +1125,18 @@ function scrollSetupLog() {
 window.addEventListener('resize', scrollSetupLog);
 
 function collectSetupIssues(part) {
-    // Обхождаме само новите редове. В отделните списъци пренасяме само текста.
+    // Една промяна е един отчетен ред, независимо от броя оцветени полета в него.
+    changes += part.querySelectorAll('li.debug-new, li.debug-update').length;
+    document.getElementById('changeCount').textContent = changes;
     var issues = part.querySelectorAll('.debug-error, .debug-warning');
     for (var i = 0; i < issues.length; i++) {
         var row = issues[i];
+        if (!part.contains(row)) continue;
         var type = row.classList.contains('debug-error') ? 'error' : 'warning';
         // Някои checkConfig() връщат собствен <li>. Браузърът затваря външния преди текста.
         if (type === 'warning') {
             var detail = row.nextElementSibling;
-            if (row.textContent.trim() === '|*' && detail && detail.matches('li.red')) {
+            if (/^(?:\|\*)?$/.test(row.textContent.trim()) && detail && detail.matches('li.red')) {
                 row.textContent = '';
                 while (detail.firstChild) row.appendChild(detail.firstChild);
                 detail.remove();
@@ -1135,33 +1163,24 @@ function collectSetupIssues(part) {
 HTML
     );
 
-    $percentsLog = 0;
     $hasNotices = false;
     do {
         // Четем състоянието преди лога, за да включим и последния запис на работния процес.
         $running = setupProcess();
         $result = readSetupResult();
-        list($numTables, $numRows) = dataBaseStat();
-
-        // От базата идват 80% от прогрес бара
-        $percentsBase = round(($numRows + $calibrate * $numTables * (4 / 5)) / $total, 2) * 100;
-        
-        // Изчитаме лог-а
         $setupLog = readSetupLog();
-        if (strpos($setupLog, 'debug-error') !== false || strpos($setupLog, 'debug-warning') !== false) {
-            $hasNotices = true;
-        }
-
-        if (!empty($setupLog) && $percentsLog < 20) {
-            $percentsLog += 2;
-        }
-        
-        $percents = $percentsBase + $percentsLog;
-        if ($percents > 98) {
-            $percents = 98;
-        }
-        showSetupProgress($percents);
         if ($setupLog !== '') {
+            // Едно четене може да съдържа хиляди редове без нито един символ за нов ред.
+            $logRows += preg_match_all('~<(?:li|h[234])\b~i', $setupLog);
+            $nextPercent = min(98, (int) floor(98 * $logRows / $expectedRows));
+            if ($nextPercent > $percents) {
+                $percents = $nextPercent;
+                showSetupProgress($percents);
+            }
+            $setupLog = setupLogClasses($setupLog);
+            if (strpos($setupLog, 'debug-error') !== false || strpos($setupLog, 'debug-warning') !== false) {
+                $hasNotices = true;
+            }
             // Пълният журнал се допълва независимо от отделните списъци със съобщения.
             $html = json_encode($setupLog, JSON_HEX_TAG | JSON_UNESCAPED_UNICODE | JSON_INVALID_UTF8_SUBSTITUTE);
             contentFlush("<script>
@@ -1185,6 +1204,8 @@ HTML
 
     $completed = $result === 'success';
     if ($completed) {
+        // Липсващ или недостъпен ориентир не трябва да блокира завършването.
+        if ($logRows > 0) @file_put_contents($rowsFile, $logRows, LOCK_EX);
         showSetupProgress(100);
     }
 
@@ -1656,9 +1677,10 @@ function gitSetBranch($repoPath, &$log, $branch = null, $revision = null)
  * Проверява отдалечения клон без checkout. null означава грешка, false — актуален код.
  * Подаваме проверения комит към обновяването, защото FETCH_HEAD може да се смени между заявките.
  */
-function gitHasNewVersion($repoPath, &$log, $branch = BGERP_GIT_BRANCH, &$revision = null)
+function gitHasNewVersion($repoPath, &$log, $branch = BGERP_GIT_BRANCH, &$revision = null, &$behind = null)
 {
     $revision = null;
+    $behind = null;
     $repoName = basename($repoPath);
     $git = ' --git-dir=' . escapeshellarg($repoPath . '/.git');
     $branch = preg_replace('~^(origin/|refs/heads/)~', '', (string) $branch);
@@ -1698,10 +1720,6 @@ function gitHasNewVersion($repoPath, &$log, $branch = BGERP_GIT_BRANCH, &$revisi
     } elseif ($ahead) {
         $log[] = "wrn:[{$repoName}] Локалният клон е с {$ahead} комита напред спрямо origin/{$branch}.";
     }
-    if ($behind) {
-        $log[] = "new:[{$repoName}] Има нова версия ({$behind} комита напред).";
-    }
-
     return $current !== $branch || $behind > 0;
 }
 
@@ -1815,6 +1833,30 @@ function showSetupProgress($percents)
         document.getElementById('progressIndicator').style.width = '{$percents}%';
         document.getElementById('progressPercents').textContent = '{$percents} %';
     </script>");
+}
+
+
+/**
+ * Старите пакети обозначават редовете само с цвят. Изричното ниво от
+ * checkConfig() е с предимство, дори предупреждението да има червен стил.
+ */
+function setupLogClasses($html)
+{
+    return preg_replace_callback('~<li\s+[^>]*>~i', function ($match) {
+        $tag = $match[0];
+        if (strpos($tag, 'debug-') !== false) return $tag;
+        if (!preg_match('~\sclass\s*=\s*["\'](red|orange|green)["\']~i', $tag, $color)
+            && !preg_match('~\sstyle\s*=\s*["\'](?:[^"\']*;)?\s*color\s*:\s*(red|#f00|#ff0000|orange|green|darkgreen)\s*(?=;|["\'])~i', $tag, $color)) {
+            return $tag;
+        }
+        $levels = array('green' => 'update', 'darkgreen' => 'update', 'orange' => 'warning');
+        $level = $levels[strtolower($color[1])] ?? 'error';
+        if (preg_match('~\sclass\s*=\s*["\']~i', $tag)) {
+            return preg_replace('~(\sclass\s*=\s*["\'])~i', '$1debug-' . $level . ' ', $tag, 1);
+        }
+
+        return '<li class="debug-' . $level . '"' . substr($tag, 3);
+    }, $html) ?? $html;
 }
 
 
@@ -1995,27 +2037,6 @@ function getDbRows()
     $res = $db->fetchArray($dbRes);
         
     return (int) array_values($res)[0]; 
-}
-
-
-/**
- * Връща броя на таблиците и редовете в базата
- *
- * @return array
- */
-function dataBaseStat()
-{
-    $DB = new core_Db();
-
-    $recordsRes = $DB->query("SELECT SUM(TABLE_ROWS) AS RECS
-            FROM INFORMATION_SCHEMA.TABLES
-            WHERE TABLE_SCHEMA = '" . $DB->escape($DB->dbName) ."'");
-    $rows = $DB->fetchObject($recordsRes);
-    
-    $tablesRes = $DB->query("SELECT COUNT(*) TABLES FROM INFORMATION_SCHEMA.TABLES WHERE TABLE_SCHEMA = '". $DB->escape($DB->dbName) ."';");
-    $tables = $DB->fetchObject($tablesRes);
-    
-    return array($tables->TABLES, $rows->RECS);
 }
 
 

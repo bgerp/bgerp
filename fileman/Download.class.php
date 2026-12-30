@@ -801,7 +801,7 @@ class fileman_Download extends core_Manager
                 }
                 
                 if (copy($src, $dest)) {
-                    $res .= "<li class=\"debug-new\">Копиран е файла: <b>{$src}</b> => <b>{$dest}</b></li>";
+                    $res .= "<li class=\"debug-info\">Копиран е файла: <b>{$src}</b> => <b>{$dest}</b></li>";
                 } else {
                     $res .= "<li class=\"debug-error\">Не може да бъде копиран файла: <b>{$src}</b> => <b>{$dest}</b></li>";
                 }

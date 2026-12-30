@@ -372,15 +372,21 @@ core_Roles::rebuildRoles();
 check(serialize(core_Manager::$records) === $before, 'Override rebuild is idempotent');
 
 // Simulate the system-link reset, then use the real installer method twice.
+cls::get('core_Roles')->setupInheritance[4] = '|3|2|';
 core_Manager::$records[4]->inheritInput = '';
 core_Manager::$records[4]->inherit = '';
-core_Roles::addOnce('officer', 'powerUser,executive', 'rang');
-core_Roles::addOnce('officer', 'powerUser,executive', 'rang');
+$log = core_Roles::addOnce('officer', 'powerUser', 'rang');
+$log .= core_Roles::addOnce('officer', 'powerUser,executive', 'rang');
 check(core_Manager::$records[4]->inheritAdd === '|14|' && core_Manager::$records[4]->inheritRemove === '|13|', 'Repeated package declarations preserve both override fields');
-core_Roles::rebuildRoles();
+$log .= core_Roles::rebuildRoles(true);
+check(strpos($log, 'debug-update') === false, 'Rebuilding the same links in several packages is not a role change');
 check(core_Manager::$records[4]->inherit === '|2|3|14|15|', 'Reinstallation applies persistent overrides');
+cls::get('core_Roles')->setupInheritance[4] = '|2|3|';
 core_Manager::$records[4]->inheritInput = '';
-core_Roles::addOnce('officer', 'executive', 'rang');
+$log = core_Roles::addOnce('officer', 'executive', 'rang');
+$log .= core_Roles::rebuildRoles(true);
+check(substr_count($log, 'debug-update') === 1 && strpos($log, 'officer') !== false, 'A real change is reported once');
+check(strpos(core_Roles::rebuildRoles(true), 'debug-update') === false, 'Discard the snapshot once reported');
 check(core_Manager::$records[4]->inheritInput === '|3|', 'Removed code link is not kept as a manual addition');
 
 resetRoles();
