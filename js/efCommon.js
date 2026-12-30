@@ -5853,6 +5853,7 @@ function changeNotificationsCnt(data) {
         } else {
             nCntLink.className = 'noNtf';
         }
+        $(nCntLink).triggerHandler('notificationsCnt', [notificationsCnt]);
 
         if ($('body').hasClass('modern-theme') && $('body').hasClass('narrow') && typeof data.notifyTime !== 'undefined' && data.notifyTime) {
             if (getCookie('portalTabs') == "notificationsPortal") {

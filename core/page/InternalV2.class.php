@@ -180,21 +180,7 @@ class core_page_InternalV2 extends core_page_InternalModern
             jquery_Jquery::run($this, 'sumOfChildrenWidth();');
         }
         
-        // Броят на неразгледаните известия - в горната лента
-        $openNotifications = bgerp_Notifications::getOpenCnt();
-        $url = toUrl(array('bgerp_Portal', 'Show', '#' => 'notificationsPortal'));
-        
-        $attr = array('id' => 'nCntLink', 'title' => 'Неразгледани известия', 'onClick' => 'openCurrentTab();');
-        
-        if ($openNotifications > 0) {
-            $attr['class'] = 'haveNtf';
-            $this->append("({$openNotifications}) ", 'PAGE_TITLE');
-        } else {
-            $attr['class'] = 'noNtf';
-        }
-        $nLink = ht::createLink("{$openNotifications}", $url, null, $attr);
-        // Един линк: камбанката е фон на линка с броя (#nCntLink), който efae обновява
-        $this->replace($nLink, 'NOTIFICATIONS_CNT');
+        $this->prepareNotifications();
         
         $hasAida = $this->canUseAida();
         $menu = bgerp_Menu::getMenuObject();
@@ -206,6 +192,53 @@ class core_page_InternalV2 extends core_page_InternalModern
         }
         $this->replace(self::renderMenu($menu), 'V2_MENU');
         $this->prepareSidePanel($hasAida);
+    }
+
+
+    /** Само броячът е в #nCntLink, защото се подменя периодично от efae. */
+    protected function prepareNotifications()
+    {
+        $count = (int) bgerp_Notifications::getOpenCnt();
+        $portal = array('bgerp_Portal', 'Show', '#' => 'notificationsPortal');
+        $pending = tr('Неразгледани известия');
+        $none = tr('Няма неразгледани известия||No pending notifications');
+        $title = $count ? $pending : $none;
+        if ($count) {
+            $this->append("({$count}) ", 'PAGE_TITLE');
+        }
+
+        $bell = ht::createLink((string) $count, $portal, null, array(
+            'id' => 'nCntLink', 'class' => $count ? 'haveNtf' : 'noNtf',
+            'title' => $title, 'aria-label' => $count ? "{$title} ({$count})" : $title,
+            'aria-controls' => 'v2-notifications', 'aria-expanded' => 'false',
+            'data-pending' => $pending, 'data-none' => $none,
+            'data-recent' => tr('Последни известия||Recent notifications'),
+            'data-loading' => tr('Зареждане') . '…',
+            'data-empty' => tr('Няма известия||No notifications'),
+            'data-error' => tr('Известията не могат да се заредят||Could not load notifications'),
+            'data-timeout' => tr('Сървърът не отговори навреме||The server did not respond in time'),
+            'data-retry' => tr('Опитай отново||Try again'),
+            'data-bell-url' => toUrl(array('bgerp_Notifications', 'Bell')),
+        ));
+        $menu = new ET("[#BELL#]
+            <section id='v2-notifications' aria-labelledby='v2-notifications-title'>
+                <div class='v2-notify-head'>
+                    <strong id='v2-notifications-title' aria-live='polite'></strong>
+                    <button type='button' class='v2-notify-close v2-icon-btn' aria-label='|Затвори|*'>&#x2715;</button>
+                </div>
+                <div class='v2-notify-list'>
+                    <div class='v2-notify-items'></div>
+                    <div class='v2-notify-actions'>
+                        <div class='v2-notify-status' role='status'></div>
+                        <button type='button' class='v2-notify-more' hidden>|Още|*</button>
+                    </div>
+                </div>
+                [#PORTAL_LINK#]
+            </section>");
+        $menu->translate();
+        $menu->replace($bell, 'BELL');
+        $menu->replace(ht::createLink(tr('Към портала||Go to portal'), $portal, null, array('class' => 'v2-notify-portal')), 'PORTAL_LINK');
+        $this->replace($menu, 'NOTIFICATIONS_CNT');
     }
 
 
@@ -456,7 +489,7 @@ class core_page_InternalV2 extends core_page_InternalModern
                                 <div class='v2-search-types' data-recent-title='{$recentTitle}'>[#SEARCH_LINK#]</div>
                             </div>
                             <div class='v2-topbar-spacer'></div>
-                            <span class='v2-notify'>[#NOTIFICATIONS_CNT#]</span>
+                            <div class='v2-dropdown v2-notify'>[#NOTIFICATIONS_CNT#]</div>
                             <div class='v2-dropdown v2-user'>
                                 <a href='#' class='v2-dropdown-toggle' aria-label='{$menuTitle}'>[#avatar#]</a>
                                 <div class='v2-dropdown-menu'>

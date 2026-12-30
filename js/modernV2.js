@@ -51,12 +51,13 @@ function v2Init(comboLabels, cellLabels, editorCss) {
     });
 
     // Падащи менюта
+    v2InitNotifications();
     $(document).on('click', '.v2-dropdown > .v2-dropdown-toggle', function (e) {
         e.preventDefault();
         e.stopPropagation();
         var $dd = $(this).parent();
         var open = $dd.hasClass('open');
-        $('.v2-dropdown').removeClass('open');
+        v2CloseDropdowns();
         if (!open) {
             $dd.addClass('open');
         }
@@ -64,7 +65,7 @@ function v2Init(comboLabels, cellLabels, editorCss) {
 
     $(document).on('click', function (e) {
         if (!$(e.target).closest('.v2-dropdown').length) {
-            $('.v2-dropdown').removeClass('open');
+            v2CloseDropdowns();
         }
         if (!$(e.target).closest('.v2-search').length) {
             $('.v2-search').removeClass('open');
@@ -112,7 +113,9 @@ function v2Init(comboLabels, cellLabels, editorCss) {
 
     $(document).on('keydown', function (e) {
         if (e.key == 'Escape') {
-            $('.v2-search, .v2-dropdown').removeClass('open');
+            $('.v2-search').removeClass('open');
+            if ($('.v2-notify.open').length) $('#nCntLink').trigger('focus');
+            v2CloseDropdowns();
             $app.removeClass('v2-sidebar-open');
         }
         // "/" фокусира търсенето
@@ -174,6 +177,139 @@ function v2Init(comboLabels, cellLabels, editorCss) {
     if ($('body').hasClass('narrow')) {
         v2InitTabRows();
     }
+}
+
+
+function v2CloseDropdowns() {
+    $('.v2-dropdown.open').removeClass('open').trigger('v2close');
+}
+
+
+/** Зареждаме известията само при отваряне на камбанката. */
+function v2InitNotifications() {
+    var $menu = $('.v2-notify');
+    var $bell = $menu.children('#nCntLink[data-bell-url]');
+    if (!$bell.length) return;
+
+    var labels = $bell[0].dataset;
+    var count = Number($bell.text());
+    var $title = $menu.find('#v2-notifications-title');
+    var $list = $menu.find('.v2-notify-list');
+    var $items = $list.find('.v2-notify-items');
+    var $status = $list.find('.v2-notify-status');
+    var $more = $list.find('.v2-notify-more');
+    var moreText = $more.text();
+    // Вече заредените редове остават само в тази страница. Проверяваме версията при всяко отваряне.
+    var request, version = '', hasMore = false, retryOffset = null;
+
+    function load(offset) {
+        if (request) request.abort();
+        if (!offset && !version) {
+            $items.empty();
+            $list.scrollTop(0);
+            $title.text(count ? labels.pending : labels.recent);
+        }
+        if (offset || !version || retryOffset !== null) $status.text(labels.loading);
+        retryOffset = null;
+        $more.prop('hidden', true);
+
+        function failed(xhr, status) {
+            if (status === 'abort') return;
+            if (xhr && (xhr.status === 401 || xhr.status === 403 || status === 'parsererror')) {
+                version = '';
+                $items.empty();
+                offset = 0;
+            }
+            retryOffset = offset;
+            $status.text(status === 'timeout' ? labels.timeout : labels.error);
+            $more.text(labels.retry).prop('hidden', false);
+        }
+
+        request = $.ajax({url: labels.bellUrl, data: {offset: offset, version: version}, dataType: 'json', timeout: 15000})
+            .done(function (result) {
+                if (!result || (!result.unchanged && !Array.isArray(result.items))) return failed();
+                if (!result.unchanged) {
+                    if (!result.offset) {
+                        $items.empty();
+                        $list.scrollTop(0);
+                    }
+                    version = result.version;
+                    hasMore = result.more;
+                    $title.text(result.recent ? labels.recent : labels.pending);
+                    var rows = document.createDocumentFragment();
+                    result.items.forEach(function (item) {
+                        var $link = $('<a>').attr('href', item.url).addClass('v2-notify-' + item.priority).text(item.msg);
+                        $link.append($('<time>').text(item.time));
+                        rows.appendChild($link[0]);
+                    });
+                    $items.append(rows);
+                }
+                $status.text($items.children().length ? '' : labels.empty);
+                $more.text(moreText).prop('hidden', !hasMore);
+            })
+            .fail(failed)
+            .always(function () { request = null; });
+    }
+
+    function modifiedClick(e) {
+        return e.ctrlKey || e.metaKey || e.shiftKey || e.altKey;
+    }
+
+    $bell.on('notificationsCnt', function (e, value) {
+        if (value === count) return;
+        count = value;
+        version = '';
+        // render_html пропуска числова нула.
+        if (!count) this.textContent = '0';
+        this.title = count ? labels.pending : labels.none;
+        this.setAttribute('aria-label', count ? this.title + ' (' + count + ')' : this.title);
+        if ($menu.hasClass('open')) load(0);
+    });
+    $bell.on('click', function (e) {
+        if (modifiedClick(e)) return;
+        e.preventDefault();
+        var open = $menu.hasClass('open');
+        v2CloseDropdowns();
+        if (open) return;
+        // Запазваме място за редовете, за да не се измества "Към портала" при зареждане.
+        $list.css('height', 7 * Math.min(count || 10, 10) + 'em');
+        $menu.addClass('open');
+        $bell.attr('aria-expanded', 'true');
+        load(0);
+    });
+    $menu.on('v2close', function () {
+        if (request) request.abort();
+        $bell.attr('aria-expanded', 'false');
+    });
+    $menu.on('click', '.v2-notify-close', function () {
+        v2CloseDropdowns();
+        $bell.trigger('focus');
+    });
+    $menu.on('click', '#v2-notifications a', function (e) {
+        if (count && $items[0].contains(this)) {
+            version = '';
+            render_forceReloadAfterBack();
+        } else if ($(this).hasClass('v2-notify-portal') && !modifiedClick(e)) {
+            // На самия мобилен портал промяната само на # не презарежда разделите.
+            var $tab = $('.swipe-tabs .swipe-tab.bgerp_drivers_Notifications').first();
+            if ($tab.length && this.pathname === location.pathname && this.search === location.search) {
+                e.preventDefault();
+                $tab.trigger('click');
+            }
+        }
+        v2CloseDropdowns();
+    });
+    $more.on('click', function () { load(retryOffset === null ? $items.children().length : retryOffset); });
+    $list.on('scroll', function () {
+        if (!request && retryOffset === null && hasMore && $menu.hasClass('open') && this.scrollTop + this.clientHeight >= this.scrollHeight - 80) {
+            load($items.children().length);
+        }
+    });
+    $(window).on('pagehide', function () {
+        v2CloseDropdowns();
+        version = '';
+        $items.empty();
+    });
 }
 
 
@@ -596,7 +732,7 @@ function v2InitSidePanel($app, isNarrow) {
         $toggle.attr('aria-expanded', open ? 'true' : 'false');
         if (open) {
             $app.removeClass('v2-sidebar-open');
-            $('.v2-dropdown').removeClass('open');
+            v2CloseDropdowns();
         } else {
             focusOnLoad = false;
             if (subjectToggle) subjectToggle.setAttribute('aria-expanded', 'false');
