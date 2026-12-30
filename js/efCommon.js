@@ -4708,7 +4708,7 @@ efae.prototype.process = function (subscribedObj, otherData, async) {
 
         // Обекст с данните, които ще изпращаме
         dataObj['subscribed'] = subscribedStr;
-        if (subscribedObj.notificationsCnt && document.querySelector('#nCntLink[aria-expanded="true"]')) {
+        if (subscribedObj.notificationsCnt && document.querySelector('.v2-notify.open')) {
             dataObj.notificationBellOpen = 1;
         }
 

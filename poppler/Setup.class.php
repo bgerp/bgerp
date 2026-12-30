@@ -75,7 +75,7 @@ class poppler_Setup extends core_ProtoSetup
         @exec(escapeshellcmd($path) . ' -v 2>&1', $out, $returnVar);
 
         if ($returnVar === 0 || stripos(implode(' ', (array) $out), 'pdftocairo') !== false) {
-            $html .= "<li class='debug-new'>Намерен е <b>pdftocairo</b> ({$path})</li>";
+            $html .= "<li class='debug-info'>Намерен е <b>pdftocairo</b> ({$path})</li>";
         } else {
             $html .= "<li class='debug-error'>Не е намерен <b>pdftocairo</b> ({$path}). Инсталирайте `poppler-utils` на сървъра.</li>";
         }

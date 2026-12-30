@@ -73,6 +73,15 @@ class cms_Library extends embed_Manager
     
     
     /**
+     * Единичният изглед е в карта
+     */
+    public $singleLayoutStr = "\n<div class='singleView'>[#SingleToolbar#]<div class='folder-cover cms-cover [#STATE_CLASS#] {{class}}'><div class='inner-folder'>" .
+            "<div class='block_title [#STATE_CLASS#] special-title'>[#SingleTitle#]</div>" .
+            "\n<div class='groupList'><table class='listTable' style='border:none;width:100%;'>{{fieldsHtml}}\n</table></div>\n" .
+            '<!--ET_BEGIN DETAILS-->[#DETAILS#]<!--ET_END DETAILS--></div></div></div>';
+
+
+    /**
      * Полета за листовия изглед
      */
     public $listFields = 'driverClass,tag';
@@ -447,7 +456,7 @@ class cms_Library extends embed_Manager
         $maxWidth = 900;
         if (isset($data->rec)) {
             $preview = self::render($data->rec, $maxWidth);
-            $tpl->append("<div style='max-width:{$maxWidth}px;padding:0px;'>");
+            $tpl->append("<div style='max-width:{$maxWidth}px;margin-top:14px;'>");
             $tpl->append($preview);
             $tpl->append("</div>");
         }

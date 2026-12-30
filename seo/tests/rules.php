@@ -3,6 +3,7 @@
 
 /** No boot, credentials, database or network. */
 if (PHP_SAPI !== 'cli') exit;
+require_once dirname(__DIR__, 2) . '/cms/DomainHost.class.php';
 foreach (array('Rules','Content') as $file) require_once dirname(__DIR__) . '/' . $file . '.class.php';
 
 $checks = 0;
@@ -45,9 +46,19 @@ checkSeo(seo_Rules::siteBase('docs.test', 'default.test', 'https') === 'https://
 checkSeo(seo_Rules::siteBase('localhost', 'default.test', 'https') === 'https://default.test/', 'Configured host');
 checkSeo(seo_Rules::siteBase('localhost', 'https://Default.test/', 'http') === 'https://default.test/', 'Configured origin');
 checkSeo(seo_Rules::siteBase('localhost', 'default.test:8080', 'http') === 'http://default.test:8080/', 'Configured test port');
-foreach (array(null, '', '  ', 'user@other.test', 'https://bad.test/path', '//other.test', 'ftp://not-http.test') as $value) {
+foreach (array(null, '', '  ', 'user@other.test', 'https://bad.test/path', '//other.test', 'ftp://not-http.test',
+    'https://bad.test?other.test', 'localhost:8000', 'host:65536', "bad.test'") as $value) {
     checkSeo(seo_Rules::siteBase('localhost', $value, 'http') === 'http://localhost/', 'No public origin inferred');
 }
+$_SERVER['HTTP_HOST'] = 'untrusted.test';
+checkSeo(cms_DomainHost::display('localhost') === 'localhost', 'Ignore request host');
+define('BGERP_VHOST', 'Cms.Example.test');
+checkSeo(cms_DomainHost::display('localhost') === 'cms.example.test', 'Fallback to configured virtual host');
+define('FORCE_BGERP_ABSOLUTE_HTTP_HOST', 'https://force.test:8080/');
+checkSeo(cms_DomainHost::display('localhost') === 'force.test:8080', 'Forced virtual host');
+define('BGERP_ABSOLUTE_HTTP_HOST', 'main.test');
+checkSeo(cms_DomainHost::display('localhost') === 'main.test', 'Primary setting wins');
+checkSeo(cms_DomainHost::display('docs.test') === 'docs.test', 'Explicit CMS sites are never remapped');
 $local = (object) array('baseUrl'=>'http://localhost/', 'cmsDomainId'=>1);
 checkSeo(seo_Rules::pageUrl($local, '/help?q=x') === '/help', 'Default site exposes paths');
 checkSeo(seo_Rules::pageUrl($local, 'https://localhost/') === '/', 'Placeholder home');
@@ -128,11 +139,24 @@ foreach (array(1=>'first.test', 2=>'second.test', 3=>'first.test') as $id=>$host
     else checkSeo($row['title'] === 'Guide', 'Explicit title');
     checkSeo($row['origin'] === 'От текста' && $row['description'] === 'Documentation', 'Description fallback');
     checkSeo($data['duplicates'] === ($id === 1 ? 2 : 0), 'Duplicates isolated to one language');
+    checkSeo($data['duplicateTitle'] === $data['duplicates'] && !$data['duplicateDescription'] && !$data['duplicateUrl'], 'Title alone repeats');
+    checkSeo($data['domainDescription'] === ($id === 1 ? 1 : 0) && !$data['missingDescription'], 'Inherited description is present');
     checkSeo(count($data['rows']) === ($id === 1 ? 2 : 1), 'Shared object counted once');
     if ($id === 1) checkSeo($data['rows']['cms_Articles:11']['description'] === 'Domain 1', 'Domain fallback');
     checkSeo(!Mode::$stack, 'Host and language restored');
 }
 $localReport = seo_Content::scan($local);
+$one = $localReport['rows']['cms_Articles:10'];
+$two = $localReport['rows']['cms_Articles:11'];
+$one['title'] = null;
+$two['description'] = null;
+$two['origin'] = 'Липсва';
+$two['type'] = 'Продукт';
+$two['key'] = $one['key'];
+$split = seo_Content::summarize(array($one, $two), 1, array());
+checkSeo($split['missing'] === 2 && $split['missingTitle'] === 1 && $split['missingDescription'] === 1, 'Independent missing fields');
+checkSeo($split['duplicateUrl'] === 2 && !$split['duplicateTitle'] && !$split['duplicateDescription'], 'Duplicate URL only');
+checkSeo($split['byType']['Продукт']['missingDescription'] === 1 && !$split['byType']['Статия']['missingDescription'], 'Per type scope');
 checkSeo($localReport['rows']['cms_Articles:10']['key'] === '/article', 'Cron scan without public host');
 $local->baseUrl = seo_Rules::siteBase('localhost', 'default.test', 'https');
 $configuredReport = seo_Content::scan($local);

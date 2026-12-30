@@ -9,7 +9,7 @@
  * @package   bgerp
  *
  * @author    Yusein Yuseinov <y.yuseinov@gmail.com>
- * @copyright 2006 - 2019 Experta OOD
+ * @copyright 2006 - 2026 Experta EOOD
  * @license   GPL 3
  *
  * @since     v 0.1
@@ -287,7 +287,8 @@ class bgerp_drivers_Calendar extends core_BaseClass
             
             ksort($tArr['now']);
 
-            // Показваме събитията близките дни
+            // Същата кука за датата се използва и от списъците извън портала.
+            $portalV2 = core_page_Wrapper::isInternalV2();
             foreach ((array) $tArr['now'] as $tDate => $tRowArr) {
 
                 $dStr = dt::mysql2verbal($tDate, $format, null, null, false);
@@ -312,7 +313,7 @@ class bgerp_drivers_Calendar extends core_BaseClass
                 $dVerb .= $dVerb ? ', ' : '';
                 $dVerb .= $dStr;
                 
-                $res = (object) array('day' => $dVerb);
+                $res = (object) array('day' => $dVerb, 'portalV2' => $portalV2);
                 $Calendar->invoke('AfterPrepareGroupDate', array(&$res, $tDate));
                 
                 $dVerb = $res->day;
@@ -368,6 +369,20 @@ class bgerp_drivers_Calendar extends core_BaseClass
     }
     
     
+    /** Еднаква точност и подравняване за двата доставчика на прогнози в портала. */
+    public static function renderForecast($forecast, $iconUrl)
+    {
+        $temperature = static function ($value) {
+            return is_numeric($value) ? number_format((float) $value, 1, '.', '') : '-';
+        };
+        $low = $temperature($forecast->low ?? null);
+        $high = $temperature($forecast->high ?? null);
+        $icon = ht::createElement('img', array('src' => $iconUrl, 'alt' => ''));
+
+        return "<span class='portal-forecast'><span class='forecast-low'>{$low}</span>~<span class='forecast-high'>{$high}</span>°C{$icon}</span>";
+    }
+
+
     /**
      * Връща заглавието за таба на съответния блок
      *
@@ -863,6 +878,9 @@ class bgerp_drivers_Calendar extends core_BaseClass
         }
         
         $cArr = bgerp_Portal::getPortalCacheKey($dRec, $userId);
+        if (core_page_Wrapper::isInternalV2()) {
+            $cArr[] = 'portal-forecast';
+        }
         $cArr[] = (int) cal_Calendar::haveRightFor('list', null, $userId);
         
         $Calendar = cls::get('cal_Calendar');

@@ -79,6 +79,22 @@ class core_page_Wrapper extends core_BaseClass
         
         return $tplName;
     }
+
+
+    /** Само за елементи на вътрешния екран, извън печат и експорти. */
+    public static function isInternalV2()
+    {
+        if (Mode::isReadOnly() || Mode::is('text', 'plain') || Mode::is('exporting') || Mode::is('renderForLlm')) {
+            return false;
+        }
+
+        $wrapper = Mode::get('wrapper');
+        if ($wrapper && $wrapper !== 'core_page_Internal') {
+            return $wrapper === 'core_page_InternalV2';
+        }
+
+        return ($wrapper || haveRole('admin,ceo,manager,officer,executive')) && self::getInternalTheme() === 'core_page_InternalV2';
+    }
     
     
     /**

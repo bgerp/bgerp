@@ -338,6 +338,10 @@ class doc_DocumentPlg extends core_Plugin
             doc_ApprovalRequests::addStateHint($mvc, $data->rec, $data->row);
         }
         $data->row->HEADER_STATE = $data->row->state ?? null;
+        if (!empty($data->row->HEADER_STATE) && core_page_Wrapper::isInternalV2()) {
+            // Авторът и датата се добавят по-късно и остават извън етикета.
+            $data->row->HEADER_STATE = new ET('<span class="document-state-label">[#1#]</span>', $data->row->HEADER_STATE);
+        }
         $data->row->iconStyle = 'background-image:url("' . sbf($mvc->getIcon($data->rec->id), '', Mode::is('text', 'xhtml') || Mode::is('printing')) . '");';
         $data->row->LetterHead = $mvc->getLetterHead($data->rec, $data->row);
         
@@ -5265,6 +5269,16 @@ class doc_DocumentPlg extends core_Plugin
     }
     
     
+    /** Във v2 запазваме плейсхолдъра за състоянието без скобите от стандартния блок. */
+    public static function on_AfterRenderSingleLayout($mvc, &$tpl, $data)
+    {
+        if ($tpl instanceof core_ET && !empty($data->row->HEADER_STATE) && core_page_Wrapper::isInternalV2()
+            && $tpl->getMarkerPos('HEADER_STATE')) {
+            $tpl->getBlock('HEADER_STATE');
+        }
+    }
+
+
     /**
      * Връща дали документа е видим за партньори
      *

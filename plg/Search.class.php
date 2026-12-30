@@ -897,8 +897,6 @@ class plg_Search extends core_Plugin
 
         if ($mvc->fillSearchKeywordsOnSetup !== false && !$mvc->fetchField("#searchKeywords != '' AND #searchKeywords IS NOT NULL")) {
 
-            $res .= "<li style='color:green;'>Опит за добавяне на ключови думи</li>";
-
             try {
                 $query = $mvc->getQuery();
                 while ($rec = $query->fetch()) {
@@ -911,8 +909,9 @@ class plg_Search extends core_Plugin
                             $saveFields[] = 'searchKeywords';
 
                             // Записваме само определени полета, от масива
-                            $mvc->save($rec, $saveFields);
-                            $i++;
+                            if ($mvc->save($rec, $saveFields) && trim($rec->searchKeywords ?? '') !== '') {
+                                $i++;
+                            }
                         } else {
                             wp('Има plg_Search, но няма полета за ключови думи', $mvc);
 
@@ -930,7 +929,7 @@ class plg_Search extends core_Plugin
         }
         
         if ($i) {
-            $res .= "<li style='color:green;'>Добавени са ключови думи за {$i} записа.</li>";
+            $res .= "<li class='debug-update'>Добавени са ключови думи за {$i} записа.</li>";
         }
     }
     

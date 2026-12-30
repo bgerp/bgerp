@@ -75,7 +75,7 @@ class pdfform_Setup extends core_ProtoSetup
         if ($error) {
             $html .= "<li class='debug-error'>{$error}</li>";
         } else {
-            $html .= "<li class='debug-new'>Намерен е <b>pypdf</b> (" . type_Varchar::escape(self::get('PYTHON_PATH')) . ')</li>';
+            $html .= "<li class='debug-info'>Намерен е <b>pypdf</b> (" . type_Varchar::escape(self::get('PYTHON_PATH')) . ')</li>';
         }
 
         return $html;
@@ -148,7 +148,7 @@ class pdfform_Setup extends core_ProtoSetup
         core_Packs::setConfig('pdfform', array('PDFFORM_PYTHON_PATH' => $python));
         unset(core_ProtoSetup::$conf['pdfform']);
 
-        return "<li class='debug-new'><strong>pdfform</strong>: pypdf е инсталиран в собствен venv `{$envDir}`</li>";
+        return "<li class='debug-info'><strong>pdfform</strong>: pypdf е инсталиран в собствен venv `{$envDir}`</li>";
     }
 
 

@@ -26,6 +26,8 @@ MAX_OUTPUT_PIXELS = 900_000_000
 MAX_PAGES = 200
 MAX_GROUPS = 100
 PREVIEW_SIZE = 900
+TEXT_PREVIEW_WIDTH = 1600
+TEXT_PREVIEW_HEIGHT = 2400
 DETAIL_DPI = 1200
 DETAIL_MAX_EDGE = 4608
 DETAIL_MAX_PIXELS = 12_000_000
@@ -272,9 +274,10 @@ def parallel_pyramid(pool, root, width, height, crop, pdf):
 
 
 class Output:
-    def __init__(self, root, preview_only=False):
+    def __init__(self, root, preview_only=False, text_preview=False):
         self.root = root
         self.preview_only = preview_only
+        self.text_preview = text_preview
         self.open_pool = None
         self.pages = []
         self.pixels = 0
@@ -667,7 +670,11 @@ def render_pdf(path, out):
     if out.preview_only:
         with fitz.open(path) as doc:
             page = doc[0]
-            scale = PREVIEW_SIZE / max(page.rect.width, page.rect.height)
+            # The reading view spans the window width even while the pyramid is being built.
+            if out.text_preview:
+                scale = min(TEXT_PREVIEW_WIDTH / page.rect.width, TEXT_PREVIEW_HEIGHT / page.rect.height)
+            else:
+                scale = PREVIEW_SIZE / max(page.rect.width, page.rect.height)
             page.get_pixmap(matrix=fitz.Matrix(scale, scale), alpha=True, annots=True).save(out.root/'preview.png')
         return
 
@@ -1147,7 +1154,7 @@ def main():
     job = Path(sys.argv[1])
     try:
         request = json.loads(job.read_text(encoding='utf-8'))
-        out = Output(job.parent, request.get('previewOnly', False))
+        out = Output(job.parent, request.get('previewOnly', False), request.get('textPreview', False))
         paths, ext = request['paths'], request['ext']
         if ext in VECTOR_FORMATS:
             install_pdf_fonts()

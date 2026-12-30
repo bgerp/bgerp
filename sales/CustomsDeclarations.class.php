@@ -31,7 +31,7 @@ class sales_CustomsDeclarations extends deals_CustomsDeclarationMaster
     /**
      * Абревиатура
      */
-    public $abbr = 'Cde';
+    public $abbr = 'Mde';
 
 
     /**

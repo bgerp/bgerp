@@ -264,7 +264,7 @@ class csv_Lib
         }
         
         if ($cntObj->updated) {
-            $res .= "\n<li style='color:#600;'>Обновени са {$cntObj->updated} записа{$place}</li>";
+            $res .= "\n<li class='debug-update'>Обновени са {$cntObj->updated} записа{$place}</li>";
         }
         
         if ($cntObj->skipped) {

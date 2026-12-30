@@ -764,11 +764,18 @@ class bgerp_Notifications extends core_Manager
         
         $attr = array();
         if ($rec->state == 'active') {
+            $priority = $rec->priority ?? 'normal';
+            if (core_page_Wrapper::isInternalV2()) {
+                $attr['class'] = 'notification-active';
+                if ($priority == 'alert' || $priority == 'warning') {
+                    $attr['class'] .= ' notification-important';
+                }
+            }
             $attr['style'] = 'font-weight:bold;';
             $attr['onclick'] = 'render_forceReloadAfterBack()';
-            if ($rec->priority == 'alert') {
+            if ($priority == 'alert') {
                 $attr['style'] .= 'color:#cc0033 !important;';
-            } elseif ($rec->priority == 'warning') {
+            } elseif ($priority == 'warning') {
                 $attr['style'] .= 'color:#882200 !important;';
             }
         } else {
@@ -1430,7 +1437,7 @@ class bgerp_Notifications extends core_Manager
     /** Общ ключ за проверката от брояча и за списъка в камбанката. */
     private static function getBellVersion($userId)
     {
-        return md5('v2|' . $userId . '|' . core_Lg::getCurrent() . '|' . self::getUserVersion($userId));
+        return md5('v3|' . $userId . '|' . core_Lg::getCurrent() . '|' . dt::today() . '|' . dt::getTimezoneDiff() . '|' . self::getUserVersion($userId));
     }
 
 
@@ -1487,12 +1494,22 @@ class bgerp_Notifications extends core_Manager
             array_pop($recs);
         }
         $items = array();
+        $days = array();
         foreach ($recs as $rec) {
+            $local = dt::getDateWithTimeoffeset($rec->modifiedOn ?? '');
+            $date = substr($local, 0, 10);
+            if (!isset($days[$date])) {
+                // Същото заглавие като в широкия изглед на plg_GroupByDate.
+                $relative = dt::getRelativeDayName($date);
+                $days[$date] = ($relative ? $relative . ', ' : '') . dt::mysql2verbal($date, 'd F-YEAR, l', null, false);
+            }
             $items[] = array(
                 'id' => (string) $this->protectId($rec->id ?? 0),
                 'msg' => html_entity_decode(tr('|*' . ($rec->msg ?? '')), ENT_QUOTES, 'UTF-8'),
                 'url' => toUrl(self::getUrl($rec)),
-                'time' => dt::mysql2verbal($rec->modifiedOn ?? null, 'd.m.y H:i'),
+                'day' => $days[$date],
+                'hour' => substr($local, 11, 5),
+                'time' => dt::mysql2verbal($local, 'd.m.y H:i', null, false),
                 'priority' => $rec->priority ?? 'normal',
             );
         }

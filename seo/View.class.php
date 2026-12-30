@@ -30,7 +30,7 @@ class seo_View
     public static function filters($view)
     {
         if ($view === 'changes') return array('view', 'from', 'to', 'page');
-        if ($view === 'history') return array('view', 'from', 'to');
+        if ($view === 'history' || $view === 'searches') return array('view', 'from', 'to');
         if ($view === 'landing' || $view === 'referrals') return array('view', 'from', 'to', 'channel', 'comparison');
 
         return array('view', 'page', 'query');
@@ -93,11 +93,58 @@ class seo_View
             }
             $table .= '<tr><td><strong>' . $title . '</strong><br><small>' . self::escape(implode(' · ', $info)) . '</small><br>'
                 . ($link ? ht::createLink($addr, $link, false, array('target'=>'_blank','rel'=>'noopener')) : $addr) . '</td>';
+            $text = $row['hasTextField']
+                ? 'В текста: ' . (int) $row['words'] . ' думи · ' . (int) $row['links'] . ' връзки · ' . (int) $row['images'] . ' изображения'
+                : 'Източникът не подава текст';
             $table .= '<td><b>' . self::escape($row['title'] ?: '—') . '</b><br>' . self::escape($row['description'] ?: '—')
                 . '<br><small>Заглавие: ' . self::escape($row['titleOrigin']) . ' · Описание: ' . self::escape($row['origin'])
-                . ' · ' . (int) $row['words'] . ' думи · '
-                . (int) $row['links'] . ' връзки · ' . (int) $row['images'] . ' изображения в текста</small></td>';
+                . '<br>' . $text . '</small></td>';
             $table .= '<td>' . self::escape($row['issues'] ?: '—') . '</td></tr>';
+        }
+
+        return $table . '</tbody></table>';
+    }
+
+
+    /** A public link for the visitor's query and a separate, unlogged count on demand. */
+    private static function searchesTable($result, $reportId)
+    {
+        $check = Request::get('seoCheck', 'varchar');
+        $live = !Mode::is('readOnly') && !Mode::is('printing') && !Mode::is('pdf');
+        $table = '<table class="listTable seo-searches"><thead><tr><th>' . tr('Търсен израз') . '</th><th>' . tr('Търсения')
+            . '</th><th>' . tr('Намерени сега') . '</th></tr></thead><tbody>';
+        $local = null;
+        foreach ($result['rows'] as $row) {
+            $term = self::escape($row['key']);
+            $link = $row['url'];
+            if ($link && $link[0] === '/') {
+                if ($local === null) $local = self::servesDefault($result['domainId']);
+                if (!$local) $link = null;
+            }
+            if ($link) $term = ht::createLink($term, $link, false, array('target'=>'_blank', 'rel'=>'noopener noreferrer'));
+            $key = md5($reportId . '|' . $result['siteId'] . '|' . $row['key']);
+            $cell = '—';
+            if ($live && $row['url']) {
+                if ($check === $key) {
+                    try {
+                        $now = seo_Analytics::compare($result['siteId'], array('view'=>'searches', 'query'=>$row['key'], 'limit'=>1));
+                        $cell = (string) $now['foundNow'];
+                        if ($now['effectiveQuery'] !== $row['key']) $cell .= ' · ' . self::escape($now['effectiveQuery']);
+                    } catch (core_exception_Redirect $e) {
+                        throw $e;
+                    } catch (Throwable $e) {
+                        reportException($e);
+                        $cell = tr('Неуспешна проверка');
+                    }
+                } else {
+                    $url = getCurrentUrl();
+                    $url['seoCheck'] = $key;
+                    $url['#'] = 'seo' . $key;
+                    $cell = ht::createLink(tr('Провери'), $url);
+                }
+            }
+            $table .= '<tr id="seo' . $key . '"><td>' . $term . '</td><td class="aright">'
+                . (int) $row['searches'] . '</td><td>' . $cell . '</td></tr>';
         }
 
         return $table . '</tbody></table>';
@@ -118,14 +165,19 @@ class seo_View
         $tpl->append('<b>' . self::escape($result['site']) . ' · ' . self::escape(tr(seo_Analytics::VIEWS[$result['view']])) . '</b>', 'SUMMARY');
         if (isset($result['pages'])) {
             $tpl->append('<p><b>Страници в CMS: ' . $result['pages'] . '</b> · За преглед: ' . $result['issues']
-                . ' · С пропуски: ' . $result['missing'] . ' · С повторения: ' . $result['duplicates']
                 . ' · ' . self::escape($result['coverage']) . '</p>', 'SUMMARY');
+            $tpl->append('<p>Без заглавие: ' . $result['missingTitle'] . ' · Без описание: ' . $result['missingDescription']
+                . ' · С описание от домейна: ' . $result['domainDescription']
+                . '<br>Страници с повтарящо се заглавие: ' . $result['duplicateTitle']
+                . ' · С повтарящо се описание: ' . $result['duplicateDescription']
+                . ' · С еднакъв адрес: ' . $result['duplicateUrl'] . '</p>', 'SUMMARY');
             if ($result['unsupported']) $tpl->append('<p>Без опис на страници — ' . self::escape(implode(', ', $result['unsupported'])) . '</p>', 'SUMMARY');
         } elseif (isset($result['metric'])) {
             $metric = tr(self::COLUMNS[$result['metric']]);
+            $comparison = $result['comparable'] ? 'Сравнение с ' . $result['previousFrom'] . ' – ' . $result['previousTo']
+                : 'Без сравнение. ' . self::escape($result['previousCoverage']);
             $tpl->append('<p><b>' . self::escape($metric) . '</b> · ' . $result['from'] . ' – ' . $result['to']
-                . ' (' . self::escape($result['coverage']) . ') · ' . $result['previousFrom'] . ' – ' . $result['previousTo']
-                . ' (' . self::escape($result['previousCoverage']) . ')</p>', 'SUMMARY');
+                . ' · ' . $comparison . '<br>' . self::escape($result['coverage']) . '</p>', 'SUMMARY');
         } else {
             $tpl->append('<p>' . $result['from'] . ' – ' . $result['to'] . '</p>', 'SUMMARY');
         }
@@ -133,7 +185,10 @@ class seo_View
             $tpl->append('<p>' . tr('Няма налични редове за този избор') . '</p>', 'SUMMARY');
             return $tpl;
         }
-        if (in_array($result['view'], array('inventory','opportunities'), true)) {
+        if ($result['view'] === 'searches') {
+            $tpl->append('<p>' . tr('Търсенията са от дневника. „Провери“ показва колко резултата би видял посетителят сега.') . '</p>', 'SUMMARY');
+            $tpl->append(self::searchesTable($result, $reportId), 'TABLE');
+        } elseif (in_array($result['view'], array('inventory','opportunities'), true)) {
             $tpl->append(self::contentTable($result['rows'], $result['domainId']), 'TABLE');
         } else {
             $keys = array();

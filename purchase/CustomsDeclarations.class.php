@@ -31,7 +31,7 @@ class purchase_CustomsDeclarations extends deals_CustomsDeclarationMaster
     /**
      * Абревиатура
      */
-    public $abbr = 'Cdi';
+    public $abbr = 'Mdi';
 
 
     /**
@@ -73,7 +73,13 @@ class purchase_CustomsDeclarations extends deals_CustomsDeclarationMaster
     /**
      * Кои полета ще виждаме в листовия изглед
      */
-    public $listFields = 'valior=Дата,title=Документ,mrn=MRN,invoiceId=Фактура,invoiceCurrencyId=Валута,customsValue=Суми->Митническа,dutyAmount=Суми->Мито,vatAmount=Суми->ДДС,totalAmount=Суми->Общо мито и ДДС,amountPaid=Суми->Платено,folderId=Папка,state=Състояние,createdOn=Създаване->На,createdBy=Създаване->От';
+    public $listFields = 'valior=Дата,title=Документ,invoiceCurrencyId=Валута,customsValue=Суми->Митническа,dutyAmount=Суми->Мито,vatAmount=Суми->ДДС,totalAmount=Суми->Общо мито и ДДС,amountPaid=Суми->Платено,partnerName=Доставчик->Име,invoiceId=Доставчик->Фактура,agentPurchaseId=Посредник,state=Състояние,createdOn=Създаване->На,createdBy=Създаване->От';
+
+
+    /**
+     * Кои полета от листовия изглед да се скриват, ако няма записи в тях
+     */
+    public $hideListFieldsIfEmpty = 'agentPurchaseId';
 
 
     /**
@@ -181,9 +187,11 @@ class purchase_CustomsDeclarations extends deals_CustomsDeclarationMaster
         $this->FLD('declarationType', 'enum(H1=H1 Допускане за свободно обращение,H2=H2 Митническо складиране,H3=H3 Временен внос,H4=H4 Активно усъвършенстване,H5=H5 Специални данъчни територии,H6=H6 Пощенски пратки,H7=H7 Пратки с незначителна стойност)', 'caption=Декларация->Вид,after=valior,notNull,value=H1');
         $this->FLD('journalDate', 'date', 'caption=Декларация->Данъчен период,after=declarationType,hint=Дата|*, |с която декларацията влиза в дневника за покупките');
 
-        $this->FLD('dutyAmount', 'double(decimals=2)', 'caption=Мито,input=none');
-        $this->FLD('vatAmount', 'double(decimals=2)', 'caption=ДДС,input=none');
+        $this->FLD('dutyAmount', 'double(decimals=2)', 'caption=Мито,input=none,summary=amount');
+        $this->FLD('vatAmount', 'double(decimals=2)', 'caption=ДДС,input=none,summary=amount');
         $this->XPR('totalAmount', 'double(decimals=2)', 'COALESCE(#dutyAmount, 0) + COALESCE(#vatAmount, 0)', 'caption=Общо мито и ДДС,input=none,summary=amount');
+        $this->setField('customsValue', 'summary=amount');
+        $this->setField('amountPaid', 'summary=amount,summaryCaption=Платено');
 
         // Посредникът, платил митото и ДДС-то, и покупката от него (@see act_TransferToAgent)
         $this->FLD('agentFolderId', 'key2(mvc=doc_Folders,select=title,allowEmpty,restrictViewAccess=yes,coverInterface=crm_ContragentAccRegIntf)', 'caption=Посредник->Папка,input=hidden');
@@ -238,38 +246,132 @@ class purchase_CustomsDeclarations extends deals_CustomsDeclarationMaster
 
 
     /**
+     * Към името на документа добавя подзаглавие със сумите, както при сделките
+     *
+     * @see doc_DocumentIntf::getDocumentRow()
+     */
+    public function getDocumentRow_($id)
+    {
+        $row = parent::getDocumentRow_($id);
+        $rec = $this->fetch($id);
+        if (doc_plg_HidePrices::canSeePriceFields($this, $rec)) {
+            $row->subTitle = $this->getSubTitle($rec);
+        }
+
+        return $row;
+    }
+
+
+    /**
+     * Подзаглавие във вида "Мито: ХХХ, ДДС: ХХХ, Платено: ХХХ (остатък), Към посредник: ХХХ"
+     *
+     * @param stdClass $rec
+     * @return string
+     */
+    private function getSubTitle($rec)
+    {
+        $Double = $this->getFieldType('dutyAmount');
+        $totals = $this->getDisplayTotals($rec);
+        $subTitle = tr('Мито') . ': ' . $Double->toVerbal($totals['dutyAmount'] ?? 0) . ', ' . tr('ДДС') . ': ' . $Double->toVerbal($totals['vatAmount'] ?? 0);
+        if (!empty($rec->amountPaid)) {
+            $subTitle .= ', ' . tr('Платено') . ': ' . $Double->toVerbal($rec->amountPaid) . ' (' . $Double->toVerbal(-1 * round($rec->amountBl ?? 0, 2)) . ')';
+        }
+        if (!empty($rec->amountAgent)) {
+            $subTitle .= ', ' . tr('Към посредник') . ': ' . $Double->toVerbal($rec->amountAgent);
+        }
+
+        return $subTitle;
+    }
+
+
+    /**
      * След преобразуване на записа в четим за хора вид
      */
     protected static function on_AfterRecToVerbal($mvc, &$row, $rec, $fields = array())
     {
         if (isset($fields['-single']) || isset($fields['-list'])) {
-            $total = ($rec->dutyAmount ?? 0) + ($rec->vatAmount ?? 0);
+            $totals = $mvc->getDisplayTotals($rec);
+            $total = ($totals['dutyAmount'] ?? 0) + ($totals['vatAmount'] ?? 0);
             $row->totalAmount = ht::styleNumber($mvc->getFieldType('totalAmount')->toVerbal($total), $total);
-        }
-
-        if (isset($fields['-single'])) {
-            $amountAgent = round($rec->amountAgent ?? 0, 2);
-            $row->amountAgent = ht::styleNumber($mvc->getFieldType('amountAgent')->toVerbal($amountAgent), $amountAgent);
             $row->agentPurchaseId = null;
             if (!empty($rec->agentPurchaseId)) {
                 $purchaseState = purchase_Purchases::fetchField($rec->agentPurchaseId, 'state');
                 $row->agentPurchaseId = ht::createElement('span', array('class' => "state-{$purchaseState} document-handler"), purchase_Purchases::getLink($rec->agentPurchaseId));
-                if ($rec->state == 'closed' && round(($rec->amountDeal ?? 0) - $amountAgent, 2) > 0) {
+                if (in_array($purchaseState, array('active', 'closed')) && round(($rec->amountDeal ?? 0) - ($rec->amountAgent ?? 0), 2) > 0) {
                     $row->agentPurchaseId = ht::createHint($row->agentPurchaseId, 'Митото и ДДС-то още не са приети изцяло от посредника', 'warning', false);
                 }
             }
+        }
+
+        if (isset($fields['-list']) && !empty($rec->partnerId)) {
+            $row->partnerName = cls::get($rec->partnerClassId)->getHyperlink($rec->partnerId, true);
+        }
+
+        if (isset($fields['-single'])) {
+            $amountAgent = round($rec->amountAgent ?? 0, 2);
             $row->agentId = !empty($rec->agentFolderId) ? doc_Folders::getCover($rec->agentFolderId)->getHyperlink(true) : null;
+            $row->amountAgent = ht::styleNumber($mvc->getFieldType('amountAgent')->toVerbal($amountAgent), $amountAgent);
 
             // Данъчната основа - на редовете с ДДС
-            $dQuery = purchase_CustomsDeclarationDetails::getQuery();
-            $dQuery->where(array("#declarationId = [#1#] AND #vatRate IS NOT NULL", $rec->id));
-            $dQuery->XPR('sumVatBase', 'double', 'SUM(#vatBase)');
-            $dQuery->show('sumVatBase');
-            $vatBase = $dQuery->fetch()->sumVatBase ?? 0;
+            $vatBase = 0;
+            foreach ($mvc->getDisplayDetailRecs($rec) as $dRec) {
+                $vatBase += isset($dRec->vatRate) ? ($dRec->vatBase ?? 0) : 0;
+            }
             $row->vatBase = ht::styleNumber($mvc->getFieldType('vatAmount')->toVerbal($vatBase), $vatBase);
             $row->vatBaseCurrencyId = acc_Periods::getBaseCurrencyCode($rec->valior);
             if (!empty($rec->journalDate)) {
                 $row->journalDate = dt::mysql2verbal($rec->journalDate, 'm.Y');
+            }
+        }
+    }
+
+
+    /**
+     * Филтър по това дали декларацията е прехвърлена към посредник
+     */
+    protected static function on_AfterPrepareListFilter($mvc, $data)
+    {
+        $data->listFilter->FNC('agentType', 'enum(all=Всички,yes=С посредник,no=Без посредник)', 'caption=Вид,input,silent,autoFilter');
+        $data->listFilter->setDefault('agentType', 'all');
+        $data->listFilter->showFields .= ',agentType';
+        $data->listFilter->input('agentType', 'silent');
+
+        $agentType = $data->listFilter->rec->agentType ?? null;
+        if ($agentType == 'yes') {
+            $data->query->where('#agentPurchaseId IS NOT NULL');
+        } elseif ($agentType == 'no') {
+            $data->query->where('#agentPurchaseId IS NULL');
+        }
+    }
+
+
+    /**
+     * Обобщението на списъка сумира записаното, а черновите се показват с текущото мито
+     */
+    protected static function on_AfterPrepareListSummary($mvc, &$res, &$data)
+    {
+        if (empty($data->listSummary->query) || !isset($data->listSummary->summary['totalAmount'])) {
+
+            return;
+        }
+
+        // Платеното е след начисленото, както в колоните
+        $paid = array('amountPaid' => $data->listSummary->summary['amountPaid']);
+        unset($data->listSummary->summary['amountPaid']);
+        arr::insert($data->listSummary->summary, 'totalAmount', $paid, true);
+
+        $query = clone $data->listSummary->query;
+        $query->orderBy = array();
+        $query->in('state', array('draft', 'pending'));
+        while ($rec = $query->fetch()) {
+            $rec = $mvc->fetch($rec->id);
+            $totals = $mvc->getDisplayTotals($rec);
+            foreach (arr::make($mvc->totalFields) as $fld) {
+                $diff = ($totals[$fld] ?? 0) - ($rec->{$fld} ?? 0);
+                $data->listSummary->summary[$fld]->amount += $diff;
+                if ($fld != 'customsValue') {
+                    $data->listSummary->summary['totalAmount']->amount += $diff;
+                }
             }
         }
     }
@@ -306,7 +408,7 @@ class purchase_CustomsDeclarations extends deals_CustomsDeclarationMaster
     {
         // Към посредник се прехвърля само контирана и неплатена декларация, която още не е прехвърлена
         if ($action == 'transfertoagent' && isset($rec) && $requiredRoles != 'no_one') {
-            if (($rec->state ?? null) != 'active' || !empty($rec->agentPurchaseId) || empty($rec->amountDeal) || !empty(round($rec->amountPaid ?? 0, 2)) || acc_Periods::isClosed($rec->valior)) {
+            if (($rec->state ?? null) != 'active' || !empty($rec->agentPurchaseId) || empty($rec->amountDeal) || !empty(round($rec->amountPaid ?? 0, 2))) {
                 $requiredRoles = 'no_one';
             }
         }
@@ -537,10 +639,6 @@ class purchase_CustomsDeclarations extends deals_CustomsDeclarationMaster
 
             return "|Прехвърлената митническа декларация не е активна{$handle}";
         }
-        if (acc_Periods::isClosed($rec->valior)) {
-
-            return "|Митническата декларация е в затворен период{$handle}";
-        }
         if (!empty(round($rec->amountPaid ?? 0, 2))) {
 
             return "|По митническата декларация има плащане{$handle}";
@@ -551,7 +649,7 @@ class purchase_CustomsDeclarations extends deals_CustomsDeclarationMaster
             return "|Контирайте или оттеглете неконтирания документ към митническата декларация|*: #{$docHandle}!";
         }
 
-        // Прехвърля се точно начисленото
+        // Погасява се точно начисленото
         $amounts = $this->getAgentAmounts($rec);
         $dQuery = purchase_PurchasesDetails::getQuery();
         $dQuery->where(array('#requestId = [#1#]', $pRec->id));
@@ -573,7 +671,7 @@ class purchase_CustomsDeclarations extends deals_CustomsDeclarationMaster
      * @param stdClass $rec
      * @param string|null $exceptClass - клас и ид на протокол, който да не се брои
      * @param int|null $exceptId
-     * @return array - duty и vat => сума, която вече не е по декларацията
+     * @return array - duty и vat => сума, която вече се дължи на посредника
      */
     public function getAcceptedByAgent($rec, $exceptClass = null, $exceptId = null)
     {
@@ -623,16 +721,15 @@ class purchase_CustomsDeclarations extends deals_CustomsDeclarationMaster
 
 
     /**
-     * Защо не може да се контира или оттегли протокол в нишката на покупката от посредника
+     * Защо не може да се контира протокол в нишката на покупката от посредника
      *
      * Протокол, който не приема и не връща мито или ДДС, не засяга декларацията.
      *
      * @param deals_ServiceMaster $Service
      * @param stdClass $sRec
-     * @param bool $isReject - ще се оттегля
      * @return string|null
      */
-    public function getAgentServiceError($Service, $sRec, $isReject = false)
+    public function getAgentServiceError($Service, $sRec)
     {
         $firstDoc = !empty($sRec->threadId) ? doc_Threads::getFirstDocument($sRec->threadId) : null;
         $pRec = (is_object($firstDoc) && $firstDoc->isInstanceOf('purchase_Purchases')) ? $firstDoc->fetch() : null;
@@ -649,13 +746,7 @@ class purchase_CustomsDeclarations extends deals_CustomsDeclarationMaster
 
             return null;
         }
-        if ($isReject) {
-            // Покупката вече е оттеглена и декларацията е отвързана
-            if (!in_array($pRec->state, array('active', 'closed')) || ($rec->agentPurchaseId ?? null) != $pRec->id) {
-
-                return null;
-            }
-        } elseif ($error = $this->getAgentPurchaseError($pRec)) {
+        if ($error = $this->getAgentPurchaseError($pRec)) {
 
             return $error;
         }
@@ -665,8 +756,7 @@ class purchase_CustomsDeclarations extends deals_CustomsDeclarationMaster
         $accepted = $this->getAcceptedByAgent($rec, $Service->className, $sRec->id);
         foreach ($changed as $type => $amount) {
             $max = $amounts[$type] ?? 0;
-            $newAmount = $isReject ? $accepted[$type] : round($accepted[$type] + $sign * $amount, 2);
-            $accepted[$type] = min($max, max(0, $newAmount));
+            $newAmount = round($accepted[$type] + $sign * $amount, 2);
 
             // При възстановяване на цялата нишка връщането може да е преди приемането
             if (($newAmount < -0.01 && empty($sRec->_reconto)) || $newAmount - $max > 0.01) {
@@ -675,40 +765,16 @@ class purchase_CustomsDeclarations extends deals_CustomsDeclarationMaster
             }
         }
 
-        return $this->getAgentRecontoError($rec, $accepted);
-    }
-
-
-    /**
-     * Защо декларацията не може да се реконтира, ако приетото от посредника стане $accepted
-     *
-     * Проверява се предварително, защото реконтирането първо изтрива старата контировка.
-     *
-     * @param stdClass $rec
-     * @param array $accepted - duty и vat
-     * @return string|null
-     */
-    private function getAgentRecontoError($rec, $accepted)
-    {
-        $handle = '|*: #' . $this->getHandle($rec->id) . '!';
-        if (acc_Periods::isClosed($rec->valior)) {
-
-            return "|Митническата декларация е в затворен период{$handle}";
-        }
-
-        $clone = clone $rec;
-        $clone->_acceptedByAgent = $accepted;
-
-        return $this->getTransactionError($clone);
+        return null;
     }
 
 
     /**
      * Синхронизира декларацията с покупката от посредника
      *
-     * При активиране на покупката декларацията се приключва, а приетите мито и ДДС излизат от контировката ѝ
+     * Декларацията се приключва, когато посредникът е приел цялото мито и ДДС, защото тогава салдото ѝ е нула
      * (@see purchase_transaction_CustomsDeclaration::redirectAgentEntries).
-     * При оттегляне на покупката декларацията се отвързва, отваря се и контировката ѝ се връща.
+     * При оттегляне на покупката декларацията се отвързва и отваря. Контировката ѝ не се променя.
      *
      * @param int $purchaseId
      * @return void
@@ -733,44 +799,73 @@ class purchase_CustomsDeclarations extends deals_CustomsDeclarationMaster
         $rec->agentFolderId = $isRejected ? null : $pRec->folderId;
 
         $isPosted = in_array($rec->state, array('active', 'closed'));
-        $oldAmount = round($rec->amountAgent ?? 0, 2);
         $rec->amountAgent = $isPosted ? round(array_sum($this->getAcceptedByAgent($rec)), 2) : 0;
 
         $fields = 'agentPurchaseId,agentFolderId,amountAgent,modifiedOn,modifiedBy';
-        $newState = in_array($pRec->state, array('active', 'closed')) ? 'closed' : 'active';
+        $isAccepted = !empty($rec->amountAgent) && round(array_sum($this->getAgentAmounts($rec)) - $rec->amountAgent, 2) <= 0;
+        $newState = $isAccepted ? 'closed' : 'active';
         if ($isPosted && $rec->state != $newState) {
             $rec->state = $newState;
-            $rec->closedOn = ($newState == 'closed') ? max($rec->valior, $pRec->valior ?? dt::today()) : null;
+            $rec->closedOn = ($newState == 'closed') ? max($rec->valior, $pRec->valior ?? '', dt::today()) : null;
             $fields .= ',state,closedOn';
         }
         $this->save($rec, $fields);
 
         if (strpos($fields, 'closedOn') !== false) {
-            $this->logWrite(($newState == 'closed') ? 'Приключване след прехвърляне към посредник' : 'Отваряне след оттегляне на покупката от посредник', $rec->id);
-        }
-        if ($oldAmount != $rec->amountAgent) {
-            acc_Journal::reconto($rec->containerId);
+            $this->logWrite(($newState == 'closed') ? 'Приключване след прехвърляне към посредник' : 'Отваряне след оттегляне на приетото от посредник', $rec->id);
         }
         doc_DocumentCache::cacheInvalidation($rec->containerId);
     }
 
 
     /**
-     * Може ли да се оттегли покупката от посредника - контировката на декларацията се връща
+     * Приетите мито и ДДС като доставени артикули - в журнала те са по 457, където няма артикул
      *
-     * @param int $purchaseId
-     * @return bool
+     * @param stdClass $pRec - покупката от посредника
+     * @return array
      */
-    public function checkBeforeAgentReject($purchaseId)
+    public function getAcceptedProducts($pRec)
     {
-        $rec = $this->fetch(array('#agentPurchaseId = [#1#]', $purchaseId), '*', false);
-        if (is_object($rec) && !empty(round($rec->amountAgent ?? 0, 2)) && ($error = $this->getAgentRecontoError($rec, array('duty' => 0, 'vat' => 0)))) {
-            core_Statuses::newStatus($error, 'error');
+        $res = array();
+        $rec = $this->fetch($pRec->customsDeclarationId, '*', false);
+        if (!is_object($rec) || ($rec->agentPurchaseId ?? null) != $pRec->id) {
 
-            return false;
+            return $res;
         }
 
-        return true;
+        $accepted = $this->getAcceptedByAgent($rec);
+        foreach (self::getAgentProducts($rec) as $productId => $type) {
+            $query = purchase_PurchasesDetails::getQuery();
+            $query->where(array('#requestId = [#1#] AND #productId = [#2#]', $pRec->id, $productId));
+            $quantity = array_sum(arr::extractValuesFromArray($query->fetchAll(), 'quantity'));
+            $total = $this->getAmountsFromDetails($rec, clone $query)[$type] ?? 0;
+            if (empty($accepted[$type]) || empty($quantity) || empty($total)) {
+                continue;
+            }
+
+            $price = $total / $quantity;
+            $res[$productId] = (object) array('productId' => $productId, 'amount' => $accepted[$type], 'quantity' => round($accepted[$type] / $price, 5), 'price' => $price);
+        }
+
+        return $res;
+    }
+
+
+    /**
+     * Приключената декларация не пречи да се оттегли приетото от посредника - след това тя се отваря
+     *
+     * @param mixed $closedItems - затворените пера в контировката
+     * @param stdClass|null $pRec - покупката от посредника
+     * @return void
+     */
+    public static function ignoreClosedItem(&$closedItems, $pRec)
+    {
+        if (is_array($closedItems) && !empty($pRec->customsDeclarationId)) {
+            $itemRec = acc_Items::fetchItem('purchase_CustomsDeclarations', $pRec->customsDeclarationId);
+            if (is_object($itemRec)) {
+                unset($closedItems[$itemRec->id]);
+            }
+        }
     }
 
 

@@ -1463,6 +1463,12 @@ class core_Debug
 
             return;
         }
+
+        // В работния процес на сетъпа die би прекъснал и останалите пакети.
+        // Само грешките, които иначе спират изпълнението, стигат до catch на пакета.
+        if (!empty($GLOBALS['setupFlag']) && ($errno & CORE_ERROR_REPORTING_LEVEL)) {
+            throw new ErrorException($errstr, 0, $errno, $breakFile, $breakLine);
+        }
         
         // Подготвяме състоянието, отговарящо на грешката
         $errType = self::getErrorLevel($errno);
@@ -1480,6 +1486,20 @@ class core_Debug
     }
     
     
+    /**
+     * Кратка диагностика за HTML журнала на сетъпа, без аргументите от стека и пълния път.
+     */
+    public static function formatSetupError(Throwable $e)
+    {
+        $type = get_class($e) === 'ErrorException' ? self::getErrorLevel($e->getSeverity()) : get_class($e);
+        $path = str_replace('\\', '/', $e->getFile());
+        $source = basename(dirname($path)) . '/' . basename($path) . ':' . $e->getLine();
+        $message = self::redactErrorData($type . ': ' . $e->getMessage() . ' (' . $source . ')');
+
+        return htmlspecialchars($message, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
+    }
+
+
     /**
      * Извиква се преди спиране на програмата. Ако има грешка - показва я.
      */

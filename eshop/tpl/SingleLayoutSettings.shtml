@@ -1,8 +1,13 @@
 <div class="singleView eshopProduct">
    [#SingleToolbar#]
+   <div class="folder-cover cms-cover [#STATE_CLASS#]">
+   <div class="inner-folder">
    <!--ET_BEGIN objectId-->
-   <h2 class="block_title [#STATE_CLASS#]" style='padding:5px'>[#SingleIcon#] |Е-маг|*: <b style="color:green;display:inline-block;word-break:break-all">[#objectId#]</b></h2>
+   <div class="block_title [#STATE_CLASS#] special-title">[#SingleIcon#] |Е-маг|*: <b>[#objectId#]</b></div>
    <!--ET_END objectId-->
+   <!--ET_BEGIN blockTitle-->
+   <div class="block_title [#STATE_CLASS#] special-title">[#SingleIcon#] [#blockTitle#]</div>
+   <!--ET_END blockTitle-->
    <fieldset class="detail-info">
       <legend class="groupTitle">|Информация|*</legend>
       <div class="groupList">
@@ -465,4 +470,6 @@
       </div>
    </fieldset>
    <!--ET_END CARTS_BLOCK-->
+   </div>
+   </div>
 </div>

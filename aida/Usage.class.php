@@ -16,6 +16,9 @@ class aida_Usage extends core_Mvc
     /** Навигация при самостоятелна инсталация на клиента. */
     public $loadList = 'ai_Wrapper';
 
+    /** Оставяме обвивката да избере таба по текущия контролер. */
+    public $currentTab = false;
+
 
     /** Кешът не се наследява при подмяна на връзката или на инсталацията зад нея. */
     private static function cacheKey($server, $suffix)

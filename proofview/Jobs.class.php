@@ -403,12 +403,12 @@ class proofview_Jobs extends core_Manager
             // Reuse the first fileman thumbnail instead of launching a second Office conversion.
             $ext = $job->ext ?? '';
             $useThumbnail = self::isCad($ext) || in_array($ext, self::PRESENTATIONS, true);
-            $code = $useThumbnail ? 65 : self::runWorker($tmp, $ext, array($src), true);
+            $code = $useThumbnail ? 65 : self::runWorker($tmp, $ext, array($src), self::previewMode($ext, $job->dataId));
             if ($code === 65) {
                 $images = fileman_Indexes::getInfoContentByFh($file->fileHnd, 'jpg');
                 $paths = self::rasterPaths(is_array($images) ? array_slice($images, 0, 1) : null, $job->dataId);
                 if ($paths) {
-                    $code = self::runWorker($tmp, 'raster', $paths, true);
+                    $code = self::runWorker($tmp, 'raster', $paths, 'proof');
                 }
             }
             return $code === 0 && is_file($tmp . '/preview.png') && rename($tmp . '/preview.png', $path) ? $path : null;
@@ -532,11 +532,15 @@ class proofview_Jobs extends core_Manager
         return $paths[$program] = false;
     }
 
-    private static function runWorker($tmp, $ext, $inputs, $previewOnly = false)
+    private static function runWorker($tmp, $ext, $inputs, $previewMode = null)
     {
         $jobPath = $tmp . '/input.json';
+        $previewOnly = $previewMode !== null;
         $workers = $previewOnly ? 1 : (int) proofview_Setup::get('WORKERS');
         $job = array('ext' => $ext, 'paths' => $inputs, 'previewOnly' => $previewOnly, 'workers' => $workers);
+        if ($previewMode === 'text') {
+            $job['textPreview'] = true;
+        }
         if (in_array($ext, array('ai', 'ps', 'eps'), true)) {
             $job['programs']['gs'] = fileman_Setup::get('GHOSTSCRIPT_PATH');
         } elseif (in_array($ext, array('svg', 'svgz', 'wmf', 'emf', 'wmz', 'emz'), true)) {

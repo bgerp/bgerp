@@ -189,6 +189,9 @@ class cms_Domains extends core_Embedder
     /** Избраната палитра се съхранява във вградените настройки на темата. */
     public static function on_AfterRecToVerbal($mvc, $row, $rec, $fields = array())
     {
+        if (($rec->domain ?? '') === 'localhost' && (isset($fields['-list']) || isset($fields['-single']))) {
+            $row->domain = type_Varchar::escape(cms_DomainHost::display($rec->domain));
+        }
         if (isset($fields['-single'])) {
             $stored = self::fetchSiteNameFields($rec->id);
             foreach (self::$siteNameFields as $name) {
@@ -236,7 +239,9 @@ class cms_Domains extends core_Embedder
         $this->FLD('lang', 'varchar(2)', 'caption=Език');
         
         // Заглавие
-        $this->XPR('titleExt', 'varchar(70)', "CONCAT(#domain, ', ', #lang)");
+        $default = cms_DomainHost::display('localhost');
+        $label = $default === 'localhost' ? '#domain' : "IF(#domain = 'localhost', '{$default}', #domain)";
+        $this->XPR('titleExt', 'varchar(270)', "CONCAT({$label}, ', ', #lang)");
         
         // Singleton клас - източник на данните
         $this->FLD('theme', 'class(interface=cms_ThemeIntf, allowEmpty, select=title)', 'caption=Кожа,silent,mandatory,notFilter,refreshForm');
@@ -1072,6 +1077,7 @@ class cms_Domains extends core_Embedder
 
         // Домейнът е ясен от изгледа - заглавието на настройките се заменя с общ надпис
         unset($sData->row->objectId);
+        $sData->row->blockTitle = tr('Настройки (Е-маг)');
         $data->eshopSettingsData = $sData;
     }
 
@@ -1086,10 +1092,6 @@ class cms_Domains extends core_Embedder
     public static function on_AfterRenderSingle($mvc, &$tpl, $data)
     {
         if (!empty($data->eshopSettingsData)) {
-            $state = $data->eshopSettingsData->rec->state ?? null;
-            $stateClass = !empty($state) ? "state-{$state}" : '';
-            $title = "<h3 style='padding: 5px; color:green;' class='{$stateClass}'><b>" . tr('Настройки (Е-маг)') . '</b></h3>';
-            $tpl->append($title, 'DETAILS');
             $tpl->append(cls::get('eshop_Settings')->renderSingle($data->eshopSettingsData), 'DETAILS');
         }
     }
@@ -1138,7 +1140,7 @@ class cms_Domains extends core_Embedder
             }
         }
         
-        $title = "{$rec->domain}, {$rec->lang}";
+        $title = cms_DomainHost::display($rec->domain) . ", {$rec->lang}";
         
         if ($escape) {
             $title = type_Varchar::escape($title);
@@ -1172,7 +1174,7 @@ class cms_Domains extends core_Embedder
             return '';
         }
 
-        $res = '|* [<span style="color:green">' . $domain . '</span>, <span style="color:green">' . self::getCurrent('lang', false) . '</span>]';
+        $res = '|* [<span style="color:green">' . cms_DomainHost::display($domain) . '</span>, <span style="color:green">' . self::getCurrent('lang', false) . '</span>]';
 
         return $res;
     }
@@ -1372,7 +1374,7 @@ class cms_Domains extends core_Embedder
             }
 
             if ($restored) {
-                $html .= '<li class="debug-new">Възстановени статични файлове или заглавки за ' . core_Type::escape($host) . ' - ' . $restored . '</li>';
+                $html .= '<li class="debug-info">Възстановени статични файлове или заглавки за ' . core_Type::escape($host) . ' - ' . $restored . '</li>';
             }
             if ($errors) {
                 $html .= '<li class="debug-error">Неуспешно възстановяване за ' . core_Type::escape($host . ' - ' . implode(', ', $errors)) . '</li>';
@@ -1739,6 +1741,7 @@ class cms_Domains extends core_Embedder
     public static function getDomainOptions($uniqDomains = false, $cu = null)
     {
         $cacheKey = 'getDomainOptions|' . $uniqDomains . '|' . $cu;
+        if (!$uniqDomains) $cacheKey .= '|' . cms_DomainHost::display('localhost');
         $cacheType = get_called_class();
 
         $optArr = core_Cache::get($cacheType, $cacheKey, 1440, array('cms_Domains'));
@@ -1757,7 +1760,7 @@ class cms_Domains extends core_Embedder
                 $domains[$rec->domain] = true;
                 $options[$rec->id] = $rec->domain;
             } else {
-                $options[$rec->id] = $rec->domain . " ({$rec->lang})";
+                $options[$rec->id] = cms_DomainHost::display($rec->domain) . " ({$rec->lang})";
             }
         }
 

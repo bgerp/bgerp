@@ -66,9 +66,21 @@ abstract class deals_CustomsDeclarationDetails extends doc_Detail
 
 
     /**
+     * Полетата, които се записват при активиране, ако не са попълнени (@see setLiveValues)
+     */
+    public $liveFields = 'tariffCode,originCountryId';
+
+
+    /**
      * Сумите, показвани една под друга в обща колона (колона => поле => надпис)
      */
     public $amountColumns = array('values' => array('invoiceAmount' => 'Фактурна', 'additions' => 'Добавки', 'customsValue' => 'Митническа'));
+
+
+    /**
+     * Полетата, показвани под описанието (поле => надпис)
+     */
+    public $descriptionFields = array('tariffCode' => 'Код по КН/TARIC', 'originCountryId' => 'Произход');
 
 
     /**
@@ -88,6 +100,41 @@ abstract class deals_CustomsDeclarationDetails extends doc_Detail
         }
 
         return $res;
+    }
+
+
+    /**
+     * Допълва непопълнените стойности на реда с текущите - кодът по КН и произходът са от артикула
+     *
+     * @param stdClass $dRec - ред на декларацията
+     * @param stdClass $masterRec - декларацията
+     * @return void
+     */
+    public function setLiveValues($dRec, $masterRec)
+    {
+        if (empty($dRec->productId)) {
+
+            return;
+        }
+
+        foreach (array('tariffCode' => 'customsTariffNumber', 'originCountryId' => 'originCountry') as $fld => $paramSysId) {
+            if (empty($dRec->{$fld})) {
+                $dRec->{$fld} = cat_Products::getParams($dRec->productId, $paramSysId);
+            }
+        }
+    }
+
+
+    /**
+     * Защо задължителното поле не може да се допълни автоматично
+     *
+     * @param string $fld
+     * @param stdClass $liveRec - ред с текущите стойности (@see setLiveValues)
+     * @return string|null
+     */
+    protected function getMissingValueError($fld, $liveRec)
+    {
+        return null;
     }
 
 
@@ -118,9 +165,27 @@ abstract class deals_CustomsDeclarationDetails extends doc_Detail
      */
     protected static function setAdditionalFields($mvc)
     {
-        $mvc->FLD('description', 'text(rows=2,viewrows=8)', 'caption=Допълнително->Описание,mandatory,tdClass=productCell leftCol wrap customsDescriptionCell');
-        $mvc->FLD('tariffCode', 'varchar', 'caption=Допълнително->Код по КН/TARIC,smartCenter');
-        $mvc->FLD('originCountryId', 'key(mvc=drdata_Countries,select=commonName,selectBg=commonNameBg,allowEmpty)', 'caption=Допълнително->Произход,smartCenter');
+        $mvc->FLD('description', 'text(rows=2,viewrows=8)', 'caption=Допълнително->Описание,mandatory,hint=Както е в декларацията,tdClass=productCell leftCol wrap customsDescriptionCell');
+        $mvc->FLD('tariffCode', 'varchar', 'caption=Допълнително->Код по КН/TARIC,smartCenter,silent');
+        $mvc->FLD('originCountryId', 'key(mvc=drdata_Countries,select=commonName,selectBg=commonNameBg,allowEmpty)', 'caption=Допълнително->Произход,smartCenter,silent');
+    }
+
+
+    /**
+     * Описанието по подразбиране - името на артикула на български, както се подава декларацията
+     *
+     * @param int|stdClass $product - ид или запис на артикул
+     * @return string
+     */
+    public static function getDefaultDescription($product)
+    {
+        core_Lg::push('bg');
+        try {
+
+            return cat_Products::getTitleById($product, false);
+        } finally {
+            core_Lg::pop();
+        }
     }
 
 
@@ -152,7 +217,7 @@ abstract class deals_CustomsDeclarationDetails extends doc_Detail
 
         // Празните код и произход се взимат от артикула при активиране
         if (!empty($form->rec->productId)) {
-            $form->setDefault('description', cat_Products::getTitleById($form->rec->productId, false));
+            $form->setDefault('description', self::getDefaultDescription($form->rec->productId));
             $form->setDefault('measureId', cat_Products::fetchField($form->rec->productId, 'measureId'));
 
             cat_Params::setFieldTypeFromParam($form, 'tariffCode', 'customsTariffNumber', $form->rec->productId);
@@ -187,21 +252,24 @@ abstract class deals_CustomsDeclarationDetails extends doc_Detail
 
         // Празните код и произход се взимат от артикула - задължителни са, ако и там ги няма
         $emptyFields = array();
-        foreach (array('tariffCode' => 'customsTariffNumber', 'originCountryId' => 'originCountry') as $fld => $paramSysId) {
-            if (empty($rec->{$fld}) && (empty($rec->productId) || empty(cat_Products::getParams($rec->productId, $paramSysId)))) {
+        $liveRec = clone $rec;
+        $mvc->setLiveValues($liveRec, $mvc->Master->fetch($rec->{$mvc->masterKey}));
+        foreach (array('tariffCode', 'originCountryId') as $fld) {
+            if (empty($liveRec->{$fld})) {
                 $emptyFields[] = $fld;
             }
         }
 
         // Въведена нула е попълнена стойност
         foreach ($mvc->mandatoryOnActivation as $fld) {
-            if (!isset($rec->{$fld})) {
+            if (!isset($liveRec->{$fld})) {
                 $emptyFields[] = $fld;
             }
         }
         foreach ($emptyFields as $fld) {
             $caption = str_replace('->', '|* » |', $form->getField($fld)->caption);
-            $form->setError($fld, "Непопълнено задължително поле|* <b>'|{$caption}|*'</b>!");
+            $error = $mvc->getMissingValueError($fld, $liveRec);
+            $form->setError($fld, !empty($error) ? "{$error}|*!" : "Непопълнено задължително поле|* <b>'|{$caption}|*'</b>!");
         }
 
         static::setAmountsFromInput($mvc, $form);
@@ -246,6 +314,14 @@ abstract class deals_CustomsDeclarationDetails extends doc_Detail
             } else {
                 $rec->{$fld} = $value * $rate;
             }
+        }
+
+        // Сметнатата и непроменена на ръка митническа стойност следва фактурната и добавките
+        if (isset($oldRec->invoiceAmount, $oldRec->customsValue, $rec->invoiceAmount, $rec->customsValue) && $rec->customsValue == $oldRec->customsValue && $oldRec->customsValue == self::calcCustomsValue($oldRec)) {
+            if (($rec->statisticalValue ?? null) == $rec->customsValue) {
+                $rec->statisticalValue = null;
+            }
+            $rec->customsValue = null;
         }
 
         static::setCustomsValueFromInvoice($mvc, $form);
@@ -313,6 +389,11 @@ abstract class deals_CustomsDeclarationDetails extends doc_Detail
         if (!$hint) {
 
             return false;
+        }
+
+        if (!empty($hint['html'])) {
+
+            return ht::createHint($verbal, new core_ET("<span class='customsCodeHint'>[#1#]</span>", $hint['html']), $hint['type'], false, array('isHtml' => true, 'aiHint' => $hint['aiHint']));
         }
 
         return ht::createHint($verbal, $hint['hint'], $hint['type'], false, array('aiHint' => $hint['aiHint']));
@@ -405,8 +486,7 @@ abstract class deals_CustomsDeclarationDetails extends doc_Detail
 
         // Кодът по КН и произходът са под описанието, като във фактурата за митница
         if (isset($row->description)) {
-            $captions = array('tariffCode' => 'Код по КН/TARIC', 'originCountryId' => 'Произход');
-            foreach ($captions as $fld => $caption) {
+            foreach ($mvc->descriptionFields as $fld => $caption) {
                 if (empty($row->{$fld}) && !empty($rec->{$fld})) {
                     $row->{$fld} = $mvc->getVerbal($rec, $fld);
                 }
