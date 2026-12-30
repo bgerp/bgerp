@@ -8816,3 +8816,35 @@ fieldset.top-tab-content + fieldset.top-tab-content {
         }
     }
 }
+
+/* =========================================================================
+   Стандартен единичен изглед: заглавие и таблица с полетата (core_Master)
+   ========================================================================= */
+
+@media screen {
+    .modern-v2 {
+        // Разстоянието до заглавието идва от самото него; празният ред го удвоява
+        .singleView > .toolbar + br:has(+ div > h2:first-child) { display: none; }
+
+        .singleView > div > h2:first-child + .listTable {
+            border: 1px solid $ui-border !important;
+            border-radius: $ui-radius;
+            border-collapse: separate;
+            border-spacing: 0;
+            > tbody > tr {
+                > td:first-child:not([colspan]) { color: $ui-text-soft; }
+                // Името на групата е на линията на полетата под него
+                > td[colspan="2"][style*="font-weight:bold"] {
+                    padding: 16px 8px 6px !important;
+                    color: $ui-heading;
+                }
+            }
+        }
+
+        // Няколко адреса или браузъра един под друг
+        br + .vislog, br + a > .vislog-browser, br + .vislog-browser {
+            display: inline-block;
+            margin-top: 4px;
+        }
+    }
+}

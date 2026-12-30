@@ -9854,3 +9854,27 @@ fieldset.top-tab-content + fieldset.top-tab-content {
     .narrow.modern-v2 .listFilter .vFormField .formCell.formCell > input.jqDateInput.jqDateInput:has(+ .twoColsFilterComboInput) {
       width: calc(100% - 100px) !important; } }
 
+/*
+ * =========================================================================
+ * Стандартен единичен изглед: заглавие и таблица с полетата (core_Master)
+ * =========================================================================
+ */
+@media screen {
+  .modern-v2 .singleView > .toolbar + br:has(+ div > h2:first-child) {
+      display: none; }
+    .modern-v2 .singleView > div > h2:first-child + .listTable {
+      border: 1px solid var(--ui-border) !important;
+      border-radius: 8px;
+      border-collapse: separate;
+      border-spacing: 0; }
+        .modern-v2 .singleView > div > h2:first-child + .listTable > tbody > tr > td:first-child:not([colspan]) {
+          color: var(--ui-text-soft); }
+        .modern-v2 .singleView > div > h2:first-child + .listTable > tbody > tr > td[colspan="2"][style*="font-weight:bold"] {
+          padding: 16px 8px 6px !important;
+          color: var(--ui-heading); }
+    .modern-v2 br + .vislog,
+    .modern-v2 br + a > .vislog-browser,
+    .modern-v2 br + .vislog-browser {
+      display: inline-block;
+      margin-top: 4px; } }
+
