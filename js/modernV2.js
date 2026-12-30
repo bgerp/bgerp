@@ -153,7 +153,7 @@ function v2Init(comboLabels, cellLabels, editorCss, uiLabels) {
     var isEmbed = document.documentElement.classList.contains('v2-embed');
     if (!isEmbed) v2InitSidePanel($app, isNarrow);
 
-    // В панела остават само действията по разговора. Другите диалози и списъците се четат на цял екран.
+    // В панела остават действията по разговора и другите диалози (виж openDialogLink). Списъците се четат на цял екран.
     if (isEmbed) {
         if (document.body.classList.contains('narrow')) v2InitMobileQuestion();
         $(document).on('click', 'a[href]', function () {
@@ -1277,6 +1277,40 @@ function v2InitSidePanel($app, isNarrow) {
         return /^\d[a-zA-Z0-9]*$/.test(id) ? id : null;
     }
 
+    // Връзка или бутон на ht::createBtn към разговор. Бутоните с въпрос преди отварянето не се пипат.
+    function dialogLink(element) {
+        var link = element.closest('a[href], [onclick*="/ai_Dialogs/single/"]');
+        if (!link || link.target || link.disabled) return null;
+        var href = link.getAttribute('href');
+        if (href === null) {
+            var click = /^\s*document\.location='([^']+)'/.exec(link.getAttribute('onclick'));
+            href = click && click[1];
+        }
+        if (!href || href.charAt(0) === '#') return null;
+        try { var url = new URL(href, document.baseURI); } catch (e) { return null; }
+        var id = dialogId(url);
+        return id && {source: link, dialog: id, url: url};
+    }
+
+    // Разговорите се отварят в панела от всяко място, за да остане страницата пред потребителя.
+    function openDialogLink(e) {
+        if (e.defaultPrevented || e.button || e.ctrlKey || e.metaKey || e.shiftKey || e.altKey) return;
+        var link = dialogLink(e.target);
+        // Връзките към отворения разговор в самия него са страниците и ходовете му.
+        if (!link || (this !== document && link.dialog === dialogId(this.location))) return;
+        var context = {dialog: link.dialog};
+        if (/^#aiChatQuestion\d+$/.test(link.url.hash)) {
+            // Към определен въпрос: пазим страницата на разговора и мястото в нея.
+            link.url.searchParams.delete('ret_url');
+            link.url.searchParams.set('aidaPanel', '1');
+            context.place = link.url.href;
+        }
+        e.preventDefault();
+        // Пропускаме onclick за презареждане на портала при Назад. Менюто на реда трябва да се затвори.
+        if (!link.source.closest('.rowtoolsGroup')) e.stopPropagation();
+        showPanel(link.source, context);
+    }
+
     function markActiveDialog() {
         $app.find(subjectLinks).each(function () {
             var id = dialogId(this);
@@ -1362,8 +1396,9 @@ function v2InitSidePanel($app, isNarrow) {
         var fresh = source && source.hasAttribute('data-aida-new');
         var url = frame && chatUrl(context);
         var unloaded = frame && !hasChatFrame();
-        var stored = unloaded && readChat();
-        var reload = frame && (fresh || unloaded ||
+        var place = context && context.place;
+        var stored = (unloaded || place) && readChat();
+        var reload = frame && (fresh || unloaded || place ||
             (context && (!input || chatUrl(currentChat()) !== url)));
         var restore = !fresh && stored && (!context || chatUrl(stored) === url);
         if (reload && !restore && ((input && input.value.trim()) || (stored && stored.draft))
@@ -1387,7 +1422,13 @@ function v2InitSidePanel($app, isNarrow) {
                 saveChat(null);
                 setSubject('');
             }
-            loadChat(resume ? chatUrl(resume) : url);
+            // Повторно избраното място е в същия документ: само превъртаме до него.
+            if (place && !unloaded && frame.contentDocument.URL.split('#')[0] === place.split('#')[0]) {
+                resume = null;
+                frame.contentWindow.location.replace(place);
+            } else {
+                loadChat(place || (resume ? chatUrl(resume) : url));
+            }
         } else if (focusOnLoad && input) {
             focusOnLoad = false;
             focusQuestion();
@@ -1465,20 +1506,7 @@ function v2InitSidePanel($app, isNarrow) {
                 if (window.innerWidth < 1300) closePanel();
             });
         }
-        if (dialogList || $app.find('.aiPortal').length) {
-            var dialogLinks = dialogList ? subjectLinks + ', .ai_Dialogs .listRows .rowtoolsGroup a[href]' : '.aiPortal a[href]';
-            $app[0].addEventListener('click', function (e) {
-                if (e.defaultPrevented || e.ctrlKey || e.metaKey || e.shiftKey || e.altKey) return;
-                var link = e.target.closest(dialogLinks);
-                if (!link || link.target) return;
-                var id = dialogId(link);
-                if (!id) return;
-                e.preventDefault();
-                // Пропускаме onclick за презареждане на портала при Назад. В списъка менюто трябва да се затвори.
-                if (!dialogList) e.stopPropagation();
-                showPanel(link, {dialog: id});
-            }, true);
-        }
+        document.addEventListener('click', openDialogLink, true);
         $app[0].addEventListener('mousedown', function (e) {
             clickedRow = documentRow(e.target) || clickedRow;
         }, true);
@@ -1536,6 +1564,7 @@ function v2InitSidePanel($app, isNarrow) {
             activeDocument = doc;
             syncChatLayout();
             doc.addEventListener('keydown', shrinkOnEscape);
+            doc.addEventListener('click', openDialogLink, true);
             doc.defaultView.addEventListener('click', rememberChatView);
             var state = currentChat();
             var input = field();
@@ -1551,7 +1580,7 @@ function v2InitSidePanel($app, isNarrow) {
                 // Два раздела могат да получат еднаква кеширана форма. Ключът е за
                 // едно зареждане на формата и остава същият при повторно изпращане.
                 var clientKey = input.form.elements.clientKey;
-                if (clientKey && (inline || (state && state.dialog && doc.location.search === '?aidaPanel=1'))) {
+                if (clientKey && (inline || (state && state.dialog && /[?&]aidaPanel=1(&|$)/.test(doc.location.search)))) {
                     var bytes = window.crypto.getRandomValues(new Uint8Array(16));
                     clientKey.value = Array.from(bytes, function (n) { return n.toString(16).padStart(2, '0'); }).join('');
                 }
@@ -1563,6 +1592,8 @@ function v2InitSidePanel($app, isNarrow) {
                 watchSubject(doc);
             } else {
                 setSubject('');
+                // Старите записи от документните форми се четат тук, но не се продължават.
+                if (dialogId(doc.location)) newDialog.hidden = false;
             }
             // При първия гласов въпрос диалогът се появява без презареждане на iframe.
             var startForm = doc.querySelector('form.aiChat-newDialog');
