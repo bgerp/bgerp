@@ -8187,11 +8187,13 @@ fieldset.top-tab-content + fieldset.top-tab-content {
 @media screen {
   .modern-v2 [id^="blockPortal_"] > .portal {
     padding: 0 12px 11px; }
-    .modern-v2 [id^="blockPortal_"] > .portal .legend {
+    .modern-v2 [id^="blockPortal_"] > .portal > .legend {
       margin: 0 -12px 8px;
       padding: 9px 12px;
+      overflow-wrap: anywhere;
+      white-space: normal;
       color: var(--ui-heading); }
-      .modern-v2 [id^="blockPortal_"] > .portal .legend a:not(.profile) {
+      .modern-v2 [id^="blockPortal_"] > .portal > .legend a:not(.profile) {
         color: inherit; }
     .modern-v2 [id^="blockPortal_"] > .portal .listTable > tbody > tr.group-by-date-row > td {
       padding-top: 8px !important; }
@@ -8203,12 +8205,47 @@ fieldset.top-tab-content + fieldset.top-tab-content {
         border-radius: 5px;
         font-weight: 600;
         white-space: normal; }
+        .modern-v2 [id^="blockPortal_"] > .portal .portal-cal-day > .title.holiday {
+          color: var(--ui-negative, #b91c1c); }
+        .modern-v2 [id^="blockPortal_"] > .portal .portal-cal-day > .title.sunday,
+        .modern-v2 [id^="blockPortal_"] > .portal .portal-cal-day > .title.saturday {
+          color: var(--ui-positive, #166534); }
+        .modern-v2 [id^="blockPortal_"] > .portal .portal-cal-day > .title:has(> .portal-forecast) {
+          display: flex;
+          flex-wrap: wrap;
+          align-items: center;
+          gap: 2px 6px; }
+      .modern-v2 [id^="blockPortal_"] > .portal .portal-cal-day .portal-forecast {
+        display: inline-grid;
+        grid-template-columns: 5ch 2.4ch 4.5ch auto 26px;
+        align-items: center;
+        justify-items: center;
+        margin-left: auto;
+        color: var(--ui-text-soft);
+        font-size: 0.9em;
+        font-variant-numeric: tabular-nums;
+        white-space: nowrap; }
+        .modern-v2 [id^="blockPortal_"] > .portal .portal-cal-day .portal-forecast .forecast-low,
+        .modern-v2 [id^="blockPortal_"] > .portal .portal-cal-day .portal-forecast .forecast-high {
+          justify-self: end; }
+        .modern-v2 [id^="blockPortal_"] > .portal .portal-cal-day .portal-forecast .forecast-low {
+          color: var(--ui-link); }
+        .modern-v2 [id^="blockPortal_"] > .portal .portal-cal-day .portal-forecast .forecast-high {
+          color: var(--ui-negative, #b91c1c);
+          margin-right: 2px; }
+        .modern-v2 [id^="blockPortal_"] > .portal .portal-cal-day .portal-forecast img {
+          max-width: 24px;
+          max-height: 20px; }
       .modern-v2 [id^="blockPortal_"] > .portal .portal-cal-day.portal-cal-today > .title {
         background: var(--ui-today, #e1fba2); }
       .modern-v2 [id^="blockPortal_"] > .portal .portal-cal-day.portal-cal-tomorrow > .title {
         background: var(--ui-tomorrow, #ebfbc2); }
       .modern-v2 [id^="blockPortal_"] > .portal .portal-cal-day.portal-cal-nextday > .title {
         background: var(--ui-nextday, #f5fde3); }
+    .modern-v2 [id^="blockPortal_"] > .portal table.mc-header a {
+      color: var(--ui-link); }
+    .modern-v2 [id^="blockPortal_"] > .portal table.mc-calendar td.mc-holiday {
+      color: var(--ui-negative, #b91c1c); }
     .modern-v2 [id^="blockPortal_"] > .portal .progress[style*="--task-progress"] {
       display: inline-block;
       min-width: 34px;
@@ -8221,6 +8258,171 @@ fieldset.top-tab-content + fieldset.top-tab-content {
         border-radius: 3px;
         margin-top: 3px;
         background: linear-gradient(to right, var(--ui-accent-strong-text, var(--ui-accent-strong)) var(--task-progress), var(--ui-bg-muted) var(--task-progress)); }
+
+  /*
+   * Място за имената и поне една видима колона от графиката.
+   */  .wide.modern-v2 .portal-tasks-gantt {
+    min-width: 130px; }
+
+    .modern-v2 .portal-tasks-gantt .gantt-period {
+      color: var(--ui-text-soft);
+      font-variant-numeric: tabular-nums;
+      white-space: normal;
+      overflow-wrap: normal; }
+    .modern-v2 .portal-tasks-gantt .scrolling-holder {
+      display: block;
+      max-height: clamp(240px, 50vh, 480px);
+      overflow: auto !important;
+      isolation: isolate;
+      border-radius: 6px;
+      scrollbar-gutter: stable;
+      scrollbar-width: thin;
+      scrollbar-color: var(--ui-scrollbar) var(--ui-bg-soft); }
+    .modern-v2 .portal-tasks-gantt .gantt-holder {
+      border-spacing: 0; }
+      .modern-v2 .portal-tasks-gantt .gantt-holder > tbody > tr > td:first-child {
+        position: sticky;
+        left: 0;
+        z-index: 1002;
+        width: 1%;
+        background: var(--ui-surface); }
+    .modern-v2 .portal-tasks-gantt .scroll-table {
+      width: auto !important;
+      overflow: visible;
+      border: none;
+      margin: 0; }
+      .modern-v2 .portal-tasks-gantt .gantt-table th,
+      .modern-v2 .portal-tasks-gantt .gantt-table td,
+      .modern-v2 .portal-tasks-gantt .gantt-tasks th,
+      .modern-v2 .portal-tasks-gantt .gantt-tasks td {
+        border-color: var(--ui-border);
+        vertical-align: middle; }
+      .modern-v2 .portal-tasks-gantt .gantt-table tr:not(.gantt-header) > td,
+      .modern-v2 .portal-tasks-gantt .gantt-tasks tr:not(.gantt-header) > td {
+        height: 23px !important; }
+      .modern-v2 .portal-tasks-gantt .gantt-table .gantt-header,
+      .modern-v2 .portal-tasks-gantt .gantt-tasks .gantt-header {
+        position: sticky;
+        top: 0;
+        z-index: 1001;
+        background: var(--ui-bg-muted);
+        color: var(--ui-heading); }
+        .modern-v2 .portal-tasks-gantt .gantt-table .gantt-header:nth-child(2),
+        .modern-v2 .portal-tasks-gantt .gantt-tasks .gantt-header:nth-child(2) {
+          top: 30px;
+          background: var(--ui-bg-soft); }
+      .modern-v2 .portal-tasks-gantt .gantt-table .other-bg,
+      .modern-v2 .portal-tasks-gantt .gantt-tasks .other-bg {
+        background: var(--ui-bg-soft); }
+      .modern-v2 .portal-tasks-gantt .gantt-table .holiday,
+      .modern-v2 .portal-tasks-gantt .gantt-tasks .holiday {
+        color: var(--ui-negative, #b91c1c); }
+      .modern-v2 .portal-tasks-gantt .gantt-table .saturday,
+      .modern-v2 .portal-tasks-gantt .gantt-table .sunday,
+      .modern-v2 .portal-tasks-gantt .gantt-tasks .saturday,
+      .modern-v2 .portal-tasks-gantt .gantt-tasks .sunday {
+        color: var(--ui-positive, #166534); }
+    .modern-v2 .portal-tasks-gantt .gantt-tasks td {
+      padding: 0 6px;
+      font-size: 0.88em;
+      border-right: 1px solid var(--ui-border-strong); }
+      .modern-v2 .portal-tasks-gantt .gantt-tasks td a.profile {
+        display: block;
+        max-width: 10;
+        padding-block: 0;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        line-height: 20px; }
+    .modern-v2 .portal-tasks-gantt .gantt-table th {
+      min-width: 24px; }
+    .modern-v2 .portal-tasks-gantt .gantt-task {
+      height: 14px;
+      line-height: 14px;
+      padding-top: 0;
+      border-radius: 3px;
+      box-shadow: none; }
+      .modern-v2 .portal-tasks-gantt .gantt-task:not(.gantt-progress) {
+        opacity: 1;
+        box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--ui-heading) 30%, rgba(0, 0, 0, 0)); }
+      .modern-v2 .portal-tasks-gantt .gantt-task:hover {
+        outline: 1px solid var(--ui-heading); }
+    .modern-v2 .portal-tasks-gantt .current-line {
+      background: rgba(120, 130, 145, 0.08);
+      border-color: var(--ui-negative, #b91c1c) !important; }
+    .modern-v2 .portal-tasks-gantt .future-block {
+      background: rgba(22, 163, 74, 0.08); }
+
+    .modern-v2 [id^="blockPortal_"] > .portal .portalNews,
+    .modern-v2 [id^="blockPortal_"] > .portal .aiPortal,
+    .modern-v2 [id^="blockPortal_"] > .portal .threadSubTitle,
+    .modern-v2 [id^="blockPortal_"] > .portal .subscription-usage,
+    .modern-v2 [id^="blockPortal_"] > .portal .portalZones {
+      overflow-wrap: anywhere; }
+    .modern-v2 [id^="blockPortal_"] > .portal .portalNews .portalLatestThreads.state-opened a {
+      color: var(--ui-positive, #166534); }
+    .modern-v2 [id^="blockPortal_"] > .portal .aiPortal-time,
+    .modern-v2 [id^="blockPortal_"] > .portal .aiPortal-empty,
+    .modern-v2 [id^="blockPortal_"] > .portal .portalAuthorTitle {
+      color: var(--ui-text-soft); }
+    .modern-v2 [id^="blockPortal_"] > .portal .subscription-usage {
+      padding: 0; }
+      .modern-v2 [id^="blockPortal_"] > .portal .subscription-usage .secondary,
+      .modern-v2 [id^="blockPortal_"] > .portal .subscription-usage .subscription-usage-note,
+      .modern-v2 [id^="blockPortal_"] > .portal .subscription-usage .subscription-usage-remaining,
+      .modern-v2 [id^="blockPortal_"] > .portal .subscription-usage .subscription-usage-date {
+        color: var(--ui-text-soft); }
+      .modern-v2 [id^="blockPortal_"] > .portal .subscription-usage .subscription-usage-note.blocked {
+        color: var(--ui-negative, #b91c1c); }
+      .modern-v2 [id^="blockPortal_"] > .portal .subscription-usage .subscription-usage-balance {
+        flex-wrap: wrap; }
+      .modern-v2 [id^="blockPortal_"] > .portal .subscription-usage .subscription-usage-grants,
+      .modern-v2 [id^="blockPortal_"] > .portal .subscription-usage .subscription-usage-company {
+        border-color: var(--ui-border); }
+      .modern-v2 [id^="blockPortal_"] > .portal .subscription-usage .subscription-usage-bar {
+        background: var(--ui-bg-muted); }
+    .modern-v2 [id^="blockPortal_"] > .portal .zoneTitle {
+      background: var(--ui-bg-muted);
+      color: var(--ui-heading);
+      text-shadow: none; }
+      .modern-v2 [id^="blockPortal_"] > .portal .zoneTitle a {
+        color: var(--ui-link) !important; }
+      .modern-v2 [id^="blockPortal_"] > .portal .zoneTitle .lockers {
+        color: #111827 !important; }
+    .modern-v2 [id^="blockPortal_"] > .portal .zoneRow {
+      border-color: var(--ui-border); }
+
+    .modern-v2 .ibex_drivers_IbexPrices > .portal .legend span[style*="color: black"] {
+      color: var(--ui-text-soft) !important; }
+    .modern-v2 .ibex_drivers_IbexPrices > .portal .legend span[style*="color: blue"] {
+      color: var(--ui-link) !important; }
+    .modern-v2 .ibex_drivers_IbexPrices > .portal .legend span[style*="color: green"] {
+      color: var(--ui-positive, #166534) !important; }
+    .modern-v2 .ibex_drivers_IbexPrices > .portal .legend span[style*="color: orange"] {
+      color: var(--ui-warning, #92400e) !important; }
+    .modern-v2 .ibex_drivers_IbexPrices > .portal .legend span[style*="color: red"] {
+      color: var(--ui-negative, #b91c1c) !important; }
+    .modern-v2 .ibex_drivers_IbexPrices > .portal .chart:not(:has(.group)) {
+      display: none; }
+    .modern-v2 .ibex_drivers_IbexPrices > .portal .chart:has(.group) {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(35px, 1fr));
+      row-gap: 12px; }
+    .modern-v2 .ibex_drivers_IbexPrices > .portal .bar {
+      flex-shrink: 1; }
+    .modern-v2 .ibex_drivers_IbexPrices > .portal .bars:hover,
+    .modern-v2 .ibex_drivers_IbexPrices > .portal .bar:hover {
+      z-index: 3; }
+    .modern-v2 .ibex_drivers_IbexPrices > .portal .hour-label {
+      color: var(--ui-text-soft); }
+
+  .modern-v2 .acc_drivers_TotalRepPortal canvas {
+    max-width: 100%;
+    height: auto !important; }
+
+    .modern-v2 .zenquotes_drivers_UpdateQuotesBlock > .portal > .legend + div > div:first-child {
+      color: var(--ui-text) !important; }
+    .modern-v2 .zenquotes_drivers_UpdateQuotesBlock > .portal > .legend + div > div:last-child {
+      color: var(--ui-text-soft) !important; }
 
     .modern-v2 .bgerp_drivers_Notifications .notification-active:before {
       content: "";
@@ -8244,7 +8446,21 @@ fieldset.top-tab-content + fieldset.top-tab-content {
       background: var(--ui-accent-soft); }
 
     .wide.modern-v2 [id^="blockPortal_"] > .portal > .legend {
-      padding-right: 42px; }
+      padding-right: 46px; }
+    .wide.modern-v2 [id^="blockPortal_"] > .portal > .legend:has(> .portal-filter) {
+      contain: inline-size;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 5px; }
+      .wide.modern-v2 [id^="blockPortal_"] > .portal > .legend:has(> .portal-filter) > .clearfix21 {
+        display: none; }
+      .wide.modern-v2 [id^="blockPortal_"] > .portal > .legend:has(> .portal-filter) .portal-filter {
+        margin: 0 0 0 auto;
+        max-width: 100%; }
+      .wide.modern-v2 [id^="blockPortal_"] > .portal > .legend:has(> .portal-filter) .hFormField {
+        max-width: 100%;
+        margin: 0; }
     .wide.modern-v2 [id^="blockPortal_"] > .portal .v2-block-toggle {
       position: absolute;
       top: 4px;

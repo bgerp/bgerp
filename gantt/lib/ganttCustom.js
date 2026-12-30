@@ -4,6 +4,23 @@ function ganttInit() {
 		if (!elem.is(':visible') || elem.data('ganttRendered')) return;
 		elem.data('ganttRendered', true);
 		ganttRender(elem, JSON.parse(elem.attr('data-gantt')));
+		// В портала отварянето на страничните панели променя ширината без window.resize.
+		if (window.ResizeObserver && elem.closest('.modern-v2 .portal-tasks-gantt').length) {
+			if (!elem.data('ganttWidth')) {
+				var timer;
+				var observer = new ResizeObserver(function () {
+					clearTimeout(timer);
+					timer = setTimeout(function () {
+						var width = elem[0].clientWidth;
+						if (!width || width === elem.data('ganttWidth')) return;
+						elem.empty().removeData('ganttRendered');
+						ganttInit();
+					}, 100);
+				});
+				observer.observe(this);
+			}
+			elem.data('ganttWidth', this.clientWidth);
+		}
 	});
 }
 

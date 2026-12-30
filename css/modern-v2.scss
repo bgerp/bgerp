@@ -7410,9 +7410,11 @@ fieldset.top-tab-content + fieldset.top-tab-content {
 @media screen {
     .modern-v2 [id^="blockPortal_"] > .portal {
         padding: 0 12px 11px;
-        .legend {
+        > .legend {
             margin: 0 -12px 8px;
             padding: 9px 12px;
+            overflow-wrap: anywhere;
+            white-space: normal;
             color: $ui-heading;
             a:not(.profile) { color: inherit; }
         }
@@ -7425,11 +7427,36 @@ fieldset.top-tab-content + fieldset.top-tab-content {
                 border-radius: 5px;
                 font-weight: 600;
                 white-space: normal;
+                &.holiday { color: var(--ui-negative, #b91c1c); }
+                &.sunday, &.saturday { color: var(--ui-positive, #166534); }
+                &:has(> .portal-forecast) {
+                    display: flex;
+                    flex-wrap: wrap;
+                    align-items: center;
+                    gap: 2px 6px;
+                }
+            }
+            .portal-forecast {
+                display: inline-grid;
+                grid-template-columns: unquote("5ch 2.4ch 4.5ch auto 26px");
+                align-items: center;
+                justify-items: center;
+                margin-left: auto;
+                color: $ui-text-soft;
+                font-size: 0.9em;
+                font-variant-numeric: tabular-nums;
+                white-space: nowrap;
+                .forecast-low, .forecast-high { justify-self: end; }
+                .forecast-low { color: $ui-link; }
+                .forecast-high { color: var(--ui-negative, #b91c1c); margin-right: 2px; }
+                img { max-width: 24px; max-height: 20px; }
             }
             &.portal-cal-today > .title { background: var(--ui-today, #e1fba2); }
             &.portal-cal-tomorrow > .title { background: var(--ui-tomorrow, #ebfbc2); }
             &.portal-cal-nextday > .title { background: var(--ui-nextday, #f5fde3); }
         }
+        table.mc-header a { color: $ui-link; }
+        table.mc-calendar td.mc-holiday { color: var(--ui-negative, #b91c1c); }
         .progress[style*="--task-progress"] {
             display: inline-block;
             min-width: 34px;
@@ -7445,6 +7472,137 @@ fieldset.top-tab-content + fieldset.top-tab-content {
             }
         }
     }
+    /* Място за имената и поне една видима колона от графиката. */
+    .wide.modern-v2 .portal-tasks-gantt { min-width: 130px; }
+    .modern-v2 .portal-tasks-gantt {
+        .gantt-period {
+            color: $ui-text-soft;
+            font-variant-numeric: tabular-nums;
+            white-space: normal;
+            overflow-wrap: normal;
+        }
+        .scrolling-holder {
+            display: block;
+            max-height: unquote("clamp(240px, 50vh, 480px)");
+            overflow: auto !important;
+            isolation: isolate;
+            border-radius: $ui-radius-sm;
+            // Ширината за изчисляване на задачите не зависи от появата на вертикален скрол.
+            scrollbar-gutter: stable;
+            scrollbar-width: thin;
+            scrollbar-color: var(--ui-scrollbar) $ui-bg-soft;
+        }
+        .gantt-holder {
+            border-spacing: 0;
+            > tbody > tr > td:first-child {
+                position: sticky;
+                left: 0;
+                z-index: 1002;
+                width: 1%;
+                background: $ui-surface;
+            }
+        }
+        .scroll-table {
+            width: auto !important;
+            overflow: visible;
+            border: none;
+            margin: 0;
+        }
+        .gantt-table, .gantt-tasks {
+            th, td {
+                border-color: $ui-border;
+                vertical-align: middle;
+            }
+            tr:not(.gantt-header) > td { height: 23px !important; }
+            .gantt-header {
+                position: sticky;
+                top: 0;
+                z-index: 1001;
+                background: $ui-bg-muted;
+                color: $ui-heading;
+                &:nth-child(2) { top: 30px; background: $ui-bg-soft; }
+            }
+            .other-bg { background: $ui-bg-soft; }
+            .holiday { color: var(--ui-negative, #b91c1c); }
+            .saturday, .sunday { color: var(--ui-positive, #166534); }
+        }
+        .gantt-tasks td {
+            padding: 0 6px;
+            font-size: 0.88em;
+            border-right: 1px solid $ui-border-strong;
+            a.profile {
+                display: block;
+                max-width: 10ch;
+                padding-block: 0;
+                overflow: hidden;
+                text-overflow: ellipsis;
+                line-height: 20px;
+            }
+        }
+        .gantt-table th { min-width: 24px; }
+        .gantt-task {
+            height: 14px;
+            line-height: 14px;
+            padding-top: 0;
+            border-radius: 3px;
+            box-shadow: none;
+            &:not(.gantt-progress) {
+                opacity: 1;
+                box-shadow: inset 0 0 0 1px color-mix(in srgb, $ui-heading 30%, transparent);
+            }
+            &:hover { outline: 1px solid $ui-heading; }
+        }
+        .current-line { background: rgba(120, 130, 145, 0.08); border-color: var(--ui-negative, #b91c1c) !important; }
+        .future-block { background: rgba($st-opened, 0.08); }
+    }
+
+    .modern-v2 [id^="blockPortal_"] > .portal {
+        .portalNews, .aiPortal, .threadSubTitle, .subscription-usage, .portalZones {
+            overflow-wrap: anywhere;
+        }
+        .portalNews .portalLatestThreads.state-opened a { color: var(--ui-positive, #166534); }
+        .aiPortal-time, .aiPortal-empty, .portalAuthorTitle { color: $ui-text-soft; }
+        .subscription-usage {
+            padding: 0;
+            .secondary, .subscription-usage-note, .subscription-usage-remaining, .subscription-usage-date {
+                color: $ui-text-soft;
+            }
+            .subscription-usage-note.blocked { color: var(--ui-negative, #b91c1c); }
+            .subscription-usage-balance { flex-wrap: wrap; }
+            .subscription-usage-grants, .subscription-usage-company { border-color: $ui-border; }
+            .subscription-usage-bar { background: $ui-bg-muted; }
+        }
+        .zoneTitle {
+            background: $ui-bg-muted;
+            color: $ui-heading;
+            text-shadow: none;
+            a { color: $ui-link !important; }
+            .lockers { color: #111827 !important; }
+        }
+        .zoneRow { border-color: $ui-border; }
+    }
+    .modern-v2 .ibex_drivers_IbexPrices > .portal {
+        .legend span[style*="color: black"] { color: $ui-text-soft !important; }
+        .legend span[style*="color: blue"] { color: $ui-link !important; }
+        .legend span[style*="color: green"] { color: var(--ui-positive, #166534) !important; }
+        .legend span[style*="color: orange"] { color: var(--ui-warning, #92400e) !important; }
+        .legend span[style*="color: red"] { color: var(--ui-negative, #b91c1c) !important; }
+        .chart:not(:has(.group)) { display: none; }
+        .chart:has(.group) {
+            display: grid;
+            grid-template-columns: unquote("repeat(auto-fit, minmax(35px, 1fr))");
+            row-gap: 12px;
+        }
+        .bar { flex-shrink: 1; }
+        .bars:hover, .bar:hover { z-index: 3; }
+        .hour-label { color: $ui-text-soft; }
+    }
+    .modern-v2 .acc_drivers_TotalRepPortal canvas { max-width: 100%; height: auto !important; }
+    .modern-v2 .zenquotes_drivers_UpdateQuotesBlock > .portal > .legend + div {
+        > div:first-child { color: $ui-text !important; }
+        > div:last-child { color: $ui-text-soft !important; }
+    }
+
     .modern-v2 .bgerp_drivers_Notifications {
         .notification-active:before {
             content: "";
@@ -7469,7 +7627,18 @@ fieldset.top-tab-content + fieldset.top-tab-content {
         }
     }
     .wide.modern-v2 [id^="blockPortal_"] > .portal {
-        > .legend { padding-right: 42px; }
+        > .legend { padding-right: 46px; }
+        > .legend:has(> .portal-filter) {
+            // Отварянето на търсачката не трябва да разширява колоната на портала.
+            contain: inline-size;
+            display: flex;
+            flex-wrap: wrap;
+            align-items: center;
+            gap: 5px;
+            > .clearfix21 { display: none; }
+            .portal-filter { margin: 0 0 0 auto; max-width: 100%; }
+            .hFormField { max-width: 100%; margin: 0; }
+        }
         .v2-block-toggle {
             position: absolute;
             top: 4px;
