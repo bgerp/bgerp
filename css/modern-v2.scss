@@ -989,21 +989,40 @@ body > *, .v2-sidebar > * {
     color: $ui-text-muted;
 }
 
-/* известия: един линк (#nCntLink) - камбанка като фон и броят до нея;
-   при неразгледани известия пилът е червен, иначе е само камбанка */
+/* Камбанката и броят водят към портала, а стрелката отваря списъка. */
 $v2-bell: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='18' height='18' viewBox='0 0 24 24' fill='none' stroke='%234b5563' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M10 5a2 2 0 1 1 4 0a7 7 0 0 1 4 6v3a4 4 0 0 0 2 3h-16a4 4 0 0 0 2 -3v-3a7 7 0 0 1 4 -6'/%3E%3Cpath d='M9 17v1a3 3 0 0 0 6 0v-1'/%3E%3C/svg%3E");
 $v2-bell-red: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='18' height='18' viewBox='0 0 24 24' fill='none' stroke='%23dc2626' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M10 5a2 2 0 1 1 4 0a7 7 0 0 1 4 6v3a4 4 0 0 0 2 3h-16a4 4 0 0 0 2 -3v-3a7 7 0 0 1 4 -6'/%3E%3Cpath d='M9 17v1a3 3 0 0 0 6 0v-1'/%3E%3C/svg%3E");
 
 .v2-notify {
     display: inline-flex;
     flex: 0 0 auto;
+    > button.v2-dropdown-toggle {
+        justify-content: center;
+        width: 32px;
+        height: 36px;
+        margin: 0;
+        padding: 0 3px 0 0 !important;
+        border: 1px solid transparent !important;
+        border-left: none !important;
+        border-radius: 0 999px 999px 0 !important;
+        box-shadow: none;
+        color: $ui-text-soft;
+        &:after {
+            margin-left: 0;
+            border-color: currentColor;
+        }
+    }
+    > a:focus-visible, > button:focus-visible {
+        outline: 2px solid $ui-link;
+        outline-offset: 1px;
+    }
     > a {
         display: inline-flex;
         align-items: center;
         height: 36px;
         box-sizing: border-box;
         padding: 0 9px 0 34px;
-        border-radius: 999px;
+        border-radius: 999px 0 0 999px;
         border: 1px solid transparent;
         background: $v2-bell no-repeat 9px center;
         color: $ui-text !important;
@@ -1022,15 +1041,16 @@ $v2-bell-red: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' 
             font-size: 0;
             background-position: center;
         }
-        /* има неразгледани: червен пил с броя */
         &.haveNtf {
             background-image: $v2-bell-red;
-            background-color: #fef2f2;
-            border-color: #fecaca;
-            color: #b91c1c !important;
-            &:hover {
-                background-color: #fee2e2;
-            }
+        }
+    }
+    > a.haveNtf, > .haveNtf + button.v2-dropdown-toggle {
+        background-color: #fef2f2;
+        border-color: #fecaca !important;
+        color: #b91c1c !important;
+        &:hover {
+            background-color: #fee2e2;
         }
     }
 }
@@ -4698,6 +4718,7 @@ $bookmark-width: 280px;
         gap: 4px;
         .v2-search { min-width: 36px; }
         .v2-topbar-brand { display: none; }
+        .v2-notify > button.v2-dropdown-toggle { width: 40px; }
     }
 }
 
@@ -6604,9 +6625,9 @@ fieldset.top-tab-content + fieldset.top-tab-content {
             background-color: $ui-text-muted;
             background-color: color-mix(in srgb, $ui-bg-muted, $ui-text);
         }
-        .v2-notify .haveNtf {
+        .v2-notify .haveNtf, .v2-notify .haveNtf + .v2-dropdown-toggle {
             background-color: #3c212b;
-            border-color: #73323f;
+            border-color: #73323f !important;
             color: #ffa1aa !important;
             &:hover { background-color: #562936; }
         }

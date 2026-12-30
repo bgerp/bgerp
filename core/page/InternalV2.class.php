@@ -202,6 +202,7 @@ class core_page_InternalV2 extends core_page_InternalModern
         $portal = array('bgerp_Portal', 'Show', '#' => 'notificationsPortal');
         $pending = tr('Неразгледани известия');
         $none = tr('Няма неразгледани известия||No pending notifications');
+        $listTitle = ht::escapeAttr(tr('Списък с известия||Notification list'));
         $title = $count ? $pending : $none;
         if ($count) {
             $this->append("({$count}) ", 'PAGE_TITLE');
@@ -210,7 +211,6 @@ class core_page_InternalV2 extends core_page_InternalModern
         $bell = ht::createLink((string) $count, $portal, null, array(
             'id' => 'nCntLink', 'class' => $count ? 'haveNtf' : 'noNtf',
             'title' => $title, 'aria-label' => $count ? "{$title} ({$count})" : $title,
-            'aria-controls' => 'v2-notifications', 'aria-expanded' => 'false',
             'data-pending' => $pending, 'data-none' => $none,
             'data-recent' => tr('Последни известия||Recent notifications'),
             'data-loading' => tr('Зареждане') . '…',
@@ -221,6 +221,8 @@ class core_page_InternalV2 extends core_page_InternalModern
             'data-bell-url' => toUrl(array('bgerp_Notifications', 'Bell')),
         ));
         $menu = new ET("[#BELL#]
+            <button type='button' class='v2-dropdown-toggle' title='{$listTitle}' aria-label='{$listTitle}'
+                    aria-controls='v2-notifications' aria-expanded='false'></button>
             <section id='v2-notifications' aria-labelledby='v2-notifications-title'>
                 <div class='v2-notify-head' aria-live='polite'>
                     <button type='button' class='v2-notify-new' hidden><span aria-hidden='true'>&#8593;</span> |Нови известия||New notifications|*</button>

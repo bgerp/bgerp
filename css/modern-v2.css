@@ -822,19 +822,36 @@ body > *,
   color: var(--ui-text-muted); }
 
 /*
- * известия: един линк (#nCntLink) - камбанка като фон и броят до нея;
- * при неразгледани известия пилът е червен, иначе е само камбанка
+ * Камбанката и броят водят към портала, а стрелката отваря списъка.
  */
 .v2-notify {
   display: inline-flex;
   flex: 0 0 auto; }
+  .v2-notify > button.v2-dropdown-toggle {
+    justify-content: center;
+    width: 32px;
+    height: 36px;
+    margin: 0;
+    padding: 0 3px 0 0 !important;
+    border: 1px solid rgba(0, 0, 0, 0) !important;
+    border-left: none !important;
+    border-radius: 0 999px 999px 0 !important;
+    box-shadow: none;
+    color: var(--ui-text-soft); }
+    .v2-notify > button.v2-dropdown-toggle:after {
+      margin-left: 0;
+      border-color: currentColor; }
+  .v2-notify > a:focus-visible,
+  .v2-notify > button:focus-visible {
+    outline: 2px solid var(--ui-link);
+    outline-offset: 1px; }
   .v2-notify > a {
     display: inline-flex;
     align-items: center;
     height: 36px;
     box-sizing: border-box;
     padding: 0 9px 0 34px;
-    border-radius: 999px;
+    border-radius: 999px 0 0 999px;
     border: 1px solid rgba(0, 0, 0, 0);
     background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='18' height='18' viewBox='0 0 24 24' fill='none' stroke='%234b5563' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M10 5a2 2 0 1 1 4 0a7 7 0 0 1 4 6v3a4 4 0 0 0 2 3h-16a4 4 0 0 0 2 -3v-3a7 7 0 0 1 4 -6'/%3E%3Cpath d='M9 17v1a3 3 0 0 0 6 0v-1'/%3E%3C/svg%3E") no-repeat 9px center;
     color: var(--ui-text) !important;
@@ -845,9 +862,6 @@ body > *,
     transition: background-color 0.15s ease;
         /*
      * няма неразгледани: само камбанката, без число
-     */
-        /*
-     * има неразгледани: червен пил с броя
      */ }
     .v2-notify > a:hover {
       background-color: var(--ui-bg-hover); }
@@ -857,12 +871,15 @@ body > *,
       font-size: 0;
       background-position: center; }
     .v2-notify > a.haveNtf {
-      background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='18' height='18' viewBox='0 0 24 24' fill='none' stroke='%23dc2626' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M10 5a2 2 0 1 1 4 0a7 7 0 0 1 4 6v3a4 4 0 0 0 2 3h-16a4 4 0 0 0 2 -3v-3a7 7 0 0 1 4 -6'/%3E%3Cpath d='M9 17v1a3 3 0 0 0 6 0v-1'/%3E%3C/svg%3E");
-      background-color: #fef2f2;
-      border-color: #fecaca;
-      color: #b91c1c !important; }
-      .v2-notify > a.haveNtf:hover {
-        background-color: #fee2e2; }
+      background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='18' height='18' viewBox='0 0 24 24' fill='none' stroke='%23dc2626' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M10 5a2 2 0 1 1 4 0a7 7 0 0 1 4 6v3a4 4 0 0 0 2 3h-16a4 4 0 0 0 2 -3v-3a7 7 0 0 1 4 -6'/%3E%3Cpath d='M9 17v1a3 3 0 0 0 6 0v-1'/%3E%3C/svg%3E"); }
+  .v2-notify > a.haveNtf,
+  .v2-notify > .haveNtf + button.v2-dropdown-toggle {
+    background-color: #fef2f2;
+    border-color: #fecaca !important;
+    color: #b91c1c !important; }
+    .v2-notify > a.haveNtf:hover,
+    .v2-notify > .haveNtf + button.v2-dropdown-toggle:hover {
+      background-color: #fee2e2; }
 
 #v2-notifications {
   display: none;
@@ -5142,7 +5159,9 @@ html:not(.v2-dark) .modern-v2 #fileDetail .webdrvIframe {
     #framecontentTop.v2-topbar .v2-search {
       min-width: 36px; }
     #framecontentTop.v2-topbar .v2-topbar-brand {
-      display: none; } }
+      display: none; }
+    #framecontentTop.v2-topbar .v2-notify > button.v2-dropdown-toggle {
+      width: 40px; } }
 
 /*
  * До известията, профила и панела остава място само за лупа.
@@ -7091,11 +7110,13 @@ fieldset.top-tab-content + fieldset.top-tab-content {
     html.v2-dark .core_Packs .elem-img {
       background-color: var(--ui-text-muted);
       background-color: color-mix(in srgb, var(--ui-bg-muted), var(--ui-text)); }
-    html.v2-dark .v2-notify .haveNtf {
+    html.v2-dark .v2-notify .haveNtf,
+    html.v2-dark .v2-notify .haveNtf + .v2-dropdown-toggle {
       background-color: #3c212b;
-      border-color: #73323f;
+      border-color: #73323f !important;
       color: #ffa1aa !important; }
-      html.v2-dark .v2-notify .haveNtf:hover {
+      html.v2-dark .v2-notify .haveNtf:hover,
+      html.v2-dark .v2-notify .haveNtf + .v2-dropdown-toggle:hover {
         background-color: #562936; }
       html.v2-dark .rowtoolsGroup.iw-contextMenu > a,
       html.v2-dark .rowtoolsGroup.iw-contextMenu > span:not(.highlight) {

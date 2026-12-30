@@ -54,12 +54,11 @@ function v2Init(comboLabels, cellLabels, editorCss) {
     v2InitNotifications();
     $(document).on('click', '.v2-dropdown > .v2-dropdown-toggle', function (e) {
         e.preventDefault();
-        e.stopPropagation();
         var $dd = $(this).parent();
         var open = $dd.hasClass('open');
         v2CloseDropdowns();
         if (!open) {
-            $dd.addClass('open');
+            $dd.addClass('open').trigger('v2open');
         }
     });
 
@@ -114,7 +113,7 @@ function v2Init(comboLabels, cellLabels, editorCss) {
     $(document).on('keydown', function (e) {
         if (e.key == 'Escape') {
             $('.v2-search').removeClass('open');
-            if ($('.v2-notify.open').length) $('#nCntLink').trigger('focus');
+            $('.v2-notify.open > .v2-dropdown-toggle').trigger('focus');
             v2CloseDropdowns();
             $app.removeClass('v2-sidebar-open');
         }
@@ -185,7 +184,7 @@ function v2CloseDropdowns() {
 }
 
 
-/** Зареждаме известията само при отваряне на камбанката. */
+/** Камбанката води към портала. Зареждаме списъка само при отваряне от стрелката. */
 function v2InitNotifications() {
     var $menu = $('.v2-notify');
     var $bell = $menu.children('#nCntLink[data-bell-url]');
@@ -193,6 +192,7 @@ function v2InitNotifications() {
 
     var labels = $bell[0].dataset;
     var count = Number($bell.text());
+    var $toggle = $menu.children('.v2-dropdown-toggle');
     var $title = $menu.find('#v2-notifications-title');
     var $new = $menu.find('.v2-notify-new');
     var $newCount = $('<span>').appendTo($new);
@@ -348,31 +348,25 @@ function v2InitNotifications() {
         this.setAttribute('aria-label', count ? this.title + ' (' + count + ')' : this.title);
         if ($menu.hasClass('open')) load(0);
     });
-    $bell.on('click', function (e) {
-        if (modifiedClick(e)) return;
-        e.preventDefault();
-        var open = $menu.hasClass('open');
-        v2CloseDropdowns();
-        if (open) return;
+    $menu.on('v2open', function () {
         // Запазваме място за редовете, за да не се измества "Към портала" при зареждане.
         $list.css('height', 7 * Math.min(count || 10, 10) + 'em');
-        $menu.addClass('open');
-        $bell.attr('aria-expanded', 'true');
+        $toggle.attr('aria-expanded', 'true');
         load(0);
     });
     $menu.on('v2close', function () {
         if (request) request.abort();
-        $bell.attr('aria-expanded', 'false');
+        $toggle.attr('aria-expanded', 'false');
     });
     $menu.on('click', '.v2-notify-close', function () {
         v2CloseDropdowns();
-        $bell.trigger('focus');
+        $toggle.trigger('focus');
     });
-    $menu.on('click', '#v2-notifications a', function (e) {
+    $menu.on('click', 'a', function (e) {
         if (count && $items[0].contains(this)) {
             version = '';
             render_forceReloadAfterBack();
-        } else if ($(this).hasClass('v2-notify-portal') && !modifiedClick(e)) {
+        } else if ((this === $bell[0] || $(this).hasClass('v2-notify-portal')) && !modifiedClick(e)) {
             // На самия мобилен портал промяната само на # не презарежда разделите.
             var $tab = $('.swipe-tabs .swipe-tab.bgerp_drivers_Notifications').first();
             if ($tab.length && this.pathname === location.pathname && this.search === location.search) {
