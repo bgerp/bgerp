@@ -77,6 +77,12 @@ class purchase_CustomsDeclarationDetails extends deals_CustomsDeclarationDetails
 
 
     /**
+     * Полетата, които се записват при активиране, ако не са попълнени (@see setLiveValues)
+     */
+    public $liveFields = 'tariffCode,originCountryId,dutyRate,dutyAmount,vatBase,vatAmount';
+
+
+    /**
      * Сумите, показвани една под друга в обща колона (колона => поле => надпис)
      */
     public $amountColumns = array('values' => array('invoiceAmount' => 'Фактурна', 'additions' => 'Добавки', 'customsValue' => 'Митническа', 'postEntryCosts' => 'След въвеждане'), 'taxes' => array('dutyAmount' => 'Мито', 'vatAmount' => 'ДДС'));
@@ -97,12 +103,16 @@ class purchase_CustomsDeclarationDetails extends deals_CustomsDeclarationDetails
         // Транспортът след въвеждане в ЕС (BA) не е в митническата стойност, но е в основата за ДДС (чл. 55 ЗДДС)
         $this->FLD('postEntryCosts', 'double(decimals=2,min=0)', 'caption=Стойност->След въвеждане,after=customsValue,hint=Добавка BA - транспорт след въвеждане в ЕС|*, |влиза само в основата за ДДС');
 
-        $this->FLD('dutyRate', 'percent(min=0)', 'caption=Данъци->Мито');
+        $this->FLD('dutyRate', 'percent(min=0)', 'caption=Данъци->Мито,hint=Ако е празно се взима стандартното мито от TARIC по кода и произхода');
         $this->FLD('dutyAmount', 'double(decimals=2,min=0)', 'caption=Мито->Сума,input=none');
         $this->FLD('vatBase', 'double(decimals=2,min=0)', 'caption=ДДС->Основа,input=none');
         $this->FLD('vatRate', 'percent(min=0)', 'caption=Данъци->ДДС');
         $this->FLD('vatAmount', 'double(decimals=2,min=0)', 'caption=ДДС->Сума,input=none');
         self::setAdditionalFields($this);
+
+        // Предложеното мито зависи от тях, а въведеното остава
+        $this->setField('tariffCode', 'refreshForm');
+        $this->setField('originCountryId', 'refreshForm');
     }
 
 
@@ -113,11 +123,97 @@ class purchase_CustomsDeclarationDetails extends deals_CustomsDeclarationDetails
     {
         $form = &$data->form;
 
-        // Празната ставка е "без ДДС", затова се предлага само на нов ред или при смяна на артикула
+        // Празната ставка е "без ДДС", затова се предлага само на нов ред или при смяна на артикула (тогава липсва в заявката)
         $form->setField('vatRate', array('placeholder' => tr('Без ДДС')));
-        if (empty($form->rec->id) || ($form->cmd ?? null) == 'refresh') {
+        if (($form->cmd ?? null) == 'refresh' ? Request::get('vatRate') === null : empty($form->rec->id)) {
             $form->setDefault('vatRate', self::getDefaultVatRate($form->rec->productId ?? null, $data->masterRec));
         }
+
+        // Празното мито е текущото от TARIC
+        $liveRec = clone $form->rec;
+        unset($liveRec->dutyRate);
+        $mvc->setLiveValues($liveRec, $data->masterRec);
+        if (isset($liveRec->dutyRate)) {
+            $form->setField('dutyRate', array('placeholder' => strip_tags($mvc->getFieldType('dutyRate')->toVerbal($liveRec->dutyRate))));
+        }
+    }
+
+
+    /**
+     * Допълва непопълнените стойности на реда с текущите - митото е стандартното от TARIC
+     *
+     * @param stdClass $dRec - ред на декларацията
+     * @param stdClass $masterRec - декларацията
+     * @return void
+     */
+    public function setLiveValues($dRec, $masterRec)
+    {
+        parent::setLiveValues($dRec, $masterRec);
+        if (isset($dRec->dutyRate)) {
+
+            return;
+        }
+
+        $dRec->_taricDuty = self::getTaricDuty($dRec, $masterRec);
+        if (isset($dRec->_taricDuty->rate)) {
+            $dRec->dutyRate = $dRec->_taricDuty->rate;
+            $this->recalcAmounts($dRec);
+        }
+    }
+
+
+    /**
+     * Митото от TARIC по кода и произхода на реда, ако пакетът е инсталиран
+     *
+     * @param stdClass $dRec
+     * @param stdClass $masterRec
+     * @return stdClass|null - @see taric_Consultation::getDutyRate
+     */
+    protected static function getTaricDuty($dRec, $masterRec)
+    {
+        if (empty($dRec->tariffCode) || empty($dRec->originCountryId) || !core_Packs::isInstalled('taric')) {
+
+            return null;
+        }
+        if (!cls::load('taric_Consultation', true) || !method_exists('taric_Consultation', 'getDutyRate')) {
+
+            return null;
+        }
+
+        // Ставките са за внос в ЕС
+        if (!empty($masterRec->destinationCountryId) && !drdata_Countries::isEu($masterRec->destinationCountryId)) {
+
+            return (object) array('rate' => null, 'reason' => 'not_eu', 'others' => array());
+        }
+
+        $date = !empty($masterRec->valior) ? $masterRec->valior : dt::today();
+        $origin = drdata_Countries::fetchField($dRec->originCountryId, 'letterCode2');
+        $dispatch = !empty($masterRec->dispatchCountryId) ? drdata_Countries::fetchField($masterRec->dispatchCountryId, 'letterCode2') : null;
+
+        return taric_Consultation::getDutyRate($dRec->tariffCode, $origin, $date, $dispatch);
+    }
+
+
+    /**
+     * Защо задължителното поле не може да се допълни автоматично
+     */
+    protected function getMissingValueError($fld, $liveRec)
+    {
+        $errors = array(
+            'extra_duty' => 'По кода и произхода има и допълнителни мита (антидъмпингови или други). Въведете общата ставка на митото',
+            'not_percent' => 'Стандартното мито по TARIC не е само процент. Въведете ставката на митото',
+            'dispatch_required' => 'За митото от TARIC е нужна държавата на изпращане в декларацията. Попълнете я или въведете ставката на митото',
+            'dispatch_mismatch' => 'Кодът по TARIC е за друга държава на изпращане. Проверете кода и държавата или въведете ставката на митото',
+            'dispatch_unverified' => 'Държавата на изпращане не може да се провери за този код. Въведете ставката на митото',
+            'invalid_parameter' => 'За митото от TARIC е нужен 10-цифрен код. Допълнете кода или въведете ставката на митото',
+            'not_declarable' => 'Кодът не може да се декларира по TARIC към датата на декларацията. Проверете кода или въведете ставката на митото',
+            'no_measures' => 'В TARIC няма заредени мерки към датата на декларацията. Въведете ставката на митото',
+            'unknown_area' => 'В TARIC няма мита за този произход. Проверете произхода или въведете ставката на митото',
+            'not_eu' => 'Държавата на получаване не е в ЕС и митото не може да се вземе от TARIC. Въведете ставката на митото',
+        );
+        $reason = $liveRec->_taricDuty->reason ?? '';
+
+        return $fld == 'dutyRate' ? ($errors[$reason] ?? null) : null;
     }
 
 
@@ -148,8 +244,36 @@ class purchase_CustomsDeclarationDetails extends deals_CustomsDeclarationDetails
      */
     protected static function on_AfterRecToVerbal($mvc, &$row, $rec, $fields = array())
     {
-        if (!isset($rec->dutyAmount) && !Mode::isReadOnly()) {
-            $row->dutyAmount = ht::createHint("<span class='red nowrap'>N/A</span>", 'Не е въведено мито', 'notice', false, array('aiHint' => 'Duty not entered'));
+        // Докато е чернова, празното мито се показва текущото от TARIC, заедно с ДДС-то върху него
+        $liveRec = null;
+        $masterRec = !empty($rec->declarationId) ? $mvc->Master->fetch($rec->declarationId) : null;
+        if (!isset($rec->dutyRate) && is_object($masterRec) && $mvc->Master->hasLiveValues($masterRec)) {
+            $liveRec = clone $rec;
+            $mvc->setLiveValues($liveRec, $masterRec);
+        }
+
+        if (isset($liveRec->dutyRate, $liveRec->dutyAmount)) {
+            $row->dutyAmount = $mvc->getFieldType('dutyAmount')->toVerbal($liveRec->dutyAmount);
+            if (isset($liveRec->vatAmount)) {
+                $row->vatAmount = $mvc->getFieldType('vatAmount')->toVerbal($liveRec->vatAmount);
+            }
+            if (!Mode::isReadOnly()) {
+                $rateVerbal = strip_tags($mvc->getFieldType('dutyRate')->toVerbal($liveRec->dutyRate));
+                $hint = "|Ставка|*: {$rateVerbal}. " . '|Стандартното мито от TARIC ще се запише към момента на активиране|*';
+                $aiHint = "Duty rate {$rateVerbal}, live from TARIC, recorded on activation";
+                if (countR($liveRec->_taricDuty->others ?? null)) {
+                    $others = implode('; ', $liveRec->_taricDuty->others);
+                    $hint .= ". |Други възможни ставки|*: {$others}";
+                    $aiHint .= ". Other possible rates: {$others}";
+                }
+                $row->dutyAmount = ht::createHint("<span class='blueText'>{$row->dutyAmount}</span>", $hint, 'notice', false, array('aiHint' => $aiHint));
+                if (isset($liveRec->vatAmount)) {
+                    $row->vatAmount = "<span class='blueText'>{$row->vatAmount}</span>";
+                }
+            }
+        } elseif (!isset($rec->dutyAmount) && !Mode::isReadOnly()) {
+            $error = is_object($liveRec) ? $mvc->getMissingValueError('dutyRate', $liveRec) : null;
+            $row->dutyAmount = ht::createHint("<span class='red nowrap'>N/A</span>", !empty($error) ? $error : 'Не е въведено мито', 'notice', false, array('aiHint' => 'Duty not entered'));
         }
         if (!isset($rec->vatRate)) {
             $row->vatAmount = "<span class='quiet'>" . tr('Без ДДС') . '</span>';

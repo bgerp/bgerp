@@ -425,23 +425,33 @@ class acc_Journal extends core_Master
         $transaction->rec->docType = $mvc->getClassId();
         $transaction->rec->docId = $docRec->id;
         
-        if ($success = $transaction->save()) {
-            
-            // Нотифицира мениджъра на документа за успешно приключилата транзакция, ако сме задали
-            if ($notifyDocument === true) {
-                $docClass->finalizeTransaction($docRec);
+        // Документът може да запише стойностите, с които се контира, и да ги върне при неуспех
+        $isPosted = false;
+        try {
+            $mvc->invoke('BeforeSaveJournalTransaction', array($docRec));
+            if ($success = $transaction->save()) {
 
-                // Активирането е неуспешно и контировката е върната
-                if (!empty($docRec->_rollback)) {
+                // Нотифицира мениджъра на документа за успешно приключилата транзакция, ако сме задали
+                if ($notifyDocument === true) {
+                    $docClass->finalizeTransaction($docRec);
 
-                    return false;
+                    // Активирането е неуспешно и контировката е върната
+                    if (!empty($docRec->_rollback)) {
+
+                        return false;
+                    }
                 }
+                $isPosted = true;
+
+                // Нотифицираме документа че транзакцията му е записана
+                $mvc->invoke('AfterSaveJournalTransaction', array($success, $docRec));
             }
-            
-            // Нотифицираме документа че транзакцията му е записана
-            $mvc->invoke('AfterSaveJournalTransaction', array($success, $docRec));
+        } finally {
+            if (!$isPosted) {
+                $mvc->invoke('AfterFailedJournalTransaction', array($docRec));
+            }
         }
-        
+
         return $success;
     }
     

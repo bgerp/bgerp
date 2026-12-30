@@ -66,6 +66,12 @@ abstract class deals_CustomsDeclarationDetails extends doc_Detail
 
 
     /**
+     * Полетата, които се записват при активиране, ако не са попълнени (@see setLiveValues)
+     */
+    public $liveFields = 'tariffCode,originCountryId';
+
+
+    /**
      * Сумите, показвани една под друга в обща колона (колона => поле => надпис)
      */
     public $amountColumns = array('values' => array('invoiceAmount' => 'Фактурна', 'additions' => 'Добавки', 'customsValue' => 'Митническа'));
@@ -88,6 +94,41 @@ abstract class deals_CustomsDeclarationDetails extends doc_Detail
         }
 
         return $res;
+    }
+
+
+    /**
+     * Допълва непопълнените стойности на реда с текущите - кодът по КН и произходът са от артикула
+     *
+     * @param stdClass $dRec - ред на декларацията
+     * @param stdClass $masterRec - декларацията
+     * @return void
+     */
+    public function setLiveValues($dRec, $masterRec)
+    {
+        if (empty($dRec->productId)) {
+
+            return;
+        }
+
+        foreach (array('tariffCode' => 'customsTariffNumber', 'originCountryId' => 'originCountry') as $fld => $paramSysId) {
+            if (empty($dRec->{$fld})) {
+                $dRec->{$fld} = cat_Products::getParams($dRec->productId, $paramSysId);
+            }
+        }
+    }
+
+
+    /**
+     * Защо задължителното поле не може да се допълни автоматично
+     *
+     * @param string $fld
+     * @param stdClass $liveRec - ред с текущите стойности (@see setLiveValues)
+     * @return string|null
+     */
+    protected function getMissingValueError($fld, $liveRec)
+    {
+        return null;
     }
 
 
@@ -119,8 +160,8 @@ abstract class deals_CustomsDeclarationDetails extends doc_Detail
     protected static function setAdditionalFields($mvc)
     {
         $mvc->FLD('description', 'text(rows=2,viewrows=8)', 'caption=Допълнително->Описание,mandatory,tdClass=productCell leftCol wrap customsDescriptionCell');
-        $mvc->FLD('tariffCode', 'varchar', 'caption=Допълнително->Код по КН/TARIC,smartCenter');
-        $mvc->FLD('originCountryId', 'key(mvc=drdata_Countries,select=commonName,selectBg=commonNameBg,allowEmpty)', 'caption=Допълнително->Произход,smartCenter');
+        $mvc->FLD('tariffCode', 'varchar', 'caption=Допълнително->Код по КН/TARIC,smartCenter,silent');
+        $mvc->FLD('originCountryId', 'key(mvc=drdata_Countries,select=commonName,selectBg=commonNameBg,allowEmpty)', 'caption=Допълнително->Произход,smartCenter,silent');
     }
 
 
@@ -187,21 +228,24 @@ abstract class deals_CustomsDeclarationDetails extends doc_Detail
 
         // Празните код и произход се взимат от артикула - задължителни са, ако и там ги няма
         $emptyFields = array();
-        foreach (array('tariffCode' => 'customsTariffNumber', 'originCountryId' => 'originCountry') as $fld => $paramSysId) {
-            if (empty($rec->{$fld}) && (empty($rec->productId) || empty(cat_Products::getParams($rec->productId, $paramSysId)))) {
+        $liveRec = clone $rec;
+        $mvc->setLiveValues($liveRec, $mvc->Master->fetch($rec->{$mvc->masterKey}));
+        foreach (array('tariffCode', 'originCountryId') as $fld) {
+            if (empty($liveRec->{$fld})) {
                 $emptyFields[] = $fld;
             }
         }
 
         // Въведена нула е попълнена стойност
         foreach ($mvc->mandatoryOnActivation as $fld) {
-            if (!isset($rec->{$fld})) {
+            if (!isset($liveRec->{$fld})) {
                 $emptyFields[] = $fld;
             }
         }
         foreach ($emptyFields as $fld) {
             $caption = str_replace('->', '|* » |', $form->getField($fld)->caption);
-            $form->setError($fld, "Непопълнено задължително поле|* <b>'|{$caption}|*'</b>!");
+            $error = $mvc->getMissingValueError($fld, $liveRec);
+            $form->setError($fld, !empty($error) ? "{$error}|*!" : "Непопълнено задължително поле|* <b>'|{$caption}|*'</b>!");
         }
 
         static::setAmountsFromInput($mvc, $form);

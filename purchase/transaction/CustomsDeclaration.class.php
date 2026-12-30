@@ -47,9 +47,18 @@ class purchase_transaction_CustomsDeclaration extends acc_DocumentTransactionSou
         $rec = $this->class->fetchRec($id);
         $rec->valior = empty($rec->valior) ? dt::today() : $rec->valior;
 
+        // Черновата се контира с текущите стойности на редовете, които се записват преди журнала (@see deals_CustomsDeclarationMaster::on_BeforeSaveJournalTransaction)
+        if (!empty($rec->id) && $this->class->hasLiveValues($rec)) {
+            $rec->_postingDetailRecs = $this->class->getDetailRecs($rec);
+            $rec = clone $rec;
+            foreach ($this->class->calcTotals($rec->_postingDetailRecs) as $fld => $value) {
+                $rec->{$fld} = $value;
+            }
+        }
+
         // Редовете се проверяват само при самото контиране, не и при изчисляване преди запис
         if (acc_Journal::throwErrorsIfFoundWhenTryingToPost()) {
-            acc_journal_RejectRedirect::expect(!empty($rec->id) && $this->class->areDetailsComplete($rec->id), 'Има непопълнени редове (код по КН, произход, стойност или мито)|*!');
+            acc_journal_RejectRedirect::expect(!empty($rec->id) && $this->class->areDetailsComplete($rec->id, $rec->_postingDetailRecs ?? null), 'Има непопълнени редове (код по КН, произход, стойност или мито)|*!');
             acc_journal_RejectRedirect::expect(!empty($rec->customsCompanyId), 'Не е избрана митница|*!');
             acc_journal_RejectRedirect::expect(empty($rec->dutyAmount) || purchase_CustomsDeclarations::getCustomsProductId('duty'), 'Липсва системният артикул "Мито". Нужна е инициализация на системата|*!');
         }
@@ -218,10 +227,7 @@ class purchase_transaction_CustomsDeclaration extends acc_DocumentTransactionSou
 
         $dutyArr = array();
         $restDuty = 0;
-        $dQuery = purchase_CustomsDeclarationDetails::getQuery();
-        $dQuery->where(array('#declarationId = [#1#]', $rec->id));
-        $dQuery->show('productId,dutyAmount');
-        while ($dRec = $dQuery->fetch()) {
+        foreach ($rec->_postingDetailRecs ?? $this->class->getDetailRecs($rec) as $dRec) {
             if (isset($products[$dRec->productId])) {
                 $dutyArr[$dRec->productId] = ($dutyArr[$dRec->productId] ?? 0) + $dRec->dutyAmount;
             } else {

@@ -243,7 +243,8 @@ class purchase_CustomsDeclarations extends deals_CustomsDeclarationMaster
     protected static function on_AfterRecToVerbal($mvc, &$row, $rec, $fields = array())
     {
         if (isset($fields['-single']) || isset($fields['-list'])) {
-            $total = ($rec->dutyAmount ?? 0) + ($rec->vatAmount ?? 0);
+            $totals = $mvc->getDisplayTotals($rec);
+            $total = ($totals['dutyAmount'] ?? 0) + ($totals['vatAmount'] ?? 0);
             $row->totalAmount = ht::styleNumber($mvc->getFieldType('totalAmount')->toVerbal($total), $total);
         }
 
@@ -261,16 +262,37 @@ class purchase_CustomsDeclarations extends deals_CustomsDeclarationMaster
             $row->agentId = !empty($rec->agentFolderId) ? doc_Folders::getCover($rec->agentFolderId)->getHyperlink(true) : null;
 
             // Данъчната основа - на редовете с ДДС
-            $dQuery = purchase_CustomsDeclarationDetails::getQuery();
-            $dQuery->where(array("#declarationId = [#1#] AND #vatRate IS NOT NULL", $rec->id));
-            $dQuery->XPR('sumVatBase', 'double', 'SUM(#vatBase)');
-            $dQuery->show('sumVatBase');
-            $vatBase = $dQuery->fetch()->sumVatBase ?? 0;
+            $vatBase = 0;
+            foreach ($mvc->getDisplayDetailRecs($rec) as $dRec) {
+                $vatBase += isset($dRec->vatRate) ? ($dRec->vatBase ?? 0) : 0;
+            }
             $row->vatBase = ht::styleNumber($mvc->getFieldType('vatAmount')->toVerbal($vatBase), $vatBase);
             $row->vatBaseCurrencyId = acc_Periods::getBaseCurrencyCode($rec->valior);
             if (!empty($rec->journalDate)) {
                 $row->journalDate = dt::mysql2verbal($rec->journalDate, 'm.Y');
             }
+        }
+    }
+
+
+    /**
+     * Обобщението на списъка сумира записаното, а черновите се показват с текущото мито
+     */
+    protected static function on_AfterPrepareListSummary($mvc, &$res, &$data)
+    {
+        if (empty($data->listSummary->query) || !isset($data->listSummary->summary['totalAmount'])) {
+
+            return;
+        }
+
+        $query = clone $data->listSummary->query;
+        $query->orderBy = array();
+        $query->in('state', array('draft', 'pending'));
+        while ($rec = $query->fetch()) {
+            $rec = $mvc->fetch($rec->id);
+            $totals = $mvc->getDisplayTotals($rec);
+            $diff = ($totals['dutyAmount'] ?? 0) + ($totals['vatAmount'] ?? 0) - ($rec->dutyAmount ?? 0) - ($rec->vatAmount ?? 0);
+            $data->listSummary->summary['totalAmount']->amount += $diff;
         }
     }
 
