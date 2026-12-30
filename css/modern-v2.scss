@@ -3037,6 +3037,14 @@ td.rowtools-column > #{$single-row-action} {
     background-position: center;
 }
 
+// В детайлите на документите бутонът влиза в отстъпите на клетката, за да не разтяга реда
+body.modern-v2:not(.narrow) :not(.listRows) > table.listTable > tbody > tr > td.rowtools-column {
+    > .rowtoolsGroup + img.toolbar-btn,
+    > #{$single-row-action} {
+        margin: -5px 0;
+    }
+}
+
 .rowtoolsGroup + img.toolbar-btn:hover,
 .rowtoolsGroup.iw-dropdown-open + img.toolbar-btn,
 td.rowtools-column > span > a.linkWithIcon:hover,
