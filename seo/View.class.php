@@ -93,10 +93,12 @@ class seo_View
             }
             $table .= '<tr><td><strong>' . $title . '</strong><br><small>' . self::escape(implode(' · ', $info)) . '</small><br>'
                 . ($link ? ht::createLink($addr, $link, false, array('target'=>'_blank','rel'=>'noopener')) : $addr) . '</td>';
+            $text = $row['hasTextField']
+                ? 'В текста: ' . (int) $row['words'] . ' думи · ' . (int) $row['links'] . ' връзки · ' . (int) $row['images'] . ' изображения'
+                : 'Източникът не подава текст';
             $table .= '<td><b>' . self::escape($row['title'] ?: '—') . '</b><br>' . self::escape($row['description'] ?: '—')
                 . '<br><small>Заглавие: ' . self::escape($row['titleOrigin']) . ' · Описание: ' . self::escape($row['origin'])
-                . ' · ' . (int) $row['words'] . ' думи · '
-                . (int) $row['links'] . ' връзки · ' . (int) $row['images'] . ' изображения в текста</small></td>';
+                . '<br>' . $text . '</small></td>';
             $table .= '<td>' . self::escape($row['issues'] ?: '—') . '</td></tr>';
         }
 
@@ -118,14 +120,19 @@ class seo_View
         $tpl->append('<b>' . self::escape($result['site']) . ' · ' . self::escape(tr(seo_Analytics::VIEWS[$result['view']])) . '</b>', 'SUMMARY');
         if (isset($result['pages'])) {
             $tpl->append('<p><b>Страници в CMS: ' . $result['pages'] . '</b> · За преглед: ' . $result['issues']
-                . ' · С пропуски: ' . $result['missing'] . ' · С повторения: ' . $result['duplicates']
                 . ' · ' . self::escape($result['coverage']) . '</p>', 'SUMMARY');
+            $tpl->append('<p>Без заглавие: ' . $result['missingTitle'] . ' · Без описание: ' . $result['missingDescription']
+                . ' · С описание от домейна: ' . $result['domainDescription']
+                . '<br>Страници с повтарящо се заглавие: ' . $result['duplicateTitle']
+                . ' · С повтарящо се описание: ' . $result['duplicateDescription']
+                . ' · С еднакъв адрес: ' . $result['duplicateUrl'] . '</p>', 'SUMMARY');
             if ($result['unsupported']) $tpl->append('<p>Без опис на страници — ' . self::escape(implode(', ', $result['unsupported'])) . '</p>', 'SUMMARY');
         } elseif (isset($result['metric'])) {
             $metric = tr(self::COLUMNS[$result['metric']]);
+            $comparison = $result['comparable'] ? 'Сравнение с ' . $result['previousFrom'] . ' – ' . $result['previousTo']
+                : 'Без сравнение. ' . self::escape($result['previousCoverage']);
             $tpl->append('<p><b>' . self::escape($metric) . '</b> · ' . $result['from'] . ' – ' . $result['to']
-                . ' (' . self::escape($result['coverage']) . ') · ' . $result['previousFrom'] . ' – ' . $result['previousTo']
-                . ' (' . self::escape($result['previousCoverage']) . ')</p>', 'SUMMARY');
+                . ' · ' . $comparison . '<br>' . self::escape($result['coverage']) . '</p>', 'SUMMARY');
         } else {
             $tpl->append('<p>' . $result['from'] . ' – ' . $result['to'] . '</p>', 'SUMMARY');
         }

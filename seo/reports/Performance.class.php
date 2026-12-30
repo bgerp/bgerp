@@ -46,7 +46,8 @@ class seo_reports_Performance extends frame2_driver_Proto
         $form = $data->form;
         if ($period = $form->getField('selectPeriod', false)) {
             unset($period->options['gr0']);
-            $form->setDefault('selectPeriod', 'last30');
+            $traffic = in_array($form->rec->view ?? '', array('referrals', 'landing'), true);
+            $form->setDefault('selectPeriod', $traffic ? 'last_month' : 'last30');
         }
     }
 

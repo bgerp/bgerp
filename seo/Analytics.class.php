@@ -25,7 +25,7 @@ class seo_Analytics
         $host = seo_Rules::authority($site->baseUrl);
 
         return array('siteId'=>(int) $siteId, 'site'=>$site->name, 'domainId'=>(int) $domain->id,
-            'cmsDomain'=>$domain->domain, 'host'=>$host === 'localhost' ? null : $host,
+            'cmsDomain'=>$domain->domain, 'isDefault'=>$site->isDefault, 'host'=>$host === 'localhost' ? null : $host,
             'lang'=>$domain->lang, 'zone'=>date_default_timezone_get(),
             'lastAudit'=>$site->checkedOn ?? null, 'pages'=>$site->pages ?? null, 'issues'=>$site->issues ?? null,
             'status'=>$site->status ?? '', 'views'=>array_keys(self::views()));
@@ -39,9 +39,9 @@ class seo_Analytics
         $report = seo_Content::scan($site);
         foreach ($report['rows'] as $row) {
             if ($row['key'] !== $url) continue;
-            unset($row['hasTextField'], $row['priority']);
+            unset($row['priority']);
 
-            return array('url'=>$url, 'available'=>true, 'cms'=>$row);
+            return array('url'=>$url, 'available'=>true, 'cms'=>$row, 'textMetrics'=>'richtext only');
         }
 
         return array('url'=>$url, 'available'=>false);
@@ -51,8 +51,8 @@ class seo_Analytics
     private static function inventory($site, $view, $params, &$base)
     {
         $report = seo_Content::scan($site, $params['query'] ?? '');
-        $base += array('pages'=>count($report['rows']), 'issues'=>$report['issues'], 'missing'=>$report['missing'],
-            'duplicates'=>$report['duplicates'], 'coverage'=>$report['notice'], 'unsupported'=>$report['unsupported']);
+        $base += array('coverage'=>$report['notice'], 'textMetrics'=>'richtext only', 'totalsScope'=>'all published entries')
+            + array_diff_key($report, array('rows'=>true, 'notice'=>true));
         $rows = array();
         foreach ($report['rows'] as $row) {
             if (!empty($params['page']) && $row['key'] !== $params['page']) continue;
@@ -67,7 +67,7 @@ class seo_Analytics
                 if ($row['issues']) ++$rows[$group]['issues'];
                 continue;
             }
-            unset($row['hasTextField'], $row['bodyMatch']);
+            unset($row['bodyMatch']);
             $rows[] = $row;
         }
         usort($rows, function ($a, $b) {
@@ -75,43 +75,6 @@ class seo_Analytics
         });
 
         return $rows;
-    }
-
-
-    /** Legacy referrals have neither destination protocol nor a reliable session or campaign key. */
-    private static function referrals($site, $view, $from, $to, $params)
-    {
-        $start = $from . ' 00:00:00';
-        $end = seo_Rules::shift($to, 1) . ' 00:00:00';
-        // The large legacy log has no date index. Bound the scan by its primary key.
-        $last = vislog_Referer::getQuery();
-        $last->show('id');
-        $last->orderBy('id', 'DESC');
-        $last->limit(1);
-        $high = (int) ($last->fetch()->id ?? 0);
-        $low = max(0, $high - 50000);
-        $query = vislog_Referer::getQuery();
-        $query->where("#id > {$low} AND #id <= {$high}");
-        $query->where('#domainId = ' . (int) $site->cmsDomainId);
-        $query->where(array("#createdOn >= '[#1#]' AND #createdOn < '[#2#]'", $start, $end));
-        if ($view === 'landing') {
-            $query->EXT('resource', 'vislog_HistoryResources', 'externalName=query,externalKey=searchLogResourceId,join=left');
-            $query->show('referer,resource');
-        } else {
-            $query->show('referer');
-        }
-        $rows = array();
-        while ($rec = $query->fetch()) {
-            $channel = seo_Rules::channel($site, $rec->referer ?? '');
-            if (!empty($params['channel']) && $params['channel'] !== $channel) continue;
-            $key = $view === 'landing' ? (($rec->resource ?? '') ?: 'Неизвестен ресурс') : $channel;
-            $rows[$key]['key'] = (string) $key;
-            $rows[$key]['referrals'] = ($rows[$key]['referrals'] ?? 0) + 1;
-        }
-        $notice = 'Домейн и език от CMS, всички протоколи, възможни реклами и роботи';
-        if ($low) $notice .= ' · само последните 50 000 номера в дневника';
-
-        return array($rows, $notice);
     }
 
 
@@ -125,6 +88,9 @@ class seo_Analytics
         $traffic = in_array($view, array('landing','referrals'), true);
         if (!empty($params['query']) && !$content) throw new InvalidArgumentException('Търсенето по текст е за справките за съдържание.');
         if (!empty($params['channel']) && !$traffic) throw new InvalidArgumentException('Каналът се използва само за рефериране.');
+        if (isset($params['channel']) && $params['channel'] !== '' && !isset(seo_View::CHANNELS[$params['channel']])) {
+            throw new InvalidArgumentException('Непознат източник на рефериране.');
+        }
         if (!empty($params['page']) && in_array($view, array('referrals','landing','history'), true)) throw new InvalidArgumentException('Избраният отчет е за целия сайт.');
         $limit = max(1, min(200, (int) ($params['limit'] ?? 50)));
         $offset = max(0, (int) ($params['offset'] ?? 0));
@@ -138,24 +104,12 @@ class seo_Analytics
                 $rows = seo_Audits::history($id, $from, $to);
             } elseif ($view === 'changes') {
                 $base['source'] = 'change_Log, log_Data';
+                $base['historyScope'] = array('cms_Domains', 'cms_Articles', 'blogm_Articles');
                 $rows = seo_History::read($site, $params['page'] ?? '', $from, $to);
             } else {
-                list($now, $coverage) = self::referrals($site, $view, $from, $to, $params);
-                list($old, $past) = self::referrals($site, $view, $before, $until, $params);
                 $base['source'] = 'vislog';
-                $base += array('previousFrom'=>$before, 'previousTo'=>$until, 'coverage'=>$coverage,
-                    'previousCoverage'=>$past, 'comparable'=>false);
-                $rows = array();
-                $metric = 'referrals';
-                foreach (array_keys($now + $old) as $key) {
-                    $row = $now[$key] ?? array('key'=>(string) $key);
-                    $row['previous'] = $old[$key][$metric] ?? null;
-                    $rows[] = $row;
-                }
-                usort($rows, function ($a, $b) use ($metric) {
-                    return (($b[$metric] ?? 0) <=> ($a[$metric] ?? 0)) ?: strcmp($a['key'], $b['key']);
-                });
-                $base['metric'] = $metric;
+                $base += array('previousFrom'=>$before, 'previousTo'=>$until);
+                $rows = seo_Referrals::report($site, $params, $base);
             }
         }
 
@@ -166,6 +120,9 @@ class seo_Analytics
             $limit = $pager->rangeEnd - $offset;
         }
 
-        return $base + array('count'=>count($rows), 'offset'=>$offset, 'rows'=>array_slice($rows, $offset, $limit));
+        $slice = array_slice($rows, $offset, $limit);
+        if ($view === 'landing' && $slice) seo_Referrals::labelResources($slice);
+
+        return $base + array('count'=>count($rows), 'offset'=>$offset, 'rows'=>$slice);
     }
 }

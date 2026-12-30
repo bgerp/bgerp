@@ -111,18 +111,37 @@ class seo_Content
             }
         }
         $issues = $missing = $duplicates = 0;
+        $empty = array('pages'=>0, 'missingTitle'=>0, 'missingDescription'=>0, 'domainDescription'=>0,
+            'duplicateUrl'=>0, 'duplicateTitle'=>0, 'duplicateDescription'=>0);
+        $totals = $empty;
+        $byType = array();
         foreach ($rows as &$row) {
+            $type = $row['type'];
+            $byType[$type] = $byType[$type] ?? $empty;
+            $flags = array(
+                'missingTitle'=>!$row['title'] || $row['titleOrigin'] === 'Липсва',
+                'missingDescription'=>!$row['description'],
+                'domainDescription'=>$row['origin'] === 'От домейна',
+                'duplicateUrl'=>($index['key'][$row['key']] ?? 0) > 1,
+                'duplicateTitle'=>($index['title'][mb_strtolower($row['title'] ?? '')] ?? 0) > 1,
+                'duplicateDescription'=>($index['description'][mb_strtolower($row['description'] ?? '')] ?? 0) > 1,
+            );
+            foreach (array('pages'=>true) + $flags as $field=>$set) {
+                if (!$set) continue;
+                ++$totals[$field];
+                ++$byType[$type][$field];
+            }
             $warnings = array();
-            if (!$row['title'] || $row['titleOrigin'] === 'Липсва') $warnings[] = 'Липсва заглавие';
-            if (!$row['description']) $warnings[] = 'Липсва описание';
+            if ($flags['missingTitle']) $warnings[] = 'Липсва заглавие';
+            if ($flags['missingDescription']) $warnings[] = 'Липсва описание';
             if ($warnings) ++$missing;
             $repeat = array();
-            if (($index['key'][$row['key']] ?? 0) > 1) $repeat[] = 'Еднакъв адрес';
-            if (($index['title'][mb_strtolower($row['title'])] ?? 0) > 1) $repeat[] = 'Повторено заглавие';
-            if (($index['description'][mb_strtolower($row['description'] ?? '')] ?? 0) > 1) $repeat[] = 'Повторено описание';
+            if ($flags['duplicateUrl']) $repeat[] = 'Еднакъв адрес';
+            if ($flags['duplicateTitle']) $repeat[] = 'Повторено заглавие';
+            if ($flags['duplicateDescription']) $repeat[] = 'Повторено описание';
             if ($repeat) ++$duplicates;
             $warnings = array_merge($warnings, $repeat);
-            if ($row['origin'] === 'От домейна') $warnings[] = 'Общо описание на сайта';
+            if ($flags['domainDescription']) $warnings[] = 'Общо описание на сайта';
             if ($row['hasTextField'] && !$row['words']) $warnings[] = 'Без текст в съдържанието';
             $row['issues'] = implode(' · ', $warnings);
             $row['priority'] = count($warnings) + 2 * count($repeat) + (!$row['title'] || !$row['description'] ? 6 : 0);
@@ -133,6 +152,6 @@ class seo_Content
         if ($unsupported) $notice .= ' · без източник на страници: ' . count($unsupported);
 
         return array('rows'=>$rows, 'issues'=>$issues, 'missing'=>$missing, 'duplicates'=>$duplicates,
-            'menus'=>$menus, 'unsupported'=>$unsupported, 'notice'=>$notice);
+            'menus'=>$menus, 'unsupported'=>$unsupported, 'notice'=>$notice, 'byType'=>$byType) + $totals;
     }
 }

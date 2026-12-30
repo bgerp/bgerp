@@ -23,7 +23,8 @@ class seo_Rules
 
     public static function period($params)
     {
-        $to = ($params['to'] ?? '') ?: dt::today();
+        $traffic = in_array($params['view'] ?? '', array('referrals', 'landing'), true);
+        $to = ($params['to'] ?? '') ?: ($traffic ? self::shift(dt::today(), -1) : dt::today());
         $from = ($params['from'] ?? '') ?: self::shift($to, -29);
 
         return self::range($from, $to, $params['comparison'] ?? 'previous');
@@ -52,14 +53,7 @@ class seo_Rules
     public static function siteBase($domain, $configured, $scheme)
     {
         $host = strtolower(trim($domain));
-        if ($host === 'localhost' && trim((string) $configured) !== '') {
-            $candidate = trim($configured);
-            if (strpos($candidate, '://') === false) $candidate = $scheme . '://' . $candidate;
-            $url = self::url($candidate);
-            if ($url && strpbrk($candidate, '?#') === false && parse_url($url, PHP_URL_PATH) === '/') {
-                return $url;
-            }
-        }
+        if ($host === 'localhost' && ($url = cms_DomainHost::origin($configured, $scheme))) return $url;
 
         return $scheme . '://' . $host . '/';
     }
