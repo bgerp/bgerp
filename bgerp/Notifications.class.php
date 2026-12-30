@@ -1427,6 +1427,13 @@ class bgerp_Notifications extends core_Manager
     }
 
 
+    /** Общ ключ за проверката от брояча и за списъка в камбанката. */
+    private static function getBellVersion($userId)
+    {
+        return md5($userId . '|' . core_Lg::getCurrent() . '|' . self::getUserVersion($userId));
+    }
+
+
     /**
      * Списък за камбанката, без да отбелязваме посещение на портала или прочитане.
      */
@@ -1434,7 +1441,7 @@ class bgerp_Notifications extends core_Manager
     {
         requireRole('powerUser');
         $userId = (int) core_Users::getCurrent();
-        $version = md5($userId . '|' . core_Lg::getCurrent() . '|' . self::getUserVersion($userId));
+        $version = self::getBellVersion($userId);
         $offset = max(0, (int) Request::get('offset', 'int'));
         if (Request::get('version', 'varchar') !== $version) {
             // При промяна между две порции започваме отначало, за да няма пропуски и повторения.
@@ -1878,6 +1885,9 @@ class bgerp_Notifications extends core_Manager
             $obj = new stdClass();
             $obj->func = 'notificationsCnt';
             $obj->arg = array('id' => 'nCntLink', 'cnt' => $notifCnt, 'notifyTime' => 1000 * dt::mysql2timestamp(self::getLastNotificationTime(core_Users::getCurrent())));
+            if (Request::get('notificationBellOpen', 'int') && haveRole('powerUser')) {
+                $obj->arg['bellVersion'] = self::getBellVersion((int) core_Users::getCurrent());
+            }
             
             $res[] = $obj;
 

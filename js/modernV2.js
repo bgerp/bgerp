@@ -255,8 +255,14 @@ function v2InitNotifications() {
         return e.ctrlKey || e.metaKey || e.shiftKey || e.altKey;
     }
 
-    $bell.on('notificationsCnt', function (e, value) {
-        if (value === count) return;
+    $bell.on('notificationsCnt', function (e, value, bellVersion) {
+        if (value === count) {
+            // Оставяме старите редове видими до получаване на новата версия.
+            if (bellVersion && version && bellVersion !== version && !request && $menu.hasClass('open')) {
+                load(0);
+            }
+            return;
+        }
         count = value;
         version = '';
         // render_html пропуска числова нула.
