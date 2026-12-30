@@ -49,6 +49,7 @@ class purchase_transaction_CloseCustomsDeclaration extends deals_ClosedDealTrans
         $valior = $this->class->getValiorDate($rec);
         if (acc_Journal::throwErrorsIfFoundWhenTryingToPost()) {
             acc_journal_RejectRedirect::expect(!acc_plg_Contable::haveDocumentInThreadWithStates($rec->threadId, 'pending,draft', $rec->containerId), 'Към декларацията има документ в състояние заявка и/или чернова|*!');
+            acc_journal_RejectRedirect::expect(!$firstDoc->getInstance()->hasUnreceivedProducts($docRec), 'Има незаприходени стоки, за които е начислено мито|*!');
         }
         if (Mode::is('saveTransaction')) {
             $rec->valior = $valior;
