@@ -8028,6 +8028,7 @@ fieldset.top-tab-content + fieldset.top-tab-content {
     html.v2-dark fieldset.sharing-history ul .user,
     html.v2-dark .quote_title,
     html.v2-dark .receiver,
+    html.v2-dark .lighterBold,
     html.v2-dark .dark-gray {
       color: var(--ui-text-soft); }
     html.v2-dark div.attachments .aHeader {
