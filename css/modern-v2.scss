@@ -8208,6 +8208,15 @@ fieldset.top-tab-content + fieldset.top-tab-content {
             overflow-x: auto;
             overflow-wrap: anywhere;
         }
+        // Позволяваме пренасяне на надписите и иконата пред валутата, но запазваме сумите на един ред.
+        .v2-content:not(.printing) .document {
+            table.business-doc-summary-table, table[id="business-doc-summary-table"] {
+                > tbody > tr.nowrap > td:not(:last-child) {
+                    font-size: 0.85em;
+                    white-space: normal;
+                }
+            }
+        }
         .vertical .v2-undo { min-height: 44px; }
         form[method="post"] .vertical {
             > .formTable, .vFormField {

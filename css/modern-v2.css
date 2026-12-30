@@ -9030,6 +9030,10 @@ fieldset.top-tab-content + fieldset.top-tab-content {
       box-sizing: border-box;
       overflow-x: auto;
       overflow-wrap: anywhere; }
+        .narrow.modern-v2 .v2-content:not(.printing) .document table.business-doc-summary-table > tbody > tr.nowrap > td:not(:last-child),
+        .narrow.modern-v2 .v2-content:not(.printing) .document table[id="business-doc-summary-table"] > tbody > tr.nowrap > td:not(:last-child) {
+          font-size: 0.85em;
+          white-space: normal; }
     .narrow.modern-v2 .vertical .v2-undo {
       min-height: 44px; }
       .narrow.modern-v2 form[method="post"] .vertical > .formTable,
