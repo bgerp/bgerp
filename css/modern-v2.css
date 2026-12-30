@@ -3521,6 +3521,8 @@ td.rowtools-column > span:only-child > a.linkWithIcon:only-child:empty {
   body.modern-v2:not(.narrow) :not(.listRows) > table.listTable > tbody > tr > td.rowtools-column > .rowtoolsGroup + img.toolbar-btn,
   body.modern-v2:not(.narrow) :not(.listRows) > table.listTable > tbody > tr > td.rowtools-column > span:only-child > a.linkWithIcon:only-child:empty {
     margin: -5px 0; }
+  body.modern-v2:not(.narrow) :not(.listRows) > table.listTable > tbody > tr > td.rowtools-column > .rowtoolsGroup + img.toolbar-btn {
+    margin: -7px 0 -3px; }
 
 .rowtoolsGroup + img.toolbar-btn:hover,
 .rowtoolsGroup.iw-dropdown-open + img.toolbar-btn,
@@ -3536,7 +3538,7 @@ td.rowtools-column > a.linkWithIcon:focus-visible {
 
 .modern-v2 .toolbar-first > input.more-btn.arrowDown:not(.textBtn) {
   background-position: center !important;
-  background-size: 18px 18px;
+  background-size: 26px 26px;
   padding: 0 !important;
   vertical-align: middle; }
 
@@ -7371,6 +7373,18 @@ fieldset.top-tab-content + fieldset.top-tab-content {
     .portal.acc-summary table.listTable tbody tr:first-child td,
     .top-tab-content .detail-info table.listTable tbody tr:first-child td {
       border-top: none; }
+
+@media screen {
+  .portal.acc-summary table.listTable > thead > tr > th,
+    .portal.acc-summary table.listTable > thead > tr:first-child > th,
+    .top-tab-content .detail-info table.listTable > thead > tr > th,
+    .top-tab-content .detail-info table.listTable > thead > tr:first-child > th,
+    .document .detail-info.portal table.listTable > thead > tr > th,
+    .document .detail-info.portal table.listTable > thead > tr:first-child > th {
+      background: var(--ui-bg-muted) !important;
+      border-color: var(--ui-border-strong) !important;
+      color: var(--ui-text);
+      font-weight: 600; } }
 
 /*
  * редът "Общо" е с th клетки; специфичността надвива "tr:first-child th" от Application.scss

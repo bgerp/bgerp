@@ -3099,6 +3099,8 @@ body.modern-v2:not(.narrow) :not(.listRows) > table.listTable > tbody > tr > td.
     > #{$single-row-action} {
         margin: -5px 0;
     }
+    // Стрелката се вдига до средата на текста в реда
+    > .rowtoolsGroup + img.toolbar-btn { margin: -7px 0 -3px; }
 }
 
 .rowtoolsGroup + img.toolbar-btn:hover,
@@ -3116,7 +3118,7 @@ td.rowtools-column > a.linkWithIcon:focus-visible {
 
 .modern-v2 .toolbar-first > input.more-btn.arrowDown:not(.textBtn) {
     background-position: center !important;
-    background-size: 18px 18px;
+    background-size: 26px 26px;
     padding: 0 !important;
     vertical-align: middle;
 }
@@ -6914,6 +6916,17 @@ fieldset.top-tab-content + fieldset.top-tab-content {
         }
         tbody tr:first-child td {
             border-top: none;
+        }
+    }
+}
+// Еднакви заглавни клетки в табовете и в детайлите на документа; старите стилове ги правят с бяла рамка
+@media screen {
+    .portal.acc-summary, .top-tab-content .detail-info, .document .detail-info.portal {
+        table.listTable > thead > tr > th, table.listTable > thead > tr:first-child > th {
+            background: $ui-bg-muted !important;
+            border-color: $ui-border-strong !important;
+            color: $ui-text;
+            font-weight: 600;
         }
     }
 }

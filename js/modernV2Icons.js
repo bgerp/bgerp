@@ -252,7 +252,7 @@ var v2IconGroups = [
     {"names": ["img/16/arrow_down", "img/16/toggle1"], "color": "#4b5563", "shapes": "<path d='M6 9l6 6l6 -6' />"},
     {"names": ["img/16/toggle2"], "color": "#4b5563", "shapes": "<path d='M6 15l6 -6l6 6' />"},
     {"names": ["img/16/shape_move_back"], "color": "#4b5563", "shapes": "<path d='M9 11l-4 4l4 4m-4 -4h11a4 4 0 0 0 0 -8h-1' />"},
-    {"names": ["img/16/rowtools-btn"], "color": "#4b5563", "shapes": "<path d='M6 10l6 6l6 -6h-12' />"},
+    {"names": ["img/16/rowtools-btn"], "color": "#4b5563", "shapes": "<path stroke-width='1.3' d='M6 10l6 6l6 -6h-12' />"},
     {"names": ["img/16/rowtools-btn-grey-orange", "img/16/dots"], "color": "#4b5563", "shapes": "<path d='M4 12a1 1 0 1 0 2 0a1 1 0 1 0 -2 0' /><path d='M11 12a1 1 0 1 0 2 0a1 1 0 1 0 -2 0' /><path d='M18 12a1 1 0 1 0 2 0a1 1 0 1 0 -2 0' />"},
     {"names": ["img/16/door_in"], "color": "#4b5563", "shapes": "<path d='M13 12v.01' /><path d='M3 21h18' /><path d='M5 21v-16a2 2 0 0 1 2 -2h6m4 10.5v7.5' /><path d='M21 7h-7m3 -3l-3 3l3 3' />"},
     {"names": ["img/16/logout", "img/16/logout-white"], "color": "#4b5563", "shapes": "<path d='M14 8v-2a2 2 0 0 0 -2 -2h-7a2 2 0 0 0 -2 2v12a2 2 0 0 0 2 2h7a2 2 0 0 0 2 -2v-2' /><path d='M9 12h12l-3 -3' /><path d='M18 15l3 -3' />"},
