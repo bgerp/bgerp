@@ -67,8 +67,8 @@ class eurooffice_Setup extends core_ProtoSetup
 
     /** Настройки на пакета. */
     public $configDescription = array(
-        'EUROOFFICE_URL' => array('url', 'caption=Сървър на Euro-Office->Адрес за браузъра'),
-        'EUROOFFICE_BGERP_URL' => array('url', 'caption=Сървър на Euro-Office->Адрес на bgERP за сървъра,placeholder=Като за браузъра'),
+        'EUROOFFICE_URL' => array('url', 'caption=Сървър на Euro-Office->Адрес на Euro-Office,placeholder=напр. https://office.example.com'),
+        'EUROOFFICE_BGERP_URL' => array('url', 'caption=Сървър на Euro-Office->Адрес на bgERP,placeholder=Адресът от който е отворен bgERP'),
         'EUROOFFICE_SECRET' => array('password(show)', 'caption=Сървър на Euro-Office->Тайна (JWT)'),
         'EUROOFFICE_EXTENSIONS' => array('varchar', 'caption=Файлове->Разширения'),
         'EUROOFFICE_EDITOR_SCALE' => array('enum(100=100%,125=125%,150=150%,175=175%,200=200%)',
@@ -141,6 +141,17 @@ class eurooffice_Setup extends core_ProtoSetup
         $url = rtrim((string) self::get('URL'), '/');
         $res = array();
 
+        // С еднакви адреси разрешените пътища в командата биха сочили към Euro-Office вместо към bgERP
+        if ($url !== '' && strcasecmp($url, rtrim((string) self::get('BGERP_URL'), '/')) === 0) {
+            $res['address'] = array(
+                'title' => 'Адресът на bgERP е същият като на Euro-Office',
+                'info' => tr('В „Адрес на Euro-Office“ въведете адреса на сървъра за документи, а в „Адрес на bgERP“ - адреса, на който се отваря bgERP. Ако сървърът стига до bgERP на същия адрес като браузъра, оставете второто поле празно.'),
+                'fields' => 'EUROOFFICE_URL,EUROOFFICE_BGERP_URL',
+            );
+
+            return $res;
+        }
+
         if ($url !== '' && core_Request::isHttps() && stripos($url, 'https://') !== 0 && !preg_match('#^http://(localhost|127\.0\.0\.1)(:|/|$)#i', $url)) {
             $res['https'] = array(
                 'title' => 'Сървърът на Euro-Office трябва да е по HTTPS',
@@ -191,8 +202,9 @@ class eurooffice_Setup extends core_ProtoSetup
         if (empty($answer['endConvert'])) {
             $res['reach'] = array(
                 'title' => 'Сървърът на Euro-Office не стига до bgERP',
-                'info' => tr('Сървърът не можа да изтегли проба от') . ' <b>' . core_Type::escape($probeUrl) . '</b>. ' . tr('Проверете „Адрес на bgERP за сървъра“ и разрешените адреси в externalRequest на Euro-Office. При смяна на адреса обновете и двата пътя в списъка.'),
-                'commands' => '# ' . tr('Проверка от машината на сървъра - трябва да върне 200') . "\nsudo docker exec euro-office curl -s -o /dev/null -w \"%{http_code}\\n\" '{$probeUrl}'",
+                'info' => tr('Сървърът не можа да изтегли проба от') . ' <b>' . core_Type::escape($probeUrl) . '</b>. ' . tr('Проверете „Адрес на bgERP“. Разрешените адреси се задават при създаването на контейнера: след смяна на адреса натиснете „Продължи“ и пуснете контейнера наново с показаната команда.'),
+                'commands' => '# ' . tr('Проверка от машината на сървъра - трябва да върне 200') . "\nsudo docker exec euro-office curl -s -o /dev/null -w \"%{http_code}\\n\" '{$probeUrl}'\n\n# " .
+                    tr('Пускане наново с текущия адрес на bgERP; преди това затворете отворените документи') . "\nsudo docker rm -f euro-office\n" . self::getDockerRun(),
                 'fields' => 'EUROOFFICE_BGERP_URL',
             );
         }
@@ -229,7 +241,7 @@ class eurooffice_Setup extends core_ProtoSetup
     protected static function getServerItem($title, $info)
     {
         $text = tr('Euro-Office Docs е отделен сървър, в който се отварят файловете. Инсталирайте го на машина с Linux и Docker: около 4 GB RAM, 2 процесора и 10 GB свободен диск. Тя трябва да стига до bgERP, а bgERP - до нея. Тайната в командата е генерирана от bgERP и е записана в настройките на пакета.');
-        $text .= ' ' . tr('Преди стартиране задайте адреса на bgERP, достъпен от контейнера. Командата разрешава само изтеглянето на файлове и обратните заявки към този адрес.');
+        $text .= ' ' . tr('Първо въведете адресите по-долу и натиснете „Продължи“, след това изпълнете командите. Командата разрешава само изтеглянето на файлове и обратните заявки към адреса на bgERP.');
         $commands = '# 1. ' . tr('Docker, ако липсва (Ubuntu)') . "\nsudo apt update && sudo apt install -y docker.io\n\n" .
             '# 2. ' . tr('Сървърът (изтегля около 5 GB)') . "\n" . self::getDockerRun() . "\n\n" .
             '# 3. ' . tr('Проверка - до минута след пускането трябва да върне true') . "\ncurl http://localhost:8088/healthcheck";
