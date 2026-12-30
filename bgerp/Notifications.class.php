@@ -1510,7 +1510,7 @@ class bgerp_Notifications extends core_Manager
         $cntQuery->show('id');
         $nCnt = $cntQuery->count();
         
-        $key = md5($userId . '_' . Request::get('ajax_mode') . '_' . Mode::get('screenMode') . '_' . Request::get('P_bgerp_Notifications') . '_' . Request::get('noticeSearch') . '_' . core_Lg::getCurrent() . '_' . $nCnt);
+        $key = md5($userId . '_' . Request::get('ajax_mode') . '_' . Mode::get('screenMode') . '_' . Request::get('P_bgerp_Notifications') . '_' . Request::get('noticeSearch') . '_' . core_Lg::getCurrent() . '_' . $nCnt . '_' . core_page_Wrapper::getInternalTheme());
         
         list($tpl, $modifiedOnKey) = core_Cache::get('Notifications', $key);
         

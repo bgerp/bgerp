@@ -32,6 +32,13 @@ if (!defined('EF_APP_PATH') && defined('EF_ROOT_PATH')) {
 // продължаваме със началния скрипт. Иначе - извеждаме грешка
 if(defined('EF_APP_PATH')) {
     if (is_dir(EF_APP_PATH)) {
+        // Самостоятелно възстановяване дори при синтактична грешка в boot.inc.php.
+        if (($_GET['Step'] ?? $_GET['step'] ?? '') === 'BackReset' && PHP_SAPI !== 'cli'
+            && is_file(EF_APP_PATH . '/core/SetupRecovery.class.php')) {
+            require_once EF_APP_PATH . '/core/SetupRecovery.class.php';
+            core_SetupRecovery::dispatch();
+            exit;
+        }
         require_once(EF_APP_PATH . '/core/boot.inc.php');
     } else {
         die('Error in index.php: <b>' . EF_APP_PATH . '</b> is not directory.');

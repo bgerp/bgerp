@@ -211,7 +211,7 @@ class aida_utility_RecordForm extends aida_utility_FormSimulation
 
         $form = aida_Commands::name('records.getForm');
         $isNew = ($target->id === null);
-        if (!$isNew && (!is_string($expectedVersion) || !hash_equals(self::editVersion($target->rec), $expectedVersion))) {
+        if (!$isNew && (!aida_utility_ShortCode::matches(self::editVersion($target->rec), $expectedVersion))) {
 
             return self::schemaErr("stale_record: The record changed since {$form}. Request a new schema. Nothing was saved.", 'stale_record');
         }
@@ -261,7 +261,7 @@ class aida_utility_RecordForm extends aida_utility_FormSimulation
             $rec = $form->rec;
             if (!$isNew) {
                 $current = $mvc->fetch($rec->id, '*', false);
-                if (!$current || !hash_equals($expectedVersion, self::editVersion($current))) {
+                if (!$current || !aida_utility_ShortCode::matches(self::editVersion($current), $expectedVersion)) {
 
                     return self::schemaErr('stale_record: The record changed before saving. Request a new schema. Nothing was saved.', 'stale_record');
                 }
@@ -346,7 +346,7 @@ class aida_utility_RecordForm extends aida_utility_FormSimulation
             return self::schemaErr("you do not have rights to delete {$label}.", 'no_rights');
         }
         // Редът се трие по id от прочетения запис: версията му е по желание (от схемата за редакция)
-        if (!($isRow && $expectedVersion === null) && (!is_string($expectedVersion) || !hash_equals(self::editVersion($target->rec), $expectedVersion))) {
+        if (!($isRow && $expectedVersion === null) && (!aida_utility_ShortCode::matches(self::editVersion($target->rec), $expectedVersion))) {
 
             return self::schemaErr('stale_record: The record changed since ' . aida_Commands::name('records.get') . '. Read it again. Nothing was deleted.', 'stale_record');
         }

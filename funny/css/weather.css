@@ -108,3 +108,31 @@
 @keyframes funny-refreeze-window { 0% { scale:.3; opacity:0; } 22%,50% { scale:1; opacity:1; background:transparent; } 82% { background:#d9eef4b5; } to { opacity:0; } }
 .funny-weather-grounded-leaf .funny-weather-leaf { animation:none; transform:scaleY(.5) rotate(-5deg); transition:transform .25s; }
 .funny-weather-collar-bead { position:absolute; width:7px; height:9px; margin:-3px; border-radius:54% 46% 55% 45%; background:radial-gradient(circle at 32% 28%,#f0fcff 8%,#9dc8d9 35%,#5990a8 85%); pointer-events:none; }
+
+/* The header stays clear even when there is no sun or moon in the forecast. */
+.funny-stage .funny-weather-clouds { top: var(--funny-top); }
+.v2-dark .funny-weather-sun { filter: brightness(.8) saturate(.75); box-shadow: 0 0 64px 26px #ffc66a24; }
+.v2-dark .funny-weather-moon { filter: brightness(.84); }
+.v2-dark .funny-weather-clouds { opacity: .63; }
+.v2-dark .funny-weather-fog { opacity: .31; background: repeating-linear-gradient(174deg, transparent 0%, #72899f66 14%, #a9bed588 20%, transparent 31%); }
+.v2-dark .funny-weather-bank { background-color: #83c8e4bf; }
+.v2-dark .funny-weather-lightning { filter: brightness(.78); }
+
+/* One shallow drift follows the clipped workspace instead of covering the toolbar. */
+.funny-weather-snow-shelf {
+    position:absolute; top:var(--funny-top); left:var(--funny-left); width:var(--funny-width); height:13px;
+    background:radial-gradient(ellipse at 50% 0,#fff 40%,#dbedfb 66%,transparent 71%) 0 0/78px 12px repeat-x,
+        linear-gradient(#f3fcff 5px,transparent 6px);
+    transform-origin:top; animation:funny-pack-snow 15s ease-out both;
+}
+.funny-weather-snow-shelf.funny-weather-broken { mask:radial-gradient(ellipse 20px 11px at var(--break-at) 8px,transparent 80%,black); }
+.funny-weather-snowball { position:absolute; top:0; width:31px; height:12px; margin-left:-15px; border-radius:44% 56% 65% 35%; background:#fff; box-shadow:inset 1px -3px 3px #c7e4f8,8px -6px 0 -4px #effaff,-9px -10px 0 -5px #fff,0 1px 3px #6895bd80; }
+@keyframes funny-pack-snow { from { transform:scaleY(0); } to { transform:scaleY(1); } }
+
+/* Accumulated rain spills at the outside corner, with a quiet splash at the foot of the card. */
+.funny-weather-gutter, .funny-weather-frozen-gutter { position:absolute; top:65%; translate:-50% 0; transition:height 1s,opacity 1s,width 1s; }
+.funny-weather-gutter { border-radius:4px; background:repeating-linear-gradient(#67b8e3aa,#c4f4ff 16px,#67b8e3aa 29px); animation:funny-running-water .68s linear infinite; }
+.funny-weather-gutter::after { content:''; position:absolute; bottom:-3px; left:50%; margin-left:-10px; width:20px; height:5px; background:#64b7dc99; border:1px solid #abeeff; border-radius:50%; animation:funny-spray .82s ease-out infinite; }
+.funny-weather-frozen-gutter { background:linear-gradient(90deg,#85b9df,#fbfeff 44%,#96cdea); clip-path:polygon(0 0,100% 0,84% 54%,68% 32%,44% 100%,27% 43%,14% 64%); }
+@keyframes funny-running-water { to { background-position:0 29px; } }
+@keyframes funny-spray { to { scale:1.5 1; translate:0 -3px; opacity:.1; } }

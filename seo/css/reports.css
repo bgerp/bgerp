@@ -1,0 +1,26 @@
+.seo-report {
+    min-width: 0;
+    max-width: 100%;
+    margin: 1em 0;
+}
+.seo-report td {
+    vertical-align: top;
+}
+.seo-content {
+    width: 100%;
+    table-layout: fixed;
+    overflow-wrap: anywhere;
+}
+.seo-content th:first-child { width: 26%; }
+.seo-content th:last-child { width: 22%; }
+.seo-content small { opacity: .8; }
+@media (max-width: 720px) {
+    .seo-content, .seo-content tbody, .seo-content tr, .seo-content td {
+        display: block;
+        width: 100%;
+        box-sizing: border-box;
+        white-space: normal;
+    }
+    .seo-content thead { display: none; }
+    .seo-content tr { margin-bottom: 1em; }
+}

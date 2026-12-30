@@ -99,18 +99,28 @@ abstract class deals_CustomsDeclarationDetails extends doc_Detail
     protected static function setDetailFields($mvc)
     {
         $mvc->FLD('productId', 'key2(mvc=cat_Products,select=name,selectSourceArr=cat_Products::getProductOptions,allowEmpty,hasProperties=canStore,maxSuggestions=100,forceAjax)', 'class=w100,caption=Артикул,mandatory,silent,removeAndRefreshForm=tariffCode|originCountryId|description|measureId');
-        $mvc->FLD('description', 'text(rows=2,viewrows=8)', 'caption=Описание,mandatory,tdClass=productCell leftCol wrap customsDescriptionCell');
-        $mvc->FLD('tariffCode', 'varchar', 'caption=Код по КН/TARIC,smartCenter');
-        $mvc->FLD('originCountryId', 'key(mvc=drdata_Countries,select=letterCode2,allowEmpty)', 'caption=Произход,smartCenter');
-        $mvc->FLD('quantity', 'double(smartRound,min=0)', 'caption=Количество->К-во');
-        $mvc->FLD('measureId', 'key(mvc=cat_UoM,select=shortName,allowEmpty)', 'caption=Количество->Мярка,smartCenter');
+        $mvc->FLD('quantity', 'double(smartRound,min=0)', 'caption=К-во');
+        $mvc->FLD('measureId', 'key(mvc=cat_UoM,select=shortName,allowEmpty)', 'caption=Мярка,smartCenter');
         $mvc->FLD('invoiceAmount', 'double(decimals=2)', 'caption=Стойност->Фактурна,input=none');
-        $mvc->FLD('additions', 'double(decimals=2)', 'caption=Стойност->Добавки,hint=Добавяния/приспадания - транспорт|*, |застраховка и др|*.');
-        $mvc->FLD('customsValue', 'double(decimals=2,min=0)', 'caption=Стойност->Митническа');
-        $mvc->FLD('statisticalValue', 'double(decimals=2,min=0)', 'caption=Стойност->Статистическа');
 
         // Фактурната стойност се пази в основна валута, а във формата е във валутата на декларацията
-        $mvc->FNC('invoiceAmountInCurrency', 'double(decimals=2)', 'caption=Стойност->Фактурна,input,before=additions');
+        $mvc->FNC('invoiceAmountInCurrency', 'double(decimals=2)', 'caption=Стойност->Фактурна,input');
+        $mvc->FLD('additions', 'double(decimals=2)', 'caption=Стойност->Добавки,hint=Добавяния/приспадания - транспорт|*, |застраховка и др|*.');
+        $mvc->FLD('customsValue', 'double(decimals=2,min=0)', 'caption=Стойност->Митническа,hint=Ако е празно се смята от фактурната по курса и добавките');
+        $mvc->FLD('statisticalValue', 'double(decimals=2,min=0)', 'caption=Стойност->Статистическа');
+    }
+
+
+    /**
+     * Допълнителните полета - след сумите на наследника, за да са точно преди логистичната информация
+     *
+     * @param core_Mvc $mvc
+     */
+    protected static function setAdditionalFields($mvc)
+    {
+        $mvc->FLD('description', 'text(rows=2,viewrows=8)', 'caption=Допълнително->Описание,mandatory,tdClass=productCell leftCol wrap customsDescriptionCell');
+        $mvc->FLD('tariffCode', 'varchar', 'caption=Допълнително->Код по КН/TARIC,smartCenter');
+        $mvc->FLD('originCountryId', 'key(mvc=drdata_Countries,select=commonName,selectBg=commonNameBg,allowEmpty)', 'caption=Допълнително->Произход,smartCenter');
     }
 
 
@@ -122,8 +132,8 @@ abstract class deals_CustomsDeclarationDetails extends doc_Detail
         $form = &$data->form;
         $masterRec = $data->masterRec;
 
-        $baseCurrencyCode = acc_Periods::getBaseCurrencyCode($masterRec->date);
-        $currencyCode = !empty($masterRec->currencyId) ? $masterRec->currencyId : $baseCurrencyCode;
+        $baseCurrencyCode = acc_Periods::getBaseCurrencyCode($masterRec->valior);
+        $currencyCode = !empty($masterRec->invoiceCurrencyId) ? $masterRec->invoiceCurrencyId : $baseCurrencyCode;
         $currencyRec = !empty($form->rec->id) ? $mvc->getRecInCurrency($form->rec) : null;
         $currencyFields = arr::make($mvc->currencyAmountFields, true);
         foreach (arr::make($mvc->amountFields) as $fld) {
@@ -138,7 +148,7 @@ abstract class deals_CustomsDeclarationDetails extends doc_Detail
         }
 
         // Без въведена митническата стойност се смята от фактурната и добавките (@see setCustomsValueFromInvoice)
-        $form->setField('customsValue', array('placeholder' => tr('Фактурна по курса + добавки')));
+        $form->setField('customsValue', array('placeholder' => tr('Автоматично')));
 
         // Празните код и произход се взимат от артикула при активиране
         if (!empty($form->rec->productId)) {
@@ -173,10 +183,25 @@ abstract class deals_CustomsDeclarationDetails extends doc_Detail
         $rec->tariffCode = trim($rec->tariffCode ?? '');
         if ($rec->tariffCode === '') {
             $rec->tariffCode = null;
-            if (empty($rec->productId) || empty(cat_Products::getParams($rec->productId, 'customsTariffNumber'))) {
-                // Кодът се изисква при активиране (@see deals_CustomsDeclarationMaster::areDetailsComplete)
-                $form->setWarning('tariffCode', 'Липсва код по КН, а артикулът няма митнически код|*!');
+        }
+
+        // Празните код и произход се взимат от артикула - задължителни са, ако и там ги няма
+        $emptyFields = array();
+        foreach (array('tariffCode' => 'customsTariffNumber', 'originCountryId' => 'originCountry') as $fld => $paramSysId) {
+            if (empty($rec->{$fld}) && (empty($rec->productId) || empty(cat_Products::getParams($rec->productId, $paramSysId)))) {
+                $emptyFields[] = $fld;
             }
+        }
+
+        // Въведена нула е попълнена стойност
+        foreach ($mvc->mandatoryOnActivation as $fld) {
+            if (!isset($rec->{$fld})) {
+                $emptyFields[] = $fld;
+            }
+        }
+        foreach ($emptyFields as $fld) {
+            $caption = str_replace('->', '|* » |', $form->getField($fld)->caption);
+            $form->setError($fld, "Непопълнено задължително поле|* <b>'|{$caption}|*'</b>!");
         }
 
         static::setAmountsFromInput($mvc, $form);
@@ -303,8 +328,8 @@ abstract class deals_CustomsDeclarationDetails extends doc_Detail
         if (!empty($rec->{$mvc->masterKey})) {
             $currencyRec = $mvc->getRecInCurrency($rec);
             $masterRec = $mvc->Master->fetch($rec->{$mvc->masterKey});
-            $currencyCode = $masterRec->currencyId ?? null;
-            $showCode = !empty($currencyCode) && $currencyCode != acc_Periods::getBaseCurrencyCode($masterRec->date ?? null);
+            $currencyCode = $masterRec->invoiceCurrencyId ?? null;
+            $showCode = !empty($currencyCode) && $currencyCode != acc_Periods::getBaseCurrencyCode($masterRec->valior ?? null);
             foreach (arr::make($mvc->currencyAmountFields) as $fld) {
                 if (!isset($rec->{$fld})) {
                     continue;
@@ -334,6 +359,11 @@ abstract class deals_CustomsDeclarationDetails extends doc_Detail
             }
         }
 
+        // Във формата държавата е с името си, а в декларацията - с двубуквения код
+        if (!empty($rec->originCountryId)) {
+            $row->originCountryId = drdata_Countries::fetchField($rec->originCountryId, 'letterCode2');
+        }
+
         // Докато е чернова, празните код и произход се показват от артикула
         if (!empty($rec->productId)) {
             $masterState = $mvc->Master->fetchField($rec->{$mvc->masterKey}, 'state');
@@ -341,7 +371,7 @@ abstract class deals_CustomsDeclarationDetails extends doc_Detail
                 $liveValues = array('tariffCode' => cat_Products::getParams($rec->productId, 'customsTariffNumber'), 'originCountryId' => cat_Products::getParams($rec->productId, 'originCountry'));
                 foreach ($liveValues as $fld => $liveValue) {
                     if (empty($rec->{$fld}) && !empty($liveValue)) {
-                        $row->{$fld} = $mvc->getFieldType($fld)->toVerbal($liveValue);
+                        $row->{$fld} = ($fld == 'originCountryId') ? drdata_Countries::fetchField($liveValue, 'letterCode2') : $mvc->getFieldType($fld)->toVerbal($liveValue);
                         if (!Mode::isReadOnly()) {
                             // Описанието на кода е в хинт до този за активирането
                             $verbal = ($fld == 'tariffCode') ? static::getTariffCodeVerbal($rec->productId, $liveValue, "<span class='blueText'>{$row->{$fld}}</span>") : null;
@@ -425,12 +455,11 @@ abstract class deals_CustomsDeclarationDetails extends doc_Detail
             }
         }
 
-        // Импортът от фактурата е като добавяне, но само ако декларацията е създадена от фактура
+        // Импортът от фактурата е като добавяне, но само ако декларацията е към фактура
         if ($action == 'importfromsource') {
             $requiredRoles = $mvc->getRequiredRoles('add', $rec, $userId);
             if ($requiredRoles != 'no_one' && isset($rec->{$mvc->masterKey})) {
-                $originId = $mvc->Master->fetchField($rec->{$mvc->masterKey}, 'originId');
-                if (empty($originId)) {
+                if (empty($mvc->Master->fetchField($rec->{$mvc->masterKey}, 'invoiceId'))) {
                     $requiredRoles = 'no_one';
                 }
             }

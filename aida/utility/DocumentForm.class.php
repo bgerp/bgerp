@@ -973,7 +973,7 @@ class aida_utility_DocumentForm extends aida_utility_FormSimulation
         }
         $candidates = $actions;
         if ($sourceAction !== null) {
-            $candidates = array_filter($actions, function ($action) use ($sourceAction) { return $action['id'] === $sourceAction; });
+            $candidates = array_filter($actions, function ($action) use ($sourceAction) { return aida_utility_ShortCode::matches($action['id'], $sourceAction); });
         } elseif (count($actions) > 1) {
             // Preserve the existing variant.params workflow when it identifies one action.
             $candidates = array_filter($actions, function ($action) use ($params) {
@@ -1093,7 +1093,7 @@ class aida_utility_DocumentForm extends aida_utility_FormSimulation
             elseif ($name === 'threadId' && (string) $value === (string) $source->threadId) $key[$name] = '@thread';
             elseif ($name === 'folderId' && (string) $value === (string) $source->folderId) $key[$name] = '@folder';
         }
-        return array('id' => substr(sha1($class . serialize($key)), 0, 20), 'title' => tr($title), 'params' => $params);
+        return array('id' => aida_utility_ShortCode::format(sha1($class . serialize($key))), 'title' => tr($title), 'params' => $params);
     }
 
 

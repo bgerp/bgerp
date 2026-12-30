@@ -80,7 +80,7 @@ class aida_utility_OfficeCommentWriter extends aida_utility_OfficeComments
         $ext = strtolower(fileman_Files::getExt($file->name ?? '') ?? '');
         if (!in_array($ext, array('docx', 'xlsx'), true)) return $fail('Only saved DOCX and XLSX files support comment editing.');
         $stage = 'revision';
-        if (($params['commentRevision'] ?? null) !== self::revision($file)) {
+        if (!aida_utility_ShortCode::matches(self::revision($file), $params['commentRevision'] ?? null)) {
             return $fail('Missing or changed commentRevision. Read the current file with format=comments and verify the target again.');
         }
         if (fileman_Files::isBeingEdited($fh)) return $fail('An editor is open. Wait for it to close and read the saved file again.');

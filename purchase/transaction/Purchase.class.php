@@ -8,7 +8,7 @@
  * @package   purchase
  *
  * @author    Ivelin Dimov <ivelin_pdimov@abv.com>
- * @copyright 2006 - 2016 Experta OOD
+ * @copyright 2006 - 2026 Experta EOOD
  * @license   GPL 3
  *
  * @since     v 0.1
@@ -122,6 +122,17 @@ class purchase_transaction_Purchase extends acc_DocumentTransactionSource
             $entries = array_merge($entries, $this->entriesLast);
         }
 
+        // Приетите от посредник мито и ДДС се отнасят като по митническата декларация
+        if (!empty($rec->customsDeclarationId)) {
+            $entries = cls::getInterface('acc_TransactionSourceIntf', 'purchase_CustomsDeclarations')->redirectAgentEntries($entries, $rec);
+        }
+
+        // Прехвърлената митническа декларация трябва да може да се реконтира
+        if (acc_Journal::throwErrorsIfFoundWhenTryingToPost() && !empty($rec->customsDeclarationId)) {
+            $declarationError = cls::get('purchase_CustomsDeclarations')->getAgentPurchaseError($rec);
+            acc_journal_RejectRedirect::expect(empty($declarationError), $declarationError);
+        }
+
         // Проверка дали артикулите отговарят на нужните свойства
         $products = arr::extractValuesFromArray($rec->details, 'productId');
         if (acc_Journal::throwErrorsIfFoundWhenTryingToPost() && countR($products)) {
@@ -216,7 +227,9 @@ class purchase_transaction_Purchase extends acc_DocumentTransactionSource
                 
                 // Корекция на стойности при нужда
                 if (isset($dRec1->correctProducts) && countR($dRec1->correctProducts)) {
-                    $correctionEntries = acc_transaction_ValueCorrection::getCorrectionEntries($dRec1->correctProducts, $dRec1->productId, $dRec1->expenseItemId, $dRec1->quantity, $dRec1->allocationBy);
+                    // Без право на данъчен кредит и ДДС-то е част от разхода
+                    $expenseAmount = $amountAllocated + (!empty($dRec->_revertVatPercent) ? round($amountAllocated * $dRec->_revertVatPercent, 2) : 0);
+                    $correctionEntries = acc_transaction_ValueCorrection::getExactCorrectionEntries($dRec1->correctProducts, $dRec1->productId, $dRec1->expenseItemId, $dRec1->quantity, $expenseAmount, $dRec1->allocationBy);
                     
                     if (countR($correctionEntries)) {
                         $entries = array_merge($entries, $correctionEntries);

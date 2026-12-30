@@ -194,7 +194,7 @@ class bgerp_Setup extends core_ProtoSetup
         'BGERP_START_OF_WORKING_DAY' => array('enum(08:00,09:00,10:00,11:00,12:00)', 'caption=Начало на работния ден->Час'),
 
         'BGERP_ACCESS_KEYS' => array('text(rows=6)', 'caption=Клавиши за бързо избиране на бутони->Дефиниции, customizeBy=powerUser'),
-        'BGERP_QUICK_MENU_KEY' => array('bgerp_type_Hotkey', 'caption=Клавиши за бързо избиране на бутони->Бързо меню, customizeBy=powerUser'),
+        'BGERP_QUICK_MENU_KEY' => array('bgerp_type_Hotkey', 'caption=Клавиши за бързо избиране на бутони->Бързо търсене, customizeBy=powerUser'),
         'BGERP_ENABLE_DOUBLE_CLICK_ON_LINK' => array('enum(no=Изключено,yes=Включено)', 'caption=Изпълняване на заложени действия при дабъл клик върху линк с икона->Избор, customizeBy=powerUser'),
         'BGERP_VERTICAL_FORM_DEFAULT_MAX_RADIO_LENGTH' => array('int(min=1)', 'caption=Максимална обща дължина на опциите за да се показват като радио бутони->Брой символи, unit=(в това число 3 символа за бутона на всяка опция), customizeBy=user'),
 
@@ -402,17 +402,16 @@ class bgerp_Setup extends core_ProtoSetup
                 $i++;
                 core_SystemLock::block("Load Setup Data For {$p} ({$i}/{$packCnt})");
                 
-                if (cls::load($p . '_Setup', true) && !isset($isSetup[$p])) {
-                    try {
+                try {
+                    if (!isset($isSetup[$p]) && cls::load($p . '_Setup', true)) {
                         $html .= $Packs->setupPack($p);
                         $isSetup[$p] = true;
-                        
                         unset($haveError[$p]);
-                    } catch (core_exception_Expect $exp) {
-                        file_put_contents(EF_TEMP_PATH . '/' . date('H-i-s') . '.log.html', ht::mixedToHtml($exp->getTrace()) . "\n\n", FILE_APPEND);
-                        $haveError[$p] = ($haveError[$p] ?? '') . "<h3 class='debug-error'>Грешка при инсталиране на пакета {$p}<br>" . $exp->getMessage() . ' ' . date('H:i:s') . '</h3>';
-                        reportException($exp);
                     }
+                } catch (core_exception_Redirect $e) {
+                    throw $e;
+                } catch (Throwable $e) {
+                    $haveError[$p] = self::packageError($p, 'инсталиране', $e);
                 }
             }
             
@@ -542,36 +541,47 @@ class bgerp_Setup extends core_ProtoSetup
             $i++;
             core_SystemLock::block("Load Setup Data For {$p} ({$i}/{$packCnt})");
             
-            if (cls::load($p . '_Setup', true) && !isset($isLoad[$p])) {
-                $packsInst[$p] = cls::get($p . '_Setup');
-                
-                // Инсталирането и двете зареждания се повтарят и отчитат независимо.
-                $errorKey = $p . ':load' . $itr;
-                if (isset($haveError[$p])) {
+            if (isset($haveError[$p]) || isset($isLoad[$p])) {
+                continue;
+            }
+            // Инсталирането и двете зареждания се повтарят и отчитат независимо.
+            $errorKey = $p . ':load' . $itr;
+            try {
+                if (!cls::load($p . '_Setup', true)) {
                     continue;
                 }
+                $packsInst[$p] = cls::get($p . '_Setup');
                 if (method_exists($packsInst[$p], 'loadSetupData')) {
-                    try {
-                        $loadRes = $packsInst[$p]->loadSetupData($itr);
-                        
-                        if ($loadRes) {
-                            $html .= "<h2>Инициализиране на {$p}</h2>";
-                            $html .= '<ul>';
-                            $html .= $loadRes;
-                            $html .= '</ul>';
-                        }
-                        
-                        $isLoad[$p] = true;
-                        
-                        unset($haveError[$errorKey]);
-                    } catch (core_exception_Expect $exp) {
-                        file_put_contents(EF_TEMP_PATH . '/' . date('H-i-s') . '.log.html', ht::mixedToHtml($exp->getTrace()) . "\n\n", FILE_APPEND);
-                        $haveError[$errorKey] = "<h3 class='debug-error'>Грешка при зареждане данните на пакета {$p} (етап " . ($itr ?: '1') . ") <br>" . $exp->getMessage() . ' ' . date('H:i:s') . '</h3>';
-                        reportException($exp);
+                    $loadRes = $packsInst[$p]->loadSetupData($itr);
+                    if ($loadRes) {
+                        $html .= "<h2>Инициализиране на {$p}</h2><ul>{$loadRes}</ul>";
                     }
+                    $isLoad[$p] = true;
+                    unset($haveError[$errorKey]);
                 }
+            } catch (core_exception_Redirect $e) {
+                throw $e;
+            } catch (Throwable $e) {
+                $haveError[$errorKey] = self::packageError($p, 'зареждане на данни, етап ' . ($itr ?: '1'), $e);
             }
         }
+    }
+
+
+    /**
+     * Грешката остава до успешното повторение на същия етап. Прекъсванията са за целия процес.
+     */
+    private static function packageError($pack, $stage, Throwable $e)
+    {
+        if ($e instanceof core_exception_Break) {
+            throw $e;
+        }
+        file_put_contents(EF_TEMP_PATH . '/' . date('H-i-s') . '.log.html', ht::mixedToHtml($e->getTrace()) . "\n\n", FILE_APPEND);
+        reportException($e);
+        $message = htmlspecialchars(get_class($e) . ': ' . $e->getMessage(), ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
+        $pack = htmlspecialchars($pack, ENT_QUOTES, 'UTF-8');
+
+        return "<h3 class='debug-error'>Грешка при {$stage} на пакета {$pack}<br>{$message} " . date('H:i:s') . '</h3>';
     }
 
     

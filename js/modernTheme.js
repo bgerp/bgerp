@@ -284,10 +284,7 @@ function changePinIcon(){
 function userMenuActions() {
 	$('body').on('click', function(e){
     	if($(e.target).is('.menu-options') || $(e.target).is('.menu-options > img') ) {
-			var selText = getSelText().trim();
-			if (selText) {
-				$('.search-input-modern').val(selText.substring(0,32));
-			}
+			var marked = getMarkedForSearch();
             var element = $(e.target).parent().find('.menu-holder');
             if ( $(element).css('display') == 'none' ){
                 $('.menu-holder').css('display', 'none');
@@ -300,6 +297,9 @@ function userMenuActions() {
             var input = $(e.target).parent().find('.menu-holder > input');
             if (input) {
             	input.focus();
+            }
+            if (input.is('.search-input-modern:visible')) {
+            	searchMarked(input, marked);
             }
     	}
     	else{
@@ -354,54 +354,114 @@ function sidebarBookmarkActions() {
 
 
 /**
- * Бързо меню (по подразбиране с Ctrl+K): дърво от лявото меню и табовете под него
+ * Маркираният в страницата текст, ако става за търсене - на един ред, от 3 до 14 символа
+ */
+function getMarkedForSearch() {
+	var text = getSelText().trim();
+
+	return text.length >= 3 && text.length < 15 && !/[\r\n]/.test(text) ? text : '';
+}
+
+
+/**
+ * Попълва маркирания текст в търсенето и го търси
+ */
+function searchMarked(input, text) {
+	if (text) input.val(text).trigger('input');
+}
+
+
+/**
+ * Бързо търсене: докато се пише в търсенето, най-отдолу излизат намерените менюта, табове и класове.
+ * Enter търси в документите, а стрелка надолу отива на най-близкото до търсеното меню
  */
 function quickMenuActions() {
 	var texts = $('#quick-menu-texts');
+	var input = $('.search-input-modern').first();
+	var holder = input.closest('.v2-search, .menu-holder');
+	if (!texts.length || !holder.length) return;
+
+	var minLetters = 3, maxRows = 3;
 	var key = texts.attr('data-key');
-	if (!key || key == 'none' || !window.HTMLDialogElement) return;
+	var classesUrl = texts.attr('data-classes-url');
+	var isV2 = holder.is('.v2-search');
+	var datalist = input.attr('list');
+	var docs = $('#modern-doc-search');
+	var section = $('<div class="quick-search"></div>').appendTo(isV2 ? holder.find('.v2-search-types') : holder);
+	var classes = {}, moved = false, searched = '', best, returnTo, timer, tabs, loading;
 
-	var dialog, input, list, tabs, loading, moved;
+	if (key != 'none') {
+		var title = texts.attr('data-search') + ' ' + key;
+		input.attr({placeholder: title, title: title});
+		if (!isV2) holder.closest('.menu-options').attr('title', title);
+	}
 
-	function build() {
-		input = $('<input type="text" class="quick-menu-input" autocomplete="off" spellcheck="false" role="combobox" aria-expanded="true" aria-controls="quick-menu-list">')
-			.attr({placeholder: texts.attr('data-placeholder'), 'aria-label': texts.attr('data-placeholder')});
-		list = $('<div id="quick-menu-list" role="listbox"></div>');
-		dialog = $('<dialog id="quick-menu"></dialog>').append(input, list).appendTo('body');
-
-		input.on('input', function() {
-			moved = false;
-			if (input.val().trim()) loadTabs();
-			render();
-		}).on('keydown', function(e) {
-			if (e.originalEvent.isComposing) return;
-			if (e.key == 'ArrowDown' || e.key == 'ArrowUp') {
-				e.preventDefault();
-				moved = true;
-				var rows = list.children('a');
-				var index = rows.index(rows.filter('.selected')) + (e.key == 'ArrowDown' ? 1 : -1);
-				select(rows.eq(index % rows.length));
-			} else if (e.key == 'Enter') {
-				e.preventDefault();
-				var row = list.children('a.selected')[0];
-				if (row) row.click();
+	// Enter се обработва тук, за да отваря избрания ред
+	input.attr('autocomplete', 'off').removeAttr('onkeyup').on('focus', function() {
+		if (getText() != searched) reset();
+	}).on('input', function() {
+		moved = false;
+		if (getText()) loadTabs();
+		loadClasses();
+		render();
+	}).on('keydown', function(e) {
+		if (e.originalEvent.isComposing) return;
+		var rows = holder.find('a:visible');
+		var index = rows.index(rows.filter('.selected'));
+		if (e.key == 'ArrowDown' || (e.key == 'ArrowUp' && index != -1)) {
+			// Без въведен текст стрелките са за подсказките на браузъра
+			if (!getText() && input.attr('list')) return;
+			e.preventDefault();
+			if (!moved && best && e.key == 'ArrowDown') {
+				select($(best));
+			} else {
+				select(rows.eq((index + (e.key == 'ArrowDown' ? 1 : -1)) % rows.length));
 			}
-		});
-		// Цел е самият dialog само при клик извън съдържанието му
-		dialog.on('click', function(e) {
-			if (e.target === this) this.close();
-		});
+			moved = true;
+		} else if (e.key == 'Enter') {
+			e.preventDefault();
+			if (index != -1) {
+				rows[index].click();
+			} else if (getText()) {
+				docs.click();
+			}
+		} else if (e.key == 'Escape' && !e.isDefaultPrevented()) {
+			e.preventDefault();
+			close();
+		}
+	});
+
+	// Останалото от предишно търсене не се търси, докато не се пише
+	function reset() {
+		moved = false;
+		best = null;
+		searched = '';
+		section.empty();
+		select($());
+		holder.removeClass('quick-typing quick-found');
+		if (datalist && !isV2) input.attr('list', datalist);
+	}
+
+	function getText() {
+		return input.val().trim();
+	}
+
+	// Думите от търсеното. Манипулаторите (#Inv123) се отварят от търсенето в документите
+	function getWords() {
+		var text = getText().toLowerCase();
+		return text.length < minLetters || text.charAt(0) == '#' ? [] : split(text);
+	}
+
+	function split(text) {
+		return text.toLowerCase().split(/[^\p{L}\p{N}]+/u).filter(Boolean);
 	}
 
 	function select(row) {
-		list.children('a').removeClass('selected').attr('aria-selected', 'false');
-		if (!row.length) {
-			input.removeAttr('aria-activedescendant');
-			return;
+		holder.find('a.selected').removeClass('selected');
+		if (row.length) {
+			row.addClass('selected');
+			row[0].scrollIntoView({block: 'nearest'});
 		}
-		row.addClass('selected').attr('aria-selected', 'true');
-		input.attr('aria-activedescendant', row.attr('id'));
-		row[0].scrollIntoView({block: 'nearest'});
 	}
 
 	// Табовете ги няма в страницата, затова се теглят веднъж, при първото писане
@@ -412,125 +472,168 @@ function quickMenuActions() {
 			tabs = res;
 		}).always(function() {
 			loading = false;
-			if (dialog[0].open && input.val().trim()) render();
+			render();
 		});
 	}
 
-	function addRow(item) {
-		return $('<a role="option" tabindex="-1"></a>')
-			.attr({href: item.href, id: 'quick-menu-row-' + list.children('a').length, 'aria-label': item.path})
-			.addClass(item.cls)
-			.append($('<span></span>').text(item.title))
-			.appendTo(list);
+	// Класовете се търсят на сървъра след кратка пауза в писането
+	function loadClasses() {
+		clearTimeout(timer);
+		var query = getWords().join(' ');
+		if (!classesUrl || !query || classes[query]) return;
+		timer = setTimeout(function() {
+			$.ajax({url: classesUrl, data: {q: query}, dataType: 'json'}).done(function(res) {
+				classes[query] = res;
+				if (query == getWords().join(' ')) render();
+			});
+		}, 300);
 	}
 
 	/**
-	 * Групите с намерените в тях менюта и табове, най-близките до търсеното са първи
+	 * Намерените менюта и табове - първо тези, чието име започва с търсеното, после менютата преди табовете
 	 */
-	function find(query) {
-		var words = query.split(/\s+/);
-		var groups = [];
+	function findMenus(words) {
+		var found = [];
 
-		function matches(path) {
-			path = path.toLowerCase();
-			return words.every(function(word) { return path.indexOf(word) != -1; });
-		}
-
-		// 0 - име, което започва с търсеното, 1 - съдържа го, 2 - съвпадението е в пътя до него
-		function getScore(title) {
-			return Math.min.apply(null, title.toLowerCase().split(' > ').map(function(name) {
-				var pos = name.indexOf(query);
-				return pos == 0 ? 0 : (pos > 0 ? 1 : 2);
-			}));
+		function add(item, path) {
+			var parts = split(path + ' ' + item.title);
+			var ok = words.every(function(word) {
+				return parts.some(function(part) { return part.indexOf(word) == 0; });
+			});
+			if (!ok) return;
+			var names = split(item.title);
+			item.path = path;
+			// 0 - името започва с търсеното, 1 - съдържа го, 2 - съвпадението е в пътя до него
+			item.score = (names[0] || '').indexOf(words[0]) == 0 ? 0 :
+				(names.some(function(name) { return name.indexOf(words[0]) == 0; }) ? 1 : 2);
+			found.push(item);
 		}
 
 		$('#nav-panel .submenuBlock').each(function() {
 			var name = $(this).siblings('div').text().trim();
-			var group = {title: name, score: getScore(name), items: []};
-
 			$(this).find('a').each(function() {
-				var link = this;
-				var title = $(link).text().trim();
-				var path = name + ' > ' + title;
-				var url = $(link).attr('href');
-				var found = [];
-
-				// Без търсене се показват само менютата
-				$.each((query && tabs && tabs[url]) || [], function() {
-					var tabPath = path + ' > ' + this.title;
-					if ((this.url == url && this.title == title) || !matches(tabPath)) return;
-					found.push({href: this.url, title: this.title, path: tabPath, score: getScore(this.title), cls: 'quick-menu-tab'});
+				var title = $(this).text().trim();
+				var url = $(this).attr('href');
+				add({href: url, title: title, cls: 'quick-search-menu'}, name);
+				$.each((tabs && tabs[url]) || [], function() {
+					if (this.url == url && this.title == title) return;
+					add({href: this.url, title: this.title, cls: 'quick-search-tab'}, name + ' > ' + title);
 				});
-				if (!found.length && !matches(path)) return;
-
-				group.items.push({href: url, title: title, path: path, score: getScore(title), cls: 'quick-menu-item'});
-				group.items = group.items.concat(found);
 			});
-			if (!group.items.length) return;
-
-			$.each(group.items, function() {
-				group.score = Math.min(group.score, this.score);
-			});
-			groups.push(group);
 		});
 
-		return groups.sort(function(a, b) { return a.score - b.score; });
+		return found.sort(function(a, b) {
+			return a.score - b.score || (a.cls > b.cls ? 1 : (a.cls < b.cls ? -1 : 0));
+		});
+	}
+
+	// Списъкът може да е адресиран и без действие
+	function getListUrl(url) {
+		return url.toLowerCase().replace(/\/(list|default)?\/?$/, '');
+	}
+
+	function addRow(item) {
+		return $('<a></a>').attr('href', item.href).addClass(item.cls)
+			.append($('<span></span>').text(item.title), $('<small></small>').text(item.path))
+			.appendTo(section);
+	}
+
+	function addTitle(text) {
+		$('<div class="quick-search-title"></div>').text(text).appendTo(section);
 	}
 
 	function render() {
-		var text = input.val().trim();
-		var groups = find(text.toLowerCase());
-		// Избраният със стрелките ред се запазва, когато табовете дойдат след това
-		var current = moved ? list.children('a.selected').attr('href') : null;
-		var best, bestScore = 3;
+		var text = searched = getText();
+		var words = getWords();
+		// Избраният със стрелките ред се запазва, когато резултатите дойдат след това
+		var current = moved ? holder.find('a.selected').attr('href') : null;
 
-		list.empty();
-		$.each(groups, function() {
-			$('<div class="quick-menu-group" role="presentation"></div>').text(this.title).appendTo(list);
-			$.each(this.items, function() {
-				var row = addRow(this);
-				var score = current && this.href == current ? -1 : this.score;
-				if (score < bestScore) {
-					best = row;
-					bestScore = score;
-				}
+		holder.toggleClass('quick-typing', !!text).toggleClass('quick-found', !!words.length);
+		// Подсказките на браузъра биха закрили резултатите
+		if (datalist && !isV2) input.attr('list', words.length ? null : datalist);
+
+		// Най-близкото до търсеното - може да е таб, въпреки че менютата са по-нагоре
+		best = null;
+		section.empty();
+		if (words.length) {
+			var menus = findMenus(words);
+			var shown = {};
+			menus = menus.filter(function(item) {
+				shown[item.cls] = (shown[item.cls] || 0) + 1;
+				return shown[item.cls] <= maxRows;
 			});
-		});
-		if (!groups.length) {
-			$('<div class="quick-menu-empty"></div>').text(texts.attr(loading ? 'data-loading' : 'data-empty')).appendTo(list);
-		}
+			var urls = menus.map(function(item) { return getListUrl(item.href); });
+			// Клас, който води към вече показан таб, не се повтаря
+			var found = (classes[words.join(' ')] || []).filter(function(item) {
+				return urls.indexOf(getListUrl(item.url)) == -1;
+			}).slice(0, maxRows);
 
-		var docs = $('#modern-doc-search')[0];
-		if (text && docs) {
-			var row = addRow({href: docs.href, title: text, path: texts.attr('data-docs') + ': ' + text, cls: 'quick-menu-docs'})
-				.append($('<small></small>').text(texts.attr('data-docs')))
-				.on('click', function() {
-					return searchInLink(this, 'quick-menu-input', 'search', false);
+			$.each({menus: 'quick-search-menu', tabs: 'quick-search-tab'}, function(name, cls) {
+				var items = menus.filter(function(item) { return item.cls == cls; });
+				if (items.length) addTitle(texts.attr('data-' + name));
+				$.each(items, function() {
+					var row = addRow(this);
+					if (this == menus[0]) best = row;
 				});
-			// Търсенето е тежка заявка, затова не се избира само, а със стрелките или с клик
-			if (current && current == docs.href) best = row;
+			});
+			if (loading && !menus.length && !found.length) {
+				$('<div class="quick-search-empty"></div>').text(texts.attr('data-loading')).appendTo(section);
+			}
+			if (found.length) addTitle(texts.attr('data-classes'));
+			$.each(found, function() {
+				addRow({href: this.url, title: this.name, path: this.title, cls: 'quick-search-class'});
+			});
 		}
 
-		list.scrollTop(0);
-		select(best || $());
+		var row = $();
+		if (current) row = holder.find('a').filter(function() { return $(this).attr('href') == current; }).first();
+		best = best || section.children('a')[0];
+		if (!row.length && text) row = docs;
+		select(row);
+	}
+
+	function isOpen() {
+		return isV2 ? holder.hasClass('open') : holder.is(':visible');
+	}
+
+	function open() {
+		returnTo = document.activeElement;
+		var marked = getMarkedForSearch();
+		$('.menu-holder').hide();
+		$('.v2-dropdown').removeClass('open');
+		if (isV2) {
+			holder.addClass('open');
+		} else {
+			holder.css('display', 'table');
+		}
+		input.trigger('focus');
+		reset();
+		searchMarked(input, marked);
+		// С клавиша текстът е избран - Enter го търси, а писането го заменя
+		input[0].select();
+	}
+
+	function close() {
+		if (isV2) {
+			holder.removeClass('open');
+		} else {
+			holder.hide();
+		}
+		input.trigger('blur');
+		if (returnTo && returnTo != input[0]) returnTo.focus();
+		returnTo = null;
 	}
 
 	$(document).off('keydown.quickMenu').on('keydown.quickMenu', function(e) {
-		if (getHotkey(e.originalEvent) != key) return;
-		// В текстовите редактори комбинацията има друго значение
-		if ($(e.target).is('textarea') || e.target.isContentEditable) return;
+		// Ако редактор вече е използвал комбинацията (напр. за линк), остава за него
+		if (key == 'none' || e.isDefaultPrevented() || getHotkey(e.originalEvent) != key) return;
 
 		e.preventDefault();
-		if (!dialog) build();
-		if (dialog[0].open) {
-			dialog[0].close();
-			return;
+		if (isOpen()) {
+			close();
+		} else {
+			open();
 		}
-		input.val('');
-		moved = false;
-		dialog[0].showModal();
-		render();
-		input.trigger('focus');
 	});
 }
 

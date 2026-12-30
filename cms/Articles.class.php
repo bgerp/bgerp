@@ -1200,7 +1200,8 @@ class cms_Articles extends core_Master
                 $loc[2] = urldecode((string) ($loc[2] ?? ''));
             }
 
-            $res[] = (object) array('title' => $rec->title ?? null, 'loc' => $loc, 'description' => $rec->seoDescription ?? null, 'richtext' => $body, 'level' => 0);
+            $res[] = (object) array('title' => $rec->title ?? null, 'loc' => $loc, 'description' => $rec->seoDescription ?? null, 'richtext' => $body, 'level' => 0,
+                'sourceClass' => __CLASS__, 'sourceId' => $rec->id ?? null, 'seoTitle' => $rec->seoTitle ?? null);
         }
 
         return $res;

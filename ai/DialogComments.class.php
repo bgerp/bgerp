@@ -145,8 +145,16 @@ class ai_DialogComments extends core_Manager
                 . doc_SharablePlg::renderSharedHistory($history) . '</div>' : '';
             $row = self::recToVerbal($rec, 'body,createdOn');
             $hasBody = trim((string) ($rec->body ?? '')) !== '';
-            $head = tr($hasBody ? 'Коментар' : 'Споделяне') . ' · ' . crm_Profiles::createLink($rec->createdBy ?? 0)
+            $authorId = (int) ($rec->createdBy ?? 0);
+            $head = tr($hasBody ? 'Коментар' : 'Споделяне') . ' · ' . crm_Profiles::createLink($authorId)
                 . ' · ' . ($row->createdOn ?? '');
+            if ($hasBody && $authorId !== (int) core_Users::getCurrent() && !Mode::isReadOnly() && !Mode::is('text', 'plain')
+                && ai_Dialogs::haveRightFor('comment', $dialog) && self::canReadDialog($dialog, $authorId)
+                && core_Users::isActiveUserId($authorId)) {
+                $title = tr('Отговор на коментара||Reply to comment');
+                $url = array('ai_Dialogs', 'share', $dialog->id ?? null, 'replyToUser' => $authorId);
+                $head = ht::createLink('', $url, false, array('class' => 'aiChat-reply', 'title' => $title, 'aria-label' => $title)) . $head;
+            }
             $body = $hasBody ? "<div class='aiChat-body'>" . ($row->body ?? '') . '</div>' : '';
             $html->append("<div class='aiChat-msg aiChat-comment aiChat-entry' id='aiChatComment" . (int) ($rec->id ?? 0)
                 . "'><div class='aiChat-head'>{$head}</div>" . $body . $footer . '</div>');

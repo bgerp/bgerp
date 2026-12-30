@@ -72,10 +72,17 @@ class avatar_Plugin extends core_Plugin
             $attr += self::getInitialsAttr($userRec->names ?? $userRec->nick ?? '');
         }
         
-        // За случаите, когато имаме дисплей с по-висока плътност
-        if (log_Browsers::isRetina()) {
+        // За малките аватари браузърът избира според текущия екран и увеличението,
+        // дори когато още нямаме devicePixelRatio или той се е променил.
+        $compactAvatar = $userId > 0 && $width <= 60 && !Mode::isReadOnly()
+            && core_page_Wrapper::getInternalTheme() === 'core_page_InternalV2';
+        if ($compactAvatar || log_Browsers::isRetina()) {
             $urlX2 = self::getUrl($userId, $email, $width * 2);
             $attr['srcset'] = "{$urlX2} 2x";
+            if ($compactAvatar) {
+                $urlX4 = self::getUrl($userId, $email, $width * 4);
+                $attr['srcset'] .= ", {$urlX4} 4x";
+            }
         }
         
         $attr['alt'] = '';

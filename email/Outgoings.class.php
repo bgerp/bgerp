@@ -817,7 +817,7 @@ class email_Outgoings extends core_Master
         $form->FNC('delay', 'datetime', 'caption=Отложено изпращане->Изпращане на,hint=Време за отлагане на изпращането,input,formOrder=9,autohide');
         
         // Подготвяме лентата с инструменти на формата
-        $form->toolbar->addSbBtn('Изпрати', 'send', null, array('id' => 'save', 'ef_icon' => 'img/16/move.png', 'title' => 'Изпращане на имейла'));
+        $form->toolbar->addSbBtn('Изпрати', 'send', null, array('id' => 'save', 'ef_icon' => 'img/16/email_go.png', 'title' => 'Изпращане на имейла'));
         
         $id = Request::get('id', 'int');
         $retUrl = getRetUrl();
@@ -1697,7 +1697,7 @@ class email_Outgoings extends core_Master
             
             $form->toolbar->addSbBtn('Изпрати', 'sendingFax', null, $btnParamsArr);
         } else {
-            $btnParamsArr = array('order' => $orderVal,'ef_icon' => 'img/16/move.png', 'title' => 'Изпращане на имейла');
+            $btnParamsArr = array('order' => $orderVal, 'ef_icon' => 'img/16/email_go.png', 'title' => 'Изпращане на имейла');
             
             $defaultBoxFromId = self::getDefaultInboxId($rec->folderId ?? null);
             if (!isset($defaultBoxFromId)) {

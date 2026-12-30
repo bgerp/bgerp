@@ -124,7 +124,7 @@ class aida_utility_SignatureForm extends aida_utility_FormSimulation
     public static function submit($target, $params, $expectedVersion)
     {
         $notSaved = ' Nothing was saved.';
-        if (!is_string($expectedVersion) || !hash_equals(self::signaturesVersion($target), $expectedVersion)) {
+        if (!aida_utility_ShortCode::matches(self::signaturesVersion($target), $expectedVersion)) {
 
             return array('docHandle' => $target->handle, 'reason' => 'stale_document',
                 'error' => 'The signatures changed since the schema. Read ' . aida_Commands::name('documents.getEditForm') . ' with form=signatures again.' . $notSaved);
@@ -370,6 +370,6 @@ class aida_utility_SignatureForm extends aida_utility_FormSimulation
     {
         $state = $target->mvc->fetchField($target->rec->id, 'state', false);
 
-        return hash('sha256', serialize(array($state, aida_utility_DocumentReader::getSignatures($target->rec->containerId))));
+        return aida_utility_ShortCode::format(hash('sha256', serialize(array($state, aida_utility_DocumentReader::getSignatures($target->rec->containerId)))));
     }
 }

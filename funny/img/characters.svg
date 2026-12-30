@@ -303,7 +303,7 @@
     <path d="M93.0 76.0q3.0 3.0 6.0 0" fill="none" stroke="#f8c6cf" stroke-width="1.6" stroke-linecap="round"/>
   </symbol>
   <symbol id="cat" viewBox="0 0 120 100">
-    <path d="M88 62Q116 50 106 18q-2-6-6-2Q108 44 84 53z" fill="#f2a24a" stroke="#c4762a" stroke-width="2" stroke-linejoin="round"/>
+    <path style="transform-origin:86px 58px;transform:rotate(var(--funny-tail-turn,0deg))" d="M88 62Q116 50 106 18q-2-6-6-2Q108 44 84 53z" fill="#f2a24a" stroke="#c4762a" stroke-width="2" stroke-linejoin="round"/>
     <path d="M38 76l-3 16m14-15 1 15m30-16 2 16m11-17 4 15" stroke="#c4762a" stroke-width="7" stroke-linecap="round"/>
     <path d="M38 76l-3 16m14-15 1 15m30-16 2 16m11-17 4 15" stroke="#f2a24a" stroke-width="4" stroke-linecap="round"/>
     <ellipse cx="66" cy="64" rx="30" ry="16" fill="#f2a24a" stroke="#c4762a" stroke-width="2"/>
@@ -327,7 +327,7 @@
       </g>
 </symbol>
   <symbol id="blackcat" viewBox="0 0 120 100">
-    <path d="M78 88q30 4 26-18-2-10-10-6 6 14-14 16z" fill="#2f2b3a" stroke="#4b4560" stroke-width="2" stroke-linejoin="round"/>
+    <path style="transform-origin:78px 84px;transform:rotate(var(--funny-tail-turn,0deg))" d="M78 88q30 4 26-18-2-10-10-6 6 14-14 16z" fill="#2f2b3a" stroke="#4b4560" stroke-width="2" stroke-linejoin="round"/>
     <path d="M40 92q-4-30 20-42 24 12 20 42z" fill="#2f2b3a" stroke="#4b4560" stroke-width="2" stroke-linejoin="round"/>
     <path d="M52 92v-12m16 12v-12" stroke="#4b4560" stroke-width="2" stroke-linecap="round"/>
     <g style="transform-origin:46px 25px;transform:rotate(var(--funny-ear-turn,0deg))">

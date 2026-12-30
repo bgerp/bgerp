@@ -1,3 +1,55 @@
+/** Resume the header rotation in this tab, including pages restored by Back. */
+function initCommerceBanner() {
+    var banner = document.querySelector('body.commerce-theme .externalPage > header .fadein');
+    if (!banner || banner.childElementCount < 2 || banner.dataset.commerceBanner) return;
+    banner.dataset.commerceBanner = 'true';
+    var key = 'cms.banner.' + document.documentElement.lang;
+
+    function restore() {
+        var src;
+        try { src = sessionStorage.getItem(key); } catch (e) { return; }
+        if (!src || banner.firstElementChild.src === src) return;
+
+        var images = Array.from(banner.children);
+        var index = images.findIndex(function (image) { return image.src === src; });
+        if (index < 0) return;
+
+        // fadeImages rotates the DOM order and keeps the current slide first.
+        if (window.jQuery) window.jQuery(images).stop(true, true);
+        images.forEach(function (image, i) {
+            image.style.display = i === index ? '' : 'none';
+            image.style.position = 'relative';
+            if (i < index) banner.appendChild(image);
+        });
+    }
+
+    function remember() {
+        // During the crossfade the outgoing image is already last.
+        var current = banner.firstElementChild;
+        if (parseFloat(current.style.opacity) < 0.5) current = banner.lastElementChild;
+        try { sessionStorage.setItem(key, current.src); } catch (e) {}
+    }
+
+    restore();
+    window.addEventListener('pageshow', function (event) {
+        if (event.persisted) restore();
+    });
+    // Capture the slide before waiting for the next page to load.
+    if (window.navigation) {
+        window.navigation.addEventListener('navigate', function (event) {
+            if (!event.destination.sameDocument) remember();
+        });
+    } else {
+        window.addEventListener('pagehide', remember);
+    }
+}
+
+if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', initCommerceBanner);
+} else {
+    initCommerceBanner();
+}
+
 /** Password visibility control for the commerce login form. */
 function initCommerceLogin(showLabel, hideLabel) {
     var input = document.querySelector('body.commerce-theme #login-form input[name="pass"]');

@@ -13,6 +13,9 @@ class core_Setup {
 require dirname(__DIR__) . '/Debug.class.php';
 
 $bearer = 'aida_' . bin2hex(random_bytes(32));
+$setupCookie = bin2hex(random_bytes(32));
+$setupKey = bin2hex(random_bytes(16));
+$_COOKIE['__Host-bgSetup-example'] = $setupCookie;
 $ticket = '123.4.5.File1.6.' . bin2hex(random_bytes(32));
 $previous = 'test/duplicate+grant';
 $pathTicket = 'test_path_' . bin2hex(random_bytes(8));
@@ -24,6 +27,8 @@ $_POST = array('page' => 4);
 $_SERVER = array('HTTP_AUTHORIZATION' => 'Bearer ' . $bearer, 'REDIRECT_REDIRECT_HTTP_AUTHORIZATION' => 'Bearer ' . $bearer,
     'PHP_AUTH_PW' => 'x', 'REQUEST_URI' => $url, 'QUERY_STRING' => $query, 'REQUEST_METHOD' => 'GET',
     'HTTP_REFERER' => '/download/?ticket=' . $refererTicket, 'REDIRECT_URL' => '/download/ticket/' . $pathTicket . '/');
+$_SERVER['HTTP_COOKIE'] = '__Host-bgSetup-example=' . $setupCookie . '; language=bg';
+$_SERVER['THE_REQUEST'] = 'GET /?SetupKey=' . $setupKey . ' HTTP/1.1';
 $inputs = array('GET' => $_GET, 'POST' => $_POST, 'SERVER' => $_SERVER);
 core_Debug::init();
 $copy = core_Debug::redactAuthorizationHeaders($inputs);
@@ -44,7 +49,7 @@ check($state['contex']['REQUEST_METHOD'] === 'GET' && $dump->value === $ticket &
 foreach (array($copy, $state) as $record) {
     $encoded = json_encode($record, JSON_UNESCAPED_SLASHES);
     check(is_string($encoded), 'A report with recursive diagnostic objects can be encoded');
-    foreach (array($bearer, $ticket, $previous, rawurlencode($previous), $pathTicket, $refererTicket) as $secret) {
+    foreach (array($bearer, $ticket, $previous, rawurlencode($previous), $pathTicket, $refererTicket, $setupCookie, $setupKey) as $secret) {
         check(strpos($encoded, $secret) === false, 'Credential in a diagnostic copy');
     }
 }

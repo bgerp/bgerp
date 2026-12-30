@@ -33,7 +33,7 @@ class fileman_preview_Spreadsheet extends fileman_webdrv_Office
         return (object) array(
             'title' => 'Таблица||Table',
             'html' => "<div class='webdrvTabBody' style='min-width:0;max-width:none'>"
-                . "<div class='webdrvFieldset' style='display:block;min-width:0;min-height:0;padding:0;overflow:visible'>"
+                . "<div class='webdrvFieldset fm-sheet-preview' style='display:block;min-width:0;min-height:0;padding:0;overflow:visible'>"
                 . ($links['prevLink'] ?? '') . ($links['nextLink'] ?? '')
                 . "<iframe class='webdrvIframe' style='display:block;min-width:0;min-height:300px;height:72vh' src='{$url}' title='{$title}'></iframe></div></div>",
             'order' => 2,

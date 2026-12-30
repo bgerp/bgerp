@@ -28,6 +28,7 @@ function defIfNot($name, $value) { if (!defined($name)) define($name, $value); }
 function countR($items) { return count($items); }
 function reportException($error) {}
 class core_exception_Expect extends ErrorException {}
+class core_exception_Redirect extends Exception {}
 class dt { const SECONDS_IN_MONTH = 2592000; }
 class arr
 {
@@ -189,6 +190,45 @@ foreach (array('install', 'load', 'load2', 'dependency') as $phase) {
         if ($failed && $stage === 'install') checkSetup(!$extra->calls['load'], 'No data loading on failed installation');
     }
 }
+// Грешка в PHP в среден пакет не прекъсва следващия и не записва грешна версия на базата.
+class BrokenSetupPackage extends SetupPackage
+{
+    public $redirect = false;
+    function run($phase)
+    {
+        $this->calls[$phase]++;
+        if ($phase !== $this->fail || $this->calls[$phase] > $this->attempts) return;
+        if ($this->redirect) throw new core_exception_Redirect();
+        throw new TypeError('Expected <number>');
+    }
+}
+foreach (array('install', 'load', 'load2') as $phase) {
+    foreach (array(1, 5) as $attempts) {
+        cls::$models = array();
+        core_ProtoSetup::$setupFailed = false;
+        core_Manager::$versionWritten = null;
+        $packs = cls::$models['core_Packs'] = new SetupPackages();
+        $bad = cls::$models['log_Setup'] = new BrokenSetupPackage();
+        $next = cls::$models['fileman_Setup'] = new SetupPackage();
+        $bad->fail = $phase;
+        $bad->attempts = $attempts;
+        $result = (new bgerp_Setup())->install();
+        $failed = $attempts === 5;
+        checkSetup($next->calls['install'] === 1 && $next->calls['load2'] === min(5, $attempts + 1), 'Keep both data passes for other packages');
+        checkSetup(core_ProtoSetup::$setupFailed === $failed && core_Manager::$versionWritten === ($failed ? null : 'v26.08'), 'TypeError status and version');
+        checkSetup((strpos($result, 'TypeError: Expected &lt;number&gt;') !== false) === $failed, 'Escape final errors, drop resolved ones');
+        checkSetup(core_Users::$depth === 0, 'Release system user after TypeError');
+    }
+    $bad->redirect = true;
+    $bad->attempts = 100;
+    cls::$models['core_Packs'] = new SetupPackages();
+    try {
+        (new bgerp_Setup())->install();
+        throw new RuntimeException('Swallowed redirect');
+    } catch (core_exception_Redirect $redirect) {
+        checkSetup(core_Users::$depth === 0, 'Propagate redirects without leaking system user');
+    }
+}
 core_ProtoSetup::$setupFailed = false;
 core_App::$repos = array(EF_TEMP_PATH . '/missing' => 'master');
 $packs->loadSetupData();
@@ -267,6 +307,9 @@ if (DIRECTORY_SEPARATOR === '/') {
 }
 releaseSetupWorker($worker);
 function setupUnlock() {}
+$begin = strpos($source, 'function setupRecoverySettings()');
+$end = strpos($source, 'function gitSetBranch(', $begin);
+eval(substr($source, $begin, $end - $begin));
 $begin = strpos($source, '    $setupFlag = true;', strpos($source, "if (\$step == 'start')"));
 $end = strpos($source, '    shutdown();', $begin);
 $workerSource = substr($source, $begin, $end - $begin);

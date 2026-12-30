@@ -702,8 +702,8 @@ class aida_utility_RowEdit extends aida_utility_DocumentRows
             }
             $version = $change['expectedVersion'] ?? null;
             $expectedVersion = self::editVersion($row->rec ?? null);
-            if (!is_string($version) || strlen($version) < self::ROW_VERSION_LENGTH
-                || strpos($expectedVersion, $version) !== 0) {
+            // 12 знака имаха кодовете на редовете в по-старите сесии
+            if (!aida_utility_ShortCode::matches($expectedVersion, $version, 12)) {
                 return self::refuse("stale_row: Row {$id} changed since " . aida_Commands::name('documents.getRowEditForm') . '. Request a new schema. Nothing was saved.', 'stale_row');
             }
             $resolved = $row->resolved;
@@ -719,11 +719,11 @@ class aida_utility_RowEdit extends aida_utility_DocumentRows
                 $results = array();
                 foreach ($rows as $id => list($params, $expectedVersion)) {
                     try {
-                        // При повторното четене сравняваме с пълната версия от началната проверка.
+                        // При повторното четене сравняваме с версията от началната проверка.
                         $row = self::resolveDocDetailRow($docHandle, $detailType, $id);
                         if (isset($row->error)) {
                             $res = self::refuse($row->error, $row->reason ?? 'missing_row');
-                        } elseif (!hash_equals($expectedVersion, self::editVersion($row->rec ?? null))) {
+                        } elseif (!aida_utility_ShortCode::matches(self::editVersion($row->rec ?? null), $expectedVersion)) {
                             $res = self::refuse('stale_row: This row changed during the batch and was not saved. Request a new schema for this row.', 'stale_row');
                         } else {
                             $res = self::saveRowEdit($row, $params, (bool) $force, $expectedVersion);
@@ -765,7 +765,7 @@ class aida_utility_RowEdit extends aida_utility_DocumentRows
         if (isset($row->error)) {
             return self::refuse($row->error, $row->reason ?? 'missing_row');
         }
-        if (!is_string($expectedVersion) || !hash_equals(self::editVersion($row->rec), $expectedVersion)) {
+        if (!aida_utility_ShortCode::matches(self::editVersion($row->rec), $expectedVersion)) {
             return self::refuse('stale_row: The row changed since ' . aida_Commands::name('documents.getRowEditForm') . '. Request a new schema. Nothing was saved.', 'stale_row');
         }
         $resolved = $row->resolved;
@@ -832,7 +832,7 @@ class aida_utility_RowEdit extends aida_utility_DocumentRows
             $rec = $form->rec;
             $previousBatches = aida_utility_RowBatches::beforeQuantityEdit($Detail, $row->rec ?? null, $rec);
             $current = $Detail->fetch($rec->id, '*', false);
-            if (!$current || !hash_equals($expectedVersion, self::editVersion($current))) {
+            if (!$current || !aida_utility_ShortCode::matches(self::editVersion($current), $expectedVersion)) {
                 return self::refuse('stale_row: The row changed before saving. Request a new schema. Nothing was saved.', 'stale_row');
             }
             $Detail->save($rec);

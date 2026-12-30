@@ -8,7 +8,7 @@
  * @package   bgerp
  *
  * @author    Yusein Yuseinov <yyuseinov@gmail.com>
- * @copyright 2006 - 2016 Experta OOD
+ * @copyright 2006 - 2026 Experta EOOD
  * @license   GPL 3
  *
  * @since     v 0.1
@@ -329,14 +329,14 @@ class fileman_reports_FileInfo extends frame_BaseDriver
         
         $this->prependStaticForm($tpl, 'FORM');
         
-        $tpl->placeObject($data->row);
+        $tpl->placeObject($data->row ?? null);
         
         $f = $this->getFields();
         
         // Рендираме таблицата
         $table = cls::get('core_TableView', array('mvc' => $f));
         
-        $tableHtml = $table->get($data->rows, $data->listFields);
+        $tableHtml = $table->get($data->rows ?? array(), $data->listFields ?? array());
         
         // Рендираме пейджъра, ако го има
         if (isset($data->Pager)) {
@@ -344,8 +344,8 @@ class fileman_reports_FileInfo extends frame_BaseDriver
         }
         
         $tpl->append($tableHtml, 'FILES');
-        $tpl->append($data->filesCnt, 'CNT');
-        $tpl->append(cls::get('fileman_FileSize')->toVerbal($data->filesLen), 'LEN');
+        $tpl->append($data->filesCnt ?? null, 'CNT');
+        $tpl->append(cls::get('fileman_FileSize')->toVerbal($data->filesLen ?? null), 'LEN');
         
         $embedderTpl->append($tpl, 'data');
     }

@@ -10,7 +10,7 @@
  * @category  bgerp
  * @package   aida
  *
- * @copyright 2006 - 2026 Experta OOD
+ * @copyright 2006 - 2026 Experta EOOD
  * @license   GPL 3
  *
  * @since     v 0.1
@@ -255,6 +255,13 @@ class aida_Servers extends core_Manager
         }
         // Записва се копие: plg_CryptStore криптира токъна в самия запис
         self::save(clone $rec, 'state,lastError,envFingerprint,installationRef,statusMinutes,tokenExpiresOn,lastCheckOn');
+        if (($code === null || $code === 'not_serving') && $rec->id == (self::getDefault()->id ?? null)) {
+            core_Permanent::set('aidaSeatSync' . $rec->id, empty($res['result']['seatSync']) ? 'no' : 'yes', 100000);
+            if (!empty($res['result']['seatSync'])) aida_plg_Seats::synchronize($rec);
+        }
+        if ($code === null && $rec->installationRef && isset($res['result']['usage']) && !cls::load('ai_Setup', true)) {
+            aida_Usage::remember($rec, $res['result']['usage']);
+        }
 
         return $code === null;
     }
@@ -354,8 +361,23 @@ class aida_Servers extends core_Manager
     {
         $company = crm_Companies::fetchOwnCompany();
 
-        return array('address' => rtrim(core_App::getBoot(true), '/'), 'serialNo' => (string) core_Setup::getBGERPUniqId(), 'company' => (string) ($company->company ?? ''),
+        return array('usage' => !cls::load('ai_Setup', true), 'address' => rtrim(core_App::getBoot(true), '/'), 'serialNo' => (string) core_Setup::getBGERPUniqId(), 'company' => (string) ($company->company ?? ''),
             'capabilities' => array('commands' => aida_CommandRuns::getAvailable(), 'packs' => array_values(core_Packs::getUsedPacksNamesArr()), 'language' => core_Lg::getCurrent(), 'currency' => acc_Periods::getBaseCurrencyCode()));
+    }
+
+
+    /** Само действащи връзки на тази инсталация, без копия с чужд отпечатък. */
+    public static function usageServers()
+    {
+        $servers = array();
+        $query = self::getQuery();
+        $query->where("#state = 'approved' AND #installationRef > 0");
+        $query->orderBy('id', 'ASC');
+        while ($rec = $query->fetch()) {
+            if (!empty($rec->token) && ($rec->envFingerprint ?? null) === self::getFingerprint()) $servers[$rec->id] = $rec;
+        }
+
+        return $servers;
     }
 
 

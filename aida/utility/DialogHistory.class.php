@@ -64,9 +64,8 @@ class aida_utility_DialogHistory
         if (!is_string($cursor) || strlen($cursor) > 4096) return self::error('invalid_cursor', 'Invalid continuation.');
         $state = array();
         if ($cursor !== '') {
-            $decoded = str::checkHash($cursor, 32, 'aida.dialogs.' . $userId);
-            $state = $decoded === false ? null : json_decode(base64_decode($decoded, true) ?: '', true);
-            if (!is_array($state) || ($state['args'] ?? null) !== $args || ($state['v'] ?? null) !== 1) return self::error('invalid_cursor', 'Use the returned continuation with the same arguments.');
+            $state = aida_utility_ShortCode::recall('dialogs', $cursor, 'aida.dialogs.');
+            if (!is_array($state) || ($state['args'] ?? null) !== $args || ($state['v'] ?? null) !== 1) return self::error('invalid_cursor', 'Unknown or expired continuation. Use the returned one with the same arguments or start again without a cursor.');
         }
         if ($action === 'list') return self::listDialogs($args, $state);
         $dialog = self::$dialogs::fetch($args['dialogId'], self::DIALOG_FIELDS, false);
@@ -85,7 +84,7 @@ class aida_utility_DialogHistory
     {
         $state['v'] = 1;
         $state['args'] = $args;
-        $args['cursor'] = str::addHash(base64_encode(json_encode($state)), 32, 'aida.dialogs.' . (int) core_Users::getCurrent());
+        $args['cursor'] = aida_utility_ShortCode::keep('dialogs', $state);
         return $args;
     }
 

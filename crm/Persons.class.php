@@ -3269,6 +3269,12 @@ class crm_Persons extends core_Master
             $query->where($params['where']);
         }
 
+        // Само лица извън ЕС
+        if (($params['outsideEu'] ?? null) == 'yes') {
+            $query->where('#country IS NOT NULL');
+            $query->notIn('country', drdata_Countries::getEuCountryIds());
+        }
+
         if (is_array($onlyIds)) {
             if (!countR($onlyIds)) {
 

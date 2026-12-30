@@ -36,7 +36,7 @@ defIfNot('AIDA_USER_ID', 0);
  * @category  bgerp
  * @package   aida
  *
- * @copyright 2006 - 2026 Experta OOD
+ * @copyright 2006 - 2026 Experta EOOD
  * @license   GPL 3
  *
  * @since     v 0.1
@@ -65,6 +65,10 @@ class aida_Setup extends core_ProtoSetup
      * Описание на модула
      */
     public $info = 'Аида - разговори с ИИ асистента';
+
+
+    /** Блокът ползва само последната сверка със сървъра. */
+    public $defClasses = 'aida_drivers_PortalUsage';
 
 
     /**
@@ -195,6 +199,8 @@ class aida_Setup extends core_ProtoSetup
         $res .= $Plugins->installPlugin('Бутон Аида в документите', 'ai_plg_AidaButton', 'core_Master', 'family');
         $res .= $Plugins->installPlugin('Бутон Аида в папките', 'ai_plg_AidaButton', 'doc_Threads', 'private');
         $res .= $Plugins->installPlugin('Служебен потребител на Аида', 'aida_plg_ServiceUser', 'core_Users', 'private');
+        $res .= $Plugins->installPlugin('Места за Аида при потребителите', 'aida_plg_Seats', 'core_Users', 'private');
+        $res .= $Plugins->installPlugin('Места за Аида при ролите', 'aida_plg_Seats', 'core_Roles', 'private');
         $res .= $Plugins->installPlugin('Редактиране на черновите на Аида', 'aida_plg_DocumentRights', 'core_Master', 'family');
         $res .= $Plugins->installPlugin('Последни файлове без работата на Аида', 'aida_plg_RecentFiles', 'fileman_Log', 'private');
         $res .= $Plugins->installPlugin('Клиентски презентации в папката', 'presentation_plg_FolderPresentations', 'doc_Threads', 'private');
@@ -202,6 +208,12 @@ class aida_Setup extends core_ProtoSetup
             $res .= $Plugins->installPlugin('Отношения с контрагента ' . $cover, 'ai_plg_ContragentProfile', $cover, 'private');
         }
         aida_ServiceUser::ensure();
+        $driver = aida_drivers_PortalUsage::getClassId();
+        $scope = type_UserOrRole::getAllSysTeamId();
+        if (!bgerp_Portal::fetch(array('#driverClass = [#1#] AND #userOrRole = [#2#]', $driver, $scope), 'id')) {
+            bgerp_Portal::save((object) array('driverClass' => $driver, 'userOrRole' => $scope,
+                'column' => 'right', 'order' => 400, 'color' => 'lightgray', 'state' => 'yes', 'title' => 'Потребление на Аида'));
+        }
         $Buckets = cls::get('fileman_Buckets');
         $res .= $Buckets->createBucket('aiDialogs', 'Прикачени файлове в разговорите с Аида', null, '100MB', 'user', 'user');
         $res .= $Buckets->createBucket('aiVisuals', 'Визуални учебни материали', 'png,jpg,jpeg,webp,gif,svg', '20MB', 'aiMaster,admin', 'ai,aiMaster,admin');

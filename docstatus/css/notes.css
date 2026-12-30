@@ -4,10 +4,10 @@
 .docstatus-message { border-left-color: #5b8def; background: #eef4ff; }
 .docstatus-warning { border-left-color: #e0a800; background: #fff8e1; }
 .docstatus-error { border-left-color: #d9534f; background: #fdecea; }
-/* Разговор с Аида - тъмносин ред; върху него никовете и датите са със забити светли цветове вместо с ролевите и времевите си */
-.docstatus-chat { border-left-color: #14306e; background: #1f3a93; color: #fff; }
-.docstatus-chat a, .docstatus-chat a.profile, .docstatus-chat .timeSpan { color: #fff !important; }
-.docstatus-chat .docstatus-meta, .docstatus-chat .docstatus-meta a, .docstatus-chat .docstatus-meta .timeSpan { color: #c9d6ff !important; }
+/* Само класическият тъмносин фон изисква бели връзки вместо цветовете на никовете и датите. */
+:where(body:not(.modern-v2)) .docstatus-chat { border-left-color: #14306e; background: #1f3a93; color: #fff; }
+:where(body:not(.modern-v2)) .docstatus-chat a, :where(body:not(.modern-v2)) .docstatus-chat a.profile, :where(body:not(.modern-v2)) .docstatus-chat .timeSpan { color: #fff !important; }
+:where(body:not(.modern-v2)) .docstatus-chat .docstatus-meta, :where(body:not(.modern-v2)) .docstatus-chat .docstatus-meta a, :where(body:not(.modern-v2)) .docstatus-chat .docstatus-meta .timeSpan { color: #c9d6ff !important; }
 .docstatus-chat a:hover { text-decoration: underline; }
 .docstatus-text { flex: 1 1 auto; min-width: 0; word-break: break-word; }
 .docstatus-text .richtext { display: inline; }
@@ -21,4 +21,11 @@
 .docstatus-more-holder { font-size: 0.9em; padding: 2px 8px; }
 .docstatus-list-error td { background-color: #fdecea; }
 .docstatus-list-warning td { background-color: #fff8e1; }
+.modern-v2 .docstatus-row { color: var(--ui-text); border-radius: 6px; padding: 5px 10px; }
+.modern-v2 .docstatus-meta { color: var(--ui-text-muted); }
+.modern-v2 .docstatus-chat { border-left-color: #267d83; background: rgba(38, 125, 131, 0.1); }
+.modern-v2 .docstatus-message { background: rgba(91, 141, 239, 0.1); }
+.modern-v2 .docstatus-warning, .modern-v2 .docstatus-list-warning td { background: rgba(224, 168, 0, 0.1); }
+.modern-v2 .docstatus-error, .modern-v2 .docstatus-list-error td { background: rgba(217, 83, 79, 0.1); }
+.modern-v2 .docstatus-rejected { color: var(--ui-text-muted); background: var(--ui-bg-muted); }
 @media (max-width: 640px) { .docstatus-meta { white-space: normal; } }

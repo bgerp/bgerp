@@ -1412,7 +1412,8 @@ a.profile {
 	text-decoration: line-through;
 }
 
-.state-rejected {
+// В съвременната нишка зачертаваме само заглавието. Вложените оттеглени редове запазват своя статус.
+.state-rejected:where(:not(.modern-v2 .single-thread tr[data-document-handle])) {
 	td, .document th, .document td a, .document p, .document h3, .document h4,
 	.richtext, .document a, .document span:not(.state), .richtext div, .cCode, .antetka,  .row-fluid div,
 	.document ul, .document ol, .document li, .document b, .document font, .document legend, .small {
@@ -4457,4 +4458,12 @@ $noticeColor: #1976D2;
         padding-right: 10px;
         white-space: nowrap;
     }
+}
+
+/* Дребният шрифт в балончето е по-нисък от иконата и я изрязва */
+.sale-summary .document-handler .linkWithIcon {
+    display: inline-block;
+    min-height: 16px;
+    line-height: 16px;
+    margin-bottom: 0;
 }

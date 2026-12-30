@@ -168,6 +168,9 @@ class core_Debug
     private static function collectRequestSecrets()
     {
         self::$requestSecrets = array();
+        foreach ($_COOKIE ?? array() as $name => $value) {
+            if (preg_match('/^(?:__Host-)?bgSetup-/', $name)) self::rememberRequestSecret($value);
+        }
         foreach ($_SERVER as $key => $value) {
             if (!is_string($value)) continue;
             if (self::isAuthorizationField($key)) {
@@ -180,7 +183,7 @@ class core_Debug
             if (!preg_match('/(?:URI|URL|QUERY_STRING|REFERER|THE_REQUEST|PATH_INFO)$/iD', $key)) continue;
             preg_match_all('/(?:^|[?&;])([^?&;=#\s]+)=([^?&;#\s]*)/', $value, $pairs, PREG_SET_ORDER);
             foreach ($pairs as $pair) {
-                if (!preg_match('/^ticket(?:\[|$)/i', urldecode($pair[1]))) continue;
+                if (!preg_match('/^(?:ticket|SetupKey)(?:\[|$)/i', urldecode($pair[1]))) continue;
                 self::$diagnosticReplacements[$pair[1] . '=' . $pair[2]] = $pair[1] . '=[redacted]';
                 self::rememberRequestSecret($pair[2]);
                 self::rememberRequestSecret(urldecode($pair[2]));
@@ -195,7 +198,7 @@ class core_Debug
         }
         foreach (array($_GET ?? array(), $_POST ?? array()) as $params) {
             foreach ($params as $key => $value) {
-                if (strcasecmp((string) $key, 'ticket') === 0) {
+                if (in_array(strtolower((string) $key), array('ticket', 'setupkey', 'maintenancekey', 'setupcsrf'), true)) {
                     if (is_array($value)) {
                         array_walk_recursive($value, array(__CLASS__, 'rememberRequestSecret'));
                     } else {

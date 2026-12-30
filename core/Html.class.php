@@ -875,7 +875,7 @@ class core_Html
             $attr['class'] = 'button';
         }
         
-        $attr = self::addButtonIcon($attr);
+        $attr = self::addButtonIcon($attr, false, true);
         
         $btn = self::createElement('input', $attr);
         
@@ -954,7 +954,8 @@ class core_Html
         
         if ($url) {
             if (($warning || ($attr['rel'] ?? null) == 'nofollow') && ((!Mode::is('text', 'xhtml') && !Mode::is('printing') && !Mode::is('pdf') && !Mode::is('text', 'plain')))) {
-                $attr['onclick'] = ($attr['onclick'] ?? '') . " document.location='{$url}'";
+                // Във Firefox изпълнението и на javascript: адреса заменя текущата страница в историята.
+                $attr['onclick'] = ($attr['onclick'] ?? '') . " document.location='{$url}'; return false;";
                 $attr['href'] = 'javascript:void(0)';
             } else {
                 $attr['href'] = $url;
@@ -1028,7 +1029,7 @@ class core_Html
         // Ако има зададена иконка в линка, слагаме я преди заглавието
         $link = null;
         if (isset($attr['ef_icon'])) {
-            $icon = ht::createElement('img', array('src' => sbf($attr['ef_icon'], ''), 'class' => 'linkRefIcon'));
+            $icon = ht::createElement('img', array('src' => sbf(self::getThemeIcon($attr['ef_icon']), ''), 'class' => 'linkRefIcon'));
             $title = "{$icon} <span class = 'linkRefText'>{$title}</span>";
             unset($attr['ef_icon']);
         }
@@ -1038,7 +1039,7 @@ class core_Html
             // Отпред стрелката е без рамка и се мащабира с шрифта, за да е на реда на текста
             $default = ($arrowFront === true) ? 'img/16/anchor-arrow.svg' : 'img/16/anchor-image.png';
             $imgSrc = $attr['ef_icon'] ?? $default;
-            $arrowImg = ht::createElement('img', array('src' => sbf($imgSrc, '')));
+            $arrowImg = ht::createElement('img', array('src' => sbf(self::getThemeIcon($imgSrc), '')));
             $arrowClass = ($arrowFront === true) ? 'anchor-arrow front' : 'anchor-arrow';
             $arrow = "<span class='{$arrowClass}'>{$arrowImg}</span>";
 
@@ -1112,6 +1113,7 @@ class core_Html
     public static function createImg($attr)
     {
         if ($path = $attr['path'] ?? null) {
+            $path = self::getThemeIcon($path);
             $src = sbf($path, '');
             unset($attr['path']);
             if ((log_Browsers::isRetina())) {
@@ -1312,7 +1314,7 @@ class core_Html
             $iconPath = ($type == 'notice') ? 'img/32/info-gray.png' : (($type == 'warning') ? 'img/32/dialog_warning.png' : (($type == 'error') ? 'img/32/dialog_error.png' : $type));
             $iconAttr['src'] = $iconPath;
         }
-        $iconAttr['src'] = sbf($iconAttr['src'], '');
+        $iconAttr['src'] = sbf(self::getThemeIcon($iconAttr['src']), '');
         
         return ht::createElement('img', $iconAttr);
     }
@@ -2051,10 +2053,10 @@ class core_Html
     /**
      * В тесен изглед темата може да покаже посоката и при бутон с надпис.
      */
-    private static function addButtonIcon($attr, $iconOnly = false)
+    private static function addButtonIcon($attr, $iconOnly = false, $isSubmit = false)
     {
         if ($iconOnly || !Mode::is('screenMode', 'narrow')) {
-            return self::addBackgroundIcon($attr);
+            return self::addBackgroundIcon($attr, null, $isSubmit);
         }
 
         $icon = $attr['ef_icon'] ?? null;
@@ -2072,7 +2074,7 @@ class core_Html
     /**
      * Добавя икона като бекграунд в атрибутите
      */
-    public static function addBackgroundIcon($attr, $icon = null)
+    public static function addBackgroundIcon($attr, $icon = null, $isSubmit = false)
     {
         if (!$icon) {
             $icon = $attr['ef_icon'] ?? null;
@@ -2082,7 +2084,7 @@ class core_Html
         if (!empty($icon) && getFullPath($icon)) {
             $attr['class'] = ($attr['class'] ?? '') . ' linkWithIcon';
             
-            $attr['style'] = self::getIconStyle($icon, $attr['style'] ?? null);
+            $attr['style'] = self::getIconStyle($icon, $attr['style'] ?? null, $isSubmit);
         }
         
         return $attr;
@@ -2090,12 +2092,68 @@ class core_Html
     
     
     /**
-     * Връща стил с включен бекграунд за икона
+     * Връща SVG иконата на съвременната тема вместо PNG със същото име. Файловете се правят от _docs/theme-v2/gen_svg.php
+     *
+     * @param string $icon   - път до иконата, напр. img/16/add.png
+     * @param string $suffix - вариант на иконата, напр. '.white'
+     *
+     * @return string - подаденият път, ако темата е друга или няма такъв SVG файл
      */
-    public static function getIconStyle($icon, $style = 'background-size:16px 16px;')
+    public static function getThemeIcon($icon, $suffix = '')
+    {
+        if (!is_string($icon) || !preg_match('#^/?(img/(?:16|24|32|16or32)|fileman/icons/16)/([\w.-]+)\.png$#', $icon, $m) || !self::useThemeIcons()) {
+
+            return $icon;
+        }
+
+        $dir = in_array($m[1], array('img/32', 'img/16or32')) ? 'img/16' : $m[1];
+        $svg = "{$dir}/{$m[2]}{$suffix}.svg";
+
+        return getFullPath($svg) ? $svg : $icon;
+    }
+
+
+    /**
+     * SVG иконите са само за вътрешните страници на съвременната тема. Писма, печат, PDF и други обвивки остават с PNG
+     */
+    private static function useThemeIcons()
+    {
+        static $isModern = array();
+
+        if (Mode::get('wrapper') || Mode::is('text', 'xhtml') || Mode::is('text', 'plain') || Mode::is('printing')
+            || Mode::is('pdf') || Mode::is('renderForLlm')) {
+
+            return false;
+        }
+
+        $userId = (int) core_Users::getCurrent();
+        if (!isset($isModern[$userId])) {
+            // Същите роли, с които page_Wrapper избира вътрешната обвивка
+            $isModern[$userId] = $userId > 0 && haveRole('admin,ceo,manager,officer,executive')
+                && core_page_Wrapper::getInternalTheme() === 'core_page_InternalV2';
+        }
+
+        return $isModern[$userId];
+    }
+
+
+    /**
+     * Връща стил с включен бекграунд за икона
+     *
+     * @param bool $isSubmit - бутон за изпращане. В темата е с цветен фон и носи и бял вариант на иконата
+     */
+    public static function getIconStyle($icon, $style = 'background-size:16px 16px;', $isSubmit = false)
     {
         if (!empty($icon)) {
-            if (log_Browsers::isRetina()) {
+            $themeIcon = self::getThemeIcon($icon);
+            $white = ($isSubmit && $themeIcon !== $icon) ? self::getThemeIcon($icon, '.white') : null;
+            if ($themeIcon !== $icon && $white !== $icon) {
+                $icon = $themeIcon;
+                if ($white) {
+                    $style = rtrim($style ?? '', ' ;');
+                    $style .= ($style ? '; ' : '') . "--icon-white:url('" . sbf($white, '') . "');";
+                }
+            } elseif (log_Browsers::isRetina()) {
                 $icon2 = str_replace('/16/', '/32/', $icon);
                 
                 if (getFullPath($icon2)) {

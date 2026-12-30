@@ -14,6 +14,13 @@
  * @link
  */
 
+// Съвместимост с вече инсталираните index.php. Преди Debug, автозареждане, конфигурация и база.
+if (($_GET['Step'] ?? $_GET['step'] ?? '') === 'BackReset' && PHP_SAPI !== 'cli') {
+    require_once __DIR__ . '/SetupRecovery.class.php';
+    core_SetupRecovery::dispatch();
+    exit;
+}
+
 // Проверка за минимално изискуемата версия на PHP
 if (version_compare(phpversion(), '5.5.0') < 0) {
     echo('Необходимо е php 5.5+!');
@@ -170,8 +177,8 @@ try {
         // Файл за лога на сетъп процеса
         define('EF_SETUP_LOG_PATH', EF_TEMP_PATH . '/setupLog_' . md5(__FILE__) . '.html');
 
-        // Стартира Setup, ако в заявката присъства верен SetupKey
-        if (isset($_GET['SetupKey'])) {
+        // Старите подписани връзки продължават да работят при смяна на кода.
+        if (isset($_GET['SetupKey']) || ($_GET['setupAccess'] ?? null) === '1') {
             require_once(EF_APP_PATH . '/core/Setup.inc.php');
         }
 
@@ -204,6 +211,8 @@ try {
                     try {
                         $db = new core_Db();
                         $isEmptyDB = ($db->getDBInfo('ROWS') == 0);
+                    } catch (core_exception_Redirect $redirect) {
+                        throw $redirect;
                     } catch (Throwable $dbInfoErr) {
                         // Връзката може да е негодна - не допускаме тази грешка да скрие оригиналната
                         $isEmptyDB = false;
@@ -989,20 +998,28 @@ function getEF_SALT()
 
 
 /**
+ * Постоянният междинен ключ на инсталацията. Не се подава в URL или бисквитка.
+ */
+function setupIntermediateKey($efSalt = null)
+{
+    $salt = $efSalt ?: getEF_SALT();
+
+    return md5($salt . '*9fbaknc');
+}
+
+
+/**
  * Връща валиден ключ за оторизация в Setup-а
  *
  * @return string
  */
 function setupKey($efSalt = null, $i = 0)
 {
-    // Сетъп ключ, ако не е зададен
-    $salt = ($efSalt)?($efSalt):(getEF_SALT());
-    
-    $key = md5($salt . '*9fbaknc');
+    $key = setupIntermediateKey($efSalt);
     
     defIfNot('BGERP_SETUP_KEY', $key);
     
-    // Валидност средно 250 сек.
+    // Проверяват се текущият и предходният период от 10 000 секунди.
     return md5($key . round($i + time() / 10000));
 }
 

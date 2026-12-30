@@ -22,6 +22,9 @@ defIfNot('BGERP_SYSTEM_LOCK_TIME', 120);
  */
 class core_SystemLock
 {
+    // Предпазна граница за един пакет без подновяване, вкл. при увиснал PHP процес.
+    const SETUP_MAX_IDLE = 600;
+
     public static $isLocked = false;
     
     
@@ -78,7 +81,7 @@ class core_SystemLock
     {
         $setupLockFile = self::getPath();
         if (file_exists($setupLockFile)) {
-            clearstatcache($setupLockFile);
+            clearstatcache(true, $setupLockFile);
             $at = time() - filemtime($setupLockFile);
 
             $lockParts = explode("\n", (string) file_get_contents($setupLockFile), 3);
@@ -93,9 +96,33 @@ class core_SystemLock
             if ($at >= 0 && $at < $lockTime) {
                 
                 return true;
+            } elseif ($at >= $lockTime && $at < self::SETUP_MAX_IDLE
+                && (int) $lockTime === (int) BGERP_SYSTEM_LOCK_TIME && self::initializationRunning()) {
+                return true;
             } elseif (abs($at) > BGERP_SYSTEM_LOCK_TIME * 30) {
                 self::remove();
             }
+        }
+    }
+
+
+    /**
+     * Само след обичайния срок и само при инициализация. Останал файл след срив
+     * не означава, че има процес. Читателят никога не чака и не подновява срока.
+     */
+    private static function initializationRunning()
+    {
+        if (!defined('EF_SETUP_LOG_PATH') || @file_get_contents(EF_SETUP_LOG_PATH . '.result') !== 'running') {
+            return false;
+        }
+        $file = @fopen(EF_SETUP_LOG_PATH . '.lock', 'rb');
+        if (!$file) {
+            return false;
+        }
+        try {
+            return !flock($file, LOCK_SH | LOCK_NB, $busy) && $busy === 1;
+        } finally {
+            fclose($file);
         }
     }
     

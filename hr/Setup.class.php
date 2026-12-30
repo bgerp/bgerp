@@ -123,6 +123,7 @@ class hr_Setup extends core_ProtoSetup
         'hr_WorkPreff',
         'hr_WorkPreffDetails',
         'hr_ScheduleDetails',
+        'hr_ScheduleRules',
         'hr_Schedules',
         'hr_IndicatorFormulas',
         'hr_Shifts',

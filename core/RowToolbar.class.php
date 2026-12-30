@@ -244,7 +244,7 @@ class core_RowToolbar extends core_BaseClass
                 $layout->append($btn, 'ROW_TOOLS');
             }
         } else {
-            $dropDownIcon = sbf('img/16/rowtools-btn.png', '');
+            $dropDownIcon = sbf(ht::getThemeIcon('img/16/rowtools-btn.png'), '');
             $layout = new ET("\n" .
                             "<!--ET_BEGIN ROW_LINKS--><div class='modal-toolbar rowtoolsGroup'>[#ROW_LINKS#]</div>" .
                             "<img class='more-btn toolbar-btn button' src='{$dropDownIcon}' alt=''><!--ET_END ROW_LINKS-->[#ALWAYS_SHOW#]");

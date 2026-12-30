@@ -9,7 +9,7 @@
  * @package   crm
  *
  * @author    Milen Georgiev <milen@download.bg>
- * @copyright 2006 - 2012 Experta OOD
+ * @copyright 2006 - 2026 Experta EOOD
  * @license   GPL 3
  *
  * @since     v 0.1
@@ -503,6 +503,10 @@ class crm_Groups extends core_Master
 
         $employeesGroupId = crm_Groups::getIdFromSysId('employees');
         $groupRec = (object)array('name' => 'Център на дейност', 'sysId' => 'activityCenters', 'parentId' => $employeesGroupId);
+        crm_Groups::forceGroup($groupRec);
+
+        $institutionsGroupId = crm_Groups::getIdFromSysId('institutions');
+        $groupRec = (object)array('name' => 'Митници и посредници', 'sysId' => 'customsAndAgents', 'parentId' => $institutionsGroupId, 'allow' => 'companies');
         crm_Groups::forceGroup($groupRec);
     }
 

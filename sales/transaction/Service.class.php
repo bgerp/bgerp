@@ -8,7 +8,7 @@
  * @package   sales
  *
  * @author    Ivelin Dimov <ivelin_pdimov@abv.com>
- * @copyright 2006 - 2024 Experta OOD
+ * @copyright 2006 - 2026 Experta EOOD
  * @license   GPL 3
  *
  * @since     v 0.1
@@ -66,6 +66,10 @@ class sales_transaction_Service extends acc_DocumentTransactionSource
         
         // Ако някой от артикулите не може да бдъе произведем сетваме, че ще правим редирект със съобщението
         if (acc_Journal::throwErrorsIfFoundWhenTryingToPost()) {
+            // Връщането на мито и ДДС по внос към посредник променя контировката на митническата декларация
+            $declarationError = (!empty($rec->id) && $rec->isReverse == 'yes') ? cls::get('purchase_CustomsDeclarations')->getAgentServiceError($this->class, $rec) : null;
+            acc_journal_RejectRedirect::expect(empty($declarationError), $declarationError);
+
             // Проверка на артикулите
             $property = ($rec->isReverse == 'yes') ? 'canBuy' : 'canSell';
             

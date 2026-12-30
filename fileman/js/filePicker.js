@@ -4,20 +4,35 @@
     if (window.filemanPicker) return;
     const embedded = window.efFrameDialog?.embedded;
     const host = embedded && window.frameElement.filemanPicker;
+
+    function modernPage(doc) {
+        return doc.body.classList.contains('modern-v2') || doc.documentElement.classList.contains('fm-modern');
+    }
+
+    // Задаваме фона преди showModal(). Рамката запазва размера си, докато получи палитрата.
+    function prepareFrame(frame) {
+        if (!modernPage(frame.ownerDocument)) return;
+        frame.closest('dialog.ef-frame-dialog')?.classList.add('fm-picker');
+        frame.style.visibility = 'hidden';
+        // Показваме и отговор без filePicker.js (например изтекла сесия).
+        frame.addEventListener('load', () => frame.style.removeProperty('visibility'), {once: true});
+    }
+
     // Всяка от страниците в диалога е отделен документ, включително вложените източници.
     if (embedded) {
         const frame = window.frameElement;
         const parentDoc = frame.ownerDocument;
-        if (parentDoc.body.classList.contains('modern-v2') || parentDoc.documentElement.classList.contains('fm-modern')) {
+        if (modernPage(parentDoc)) {
             const root = document.documentElement;
             const theme = parentDoc.defaultView.getComputedStyle(parentDoc.body);
             root.classList.add('fm-modern');
             root.style.colorScheme = theme.colorScheme;
-            for (const key of ['surface', 'bg-soft', 'bg-muted', 'border', 'border-strong', 'text', 'text-muted',
-                'text-soft', 'accent-text', 'accent-soft', 'accent-strong', 'accent-dark', 'link']) {
+            root.classList.toggle('fm-dark', theme.colorScheme === 'dark');
+            for (const key of ['surface', 'bg-soft', 'bg-muted', 'border', 'border-strong', 'heading', 'text', 'text-muted',
+                'text-soft', 'accent-text', 'accent-soft', 'accent-strong', 'accent-dark', 'link', 'negative', 'error-bg']) {
                 root.style.setProperty('--ui-' + key, theme.getPropertyValue('--ui-' + key));
             }
-            frame.closest('dialog.ef-frame-dialog')?.classList.add('fm-picker');
+            frame.style.removeProperty('visibility');
         }
     }
     const queues = new WeakMap();
@@ -317,6 +332,7 @@
         return window.efFrameDialog?.open(url, {
             title: data.dialogTitle, closeLabel: data.dialogClose, returnFocus: field,
             onFrame(frame, status, saveState, setCloseLabel) {
+                prepareFrame(frame);
                 const picker = frame.filemanPicker = bind(window, callback, status);
                 picker.picture = {
                     insert(name, title, saved) {
@@ -391,6 +407,7 @@
             title: dialogTitle, closeLabel: dialogClose, restore,
             returnFocus: editor ? field : button,
             onFrame(frame, status, saveState, setCloseLabel) {
+                prepareFrame(frame);
                 // При добавяне в CMS галерията полето за изображение има собствен избор.
                 // Докато той е отворен, оставяме само неговата лента за затваряне.
                 if (host?.picture) {
@@ -609,6 +626,7 @@
             if (local || frames.has(button)) return;
             const frame = document.createElement('iframe');
             frame.className = 'ef-dialog-frame fm-source-frame';
+            prepareFrame(frame);
             frame.title = link.textContent;
             frame.name = window.name + '-source-' + frames.size;
             frame.filemanPicker = {source:true, callback:host.callback, attach:host.attach,

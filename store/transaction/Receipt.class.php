@@ -8,7 +8,7 @@
  * @package   store
  *
  * @author    Ivelin Dimov <ivelin_pdimov@abv.com>
- * @copyright 2006 - 2014 Experta OOD
+ * @copyright 2006 - 2026 Experta EOOD
  * @license   GPL 3
  *
  * @since     v 0.1
@@ -226,7 +226,9 @@ class store_transaction_Receipt extends acc_DocumentTransactionSource
                     
                     // Корекция на стойности при нужда
                     if (isset($dRec1->correctProducts) && countR($dRec1->correctProducts)) {
-                        $correctionEntries = acc_transaction_ValueCorrection::getCorrectionEntries($dRec1->correctProducts, $dRec1->productId, $dRec1->expenseItemId, $dRec1->quantity, $dRec1->allocationBy, $reverse);
+                        // Без право на данъчен кредит и ДДС-то е част от разхода
+                        $expenseAmount = $amountAllocated + (!empty($revertVatPercent) ? round($amountAllocated * $revertVatPercent, 2) : 0);
+                        $correctionEntries = acc_transaction_ValueCorrection::getExactCorrectionEntries($dRec1->correctProducts, $dRec1->productId, $dRec1->expenseItemId, $dRec1->quantity, $expenseAmount, $dRec1->allocationBy, $reverse);
                         if (countR($correctionEntries)) {
                             $entries = array_merge($entries, $correctionEntries);
                         }

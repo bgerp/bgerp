@@ -44,7 +44,7 @@ class aida_utility_FileVersionNotes
         }
 
         return $result + array('versionHandle' => $fh . fileman_Versions::HND_SEPARATOR . $number,
-            'revision' => fileman_VersionNotes::revision($version), 'current' => empty($version->to),
+            'revision' => aida_utility_ShortCode::format(fileman_VersionNotes::revision($version)), 'current' => empty($version->to),
             'canAdd' => fileman_VersionNotes::canAccess($file, true), 'notes' => $notes[$number] ?? array());
     }
 
@@ -66,6 +66,10 @@ class aida_utility_FileVersionNotes
 
             return self::fail('validation', 'Missing revision from ' . aida_Commands::name('files.getVersionNotes') . '.');
         }
+        // Регистърът сравнява целия отпечатък
+        $version = fileman_Versions::getList($target[1])[$target[2]] ?? null;
+        $full = $version ? fileman_VersionNotes::revision($version) : '';
+        if (aida_utility_ShortCode::matches(aida_utility_ShortCode::format($full), $revision)) $revision = $full;
         $id = fileman_VersionNotes::appendNote($handle, $revision, aida_utility_GeneratedText::normalize($params['text'] ?? null), $error, 'aida');
         if (!$id) {
 
