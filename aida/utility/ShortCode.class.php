@@ -12,7 +12,7 @@
  * @category  bgerp
  * @package   aida
  *
- * @copyright 2006 - 2026 Experta OOD
+ * @copyright 2006 - 2026 Experta EOOD
  * @license   GPL 3
  *
  * @since     v 0.1
@@ -27,7 +27,7 @@ class aida_utility_ShortCode
     const KEEP_MINUTES = 1440;
 
 
-    /** Последните издадени кодове, сред които се търси преписаният */
+    /** Само сред последните издадени кодове допускаме един сгрешен знак. */
     const MAX_ISSUED = 100;
 
 
@@ -44,6 +44,16 @@ class aida_utility_ShortCode
     }
 
 
+    /** Значещите знаци за точно и приблизително сравнение, включително при старите дълги отпечатъци. */
+    private static function normalize($given)
+    {
+        $given = str_replace('-', '', strtolower(trim($given)));
+        if (strlen($given) >= 20 && ctype_xdigit($given)) return substr($given, 0, self::LENGTH);
+
+        return $given;
+    }
+
+
     /**
      * Дали подаденото е този код; тиретата и регистърът са без значение, а целият отпечатък също се приема.
      * Един сгрешен, пропуснат или излишен знак се прощава: различните кодове се различават в почти всички знаци.
@@ -57,11 +67,9 @@ class aida_utility_ShortCode
     public static function matches($code, $given, $min = self::LENGTH)
     {
         if (!is_string($given)) return false;
-        $given = str_replace('-', '', strtolower(trim($given)));
+        $given = self::normalize($given);
         $code = str_replace('-', '', $code);
         if (strlen($code) !== self::LENGTH) return false;
-        // По-старите сесии имат от 20 до 64 знака
-        if (strlen($given) >= 20 && ctype_xdigit($given)) $given = substr($given, 0, self::LENGTH);
         if (strlen($given) > self::LENGTH + 1) return false;
         if (strlen($given) >= self::LENGTH - 1) return levenshtein($code, $given) <= 1;
 
@@ -105,15 +113,34 @@ class aida_utility_ShortCode
     /**
      * Издаденият на потребителя код, който отговаря на преписания; null - няма такъв
      *
-     * @param string $owner
-     * @param mixed  $given
+     * @param string        $owner
+     * @param mixed         $given
+     * @param callable|null $load Чете данните за точен код, когато се пазят отделно от keep().
+     * @param array|null    $stored Вече прочетените данни за код извън списъка.
      *
      * @return string|null
      */
-    public static function resolve($owner, $given)
+    public static function resolve($owner, $given, $load = null, &$stored = null)
     {
+        $stored = null;
+        if (!is_string($given)) return null;
         $codes = core_Cache::get('aidaShortCode', self::key($owner, 'issued'));
-        foreach (is_array($codes) ? array_reverse($codes) : array() as $code) {
+        if (!is_array($codes)) $codes = array();
+
+        // По-нов близък код не трябва да измества точно преписания.
+        $plain = self::normalize($given);
+        if (strlen($plain) === self::LENGTH && ctype_xdigit($plain)) {
+            $exact = self::format($plain);
+            if (in_array($exact, $codes, true)) return $exact;
+            // Състоянието може още да е валидно, след като кодът е отпаднал от списъка.
+            $data = $load ? $load($exact) : core_Cache::get('aidaShortCode', self::key($owner, $exact));
+            if (is_array($data)) {
+                $stored = $data;
+
+                return $exact;
+            }
+        }
+        foreach (array_reverse($codes) as $code) {
             if (self::matches($code, $given)) return $code;
         }
 
@@ -134,15 +161,15 @@ class aida_utility_ShortCode
     {
         if (!is_string($code)) return null;
         // Дългият маркер започва с произволни знаци и не бива да се сравнява с късите
-        $isShort = strlen($code) <= self::LENGTH + 5;
-        if ($isShort) $code = self::resolve($owner, $code) ?? $code;
-        if (!$isShort) {
+        if (strlen($code) > self::LENGTH + 5) {
             $signed = str::checkHash($code, 32, $oldKey . (int) core_Users::getCurrent());
             $state = $signed === false ? null : json_decode(base64_decode($signed, true) ?: '', true);
 
             return is_array($state) ? $state : null;
         }
-        $state = core_Cache::get('aidaShortCode', self::key($owner, $code));
+        $code = self::resolve($owner, $code, null, $state);
+        if ($code === null) return null;
+        $state = $state ?? core_Cache::get('aidaShortCode', self::key($owner, $code));
 
         return is_array($state) ? $state : null;
     }

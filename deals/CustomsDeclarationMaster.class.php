@@ -408,31 +408,20 @@ abstract class deals_CustomsDeclarationMaster extends deals_DealBase
      * Попълнени ли са задължителните данни на всички редове
      *
      * @param int $id - ид на декларацията
+     * @param array|null $dRecs - редовете, ако вече са извлечени (@see getDetailRecs)
      * @return bool
      */
-    public function areDetailsComplete($id)
+    public function areDetailsComplete($id, $dRecs = null)
     {
         if (empty($id)) {
 
             return false;
         }
 
-        $Detail = cls::get($this->mainDetail);
-        $dQuery = $Detail->getQuery();
-        $dQuery->where(array("#{$Detail->masterKey} = [#1#]", $id));
-        $mandatoryFields = $Detail->mandatoryOnActivation ?? array();
-        $dQuery->show(implode(',', array_merge(array('productId', 'tariffCode', 'originCountryId', 'customsValue'), $mandatoryFields)));
-
-        $count = 0;
-        while ($dRec = $dQuery->fetch()) {
-            $tariffCode = !empty($dRec->tariffCode) ? $dRec->tariffCode : (!empty($dRec->productId) ? cat_Products::getParams($dRec->productId, 'customsTariffNumber') : null);
-            if (empty($tariffCode) || !isset($dRec->customsValue)) {
-
-                return false;
-            }
-
-            $originCountryId = !empty($dRec->originCountryId) ? $dRec->originCountryId : (!empty($dRec->productId) ? cat_Products::getParams($dRec->productId, 'originCountry') : null);
-            if (empty($originCountryId)) {
+        $mandatoryFields = array_merge(array('customsValue'), cls::get($this->mainDetail)->mandatoryOnActivation ?? array());
+        $dRecs = $dRecs ?? $this->getDetailRecs($this->fetch($id));
+        foreach ($dRecs as $dRec) {
+            if (empty($dRec->tariffCode) || empty($dRec->originCountryId)) {
 
                 return false;
             }
@@ -443,10 +432,179 @@ abstract class deals_CustomsDeclarationMaster extends deals_DealBase
                     return false;
                 }
             }
-            $count++;
         }
 
-        return $count > 0;
+        return countR($dRecs) > 0;
+    }
+
+
+    /**
+     * Показват ли се текущите стойности на непопълнените данни в редовете - записват се при активирането
+     *
+     * @param stdClass $rec
+     * @return bool
+     */
+    public function hasLiveValues($rec)
+    {
+        return in_array($rec->state ?? null, array('draft', 'pending'));
+    }
+
+
+    /**
+     * Редовете на декларацията - докато е чернова, с текущите стойности на непопълнените данни
+     *
+     * @param stdClass $rec
+     * @param bool $forceLive - с текущите стойности, независимо от състоянието
+     * @return array
+     */
+    public function getDetailRecs($rec, $forceLive = false)
+    {
+        $Detail = cls::get($this->mainDetail);
+        $dQuery = $Detail->getQuery();
+        $dQuery->where(array("#{$Detail->masterKey} = [#1#]", $rec->id));
+        $dRecs = $dQuery->fetchAll();
+        if ($forceLive || $this->hasLiveValues($rec)) {
+            foreach ($dRecs as $dRec) {
+                $Detail->setLiveValues($dRec, $rec);
+            }
+        }
+
+        return $dRecs;
+    }
+
+
+    /**
+     * Редовете за показване - извличат се веднъж за записа, който се вербализира
+     *
+     * @param stdClass $rec
+     * @return array
+     */
+    protected function getDisplayDetailRecs($rec)
+    {
+        if (!isset($rec->_displayDetailRecs)) {
+            $rec->_displayDetailRecs = $this->getDetailRecs($rec);
+        }
+
+        return $rec->_displayDetailRecs;
+    }
+
+
+    /**
+     * Сумите за показване - докато е чернова, с текущите стойности на редовете
+     *
+     * @param stdClass $rec
+     * @return array - поле => сума
+     */
+    protected function getDisplayTotals($rec)
+    {
+        return $this->hasLiveValues($rec) ? $this->calcTotals($this->getDisplayDetailRecs($rec)) : (array) $rec;
+    }
+
+
+    /**
+     * Записва в редовете непопълнените им стойности и преизчислява сумите на декларацията
+     *
+     * @param stdClass $rec
+     * @param array $liveRecs - редовете с текущите стойности (@see getDetailRecs)
+     * @return bool - успешен ли е записът
+     */
+    protected function saveLiveValues($rec, $liveRecs)
+    {
+        $Detail = cls::get($this->mainDetail);
+        $dQuery = $Detail->getQuery();
+        $dQuery->where(array("#{$Detail->masterKey} = [#1#]", $rec->id));
+        $oldRecs = $saveRecs = array();
+        foreach ($dQuery->fetchAll() as $dRec) {
+            $liveRec = $liveRecs[$dRec->id] ?? $dRec;
+            foreach (arr::make($Detail->liveFields) as $fld) {
+                if (($dRec->{$fld} ?? '') != ($liveRec->{$fld} ?? '') || isset($dRec->{$fld}) != isset($liveRec->{$fld})) {
+                    $oldRecs[$dRec->id] = $dRec;
+                    $saveRecs[$dRec->id] = $liveRec;
+                }
+            }
+        }
+
+        // Помнят се преди записа, за да се върнат и ако той прекъсне по средата
+        $rec->_oldDetailRecs = $oldRecs;
+
+        return !countR($saveRecs) || $this->saveDetailRecs($rec, $saveRecs, $liveRecs);
+    }
+
+
+    /**
+     * Записва стойностите на редовете и сумите от тях в декларацията
+     *
+     * @param stdClass $rec
+     * @param array $saveRecs - редовете за запис
+     * @param array $allRecs - всички редове
+     * @return bool - успешен ли е записът
+     */
+    private function saveDetailRecs($rec, $saveRecs, $allRecs)
+    {
+        $Detail = cls::get($this->mainDetail);
+        $isSaved = (bool) $Detail->saveArray($saveRecs, 'id,' . implode(',', arr::make($Detail->liveFields)));
+
+        $totals = $this->calcTotals($allRecs);
+        foreach ($totals as $fld => $value) {
+            $rec->{$fld} = $value;
+        }
+        $rec->amountDeal = round($this->calcAmountDeal($rec), 2);
+
+        // Без хуковете - те биха проверявали контировката още веднъж
+        return $this->save_($rec, implode(',', array_keys($totals)) . ',amountDeal') && $isSaved;
+    }
+
+
+    /**
+     * Преди запис в журнала - записват се стойностите, с които е сметната контировката
+     */
+    public static function on_BeforeSaveJournalTransaction($mvc, $rec)
+    {
+        if ($mvc->hasLiveValues($rec) && isset($rec->_postingDetailRecs)) {
+            acc_journal_RejectRedirect::expect($mvc->saveLiveValues($rec, $rec->_postingDetailRecs), 'Стойностите на редовете не можаха да се запишат и документът не е контиран|*!');
+        }
+    }
+
+
+    /**
+     * При неуспешно контиране редовете остават непопълнени, както преди него
+     */
+    public static function on_AfterFailedJournalTransaction($mvc, $rec)
+    {
+        if (!countR($rec->_oldDetailRecs ?? null) || !$mvc->hasLiveValues($mvc->fetch($rec->id, 'state', false))) {
+
+            return;
+        }
+
+        // Грешка тук не бива да скрие причината за неуспешното контиране
+        try {
+            $isRestored = $mvc->saveDetailRecs($rec, $rec->_oldDetailRecs, $rec->_oldDetailRecs + $rec->_postingDetailRecs);
+        } catch (core_exception_Db $e) {
+            reportException($e);
+            $isRestored = false;
+        }
+        if (!$isRestored) {
+            $mvc->logErr('Предишните стойности на редовете не са върнати след неуспешно контиране', $rec->id);
+        }
+        unset($rec->_oldDetailRecs);
+    }
+
+
+    /**
+     * Сумите на декларацията от редовете ѝ
+     *
+     * @param array $dRecs
+     * @return array - поле => сума или null, ако няма въведени
+     */
+    public function calcTotals($dRecs)
+    {
+        $totals = array();
+        foreach (arr::make($this->totalFields) as $fld) {
+            $values = array_filter(array_column($dRecs, $fld), 'is_numeric');
+            $totals[$fld] = countR($values) ? round(array_sum($values), 2) : null;
+        }
+
+        return $totals;
     }
 
 
@@ -933,7 +1091,7 @@ abstract class deals_CustomsDeclarationMaster extends deals_DealBase
 
 
     /**
-     * След активиране фирмата от папката влиза в групата, а текущите код по КН и произход на артикулите се записват
+     * След активиране фирмата от папката влиза в групата, а текущите стойности на редовете се записват
      */
     public static function on_AfterActivation($mvc, &$rec)
     {
@@ -942,23 +1100,13 @@ abstract class deals_CustomsDeclarationMaster extends deals_DealBase
             crm_Companies::forceGroup($rec->contragentId, 'customsAndAgents');
         }
         $Detail = cls::get($mvc->mainDetail);
-        $dQuery = $Detail->getQuery();
-        $dQuery->where(array("#{$Detail->masterKey} = [#1#] AND #productId IS NOT NULL", $rec->id));
-        $dQuery->where("#tariffCode IS NULL OR #tariffCode = '' OR #originCountryId IS NULL");
-        $dQuery->show('id,productId,tariffCode,originCountryId');
 
-        $saveRecs = array();
-        while ($dRec = $dQuery->fetch()) {
-            if (empty($dRec->tariffCode)) {
-                $dRec->tariffCode = cat_Products::getParams($dRec->productId, 'customsTariffNumber');
+        // Контираните вече са записани преди журнала (@see on_BeforeSaveJournalTransaction)
+        if (!isset($rec->_postingDetailRecs)) {
+            if (!$mvc->saveLiveValues($rec, $mvc->getDetailRecs($rec, true))) {
+                $mvc->logErr('Текущите стойности на редовете не са записани при активирането', $rec->id);
             }
-            if (empty($dRec->originCountryId)) {
-                $dRec->originCountryId = cat_Products::getParams($dRec->productId, 'originCountry');
-            }
-            $saveRecs[] = $dRec;
         }
-
-        $Detail->saveArray($saveRecs, 'id,tariffCode,originCountryId');
 
         // Теглата на редовете се записват, а сумата им - в мастъра (@see store_plg_TransportDataDetail)
         $transInfo = $Detail->getTransportInfo($rec->id, true);
@@ -979,20 +1127,10 @@ abstract class deals_CustomsDeclarationMaster extends deals_DealBase
         $rec = $this->fetchRec($id);
         $Detail = cls::get($this->mainDetail);
         $fields = arr::make($this->totalFields, true);
-
-        $totals = array_fill_keys($fields, null);
         $dQuery = $Detail->getQuery();
         $dQuery->where(array("#{$Detail->masterKey} = [#1#]", $rec->id));
-        while ($dRec = $dQuery->fetch()) {
-            foreach ($fields as $fld) {
-                if (isset($dRec->{$fld})) {
-                    $totals[$fld] = ($totals[$fld] ?? 0) + $dRec->{$fld};
-                }
-            }
-        }
-
-        foreach ($totals as $fld => $value) {
-            $rec->{$fld} = isset($value) ? round($value, 2) : null;
+        foreach ($this->calcTotals($dQuery->fetchAll()) as $fld => $value) {
+            $rec->{$fld} = $value;
         }
         $rec->amountDeal = round($this->calcAmountDeal($rec), 2);
         $fields[] = 'amountDeal';
@@ -1328,9 +1466,10 @@ abstract class deals_CustomsDeclarationMaster extends deals_DealBase
             $row->title = $mvc->getLink($rec->id, 0);
 
             // Сумите в списъка са в основна валута, както в митническата декларация
+            $totals = $mvc->getDisplayTotals($rec);
             foreach (arr::make($mvc->totalFields) as $fld) {
-                if (isset($rec->{$fld})) {
-                    $row->{$fld} = ht::styleNumber($mvc->getFieldType($fld)->toVerbal($rec->{$fld}), $rec->{$fld});
+                if (isset($totals[$fld])) {
+                    $row->{$fld} = ht::styleNumber($mvc->getFieldType($fld)->toVerbal($totals[$fld]), $totals[$fld]);
                 }
             }
         }
@@ -1351,8 +1490,9 @@ abstract class deals_CustomsDeclarationMaster extends deals_DealBase
 
             // Сумите в мастъра - в основна валута, както в митническата декларация, с 0 ако няма въведени
             $currencyCode = acc_Periods::getBaseCurrencyCode($rec->valior);
+            $totals = $mvc->getDisplayTotals($rec);
             foreach (arr::make($mvc->totalFields) as $fld) {
-                $amount = $rec->{$fld} ?? 0;
+                $amount = $totals[$fld] ?? 0;
                 $amountVerbal = ht::styleNumber($mvc->getFieldType($fld)->toVerbal($amount), $amount);
                 $row->{$fld} = $amountVerbal;
                 $row->{"{$fld}CurrencyId"} = $currencyCode;
@@ -1369,12 +1509,6 @@ abstract class deals_CustomsDeclarationMaster extends deals_DealBase
                 $row->{$fld} = ht::styleNumber($Double->toVerbal($amount), $amount, $color);
             }
 
-            // Прехвърленото към посредника вече не е начислено тук
-            $amountAgent = round($rec->amountAgent ?? 0, 2);
-            if (!empty($amountAgent)) {
-                $amount = round(($rec->amountDeal ?? 0) - $amountAgent, 2);
-                $row->amountDeal = !empty($amount) ? ht::styleNumber($Double->toVerbal($amount), $amount) : null;
-            }
             $row->currencyId = $currencyCode;
 
             // Цялата сума на фактурата с услугите и ДДС, във валутата ѝ
