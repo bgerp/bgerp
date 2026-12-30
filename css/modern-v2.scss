@@ -65,6 +65,10 @@ $thread-green-inside: false;
     --ui-symbol: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='#{$fill}' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='#{$path}'/%3E%3C/svg%3E");
 }
 
+// Звездичките и цветът на Аида
+$aida-symbol: "M10 5C11.3 11 12 11.7 18 13C12 14.3 11.3 15 10 21C8.7 15 8 14.3 2 13C8 11.7 8.7 11 10 5ZM19 2v6m-3-3h6M19 17v4m-2-2h4";
+$aida-color: #267d83;
+
 @mixin v2-symbol-mask {
     background: currentColor;
     -webkit-mask: var(--ui-symbol) center / contain no-repeat;
@@ -1851,6 +1855,11 @@ table.listTable:not(.noHoverTable) > tbody > tr:hover, table.listTable:not(.noHo
     background: var(--portal-color, currentColor);
 }
 
+/* Няма място между заглавието и бутоните (v2PortalIcon) */
+.modern-v2 [id^="blockPortal_"] > .portal > .legend.v2-no-icon:after {
+    display: none;
+}
+
 /* В тъмната тема иконата се изсветлява, иначе тъмните блокове я скриват. */
 .v2-dark .modern-v2 [id^="blockPortal_"] > .portal > .legend:after {
     background: color-mix(in srgb, var(--portal-color, currentColor), white 48%);
@@ -1871,9 +1880,13 @@ table.listTable:not(.noHoverTable) > tbody > tr:hover, table.listTable:not(.noHo
     @include v2-symbol("M12 3a9 9 0 1 0 0 18a9 9 0 1 0 0-18M12 7v5l3 3");
 }
 
-.color-lightgray .portal { border-top: 1px solid $ui-border; background-color: $ui-bg-soft; }
-.color-lightgray .portal .legend, .color-lightgray .portal table.listTable { background: transparent; }
-.color-lightgray .legend { color: $ui-text; }
+.modern-v2 .ai_drivers_PortalDialogs > .portal > .legend:after {
+    @include v2-symbol($aida-symbol, black);
+}
+
+.color-lightgray { @include v2-portal-color(#94a3b8, 7%, 32%, 0.22, 0.3); }
+// Блокът на Аида е в нейния цвят, докато не му се избере друг освен подразбиращия се.
+.color-lightgray.ai_drivers_PortalDialogs { @include v2-portal-color($aida-color, 9%, 24%, 0.2, 0.2); }
 .color-darkgray { @include v2-portal-color(#333, 11%, 20%, 0.12, 0.11); }
 .color-lightgreen { @include v2-portal-color(#5fa83f); }
 .color-darkgreen { @include v2-portal-color(#375d26, 11%, 20%, 0.12, 0.11); }
@@ -5123,9 +5136,9 @@ $bookmark-width: 280px;
             left: 8px;
             width: 23px;
             height: 23px;
-            @include v2-symbol("M10 5C11.3 11 12 11.7 18 13C12 14.3 11.3 15 10 21C8.7 15 8 14.3 2 13C8 11.7 8.7 11 10 5ZM19 2v6m-3-3h6M19 17v4m-2-2h4", black);
+            @include v2-symbol($aida-symbol, black);
             @include v2-symbol-mask;
-            color: #267d83;
+            color: $aida-color;
         }
     }
     &[aria-expanded="true"] {
