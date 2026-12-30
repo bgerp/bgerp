@@ -85,7 +85,7 @@ class email_AutomaticResponse extends core_Master
     /**
      * Кой може да го разглежда?
      */
-    public $canList = 'debug';
+    public $canList = 'admin, debug';
     
     
     /**
