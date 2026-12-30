@@ -56,6 +56,12 @@ abstract class deals_ClosedDeals extends core_Master
 
 
     /**
+     * Клас на приключваните сделки, ако не е основният за пакета
+     */
+    public $dealClass;
+
+
+    /**
      * Файл за единичен изглед
      */
     protected $singleLayoutFile = 'deals/tpl/ClosedDealsSingleLayout.shtml';
@@ -441,7 +447,8 @@ abstract class deals_ClosedDeals extends core_Master
                 store_StockPlanning::updateByDocument($DocClass, $rec->docId);
             }
 
-            if(empty($rec->closeWith)){
+            // Само за сделките, към които има задания
+            if(empty($rec->closeWith) && isset($DocClass->jobSourceField)){
                 if($completeJobTolerance = planning_Setup::get('JOB_AUTO_COMPLETION_PERCENT')){
                     $closeSaleIds = array($firstRec->id => $firstRec->id);
                     if(!empty($firstRec->closedDocuments)){
@@ -450,7 +457,7 @@ abstract class deals_ClosedDeals extends core_Master
 
                     // Приключване на активните задания при нужда - през вярното поле
                     // ('saleId' или 'purchaseId'), защото тук се обработват и продажби, и покупки
-                    $jobSourceField = $DocClass->jobSourceField ?? 'saleId';
+                    $jobSourceField = $DocClass->jobSourceField;
                     if($closedCount = planning_Jobs::closeActiveJobs($completeJobTolerance, null, $closeSaleIds, planning_Setup::get('JOB_AUTO_COMPLETION_DELAY'), 'Приключване след приключване на сделка', $jobSourceField)){
                         core_Statuses::newStatus("Затворени активни/събудени задания: {$closedCount}");
                     }
@@ -616,7 +623,9 @@ abstract class deals_ClosedDeals extends core_Master
         $data->listFilter->view = 'horizontal';
         $data->listFilter->toolbar->addSbBtn('Филтрирай', 'default', 'id=filter', 'ef_icon = img/16/funnel.png');
 
-        if (isset($plugins['sales_Wrapper'])) {
+        if (isset($mvc->dealClass)) {
+            $docClassId = cls::get($mvc->dealClass)->getClassId();
+        } elseif (isset($plugins['sales_Wrapper'])) {
             $docClassId = sales_Sales::getClassId();
         } elseif (isset($plugins['purchase_Wrapper'])) {
             $docClassId = purchase_Purchases::getClassId();

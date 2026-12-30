@@ -37,7 +37,7 @@ class purchase_CustomsDeclarationDetails extends deals_CustomsDeclarationDetails
     /**
      * Полета в листовия изглед
      */
-    public $listFields = 'RowNumb=№,description,measureId=Мярка,quantity=К-во,values=Стойност,taxes=Данъци,weight=ЛЕ->Бруто,netWeight=ЛЕ->Нето';
+    public $listFields = 'RowNumb=№,description=Описание,measureId=Мярка,quantity=К-во,values=Стойност,taxes=Данъци,weight=ЛЕ->Бруто,netWeight=ЛЕ->Нето';
 
 
     /**
@@ -102,6 +102,7 @@ class purchase_CustomsDeclarationDetails extends deals_CustomsDeclarationDetails
         $this->FLD('vatBase', 'double(decimals=2,min=0)', 'caption=ДДС->Основа,input=none');
         $this->FLD('vatRate', 'percent(min=0)', 'caption=Данъци->ДДС');
         $this->FLD('vatAmount', 'double(decimals=2,min=0)', 'caption=ДДС->Сума,input=none');
+        self::setAdditionalFields($this);
     }
 
 
@@ -129,9 +130,11 @@ class purchase_CustomsDeclarationDetails extends deals_CustomsDeclarationDetails
      */
     protected static function getDefaultVatRate($productId, $masterRec)
     {
-        $date = $masterRec->date ?? null;
+        $date = $masterRec->valior ?? null;
         if (!empty($productId)) {
-            $vatExceptionId = !empty($masterRec->threadId) ? cond_VatExceptions::getFromThreadId($masterRec->threadId) : null;
+            // ДДС изключението е на сделката на фактурата
+            $threadId = !empty($masterRec->invoiceId) ? purchase_Invoices::fetchField($masterRec->invoiceId, 'threadId') : null;
+            $vatExceptionId = !empty($threadId) ? cond_VatExceptions::getFromThreadId($threadId) : null;
 
             return cat_Products::getVat($productId, $date, $vatExceptionId);
         }

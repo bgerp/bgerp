@@ -9,7 +9,7 @@
  * @package   bgerp
  *
  * @author    Dimiter Minekov <mitko@extrapack.com>
- * @copyright 2006 - 2013 Experta OOD
+ * @copyright 2006 - 2026 Experta EOOD
  * @license   GPL 3
  *
  * @since     v 0.1
@@ -1425,6 +1425,79 @@ class bgerp_Notifications extends core_Manager
         
         return parseLocalUrl(!empty($rec->customUrl) ? $rec->customUrl : ($rec->url ?? ''), false);
     }
+
+
+    /** Общ ключ за проверката от брояча и за списъка в камбанката. */
+    private static function getBellVersion($userId)
+    {
+        return md5($userId . '|' . core_Lg::getCurrent() . '|' . self::getUserVersion($userId));
+    }
+
+
+    /**
+     * Списък за камбанката, без да отбелязваме посещение на портала или прочитане.
+     */
+    public function act_Bell()
+    {
+        requireRole('powerUser');
+        $userId = (int) core_Users::getCurrent();
+        $version = self::getBellVersion($userId);
+        $offset = max(0, (int) Request::get('offset', 'int'));
+        if (Request::get('version', 'varchar') !== $version) {
+            // При промяна между две порции започваме отначало, за да няма пропуски и повторения.
+            $offset = 0;
+        } elseif (!$offset) {
+            core_App::outputJson(array('unchanged' => true));
+        }
+
+        $key = md5($version . '|' . $offset);
+        $result = core_Cache::get('NtfBell', $key);
+        if ($result === false) {
+            $result = $this->getBellItems($userId, $offset);
+            $result['version'] = $version;
+            $result['offset'] = $offset;
+            if (!$offset || $result['items']) {
+                core_Cache::set('NtfBell', $key, $result, 5);
+            }
+        }
+
+        core_App::outputJson($result);
+    }
+
+
+    /** Само видимите неразгледани известия, а при липса - последните 10 разгледани. */
+    private function getBellItems($userId, $offset)
+    {
+        $limit = 30;
+
+        $query = self::getQuery();
+        $query->where(array("#userId = [#1#] AND #hidden = 'no'", $userId));
+        $query->show('id,msg,url,customUrl,modifiedOn,priority');
+        $query->orderBy('modifiedOn', 'DESC');
+        $query->orderBy('id', 'DESC');
+
+        $recs = $query->fetchAll("#state = 'active'", null, array('startFrom' => $offset, 'limit' => $limit + 1));
+        $recent = !$offset && !$recs;
+        if ($recent) {
+            $recs = $query->fetchAll("#state = 'closed'", null, array('limit' => 10));
+        }
+
+        $more = count($recs) > $limit;
+        if ($more) {
+            array_pop($recs);
+        }
+        $items = array();
+        foreach ($recs as $rec) {
+            $items[] = array(
+                'msg' => html_entity_decode(tr('|*' . ($rec->msg ?? '')), ENT_QUOTES, 'UTF-8'),
+                'url' => toUrl(self::getUrl($rec)),
+                'time' => dt::mysql2verbal($rec->modifiedOn ?? null, 'd.m.y H:i'),
+                'priority' => $rec->priority ?? 'normal',
+            );
+        }
+
+        return array('items' => $items, 'recent' => $recent, 'more' => $more);
+    }
     
     
     /**
@@ -1812,6 +1885,9 @@ class bgerp_Notifications extends core_Manager
             $obj = new stdClass();
             $obj->func = 'notificationsCnt';
             $obj->arg = array('id' => 'nCntLink', 'cnt' => $notifCnt, 'notifyTime' => 1000 * dt::mysql2timestamp(self::getLastNotificationTime(core_Users::getCurrent())));
+            if (Request::get('notificationBellOpen', 'int') && haveRole('powerUser')) {
+                $obj->arg['bellVersion'] = self::getBellVersion((int) core_Users::getCurrent());
+            }
             
             $res[] = $obj;
 

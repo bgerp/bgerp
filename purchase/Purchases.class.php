@@ -303,6 +303,10 @@ class purchase_Purchases extends deals_DealMaster
         $this->setField('paymentMethodId', 'salecondSysId=paymentMethodPurchase');
         $this->setField('oneTimeDelivery', 'salecondSysId=purchaseOneTimeDelivery');
         $this->setField('chargeVat', 'salecondSysId=purchaseChargeVat,removeAndRefreshForm=haveVatCreditProducts,silent');
+
+        // Митническата декларация, чиито мито и ДДС са платени от доставчика (@see purchase_CustomsDeclarations::act_TransferToAgent)
+        $this->FLD('customsDeclarationId', 'key(mvc=purchase_CustomsDeclarations,select=id)', 'caption=Митническа декларация,input=none');
+        $this->fieldsNotToClone .= ',customsDeclarationId';
     }
     
     
@@ -736,6 +740,8 @@ class purchase_Purchases extends deals_DealMaster
         $tplArr[] = array('name' => 'Заявка за транспорт', 'content' => 'purchase/tpl/purchases/Transport.shtml', 'lang' => 'bg', 'narrowContent' => 'purchase/tpl/purchases/TransportNarrow.shtml');
         $tplArr[] = array('name' => 'Договор за покупка без цени', 'content' => 'purchase/tpl/purchases/PurchaseNoPrice.shtml', 'lang' => 'bg', 'narrowContent' => 'purchase/tpl/purchases/PurchaseNarrowNoPrice.shtml', 'toggleFields' => array('masterFld' => null, 'purchase_PurchasesDetails' => 'productId, packagingId, packQuantity'));
         $tplArr[] = array('name' => 'Purchase contract without prices', 'content' => 'purchase/tpl/purchases/PurchaseENNoPrice.shtml', 'lang' => 'en', 'narrowContent' => 'purchase/tpl/purchases/PurchaseNarrowENNoPrice.shtml', 'toggleFields' => array('masterFld' => null, 'purchase_PurchasesDetails' => 'productId, packagingId, packQuantity'));
+        $tplArr[] = array('name' => 'Договор за митническо представителство', 'content' => 'purchase/tpl/purchases/CustomsRepresentation.shtml', 'lang' => 'bg', 'narrowContent' => 'purchase/tpl/purchases/CustomsRepresentationNarrow.shtml');
+        $tplArr[] = array('name' => 'Customs representation contract', 'content' => 'purchase/tpl/purchases/CustomsRepresentationEN.shtml', 'lang' => 'en', 'narrowContent' => 'purchase/tpl/purchases/CustomsRepresentationNarrowEN.shtml');
 
         $res .= doc_TplManager::addOnce($this, $tplArr);
     }
@@ -764,6 +770,9 @@ class purchase_Purchases extends deals_DealMaster
         if (isset($fields['-single'])) {
             if ($cond = cond_Parameters::getParameter($rec->contragentClassId, $rec->contragentId, 'commonConditionPur')) {
                 $row->commonCondition = cls::get('type_Url')->toVerbal($cond);
+            }
+            if (!empty($rec->customsDeclarationId)) {
+                $row->customsDeclarationId = purchase_CustomsDeclarations::getLink($rec->customsDeclarationId, 0);
             }
         } else if (isset($fields['-list']) && doc_Setup::get('LIST_FIELDS_EXTRA_LINE') != 'no') {
             $row->title = "<b>" . $row->title . "</b>";
@@ -1007,6 +1016,68 @@ class purchase_Purchases extends deals_DealMaster
             if ($note !== '') {
                 $text .= "\n\n" . $note;
             }
+        }
+    }
+
+
+    /**
+     * След записване на контировката - обновява се прехвърлената към покупката митническа декларация
+     */
+    protected static function on_AfterSaveJournalTransaction($mvc, $success, $rec)
+    {
+        if (!empty($rec->customsDeclarationId)) {
+            cls::get('purchase_CustomsDeclarations')->syncAgentPurchase($rec->id);
+        }
+    }
+
+
+    /**
+     * Преди оттегляне
+     */
+    public static function on_BeforeReject(core_Mvc $mvc, &$res, $id)
+    {
+        $rec = $mvc->fetchRec($id);
+        if (!empty($rec->customsDeclarationId) && !cls::get('purchase_CustomsDeclarations')->checkBeforeAgentReject($rec->id)) {
+
+            return false;
+        }
+    }
+
+
+    /**
+     * След оттегляне - митническата декларация се отвързва
+     */
+    protected static function on_AfterReject($mvc, &$res, $id)
+    {
+        $rec = $mvc->fetchRec($id);
+        if (!empty($rec->customsDeclarationId)) {
+            cls::get('purchase_CustomsDeclarations')->syncAgentPurchase($rec->id);
+        }
+    }
+
+
+    /**
+     * Преди възстановяване - митническата декларация може вече да е платена или прехвърлена към друга покупка
+     */
+    protected static function on_BeforeRestore($mvc, &$res, $id)
+    {
+        $rec = $mvc->fetchRec($id);
+        if (!empty($rec->customsDeclarationId) && ($error = cls::get('purchase_CustomsDeclarations')->getAgentPurchaseError($rec))) {
+            core_Statuses::newStatus($error, 'error');
+
+            return false;
+        }
+    }
+
+
+    /**
+     * След възстановяване - митническата декларация се свързва отново
+     */
+    protected static function on_AfterRestore($mvc, &$res, $id)
+    {
+        $rec = $mvc->fetchRec($id);
+        if (!empty($rec->customsDeclarationId)) {
+            cls::get('purchase_CustomsDeclarations')->syncAgentPurchase($rec->id);
         }
     }
 }

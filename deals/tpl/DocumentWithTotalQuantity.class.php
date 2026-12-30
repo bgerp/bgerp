@@ -75,7 +75,8 @@ abstract class deals_tpl_DocumentWithTotalQuantity extends doc_TplScript
      */
     public function afterRenderListTable(core_Mvc $detail, &$tpl, &$data)
     {
-        if(is_object($data->totalQuantityData ?? null)){
+        // Скрие ли се мярката с количеството (@see doc_plg_HideMeasureAndQuantityColumns), сборът остава без колона
+        if(is_object($data->totalQuantityData ?? null) && isset($data->listFields['packagingId'])){
             $subtract = (isset($data->listFields['discount'])) ? 5 : 4;
             $columns = countR($data->listFields) - $subtract;
             $tpl1 = new core_ET(tr("|*<tr><td colspan='[#colspan#]' class='rightCol'>|Общо|*:</td><td class='centered'>[#baseMeasureId#]</td><td class='centered'>[#totalQuantity#]</td><td></td><td></td></tr>"));

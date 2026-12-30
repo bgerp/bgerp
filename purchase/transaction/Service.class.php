@@ -65,6 +65,11 @@ class purchase_transaction_Service extends acc_DocumentTransactionSource
         );
         
         if (acc_Journal::throwErrorsIfFoundWhenTryingToPost()) {
+
+            // Приемането на мито и ДДС по внос променя контировката на митническата декларация
+            $declarationError = !empty($rec->id) ? cls::get('purchase_CustomsDeclarations')->getAgentServiceError($this->class, $rec) : null;
+            acc_journal_RejectRedirect::expect(empty($declarationError), $declarationError);
+
             $property = ($rec->isReverse == 'yes') ? 'canSell' : 'canBuy';
             
             $productArr = arr::extractValuesFromArray($rec->details, 'productId');
@@ -184,6 +189,11 @@ class purchase_transaction_Service extends acc_DocumentTransactionSource
 
             if(countR($entriesLast)){
                 $entries = array_merge($entries, $entriesLast);
+            }
+
+            // Приетите от посредник мито и ДДС се отнасят като по митническата декларация
+            if ($firstDoc->isInstanceOf('purchase_Purchases') && !empty($firstRec->customsDeclarationId)) {
+                $entries = cls::getInterface('acc_TransactionSourceIntf', 'purchase_CustomsDeclarations')->redirectAgentEntries($entries, $firstRec);
             }
         }
 

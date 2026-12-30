@@ -140,11 +140,15 @@ abstract class deals_InvoiceDetail extends doc_Detail
      */
     public static function on_AfterPrepareListToolbar($mvc, &$data)
     {
+        if (empty($data->masterId) || empty($data->masterData->rec)) {
+
+            return;
+        }
+
+        $masterRec = $data->masterData->rec;
+        $error = '';
         if (!empty($data->toolbar->buttons['btnAdd'])) {
             unset($data->toolbar->buttons['btnAdd']);
-            $masterRec = $data->masterData->rec;
-            
-            $error = '';
             if (!countR(cat_Products::getProducts($masterRec->contragentClassId, $masterRec->contragentId, $masterRec->date, $mvc->metaProducts, 'generic', 1))) {
                 $text = ($mvc->metaProducts == 'canSell') ? 'продаваеми' : 'купуваеми';
                 $error = "error=Няма {$text} артикули,";
@@ -362,7 +366,7 @@ abstract class deals_InvoiceDetail extends doc_Detail
      */
     public static function on_BeforeRenderListTable($mvc, &$res, $data)
     {
-        if (!countR($data->rows)) {
+        if (empty($data->masterData->rec) || !countR($data->rows)) {
             
             return;
         }
@@ -463,7 +467,7 @@ abstract class deals_InvoiceDetail extends doc_Detail
      */
     public static function on_AfterPrepareListRows($mvc, &$data)
     {
-        $masterRec = $data->masterData->rec;
+        $masterRec = $data->masterData->rec ?? null;
 
         if (isset($masterRec->type)) {
             if ($masterRec->type == 'debit_note' || $masterRec->type == 'credit_note' || ($masterRec->type == 'dc_note' && isset($masterRec->changeAmount) && !countR($data->rows))) {
@@ -506,6 +510,12 @@ abstract class deals_InvoiceDetail extends doc_Detail
      */
     public static function on_AfterPrepareListRecs(core_Mvc $mvc, $data)
     {
+        // В самостоятелния списък редовете нямат обща фактура.
+        if (empty($data->masterData->rec)) {
+
+            return;
+        }
+
         $recs = &$data->recs;
         $invRec = &$data->masterData->rec;
         

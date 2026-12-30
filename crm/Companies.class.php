@@ -1594,6 +1594,12 @@ class crm_Companies extends core_Master
         
         $titleFld = $params['titleFld'];
         $query->EXT($countryNameField, 'drdata_Countries', 'externalKey=country');
+
+        // Само фирми извън ЕС
+        if (($params['outsideEu'] ?? null) == 'yes') {
+            $query->where('#country IS NOT NULL');
+            $query->notIn('country', drdata_Countries::getEuCountryIds());
+        }
         $xpr = "CONCAT(' ', #{$titleFld}, IF(#country = {$ownCountry}, IF(LENGTH(#place), CONCAT(' - ', #place), ''), CONCAT(' - ', #{$countryNameField})))";
         $query->XPR('searchFieldXpr', 'text', $xpr);
         $query->XPR('searchFieldXprLower', 'text', "LOWER({$xpr})");
@@ -1817,8 +1823,84 @@ class crm_Companies extends core_Master
                 $html .= "<li style='color:green'>Добавена е фирмата '{$expertaName}'</li>";
             }
         }
-        
+
+        $html .= self::setDefaultCustomsCompany();
+
         return $html;
+    }
+
+
+    /**
+     * Ако не е избрана митница, избира я от фирмите по име, а при липса я създава
+     *
+     * @return string $html
+     */
+    public static function setDefaultCustomsCompany()
+    {
+        // При нова инсталация "Моята фирма" се създава при първото влизане и не бива да ѝ се заема ид-то
+        $ownRec = self::fetch(crm_Setup::BGERP_OWN_COMPANY_ID);
+
+        // Оттеглена или изтрита фирма в константата не се брои за избрана
+        if (!$ownRec || deals_CustomsDeclarationMaster::getCustomsCompanyId()) {
+
+            return '';
+        }
+
+        // С предимство е агенцията, после първата с "Митница" или "Митници" в името
+        $exactId = $agencyId = $firstId = null;
+        $query = self::getQuery();
+        $query->where(array("#state = 'active' AND #id != '[#1#]' AND (LOWER(#name) LIKE '%митница%' OR LOWER(#name) LIKE '%митници%')", $ownRec->id));
+        $query->orderBy('id', 'ASC');
+        $query->show('id,name');
+        while ($rec = $query->fetch()) {
+            $name = preg_replace('/["\'`„“”‟‚‘’«»]+/u', ' ', $rec->name ?? '');
+            $name = trim(preg_replace('/\s+/u', ' ', mb_strtolower($name)));
+            if ($name == 'агенция митници') {
+                $exactId = $exactId ?? $rec->id;
+            } elseif (strpos($name, 'агенция митници') === 0) {
+                $agencyId = $agencyId ?? $rec->id;
+            }
+            $firstId = $firstId ?? $rec->id;
+        }
+        $customsId = $exactId ?? $agencyId ?? $firstId;
+
+        // Може да е записана с друго име, напр. на латиница
+        if (!$customsId) {
+            $customsId = self::fetchField("#state = 'active' AND (#vatId = 'BG000627597' OR #uicId = '000627597')", 'id');
+        }
+
+        // Ако агенцията е затворена или оттеглена, не се създава втора
+        if (!$customsId && ($exRec = self::fetch("#vatId = 'BG000627597' OR #uicId = '000627597' OR LOWER(#name) LIKE 'агенция%митници%'", 'id,name'))) {
+
+            return "<li class='debug-error'>Не е избрана митница: фирмата " . type_Varchar::escape($exRec->name) . ' е затворена или оттеглена</li>';
+        }
+
+        // Създава се само ако "Моята фирма" е българска
+        $bgId = drdata_Countries::fetchField("#commonName = 'Bulgaria'", 'id');
+        if (!$customsId && !empty($bgId) && ($ownRec->country ?? null) == $bgId) {
+            $me = cls::get(get_called_class());
+            $cRec = new stdClass();
+            $cRec->name = 'Агенция „Митници“';
+            $cRec->{$me->expandInputFieldName} = '|' . crm_Groups::getIdFromSysId('customsAndAgents') . '|';
+            $cRec->country = $bgId;
+            $cRec->pCode = '1202';
+            $cRec->place = 'София';
+            $cRec->address = 'ул. Г. С. Раковски №47';
+            $cRec->website = 'http://www.customs.bg';
+            $cRec->tel = '02 9859 4980, 0298591';
+            $cRec->vatId = 'BG000627597';
+            $cRec->uicId = '000627597';
+            $cRec->email = 'servicedesk@customs.bg';
+            $customsId = self::save($cRec);
+        }
+
+        if (!$customsId) {
+
+            return '';
+        }
+        core_Packs::setConfig('crm', array('CRM_CUSTOMS_COMPANY' => $customsId));
+
+        return "<li style='color:green'>Избрана е фирма за митница: " . type_Varchar::escape(self::fetchField($customsId, 'name')) . '</li>';
     }
 
 
@@ -2594,6 +2676,11 @@ class crm_Companies extends core_Master
         if (in_array($supplierGroupId, $groupList)) {
             $res[] = (object)array('class' => 'purchase_Purchases', 'url' => array('purchase_Purchases', 'autoCreateInFolder', 'folderId' => $rec->folderId, 'ret_url' => true));
             $res[] = (object)array('class' => 'purchase_Quotations', 'url' => array('purchase_Quotations', 'autoCreateInFolder', 'folderId' => $rec->folderId, 'ret_url' => true), 'caption' => 'Оферта от доставчик');
+        }
+
+        // Ако е избраната в настройките митница, показваме бутона за митническа декларация
+        if ($rec->id == deals_CustomsDeclarationMaster::getCustomsCompanyId()) {
+            $res[] = (object)array('class' => 'purchase_CustomsDeclarations');
         }
         
         return $res;

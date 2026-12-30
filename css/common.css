@@ -3985,3 +3985,12 @@ td.leftColImportant {
     padding-right: 10px;
     white-space: nowrap; }
 
+/*
+ * Дребният шрифт в балончето е по-нисък от иконата и я изрязва
+ */
+.sale-summary .document-handler .linkWithIcon {
+  display: inline-block;
+  min-height: 16px;
+  line-height: 16px;
+  margin-bottom: 0; }
+
