@@ -296,6 +296,7 @@ abstract class deals_InvoiceMaster extends core_Master
                         $cdQuery->where("#invoiceId IS NOT NULL AND #state != 'rejected'");
                         $cdQuery->show('invoiceId');
                         $invoiceIds = arr::extractValuesFromArray($cdQuery->fetchAll(), 'invoiceId');
+                        arr::placeInAssocArray($data->listFields, array('customsDeclarationMrn' => 'МД'), null, 'number');
                         if (countR($invoiceIds)) {
                             $data->query->in('id', $invoiceIds);
                         } else {
@@ -1565,6 +1566,24 @@ abstract class deals_InvoiceMaster extends core_Master
     
     
     /**
+     * Връзка към митническата декларация - с MRN, а докато липсва - с номера ѝ
+     *
+     * @param stdClass $rec  - фактурата
+     * @param stdClass $dRec - декларацията
+     *
+     * @return core_ET
+     */
+    protected function getCustomsDeclarationLink($rec, $dRec)
+    {
+        $Declarations = cls::get($this->customsDeclarationClass);
+        $title = !empty($rec->customsDeclarationMrn) ? $this->getFieldType('customsDeclarationMrn')->toVerbal($rec->customsDeclarationMrn) : '#' . $Declarations->getHandle($dRec->id);
+        $link = ht::createLink($title, $Declarations->haveRightFor('single', $dRec->id) ? $Declarations->getSingleUrlArray($dRec->id) : array());
+
+        return ht::createElement('span', array('class' => "state-{$dRec->state} document-handler"), $link);
+    }
+
+
+    /**
      * Вербално представяне на фактурата
      */
     protected static function getVerbalInvoice($mvc, $rec, $row, $fields)
@@ -1595,6 +1614,14 @@ abstract class deals_InvoiceMaster extends core_Master
             $row->dealValue = ht::styleNumber($row->dealValue, $total);
             $row->valueNoVat = ht::styleNumber($row->valueNoVat, $total);
             $row->vatAmount = ht::styleNumber($row->vatAmount, $total);
+
+            // Колоната се показва само при филтър "С митническа декларация"
+            if (isset($fields['customsDeclarationMrn']) && !empty($mvc->customsDeclarationClass)) {
+                $dRec = cls::get($mvc->customsDeclarationClass)->fetchNotRejected('invoiceId', $rec->id);
+                if (is_object($dRec)) {
+                    $row->customsDeclarationMrn = $mvc->getCustomsDeclarationLink($rec, $dRec);
+                }
+            }
         }
         
         if (empty($rec->paymentType) && isset($rec->autoPaymentType)) {
@@ -1683,14 +1710,12 @@ abstract class deals_InvoiceMaster extends core_Master
                 $row->vatDate = $mvc->getFieldType('vatDate')->toVerbal($rec->date);
             }
 
-            // Връзка към митническата декларация - с MRN, а докато липсва - с номера ѝ
+            // Връзка към митническата декларация
             if (!empty($mvc->customsDeclarationClass) && !Mode::isReadOnly()) {
                 $Declarations = cls::get($mvc->customsDeclarationClass);
                 $dRec = $Declarations->fetchNotRejected('invoiceId', $rec->id);
                 if (is_object($dRec)) {
-                    $declarationTitle = !empty($rec->customsDeclarationMrn) ? ($row->customsDeclarationMrn ?? $rec->customsDeclarationMrn) : '#' . $Declarations->getHandle($dRec->id);
-                    $row->customsDeclarationMrn = ht::createLink($declarationTitle, $Declarations->haveRightFor('single', $dRec->id) ? $Declarations->getSingleUrlArray($dRec->id) : array());
-                    $row->customsDeclarationMrn = ht::createElement('span', array('class' => "state-{$dRec->state} document-handler"), $row->customsDeclarationMrn);
+                    $row->customsDeclarationMrn = $mvc->getCustomsDeclarationLink($rec, $dRec);
                 } elseif (empty($rec->customsDeclarationMrn) && $Declarations->canBeCreatedFrom($rec->id) && $mvc->getCustomsDeclarationDetailQuery($rec, 'yes')->count()) {
                     // Внос на стоки, за който още няма декларация
                     $row->customsDeclarationMrn = ht::createHint("<span class='red'>N/A</span>", 'Към фактурата няма митническа декларация', 'notice', false, array('aiHint' => 'No customs declaration'));

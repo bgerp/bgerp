@@ -21,6 +21,20 @@ class seo_Sites extends seo_Internal
     }
 
 
+    /** Re-evaluate the public name on reads too. Setup and cron can run under a different host. */
+    public static function identify($domain, $previous = null)
+    {
+        $scheme = parse_url($previous->baseUrl ?? '', PHP_URL_SCHEME) ?: core_App::getUrlScheme(EF_HTTPS == 'MANDATORY');
+        $site = $previous ? clone $previous : (object) array('cmsDomainId'=>(int) $domain->id);
+        $site->baseUrl = seo_Rules::siteBase($domain->domain, cms_DomainHost::configured($scheme), $scheme);
+        $site->isDefault = $domain->domain === 'localhost';
+        $site->name = seo_Rules::authority($site->baseUrl) . ' (' . $domain->lang . ')';
+        if ($site->isDefault) $site->name .= ' · основен сайт';
+
+        return $site;
+    }
+
+
     /** Keep IDs stable on domain renames. A language is scoped by its CMS domain. */
     public static function discover()
     {
@@ -28,18 +42,13 @@ class seo_Sites extends seo_Internal
         $query = cms_Domains::getQuery();
         $query->where("#state = 'active'");
         $query->show('id,domain,lang');
-        $configured = defined('BGERP_ABSOLUTE_HTTP_HOST') ? BGERP_ABSOLUTE_HTTP_HOST : null;
         while ($domain = $query->fetch()) {
             $id = (int) $domain->id;
             $old = self::fetch("#cmsDomainId = {$id}", '*', false);
-            $scheme = parse_url($old->baseUrl ?? '', PHP_URL_SCHEME) ?: core_App::getUrlScheme(EF_HTTPS == 'MANDATORY');
-            $base = seo_Rules::siteBase($domain->domain, $configured, $scheme);
-            $site = (object) array('cmsDomainId'=>$id, 'name'=>seo_Rules::authority($base) . ' (' . $domain->lang . ')',
-                'baseUrl'=>$base);
+            $site = self::identify($domain, $old);
             if (!$old) {
                 self::save($site, null, 'IGNORE');
             } elseif ($old->name !== $site->name || $old->baseUrl !== $site->baseUrl) {
-                $site->id = $old->id;
                 $site->checkedOn = null;
                 self::save($site, 'name,baseUrl,checkedOn');
             }
@@ -49,11 +58,19 @@ class seo_Sites extends seo_Internal
 
     public static function visible($site, $userId = null)
     {
+        return (bool) self::resolve($site, $userId);
+    }
+
+
+    private static function resolve($site, $userId = null)
+    {
         $userId = (int) ($userId ?? core_Users::getCurrent());
         if (empty($site->cmsDomainId) || $userId <= 0 || !haveRole('powerUser', $userId) || !core_Packs::isInstalled('cms')) return false;
         $domain = cms_Domains::fetch((int) $site->cmsDomainId, '*', false);
 
-        return $domain && ($domain->state ?? '') === 'active' && cms_Domains::haveRightFor('select', $domain, $userId);
+        if (!$domain || $domain->state !== 'active' || !cms_Domains::haveRightFor('select', $domain, $userId)) return false;
+
+        return self::identify($domain, $site);
     }
 
 
@@ -64,7 +81,7 @@ class seo_Sites extends seo_Internal
         $query->orderBy('name');
         $sites = array();
         while ($site = $query->fetch()) {
-            if (self::visible($site, $userId)) $sites[(int) $site->id] = $site->name;
+            if ($resolved = self::resolve($site, $userId)) $sites[(int) $site->id] = $resolved->name;
         }
 
         return $sites;
@@ -74,7 +91,7 @@ class seo_Sites extends seo_Internal
     public static function authorized($id)
     {
         $rec = (int) $id > 0 ? self::fetch((int) $id, '*', false) : null;
-        if (!self::visible($rec)) throw new DomainException('Липсва достъп до езиковата версия на сайта.');
+        if (!($rec = self::resolve($rec))) throw new DomainException('Липсва достъп до езиковата версия на сайта.');
 
         return $rec;
     }

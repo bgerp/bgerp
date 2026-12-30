@@ -6,14 +6,16 @@
  */
 class seo_Setup extends core_ProtoSetup
 {
-    public $version = '0.3';
+    public $version = '0.4';
     public $info = 'SEO на съдържанието в CMS';
     public $depends = 'cms=0.1,frame2=0.1';
-    public $managers = array('seo_Sites', 'seo_Audits');
+    public $managers = array('seo_Sites', 'seo_Audits', 'seo_Referrals');
     public $defClasses = 'seo_reports_Performance';
     public $cronSettings = array(
         array('systemId' => 'SeoRefresh', 'description' => 'Обновяване на SEO данните', 'controller' => 'seo_Sites',
             'action' => 'Refresh', 'period' => 15, 'offset' => 8, 'timeLimit' => 80),
+        array('systemId' => 'SeoReferrals', 'description' => 'Обобщаване на рефериранията по сайтове', 'controller' => 'seo_Referrals',
+            'action' => 'Aggregate', 'period' => 2, 'offset' => 1, 'timeLimit' => 30),
     );
 
 

@@ -878,28 +878,17 @@ class cms_Articles extends core_Master
     /**
      * Добавя ключовите думи от обектите в менюто към масива
      */
-    public static function getAllSearchKeywords($menuId)
+    public static function getAllSearchKeywords($menuId, &$labels = null)
     {
         $kArr = array();
         
-        $text = '';
         $query = self::getQuery();
         $query->where("#state = 'active' AND #menuId = {$menuId}");
-        $query->show('searchKeywords');
+        $query->show('searchKeywords,title');
         while ($rec = $query->fetch()) {
-            $text .= ' ' . $rec->searchKeywords;
+            cms_Search::addWords($kArr, $rec->searchKeywords, $rec->title, $labels);
         }
-        
-        if ($text) {
-            $text = strtolower(str::canonize($text, ' '));
-            $wArr = explode(' ', $text);
-            foreach ($wArr as $w) {
-                if (strlen($w) > 3) {
-                    $kArr[$w] = true;
-                }
-            }
-        }
-        
+
         return $kArr;
     }
     

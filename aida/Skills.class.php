@@ -123,7 +123,10 @@ class aida_Skills extends core_Master
     public function loadSetupData()
     {
         $res = '';
-        foreach (self::loadFiles() as $line) $res .= "<li class='debug-new'>" . core_Type::escape($line) . '</li>';
+        foreach (self::loadFiles($errors) as $index => $line) {
+            $class = isset($errors[$index]) ? 'debug-error' : 'debug-new';
+            $res .= "<li class='{$class}'>" . core_Type::escape($line) . '</li>';
+        }
 
         return $res;
     }
@@ -139,11 +142,12 @@ class aida_Skills extends core_Master
     /**
      * Изравнява уменията от файлове със самите файлове. Спряното тук остава спряно, а направено тук умение със същото име има предимство
      *
+     * @param array $errors индексите на съобщенията за невалидни файлове
      * @return string[] какво е променено или пропуснато
      */
-    public static function loadFiles()
+    public static function loadFiles(&$errors = null)
     {
-        $log = $found = array();
+        $log = $found = $errors = array();
         foreach (aida_utility_SkillFile::find(core_Packs::getUsedPacksNamesArr()) as $path => $file) {
             $source = (string) @file_get_contents($file);
             if (trim($source) === '') continue;
@@ -151,6 +155,7 @@ class aida_Skills extends core_Master
             $name = $new ? preg_replace('/\s+/u', '_', mb_strtolower(trim($new['name']))) : '';
             if (!aida_utility_SkillSet::isName($name) || $new['description'] === '' || mb_strlen($new['description']) > aida_utility_SkillSet::MAX_DESCRIPTION
                 || $new['content'] === '' || mb_strlen($new['content']) > aida_utility_SkillSet::MAX_CONTENT) {
+                $errors[count($log)] = true;
                 $log[] = "Невалиден файл за умение: {$path}";
                 continue;
             }

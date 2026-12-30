@@ -4,7 +4,7 @@
             <table class="innerTable border-table paddingCells blogmArticle">
                 <tbody>
                     <tr>
-                        <td class="cell centered" rowspan='2' style='width:35%;'>
+                        <td class="cell centered" rowspan='2' style='width:35%;padding:12px;'>
                             <div class="document-title">|статия в блога|*</div>
                             <div style="padding-top:5px;">
                                 № <span class="bigData">[#id#]</span>
@@ -14,10 +14,10 @@
                             <div class="state [#STATE_CLASS#]" style='margin: 5px 0;'>[#state#]</div>
                             <!--ET_END state-->
                         </td>
-                        <td class="cell custom-header-bg"><b>|Информация|*</b></td>
+                        <td class="cell custom-header-bg" style='padding:6px 12px;'><b>|Информация|*</b></td>
                     </tr>
                     <tr>
-                        <td class="cell">
+                        <td class="cell" style='padding:8px 12px;'>
                             <table class='no-border' style='width:100%;'>
                                 <!--ET_BEGIN author-->
                                 <tr>
@@ -40,56 +40,55 @@
                             </table>
                         </td>
                     </tr>
-                    <tr>
-                        <td class="cell" colspan='2'>
-                            <h3 class='richtext-title'>[#title#]</h3>
-                            <!--ET_BEGIN body-->
-                            <div>[#body#]</div>
-                            <!--ET_END body-->
-                        </td>
-                    </tr>
-                    <!--ET_BEGIN SEO-->
-                    <tr>
-                        <td class="cell" colspan='2'>
-                            <table class='no-border' style='width:100%;'>
-                                <!--ET_BEGIN vid-->
-                                <tr>
-                                    <td class='quiet nowrap aright' style='width:1%;'>|Вербално ID|*:</td>
-                                    <td>[#vid#]</td>
-                                </tr>
-                                <!--ET_END vid-->
-                                <!--ET_BEGIN seoTitle-->
-                                <tr>
-                                    <td class='quiet nowrap aright'>Title:</td>
-                                    <td>[#seoTitle#]</td>
-                                </tr>
-                                <!--ET_END seoTitle-->
-                                <!--ET_BEGIN seoDescription-->
-                                <tr>
-                                    <td class='quiet nowrap aright'>Description:</td>
-                                    <td>[#seoDescription#]</td>
-                                </tr>
-                                <!--ET_END seoDescription-->
-                                <!--ET_BEGIN seoKeywords-->
-                                <tr>
-                                    <td class='quiet nowrap aright'>Keywords:</td>
-                                    <td>[#seoKeywords#]</td>
-                                </tr>
-                                <!--ET_END seoKeywords-->
-                                <!--ET_BEGIN seoThumb-->
-                                <tr>
-                                    <td class='quiet nowrap aright'>|Илюстрация|*:</td>
-                                    <td>[#seoThumb#]</td>
-                                </tr>
-                                <!--ET_END seoThumb-->
-                            </table>
-                        </td>
-                    </tr>
-                    <!--ET_END SEO-->
                 </tbody>
             </table>
         </div>
     </div>
+
+    <div style='padding:16px 20px 20px;'>
+        <h3 class='richtext-title' style='margin-top:0;'>[#title#]</h3>
+        <!--ET_BEGIN body-->
+        <div>[#body#]</div>
+        <!--ET_END body-->
+    </div>
+
+    <!--ET_BEGIN SEO-->
+    <fieldset class='top-tab-content' style='margin-top:10px'>
+        <legend class="groupTitle">SEO</legend>
+        <table class='no-border' style='width:100%;'>
+            <!--ET_BEGIN vid-->
+            <tr>
+                <td class='quiet nowrap aright' style='width:1%;'>|Вербално ID|*:</td>
+                <td>[#vid#]</td>
+            </tr>
+            <!--ET_END vid-->
+            <!--ET_BEGIN seoTitle-->
+            <tr>
+                <td class='quiet nowrap aright'>Title:</td>
+                <td>[#seoTitle#]</td>
+            </tr>
+            <!--ET_END seoTitle-->
+            <!--ET_BEGIN seoDescription-->
+            <tr>
+                <td class='quiet nowrap aright'>Description:</td>
+                <td>[#seoDescription#]</td>
+            </tr>
+            <!--ET_END seoDescription-->
+            <!--ET_BEGIN seoKeywords-->
+            <tr>
+                <td class='quiet nowrap aright'>Keywords:</td>
+                <td>[#seoKeywords#]</td>
+            </tr>
+            <!--ET_END seoKeywords-->
+            <!--ET_BEGIN seoThumb-->
+            <tr>
+                <td class='quiet nowrap aright'>|Илюстрация|*:</td>
+                <td>[#seoThumb#]</td>
+            </tr>
+            <!--ET_END seoThumb-->
+        </table>
+    </fieldset>
+    <!--ET_END SEO-->
 
     <!--ET_BEGIN blogm_Comments-->
     <div class="scrolling-holder">

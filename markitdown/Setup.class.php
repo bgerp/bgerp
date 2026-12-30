@@ -206,7 +206,7 @@ class markitdown_Setup extends core_ProtoSetup
         if ($error) {
             $html .= "<li class='debug-error'>{$error}</li>";
         } else {
-            $html .= "<li class='debug-new'>Намерен е <b>markitdown</b> (" . type_Varchar::escape(self::get('PATH')) . ')</li>';
+            $html .= "<li class='debug-info'>Намерен е <b>markitdown</b> (" . type_Varchar::escape(self::get('PATH')) . ')</li>';
         }
 
         return $html;
@@ -291,7 +291,7 @@ class markitdown_Setup extends core_ProtoSetup
         core_Packs::setConfig('markitdown', array('MARKITDOWN_PATH' => $binFile));
         unset(core_ProtoSetup::$conf['markitdown']);
 
-        return "<li class='debug-new'><strong>markitdown</strong>: инсталиран е в собствен venv `{$envDir}`</li>";
+        return "<li class='debug-info'><strong>markitdown</strong>: инсталиран е в собствен venv `{$envDir}`</li>";
     }
 
 

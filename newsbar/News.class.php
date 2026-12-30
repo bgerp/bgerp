@@ -64,6 +64,15 @@ class newsbar_News extends core_Master
     
     
     /**
+     * Единичният изглед е в карта
+     */
+    public $singleLayoutStr = "\n<div class='singleView'>[#SingleToolbar#]<div class='folder-cover cms-cover [#STATE_CLASS#] {{class}}'><div class='inner-folder'>" .
+            "<div class='block_title [#STATE_CLASS#] special-title'>[#SingleTitle#]</div>" .
+            "\n<div class='groupList'><table class='listTable' style='border:none;width:100%;'>{{fieldsHtml}}\n</table></div>\n" .
+            '<!--ET_BEGIN DETAILS-->[#DETAILS#]<!--ET_END DETAILS--></div></div></div>';
+
+
+    /**
      * Описание на модела
      */
     public function description()

@@ -286,7 +286,7 @@ class chromephp_Setup extends core_ProtoSetup
         if ($found = reset($paths)) {
             core_Packs::setConfig('chromephp', array('CHROMEPHP_BIN_PATH' => $found));
 
-            return "<li class='debug-new'><strong>Chrome</strong>: намерен е системен бинарник `{$found}`</li>";
+            return "<li class='debug-info'><strong>Chrome</strong>: намерен е системен бинарник `{$found}`</li>";
         }
 
         if (PHP_OS_FAMILY != 'Linux' || php_uname('m') != 'x86_64') {
@@ -344,7 +344,7 @@ class chromephp_Setup extends core_ProtoSetup
 
         core_Packs::setConfig('chromephp', array('CHROMEPHP_BIN_PATH' => $binFile));
 
-        $res = "<li class='debug-new'><strong>Chrome</strong>: инсталиран е chrome-headless-shell в `{$binFile}`</li>";
+        $res = "<li class='debug-info'><strong>Chrome</strong>: инсталиран е chrome-headless-shell в `{$binFile}`</li>";
 
         // Проверяваме за липсващи системни библиотеки
         $missing = trim((string) shell_exec('ldd ' . escapeshellarg($binFile) . " 2>/dev/null | grep 'not found'"));

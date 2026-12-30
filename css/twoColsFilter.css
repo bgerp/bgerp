@@ -10,6 +10,8 @@
   justify-content: flex-start;
   column-gap: 20px;
   margin-bottom: 6px; }
+  .wide .twoColsFilter:after {
+    display: none; }
   .wide .twoColsFilter .listFilter {
     flex: 0 1 var(--two-cols-filter-single-width, calc(400px + 6em + 1em));
     min-width: 0;
@@ -20,15 +22,13 @@
     overflow-wrap: break-word;
     overflow-wrap: anywhere;
     margin-left: auto;
-    margin-right: auto;
-    transform: translateX(20px);
+    margin-right: 0;
     align-self: flex-start; }
     .wide .twoColsFilter.twoColsFilterSummaryBelow .listFilter {
       flex: 0 0 100%; }
     .wide .twoColsFilter.twoColsFilterSummaryBelow .summary-block {
       max-width: none;
-      margin: 6px auto 0 var(--two-cols-filter-caption-offset, 7em);
-      transform: none; }
+      margin: 6px auto 0 var(--two-cols-filter-caption-offset, 7em); }
   .wide .twoColsFilter.twoColsFilterActive {
     flex-wrap: nowrap;
     contain: inline-size; }

@@ -1299,10 +1299,12 @@ class core_Mvc extends core_FieldSet
                 }
                 
                 // Трябва ли да извършим обновяване/създаване на полето
+                $liClass = '';
                 if ($updateName || $updateType || $updateOptions || $updateSize ||
                     $updateNotNull || $updateUnsigned || $updateDefault || $updateCollation) {
                     try {
                         if ($this->db->forceField($tableName, $mfAttr)) {
+                            $liClass = !empty($dfAttr->field) ? ' class="debug-update"' : ' class="debug-new"';
                             // Преименуване или създаване на полето?
                             if ($dfAttr->field ?? null) {
                                 if ($mfAttr->field != $mfAttr->name) {
@@ -1330,11 +1332,6 @@ class core_Mvc extends core_FieldSet
                     $title = "Съществуващо поле <b>{$mfAttr->name}</b>";
                 }
                 
-                if (strpos($info, $green)) {
-                    $liClass = ' class="debug-new"';
-                } else {
-                    $liClass = '';
-                }
                 $html .= "<li{$liClass}>" . $title . ': ' . $info . '</li>';
             }
             
@@ -1419,8 +1416,9 @@ class core_Mvc extends core_FieldSet
             
             if (countR($indexes)) {
                 foreach ($indexes as $name => $dummy) {
-                    $this->db->forceIndex($this->dbTableName, '', 'DROP', $name);
-                    $html .= "<li class='debug-notice'>Премахнат е индекс '<b>{$name}</b>'</li>";
+                    if ($this->db->forceIndex($this->dbTableName, '', 'DROP', $name)) {
+                        $html .= "<li class='debug-update'>Премахнат е индекс '<b>{$name}</b>'</li>";
+                    }
                 }
             }
         } else {

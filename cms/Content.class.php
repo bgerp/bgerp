@@ -1314,279 +1314,153 @@ class cms_Content extends core_Master
     }
     
     
-    /**
-     * Рендира резултатите отговарящи на търсенето във външната част
-     */
-    public static function renderSearchResults($menuId, $q, $oQ = null)
+    /** Results shown by the public search, without rendering, logging or tracking a visitor. */
+    public static function findSearchResults($menuId, $q, $allowCorrection = true)
     {
+        $menuId = (int) $menuId;
+        $first = $menuId ? self::fetch($menuId) : null;
+        $domainId = (int) ($first->domainId ?? cms_Domains::getPublicDomain('id'));
         $query = self::getQuery();
-        $query->orderBy('order');
-        $rec = null;
-
-        if ($menuId) {
-            $rec = self::fetch($menuId);
-            $domainId = !empty($rec) ? $rec->domainId : null;
-        } else {
-            $domainId = cms_Domains::getPublicDomain('id');
-        }
-        
-        $query->where("(#domainId = {$domainId} OR #sharedDomains LIKE '%|{$domainId}|%') AND #id != {$menuId} AND #source IS NOT NULL");
+        $query->where("(#domainId = {$domainId} OR #sharedDomains LIKE '%|{$domainId}|%') AND #source IS NOT NULL");
         $query->where("#state = 'active'");
-        $query->orderBy('id', 'ASC');
+        $query->orderBy('order,id', 'ASC');
+        $menus = $query->fetchAll();
+        if (isset($menus[$menuId])) $menus = array($menuId=>$menus[$menuId]) + $menus;
+
+        $groups = $suggestions = array();
+        $term = $q;
+        for ($pass = 0; $pass < 2; ++$pass) {
+            foreach ($menus as $menu) {
+                if (!cls::load($menu->source, true)) continue;
+                $source = cls::get($menu->source);
+                if (!cls::existsMethod($source, 'getSearchResults')) continue;
+                $items = $source->getSearchResults($menu->id, $term);
+                if ($items) $groups[] = array($menu, $items);
+            }
+            if ($groups || !$allowCorrection || $pass || !$menus) break;
+            $term = self::reduceSearch($q, $domainId, $suggestions);
+            if (!$term || $term === $q) break;
+        }
+
+        return array('domainId'=>$domainId, 'query'=>$groups ? $term : $q, 'groups'=>$groups, 'suggestions'=>$suggestions);
+    }
+
+
+    /** Render public results, with at most one retry for an unambiguous correction. */
+    public static function renderSearchResults($menuId, $q, $oQ = null, &$effectiveQuery = null)
+    {
+        $found = self::findSearchResults($menuId, $q, !isset($oQ));
+        $domainId = $found['domainId'];
+        if ($found['query'] !== $q) $oQ = $q;
+        $effectiveQuery = $q = $found['query'];
         $html = '';
-
-        $recs = $query->fetchAll();
-        if(!empty($rec)){
-            $recs = array($rec->id => $rec) + $recs;
-        }
-
-        foreach ($recs as $rec) {
-            if (!cls::load($rec->source, true)) {
-                continue;
-            }
-
+        foreach ($found['groups'] as list($rec, $res)) {
             $cls = cls::get($rec->source);
-            if (cls::existsMethod($cls, 'getSearchResults')) {
-                $res = $cls->getSearchResults($rec->id, $q);
+            $shared = $rec->domainId != $domainId;
+            $domainName = '';
+            if ($shared) {
+                $domainHost = cms_Domains::fetchField($rec->domainId, 'domain');
+                Mode::push('BGERP_CURRENT_DOMAIN', $domainHost);
+                if ($domainHost != 'localhost') $domainName = ' (' . $domainHost . ')';
+            }
 
-                if (countR($res)) {
-                    $domainName = '';
-                    if ($rec->domainId != $domainId) {
-                        $domainHost = cms_Domains::fetchField($rec->domainId, 'domain');
-                        Mode::push('BGERP_CURRENT_DOMAIN', $domainHost);
-                        $domainTitle = $domainHost;
-                        if ($domainTitle != 'localhost') {
-                            $domainName = ' (' . $domainTitle . ')';
-                        }
+            try {
+                $groupTitle = type_Varchar::escape(!empty($rec->title) ? $rec->title : ($rec->menu ?? ''));
+                $html .= "<section class='cms-search-group'><h2 class='cms-search-group-title'>{$groupTitle}<span class='cms-search-domain'>" . type_Varchar::escape($domainName) . "</span></h2>";
+                $items = '';
+
+                // Плъгините (напр. JSON-LD) виждат показаните резултати, с адресите на домейна им
+                $cls->invoke('AfterGetSearchResults', array(&$res, $rec->id, $q));
+
+                foreach ($res as $o) {
+                    $info = !empty($o->info) ? "<div class='cms-search-info'>{$o->info}</div>" : '';
+                    $image = '';
+                    if (isset($o->img) && $o->img instanceof thumb_Img) {
+                        $img = $o->img->createImg(array('class' => 'eshop-product-image'));
+                        $image = ht::createLink($img, $o->url ?? array(), false, array('class' => 'cms-search-image', 'tabindex' => '-1', 'aria-hidden' => 'true'));
                     }
-
-                    $groupTitle = type_Varchar::escape(!empty($rec->title) ? $rec->title : ($rec->menu ?? ''));
-                    $html .= "<section class='cms-search-group'><h2 class='cms-search-group-title'>{$groupTitle}<span class='cms-search-domain'>" . type_Varchar::escape($domainName) . "</span></h2>";
-                    $items = '';
-
-                    // Плъгините (напр. JSON-LD) виждат показаните резултати, с адресите на домейна им
-                    $cls->invoke('AfterGetSearchResults', array(&$res, $rec->id, $q));
-
-                    foreach ($res as $o) {
-                        $info = !empty($o->info) ? "<div class='cms-search-info'>{$o->info}</div>" : '';
-                        $image = '';
-                        if (isset($o->img) && $o->img instanceof thumb_Img) {
-                            $img = $o->img->createImg(array('class' => 'eshop-product-image'));
-                            $image = ht::createLink($img, $o->url ?? array(), false, array('class' => 'cms-search-image', 'tabindex' => '-1', 'aria-hidden' => 'true'));
-                        }
-                        $titleLink = ht::createLink($o->title ?? '', $o->url ?? array(), false, array('class' => 'cms-search-link'));
-                        if (haveRole('debug') && isset($o->rating)) {
-                            $titleLink = ht::createHint($titleLink, "Рейтинг|*: {$o->rating}");
-                        }
-                        $items .= "<li class='cms-search-item'>{$image}<div class='cms-search-text'>{$titleLink}{$info}</div></li>";
+                    $titleLink = ht::createLink($o->title ?? '', $o->url ?? array(), false, array('class' => 'cms-search-link'));
+                    if (haveRole('debug') && isset($o->rating)) {
+                        $titleLink = ht::createHint($titleLink, "Рейтинг|*: {$o->rating}");
                     }
-
-                    $html .= "<ul class='cms-search-list'>{$items}</ul></section>";
-
-                    if ($rec->domainId != $domainId) {
-                        Mode::pop('BGERP_CURRENT_DOMAIN');
-                    }
+                    $items .= "<li class='cms-search-item'>{$image}<div class='cms-search-text'>{$titleLink}{$info}</div></li>";
                 }
+
+                $html .= "<ul class='cms-search-list'>{$items}</ul></section>";
+            } finally {
+                if ($shared) Mode::pop('BGERP_CURRENT_DOMAIN');
             }
         }
-        
+
         if ($html) {
             if (!isset($oQ)) {
                 $html = new ET('<h1 class="cms-search-title">' . tr('Търсене на') . " \"<strong class='cms-search-query'>" . type_Varchar::escape($q) . "</strong>\"</h1><div class='cms-search-results'>[#1#]</div>", $html);
             } else {
-                $html = new ET('<h1 class="cms-search-title">' . tr('При търсене на') . " \"<strong class='cms-search-query'>" . type_Varchar::escape($oQ) . '</strong>" ' . tr('не бяха открити точни резултати, затова са показани приблизителни') . ":</h1><div class='cms-search-results'>[#1#]</div>", $html);
+                $html = new ET('<h1 class="cms-search-title">' . tr('Показани резултати за||Showing results for') . ' „<strong class="cms-search-query">'
+                    . type_Varchar::escape($q) . '</strong>“ ' . tr('вместо||instead of') . ' „' . type_Varchar::escape($oQ)
+                    . '“</h1><div class="cms-search-results">[#1#]</div>', $html);
             }
             plg_Search::highlight($html, $q, 'cms-search-results');
         } else {
-            if (!isset($oQ)) {
-                // Правим опит да подобрим заявката
-                if ($nQ = self::reduceSearch($q)) {
-                    return self::renderSearchResults($menuId, $nQ, $q);
+            $html = new ET('<h1 class="cms-search-title">' . tr('При търсене на') . ' „<strong class="cms-search-query">'
+                . type_Varchar::escape($oQ ?? $q) . '</strong>“ ' . tr('не бяха открити резултати') . '</h1>');
+            if ($found['suggestions']) {
+                $links = array();
+                foreach ($found['suggestions'] as $term) {
+                    $url = getCurrentUrl();
+                    $url['q'] = $term;
+                    $links[] = ht::createLink(type_Varchar::escape($term), $url);
                 }
-            }
-            
-            if (empty($html)) {
-                $html = new ET('<h1 class="cms-search-title">'. tr('При търсене на') . " \"<strong class='cms-search-query'>" . type_Varchar::escape(!empty($oQ) ? $oQ : $q) . '</strong>" ' . tr('не бяха открити резултати') . '</h1>');
+                $html->append('<p>' . tr('Може би търсите||Did you mean') . ' ' . implode(' · ', $links) . '?</p>');
             }
         }
-        
+
         $html = new ET("<div class='cms-search'>[#1#]</div>", $html);
         $html->push('cms/css/SearchResults.css', 'CSS');
 
         return $html;
     }
-    
-    
-    /**
-     * Редуцира заявка за търсене, като същевременно се опитва да оправи правописа на думите
-     */
-    public static function reduceSearch($q)
+
+
+    public static function reduceSearch($q, $domainId = null, &$suggestions = null)
     {
-        $domainId = cms_Domains::getPublicDomain('id');
-        
-        $kArr = self::getAllKeywords($domainId);  
-        $q = str::utf2ascii($q);
-        $iConvStr = @iconv('UTF-8', 'ASCII//TRANSLIT', $q);
-        if ($iConvStr !== false) {
-            $q = $iConvStr;
-        }
-        
-        // Празна или невалидна заявка (напр. счупен UTF-8 в адреса) няма какво да се подобрява
-        $qArr = plg_Search::parseQuery($q);
-        if (!is_array($qArr)) {
-            
-            return null;
-        }
-        
-        $resArr = array();
-        $flag = false;
-        $lastW = null;
+        $words = self::getAllKeywords($domainId ?? cms_Domains::getPublicDomain('id'), $labels);
 
-        foreach ($qArr as $j => &$w) {
-            $w = (string) $w;
-            if ($w === '') {
-                continue;
-            }
-            
-            $f = $w[0];
-            $len = strlen($w);
-            
-            // Отрицателните думи не ги обработваме
-            if ($w[0] == '-') {
-                $resArr[] = $w;
-                $lastW = null;
-                continue;
-            }
-           
-            // Фразите не ги обработваме
-            if ($w[0] == '"') {
-                $flag = true;
-                $resArr[] = $w . '"';
-                $lastW = null;
-                continue;
-            }
-            
-            // Точни думи
-            if (is_array($kArr[$f][$len] ?? null) && in_array($w, $kArr[$f][$len])) {
-                $flag = true;
-                $resArr[] = $w;
-                $lastW = null;
-                continue;
-            } 
-            
-            // Разбити на две думи в заявката
-            if (isset($lastW)) {  
-                $dw = $lastW . $w;
-                $df = $dw[0];
-                $dLen = strlen($dw);
-                if(is_array($kArr[$df][$dLen] ?? null) && in_array($dw, $kArr[$df][$dLen])) {
-                    $flag = true;
-                    $resArr[] = $dw;
-                    $lastW = null;
-                    continue;
-                }
-            }
-            
-            // Думи съставени от дума и число
-            if(preg_match("/^([a-z]+)([0-9]+)$/", $w, $matches)) {
-                $fw = $matches[1];
-                $fLen = strlen($fw);
-                if(is_array($kArr[$f][$fLen] ?? null) && in_array($fw, $kArr[$f][$fLen])) {
-                    $flag = true;
-                    $resArr[] = $fw;
-                    $resArr[] = $matches[2];
-                    $lastW = null;
-                    continue;
-                }
-            }
-            
-            // Размито търсене
-            if ($len > 3) {
-                $len = strlen($w);
-                $min = max(3, $len - 1);
-                $max = $len + 2;
-                $bestD = 1;
-                $bestW = '';
-                
-                for ($i = $min; $i <= $max; $i++) {
-                    if (is_array($kArr[$f][$i] ?? null)) {
-                        foreach ($kArr[$f][$i] as $kw) {
-                            $d = levenshtein($w, $kw) / $i;
-                            if ($d < 0.20 && $d < $bestD) {
-                                $bestD = $d;
-                                $bestW = $kw;
-                            }
-                        }
-                    }
-                }
-                
-                if ($bestW) {
-                    $resArr[] = $bestW;
-                    $flag = true;
-                    $lastW = null;
-                    continue;
-                }
-            }
- 
-            // Нормализиране на думи с добре познати окончания
-            if(preg_match("/^([a-z]+)(te|to|ta|at|yat|ska)$/", $w, $matches)) {
-                $fw = $matches[1];
-                $fLen = strlen($fw);
-                if(is_array($kArr[$f][$fLen] ?? null) && in_array($fw, $kArr[$f][$fLen])) {
-                    $flag = true;
-                    $resArr[] = $fw;
-                    $lastW = null;
-                    continue;
-                }
-            }
-
-            $lastW = $w;   
-        }
-        
-        $res = null;
-        
-        if (countR($resArr) && $flag) {
-            $res = implode(' ', $resArr);
-        }
-        
-        return $res;
+        return cms_Search::correct($q, $words, $labels, $suggestions);
     }
-    
-    
-    /**
-     * Връща масив с подредени всички ключови думи от външната част
-     */
-    public static function getAllKeywords($domainId)
-    {
-        if (!($kArr = core_Cache::get('AllCmsKeywords', $domainId))) {
-            $query = self::getQuery();
-            $query->where("(#domainId = {$domainId} OR #sharedDomains LIKE '%|{$domainId}|%')");
-            $query->where("#state = 'active'");
-            $kArr = array();
-            while ($rec = $query->fetch()) {
-                if (!$rec->source || !cls::load($rec->source, true)) {
-                    continue;
-                }
-                
-                $cls = cls::get($rec->source);
-                
-                if (cls::existsMethod($cls, 'getAllSearchKeywords')) {
-                    $newWords = $cls::getAllSearchKeywords($rec->id);
-                    foreach ($newWords as $w => $bool) {
-                        $w = (string) $w;
-                        if ($w === '') {
-                            continue;
-                        }
 
-                        $kArr[$w[0]][strlen($w)][] = $w;
-                    }
-                }
-            }
-            
-            core_Cache::set('AllCmsKeywords', $domainId, $kArr, 12 * 60, 'eshop_Groups,eshop_Products,blogm_Articles,cms_Articles');
+
+    /** One dictionary per public language version, including shared menus. */
+    public static function getAllKeywords($domainId, &$labels = null)
+    {
+        $domainId = (int) $domainId;
+        $depends = array('cms_Content', 'cms_Articles');
+        if (core_Packs::isInstalled('eshop')) $depends = array_merge($depends, array('eshop_Groups', 'eshop_Products'));
+        if (core_Packs::isInstalled('blogm')) $depends = array_merge($depends, array('blogm_Articles', 'blogm_Categories'));
+        $cached = core_Cache::get('CmsSearchWords', $domainId, null, $depends);
+        if (is_array($cached)) {
+            $labels = $cached['labels'];
+
+            return $cached['words'];
         }
-        
-        return $kArr;
+        $query = self::getQuery();
+        $query->where("(#domainId = {$domainId} OR #sharedDomains LIKE '%|{$domainId}|%')");
+        $query->where("#state = 'active'");
+        $words = $labels = $unique = array();
+        while ($rec = $query->fetch()) {
+            if (!$rec->source || !cls::load($rec->source, true)) continue;
+            $cls = cls::get($rec->source);
+            if (cls::existsMethod($cls, 'getAllSearchKeywords')) {
+                $unique += $cls::getAllSearchKeywords($rec->id, $labels);
+            }
+        }
+        foreach ($unique as $word=>$unused) {
+            $word = (string) $word;
+            if ($word !== '') $words[$word[0]][strlen($word)][] = $word;
+        }
+        core_Cache::set('CmsSearchWords', $domainId, compact('words', 'labels'), 12 * 60, $depends);
+
+        return $words;
     }
     
     
@@ -1990,28 +1864,32 @@ class cms_Content extends core_Master
 
 
     /**
-     * Шаблонът на адреса за търсене в домейна - на магазина, който търси във всички външни страници, или на статиите
+     * Адрес за търсене в домейна през магазина, статиите или блога
      *
      * @param int    $domainId
      * @param string $term     какво да стои на мястото на търсения текст
+     * @param int|null $searchMenuId избраното активно меню
      *
      * @return string|null
      */
-    public static function getSearchUrlTemplate($domainId, $term)
+    public static function getSearchUrlTemplate($domainId, $term, &$searchMenuId = null)
     {
         $placeholder = 'SEARCHTERMSTRING';
         $sources = array(
             'eshop_Groups' => array('eshop_Groups', 'ShowAll', 'cMenuId'),
             'cms_Articles' => array('cms_Articles', 'Article', 'menuId'),
+            'blogm_Articles' => array('blogm_Articles', 'Browse', 'cMenuId'),
         );
 
         foreach ($sources as $class => list($ctr, $act, $menuVar)) {
+            if (!core_Classes::getId($class, true)) continue;
             $menuId = self::getDefaultMenuId($class, $domainId);
 
             if (empty($menuId) || self::fetchField($menuId, 'state') != 'active') {
                 continue;
             }
 
+            $searchMenuId = (int) $menuId;
             $url = toUrl(array($ctr, $act, 'q' => $placeholder, $menuVar => $menuId), 'absolute');
 
             return str_replace($placeholder, $term, $url);

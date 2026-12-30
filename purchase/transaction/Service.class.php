@@ -66,7 +66,7 @@ class purchase_transaction_Service extends acc_DocumentTransactionSource
         
         if (acc_Journal::throwErrorsIfFoundWhenTryingToPost()) {
 
-            // Приемането на мито и ДДС по внос променя контировката на митническата декларация
+            // Приетото мито и ДДС по внос не може да е повече от начисленото
             $declarationError = !empty($rec->id) ? cls::get('purchase_CustomsDeclarations')->getAgentServiceError($this->class, $rec) : null;
             acc_journal_RejectRedirect::expect(empty($declarationError), $declarationError);
 
@@ -191,7 +191,7 @@ class purchase_transaction_Service extends acc_DocumentTransactionSource
                 $entries = array_merge($entries, $entriesLast);
             }
 
-            // Приетите от посредник мито и ДДС се отнасят като по митническата декларация
+            // Приетите от посредник мито и ДДС погасяват задължението към митницата
             if ($firstDoc->isInstanceOf('purchase_Purchases') && !empty($firstRec->customsDeclarationId)) {
                 $entries = cls::getInterface('acc_TransactionSourceIntf', 'purchase_CustomsDeclarations')->redirectAgentEntries($entries, $firstRec);
             }

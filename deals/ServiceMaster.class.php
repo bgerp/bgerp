@@ -611,15 +611,13 @@ abstract class deals_ServiceMaster extends core_Master
 
 
     /**
-     * Преди оттегляне
+     * След намиране на затворените пера в контировката
      */
-    protected static function on_BeforeReject($mvc, &$res, $id)
+    protected static function on_AfterGetClosedItemsInTransaction($mvc, &$res, $id)
     {
-        $rec = $mvc->fetchRec($id);
-        if ($rec->state == 'active' && ($error = cls::get('purchase_CustomsDeclarations')->getAgentServiceError($mvc, $rec, true))) {
-            core_Statuses::newStatus($error, 'error');
-
-            return false;
+        $firstDoc = doc_Threads::getFirstDocument($mvc->fetchRec($id)->threadId);
+        if (is_object($firstDoc) && $firstDoc->isInstanceOf('purchase_Purchases')) {
+            purchase_CustomsDeclarations::ignoreClosedItem($res, $firstDoc->fetch());
         }
     }
 

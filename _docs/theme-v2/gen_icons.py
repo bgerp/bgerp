@@ -36,6 +36,7 @@ MAP = {
     'checked-blue': 'square-check', 'checkbox_yes': 'square-check', 'checked-not-green': 'square',
     'checkbox_no': 'square-x', 'unmark': 'square', 'unchecked': 'square', 'radio-button': 'circle-dot',
     'radio-button-uncheck': 'circle', 'move': 'arrows-move', 'import': 'file-import', 'export': 'file-export',
+    'customs_import': 'file-import', 'customs_export': 'file-export',
     'download': 'download', 'debug_download': 'download', 'install': 'download', 'upload': 'upload',
     'table-import-icon': 'table-import', 'star_2': 'star', 'star_1': 'star', 'star_grey': 'star',
     'page_white_star': 'file-star', 'lightning': 'bolt', 'page_lightning-new': 'file-plus',
@@ -176,6 +177,7 @@ DOC_GROUPS = {
     'pln': 'finance', 'bank_rem': 'finance', 'safe-icon': 'finance', 'money_add': 'finance', 'money_delete': 'finance',
     'zone_money': 'finance', 'invoice': 'finance', 'proforma': 'finance', 'kwallet': 'finance', 'legend': 'finance',
     'stock_new_meeting': 'finance', 'declarations': 'finance', 'closeDeal': 'finance', 'cash-register': 'finance',
+    'customs_import': 'finance', 'customs_export': 'finance',
     # търговия
     'cart_go': 'commerce', 'cart_put': 'commerce', 'quotation': 'commerce', 'letter': 'commerce', 'shipment': 'commerce',
     'document_accept': 'commerce', 'trolley': 'commerce', 'globe': 'commerce', 'help_contents': 'commerce',

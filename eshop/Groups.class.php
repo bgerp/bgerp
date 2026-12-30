@@ -359,10 +359,10 @@ class eshop_Groups extends core_Master
         // Филтрите са по намерените е-артикули - изборът в тях води към списъка им като група
         $searchFilterData = null;
         if (($q = Request::get('q', 'varchar')) && $menuId > 0) {
-            $resultsTpl = cms_Content::renderSearchResults($menuId, $q);
+            $resultsTpl = cms_Content::renderSearchResults($menuId, $q, null, $effectiveQuery);
 
             if (eshop_ParamFilter::isEnabled()) {
-                $searchFilterData = (object) array('groupId' => self::SEARCH_SYSTEM_ID, 'menuId' => $menuId, 'q' => $q, 'withParamFilter' => true, 'onlyParamFilter' => true);
+                $searchFilterData = (object) array('groupId' => self::SEARCH_SYSTEM_ID, 'menuId' => $menuId, 'q' => $effectiveQuery, 'withParamFilter' => true, 'onlyParamFilter' => true);
                 eshop_Products::prepareGroupList($searchFilterData);
 
                 // Без навигация филтрите са лента над резултатите - след replace() мястото не приема добавяне
@@ -692,6 +692,9 @@ class eshop_Groups extends core_Master
         }
 
         eshop_Products::prepareGroupList($data->products);
+        if (isset($data->products->correctedQuery)) {
+            $row->name .= ' · ' . tr('Показани резултати за||Showing results for') . ' „' . type_Varchar::escape($data->products->correctedQuery) . '“';
+        }
 
         // При избор по параметри се показват само намерените, без плочките на подгрупите
         if (!empty($data->products->paramFilter->selected)) {
@@ -1291,40 +1294,27 @@ class eshop_Groups extends core_Master
     /**
      * Добавя ключовите думи от обектите в менюто към масива
      */
-    public static function getAllSearchKeywords($menuId)
+    public static function getAllSearchKeywords($menuId, &$labels = null)
     {
-        $kArr = array();
-        
+        $words = $ids = array();
         $query = self::getQuery();
-        
-        $text = '';
-        
-        $gArr = array();
-        while ($rec = $query->fetch("#menuId = {$menuId} AND #state = 'active'")) {
-            $gArr[] = $rec->id;
-            $text .= ' ' . $rec->name . ' ' . $rec->seoKeywords;
+        $query->where(array("#menuId = [#1#] AND #state = 'active'", (int) $menuId));
+        $query->show('name,searchKeywords');
+        while ($rec = $query->fetch()) {
+            $ids[] = $rec->id;
+            cms_Search::addWords($words, $rec->searchKeywords, $rec->name, $labels);
         }
-        
-        $groups = implode(',', $gArr);
-        
-        if ($groups) {
-            $pQuery = eshop_Products::getQuery();
-            while ($pRec = $pQuery->fetch("#state = 'active' AND #groupId IN ({$groups})")) {
-                $text .= ' ' . $pRec->searchKeywords;
+        if ($ids) {
+            $products = eshop_Products::getQuery();
+            $products->where("#state = 'active'");
+            $products->in('groupId', $ids);
+            $products->show('name,searchKeywords');
+            while ($rec = $products->fetch()) {
+                cms_Search::addWords($words, $rec->searchKeywords, $rec->name, $labels);
             }
         }
-        
-        if ($text) {
-            $text = strtolower(str::canonize($text, ' '));
-            $wArr = explode(' ', $text);
-            foreach ($wArr as $w) {
-                if (strlen($w) > 3) {
-                    $kArr[$w] = true;
-                }
-            }
-        }
-        
-        return $kArr;
+
+        return $words;
     }
     
     

@@ -669,6 +669,7 @@ class core_Form extends core_FieldSet
             
             $cntErr = 0;
             $cntWrn = 0;
+            $v2 = core_page_Wrapper::isInternalV2();
             
             foreach ($this->errors as $field => $errRec) {
                 if ($errRec->msg === false) {
@@ -681,7 +682,9 @@ class core_Form extends core_FieldSet
                 }
                 
                 if (empty($errRec->ignorable)) {
-                    $tpl->append('<li>' . tr($errRec->msg) . '</li>', 'ERROR_ROWS');
+                    // При скрито или съставно поле съобщението може да остане в общия списък.
+                    $for = $v2 && isset($this->fields[$field]) ? ' data-error-for="' . ht::escapeAttr((string) $field) . '"' : '';
+                    $tpl->append('<li' . $for . '>' . tr($errRec->msg) . '</li>', 'ERROR_ROWS');
                     $cntErr++;
                 } else {
                     $tpl->append('<li>' . tr($errRec->msg) . '</li>', 'WARNING_ROWS');
@@ -1055,6 +1058,8 @@ class core_Form extends core_FieldSet
      */
     public function renderFieldsLayout($fields1, $vars)
     {
+        $requiredClass = core_page_Wrapper::isInternalV2() ? " class='form-required-label'" : '';
+
         // Подреждане на полетата на формата
         $fields = $res = array();
         $i = 0;
@@ -1197,7 +1202,7 @@ class core_Form extends core_FieldSet
                 
                 // Обработка на кепшъна
                 if (!empty($field->mandatory) && $caption != '@') {
-                    $caption = "<b>{$caption}</b>";
+                    $caption = "<b{$requiredClass}>{$caption}</b>";
                 }
                 
                 $caption = core_ET::escape($caption);

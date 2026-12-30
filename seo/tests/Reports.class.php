@@ -56,16 +56,26 @@ class seo_tests_Reports
             $fields = frame2_Reports::getDriverFields($driver);
             $this->check(isset($fields['seoSiteId'], $fields['view']) && $driver->canSelectDriver(), 'Standard frame2 driver');
             $reports = cls::get('frame2_Reports');
-            foreach (array('inventory', 'changes') as $view) {
+            $views = array('inventory', 'changes');
+            if (isset(seo_Analytics::views()['referrals'])) $views[] = 'referrals';
+            if (isset(seo_Analytics::views()['searches'])) $views[] = 'searches';
+            foreach ($views as $view) {
                 $request = array('Ctr'=>'frame2_Reports', 'Act'=>'add', 'driverClass'=>core_Classes::getId('seo_reports_Performance'),
                     'view'=>$view, 'seoSiteId'=>array_key_first($sites));
                 if ($view === 'inventory') $request['Cmd'] = array('save'=>1);
                 Request::push($request);
                 try {
                     $form = $reports->prepareEditForm(new stdClass())->form;
-                    $this->check($form->rec->view === $view && $form->getField('channel')->input === 'none', 'Only relevant filters');
-                    if ($view === 'changes') {
+                    $this->check($form->rec->view === $view && (($form->getField('channel')->input ?? '') === 'none') === ($view !== 'referrals'), 'Only relevant filters');
+                    if ($view === 'referrals') {
+                        $this->check($form->rec->selectPeriod === 'last_month', 'Completed month for referrals');
+                    } elseif ($view === 'changes' || $view === 'searches') {
                         $this->check($form->rec->selectPeriod === 'last30', 'Bounded default period');
+                        if ($view === 'searches') {
+                            foreach (array('query','page','comparison') as $field) {
+                                $this->check($form->getField($field)->input === 'none', 'Only domain and period for searches');
+                            }
+                        }
                     } else {
                         $this->check(!$form->getField('selectPeriod', false), 'Live content has no period');
                         $form->input();
@@ -86,8 +96,13 @@ class seo_tests_Reports
                 $this->check(!isset($seen[$context['domainId']]), 'No repeated language scope');
                 $seen[$context['domainId']] = true;
                 $this->check($label === $context['site'] && $context['lang'] === cms_Domains::fetchField($context['domainId'], 'lang'), 'Language identity');
+                $this->check($context['isDefault'] === ($context['cmsDomain'] === 'localhost'), 'Default site visible in context');
+                $domain = cms_Domains::fetch($context['domainId'], 'id,domain,lang,titleExt', false);
+                $this->check(cms_Domains::getRecTitle($domain, false) === $domain->titleExt
+                    && strpos($label, cms_DomainHost::display($domain->domain) . ' (') === 0, 'CMS and SEO labels agree');
                 $data = seo_Analytics::compare($id);
                 $this->check($data['view'] === 'inventory' && $data['count'] === $data['pages'], 'Default is live CMS');
+                $this->check(array_sum(array_column($data['byType'], 'pages')) === $data['pages'], 'Inventory grouped by type');
                 $this->check($host === Mode::get('BGERP_CURRENT_DOMAIN') && $lang === core_Lg::getCurrent(), 'Context restored');
                 $this->check(seo_Analytics::compare($id, array('view'=>'opportunities'))['count'] === $data['issues'], 'Priorities');
                 $this->check(isset(seo_Analytics::compare($id, array('view'=>'history'))['count']), 'History');
@@ -98,7 +113,9 @@ class seo_tests_Reports
                     $ref = seo_Analytics::compare($id, array('view'=>'referrals'));
                     $landing = seo_Analytics::compare($id, array('view'=>'landing', 'channel'=>'google'));
                     $this->check($landing['source'] === 'vislog' && $landing['metric'] === 'referrals', 'Existing resource log');
-                    $this->check($ref['source'] === 'vislog' && !$ref['comparable'], 'Bounded log coverage');
+                    $this->check($ref['source'] === 'vislog' && $ref['to'] === seo_Rules::shift(dt::today(), -1), 'Completed days by default');
+                    $today = seo_Analytics::compare($id, array('view'=>'referrals', 'to'=>dt::today()));
+                    $this->check(!$today['comparable'] && !array_column($today['rows'], 'previous'), 'No comparison for incomplete days');
                 }
                 $report = (object) array('seoSiteId'=>$id, 'view'=>'inventory');
                 $this->check(strpos($driver->getTitle($report, true), $label) !== false, 'Report name includes the CMS language');
@@ -106,11 +123,14 @@ class seo_tests_Reports
                 $this->check(strpos($html, 'seo-report') !== false && strpos($html, 'Search Console') === false, 'Report without external setup');
                 if (!$data['rows']) continue;
                 $url = $data['rows'][0]['key'];
-                if ($context['cmsDomain'] === 'localhost' && !defined('BGERP_ABSOLUTE_HTTP_HOST')) {
+                if ($context['cmsDomain'] === 'localhost' && !cms_DomainHost::configured()) {
                     $this->check($context['host'] === null && $url[0] === '/' && substr($url, 0, 2) !== '//', 'No invented public host');
                     $this->check(strpos($html, 'href="http://localhost/') === false && strpos($html, 'href="https://localhost/') === false, 'No placeholder links');
                     $filter = array('page'=>$url);
                     $this->check(seo_Analytics::compare($id, $filter)['count'] > 0, 'Root-relative page filter');
+                } elseif ($context['cmsDomain'] === 'localhost') {
+                    $this->check($context['host'] === cms_DomainHost::display('localhost')
+                        && seo_Rules::authority($url) === $context['host'], 'Configured CMS default in the report');
                 }
                 $this->check(seo_Analytics::inspect($id, $url)['available'], 'Published page');
                 $this->check(strpos($html, 'seo-content') !== false, 'Content table');
@@ -130,6 +150,8 @@ class seo_tests_Reports
                 $this->check(!seo_Sites::allowed() && !$driver->canSelectDriver(), 'CMS selection rights');
                 $refused = aida_Commands::run('seo.changes', 1, array('siteId'=>(int) $report->seoSiteId), array('userId'=>$viewer));
                 $this->check(isset($refused['error']), 'Aida cannot read another user’s history');
+                $refused = aida_Commands::run('seo.compare', 1, array('siteId'=>(int) $report->seoSiteId, 'view'=>'searches'), array('userId'=>$viewer));
+                $this->check(isset($refused['error']), 'Aida cannot read searches outside the user’s sites');
                 $this->check(strpos((string) $driver->renderData($report), 'Липсва достъп') !== false, 'Shared frame2 report');
                 try {
                     seo_Analytics::context($report->seoSiteId);

@@ -150,7 +150,11 @@ class bgerp_Index extends core_Manager
             core_Ajax::subscribe($tpl, array('Bgerp', 'RepoStatus'), 'aboutRepos', 2000);
         }
         
-        jquery_Jquery::run($tpl, '$(".scrollable").css("height", $(window).height() - $(".inner-framecontentTop").height() - 88)');
+        $setHeight = '$(".scrollable").css("height", $(window).height() - $(".inner-framecontentTop").height() - 88)';
+        if (core_page_Wrapper::isInternalV2()) {
+            $setHeight = 'if (typeof v2InitAbout !== "function" || !v2InitAbout()) { ' . $setHeight . '; }';
+        }
+        jquery_Jquery::run($tpl, $setHeight);
         
         $tpl->placeObject($resData);
         

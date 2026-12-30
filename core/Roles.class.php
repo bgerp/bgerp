@@ -47,6 +47,10 @@ class core_Roles extends core_Manager
      * и потребителските роли трябва да се преизчислят
      */
     public $recalcRoles = false;
+
+
+    /** Преки връзки на системните роли преди пълна инициализация. Само за журнала. */
+    public $setupInheritance = array();
     
     
     /**
@@ -144,18 +148,19 @@ class core_Roles extends core_Manager
             $rec->inheritInput = keylist::fromArray(arr::combine(keylist::toArray($rec->inheritInput ?? null), keylist::toArray($exRec->inheritInput ?? null)));
         }
         
-        $Roles->save($rec);
+        $saved = $Roles->save($rec);
         
-        if (!$exRec) {
+        if (!$saved) {
+            $res = "<li class=\"debug-error\">Грешка при запис на роля <b>{$role}</b></li>";
+        } elseif (!$exRec) {
             $res = "<li class=\"debug-new\">Създаване на роля <b>{$role}</b></li>";
-        } elseif (!empty($rec->id)) {
-            if ($rec->inheritInput == $exRec->inheritInput) {
-                $res = "<li class=\"debug-info\">Без промяна на роля <b>{$role}</b></li>";
-            } else {
-                $res = "<li class=\"debug-update\">Модифициране на роля <b>{$role}</b>  {$rec->inheritInput}  == {$exRec->inheritInput} </li>";
-            }
+        } elseif (isset($Roles->setupInheritance[$rec->id])) {
+            // Декларациите за една роля може да са в няколко пакета.
+            $res = '';
+        } elseif (keylist::toArray($rec->inheritInput) == keylist::toArray($exRec->inheritInput)) {
+            $res = "<li class=\"debug-info\">Без промяна на роля <b>{$role}</b></li>";
         } else {
-            $res = "<li class=\"debug-error\">Грешка при създаване на роля <b>{$role}</b></li>";
+            $res = "<li class=\"debug-update\">Променено наследяване на роля <b>{$role}</b></li>";
         }
         
         return $res;
@@ -512,6 +517,7 @@ class core_Roles extends core_Manager
         // Преизчисляване на индиректните роли на ролите и потребителите
         self::rebuildRoles();
         core_Users::rebuildRoles();
+        if (!$count) return $res;
         $oldNames = implode(', ', $oldNames);
 
         return $res . "<li class=\"debug-update\">Ролите <b>{$oldNames}</b> са заменени с <b>{$newRole}</b> при {$count} потребителя</li>";
@@ -634,10 +640,11 @@ class core_Roles extends core_Manager
     /**
      * Преизчислява за всяка роля, всички наследени индеректно роли
      */
-    public static function rebuildRoles()
+    public static function rebuildRoles($finishSetup = false)
     {
         $i = 0;
         $ind = 0;
+        $changes = '';
 
         $maxI = self::count() + 1;
 
@@ -651,6 +658,10 @@ class core_Roles extends core_Manager
             $query = self::getQuery();
             
             while ($rec = $query->fetch()) {
+                if ($finishSetup && $i === 1 && isset($Roles->setupInheritance[$rec->id])
+                    && keylist::toArray($Roles->setupInheritance[$rec->id]) != keylist::toArray($rec->inheritInput)) {
+                    $changes .= "<li class='debug-update'>Променено наследяване на роля <b>{$rec->role}</b></li>";
+                }
                 $calcRolesArr = self::getInheritedRoles($rec);
                 
                 $calcRolesKeylist = keylist::fromArray($calcRolesArr);
@@ -664,7 +675,9 @@ class core_Roles extends core_Manager
             }
         } while ($haveChanges);
         
-        return "<li> Преизчислени са {$ind} индиректни роли</li>";
+        if ($finishSetup) $Roles->setupInheritance = array();
+
+        return $changes . "<li> Преизчислени са {$ind} индиректни роли</li>";
     }
     
     

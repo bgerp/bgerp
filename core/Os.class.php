@@ -877,7 +877,7 @@ class core_Os
             $status = '';
             if(self::forceDir($path, $permissions, $recursive, $status)) {
                 if($status == self::STATUS_OK_CREATED) {
-                    $res .= "<li class='debug-new'>Създадена е директорията <b>{$path}</b> {$caption}</li>";
+                    $res .= "<li class='debug-info'>Създадена е директорията <b>{$path}</b> {$caption}</li>";
                 } elseif($status == self::STATUS_ALREADY_EXISTS) {
                     $res .= "<li class='debug-info'>Съществуваща директория <b>{$path}</b> {$caption}</li>";
                 }

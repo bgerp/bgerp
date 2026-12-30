@@ -7,7 +7,7 @@
  * @category  ef
  * @package   core
  *
- * @copyright 2006 - 2026 Experta OOD
+ * @copyright 2006 - 2026 Experta EOOD
  * @license   GPL 3
  */
 class core_tests_Form extends unit_Class
@@ -186,6 +186,37 @@ class core_tests_Form extends unit_Class
             }
         } finally {
             Mode::pop('javascript');
+        }
+    }
+
+
+    /**
+     * Общите грешки и предупрежденията трябва да останат в обобщението на формата.
+     */
+    public static function test_FieldErrorMarkup(core_Form $Form)
+    {
+        $form = clone $Form;
+        $form->FLD('title', 'varchar', 'caption=Заглавие,mandatory');
+        $form->FLD('note', 'varchar', 'caption=Бележка');
+        $form->errors = array(
+            'title' => (object) array('msg' => 'Невалидно заглавие'),
+            'general' => (object) array('msg' => 'Обща грешка'),
+            'note' => (object) array('msg' => 'Проверете бележката', 'ignorable' => true),
+        );
+
+        foreach (array('core_page_InternalModern' => 0, 'core_page_InternalV2' => 1) as $wrapper => $markers) {
+            Mode::push('wrapper', $wrapper);
+            try {
+                $html = self::renderInBulgarian(clone $form);
+            } finally {
+                Mode::pop('wrapper');
+            }
+
+            ut::expectEqual(substr_count($html, "class='form-required-label'"), $markers);
+            ut::expectEqual(substr_count($html, 'data-error-for='), $markers);
+            ut::expectEqual(substr_count($html, 'data-error-for="title"'), $markers);
+            ut::expectEqual(strpos($html, '<li>Обща грешка</li>') !== false, true);
+            ut::expectEqual(strpos($html, '<li>Проверете бележката</li>') !== false, true);
         }
     }
 

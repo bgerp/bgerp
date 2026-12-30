@@ -23,7 +23,7 @@ if ($start === false || $end === false || $end <= $start) throw new RuntimeExcep
 $updateSource = substr($source, $start, $end - $start);
 
 // Извличаме само безопасните HTML помощници, без изпълнение на setup скрипта.
-$helpers = array('linksToHtml', 'logToHtml', 'addParams', 'setupStepUrl');
+$helpers = array('linksToHtml', 'setupPostButton', 'logToHtml', 'addParams', 'setupStepUrl');
 $tokens = token_get_all($source);
 for ($i = 0, $count = count($tokens); $i < $count; $i++) {
     if (!is_array($tokens[$i]) || $tokens[$i][0] !== T_FUNCTION) continue;
@@ -87,10 +87,12 @@ function gitSetBranch($path, &$log, $branch) { recordUpdateCall('switch', $path)
 function gitPullRepo($path, &$log, $branch) { recordUpdateCall('pull', $path); return ($GLOBALS['failingUpdateOperation'] ?? null) !== 'pull'; }
 function gitRevertRepo($path, &$log) { recordUpdateCall('revert', $path); return true; }
 function gitHasChanges($path, &$log) { return ($GLOBALS['failingUpdateOperation'] ?? null) === 'status' ? null : false; }
-function gitHasNewVersion($path, &$log, $branch)
+function gitHasNewVersion($path, &$log, $branch, &$revision = null, &$behind = null)
 {
     // null - недостъпно хранилище; обновеното вече няма нова версия
     if (($GLOBALS['failingUpdateOperation'] ?? null) === 'fetch' && $path === '/fixtures/private_b') return null;
+    $behind = array('private_a' => 1, 'private_b' => 2, 'bgerp' => 11)[basename($path)] ?? null;
+    if (($GLOBALS['failingUpdateOperation'] ?? null) === 'otherBranch') $behind = 0;
     return !in_array(array('pull', $path), $GLOBALS['updateCalls'], true);
 }
 function checkoutMaxVersion(&$log) { recordUpdateCall('release', null); }
@@ -154,6 +156,21 @@ checkUpdate(strpos($texts['steps'], "href='https://example.invalid:8443/site/set
 checkUpdate(setupStepUrl($selfUri . '&revert=private_a&checkout=1&checkoutMaxVersion', 4) === 'https://example.invalid:8443/site/setup?SetupKey=demo&step=4&bgerp=1&lockUpdate=0', 'Navigation must drop every Git command');
 $root = setupStepUrl('https://example.invalid/?setupAccess=1&step=4', 5);
 checkUpdate(parse_url(addParams($root, array('step' => 'start')), PHP_URL_QUERY) === 'setupAccess=1&step=start', 'Worker after authenticated access at web root');
+
+foreach (array(null, 'test-csrf') as $setupCsrf) {
+    $result = runUpdateCase(array('update' => ''));
+    $element = $setupCsrf ? 'button' : 'a';
+    foreach (array('private_a' => '1 комит', 'private_b' => '2 комита', 'bgerp' => '11 комита') as $name => $count) {
+        $caption = "<b>{$name}</b><span class='commits'>{$count} напред</span>";
+        checkUpdate(preg_match("~<{$element}\\b[^>]*class='repo-update'[^>]*>" . preg_quote($caption, '~') . "~", $result['html']) === 1,
+            "Show the correct commit count on the update action for {$name}");
+    }
+    checkUpdate(substr_count($result['html'], ' напред') === 3 && substr_count($result['html'], "class='repo-update'") === 3
+        && substr_count($result['html'], "</{$element}>") >= 3, 'One row per repository, with no second count');
+    $result = runUpdateCase(array('update' => ''), false, 'otherBranch');
+    checkUpdate(substr_count($result['html'], 'Смяна на клон') === 3 && strpos($result['html'], ' напред') === false, 'A branch switch can have no incoming commits');
+}
+unset($setupCsrf);
 
 $defaults = array(array(), array('lockUpdate' => '1'), array('lockUpdate' => ''), array('lockUpdate' => 'false'), array('lockUpdate' => array('0')), array('lockUpdate' => 0));
 foreach ($defaults as $request) {
