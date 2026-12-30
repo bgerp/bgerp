@@ -142,6 +142,27 @@ class drdata_Countries extends core_Manager
     
     
     /**
+     * Ид-та на държавите, които в момента са в ЕС
+     *
+     * @return array
+     */
+    public static function getEuCountryIds()
+    {
+        $res = array();
+        $query = static::getQuery();
+        $query->in('letterCode2', static::$euCountries);
+        $query->show('id');
+        while ($rec = $query->fetch()) {
+            if (static::isEu($rec->id)) {
+                $res[$rec->id] = $rec->id;
+            }
+        }
+
+        return $res;
+    }
+
+
+    /**
      * Връща държавите, с които се търгува в EUR
      *
      * @param int $countryId - ид на държавата

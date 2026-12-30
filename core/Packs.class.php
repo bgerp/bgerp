@@ -618,6 +618,10 @@ class core_Packs extends core_Manager
                         array('core_Packs', 'systemUpdate'),
                         'ef_icon = img/16/download.png, title=Сваляне на най-новия код и инициализиране на системата, class=system-update-btn'
                         );
+        if (haveRole('admin')) {
+            $data->toolbar->addBtn('Ключ за поддръжка', array('core_Packs', 'maintenanceKey'),
+                'row=2,ef_icon=img/16/key.png,title=Достъп за обновяване и връщане на кода');
+        }
     }
     
     
@@ -1028,11 +1032,34 @@ class core_Packs extends core_Manager
     
     
     /**
+     * Постоянният ключ е достъпен само от нормална администраторска сесия.
+     */
+    public function act_MaintenanceKey()
+    {
+        requireRole('admin');
+        require_once __DIR__ . '/SetupRecovery.class.php';
+        core_SetupRecovery::manage();
+    }
+
+
+    /**
      * Стартира обновяване на системата през УРЛ
      */
     public function act_systemUpdate()
     {
         requireRole('admin');
+        if (!is_readable(__DIR__ . '/SetupRecovery.class.php')) return self::systemUpdate();
+        try {
+            require_once __DIR__ . '/SetupRecovery.class.php';
+            if (core_SetupRecovery::startAdminSession()) {
+                return new Redirect(array('core_Packs', 'systemUpdate', 'setupAccess' => 1, 'step' => 2, 'bgerp' => 1));
+            }
+        } catch (core_exception_Redirect $e) {
+            throw $e;
+        } catch (Throwable $e) {
+            // Съществуващият вход остава достъпен и при повредена настройка за поддръжка.
+            error_log('bgERP: setup maintenance session unavailable');
+        }
         
         return self::systemUpdate();
     }

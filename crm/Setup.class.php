@@ -55,6 +55,12 @@ defIfNot('CRM_SET_SYSTEM_UIC_ID', 'no');
 
 
 /**
+ * Коя фирма е митницата - митническите декларации се създават само в нейната папка
+ */
+defIfNot('CRM_CUSTOMS_COMPANY', '');
+
+
+/**
  * Клас 'crm_Setup' -
  *
  *
@@ -114,6 +120,7 @@ class crm_Setup extends core_ProtoSetup
         'CRM_REGISTRY_USE_VIES' => array('enum(yes=Включено,ne=Изключено)', 'caption=Извличане и попълване на данни->VIES'),
         'CRM_ALPHABET_FILTER' => array('enum(none=Без,standart=Стандартен,twoRows=Двоен)', 'caption=Вид на азбучника->Избор, customizeBy=powerUser'),
         'CRM_CONNECTED_COMPANIES' => array('keylist(mvc=crm_Companies,select=name)', 'caption="Свързани" фирми'),
+        'CRM_CUSTOMS_COMPANY' => array('key2(mvc=crm_Companies,select=name,allowEmpty)', 'caption=Митнически декларации->Митница,hint=Митническите декларации се създават само в папката на тази фирма'),
         'CRM_SET_SYSTEM_UIC_ID' => array('enum(no=Не,yes=Да)', 'caption=Фирми извън ЕС без истински номер->Системен национален номер'),
         );
     
@@ -259,6 +266,24 @@ class crm_Setup extends core_ProtoSetup
         core_Interfaces::add('crm_interface_CardSourceIntf');
 
         return $html;
+    }
+
+
+    /**
+     * Зареждане на данни
+     */
+    public function loadSetupData($itr = '')
+    {
+        $res = parent::loadSetupData($itr);
+
+        $res .= crm_Companies::setDefaultCustomsCompany();
+
+        $companyId = (int) self::get('CUSTOMS_COMPANY');
+        if (!empty($companyId) && crm_Companies::fetchField($companyId, 'id')) {
+            crm_Companies::forceGroup($companyId, 'customsAndAgents');
+        }
+
+        return $res;
     }
 
 

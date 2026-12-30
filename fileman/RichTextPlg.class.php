@@ -338,7 +338,8 @@ class fileman_RichTextPlg extends core_Plugin
             }
         }
         
-        // Намираме всички линкове, които имат линкове към единичния изглед на файловете
+        // Отделяме адреса от надписа и затварящия таг на [link].
+        $rt = preg_replace('/\[link=([^\]]*)\].*?\[\/link\]/is', ' $1 ', $rt) ?? $rt;
         preg_match_all(type_Richtext::URL_PATTERN, $rt, $matches);
         
         // Събирме двата масива
@@ -361,10 +362,10 @@ class fileman_RichTextPlg extends core_Plugin
         $files = array();
         
         // Обхождаме всички открити резултата
-        foreach ((array) $matches[0] as $match) {
+        foreach ((array) ($matches[0] ?? array()) as $match) {
             
             // Вземаме URL'то
-            $url = rtrim($match, ',.;');
+            $url = rtrim($match ?? '', ',.;');
             
             if (!stripos($url, '://') && (stripos($url, 'www.') === 0)) {
                 $url = 'http://' . $url;
@@ -378,19 +379,15 @@ class fileman_RichTextPlg extends core_Plugin
                 
                 // Парсираме URL' то и вземаме параметрите
                 $params = type_Richtext::parseInternalUrl($rest);
-                
-                // Ако е файл от fileman
-                if (($params !== false) && (strtolower($params['Ctr']) == 'fileman_files' && strtolower($params['Act']) == 'single' && $params['id'])) {
-                    
-                    // Ако е id
-                    if (is_numeric($params['id'])) {
-                        
-                        // Вземаме данните за файла
-                        $fRec = fileman_Files::fetch($params['id']);
-                        
-                        // Добавяме в масива
-                        $files[$fRec->fileHnd] = fileman_Files::getVerbal($fRec, 'name');
-                    }
+                $id = $params['id'] ?? null;
+                if (!is_numeric($id) || $id <= 0 || strtolower($params['Ctr'] ?? '') != 'fileman_files'
+                    || strtolower($params['Act'] ?? '') != 'single') {
+                    continue;
+                }
+
+                $fRec = fileman_Files::fetch((int) $id);
+                if (!empty($fRec->fileHnd)) {
+                    $files[$fRec->fileHnd] = fileman_Files::getVerbal($fRec, 'name');
                 }
             }
         }

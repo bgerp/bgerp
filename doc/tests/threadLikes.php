@@ -33,9 +33,10 @@ class ET extends core_ET {}
 class ht extends core_Html {}
 class arr { public static function make($a) { return $a; } }
 class log_Browsers { public static function isRetina() { return false; } }
+function haveRole($role) { return false; }
 class core_Users { public static function getCurrent() { return 7; } }
 class jquery_Jquery { public static function runAfterAjax() {} }
-class Mode { public static function is($key) { return false; } }
+class Mode { public static function is($key) { return false; } public static function get($key) { return null; } }
 class Request
 {
     public static $data = array('id' => 5, 'ajax_mode' => 1);

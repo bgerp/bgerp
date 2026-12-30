@@ -135,7 +135,7 @@ class acc_plg_Contable extends core_Plugin
 
                 $mvc->invoke('beforeContoRedirectError', array($rec));
                 $url = $mvc->getSingleUrlArray($rec->id);
-                redirect($url, false, '|' . $e->getMessage(), 'error');
+                redirect($url, false, '|' . ltrim($e->getMessage(), '|'), 'error');
             }
             
             $msg = ($success) ? 'Документът е реконтиран|*!' : 'Документът не е реконтиран|*!';
@@ -765,7 +765,7 @@ class acc_plg_Contable extends core_Plugin
 
             $mvc->invoke('beforeContoRedirectError', array($rec));
             $url = $mvc->getSingleUrlArray($rec->id);
-            redirect($url, false, '|' . $e->getMessage(), 'error');
+            redirect($url, false, '|' . ltrim($e->getMessage(), '|'), 'error');
         }
     }
     
@@ -840,7 +840,7 @@ class acc_plg_Contable extends core_Plugin
                 $mvc->reject($rec);
                 
                 $url = $mvc->getSingleUrlArray($rec->id);
-                redirect($url, false, '|' . $e->getMessage(), 'error');
+                redirect($url, false, '|' . ltrim($e->getMessage(), '|'), 'error');
             }
         }
     }
@@ -1136,6 +1136,20 @@ class acc_plg_Contable extends core_Plugin
      */
     public static function haveDocumentInThreadWithStates($threadId, $states, $exceptContainerId = null)
     {
+        return (bool) self::getContainerInThreadWithStates($threadId, $states, $exceptContainerId);
+    }
+
+
+    /**
+     * Първият контиращ документ в нишката с някое от състоянията
+     *
+     * @param int      $threadId
+     * @param mixed    $states
+     * @param int|null $exceptContainerId
+     * @return stdClass|false - запис на контейнера
+     */
+    public static function getContainerInThreadWithStates($threadId, $states, $exceptContainerId = null)
+    {
         $contoClasses = core_Classes::getOptionsByInterface('acc_TransactionSourceIntf');
         $contoClasses = array_keys($contoClasses);
         
@@ -1148,7 +1162,7 @@ class acc_plg_Contable extends core_Plugin
             $cQuery->where("#id != {$exceptContainerId}");
         }
 
-        return (bool)$cQuery->fetch();
+        return $cQuery->fetch();
     }
     
     

@@ -21,12 +21,6 @@ class aida_utility_DocumentRows extends aida_utility_DocumentEdit
 
 
     /**
-     * Знаци от версията на ред при редакция на няколко реда: моделът ги преписва за всеки ред
-     */
-    const ROW_VERSION_LENGTH = 12;
-
-
-    /**
      * Симулира edit-формата на ДЕТАЙЛ (тънка обвивка над simulateManagedForm).
      *
      * masterKey полето е silent (core_Detail), а core_Manager::prepareEditForm_
@@ -931,7 +925,7 @@ class aida_utility_DocumentRows extends aida_utility_DocumentEdit
                 $schema = self::getDocDetailEditSchema($docHandle, $detailType, $id, array(), $fields);
                 $row = array('detailId' => $id);
                 if (isset($schema['expectedVersion'])) {
-                    $row['expectedVersion'] = substr($schema['expectedVersion'], 0, self::ROW_VERSION_LENGTH);
+                    $row['expectedVersion'] = $schema['expectedVersion'];
                 }
                 $rows[] = $row + array_intersect_key($schema, array_flip(array('canEdit', 'error', 'reason', 'unknownFields', 'fields')));
             }

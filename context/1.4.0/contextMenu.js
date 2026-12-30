@@ -334,14 +334,19 @@
             });
         },
         hideMenus: function () {
+            if (iMethods.menuObserver) {
+                iMethods.menuObserver.disconnect();
+                iMethods.menuObserver = null;
+            }
             $('.iw-dropdown-open').each(function () {
                 if (this.hidePopover) this.hidePopover();
                 $(this).removeClass('iw-dropdown-open iw-dropdown-up');
             });
             $('.iw-contextMenu').css('display', 'none');
         },
-        positionDropdown: function (trigger, menu) {
-            var button = trigger[0].getBoundingClientRect(),
+        positionDropdown: function (trigger, menu, cursor) {
+            var button = cursor ? {left: cursor.clientX, top: cursor.clientY, bottom: cursor.clientY} :
+                    trigger[0].getBoundingClientRect(),
                 viewport = window.visualViewport,
                 edge = 8, gap = 5,
                 x = viewport ? viewport.offsetLeft : 0,
@@ -356,17 +361,34 @@
                 menu.attr('popover', 'manual');
                 menu[0].showPopover();
             }
+            var mobileToolbar = menu.is('.narrow.modern-v2 .twoColsContext');
             menu.addClass('iw-dropdown-open').css({
                 position: 'fixed', display: 'block', left: 0, top: 0,
-                maxHeight: '', maxWidth: Math.min(280, width - 2 * edge) + 'px'
+                maxHeight: '', maxWidth: Math.min(mobileToolbar ? 360 : 280, width - 2 * edge) + 'px'
             }).scrollTop(0);
-            var up = menu[0].getBoundingClientRect().height > below && above > below;
-            menu.toggleClass('iw-dropdown-up', up).css('maxHeight', Math.max(0, up ? above : below) + 'px');
-            var rect = menu[0].getBoundingClientRect();
-            menu.css({
-                left: Math.max(x + edge, Math.min(button.left, x + width - edge - rect.width)),
-                top: up ? button.top - gap - rect.height : button.bottom + gap
-            });
+            if (mobileToolbar) {
+                // Count only available actions, after opening and before measuring the menu.
+                var count = menu.children('.context-column').children(':visible').length;
+                menu.toggleClass('iw-two-columns', count > 1);
+                menu[0].style.setProperty('--menu-rows', Math.ceil(count / 2));
+            }
+            function place() {
+                var up = menu[0].getBoundingClientRect().height > below && above > below;
+                var available = cursor ? height - 2 * edge : (up ? above : below);
+                menu.toggleClass('iw-dropdown-up', up).css('maxHeight', Math.max(0, available) + 'px');
+                var rect = menu[0].getBoundingClientRect();
+                var top = up ? button.top - gap - rect.height : button.bottom + gap;
+                menu.css({
+                    left: Math.max(x + edge, Math.min(button.left, x + width - edge - rect.width)),
+                    top: Math.max(y + edge, Math.min(top, y + height - edge - rect.height))
+                });
+            }
+            place();
+            // File actions can arrive after the right click or long press.
+            if (cursor && window.ResizeObserver) {
+                iMethods.menuObserver = new ResizeObserver(place);
+                iMethods.menuObserver.observe(menu[0]);
+            }
         },
         eventHandler: function (e) {
             e.preventDefault();
@@ -405,6 +427,8 @@
 
             if (option.displayAround == 'dropdown') {
                 iMethods.positionDropdown(trigger, menu);
+            } else if (option.displayAround == 'cursor' && menu.is('.modern-v2 [data-sizestyle="context"]')) {
+                iMethods.positionDropdown(trigger, menu, e);
             } else {
                 iMethods.positionMenu(trigger, menu, menuData, option, e);
             }

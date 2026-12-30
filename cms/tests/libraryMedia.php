@@ -14,6 +14,16 @@ if (PHP_SAPI !== 'cli') exit;
 error_reporting(E_ALL);
 set_error_handler(function ($severity, $message, $file, $line) { throw new ErrorException($message, 0, $severity, $file, $line); });
 function check($condition, $message) { if (!$condition) throw new RuntimeException($message); }
+function error($message) { throw new core_exception_Expect($message); }
+class core_exception_Expect extends RuntimeException {}
+class core_exception_Redirect extends Exception {}
+class core_Users
+{
+    public static function forceLogin($retUrl)
+    {
+        if (!FixtureSource::$viewer) throw new core_exception_Redirect('login');
+    }
+}
 function tr($s) { return $s; }
 function toUrl($parts) { return '/embedded?elm=' . $parts['elm']; }
 class core_Plugin { public $mvc; }
@@ -101,12 +111,32 @@ class MediaRichtext
 
 require dirname(__DIR__) . '/Library.class.php';
 require dirname(__DIR__) . '/LibraryRichTextPlg.class.php';
-$library = new cms_Library();
+class LibraryProbe extends cms_Library
+{
+    public function beforeAction($action)
+    {
+        $res = null;
+        self::on_BeforeAction($this, $res, $action);
+    }
+}
+$library = new LibraryProbe();
 $plugin = new cms_LibraryRichTextPlg();
 $richtext = new MediaRichtext();
 $public = (object) array('id' => 1, 'accessClassId' => null, 'accessObjectId' => null, 'driverClass' => 5, 'name' => 'public', 'tag' => 'Ab23', 'data' => 'Public preview');
 $private = (object) array('id' => 2, 'accessClassId' => 3, 'accessObjectId' => 27, 'driverClass' => 5, 'name' => 'private', 'tag' => 'Qt56', 'data' => 'Private chart figures');
 embed_Manager::$records = array(1 => $public, 2 => $private);
+Request::$code = $private->id;
+FixtureSource::$viewer = 0;
+$library->beforeAction('embedded');
+foreach (array('single', 'edit') as $action) {
+    try { $library->beforeAction($action); throw new RuntimeException('Guest reached private media'); }
+    catch (core_exception_Redirect $e) { check($e->getMessage() === 'login', 'Private media should request login'); }
+}
+FixtureSource::$viewer = 2;
+try { $library->beforeAction('single'); throw new RuntimeException('Unshared media was allowed'); }
+catch (core_exception_Expect $e) { check($e->getMessage() === '403 Недостъпен ресурс', 'Authenticated viewer must still have access'); }
+FixtureSource::$viewer = 1;
+$library->beforeAction('single');
 foreach (array($public, $private) as $rec) {
     $html = cms_Library::getEmbedTag($rec);
     $plugin->on_AfterCatchRichElements($richtext, $html);

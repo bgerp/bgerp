@@ -96,7 +96,33 @@ class hr_ScheduleDetails extends core_Detail
     }
 
 
-        /**
+    /**
+     * Интервалите се добавят само към график, описан по период
+     */
+    public static function on_AfterGetRequiredRoles($mvc, &$requiredRoles, $action, $rec = null, $userId = null)
+    {
+        if ($action == 'add' && !empty($rec->scheduleId) && hr_Schedules::isByDays($rec->scheduleId)) {
+            $requiredRoles = 'no_one';
+        }
+    }
+
+
+    /**
+     * Показва се само при график, описан по период
+     */
+    public function prepareDetail_($data)
+    {
+        if (hr_Schedules::isByDays($data->masterId)) {
+            $data->Order = -1;
+
+            return $data;
+        }
+
+        return parent::prepareDetail_($data);
+    }
+
+
+    /**
      * Извиква се след въвеждането на данните от Request във формата ($form->rec)
      *
      * @param core_Mvc  $mvc

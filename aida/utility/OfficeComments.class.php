@@ -36,7 +36,7 @@ class aida_utility_OfficeComments
     /** И неномерираният файл има еднозначна ревизия. Номерът на версията може да остане същият при запис. */
     public static function revision($file)
     {
-        return substr(hash('sha256', ($file->fileHnd ?? '') . '/' . ($file->dataId ?? '')), 0, 24);
+        return aida_utility_ShortCode::format(hash('sha256', ($file->fileHnd ?? '') . '/' . ($file->dataId ?? '')));
     }
 
 

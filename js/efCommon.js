@@ -6940,7 +6940,7 @@ function setFilemanPreviewSize() {
     }
 
     // Скриваме само стрелките над прегледа. Действията в съдържанието остават видими.
-    $('.webdrvFieldset').each(function () {
+    $('.webdrvFieldset').not('.modern-v2 .fm-sheet-preview').each(function () {
         var arrows = $(this).children('a.prevLink, a.nextLink');
         if (!arrows.length) return;
 
@@ -7508,6 +7508,11 @@ function efConfirmText(key) {
 function efConfirm(message, opts) {
     opts = opts || {};
     var severity = opts.severity || 'notice';
+
+    // Потвърждението спира клика преди менюто да го получи. Отворен popover е над всеки z-index.
+    if (document.querySelector('.iw-contextMenu.iw-dropdown-open')) {
+        render_closeContextMenu();
+    }
 
     return new Promise(function (resolve) {
         var overlay = $('<div class="ef-confirm-overlay"></div>');
@@ -8253,10 +8258,30 @@ function efIsNumeric(value)
 
 
 /**
- * Връща натиснатата комбинация: "Ctrl+K", "Ctrl+Shift+K" или "F2", иначе празен текст
+ * Следи за двоен Shift - две натискания до 0.4 сек. без друг клавиш или клик между тях
+ */
+var doubleShiftEvent = null;
+(function () {
+    var lastShift = null;
+
+    window.addEventListener('keydown', function (e) {
+        // Задържан клавиш не е ново натискане
+        var isShift = e.key == 'Shift' && !e.repeat && !e.ctrlKey && !e.altKey && !e.metaKey;
+        var isDouble = isShift && lastShift !== null && e.timeStamp - lastShift < 400;
+        doubleShiftEvent = isDouble ? e : null;
+        lastShift = isShift && !isDouble ? e.timeStamp : null;
+    }, true);
+    window.addEventListener('mousedown', function () { lastShift = null; }, true);
+})();
+
+
+/**
+ * Връща натиснатата комбинация: "Ctrl+K", "Ctrl+Shift+K", "F2" или "Shift+Shift", иначе празен текст
  */
 function getHotkey(e)
 {
+    if (e === doubleShiftEvent) return 'Shift+Shift';
+
     if (e.altKey) return '';
 
     var ctrl = e.ctrlKey || e.metaKey;

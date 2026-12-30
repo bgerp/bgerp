@@ -432,7 +432,7 @@ class core_page_InternalV2 extends core_page_InternalModern
         
         if (($tpl = core_Cache::get($key, 'page')) === false) {
             $menuImg = ht::createElement('img', array('src' => sbf('img/menu.png', ''), 'class' => 'menuIcon', 'alt' => 'menu'));
-            $searchImg = ht::createElement('img', array('src' => sbf('img/32/search.png', ''), 'alt' => 'search', 'width' => '18', 'height' => '18'));
+            $searchImg = ht::createElement('img', array('src' => sbf(ht::getThemeIcon('img/32/search.png'), ''), 'alt' => 'search', 'width' => '18', 'height' => '18'));
             
             $menuTitle = tr('Меню');
             $searchTitle = tr('Търсене');

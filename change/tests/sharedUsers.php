@@ -23,11 +23,12 @@ function defIfNot($name, $value) { if (!defined($name)) define($name, $value); }
 function getTplFromFile($path) { return new ET(file_get_contents(dirname(__DIR__, 2) . '/' . $path)); }
 
 $root = dirname(__DIR__, 2);
-foreach (array('core/BaseClass', 'core/Plugin', 'core/Type', 'core/Array', 'core/ET', 'type/Keylist', 'lib/Diff') as $file) {
+foreach (array('core/BaseClass', 'core/Html', 'core/Plugin', 'core/Type', 'core/Array', 'core/ET', 'type/Keylist', 'lib/Diff') as $file) {
     require $root . '/' . $file . '.class.php';
 }
 class_alias('core_Array', 'arr');
 class_alias('core_ET', 'ET');
+class_alias('core_Html', 'ht');
 class_alias('type_Keylist', 'keylist');
 
 class SharingFixture
@@ -224,12 +225,12 @@ $data = prepareSharing(12, array(0, 'current'), $history, $current);
 SharingFixture::check(strpos($data->row->assign ?? '', 'User4') !== false && strpos($data->row->assign ?? '', 'User6') !== false, 'Old/current assignment comparison must use consistent formatting');
 SharingFixture::check(strpos(renderSharing($data), 'User5') !== false && strpos(renderSharing($data), '12:30') === false, 'The diff must exclude the live viewing history');
 
-$expected = "<div class='sharing-history'><span style='color:black;'><a>User2</a></span> (2026-01-01 12:30:00), <span style='color:black;'><a>User3</a></span> (2026-01-02 12:30:00), <span style='color:black;'><a>User5</a></span>, <span style='color:black;'><a>User6</a></span></div>";
+$expected = 'User2 (2026-01-01 12:30:00), User3 (2026-01-02 12:30:00), User5, User6';
 foreach (array(array(), array('current')) as $index => $selection) {
     $data = prepareSharing(13 + $index, $selection, $history, $current);
     SharingFixture::check(empty($data->versionUserFields), 'Latest version must retain normal sharing');
     $actual = renderSharing($data);
-    SharingFixture::check($actual === $expected, 'Unexpected latest sharing: ' . $actual);
+    SharingFixture::check(strip_tags($actual) === $expected && substr_count($actual, 'data-read-at=') === 2, 'Unexpected latest sharing: ' . $actual);
 }
 
 $data = prepareSharing(15, array(1), $history, $current);
@@ -249,6 +250,18 @@ SharingFixture::check(($saved['sharedUsers']->value ?? null) === '|3|5|' && ($sa
 SharingFixture::check(!change_Log::getRecForVersion(501, 17, '501.17.0', 'sharedUsers'), 'Newly tracked recipients must not be attached to the first old version');
 SharingFixture::check(change_Plugin::getAllowedFields(cls::$document->getForm(), 'body') === array('body' => 'body'), 'Recording recipients must not expand edit permissions');
 
+// Първият запис трябва да е достъпен и при още една промяна в същата заявка.
+prepareSharing(18, array(), array(), $current);
+$old = clone SharingFixture::$documents[18];
+SharingFixture::check(!change_Log::getRec(501, 18), 'New record has no previous versions');
+foreach (array(1 => 'First', 2 => 'Second') as $index => $body) {
+    $old->subVersion = $index;
+    $old->body = $body;
+    change_Log::create(501, array('body'), $old, $old);
+    $historyRow = change_Log::getRec(501, 18, 'body');
+    SharingFixture::check(count($historyRow->value) === $index && $historyRow->value[0]->value === 'First', 'Earlier versions must be retained');
+}
+
 // Общият footer и двата собствени шаблона използват едно и също място за получателите.
 $id = 100;
 foreach (array('doc/tpl/DocumentsSingleLayoutFooter.shtml', 'blast/tpl/SingleLayoutLists.shtml', 'blast/tpl/SingleLayoutEmails.shtml') as $path) {
@@ -261,8 +274,8 @@ foreach (array('doc/tpl/DocumentsSingleLayoutFooter.shtml', 'blast/tpl/SingleLay
             doc_SharablePlg::on_AfterRenderSingle(cls::$document, $tpl, $data);
             change_Plugin::on_AfterRenderSingle(cls::$document, $tpl, $data);
             $html = $tpl->getContent();
-            SharingFixture::check(strpos($html, 'User2</a></span> (2026-01-01 12:30:00)') !== false &&
-                strpos($html, 'User3</a></span> (2026-01-02 12:30:00)') !== false, 'Seen recipients must retain their dates, including removed users: ' . $path);
+            SharingFixture::check(strpos(strip_tags($html), 'User2 (2026-01-01 12:30:00)') !== false &&
+                strpos(strip_tags($html), 'User3 (2026-01-02 12:30:00)') !== false, 'Seen recipients must retain their dates, including removed users: ' . $path);
             SharingFixture::check(strpos($html, 'User5</a></span>') !== false, 'Current unseen recipients must remain visible: ' . $path);
             SharingFixture::check(strpos($html, 'User4') === false && (strpos($html, 'User6') !== false) === $hasAssign, 'Removed unseen users disappear; current assignees are shared only where supported: ' . $path);
         }

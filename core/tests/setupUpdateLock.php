@@ -23,7 +23,7 @@ if ($start === false || $end === false || $end <= $start) throw new RuntimeExcep
 $updateSource = substr($source, $start, $end - $start);
 
 // Извличаме само безопасните HTML помощници, без изпълнение на setup скрипта.
-$helpers = array('linksToHtml', 'logToHtml', 'addParams');
+$helpers = array('linksToHtml', 'logToHtml', 'addParams', 'setupStepUrl');
 $tokens = token_get_all($source);
 for ($i = 0, $count = count($tokens); $i < $count; $i++) {
     if (!is_array($tokens[$i]) || $tokens[$i][0] !== T_FUNCTION) continue;
@@ -78,12 +78,15 @@ class core_SystemLock
     public static function remove() { self::$locked = false; recordUpdateCall('unlock', null); }
 }
 function recordUpdateCall($operation, $value) { $GLOBALS['updateCalls'][] = array($operation, $value); }
-function gitCurrentBranch($path, &$log) { return 'old-branch'; }
+function gitCurrentBranch($path, &$log)
+{
+    return ($GLOBALS['failingUpdateOperation'] ?? null) === 'branch' && $path === '/fixtures/private_b' ? false : 'old-branch';
+}
 function gitLastCommitDate($path, &$log) { return '2026-01-01'; }
 function gitSetBranch($path, &$log, $branch) { recordUpdateCall('switch', $path); return ($GLOBALS['failingUpdateOperation'] ?? null) !== 'switch'; }
 function gitPullRepo($path, &$log, $branch) { recordUpdateCall('pull', $path); return ($GLOBALS['failingUpdateOperation'] ?? null) !== 'pull'; }
 function gitRevertRepo($path, &$log) { recordUpdateCall('revert', $path); return true; }
-function gitHasChanges($path, &$log) { return false; }
+function gitHasChanges($path, &$log) { return ($GLOBALS['failingUpdateOperation'] ?? null) === 'status' ? null : false; }
 function gitHasNewVersion($path, &$log, $branch)
 {
     // null - недостъпно хранилище; обновеното вече няма нова версия
@@ -102,8 +105,9 @@ function runUpdateCase($request, $alreadyLocked = false, $failingOperation = nul
     core_SystemLock::$locked = $alreadyLocked;
     $step = 2;
     $links = $texts = array();
-    $selfUrl = 'https://example.invalid/setup?step=2&' . http_build_query($request);
-    $nextUrl = 'https://example.invalid/setup?step=3';
+    $selfUri = 'https://example.invalid/setup?step=2&' . http_build_query($request);
+    $selfUrl = setupStepUrl($selfUri, $step);
+    $nextUrl = setupStepUrl($selfUri, $step + 1);
     eval($updateSource);
 
     return array('calls' => $updateCalls, 'html' => $texts['body'] ?? '', 'locked' => core_SystemLock::$locked, 'audit' => log_Data::$saved);
@@ -139,6 +143,18 @@ if (in_array('--html', $argv, true)) {
     exit;
 }
 
+// Старият Setup предава командата към проверките след подмяната на собствения си файл.
+$selfUri = 'https://example.invalid:8443/site/setup?SetupKey=demo&step=3&bgerp=1&update=bgerp&lockUpdate=0';
+$texts = array('currentStep' => 3);
+$menuStart = strpos($source, "\$texts['steps'] =");
+$menuEnd = strpos($source, '$layout =', $menuStart);
+if ($menuStart === false || $menuEnd === false) throw new RuntimeException('Missing step navigation');
+eval(substr($source, $menuStart, $menuEnd - $menuStart));
+checkUpdate(strpos($texts['steps'], "href='https://example.invalid:8443/site/setup?SetupKey=demo&amp;step=2&amp;bgerp=1&amp;lockUpdate=0'") !== false, 'Returning from checks must not repeat the update');
+checkUpdate(setupStepUrl($selfUri . '&revert=private_a&checkout=1&checkoutMaxVersion', 4) === 'https://example.invalid:8443/site/setup?SetupKey=demo&step=4&bgerp=1&lockUpdate=0', 'Navigation must drop every Git command');
+$root = setupStepUrl('https://example.invalid/?setupAccess=1&step=4', 5);
+checkUpdate(parse_url(addParams($root, array('step' => 'start')), PHP_URL_QUERY) === 'setupAccess=1&step=start', 'Worker after authenticated access at web root');
+
 $defaults = array(array(), array('lockUpdate' => '1'), array('lockUpdate' => ''), array('lockUpdate' => 'false'), array('lockUpdate' => array('0')), array('lockUpdate' => 0));
 foreach ($defaults as $request) {
     $result = runUpdateCase($request + array('update' => 'private_a'));
@@ -154,7 +170,8 @@ foreach (array('private_a', 'bgerp') as $repository) {
     checkUpdate(strpos($result['html'], "checked='checked'") === false, 'Checkbox reflects explicit opt-out');
 }
 $result = runUpdateCase(array('update' => 'all', 'lockUpdate' => '0'));
-checkUpdate(count(updateCallsOf($result, 'lock')) === 3, 'Updating all repositories must lock');
+checkUpdate(updateCallsOf($result, 'lock') === array(), 'Opt-out must skip locking when updating all repositories');
+checkUpdate(updateCallsOf($result, 'switch') === array_keys(core_App::$repos), 'Updating all repositories keeps the branch check for each');
 checkUpdate(updateCallsOf($result, 'pull') === array_keys(core_App::$repos), 'All repositories are still updated');
 foreach (array('revert', 'checkout') as $operation) {
     foreach (array('', 'private_b') as $value) {
@@ -197,13 +214,22 @@ checkUpdate(strpos($result['html'], 'последната версия') !== fal
 foreach (array('private_a', 'all') as $update) {
     $result = runUpdateCase(array('update' => $update), false, 'fetch');
     checkUpdate(strpos($result['html'], 'step=3') !== false && in_array('/fixtures/private_a', updateCallsOf($result, 'pull'), true), 'An unreachable repository must not stop the others');
+    checkUpdate(strpos($result['html'], 'последната версия') === false && strpos($result['html'], 'Продължаване с наличния код') !== false, 'An unknown remote version is not an up-to-date repository');
+}
+foreach (array('branch', 'switch', 'pull', 'status') as $failedOperation) {
+    $result = runUpdateCase(array('update' => 'all'), false, $failedOperation);
+    checkUpdate(strpos($result['html'], 'последната версия') === false && strpos($result['html'], 'step=3') !== false, 'No false success on failed ' . $failedOperation);
+    if ($failedOperation === 'branch') {
+        checkUpdate(updateCallsOf($result, 'pull') === array('/fixtures/private_a', '/fixtures/bgerp')
+            && strpos($result['html'], '[private_b]') !== false, 'Name the unreadable repository and continue with the other ones');
+    }
 }
 
 // Записът описва натиснатия бутон, включително когато последващият Git опит се провали.
 $auditCases = array(
     array(array('update' => 'private_a'), 'Обновяване на системата - хранилище: private_a', array('със заключване', 'без заключване')),
     array(array('update' => 'bgerp'), 'Обновяване на системата - хранилище: bgerp', array('със заключване', 'без заключване')),
-    array(array('update' => 'all'), 'Обновяване на системата - всички хранилища', array('със заключване', 'със заключване')),
+    array(array('update' => 'all'), 'Обновяване на системата - всички хранилища', array('със заключване', 'без заключване')),
     array(array('update' => '', 'checkoutMaxVersion' => ''), 'Обновяване на системата - следваща версия на bgerp', array('без заключване', 'без заключване')),
 );
 foreach ($auditCases as list($request, $message, $lockModes)) {

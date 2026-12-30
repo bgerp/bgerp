@@ -1,0 +1,51 @@
+<div class='scrolling-holder'>
+    <div class="sale-summary">
+        <table class='paddingCells' style='margin-bottom:10px;width:100%;'>
+            <tr>
+                <td class='sum-th' style='width:22%'>|Начислено|*, [#currencyId#]</td>
+                <td class='sum-th' style='width:22%'>|Платено|*, [#currencyId#]</td>
+                <td class='sum-th' style='width:22%'>|Към посредник|*, [#currencyId#]</td>
+                <td class='sum-th'>|Информация|*</td>
+            </tr>
+            <tr>
+                <td class='nowrap'>[#amountDeal#]</td>
+                <td class='nowrap'>[#amountPaid#]</td>
+                <td class='nowrap'>[#amountAgent#]</td>
+                <td class='vtop' style='font-size:0.8em;text-align:left' rowspan='3'>
+                    <!--ET_BEGIN agentPurchaseId-->
+                    <span style='font-weight:normal'>|Прехвърлена към|*</span>: [#agentPurchaseId#]<br>
+                    <!--ET_END agentPurchaseId-->
+                    <!--ET_BEGIN agentId-->
+                    <span style='font-weight:normal'>|Посредник|*</span>: [#agentId#]<br>
+                    <!--ET_END agentId-->
+                    <!--ET_BEGIN invoiceId-->
+                    <span style='font-weight:normal'>|Фактура|*</span>: [#invoiceId#]<br>
+                    <!--ET_END invoiceId-->
+                    <!--ET_BEGIN journalDate-->
+                    <span style='font-weight:normal'>|Данъчен период|*</span>: [#journalDate#]<br>
+                    <!--ET_END journalDate-->
+                    <!--ET_BEGIN exitDate-->
+                    <span style='font-weight:normal'>|Дата на излизане|*</span>: [#exitDate#]<br>
+                    <!--ET_END exitDate-->
+                    <!--ET_BEGIN customsCompanyId-->
+                    <span style='font-weight:normal'>|Митница|*</span>: [#customsCompanyId#]<br>
+                    <!--ET_END customsCompanyId-->
+                    <!--ET_BEGIN fileHnd-->
+                    <span style='font-weight:normal'>|Файл|*</span>: [#fileHnd#]<br>
+                    <!--ET_END fileHnd-->
+                    <!--ET_BEGIN clonedFromId-->
+                    <span style='font-weight:normal'>|Клонирано от|*</span>: [#clonedFromId#]<br>
+                    <!--ET_END clonedFromId-->
+                </td>
+            </tr>
+            <tr>
+                <td class='sum-th'>|Салдо|*, [#currencyId#]</td>
+                <td class='sum-th' colspan='2'>|Вх. фактури|*<!--ET_BEGIN invoiceTotalCurrencyId-->, [#invoiceTotalCurrencyId#]<!--ET_END invoiceTotalCurrencyId--></td>
+            </tr>
+            <tr>
+                <td class='nowrap'>[#amountBl#]</td>
+                <td class='nowrap' colspan='2'>[#invoiceTotal#]</td>
+            </tr>
+        </table>
+    </div>
+</div>

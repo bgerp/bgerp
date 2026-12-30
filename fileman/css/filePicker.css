@@ -248,6 +248,49 @@ html.fm-modern.fm-source-page body.dialog-window {
     background-color: var(--ui-accent-soft);
     color: var(--ui-accent-text);
 }
+
+/* Изборът и обобщението се виждат и преди да започне качването. */
+.fm-modern .filemanUpload :is(.fm-choice, .fm-in-text-bar, .fm-total) {
+    padding-inline: 8px;
+}
+.fm-modern .filemanUpload :is(.uploaded-filenames, .fm-in-text) {
+    border-radius: 7px;
+}
+.fm-modern .filemanUpload #uploadform #uploadBtn {
+    background-size: 19px;
+    background-position: 9px center;
+    font: 600 14px/1.3 system-ui, sans-serif;
+}
+.fm-dark .filemanUpload :is(.fm-choice > .fm-ext, .fm-total) {
+    background: var(--ui-bg-muted);
+    color: var(--ui-text-soft);
+}
+.fm-dark .filemanUpload .uploaded-title {
+    background-color: var(--ui-bg-soft);
+    border-color: var(--ui-border);
+    color: var(--ui-text);
+}
+.fm-dark .filemanUpload :is(.fm-delete, .fm-stop-batch, .upload-error) {
+    background: var(--ui-error-bg);
+    border-color: var(--ui-border-strong);
+    color: var(--ui-negative);
+}
+.fm-dark .filemanUpload :is(.fm-choice small.red, .error-filesize, .red[role=alert]) {
+    color: var(--ui-negative);
+}
+.fm-dark .filemanUpload #uploadform #uploadBtn {
+    border-color: var(--ui-border-strong);
+    color: var(--ui-heading);
+}
+.fm-dark .fm-source-tabs button[aria-pressed=true] {
+    background: var(--ui-bg-muted);
+    color: var(--ui-text);
+}
+.fm-dark .filemanUpload .uploadBox {
+    border-color: var(--ui-text-muted);
+    color: var(--ui-text-soft);
+}
+
 .filemanUpload .fm-share-hint {
     margin: 14px 0 10px;
     color: var(--ui-text-soft, #475569);

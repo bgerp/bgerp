@@ -192,7 +192,7 @@ class aida_utility_TransportForm extends aida_utility_FormSimulation
         if ($withoutVersion && countR($params) && self::onlyEmptyFields($target->mvc, $target->rec, $params)) {
             $expectedVersion = self::transportVersion($target->mvc, $target->rec);
         }
-        if (!is_string($expectedVersion) || !hash_equals(self::transportVersion($target->mvc, $target->rec), $expectedVersion)) {
+        if (!aida_utility_ShortCode::matches(self::transportVersion($target->mvc, $target->rec), $expectedVersion)) {
             $error = $withoutVersion ? 'Without expectedVersion only fields that are empty now can be set. Read ' . aida_Commands::name('documents.getEditForm') . ' with form=transport and decide with the current values.'
                 : 'The transport data changed since the schema. Read ' . aida_Commands::name('documents.getEditForm') . ' with form=transport again and decide with the current values.';
 
@@ -236,7 +236,7 @@ class aida_utility_TransportForm extends aida_utility_FormSimulation
 
             // Колега може да е променил транспорта, докато формата се е подготвяла
             $current = $mvc->fetch($rec->id, '*', false);
-            if (!$current || !hash_equals(self::transportVersion($mvc, $current), $expectedVersion)) {
+            if (!$current || !aida_utility_ShortCode::matches(self::transportVersion($mvc, $current), $expectedVersion)) {
 
                 return array('reason' => 'stale_document', 'error' => 'The transport data changed before saving. Read the schema again and decide with the current values.' . $notSaved);
             }
@@ -332,7 +332,7 @@ class aida_utility_TransportForm extends aida_utility_FormSimulation
             $values[$name] = $rec->{$name} ?? null;
         }
 
-        return hash('sha256', serialize($values));
+        return aida_utility_ShortCode::format(hash('sha256', serialize($values)));
     }
 
 

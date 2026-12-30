@@ -1329,6 +1329,10 @@ class ai_Dialogs extends core_Master
         $eligibleUsers = core_Users::getUsersByRoles('ai');
         $otherParticipants = array_intersect_key(self::getParticipants($rec), $eligibleUsers);
         unset($otherParticipants[core_Users::getCurrent()]);
+        $replyToUser = Request::get('replyToUser', 'int');
+        if (isset($replyToUser)) {
+            $otherParticipants = array_intersect_key($otherParticipants, array($replyToUser => true));
+        }
         $form->setDefault('sharedUsers', keylist::fromArray($otherParticipants));
         $form->input();
 
@@ -2041,7 +2045,7 @@ class ai_Dialogs extends core_Master
     }
 
 
-    /** Bold conversations with activity since this user last opened them. */
+    /** Непрочетени разговори, състояние на последния ход и контекст на диалога. */
     public static function on_AfterPrepareListRows($mvc, &$res, $data)
     {
         $userId = (int) core_Users::getCurrent();
@@ -2057,9 +2061,22 @@ class ai_Dialogs extends core_Master
                 $data->rows[$id]->subject .= "<div class='threadSubTitle'>{$link}</div>";
             }
         }
+        // ai_DialogTurns::getDialogState() вече е записал състоянието в самия диалог.
+        $labels = array(
+            'active' => 'Аида работи||Aida is working',
+            'pending' => 'Чака отговор||Waiting for a reply',
+            'stopped' => 'Прекъснат||Interrupted',
+        );
         foreach ($chatIds as $id) {
-            if (isset($data->rows[$id]) && ai_DialogAccess::getMode($id) === ai_DialogAccess::PARTNER) {
-                $data->rows[$id]->subject .= "<div class='threadSubTitle'>" . tr('Партньорски разговор') . '</div>';
+            if (!isset($data->rows[$id])) continue;
+            $row = $data->rows[$id];
+            $state = $data->recs[$id]->state ?? null;
+            if (isset($labels[$state])) {
+                // Връзката и <strong> остават преки деца на клетката за страничния панел на Аида.
+                $row->subject = "<span class='aiChat-listStatus aiChat-listStatus-{$state}'>" . tr($labels[$state]) . '</span> ' . $row->subject;
+            }
+            if (ai_DialogAccess::getMode($id) === ai_DialogAccess::PARTNER) {
+                $row->subject .= "<div class='threadSubTitle'>" . tr('Партньорски разговор') . '</div>';
             }
         }
     }

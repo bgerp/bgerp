@@ -12,6 +12,8 @@
 .aiChat-aida { align-self: flex-start; border-color: #dbeaec; border-bottom-left-radius: 4px; }
 .aiChat-aida, .aiChat-welcome { background: linear-gradient(135deg, #f8fcfc, #eaf4f5); }
 .aiChat-comment { align-self: center; background: #fff8d9; border-color: #f4eac0; }
+.aiChat-head > a.aiChat-reply { float: right; width: 26px; height: 26px; margin: -5px -7px -5px 6px; border-radius: 4px; background: transparent url('../../img/16/arrow_undo.png') center no-repeat; }
+.aiChat-head > a.aiChat-reply:hover, .aiChat-head > a.aiChat-reply:focus-visible { background-color: rgba(128, 128, 128, 0.18); }
 .aiChat-comment .aiChat-body { overflow-wrap: anywhere; }
 .aiChat-commentShared { margin-top: 10px; padding-top: 7px; border-top: 1px solid #efe5b9; color: #666; font-size: 0.9em; line-height: 1.6; overflow-wrap: anywhere; }
 /* Keep the search and both actions reachable on narrow screens. */
@@ -23,6 +25,47 @@ form[data-mvc='listFilter_ai_Dialogs'] .formToolbar .toolbar { display: flex; fl
     form[data-mvc='listFilter_ai_Dialogs'] .hFormField { float: none; margin: 0; }
     form[data-mvc='listFilter_ai_Dialogs'] input[name='search'] { box-sizing: border-box; width: 100%; }
     form[data-mvc='listFilter_ai_Dialogs'] .formToolbar input.button { min-height: 40px; margin: 0; }
+}
+/* Състояние пред темата в списъка с диалози. */
+.aiChat-listStatus {
+    display: inline-block;
+    margin-right: 0.25em;
+    padding: 0.1em 0.55em;
+    border-radius: 0.5em;
+    font-size: 0.8em;
+    font-weight: 600;
+    line-height: 1.5;
+    vertical-align: 0.08em;
+    white-space: nowrap;
+}
+.aiChat-listStatus-active { color: #086460; background: rgba(13, 148, 136, 0.12); }
+.aiChat-listStatus-pending { color: #794400; background: rgba(217, 119, 6, 0.14); }
+.aiChat-listStatus-stopped { color: #a3273d; background: rgba(225, 29, 72, 0.1); }
+@media screen {
+    .v2-dark .aiChat-listStatus-active { color: #69e1d4; }
+    .v2-dark .aiChat-listStatus-pending { color: #ffcd7a; }
+    .v2-dark .aiChat-listStatus-stopped { color: #ff9aab; }
+}
+/* При намалено движение остава надписът. Вълната не променя ширината или удебеляването на темата. */
+@media screen and (prefers-reduced-motion: no-preference) and (forced-colors: none) {
+    @supports (mask-image: linear-gradient(black, transparent)) {
+        .aiChat-listStatus-active {
+            position: absolute;
+            width: 1px;
+            height: 1px;
+            padding: 0;
+            clip-path: inset(50%);
+        }
+        .aiChat-listStatus-active + a, .aiChat-listStatus-active + strong > a {
+            mask-image: linear-gradient(105deg, black 36%, rgba(0, 0, 0, 0.73) 50%, black 64%);
+            mask-size: 300% 100%;
+            animation: aiChatSubjectWave 3.2s ease-in-out infinite;
+        }
+    }
+}
+@keyframes aiChatSubjectWave {
+    from { mask-position: 100% 0; }
+    70%, to { mask-position: 0 0; }
 }
 .aiChat-head { font-size: 0.85em; color: #666; margin-bottom: 4px; }
 /* Копиране на балончето - икона вдясно от заглавния ред, по-ярка при посочване */
@@ -37,8 +80,9 @@ form[data-mvc='listFilter_ai_Dialogs'] .formToolbar .toolbar { display: flex; fl
 .aiChat-actions .rowtoolsGroup a.aiChat-reject { color: #b42318 !important; }
 @media (pointer: coarse) {
     .aiChat-actions { margin: -12px -12px -10px 0; }
+    .aiChat-head > a.aiChat-reply { width: 34px; height: 34px; margin: -8px -10px -8px 4px; }
 }
-@media print { .aiChat-msg button.aiChat-copy, .aiChat-msg a.aiChat-fork, .aiChat-actions { display: none !important; } }
+@media print { .aiChat-msg button.aiChat-copy, .aiChat-msg a.aiChat-fork, .aiChat-msg a.aiChat-reply, .aiChat-actions { display: none !important; } }
 .aiChat-body { word-break: break-word; }
 /* break-word свива колоните на таблиците до един знак - числата се чупят на цифри */
 .aiChat-body :is(td, th) { word-break: normal; overflow-wrap: break-word; }

@@ -80,18 +80,6 @@ defIfNot('PURCHASE_SET_DEFAULT_DEALER_ID', 'yes');
 
 
 /**
- * Артикул "ДДС по внос" за митническите декларации
- */
-defIfNot('PURCHASE_IMPORT_VAT_PRODUCT_ID', '');
-
-
-/**
- * Митницата в контировката на митническите декларации
- */
-defIfNot('PURCHASE_CUSTOMS_COMPANY_ID', '');
-
-
-/**
  * Показване на кода на артикула в покупките в отделна колонка
  */
 defIfNot('PURCHASE_SHOW_CODE_IN_SEPARATE_COLUMN', 'no');
@@ -113,6 +101,18 @@ defIfNot('PURCHASE_VOP_LAST_MANUAL_NUMBER', '');
  * От коя дата на протокола се генерират протоколи за ВОП
  */
 defIfNot('PURCHASE_VOP_START_DATE', '');
+
+
+/**
+ * Артикул, с който се отчита митото от митническите декларации. Ако е празно - системният "Мито"
+ */
+defIfNot('PURCHASE_CUSTOMS_DUTY_PRODUCT_ID', '');
+
+
+/**
+ * Артикул, с който ДДС-то по внос влиза в покупката от посредник. Ако е празно - системният "ДДС по внос"
+ */
+defIfNot('PURCHASE_CUSTOMS_VAT_PRODUCT_ID', '');
 
 
 /**
@@ -191,10 +191,12 @@ class purchase_Setup extends core_ProtoSetup
         'purchase_SparePartsProtocolReturnedDetails',
         'purchase_CustomsDeclarations',
         'purchase_CustomsDeclarationDetails',
+        'purchase_ClosedCustomsDeclarations',
         'migrate::fixInvoices2824',
         'migrate::forceIsPurchaseOverdue2451',
         'migrate::clearMergedPurchasesOverdue2650',
         'migrate::moveVopsToInvoices2651',
+        'migrate::setCustomsDutyProduct2653',
     );
     
     
@@ -211,8 +213,8 @@ class purchase_Setup extends core_ProtoSetup
      */
     public $configDescription = array(
         'PURCHASE_OVERDUE_CHECK_DELAY' => array('time', 'caption=Толеранс за просрочване на покупката->Време'),
-        'PURCHASE_CLOSE_OLDER_THAN' => array('time(uom=days,suggestions=1 ден|2 дена|3 дена)', 'caption=Изчакване преди автоматично приключване на покупки->Дни'),
-        'PURCHASE_CLOSE_OLDER_NUM' => array('int', 'caption=По колко покупки да се приключват автоматично на опит->Брой'),
+        'PURCHASE_CLOSE_OLDER_THAN' => array('time(uom=days,suggestions=1 ден|2 дена|3 дена)', 'caption=Изчакване преди автоматично приключване на покупки и митнически декларации->Дни'),
+        'PURCHASE_CLOSE_OLDER_NUM' => array('int', 'caption=По колко покупки и митнически декларации да се приключват автоматично на опит->Брой'),
         'PURCHASE_USE_RATE_IN_CONTRACTS' => array('enum(no=Не,yes=Да)', 'caption=Ръчно въвеждане на курс в покупките->Избор'),
         'PURCHASE_INVOICE_DEFAULT_VALID_FOR' => array('time', 'caption=Срок за плащане по подразбиране->Срок'),
         'PURCHASE_ADD_BY_PRODUCT_BTN' => array('keylist(mvc=core_Roles,select=role,groupBy=type)', 'caption=Необходими роли за добавяне на артикули в покупка от->Артикул'),
@@ -235,8 +237,8 @@ class purchase_Setup extends core_ProtoSetup
         'PURCHASE_VOP_VAT_REASON_GOODS' => array('varchar', 'caption=Протоколи за ВОП->Основание за ДДС (стоки)'),
         'PURCHASE_VOP_VAT_REASON_SERVICES' => array('varchar', 'caption=Протоколи за ВОП->Основание за ДДС (услуги)'),
         'PURCHASE_VOP_START_DATE' => array('date', 'caption=Протоколи за ВОП->Генериране от дата,hint=Фактури с по-ранна дата на протокола не получават протокол'),
-        'PURCHASE_IMPORT_VAT_PRODUCT_ID' => array('key(mvc=cat_Products,select=name,allowEmpty)', 'caption=Митнически декларации за внос->Артикул "ДДС по внос",optionsFunc=sales_Setup::getPossibleTransportProducts'),
-        'PURCHASE_CUSTOMS_COMPANY_ID' => array('key2(mvc=crm_Companies,select=name,allowEmpty)', 'caption=Митнически декларации за внос->Митница'),
+        'PURCHASE_CUSTOMS_DUTY_PRODUCT_ID' => array('key(mvc=cat_Products,select=name,allowEmpty)', 'caption=Митнически декларации за внос->Артикул за мито,hint=Ако е празно се ползва системният артикул "Мито",optionsFunc=sales_Setup::getPossibleTransportProducts'),
+        'PURCHASE_CUSTOMS_VAT_PRODUCT_ID' => array('key(mvc=cat_Products,select=name,allowEmpty)', 'caption=Митнически декларации за внос->Артикул за ДДС,hint=Ако е празно се ползва системният артикул "ДДС по внос",optionsFunc=sales_Setup::getPossibleTransportProducts'),
     );
     
     
@@ -266,6 +268,15 @@ class purchase_Setup extends core_ProtoSetup
             'action' => 'CloseQuotations',
             'period' => 1440,
             'timeLimit' => 360
+        ),
+        array(
+            'systemId' => 'Close customs declarations',
+            'description' => 'Затваряне на платените митнически декларации за внос',
+            'controller' => 'purchase_CustomsDeclarations',
+            'action' => 'CloseOldDeclarations',
+            'period' => 180,
+            'offset' => 45,
+            'timeLimit' => 100
         ),
     );
 
@@ -297,24 +308,52 @@ class purchase_Setup extends core_ProtoSetup
 
 
     /**
-     * Зареждане на данни - след тези на cat, където е системният артикул "ДДС по внос"
+     * Зареждане на данни - след тези на cat, където е системният артикул "Мито"
      */
     public function loadSetupData($itr = '')
     {
         $res = parent::loadSetupData($itr);
 
-        // Системният артикул "ДДС по внос" по подразбиране за митническите декларации
-        $config = core_Packs::getConfig('purchase');
-        // Конфигурацията се чете през __get(). empty() без __isset() пропуска избрания артикул.
-        if (!$config->PURCHASE_IMPORT_VAT_PRODUCT_ID) {
-            $importVatId = cat_Products::fetchField("#code = 'importVat'", 'id');
-            if ($importVatId) {
-                core_Packs::setConfig('purchase', array('PURCHASE_IMPORT_VAT_PRODUCT_ID' => $importVatId));
-                $res .= "<li style='color:green'>Зададен е артикул \"ДДС по внос\" за митническите декларации</li>";
+        // Ако миграцията или потребителят не са избрали артикул - системните
+        foreach (array('CUSTOMS_DUTY_PRODUCT_ID' => 'customsDuty', 'CUSTOMS_VAT_PRODUCT_ID' => 'importVat') as $const => $code) {
+            $productRec = cat_Products::fetch(array("#code = '[#1#]'", $code), 'id,name');
+            if (!$productRec) {
+                continue;
+            }
+            if (empty(self::get($const))) {
+                core_Packs::setConfig('purchase', array("PURCHASE_{$const}" => $productRec->id));
+                $res .= "<li style='color:green'>Зададен е артикул \"{$productRec->name}\" за митническите декларации</li>";
+            }
+
+            // Посредникът не начислява ДДС върху тях, а групата на системен артикул не се сменя от потребител
+            $vatGroupId = acc_VatGroups::getIdBySysId('A');
+            if (!empty($vatGroupId) && !cat_products_VatGroups::fetchField("#productId = {$productRec->id}", 'id')) {
+                $vatRec = (object) array('productId' => $productRec->id, 'vatGroup' => $vatGroupId, 'validFrom' => dt::today(), 'createdOn' => dt::now(), 'createdBy' => core_Users::SYSTEM_USER);
+                cls::get('cat_products_VatGroups')->saveArray(array($vatRec));
             }
         }
 
         return $res;
+    }
+
+
+    /**
+     * Миграция: ако вече има артикул "Мито по внос", митото от митническите декларации продължава по него
+     */
+    public function setCustomsDutyProduct2653()
+    {
+        if (!empty(self::get('CUSTOMS_DUTY_PRODUCT_ID'))) {
+
+            return;
+        }
+
+        $query = cat_Products::getQuery();
+        $query->where("#state = 'active' AND #canStore = 'no' AND #name = 'Мито по внос'");
+        $query->orderBy('id', 'ASC');
+        $query->show('id');
+        if ($rec = $query->fetch()) {
+            core_Packs::setConfig('purchase', array('PURCHASE_CUSTOMS_DUTY_PRODUCT_ID' => $rec->id));
+        }
     }
 
 

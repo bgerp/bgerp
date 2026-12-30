@@ -9,7 +9,7 @@
  * @category  bgerp
  * @package   ai
  *
- * @copyright 2006 - 2026 Experta OOD
+ * @copyright 2006 - 2026 Experta EOOD
  * @license   GPL 3
  *
  * @since     v 0.1
@@ -35,6 +35,7 @@ class ai_Wrapper extends plg_ProtoWrapper
 
         $this->TAB('ai_ScheduledTasks', 'По разписание->Задачи', 'admin,aiMaster');
         $this->TAB('ai_Reports', 'По разписание->Отчети', 'user');
+        $this->TAB('aida_Usage', 'Потребление', 'aiMaster,admin');
 
         $this->TAB('aida_Skills', 'Настройки->Умения', 'aiMaster,admin');
         $this->TAB('aida_Servers', 'Настройки->Връзка', 'admin');

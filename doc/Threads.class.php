@@ -2217,7 +2217,7 @@ class doc_Threads extends core_Manager
                     acc_Journal::saveTransaction($cRec->docClass, $cRec->docId);
                 } catch (acc_journal_Exception $e) {
                     $url = $Class->getSingleUrlArray($cRec->docId);
-                    redirect($url, false, '|' . $e->getMessage(), 'error');
+                    redirect($url, false, '|' . ltrim($e->getMessage(), '|'), 'error');
                 }
             }
         }

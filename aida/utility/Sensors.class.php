@@ -37,14 +37,19 @@ class aida_utility_Sensors
             case 'find': return self::findSensors($params);
             case 'getMeterReadings': return self::meterReadings($params);
             case 'pressButton':
-                if (!self::positiveInt($params['scriptId']) || !self::positiveInt($params['rowId']) || !preg_match('/^[a-f0-9]{64}$/D', $params['buttonVersion'])) {
+                if (!self::positiveInt($params['scriptId']) || !self::positiveInt($params['rowId']) || !is_string($params['buttonVersion']) || $params['buttonVersion'] === '') {
                     return self::invalid('Copy scriptId, rowId and buttonVersion from the selected button in ' . aida_Commands::name('sensors.getScript') . '.');
                 }
                 if (!method_exists('sens2_script_Actions', 'runButton')) {
                     return array('reason' => 'unavailable', 'error' => 'Update sens2 to support manual buttons.');
                 }
 
-                return sens2_script_Actions::runButton($params['scriptId'], $params['rowId'], $params['buttonVersion']);
+                // sens2 сравнява целия отпечатък
+                $row = sens2_script_Actions::fetch((int) $params['rowId'], '*', false);
+                $full = $row ? sens2_script_Actions::buttonVersion($row) : '';
+                $version = aida_utility_ShortCode::matches(aida_utility_ShortCode::format($full), $params['buttonVersion']) ? $full : $params['buttonVersion'];
+
+                return sens2_script_Actions::runButton($params['scriptId'], $params['rowId'], $version);
             case 'setLogging':
                 if (!self::positiveInt($params['indicatorId']) || !self::positiveInt($params['minutes']) || $params['minutes'] > intdiv(2147483647, 60)) {
                     return self::invalid('Use a positive indicatorId and whole minutes within the supported seconds range.');
@@ -139,7 +144,7 @@ class aida_utility_Sensors
                         if ($label && trim($label) !== '' && method_exists('sens2_script_Actions', 'runButton')) {
                             $item['buttonLabel'] = $label;
                             $item['button'] = array('scriptId' => (int) $rec->id, 'rowId' => (int) $row->id,
-                                'buttonVersion' => sens2_script_Actions::buttonVersion($row));
+                                'buttonVersion' => aida_utility_ShortCode::format(sens2_script_Actions::buttonVersion($row)));
                         }
                     }
                     $block[$key][] = $item;

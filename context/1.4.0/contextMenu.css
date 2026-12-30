@@ -115,7 +115,7 @@
   background-color: #ddd !important;
 }
 
-.narrow .modal-toolbar.iw-contextMenu .button{
+.narrow .modal-toolbar.iw-contextMenu:where(:not(.modern-v2 [data-sizestyle="context"])) .button{
   background-image: none !important;
 }
 

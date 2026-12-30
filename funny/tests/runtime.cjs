@@ -58,6 +58,8 @@ function environment(settings = {}, config = {}) {
     block.isConnected=true;
     Object.assign(document, {visibilityState:config.visibilityState || 'visible', focused:config.focused !== false, body:new Element(), hasFocus() {return this.focused;}, querySelectorAll:()=>Array.isArray(config.blocks)?config.blocks:config.blocks?[block]:[], getElementById() {return {textContent:'5'};}, createElement() {return new Element();}, createElementNS() {return new Element();}});
     if(config.heat) document.elementFromPoint=(x,y)=>{const r=block.getBoundingClientRect();return x>=r.left&&x<=r.right&&y>=r.top&&y<=r.bottom?block:null;};
+    document.querySelector=selector=>selector==='.v2-topbar > .v2-notify' && config.bell || null;
+    if(config.focus) document.activeElement=config.focus;
     document.body.querySelectorAll = () => config.meals ? [block] : [];
     Object.assign(window, {innerWidth:config.width || 1000, innerHeight:config.height || 800, AudioContext,
         getComputedStyle:el=>Object.assign({visibility:'visible',opacity:'1'},el.computedStyle),
@@ -66,16 +68,43 @@ function environment(settings = {}, config = {}) {
         requestAnimationFrame(fn) { const id = ++serial; raf.set(id, fn); return id; }, cancelAnimationFrame:id => raf.delete(id),
         render_notificationsCnt(data) { window.originalCalls = (window.originalCalls || 0) + 1; return data.cnt; }
     });
+    // Small synthetic v2 shell. Keep actual viewport coordinates, including its scrollbar.
+    const shell=config.v2;
+    if(shell) {
+        const app=new Element(),header=new Element(),side=new Element(),panel=new Element(),content=new Element();
+        Object.assign(shell,{app,header,side,panel,content});
+        document.documentElement=new Element();
+        document.documentElement.clientWidth=window.innerWidth-15;
+        for(const node of [document.documentElement,app,panel])node.classList.contains=name=>node.className.split(' ').includes(name);
+        header.rect={left:240,right:985,bottom:54};side.rect={right:240};
+        panel.rect={width:345};panel.className='v2-side-panel v2-aida';
+        content.querySelectorAll=()=>[];
+        app.querySelector=selector=>({'.v2-topbar':header,'.v2-sidebar':side,'.v2-side-panel':panel,'.v2-content':content})[selector];
+        document.querySelector=selector=>selector==='.v2-app'?app:selector==='.v2-topbar > .v2-notify'?{parentNode:header}:
+            shell.popup && selector.includes(shell.popup)?panel:null;
+        document.querySelectorAll=selector=>shell.picker && selector.includes(shell.picker)?[{getClientRects:()=>[{}]}]:[];
+        header.insertBefore=node=>{shell.menu=node;};
+        window.sessionStorage={getItem:key=>storage.get(key),setItem:(key,value)=>storage.set(key,value)};
+    }
     window.top = window.self = window;
     const traces=[], weatherTriggers=[];
     if(config.weather) window.funnyWeather={current:()=>config.weather,trace:(...args)=>traces.push(args),trigger:reason=>weatherTriggers.push(reason),wind:()=>config.wind || {x:0,y:0,speed:0}};
     const math = Object.create(Math); math.random = config.random || (() => ((seed = seed * 16807 % 2147483647) - 1) / 2147483646);
     class ClockDate extends Date { constructor() {super(config.date || '2026-10-30T12:00:00');} }
-    vm.runInNewContext((config.scene ? sceneSource : '') + (config.realWeather ? weatherSource : '') + source, {window,document,Element,performance:{now:()=>now},Math:math,Date:ClockDate});
-    if (config.realWeather) window.funnyWeather.init({mode:'on',icon:'cloudy',expires:Infinity,standalone:settings.mode==='off',frequency:'normal'});
+    // Place exact combinations in the VM without introducing public test controls into the plugin.
+    const actorSource = config.place ? source.replace('if (area) scene.onLayout(moveWorkspace);', `
+        window.place = function (character, x, y) {
+            if (!show('manual', true, character, {x:x,y:y})) throw new Error(character);
+            var v = visitors[visitors.length - 1];
+            v.x=x;v.y=y;v.launched=false;releaseThread(v);v.born-=1600;
+            return v;
+        };
+        if (area) scene.onLayout(moveWorkspace);`) : source;
+    vm.runInNewContext((config.scene ? sceneSource : '') + (config.realWeather ? weatherSource : '') + actorSource, {window,document,Element,performance:{now:()=>now},Math:math,Date:ClockDate});
+    if (config.realWeather) window.funnyWeather.init({mode:'on',icon:'cloudy',expires:Infinity,standalone:settings.mode==='off',frequency:'normal',...config.sky});
     const options=Object.assign({mode:'auto', characters:['ghost'], trigger:'random',sound:'yes',spriteUrl:'/characters.svg',easterDates:{2026:'2026-04-12',2027:'2027-05-02'}},settings);
     window.funnyEffects.init(options);
-    const visitors = () => document.body.children.filter(n => n.className.includes('funny-visitor'));
+    const visitors = () => (shell ? window.funnyScene.stage() : document.body).children.filter(n => n.className.includes('funny-visitor'));
     const center = node => {const m = node.style.transform.match(/translate\(([-\d.]+)px,([-\d.]+)px\)/); return {x:Number(m[1])+parseFloat(node.style.width)/2,y:Number(m[2])+parseFloat(node.style.height)/2};};
     function tick(ms, step=16) {
         const end = now+ms;
@@ -86,6 +115,7 @@ function environment(settings = {}, config = {}) {
         }
     }
     const blank = new Element();
+    if(shell)shell.content.appendChild(blank);
     const event = (extra={}) => Object.assign({target:blank,button:0,clientX:500,clientY:400,pointerType:'mouse'},extra);
     const click = extra => {document.emit('pointerdown',event(extra));document.emit('dblclick',event(extra));};
     const touch = (x,y) => {document.emit('pointerdown',event({pointerType:'touch',clientX:x,clientY:y}));tick(50);document.emit('pointerup',event({pointerType:'touch',clientX:x,clientY:y}));};
@@ -367,6 +397,136 @@ check('an embedded editor can retain focus on tab activation without starting ei
         e.tick(89999,89999);assert(!e.window.funnyWeather.visible());assert.equal(e.visitors().length,0);
         e.tick(1);assert(e.window.funnyWeather.visible());assert.equal(e.visitors().length,mode==='off'?0:1);
     }
+});
+check('untouched list autofocus permits idle scenes, but explicit input stops both controllers until blur',()=>{
+    for (const mode of ['selected','off']) for (const type of ['pointerdown','keydown','beforeinput','input','compositionstart','paste','cut','drop']) {
+        const field={tagName:'INPUT',matches:selector=>selector.includes('input:read-write')};
+        const e=environment({mode,trigger:'both',characters:['ghost','elf']},{focus:field,scene:true,realWeather:true,random:()=>0.5});
+        e.document.emit('focusin',{target:field});
+        e.tick(90000,90000);assert(e.window.funnyWeather.visible());assert.equal(e.visitors().length,mode==='off'?0:1);
+        e.document.emit(type,e.event({target:field,key:'a'}));
+        assert(e.window.funnyScene.paused());assert.equal(e.timers.size,0);assert.equal(e.visitors().length,0);
+        e.window.emit('blur');e.window.emit('focus');e.tick(300000,300000);idleNotification(e);
+        assert.equal(e.visitors().length,0);assert(!e.window.funnyWeather.visible());
+        e.document.activeElement=e.document.body;e.document.emit('focusout',{target:field});
+        e.tick(89999,89999);assert(!e.window.funnyWeather.visible());
+        e.tick(1);assert(e.window.funnyWeather.visible());
+    }
+});
+check('Tab into a filter, ordinary editors and forced scanner focus all protect writing',()=>{
+    for(const kind of ['tab','editor','scanner']) {
+        const e=environment({trigger:'both'},{scene:true});
+        if(kind==='tab')e.document.emit('keydown',{target:e.document.body,key:'Tab'});
+        const field={tagName:'INPUT',matches(selector){
+            if(kind==='editor' && selector.includes('.listFilter'))return false;
+            if(kind==='scanner' && selector.includes(':not([data-focus="forceFocus"])'))return false;
+            return selector.includes('input:read-write');
+        }};
+        e.document.activeElement=field;e.document.emit('focusin',{target:field});
+        e.tick(180000,180000);idleNotification(e);
+        assert(e.window.funnyScene.paused());assert.equal(e.visitors().length,0);assert.equal(e.timers.size,0);
+    }
+});
+check('v2 inserts a single non-blocking menu beside the bell and preserves pause and resume',()=>{
+    const header=[],bell={parentNode:{insertBefore(node,before){assert.equal(before,bell);header.push(node);}}};
+    const e=environment({mode:'selected',characters:['cat']},{scene:true,bell});
+    e.click();e.click();assert.equal(header.length,1);
+    const menu=header[0],actions=menu.children[1];
+    assert(!e.document.body.children.includes(menu));assert.equal(actions.className,'funny-actions');
+    menu.open=true;e.document.emit('pointerdown',e.event());assert(!menu.open);
+    menu.open=true;actions.children[1].emit('click');e.click();assert.equal(e.visitors().length,0);
+    assert(menu.className.includes('funny-paused'));assert(!menu.open);
+    actions.children[2].emit('click');assert(!menu.className.includes('funny-paused'));
+    e.click();assert.equal(e.visitors().length,1);assert.equal(header.length,1);
+});
+check('v2 pickers, dialogs, Aida and dragging release both controllers only after a fresh wait',()=>{
+    for(const kind of ['.v2-dropdown.open','.select2-container--open','dialog[open]','.datepick-popup','#v2-combo-options','dragstart','pointermove','aida']) {
+        const shell={},e=environment({trigger:'both',mode:'selected',characters:['elf','cat']},{v2:shell,scene:true,realWeather:true,random:()=>.5});
+        e.click();e.tick(40);assert(e.window.funnyWeather.visible());assert(e.visitors().length);
+        if(kind==='dragstart'||kind==='pointermove')e.document.emit(kind,e.event({buttons:1}));
+        else if(kind==='aida'){
+            shell.app.classList.add('v2-panel-open');shell.app.emit('transitionend',{target:shell.panel});
+            shell.panel.emit('pointerenter');
+        } else {
+            if(['.datepick-popup','#v2-combo-options'].includes(kind))shell.picker=kind;else shell.popup=kind;
+            e.document.emit('click');
+        }
+        e.tick(50);assert(e.window.funnyScene.paused(),kind);assert(!e.window.funnyWeather.visible());assert.equal(e.visitors().length,0);
+        e.tick(150000,150000);idleNotification(e);assert.equal(e.visitors().length,0);assert(!e.window.funnyWeather.visible());
+        shell.picker=shell.popup=null;e.document.emit('dragend');shell.panel.emit('pointerleave');e.tick(16);
+        assert(!e.window.funnyScene.paused());e.tick(89999,89999);assert.equal(e.visitors().length,0);
+        e.tick(1);assert(e.window.funnyWeather.visible());assert(e.visitors().length);
+    }
+});
+check('v2 controls use a forecast snapshot, a timed pause, tab mute and temporary gentle strength',()=>{
+    const shell={},storage=new Map(),settings={mode:'selected',characters:['cat','elf'],scoreKey:'profile',forecast:{expires:Infinity,icon:'rain',temperature:8.7},labels:{rain:'Rain',forecast:'Forecast',minute:'min'}};
+    const e=environment(settings,{v2:shell,scene:true,realWeather:true,storage,random:()=>.5});
+    e.click();e.tick(1800);const [summary,menu]=shell.menu.children;
+    assert(summary.title.includes('Forecast - Rain · 9 °C'));
+    const [pause,,resume,mute,gentle]=menu.children;
+    mute.emit('click');assert.equal(mute.attrs['aria-pressed'],'true');
+    assert(!e.window.funnyScene.cue(0,200,()=>{},'wind'));assert(!e.window.funnyScene.cue(1,200,()=>{},'elf'));
+    gentle.emit('click');assert(e.visitors().every(n=>n.className.includes('funny-gentle')));
+    pause.emit('click');assert(summary.title.includes('15 min'));
+    e.tick(61100,1000);assert(summary.title.includes('14 min'));assert(e.window.funnyScene.paused());
+    resume.emit('click');e.click();e.tick(1800);assert.equal(e.visitors().length,1);
+    const next=environment(settings,{scene:true,v2:{},storage});
+    assert(!next.window.funnyScene.gentle());assert(!next.window.funnyScene.cue(1,200,()=>{},'elf'));
+    const other=environment(settings,{scene:true,v2:{}});
+    assert(other.window.funnyScene.cue(1,200,()=>{},'elf'));
+});
+check('v2 first catch shows the score beside the bell, keeps the record in the menu and clears both on blur',()=>{
+    const shell={},e=environment({mode:'selected',characters:['cat'],labels:{caught:'Hit',escaped:'Out',best:'Best'}},{scene:true,v2:shell});
+    e.click();e.tick(1000);
+    const [summary,menu]=shell.menu.children;
+    assert.equal(summary.children.length,1);
+    const {x,y}=e.center(e.visitors()[0]);e.document.emit('pointermove',e.event({clientX:x,clientY:y}));
+    assert.equal(summary.children[1].children[0].textContent,'1');assert.equal(menu.children.at(-1).textContent,'Best: 1');
+    assert(!e.document.body.children.some(n=>n.className==='funny-stats'));
+    shell.menu.open=true;e.document.emit('toggle');e.tick(16);assert.equal(e.visitors().length,0);
+    menu.children[0].emit('click');e.document.emit('toggle');e.tick(16);
+    assert.equal(summary.children[1].children[0].textContent,'1');
+    e.window.emit('blur');assert.equal(summary.children.length,1);assert.equal(menu.children.length,5);
+});
+check('v2 stage keeps portals beneath the bar, spiders tethered to it and effects outside navigation',()=>{
+    const shell={},e=environment({mode:'selected',characters:['spiders']},{scene:true,v2:shell,realWeather:true});
+    const stage=e.window.funnyScene.stage();
+    assert.equal(stage.style.clipPath,'inset(54px 0px 0px 240px)');
+    e.click({clientX:40,target:shell.side});assert.equal(e.visitors().length,0);assert(!e.window.funnyWeather.visible());
+    e.click();e.tick(300);
+    const thread=stage.children.find(n=>n.className==='funny-spider-line');
+    assert.equal(thread.style.top,'54px');assert(e.center(e.visitors()[0]).y>186);
+    shell.app.classList.add('v2-panel-open');shell.app.emit('transitionend',{target:shell.panel});
+    assert.equal(stage.style.clipPath,'inset(54px 345px 0px 240px)');
+    e.tick(2000);assert(e.center(e.visitors()[0]).x<=640);assert(!stage.children.includes(thread));
+});
+check('v2 cats peek, ghosts pass behind the sidebar and nearby visitors jump on collapse',()=>{
+    for(const character of ['cat','ghost','elf']) {
+        const shell={},e=environment({mode:'selected',characters:[character]},{scene:true,v2:shell,random:()=>.5});
+        e.click();e.tick(800);
+        const actor=e.visitors()[0];
+        assert(e.center(actor).x<370);
+        if(character==='elf'){
+            shell.side.rect.right=shell.header.rect.left=0;
+            shell.app.emit('transitionend',{target:shell.side});
+            assert.equal(actor.attrs['data-reaction'],'jump');
+        } else {
+            e.tick(3700);
+            assert.equal(actor.attrs['data-panel'],character==='cat'?'cat':'pass');
+            assert(e.center(actor).x<240);
+            e.tick(2000);assert.equal(actor.attrs['data-panel'],'');assert(e.center(actor).x>=240);
+        }
+        assert.equal(e.visitors().length,1);
+    }
+});
+check('v2 Aida invites a single existing visitor, but actual panel focus has priority',()=>{
+    const shell={},e=environment({mode:'selected',characters:['elf']},{scene:true,v2:shell,random:()=>.5});
+    e.click({clientX:900});e.tick(1000);
+    shell.app.classList.add('v2-panel-open');shell.app.emit('transitionend',{target:shell.panel});
+    e.tick(1100);assert.equal(e.visitors().length,1);assert.equal(e.visitors()[0].attrs['data-panel'],'aida');
+    const field=new e.Element();shell.panel.appendChild(field);e.document.activeElement=field;
+    e.document.emit('focusin',{target:field});e.tick(16);
+    assert(e.window.funnyScene.paused());assert.equal(e.visitors().length,0);
 });
 check('a focused editor blocks visitors and standalone weather until a full idle interval after focusout',()=>{
     for(const mode of ['selected','off']) {
@@ -4012,4 +4172,411 @@ check('a snail cleans an actual zombie track where it crosses the ledge, then sh
     assert.equal(marked.length,1);assert(marked[0].className.includes('funny-zombie-track'));
     const at=e.center(snail);assert(Math.abs(parseFloat(marked[0].style.left)-at.x)<20);
     assert(snail.attrs['data-dust-nose']);e.tick(900);assert(!snail.attrs['data-dust-nose']);
+});
+
+/** One shared synthetic v2 page for deterministic encounters at fixed screen coordinates. */
+function workspaceFixture(config={}, settings={}) {
+    const shell={};
+    const e=environment({mode:'selected',characters:['elf'],sound:'no',scoreKey:'record',...settings},
+        {scene:true,v2:shell,place:true,random:()=>.5,...config});
+    const tab=new e.Element();
+    tab.isConnected=true;
+    tab.rect={left:300,right:430,top:66,bottom:99,width:130,height:33};
+    tab.computedStyle={getPropertyValue:()=>'#538ce0'};
+    shell.content.querySelector=selector=>selector.includes('.tab.selected')?tab:null;
+    const stage=e.window.funnyScene.stage();
+    const props=name=>stage.children.filter(n=>n.className.includes(name));
+    function collapse(){
+        shell.side.rect.right=shell.header.rect.left=60;
+        shell.app.emit('transitionend',{target:shell.side});
+    }
+    return Object.assign(e,{shell,stage,tab,props,collapse,place:e.window.place});
+}
+check('v2 paint follows the gremlin and elf back to the selected tab without mutating it',()=>{
+    const e=workspaceFixture(),imp=e.place('imp',320,222),elf=e.place('elf',455,170);
+    e.tick(900);
+    assert.equal(imp.node.attrs['data-scene-step'],'paint-run');
+    assert.equal(imp.node.style['--tab-paint'],'#538ce0');
+    assert(e.props('funny-paint-drop').length);
+    e.tick(6100);
+    assert(elf.node.history.some(([key,val])=>key==='data-scene-step'&&val==='restored'));
+    assert.equal(e.props('funny-tab-dab').length,0);
+    assert.equal(imp.node.style['--tab-paint'],undefined);
+    assert.equal(e.tab.children.length,0);assert.deepEqual(e.tab.attrs,{});
+    assert.equal(e.visitors().length,2);
+});
+check('v2 only visible selected tabs host a peek, and the same visitor emerges at the far end',()=>{
+    for(const kind of ['mouse','cat','blackcat','imp']) {
+        const e=workspaceFixture({random:()=>.8}),v=e.place(kind,320,185);
+        e.tick(550);assert.equal(v.node.attrs['data-scene-step'],'tab-peek',kind);
+        e.tick(1400);assert(Math.abs(v.x-410)<8,kind);assert.equal(v.node.attrs['data-scene-step'],'emerge');
+        e.document.emit('scroll');assert(!v.node.attrs['data-scene-step']);
+    }
+    const e=workspaceFixture({realWeather:true});e.window.funnyWeather.trigger('manual');
+    const v=e.place('cat',320,220);e.tick(100);assert(!v.weatherAct);
+});
+check('v2 moving or replacing the selected tab releases its visitors and borrowed paint',()=>{
+    for(const replace of [false,true]) {
+        const e=workspaceFixture(),v=e.place('imp',320,222);
+        e.tick(900);assert.equal(e.props('funny-tab-dab').length,1);
+        if(replace)e.shell.content.querySelector=()=>null;
+        else e.tab.rect={...e.tab.rect,left:380,right:510};
+        e.tick(340);assert.equal(e.props('funny-tab-dab').length,0);
+        assert(!v.weatherAct);assert(!v.node.style['--tab-paint']);
+    }
+});
+check('v2 toolbar snow grows once and reacts only on the falling path',()=>{
+    const e=workspaceFixture({realWeather:true,sky:{icon:'snow',temperature:-3}});
+    e.Element.prototype.getContext=()=>({clearRect(){},beginPath(){},arc(){},fill(){},stroke(){}});
+    e.window.funnyWeather.trigger('manual');
+    const sky=e.props('weather-layer')[0];
+    assert.equal(e.shell.menu.attrs['data-mood'],'cold');
+    assert(sky.children.some(n=>n.className.includes('snow-shelf')));
+    e.tick(17700,100);
+    const man=e.place('snowman',785,433);
+    e.tick(1920);assert(sky.children.some(n=>n.className.includes('snowball')));
+    e.tick(1100);assert.equal(man.node.attrs['data-snow-grown'],'true');
+    assert(!sky.children.some(n=>n.className.includes('snowball')));
+    e.window.emit('blur');assert.equal(e.stage.children.length,0);assert(!e.shell.menu.attrs['data-mood']);
+});
+check('v2 a snow shelf makes cats shake, penguins slide and bystanders dodge',()=>{
+    for(const [kind,pose] of [['cat','shake'],['penguin','slide'],['elf','scatter']]){
+        const e=workspaceFixture(),v=e.place(kind,700,400);
+        assert(!e.window.funnyEffects.landSnow(380,200,435,e.now()));
+        assert(e.window.funnyEffects.landSnow(700,300,410,e.now()));
+        assert.equal(v.node.attrs[kind==='cat'?'data-reaction':'data-weather-act'],pose);
+    }
+});
+check('v2 a sidebar web briefly holds one fly and snaps when the menu withdraws',()=>{
+    const e=workspaceFixture();
+    e.block.rect={left:380,right:490,top:130,bottom:168,width:110,height:38};
+    e.shell.content.querySelectorAll=()=>[e.block];
+    const spider=e.place('spiders',397,125);
+    e.tick(1600);assert.equal(e.props('funny-menu-web').length,1);
+    const fly=e.place('fly',295,134);
+    e.tick(250);assert.equal(fly.node.attrs['data-scene-step'],'snagged');
+    e.collapse();assert.equal(e.props('funny-web-snap').length,1);
+    assert(!fly.weatherAct);assert.equal(spider.node.attrs['data-reaction'],'swing');
+    e.tick(1050);assert.equal(e.props('funny-menu-web').length,0);
+});
+check('v2 a firefly attracts cats and repels vampires only in dark mode',()=>{
+    for(const dark of [false,true])for(const kind of ['cat','blackcat','vampire']){
+        const e=workspaceFixture();if(dark)e.document.documentElement.classList.add('v2-dark');
+        const v=e.place(kind,770,350);e.place('firefly',885,350);
+        e.tick(50);assert.equal(!!(kind==='vampire'?v.weatherAct:v.pursuit),dark);
+        if(dark&&kind==='vampire') assert(v.x<770);
+    }
+});
+check('v2 mice share the sidebar hole and a free cat guards it without blocking the entrance',()=>{
+    const e=workspaceFixture(),mouse=e.place('mouse',361,535);
+    mouse.born-=5500;e.tick(2300);
+    assert.equal(e.props('funny-menu-hole').length,1);
+    assert(mouse.holeEscaped);
+    const other=e.place('mouse',365,525);e.tick(1200);assert(other.holeEscaped);
+    const cat=e.place('cat',420,532);e.tick(2800);
+    assert.equal(cat.node.attrs['data-scene-step'],'tail-watch');assert(cat.node.style['--funny-tail-turn']);
+    e.collapse();assert(!cat.node.style['--funny-tail-turn']);assert(!e.props('funny-menu-hole').length);
+});
+check('v2 strong panel drafts affect free actors and loose leaves without starting a scene',()=>{
+    for (const [icon,speed,pose] of [['rain',24,'umbrella'],['wind',26,'flutter'],['rain',9,undefined]]){
+        const e=workspaceFixture({realWeather:true,sky:{icon,wind:speed}});
+        e.Element.prototype.getContext=()=>null;
+        let gust;
+        e.window.funnyWeather.trigger('manual');
+        const layer=e.props('weather-layer')[0];
+        layer.querySelectorAll=()=>[{animate:frames=>{gust=frames[1].translate;}}];
+        const v=e.place('imp',820,365);
+        e.tick(40);e.document.emit('pointermove',e.event());e.collapse();
+        assert.equal(v.node.attrs['data-reaction'],pose);
+        assert.equal(!!gust,speed>=20);assert(!e.window.funnyWeather.visible());
+        if(gust)assert(gust.startsWith('-'));
+        e.tick(2100);assert(!v.node.attrs['data-reaction']);
+        assert.equal(e.visitors().length,1);
+    }
+});
+check('v2 the icon responds to weather, wolf, a new record and pause without changing counts',()=>{
+    for(const record of [0,5]){
+        const e=workspaceFixture({realWeather:true,sky:{icon:'rain'},storage:new Map([['record',String(record)]])});
+        e.Element.prototype.getContext=()=>null;
+        e.window.funnyWeather.trigger('manual');
+        const icon=e.shell.menu;
+        assert.equal(icon.attrs['data-mood'],'rain');
+        const wolf=e.place('wolf',730,454);e.tick(50);assert.equal(icon.attrs['data-mood'],'fear');
+        const p=e.center(wolf.node);e.document.emit('pointermove',e.event({clientX:p.x,clientY:p.y}));e.tick(600);
+        assert.equal(icon.attrs['data-mood'],record?'':'smile');
+        e.tick(1800);assert(!icon.attrs['data-mood']);
+        icon.children[1].children[1].emit('click');assert.equal(icon.attrs['data-mood'],'sleep');
+        icon.children[1].children[2].emit('click');assert(!icon.attrs['data-mood']);
+    }
+});
+
+/** Actual v2 anchor shapes, with deterministic positions and no changes to application controls. */
+function landmarkFixture(weather='',temperature=14,value=.5) {
+    const e=workspaceFixture({weather,random:()=>value},{forecast:{temperature,expires:Infinity}});
+    const anchors=new Map();
+    function anchor(selector,left,top,width=24,height=22,text='') {
+        const node=new e.Element();
+        node.isConnected=true;node.rect={left,top,width,height,right:left+width,bottom:top+height};node.textContent=text;
+        if(!anchors.has(selector))anchors.set(selector,[]);
+        anchors.get(selector).push(node);
+        return node;
+    }
+    for(const root of [e.document,e.shell.content]){
+        const original=root.querySelectorAll;
+        root.querySelectorAll=selector=>anchors.get(selector)||original(selector);
+    }
+    if(weather)e.window.funnyWeather.visible=()=>true;
+    const chrome=name=>e.document.body.children.filter(n=>n.className.includes(name));
+    const refresh=()=>e.shell.app.emit('transitionend',{target:e.shell.side});
+    return Object.assign(e,{anchor,chrome,refresh});
+}
+check('v2 landmarks: an enlarged fly startles a cat without redirecting search or changing hit boxes',()=>{
+    const e=landmarkFixture(),icon=e.anchor('.v2-search-icon',342,15);
+    const fly=e.place('fly',355,136),cat=e.place('cat',463,175);cat.chaseAfter=2500;
+    e.tick(520);
+    assert.equal(fly.node.attrs['data-scene-step'],'lens');
+    assert(fly.y-fly.height >= e.shell.header.rect.bottom);
+    assert.equal(cat.node.attrs['data-reaction'],'startled');
+    assert(fly.node.children.some(n=>n.className==='funny-lens'));assert.equal(fly.width,58);
+    assert.equal(icon.children.length,0);assert.deepEqual(icon.attrs,{});
+    e.tick(1900);assert(!fly.node.children.some(n=>n.className==='funny-lens'));
+    assert.equal(e.visitors().length,2);
+});
+check('v2 landmarks: an existing elf and firefly follow the stolen bookmark and return it',()=>{
+    for(const friends of [true,false]){
+        const e=landmarkFixture();
+        const button=e.anchor('.v2-panel-toggle[aria-controls="v2-bookmark-panel"], .addBookmarkLink img',925,14);
+        const imp=e.place('imp',924,156);let elf,light;
+        if(friends){elf=e.place('elf',795,170);light=e.place('firefly',662,110);}
+        e.tick(700);
+        assert.equal(e.chrome('borrowed-star').length,1);assert.equal(imp.node.attrs['data-scene-step'],'star-thief');
+        if(friends)assert.equal(light.node.attrs['data-weather-act'],'bookmark-star');
+        e.tick(2300);
+        if(friends)assert(elf.node.history.some(([k,v])=>k==='data-scene-step'&&v==='return-star'));
+        else assert(e.props('burst-star').length);
+        assert.equal(e.chrome('borrowed-star').length,0);
+        assert.equal(e.visitors().length,friends?3:1);assert.deepEqual(button.attrs,{});
+    }
+});
+check('v2 landmarks: the frog hops between numbers, the penguin glides only in snow',()=>{
+    for(const [kind,weather] of [['frog','rain'],['penguin','snow'],['penguin','rain']]){
+        const e=landmarkFixture(weather);
+        const page=e.anchor('.pages a',300,235,30,26,'1');
+        e.anchor('.pages a',340,235,30,26,'2');e.anchor('.pages a',380,235,30,26,'3');
+        e.anchor('.pages a',420,235,30,26,'>');
+        const v=e.place(kind,314,202);
+        e.tick(240);
+        if(kind==='penguin'&&weather==='rain'){assert.notEqual(v.node.attrs['data-weather-act'],'page-slide');continue;}
+        assert.equal(v.node.attrs['data-scene-step'],kind==='frog'?'hop-pages':'glide-pages');
+        if(kind==='frog')assert(v.y<v.weatherAct.y-15);
+        e.tick(1000);assert(Math.abs(v.x-395)<16);
+        assert(e.props(kind==='frog'?'page-ring':'page-frost').length>=2);
+        assert.equal(page.textContent,'1');e.document.emit('scroll');assert(!e.props('funny-page-').length);
+    }
+});
+check('v2 landmarks: switching the user menu theme reuses the same actors and original deadlines',()=>{
+    for(const [dark,cast] of [[true,['bat','firefly','cat']],[false,['vampire','ghost','blackcat']]]){
+        const e=landmarkFixture();
+        if(!dark){e.document.documentElement.classList.add('v2-dark');e.refresh();}
+        const actors=cast.map((kind,i)=>e.place(kind,315+245*i,220)),born=actors.map(v=>v.born);
+        if(!dark)actors[0].perch={block:e.tab};
+        e.shell.header.querySelector=selector=>selector.includes('v2-theme-toggle')?e.tab:null;
+        e.shell.popup='.v2-dropdown.open';e.refresh();e.tick(650);assert(!e.visitors().length);
+        e.document.documentElement.classList[dark?'add':'remove']('v2-dark');
+        e.shell.popup=null;e.refresh();
+        assert.deepEqual(e.visitors(),actors.map(v=>v.node));assert.deepEqual(actors.map(v=>v.born),born);
+        if(!dark)assert(!actors[0].perch && actors[0].lightCloak);
+        assert.deepEqual(actors.map(v=>v.node.attrs['data-light']),dark?['wake','shine','squint']:['cover','pale','squint']);
+        e.tick(1500);assert(actors.every(v=>!v.lightCloak&&!v.node.attrs['data-light']));
+    }
+});
+check('v2 landmarks: menus never resume a cast after blur, a long pause or no theme change',()=>{
+    for(const reason of ['blur','wait','same']){
+        const e=landmarkFixture();e.place('cat',362,450);
+        e.shell.header.querySelector=()=>e.tab;e.shell.popup='.v2-dropdown.open';e.refresh();
+        if(reason==='blur'){e.window.emit('blur');e.window.emit('focus');}
+        if(reason==='wait')e.tick(10100,100);
+        if(reason!=='same')e.document.documentElement.classList.add('v2-dark');
+        e.shell.popup=null;e.refresh();assert(!e.visitors().length);
+    }
+});
+check('v2 landmarks: cell arrows are decorative and a replaced button releases the pose',()=>{
+    for(const kind of ['imp','ghost']){
+        const e=landmarkFixture(),button=e.anchor('button.v2-cell-more',790,190);
+        const v=e.place(kind,793,244);e.tick(550);
+        assert.equal(v.node.attrs['data-scene-step'],'pull-arrows');
+        button.isConnected=false;e.tick(400);assert(!v.weatherAct);assert.deepEqual(button.attrs,{});
+    }
+});
+check('v2 landmarks: a hidden acorn falls on collapse, the mouse and squirrel race to it',()=>{
+    const e=landmarkFixture(),icon=e.anchor('.v2-nav li > div > .arrow',18,196);
+    const squirrel=e.place('squirrel',332,205);
+    e.tick(1400);assert.equal(e.chrome('funny-stashed').length,1);assert.deepEqual(icon.attrs,{});
+    const mouse=e.place('mouse',291,327);e.collapse();e.tick(40);
+    assert.equal(mouse.node.attrs['data-weather-act'],'acorn-run');assert.equal(squirrel.node.attrs['data-weather-act'],'acorn-chase');
+    assert(e.props('funny-acorn').length);e.tick(2450);assert.equal(mouse.node.attrs['data-weather-act'],'stolen-acorn');
+    assert(!e.props('funny-acorn').length);e.window.emit('blur');assert(!e.chrome('funny-stashed').length);
+});
+check('v2 landmarks: row ice and species tracks require visible sub-zero weather and yield to scroll',()=>{
+    for(const kind of ['penguin','wolf','polarbear'])for(const temp of [-3,0]){
+        const e=landmarkFixture('clouds',temp);
+        const row=e.anchor('table.listTable tbody > tr',275,251,600,29);
+        const v=e.place(kind,322,222);e.tick(450);
+        if(temp===0){assert(!e.props('funny-row-ice').length);continue;}
+        const track=e.props('funny-row-ice')[0];assert.equal(track.attrs['data-track'],kind);
+        e.tick(1200);assert(parseFloat(track.style['--track'])>0);
+        assert.equal(v.node.attrs['data-scene-step'],kind==='wolf'?'lose-footing':'ice-'+kind);
+        assert.deepEqual(row.attrs,{});e.document.emit('scroll');assert(!e.props('funny-row-ice').length);
+    }
+});
+check('v2 landmarks: eyes under the avatar belong to a real ghost and scare a wolf only once',()=>{
+    const e=landmarkFixture();e.anchor('.v2-user > .v2-dropdown-toggle',882,9,32,32);
+    const ghost=e.place('ghost',885,131);e.tick(500);assert.equal(ghost.node.attrs['data-scene-step'],'avatar-peek');
+    assert.equal(e.chrome('avatar-eyes').length,1);
+    const wolf=e.place('wolf',730,120);e.tick(80);assert(wolf.knowsGhosts);
+    const until=wolf.frightUntil;e.tick(400);assert.equal(wolf.frightUntil,until);assert.equal(e.visitors().length,2);
+    e.document.emit('pointermove',e.event({clientX:ghost.x,clientY:ghost.y}));
+    assert(!ghost.leaving);
+    e.document.activeElement={tagName:'TEXTAREA'};e.document.emit('focusin');
+    assert(!e.chrome('avatar-eyes').length);assert(!e.visitors().length);
+});
+
+// Short v2 plays use real cast members. Exercise both the approach and the release of every prop.
+check('v2 plays: one spider lifts a passenger two or three rows and a broken thread drops it safely',()=>{
+    for(const snap of [false,true]) {
+        const e=landmarkFixture('',14,snap ? .1 : .5);
+        for(let i=0;i<4;i++)e.anchor('td.rowtools-column .toolbar-btn',792,162+i*39,28,28);
+        const spider=e.place('spiders',806,121),rider=e.place(snap?'mouse':'chick',806,293);
+        e.tick(810);
+        assert.equal(spider.weatherAct.kind,'silk-lift');assert(rider.y<260 && rider.y>191);
+        assert(e.props('lift-line').length===1);
+        e.tick(1450);assert(Math.abs(rider.y-(snap?293:176))<8);
+        assert.equal(rider.node.attrs['data-scene-step'],snap?'tumble':'on-silk');
+        e.tick(475);assert(!spider.weatherAct && !e.props('lift-line').length);assert.equal(e.visitors().length,2);
+    }
+});
+check('v2 plays: a sort image guides the march, the gremlin bumps once and neutral sorting is ignored',()=>{
+    for(const direction of ['down','up','none']){
+        const e=landmarkFixture(),arrow=e.anchor('th .sortBtn',792,112,16,16);
+        const src='icon_sort'+(direction==='none'?'':'_'+direction)+(direction==='up'?'_1224123456':'')+'.gif';
+        arrow.setAttribute('src',src);
+        const elf=e.place('elf',800,direction==='up'?344:170);
+        const imp=e.place('imp',800,direction==='up'?170:344);
+        e.tick(320);
+        if(direction==='none'){assert(!elf.weatherAct && !imp.weatherAct);continue;}
+        assert.equal(elf.node.attrs['data-scene-step'],'march-'+direction);
+        assert.equal(imp.node.attrs['data-scene-step'],direction==='up'?'march-down':'march-up');
+        e.tick(440);assert.equal(imp.node.attrs['data-scene-step'],'bumped');
+        e.tick(800);assert(!elf.weatherAct && !imp.weatherAct);assert.equal(arrow.getAttribute('src'),src);
+    }
+});
+check('v2 plays: the sidebar shadow requires darkness and a mouse, and vanishes on a light theme',()=>{
+    for(const setup of ['light','dark','alone']){
+        const e=landmarkFixture();
+        if(setup!=='light'){e.document.documentElement.classList.add('v2-dark');e.refresh();}
+        const light=e.place('firefly',408,172);
+        if(setup!=='alone')e.place('mouse',303,172);
+        const cat=e.place('cat',342,259);
+        e.tick(850);assert.equal(e.chrome('giant-mouse').length,setup==='dark'?1:0);
+        if(setup!=='dark') continue;
+        assert.equal(cat.node.attrs['data-scene-step'],'shadow-fright');
+        e.document.documentElement.classList.remove('v2-dark');e.refresh();e.tick(50);
+        assert(!e.chrome('giant-mouse').length && !light.weatherAct);
+    }
+});
+check('v2 plays: in the absence of a suitable play the cat still chases the mouse immediately',()=>{
+    const e=landmarkFixture(),cat=e.place('cat',718,169),mouse=e.place('mouse',858,185);
+    e.tick(30);
+    assert.equal(cat.pursuit.other,mouse);
+    assert(!cat.landmarkDone && !mouse.landmarkDone);
+});
+check('v2 plays: a snowy bridge supports the squirrel and releases both actors when either card moves',()=>{
+    const e=landmarkFixture('snow clouds',-3);
+    e.anchor('.portal > .legend',346,222,225,38);
+    const right=e.anchor('.portal > .legend',602,222,231,38);
+    const spider=e.place('spiders',522,208),squirrel=e.place('squirrel',471,202);
+    e.tick(2000);assert.equal(squirrel.node.attrs['data-scene-step'],'tightrope');
+    assert(squirrel.x>550 && squirrel.y>203);
+    assert.equal(e.props('funny-bridge')[0].firstChild.firstChild.attrs.class,'snowy');
+    assert(squirrel.node.style['--funny-tail-turn']);
+    right.rect={...right.rect,top:257};e.tick(360);
+    assert(!spider.weatherAct && !squirrel.weatherAct && !e.props('funny-bridge').length);
+    assert(!squirrel.node.style['--funny-tail-turn']);
+});
+check('v2 plays: the empty bookmarks panel hosts a nest with an acorn or a stolen twig',()=>{
+    for(const kind of ['imp','squirrel']){
+        const e=landmarkFixture();
+        e.shell.panel.className='v2-side-panel v2-bookmark-panel';
+        e.shell.app.classList.add('v2-panel-open');e.refresh();
+        const hint=e.anchor('.v2-panel-open .v2-bookmark-panel .v2-bookmarks-empty',656,98,288,36);
+        const bird=e.place('robin',593,161),guest=e.place(kind,512,234);
+        e.tick(3010);assert.equal(e.chrome('funny-nest')[0].children.length,3);
+        e.tick(1160);assert.equal(guest.node.attrs['data-scene-step'],kind==='imp'?'nest-thief':'nest-acorn');
+        if(kind==='imp')assert(guest.node.children.some(c=>c.className==='funny-stolen-twig'));
+        else assert.equal(e.chrome('funny-nest')[0].children.length,4);
+        hint.isConnected=false;e.tick(450);assert(!bird.weatherAct && !guest.weatherAct && !e.chrome('funny-nest').length);
+    }
+});
+check('v2 plays: one Aida glint lands on each eligible species without touching the button',()=>{
+    for(const [kind,pose] of [['ghost','fade'],['imp','hair'],['firefly','bright'],['snowman','thaw']]){
+        const e=landmarkFixture(),button=e.anchor('a.v2-aida-toggle',749,9,83,36);
+        const v=e.place(kind,817,159);e.tick(300);
+        assert.equal(e.chrome('aida-glint').length,1);assert(!v.node.attrs['data-scene-step']);
+        e.tick(1600);assert.equal(v.node.attrs['data-scene-step'],'spark-'+pose);
+        assert.equal(e.props('melt-pool').length,kind==='snowman'?1:0);
+        assert.deepEqual(button.attrs,{});assert.equal(e.visitors().length,1);
+        e.window.emit('blur');assert(!e.chrome('aida-glint').length && !e.props('melt-pool').length);
+    }
+});
+check('v2 plays: a running gutter attracts a frog but sends a cat around the spray',()=>{
+    for(const kind of ['cat','frog']){
+        const e=landmarkFixture('rain clouds');
+        let running=true;
+        e.window.funnyWeather.gutterNear=()=>({x:784,y:270,valid:()=>running});
+        const v=e.place(kind,kind==='cat'?699:784,250);
+        e.tick(860);
+        assert.equal(v.node.attrs['data-scene-step'],kind==='cat'?'skip-water':'shower');
+        if(kind==='cat')assert(v.y>305);else assert.equal(e.props('page-ring').length,1);
+        running=false;e.tick(50);assert(!v.weatherAct);
+    }
+});
+check('v2 plays: the mouse lifts a corner, the ghost peeks and the cat flattens only the overlay',()=>{
+    const e=landmarkFixture(),card=e.anchor('.portal > .legend, .singleView, .document',528,186,320,240);
+    const mouse=e.place('mouse',798,214),ghost=e.place('ghost',720,174),cat=e.place('cat',694,271);
+    e.tick(1500);assert.equal(ghost.node.attrs['data-scene-step'],'paper-peek');assert(e.props('paper-fold').length);
+    e.tick(1300);assert.equal(cat.node.attrs['data-scene-step'],'paper-paw');
+    assert(e.props('paper-fold')[0].className.includes('funny-flatten'));
+    e.tick(950);assert(!mouse.weatherAct && !e.props('paper-fold').length);
+    assert.deepEqual(card.attrs,{});assert.equal(card.children.length,0);assert.equal(e.visitors().length,3);
+});
+check('v2 plays: no props when the route crosses the pointer or a user is editing',()=>{
+    const e=landmarkFixture();
+    e.anchor('a.v2-aida-toggle',481,384,42,37);
+    const v=e.place('snowman',322,198);
+    e.tick(2000);assert(!v.weatherAct && !e.chrome('aida-glint').length);
+    e.document.activeElement={tagName:'TEXTAREA'};e.document.emit('focusin');
+    e.tick(61000,1000);assert(!e.visitors().length && !e.chrome('aida-glint').length);
+});
+check('v2 plays: actual accumulated rain activates the portal stream, frost replaces it and blur removes it',()=>{
+    for(const temperature of [8,-2]){
+        const e=workspaceFixture({realWeather:true,sky:{icon:'rain',temperature,wind:0}});
+        e.Element.prototype.getContext=()=>({clearRect(){},beginPath(){},moveTo(){},lineTo(){},stroke(){}});
+        const card=new e.Element(),heading=new e.Element();card.appendChild(heading);heading.isConnected=true;
+        card.rect={left:460,top:192,right:760,bottom:342,width:300,height:150};
+        heading.rect={...card.rect,bottom:226,height:34};
+        e.shell.content.querySelectorAll=s=>s.includes('.portal > .legend')?[heading]:[];
+        const api=e.window.funnyWeather;
+        api.trigger('manual');e.tick(6500,50);
+        assert(!api.gutterNear(757,351,25));
+        e.tick(15200,50);
+        const bank=e.props('weather-layer')[0].children.find(n=>n.className==='funny-weather-bank');
+        const stream=api.gutterNear(757,351,25);
+        assert(bank.children.some(c=>c.className===(temperature<0?'funny-weather-frozen-gutter':'funny-weather-gutter')));
+        if(temperature<0)assert(!stream);
+        else{
+            assert(stream && stream.valid());
+            heading.isConnected=false;assert(!stream.valid());
+        }
+        e.window.emit('blur');assert(!api.gutterNear(757,351,25));assert(!e.props('weather-layer').length);
+    }
 });

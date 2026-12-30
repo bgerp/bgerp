@@ -328,6 +328,7 @@ class cms_Library extends embed_Manager
 
         $rec = self::accessRecord($id);
         if (self::hasAccessContext($rec) && (!self::canViewAccessContext($rec) || self::getDriverFileErrors($mvc->fetch($id)))) {
+            core_Users::forceLogin(null);
             error('403 Недостъпен ресурс');
         }
     }

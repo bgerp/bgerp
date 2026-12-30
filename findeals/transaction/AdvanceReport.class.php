@@ -8,7 +8,7 @@
  * @package   findeals
  *
  * @author    Ivelin Dimov <ivelin_pdimov@abv.com>
- * @copyright 2006 - 2016 Experta OOD
+ * @copyright 2006 - 2026 Experta EOOD
  * @license   GPL 3
  *
  * @since     v 0.1
@@ -74,7 +74,7 @@ class findeals_transaction_AdvanceReport extends acc_DocumentTransactionSource
                 
                 // Корекция на стойности при нужда
                 if (isset($dRec1->correctProducts) && countR($dRec1->correctProducts)) {
-                    $correctionEntries = acc_transaction_ValueCorrection::getCorrectionEntries($dRec1->correctProducts, $dRec1->productId, $dRec1->expenseItemId, $dRec1->quantity, $dRec1->allocationBy);
+                    $correctionEntries = acc_transaction_ValueCorrection::getExactCorrectionEntries($dRec1->correctProducts, $dRec1->productId, $dRec1->expenseItemId, $dRec1->quantity, $amountAllocated, $dRec1->allocationBy);
                     if (countR($correctionEntries)) {
                         $entries = array_merge($entries, $correctionEntries);
                     }

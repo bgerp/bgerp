@@ -27,6 +27,29 @@
         filter: contrast(0.35) brightness(1.95);
     }
 
+    /* Виртуалната таблица в прегледа на Excel, ODS и CSV. */
+    #spreadsheet {
+        --ink: #e2e8f0;
+        --line: #303f51;
+        --accent: #60d3c7;
+        --head: #27374b;
+        background: #192331;
+    }
+    #spreadsheet p, #sheetCanvas [role=row] > .label, #sheetCalculated { color: #c1ccdc; }
+    #sheetCanvas [role=row] > .gutter, #sheetNav button { border-right-color: #485b72; }
+    #sheetCanvas .letters .label { border-bottom-color: #485b72; }
+    #sheetCanvas .headings, #sheetPopup, #sheetNav button[aria-current=true] { background: #1f2c3d; }
+    #sheetCanvas .axis { background: #19333c; }
+    #sheetCanvas [role=row] > .label.axis { color: #b6f4eb; background: #205050; }
+    #sheetCanvas .letters > .gutter { color: #10252a; }
+    #sheetCanvas [aria-selected=true] { background: #1f4549; }
+    #sheetCanvas .missing, #sheetIndexed { color: #ffd28b; }
+    #sheetIndexed { background: #403422; }
+    #sheetPopup, #sheetNav { border-color: #485b72; }
+    @media (hover: hover) {
+        #sheetCanvas [role=gridcell]:hover { background-color: #2b3c52; }
+    }
+
     body a:not(.fileInfo a) {
         color: #86c2ff !important;
     }

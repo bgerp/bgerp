@@ -805,72 +805,53 @@ li.color-orange {
   padding: 3px; }
 
 /*
- * бързо меню - Ctrl+K
+ * бързо търсене - Ctrl+K
  */
-#quick-menu {
-  width: 480px;
-  max-width: 90vw;
-  margin: 12vh auto auto;
-  padding: 8px;
-  box-sizing: border-box;
-  background-color: white;
-  border: 1px solid #aaaaaa;
-  border-radius: 6px;
-  box-shadow: 0 8px 30px rgba(0, 0, 0, 0.3); }
-  #quick-menu::backdrop {
-    background: rgba(0, 0, 0, 0.25); }
-  #quick-menu input {
-    box-sizing: border-box;
-    width: 100%;
-    padding: 8px;
-    font-size: 1.2em; }
-  #quick-menu a {
-    display: flex;
-    justify-content: space-between;
-    padding: 6px 8px;
-    color: #333333 !important;
-    text-decoration: none;
-    border-radius: 4px; }
-    #quick-menu a:hover {
-      background-color: #f1f1f1; }
-    #quick-menu a.selected {
-      background-color: #dde6f0; }
-  #quick-menu small {
-    margin-left: 15px;
-    color: #666666; }
+  .search-options .menu-holder a.selected {
+    background-color: #dde6f0; }
+  .search-options .menu-holder.quick-typing {
+    width: calc(100vw - 80px);
+    box-shadow: 0 0 0 200vmax rgba(0, 0, 0, 0.35); }
 
-#quick-menu-list {
-  max-height: 50vh;
-  margin-top: 6px;
+.quick-search {
+  width: 0;
+  min-width: 100%;
+  max-height: calc(100vh - 240px);
   overflow-y: auto; }
 
-.quick-menu-empty {
-  padding: 6px 8px;
-  color: #666666; }
+@media screen and (min-width: 600px) {
+  .search-options .menu-holder.quick-typing {
+    width: 480px; } }
 
-.quick-menu-group {
-  padding: 8px 8px 3px;
+.quick-search a {
+  display: flex;
+  justify-content: space-between;
+  margin: 2px 0;
+  border-left: 4px solid #2085ca; }
+  .quick-search a.quick-search-tab {
+    border-left-color: #e48027; }
+  .quick-search a.quick-search-class {
+    border-left-color: #888888; }
+  .quick-search a span {
+    padding-left: 5px;
+    font-weight: bold; }
+  .quick-search a small {
+    margin-left: 15px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    color: #666666; }
+
+.quick-search-title {
+  margin-top: 5px;
+  padding: 6px 3px 3px;
   font-size: 0.9em;
   font-weight: bold;
+  color: #666666;
+  border-top: 1px solid #dddddd; }
+
+.quick-search-empty {
+  padding: 3px;
   color: #666666; }
-
-#quick-menu .quick-menu-item {
-  margin: 2px 0 2px 8px;
-  font-weight: bold;
-  border-left: 4px solid #2085ca;
-  border-radius: 0 4px 4px 0; }
-
-#quick-menu .quick-menu-tab {
-  margin: 1px 0 1px 28px;
-  padding: 4px 8px;
-  font-size: 0.95em;
-  border-left: 4px solid #e48027;
-  border-radius: 0 4px 4px 0; }
-
-#quick-menu .quick-menu-docs {
-  margin-top: 6px;
-  border-top: 1px solid #dddddd;
-  border-radius: 0; }
 
 .menuDivider {
   height: 1px;

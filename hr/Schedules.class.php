@@ -36,7 +36,7 @@ class hr_Schedules extends core_Master
     /**
      * @todo Чака за документация...
      */
-    public $details = 'hr_ScheduleDetails,Calendar=hr_Schedules';
+    public $details = 'hr_ScheduleRules,hr_ScheduleDetails,Calendar=hr_Schedules';
     
     
     /**
@@ -106,6 +106,7 @@ class hr_Schedules extends core_Master
     public function description()
     {
         $this->FLD('name', 'varchar', 'caption=Наименование, width=100%,mandatory');
+        $this->FLD('kind', 'enum(days=По дни от седмицата,period=По период)', 'caption=Описание,notNull,value=period,maxRadio=2,columns=2,silent,removeAndRefreshForm=nonWorking,hint=По период е за смени на няколко дни без връзка със седмицата');
         $this->FLD('nonWorking', 'set(holiday=Празниците,non-working=Неработните,saturday=Съботите,sunday=Неделите,working=Работните)', 'caption=Изключване на');
         $this->FLD('parentId', 'key(mvc=hr_Schedules,select=name,allowEmpty)', 'caption=Наследява,autohide');
 
@@ -122,7 +123,7 @@ class hr_Schedules extends core_Master
     { 
         static $cache = array();
         
-        $key = "{$id}:{$from}:{$to}";
+        $key = "{$id}:{$from}:{$to}" . ($forStatistic ? ':s' : '');
 
         if(isset($cache[$key]) && $doCache) {
 
@@ -146,6 +147,16 @@ class hr_Schedules extends core_Master
         $h24 = 24*60*60; // Секунди в едно денонощие
  
         $rec = self::fetch($id);
+
+        if (($rec->kind ?? null) == 'days') {
+            $ints = self::getIntervalsByDays($rec, $fromTs, $toTs, $forStatistic, $doCache);
+            if ($doCache) {
+                $cache[$key] = $ints;
+                core_Cache::set('work_schedule', $key, $ints, 10);
+            }
+
+            return clone $ints;
+        }
         
         // Ако имаме родителски график, вземаме го него за база
         if(isset($rec->parentId)) {
@@ -236,6 +247,62 @@ class hr_Schedules extends core_Master
     
 
     /**
+     * Дали графикът е описан по дни от седмицата
+     *
+     * @param int $id
+     *
+     * @return bool
+     */
+    public static function isByDays($id)
+    {
+        return self::fetchField($id, 'kind') == 'days';
+    }
+
+
+    /**
+     * Работните интервали на график, описан по дни от седмицата
+     */
+    private static function getIntervalsByDays($rec, $fromTs, $toTs, $forStatistic, $doCache)
+    {
+        // Смяната от предишния ден може да свършва в периода
+        $fromDay = dt::addDays(-1, date('Y-m-d', $fromTs), false);
+
+        $res = new core_Intervals();
+        foreach (self::getShiftsByDay($rec, $fromDay, date('Y-m-d', $toTs), $forStatistic, $doCache) as $dayInts) {
+            foreach ($dayInts as $int) {
+                $begin = max($int[0], $fromTs);
+                $end = min($int[1], $toTs);
+                if ($begin < $end) {
+                    $res->add($begin, $end);
+                }
+            }
+        }
+
+        return $res;
+    }
+
+
+    /**
+     * Смените на график, описан по дни от седмицата, към деня, в който започват
+     *
+     * @return array - [ден => [[начало, край], ...]]
+     */
+    private static function getShiftsByDay($rec, $fromDay, $toDay, $forStatistic = false, $doCache = true)
+    {
+        $base = array();
+        if (isset($rec->parentId)) {
+            // С ден запас от двете страни, за да се виждат целите смени
+            $parentFrom = dt::addDays(-1, $fromDay, false);
+            $parentTo = dt::addDays(1, $toDay, false);
+            $parent = self::getWorkingIntervals($rec->parentId, $parentFrom, $parentTo, $forStatistic, $doCache);
+            $base = hr_ScheduleRules::splitByDay($parent->getFrame(strtotime($parentFrom), strtotime("{$parentTo} 23:59:59")));
+        }
+
+        return hr_ScheduleRules::getIntervalsByDay($rec->id, $fromDay, $toDay, $base, $forStatistic);
+    }
+
+
+    /**
      * Добавя записа към списъка с интервали
      */
     private static function addInterval($ints, $dRec, $fromTs, $toTs, $forStatistic = false)
@@ -280,6 +347,26 @@ class hr_Schedules extends core_Master
     public function on_AfterPrepareSingle($mvc, $res, $data)
     {
 
+    }
+
+
+    /**
+     * След подготовка на формата за добавяне и редактиране
+     */
+    protected static function on_AfterPrepareEditForm($mvc, &$data)
+    {
+        $form = $data->form;
+        $id = $form->rec->id ?? null;
+        if (!$id) {
+            $form->setDefault('kind', 'days');
+        } elseif (hr_ScheduleRules::fetchField("#scheduleId = {$id}", 'id') || hr_ScheduleDetails::fetchField("#scheduleId = {$id}", 'id')) {
+            // Въведените редове са само за избрания начин
+            $form->setReadOnly('kind');
+        }
+
+        if (($form->rec->kind ?? null) == 'days') {
+            $form->setField('nonWorking', 'input=none');
+        }
     }
 
 
@@ -395,6 +482,15 @@ class hr_Schedules extends core_Master
             $data->Calendar[(int) substr($day, 8)] = substr($time, 0, 5);
         }
 
+        if ($data->scheduleId && self::isByDays($data->scheduleId)) {
+            // Долепените смени са отделни, всяка в деня, в който започва
+            $data->CalendarHours = self::getDayHours($data->scheduleId, $firstDay, $lastDay);
+            $data->Calendar = array();
+            foreach ($data->CalendarHours as $day => $hours) {
+                $data->Calendar[$day] = substr($hours, 0, 5);
+            }
+        }
+
         list($data->CalendarYear, $data->CalendarMonth) = explode('-', $firstDay);
 
         $data->CalendarFirstDay = $firstDay;
@@ -403,6 +499,26 @@ class hr_Schedules extends core_Master
     }
     
     
+    /**
+     * Началото и краят на работата по дни - за график, описан по дни от седмицата
+     *
+     * @return array - [ден от месеца => '08:30–18:00']
+     */
+    private static function getDayHours($id, $firstDay, $lastDay)
+    {
+        $res = array();
+        foreach (self::getShiftsByDay(self::fetch($id), $firstDay, $lastDay) as $day => $dayInts) {
+            if (countR($dayInts)) {
+                $last = end($dayInts);
+                // 23:59:59 е краят на денонощието
+                $res[(int) substr($day, 8)] = date('H:i', $dayInts[0][0]) . '–' . (date('H:i:s', $last[1]) == '23:59:59' ? '24:00' : date('H:i', $last[1]));
+            }
+        }
+
+        return $res;
+    }
+
+
     /**
      * Рендира данните
      */
@@ -461,7 +577,7 @@ class hr_Schedules extends core_Master
                     } else {
                         $color = "background-color: var(--ui-section-bg, hsl(0, 0%, 90%)); color: hsl($c, 100%, var(--shift-text-lightness, 20%))";
                     }    
-                    $add = "<span class='add' style='font-size:0.9em; padding:2px; border-radius:5px; {$color}'>" .  $time  . "</span>{$shiftName}";
+                    $add = "<span class='add' style='font-size:0.9em; padding:2px; border-radius:5px; {$color}'>" . ($data->CalendarHours[$cDay] ?? $time) . "</span>{$shiftName}";
                     $dayColor = '';
                 } else {
                     if(isset($dStatus->specialDay) && $dStatus->specialDay == 'holiday') {

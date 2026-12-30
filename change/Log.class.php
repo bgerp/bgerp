@@ -30,6 +30,10 @@ class change_Log extends core_Manager
      * Ключа на последната версия
      */
     const LAST_VERSION_STRING = 'lastVer';
+
+
+    /** Записи без история в текущата заявка, до първата им промяна. */
+    private static $withoutVersions = array();
     
     
     /**
@@ -121,7 +125,8 @@ class change_Log extends core_Manager
         }
 
         // Новодобавените полета трябва да следват индексите на вече записаните версии
-        $logRec = !empty($userFields) ? static::getRec($docClassId, $oldRec->id ?? null) : null;
+        $stored = static::getRec($docClassId, $oldRec->id, '*') ?: array();
+        $logRec = reset($stored);
         $versionIndex = countR($logRec->value ?? null);
 
         // Обхождаме масива с полетата
@@ -178,7 +183,7 @@ class change_Log extends core_Manager
             $rec = new stdClass();
             
             // Вземаме записа
-            $sRec = static::getRec($docClassId, $oldRec->id, $field);
+            $sRec = $stored[$field] ?? null;
             
             // Ако има запис за съответното поле
             if ($sRec) {
@@ -209,6 +214,7 @@ class change_Log extends core_Manager
             $recsArr[] = $rec;
         }
         
+        unset(self::$withoutVersions[$docClassId . '_' . $oldRec->id]);
         $versionArr = change_Log::getFirstAndLastVersion($docClassId, $oldRec->id);
         
         if (!empty($versionArr['first']) && isset($rec)) {
@@ -1139,38 +1145,21 @@ class change_Log extends core_Manager
     {
         $resRecArr = null;
 
-        // Масива със записите
-        static $allRecsArr = array();
-        
         $str = $docClass . '_' . $docId;
-        
-        $recsArr = $allRecsArr[$str] ?? null;
-        
-        // Ако не е сетнат
-        if ($recsArr !== false) {
-            
-            // Вземаме всички записи за съответния клас и документ
-            $query = static::getQuery();
-            $query->where(array("#docClass = '[#1#]'", $docClass));
-            $query->where(array("#docId = '[#1#]'", $docId));
-            
-            // Обхождаме резултата
-            while ($rec = $query->fetch()) {
-                
-                // Добавяме в масива
-                $recsArr[$rec->field] = $rec;
-            }
-            
-            $allRecsArr[$str] = $recsArr;
-            
-            // Ако няма резултат връщаме FALSE
-            if (!$recsArr) {
-                $allRecsArr[$str] = false;
-            }
+        if (isset(self::$withoutVersions[$str])) {
+            return false;
         }
-        
-        if (($allRecsArr[$str] ?? null) === false) {
-            
+
+        $recsArr = array();
+        $query = static::getQuery();
+        $query->where(array("#docClass = '[#1#]'", $docClass));
+        $query->where(array("#docId = '[#1#]'", $docId));
+        while ($rec = $query->fetch()) {
+            $recsArr[$rec->field] = $rec;
+        }
+        if (!$recsArr) {
+            self::$withoutVersions[$str] = true;
+
             return false;
         }
         

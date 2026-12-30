@@ -1263,4 +1263,124 @@ abstract class deals_DealBase extends core_Master
 
         return $res;
     }
+
+
+    /**
+     * Създава и контира приключващи документи за намерените сделки
+     *
+     * Пропускат се тези, в чиято нишка има контиращ документ на заявка/чернова
+     *
+     * @param array             $foundDealsArr - записи на сделки от този клас
+     * @param deals_ClosedDeals $ClosedDeals   - мениджър на приключващите документи
+     * @param int               $limit         - колко най-много да се приключат
+     *
+     * @return void
+     */
+    protected function closeFoundDeals($foundDealsArr, $ClosedDeals, $limit)
+    {
+        $now = dt::now();
+        $today = dt::today();
+
+        // В кои нишки от посочените сделки има контиращи документи на заявка/чернова
+        $closeDealThreads = arr::extractValuesFromArray($foundDealsArr, 'threadId');
+        $contoClasses = core_Classes::getOptionsByInterface('acc_TransactionSourceIntf', 'id');
+        $cQuery = doc_Containers::getQuery();
+        $cQuery->where("#state IN ('pending', 'draft')");
+        $cQuery->in('docClass', $contoClasses);
+        $cQuery->show('threadId,docClass,docId');
+        $cQuery->in('threadId', $closeDealThreads);
+        $draftAndPendingDocuments = $draftAndPendingDates = array();
+        while($cRec = $cQuery->fetch()){
+            $draftAndPendingDocuments[$cRec->docClass][$cRec->docId] = $cRec->threadId;
+        }
+
+        // От нишките в които има контиращи документи на заявка/чернова
+        // се извличат вальора и логистичните дати и се групират в масив по нишката
+        foreach ($draftAndPendingDocuments as $dClass => $docArr){
+            $documentDateFields = array();
+            $DClass = cls::get($dClass);
+            if(isset($DClass->valiorFld)){
+                $documentDateFields[] = $DClass->valiorFld;
+            }
+            if(cls::haveInterface('store_iface_DocumentIntf', $DClass)){
+                $documentDateFields = array_merge($documentDateFields, array_keys($DClass->getShipmentDateFields()));
+            }
+            if(countR($documentDateFields)){
+                $dQuery = $DClass->getQuery();
+                $dQuery->in('id', array_keys($docArr));
+                $showFields = implode(',', $documentDateFields) . ",threadId";
+                $dQuery->show($showFields);
+
+                while($dRec = $dQuery->fetch()){
+                    foreach ($documentDateFields as $dField){
+                        if(!empty($dRec->{$dField})){
+                            $draftAndPendingDates[$dRec->threadId][] = $dRec->{$dField};
+                        } elseif($dField == $DClass->valiorFld){
+                            $draftAndPendingDates[$dRec->threadId][] = $today;
+                        }
+                    }
+                }
+            }
+        }
+
+        $count = 0;
+        foreach ($foundDealsArr as $dRec){
+            $closeErr = $ClosedDeals->getContoBtnErrStr((object)array('threadId' => $dRec->threadId));
+           if(!empty($closeErr)) continue;
+
+            // Ако в нишката на сделката има контиращ документ на заявка/чернова
+            if(array_key_exists($dRec->threadId, $draftAndPendingDates)){
+                // Ако поне една от датите им е след СЕГА, няма да се бие нотификация
+                // т.е ще се бие нотификацията САМО ако всички дати са в миналото
+                $datesAfterNow = array_filter($draftAndPendingDates[$dRec->threadId], function($a) use ($now){return $a >= $now;});
+
+                if(!countR($datesAfterNow)){
+                    $notificationUrl = array('doc_Containers', 'list', "threadId" => $dRec->threadId);
+                    // Изпращане на нотификация на създателя ѝ, че няма да се затвори автоматично докато има документи на чернова/заявка
+                    bgerp_Notifications::add("|*#{$this->getHandle($dRec->id)} |не може да бъде автоматично приключена, защото има счетоводни документи на заявка/чернова", $notificationUrl, $dRec->createdBy);
+                }
+
+                // При всички положения няма да се приключва сделката
+                continue;
+            }
+
+            // Ако в сделката няма счетоводни/контиращи документи
+            try {
+
+                // Създава се нов приключващ документ и се контира
+                $count++;
+                $closeId = $ClosedDeals->create($this->className, $dRec);
+                $ClosedDeals->conto($closeId);
+                $ClosedDeals->logWrite('Автоматично контиране на документа', $closeId);
+
+                // Достигне ли се до желаната бройка - спира се до тук
+                if($count >= $limit) break;
+            } catch (core_exception_Expect $e) {
+                reportException($e);
+            }
+        }
+    }
+
+
+    /**
+     * Сделка с контиран приключващ документ не може да се оттегли - показва се грешка
+     *
+     * @param stdClass $rec
+     *
+     * @return bool
+     */
+    protected function checkClosingDocBeforeReject($rec)
+    {
+        if(isset($this->closeDealDoc)){
+            $CloseDoc = cls::get($this->closeDealDoc);
+            $closedDocRec = $CloseDoc->fetch("#docClassId = {$this->getClassId()} AND #docId = {$rec->id} AND #state = 'active'");
+            if($closedDocRec){
+                core_Statuses::newStatus( "Документа не може да се оттегли, докато е контиран|*  <b>#{$CloseDoc->getHandle($closedDocRec->id)}</b>", 'error');
+
+                return false;
+            }
+        }
+
+        return true;
+    }
 }

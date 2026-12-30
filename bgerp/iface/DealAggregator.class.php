@@ -10,7 +10,7 @@
  * @package   bgerp
  *
  * @author    Ivelin Dimov <ivelin_pdimov@gmail.com>
- * @copyright 2006 - 2015 Experta OOD
+ * @copyright 2006 - 2026 Experta EOOD
  * @license   GPL 3
  *
  * @since     v 0.1
@@ -28,7 +28,7 @@ class bgerp_iface_DealAggregator
      * Задава стойност на пропърти, ако няма
      *
      * @param string $name  - име на пропърти
-     * @param string $value - стойност
+     * @param mixed  $value - стойност
      *
      * @return void
      */
@@ -45,7 +45,7 @@ class bgerp_iface_DealAggregator
      * Задава стойност на пропърти
      *
      * @param string $name  - име на пропърти
-     * @param string $value - стойност
+     * @param mixed  $value - стойност
      *
      * @return void
      */
