@@ -2848,6 +2848,12 @@ td.keylist-group > div {
 @media screen {
   table.listTable {
     background-color: var(--ui-surface); }
+      table.listTable > tbody > tr[class^="state-"]:not([data-document-handle]) > td:first-child:not(.rowtools-column):not(.mergedDetailWideTD),
+      table.listTable > tbody > tr[class*=" state-"]:not([data-document-handle]) > td:first-child:not(.rowtools-column):not(.mergedDetailWideTD) {
+        padding-left: 10px !important; }
+
+  .modern-v2 .vislog-browser {
+    white-space: nowrap; }
 
   .formFields table.typeTable {
     border: 1px solid var(--ui-border-strong) !important; }
@@ -2876,6 +2882,9 @@ td.keylist-group > div {
 
     .v2-content .frontTooltip {
       line-height: 0; }
+    .v2-content div.richtext:has(+ .endTooltip, + .additionalInfo-holder),
+    .v2-content span:has(+ .endTooltip, + .additionalInfo-holder) > div.richtext:only-child {
+      display: inline; }
       .v2-content .scrolling-holder .tab-control.alphabet > .tab-row {
         box-sizing: border-box; }
       .v2-content .scrolling-holder .tab-control.alphabet > div.tab-page {
@@ -3116,7 +3125,9 @@ table.listTable {
       padding: 16px;
       white-space: normal;
       overflow-wrap: anywhere;
-      outline-offset: -3px; } }
+      outline-offset: -3px; }
+      .v2-cell-dialog .v2-cell-content table {
+        overflow-wrap: break-word; } }
 
 @media screen {
   .narrow .v2-cell-dialog {
@@ -3406,6 +3417,12 @@ td.rowtools-column > a.linkWithIcon:focus-visible {
   .modal-toolbar.twoColsContext.iw-contextMenu .context-column > .button {
     min-height: 44px; } }
 
+  .narrow.modern-v2 .modal-toolbar.twoColsContext.iw-contextMenu .context-column {
+    display: block;
+    max-width: none; }
+    .narrow.modern-v2 .modal-toolbar.twoColsContext.iw-contextMenu .context-column.sideBorder {
+      border-left: none;
+      padding-left: 0; }
   .narrow.modern-v2 .modal-toolbar.twoColsContext.iw-contextMenu.iw-dropdown-open.iw-two-columns {
     display: grid !important;
     width: 100%;
@@ -3415,6 +3432,10 @@ td.rowtools-column > a.linkWithIcon:focus-visible {
     column-gap: 4px; }
     .narrow.modern-v2 .modal-toolbar.twoColsContext.iw-contextMenu.iw-dropdown-open.iw-two-columns .context-column {
       display: contents; }
+    .narrow.modern-v2 .modal-toolbar.twoColsContext.iw-contextMenu.iw-dropdown-open.iw-two-columns .context-column > * {
+      grid-column: 1; }
+    .narrow.modern-v2 .modal-toolbar.twoColsContext.iw-contextMenu.iw-dropdown-open.iw-two-columns .context-column.sideBorder > * {
+      grid-column: 2; }
     .narrow.modern-v2 .modal-toolbar.twoColsContext.iw-contextMenu.iw-dropdown-open.iw-two-columns .button.fright[id^="btnDelete"] {
       grid-column: 2;
       grid-row: -2; }
@@ -6700,6 +6721,14 @@ div.folder-cover {
       .narrow .v2-content .user-profile .groupList:has(table, img, iframe, .nowrap),
       .narrow .v2-content .user-profile .scrolling-holder {
         overflow-x: auto; }
+      .narrow .v2-content div.folder-cover .groupList table,
+      .narrow .v2-content div.folder-cover .scrolling-holder table,
+      .narrow .v2-content .user-profile .groupList table,
+      .narrow .v2-content .user-profile .scrolling-holder table {
+        overflow-wrap: break-word; }
+      .narrow .v2-content div.folder-cover .groupList td.dt + td,
+      .narrow .v2-content .user-profile .groupList td.dt + td {
+        overflow-wrap: anywhere; }
       .narrow .v2-content div.folder-cover .block_title,
       .narrow .v2-content div.folder-cover .group-link,
       .narrow .v2-content div.folder-cover .groupTitle,
@@ -6712,6 +6741,10 @@ div.folder-cover {
       background: var(--ui-surface) !important;
       border: 1px solid var(--ui-border);
       border-radius: 8px; }
+      .narrow .v2-content .user-profile .colabFolders {
+        overflow-x: auto; }
+        .narrow .v2-content .user-profile .colabFolders > table {
+          min-width: 0 !important; }
       .narrow .v2-content .user-profile .user-title {
         height: auto;
         padding: 12px;
@@ -6788,6 +6821,14 @@ fieldset.top-tab-content + fieldset.top-tab-content {
     .portal.acc-summary .summary-group:first-child,
     .top-tab-content .detail-info .summary-group:first-child {
       margin-top: 8px; }
+    @media screen {
+      .portal.acc-summary .summary-group,
+  .top-tab-content .detail-info .summary-group {
+    overflow-x: auto; }
+      .portal.acc-summary .summary-group > .accTitle,
+      .top-tab-content .detail-info .summary-group > .accTitle {
+        position: sticky;
+        left: 0; } }
   .portal.acc-summary .accTitle,
   .portal.acc-summary .table-title,
   .top-tab-content .detail-info .accTitle,

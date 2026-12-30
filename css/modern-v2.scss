@@ -175,12 +175,13 @@ html {
 }
 
 /* Ред със състояние: плътна лента отляво и лек фон в същия цвят. */
+$row-stripe-width: 4px;
 @mixin v2-row($c) {
     --ui-row-hover: #{rgba($c, 0.12)};
     --ui-row-action-hover: #{rgba($c, 0.14)};
     background-color: rgba($c, 0.07) !important;
     > td:first-child {
-        box-shadow: inset 4px 0 0 $c;
+        box-shadow: inset $row-stripe-width 0 0 $c;
     }
 }
 
@@ -2370,7 +2371,18 @@ td.keylist-group > div {
 @media screen {
     table.listTable {
         background-color: $ui-surface;
+
+        // Лентата е вътре в клетката. В документите старият стил оставя само 3px.
+        > tbody > tr[class^="state-"]:not([data-document-handle]),
+        > tbody > tr[class*=" state-"]:not([data-document-handle]) {
+            > td:first-child:not(.rowtools-column):not(.mergedDetailWideTD) {
+                padding-left: $row-stripe-width + 6px !important;
+            }
+        }
     }
+
+    // BRID е един етикет и когато няма връзка към записа на браузъра.
+    .modern-v2 .vislog-browser { white-space: nowrap; }
 
     // В type_Table полетата са без рамки. Самите клетки очертават и празните редове.
     .formFields table.typeTable {
@@ -2410,6 +2422,11 @@ td.keylist-group > div {
     .v2-content {
         // Изместената надолу икона в последния ред не трябва да добавя височина за превъртане.
         .frontTooltip { line-height: 0; }
+        // Крайният хинт следва последния ред и когато стойността е обвита в span.
+        div.richtext:has(+ .endTooltip, + .additionalInfo-holder),
+        span:has(+ .endTooltip, + .additionalInfo-holder) > div.richtext:only-child {
+            display: inline;
+        }
         .scrolling-holder .tab-control.alphabet {
             // На телефон редът е широк 100%, включително отстъпа при долните табове.
             > .tab-row { box-sizing: border-box; }
@@ -2679,6 +2696,7 @@ table.listTable {
             white-space: normal;
             overflow-wrap: anywhere;
             outline-offset: -3px;
+            table { overflow-wrap: break-word; }
         }
     }
 }
@@ -2812,7 +2830,7 @@ table.listTable > thead > tr > th:has(> .rowtools > a:focus-visible > .sortBtn) 
 $single-row-action: "span:only-child > a.linkWithIcon:only-child:empty";
 body.modern-v2 .listRows > table.listTable {
     // Заглавието и действията отстъпват еднакво място за цветната лента.
-    --rowtools-inset: 4px;
+    --rowtools-inset: #{$row-stripe-width};
     &.listAction { --rowtools-inset: 8px; }
     > thead > tr > th > img[src*="/tools"] {
         margin-left: var(--rowtools-inset);
@@ -2998,6 +3016,14 @@ td.rowtools-column > a.linkWithIcon:focus-visible {
 }
 
 .narrow.modern-v2 .modal-toolbar.twoColsContext.iw-contextMenu {
+    .context-column {
+        display: block;
+        max-width: none;
+        &.sideBorder {
+            border-left: none;
+            padding-left: 0;
+        }
+    }
     &.iw-dropdown-open.iw-two-columns {
         display: grid !important;
         width: 100%;
@@ -3006,7 +3032,9 @@ td.rowtools-column > a.linkWithIcon:focus-visible {
         grid-auto-flow: column;
         column-gap: 4px;
         .context-column { display: contents; }
-        // Оттеглянето е последно вдясно и при нечетен брой действия.
+        .context-column > * { grid-column: 1; }
+        .context-column.sideBorder > * { grid-column: 2; }
+        // Оттеглянето остава долу вдясно и при различен брой действия в двете колони.
         .button.fright[id^="btnDelete"] {
             grid-column: 2;
             grid-row: -2;
@@ -6264,6 +6292,10 @@ div.folder-cover {
             .groupList:has(table, img, iframe, .nowrap), .scrolling-holder {
                 overflow-x: auto;
             }
+            // При anywhere таблицата може да свие цяла колона до една буква.
+            .groupList table, .scrolling-holder table { overflow-wrap: break-word; }
+            // Дългите стойности до етикет (напр. имейл) остават в ширината на визитката.
+            .groupList td.dt + td { overflow-wrap: anywhere; }
             .block_title, .group-link, .groupTitle { white-space: normal; }
         }
         .user-profile {
@@ -6271,6 +6303,11 @@ div.folder-cover {
             background: $ui-surface !important;
             border: 1px solid $ui-border;
             border-radius: $ui-radius;
+            .colabFolders {
+                overflow-x: auto;
+                // Списъкът е с една колона и не изисква зададените от шаблона 440px.
+                > table { min-width: 0 !important; }
+            }
             .user-title {
                 height: auto;
                 padding: 12px;
@@ -6344,6 +6381,14 @@ fieldset.top-tab-content + fieldset.top-tab-content {
         background: $ui-surface;
         &:first-child {
             margin-top: 8px;
+        }
+        @media screen {
+            // Всяка сметка се превърта отделно, а името ѝ остава на място.
+            overflow-x: auto;
+            > .accTitle {
+                position: sticky;
+                left: 0;
+            }
         }
     }
     .accTitle, .table-title {
