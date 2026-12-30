@@ -255,7 +255,7 @@ class purchase_CustomsDeclarations extends deals_CustomsDeclarationMaster
             if (!empty($rec->agentPurchaseId)) {
                 $purchaseState = purchase_Purchases::fetchField($rec->agentPurchaseId, 'state');
                 $row->agentPurchaseId = ht::createElement('span', array('class' => "state-{$purchaseState} document-handler"), purchase_Purchases::getLink($rec->agentPurchaseId));
-                if ($rec->state == 'closed' && round(($rec->amountDeal ?? 0) - $amountAgent, 2) > 0) {
+                if (in_array($purchaseState, array('active', 'closed')) && round(($rec->amountDeal ?? 0) - $amountAgent, 2) > 0) {
                     $row->agentPurchaseId = ht::createHint($row->agentPurchaseId, 'Митото и ДДС-то още не са приети изцяло от посредника', 'warning', false);
                 }
             }
@@ -328,7 +328,7 @@ class purchase_CustomsDeclarations extends deals_CustomsDeclarationMaster
     {
         // Към посредник се прехвърля само контирана и неплатена декларация, която още не е прехвърлена
         if ($action == 'transfertoagent' && isset($rec) && $requiredRoles != 'no_one') {
-            if (($rec->state ?? null) != 'active' || !empty($rec->agentPurchaseId) || empty($rec->amountDeal) || !empty(round($rec->amountPaid ?? 0, 2)) || acc_Periods::isClosed($rec->valior)) {
+            if (($rec->state ?? null) != 'active' || !empty($rec->agentPurchaseId) || empty($rec->amountDeal) || !empty(round($rec->amountPaid ?? 0, 2))) {
                 $requiredRoles = 'no_one';
             }
         }
@@ -559,10 +559,6 @@ class purchase_CustomsDeclarations extends deals_CustomsDeclarationMaster
 
             return "|Прехвърлената митническа декларация не е активна{$handle}";
         }
-        if (acc_Periods::isClosed($rec->valior)) {
-
-            return "|Митническата декларация е в затворен период{$handle}";
-        }
         if (!empty(round($rec->amountPaid ?? 0, 2))) {
 
             return "|По митническата декларация има плащане{$handle}";
@@ -573,7 +569,7 @@ class purchase_CustomsDeclarations extends deals_CustomsDeclarationMaster
             return "|Контирайте или оттеглете неконтирания документ към митническата декларация|*: #{$docHandle}!";
         }
 
-        // Прехвърля се точно начисленото
+        // Погасява се точно начисленото
         $amounts = $this->getAgentAmounts($rec);
         $dQuery = purchase_PurchasesDetails::getQuery();
         $dQuery->where(array('#requestId = [#1#]', $pRec->id));
@@ -595,7 +591,7 @@ class purchase_CustomsDeclarations extends deals_CustomsDeclarationMaster
      * @param stdClass $rec
      * @param string|null $exceptClass - клас и ид на протокол, който да не се брои
      * @param int|null $exceptId
-     * @return array - duty и vat => сума, която вече не е по декларацията
+     * @return array - duty и vat => сума, която вече се дължи на посредника
      */
     public function getAcceptedByAgent($rec, $exceptClass = null, $exceptId = null)
     {
@@ -645,16 +641,15 @@ class purchase_CustomsDeclarations extends deals_CustomsDeclarationMaster
 
 
     /**
-     * Защо не може да се контира или оттегли протокол в нишката на покупката от посредника
+     * Защо не може да се контира протокол в нишката на покупката от посредника
      *
      * Протокол, който не приема и не връща мито или ДДС, не засяга декларацията.
      *
      * @param deals_ServiceMaster $Service
      * @param stdClass $sRec
-     * @param bool $isReject - ще се оттегля
      * @return string|null
      */
-    public function getAgentServiceError($Service, $sRec, $isReject = false)
+    public function getAgentServiceError($Service, $sRec)
     {
         $firstDoc = !empty($sRec->threadId) ? doc_Threads::getFirstDocument($sRec->threadId) : null;
         $pRec = (is_object($firstDoc) && $firstDoc->isInstanceOf('purchase_Purchases')) ? $firstDoc->fetch() : null;
@@ -671,13 +666,7 @@ class purchase_CustomsDeclarations extends deals_CustomsDeclarationMaster
 
             return null;
         }
-        if ($isReject) {
-            // Покупката вече е оттеглена и декларацията е отвързана
-            if (!in_array($pRec->state, array('active', 'closed')) || ($rec->agentPurchaseId ?? null) != $pRec->id) {
-
-                return null;
-            }
-        } elseif ($error = $this->getAgentPurchaseError($pRec)) {
+        if ($error = $this->getAgentPurchaseError($pRec)) {
 
             return $error;
         }
@@ -687,8 +676,7 @@ class purchase_CustomsDeclarations extends deals_CustomsDeclarationMaster
         $accepted = $this->getAcceptedByAgent($rec, $Service->className, $sRec->id);
         foreach ($changed as $type => $amount) {
             $max = $amounts[$type] ?? 0;
-            $newAmount = $isReject ? $accepted[$type] : round($accepted[$type] + $sign * $amount, 2);
-            $accepted[$type] = min($max, max(0, $newAmount));
+            $newAmount = round($accepted[$type] + $sign * $amount, 2);
 
             // При възстановяване на цялата нишка връщането може да е преди приемането
             if (($newAmount < -0.01 && empty($sRec->_reconto)) || $newAmount - $max > 0.01) {
@@ -697,40 +685,16 @@ class purchase_CustomsDeclarations extends deals_CustomsDeclarationMaster
             }
         }
 
-        return $this->getAgentRecontoError($rec, $accepted);
-    }
-
-
-    /**
-     * Защо декларацията не може да се реконтира, ако приетото от посредника стане $accepted
-     *
-     * Проверява се предварително, защото реконтирането първо изтрива старата контировка.
-     *
-     * @param stdClass $rec
-     * @param array $accepted - duty и vat
-     * @return string|null
-     */
-    private function getAgentRecontoError($rec, $accepted)
-    {
-        $handle = '|*: #' . $this->getHandle($rec->id) . '!';
-        if (acc_Periods::isClosed($rec->valior)) {
-
-            return "|Митническата декларация е в затворен период{$handle}";
-        }
-
-        $clone = clone $rec;
-        $clone->_acceptedByAgent = $accepted;
-
-        return $this->getTransactionError($clone);
+        return null;
     }
 
 
     /**
      * Синхронизира декларацията с покупката от посредника
      *
-     * При активиране на покупката декларацията се приключва, а приетите мито и ДДС излизат от контировката ѝ
+     * Декларацията се приключва, когато посредникът е приел цялото мито и ДДС, защото тогава салдото ѝ е нула
      * (@see purchase_transaction_CustomsDeclaration::redirectAgentEntries).
-     * При оттегляне на покупката декларацията се отвързва, отваря се и контировката ѝ се връща.
+     * При оттегляне на покупката декларацията се отвързва и отваря. Контировката ѝ не се променя.
      *
      * @param int $purchaseId
      * @return void
@@ -755,44 +719,73 @@ class purchase_CustomsDeclarations extends deals_CustomsDeclarationMaster
         $rec->agentFolderId = $isRejected ? null : $pRec->folderId;
 
         $isPosted = in_array($rec->state, array('active', 'closed'));
-        $oldAmount = round($rec->amountAgent ?? 0, 2);
         $rec->amountAgent = $isPosted ? round(array_sum($this->getAcceptedByAgent($rec)), 2) : 0;
 
         $fields = 'agentPurchaseId,agentFolderId,amountAgent,modifiedOn,modifiedBy';
-        $newState = in_array($pRec->state, array('active', 'closed')) ? 'closed' : 'active';
+        $isAccepted = !empty($rec->amountAgent) && round(array_sum($this->getAgentAmounts($rec)) - $rec->amountAgent, 2) <= 0;
+        $newState = $isAccepted ? 'closed' : 'active';
         if ($isPosted && $rec->state != $newState) {
             $rec->state = $newState;
-            $rec->closedOn = ($newState == 'closed') ? max($rec->valior, $pRec->valior ?? dt::today()) : null;
+            $rec->closedOn = ($newState == 'closed') ? max($rec->valior, $pRec->valior ?? '', dt::today()) : null;
             $fields .= ',state,closedOn';
         }
         $this->save($rec, $fields);
 
         if (strpos($fields, 'closedOn') !== false) {
-            $this->logWrite(($newState == 'closed') ? 'Приключване след прехвърляне към посредник' : 'Отваряне след оттегляне на покупката от посредник', $rec->id);
-        }
-        if ($oldAmount != $rec->amountAgent) {
-            acc_Journal::reconto($rec->containerId);
+            $this->logWrite(($newState == 'closed') ? 'Приключване след прехвърляне към посредник' : 'Отваряне след оттегляне на приетото от посредник', $rec->id);
         }
         doc_DocumentCache::cacheInvalidation($rec->containerId);
     }
 
 
     /**
-     * Може ли да се оттегли покупката от посредника - контировката на декларацията се връща
+     * Приетите мито и ДДС като доставени артикули - в журнала те са по 457, където няма артикул
      *
-     * @param int $purchaseId
-     * @return bool
+     * @param stdClass $pRec - покупката от посредника
+     * @return array
      */
-    public function checkBeforeAgentReject($purchaseId)
+    public function getAcceptedProducts($pRec)
     {
-        $rec = $this->fetch(array('#agentPurchaseId = [#1#]', $purchaseId), '*', false);
-        if (is_object($rec) && !empty(round($rec->amountAgent ?? 0, 2)) && ($error = $this->getAgentRecontoError($rec, array('duty' => 0, 'vat' => 0)))) {
-            core_Statuses::newStatus($error, 'error');
+        $res = array();
+        $rec = $this->fetch($pRec->customsDeclarationId, '*', false);
+        if (!is_object($rec) || ($rec->agentPurchaseId ?? null) != $pRec->id) {
 
-            return false;
+            return $res;
         }
 
-        return true;
+        $accepted = $this->getAcceptedByAgent($rec);
+        foreach (self::getAgentProducts($rec) as $productId => $type) {
+            $query = purchase_PurchasesDetails::getQuery();
+            $query->where(array('#requestId = [#1#] AND #productId = [#2#]', $pRec->id, $productId));
+            $quantity = array_sum(arr::extractValuesFromArray($query->fetchAll(), 'quantity'));
+            $total = $this->getAmountsFromDetails($rec, clone $query)[$type] ?? 0;
+            if (empty($accepted[$type]) || empty($quantity) || empty($total)) {
+                continue;
+            }
+
+            $price = $total / $quantity;
+            $res[$productId] = (object) array('productId' => $productId, 'amount' => $accepted[$type], 'quantity' => round($accepted[$type] / $price, 5), 'price' => $price);
+        }
+
+        return $res;
+    }
+
+
+    /**
+     * Приключената декларация не пречи да се оттегли приетото от посредника - след това тя се отваря
+     *
+     * @param mixed $closedItems - затворените пера в контировката
+     * @param stdClass|null $pRec - покупката от посредника
+     * @return void
+     */
+    public static function ignoreClosedItem(&$closedItems, $pRec)
+    {
+        if (is_array($closedItems) && !empty($pRec->customsDeclarationId)) {
+            $itemRec = acc_Items::fetchItem('purchase_CustomsDeclarations', $pRec->customsDeclarationId);
+            if (is_object($itemRec)) {
+                unset($closedItems[$itemRec->id]);
+            }
+        }
     }
 
 

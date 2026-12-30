@@ -1509,12 +1509,6 @@ abstract class deals_CustomsDeclarationMaster extends deals_DealBase
                 $row->{$fld} = ht::styleNumber($Double->toVerbal($amount), $amount, $color);
             }
 
-            // Прехвърленото към посредника вече не е начислено тук
-            $amountAgent = round($rec->amountAgent ?? 0, 2);
-            if (!empty($amountAgent)) {
-                $amount = round(($rec->amountDeal ?? 0) - $amountAgent, 2);
-                $row->amountDeal = !empty($amount) ? ht::styleNumber($Double->toVerbal($amount), $amount) : null;
-            }
             $row->currencyId = $currencyCode;
 
             // Цялата сума на фактурата с услугите и ДДС, във валутата ѝ

@@ -636,6 +636,9 @@ class purchase_Purchases extends deals_DealMaster
         $result->set('contoActions', $actions);
 
         $shippedProducts = purchase_transaction_Purchase::getShippedProducts($entries, $rec);
+        if (!empty($rec->customsDeclarationId)) {
+            $shippedProducts += cls::get('purchase_CustomsDeclarations')->getAcceptedProducts($rec);
+        }
         $result->set('shippedProducts', $shippedProducts);
     }
     
@@ -1032,52 +1035,24 @@ class purchase_Purchases extends deals_DealMaster
 
 
     /**
-     * Преди оттегляне
+     * След намиране на затворените пера в контировката
      */
-    public static function on_BeforeReject(core_Mvc $mvc, &$res, $id)
+    protected static function on_AfterGetClosedItemsInTransaction($mvc, &$res, $id)
     {
-        $rec = $mvc->fetchRec($id);
-        if (!empty($rec->customsDeclarationId) && !cls::get('purchase_CustomsDeclarations')->checkBeforeAgentReject($rec->id)) {
-
-            return false;
-        }
+        purchase_CustomsDeclarations::ignoreClosedItem($res, $mvc->fetchRec($id));
     }
 
 
     /**
-     * След оттегляне - митническата декларация се отвързва
+     * След оттегляне - връзката с митническата декларация се маха и при възстановяване покупката е обикновена
      */
     protected static function on_AfterReject($mvc, &$res, $id)
     {
         $rec = $mvc->fetchRec($id);
         if (!empty($rec->customsDeclarationId)) {
             cls::get('purchase_CustomsDeclarations')->syncAgentPurchase($rec->id);
-        }
-    }
-
-
-    /**
-     * Преди възстановяване - митническата декларация може вече да е платена или прехвърлена към друга покупка
-     */
-    protected static function on_BeforeRestore($mvc, &$res, $id)
-    {
-        $rec = $mvc->fetchRec($id);
-        if (!empty($rec->customsDeclarationId) && ($error = cls::get('purchase_CustomsDeclarations')->getAgentPurchaseError($rec))) {
-            core_Statuses::newStatus($error, 'error');
-
-            return false;
-        }
-    }
-
-
-    /**
-     * След възстановяване - митническата декларация се свързва отново
-     */
-    protected static function on_AfterRestore($mvc, &$res, $id)
-    {
-        $rec = $mvc->fetchRec($id);
-        if (!empty($rec->customsDeclarationId)) {
-            cls::get('purchase_CustomsDeclarations')->syncAgentPurchase($rec->id);
+            $rec->customsDeclarationId = null;
+            $mvc->save_($rec, 'customsDeclarationId');
         }
     }
 }
