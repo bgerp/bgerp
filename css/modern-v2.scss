@@ -6642,14 +6642,16 @@ $v2-filter-width: unquote("calc(var(--two-cols-filter-width, 0px)*1 - var(--two-
         /* PHPSass смята max() за Sass функция при интерполация, затова стойността е директно с unquote */
         --two-cols-filter-field-width: unquote("max(var(--two-cols-filter-left-field-width, 400px), var(--two-cols-filter-right-field-width, 400px))");
     }
+    // Изравняването ползва само свободното място, за да не избута обобщението извън панела
     .listFilter {
-        flex-basis: $v2-filter-width;
-        min-width: $v2-filter-width;
+        flex: 0 1 $v2-filter-width;
+        min-width: unquote("var(--two-cols-filter-width, 0px)");
+        > form { width: 100%; }
         .vFormField {
-            width: $v2-filter-width;
-            min-width: $v2-filter-width;
+            width: 100%;
+            min-width: unquote("var(--two-cols-filter-width, 0px)");
             > tbody {
-                grid-template-columns: $v2-filter-left $v2-filter-right;
+                grid-template-columns: unquote("minmax(var(--two-cols-filter-left-width, 0px), #{$v2-filter-left}) minmax(var(--two-cols-filter-right-width, 0px), #{$v2-filter-right})");
             }
         }
     }

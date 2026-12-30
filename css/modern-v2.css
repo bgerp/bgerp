@@ -7209,13 +7209,15 @@ table.keylist.autoRadioGroup td,
      */
     --two-cols-filter-field-width: max(var(--two-cols-filter-left-field-width, 400px), var(--two-cols-filter-right-field-width, 400px)); }
   .wide.modern-v2 .twoColsFilter.twoColsFilterActive .listFilter {
-    flex-basis: calc(var(--two-cols-filter-width, 0px)*1 - var(--two-cols-filter-left-field-width, 0px)*1 - var(--two-cols-filter-right-field-width, 0px)*1 + 2*max(var(--two-cols-filter-left-field-width, 400px), var(--two-cols-filter-right-field-width, 400px)));
-    min-width: calc(var(--two-cols-filter-width, 0px)*1 - var(--two-cols-filter-left-field-width, 0px)*1 - var(--two-cols-filter-right-field-width, 0px)*1 + 2*max(var(--two-cols-filter-left-field-width, 400px), var(--two-cols-filter-right-field-width, 400px))); }
+    flex: 0 1 calc(var(--two-cols-filter-width, 0px)*1 - var(--two-cols-filter-left-field-width, 0px)*1 - var(--two-cols-filter-right-field-width, 0px)*1 + 2*max(var(--two-cols-filter-left-field-width, 400px), var(--two-cols-filter-right-field-width, 400px)));
+    min-width: var(--two-cols-filter-width, 0px); }
+    .wide.modern-v2 .twoColsFilter.twoColsFilterActive .listFilter > form {
+      width: 100%; }
     .wide.modern-v2 .twoColsFilter.twoColsFilterActive .listFilter .vFormField {
-      width: calc(var(--two-cols-filter-width, 0px)*1 - var(--two-cols-filter-left-field-width, 0px)*1 - var(--two-cols-filter-right-field-width, 0px)*1 + 2*max(var(--two-cols-filter-left-field-width, 400px), var(--two-cols-filter-right-field-width, 400px)));
-      min-width: calc(var(--two-cols-filter-width, 0px)*1 - var(--two-cols-filter-left-field-width, 0px)*1 - var(--two-cols-filter-right-field-width, 0px)*1 + 2*max(var(--two-cols-filter-left-field-width, 400px), var(--two-cols-filter-right-field-width, 400px))); }
+      width: 100%;
+      min-width: var(--two-cols-filter-width, 0px); }
       .wide.modern-v2 .twoColsFilter.twoColsFilterActive .listFilter .vFormField > tbody {
-        grid-template-columns: calc(var(--two-cols-filter-left-width, 0px)*1 - var(--two-cols-filter-left-field-width, 0px)*1 + max(var(--two-cols-filter-left-field-width, 400px), var(--two-cols-filter-right-field-width, 400px))) calc(var(--two-cols-filter-right-width, 0px)*1 - var(--two-cols-filter-right-field-width, 0px)*1 + max(var(--two-cols-filter-left-field-width, 400px), var(--two-cols-filter-right-field-width, 400px))); }
+        grid-template-columns: minmax(var(--two-cols-filter-left-width, 0px), calc(var(--two-cols-filter-left-width, 0px)*1 - var(--two-cols-filter-left-field-width, 0px)*1 + max(var(--two-cols-filter-left-field-width, 400px), var(--two-cols-filter-right-field-width, 400px)))) minmax(var(--two-cols-filter-right-width, 0px), calc(var(--two-cols-filter-right-width, 0px)*1 - var(--two-cols-filter-right-field-width, 0px)*1 + max(var(--two-cols-filter-left-field-width, 400px), var(--two-cols-filter-right-field-width, 400px)))); }
 
 /*
  * компактният мултиселект (напр. "Етикет") е с височината на останалите контроли
