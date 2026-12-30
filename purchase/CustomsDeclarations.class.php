@@ -73,7 +73,13 @@ class purchase_CustomsDeclarations extends deals_CustomsDeclarationMaster
     /**
      * Кои полета ще виждаме в листовия изглед
      */
-    public $listFields = 'valior=Дата,title=Документ,mrn=MRN,invoiceId=Фактура,invoiceCurrencyId=Валута,customsValue=Суми->Митническа,dutyAmount=Суми->Мито,vatAmount=Суми->ДДС,totalAmount=Суми->Общо мито и ДДС,amountPaid=Суми->Платено,folderId=Папка,state=Състояние,createdOn=Създаване->На,createdBy=Създаване->От';
+    public $listFields = 'valior=Дата,title=Документ,invoiceCurrencyId=Валута,customsValue=Суми->Митническа,dutyAmount=Суми->Мито,vatAmount=Суми->ДДС,totalAmount=Суми->Общо мито и ДДС,amountPaid=Суми->Платено,partnerName=Доставчик->Име,invoiceId=Доставчик->Фактура,agentPurchaseId=Посредник,state=Състояние,createdOn=Създаване->На,createdBy=Създаване->От';
+
+
+    /**
+     * Кои полета от листовия изглед да се скриват, ако няма записи в тях
+     */
+    public $hideListFieldsIfEmpty = 'agentPurchaseId';
 
 
     /**
@@ -181,9 +187,11 @@ class purchase_CustomsDeclarations extends deals_CustomsDeclarationMaster
         $this->FLD('declarationType', 'enum(H1=H1 Допускане за свободно обращение,H2=H2 Митническо складиране,H3=H3 Временен внос,H4=H4 Активно усъвършенстване,H5=H5 Специални данъчни територии,H6=H6 Пощенски пратки,H7=H7 Пратки с незначителна стойност)', 'caption=Декларация->Вид,after=valior,notNull,value=H1');
         $this->FLD('journalDate', 'date', 'caption=Декларация->Данъчен период,after=declarationType,hint=Дата|*, |с която декларацията влиза в дневника за покупките');
 
-        $this->FLD('dutyAmount', 'double(decimals=2)', 'caption=Мито,input=none');
-        $this->FLD('vatAmount', 'double(decimals=2)', 'caption=ДДС,input=none');
+        $this->FLD('dutyAmount', 'double(decimals=2)', 'caption=Мито,input=none,summary=amount');
+        $this->FLD('vatAmount', 'double(decimals=2)', 'caption=ДДС,input=none,summary=amount');
         $this->XPR('totalAmount', 'double(decimals=2)', 'COALESCE(#dutyAmount, 0) + COALESCE(#vatAmount, 0)', 'caption=Общо мито и ДДС,input=none,summary=amount');
+        $this->setField('customsValue', 'summary=amount');
+        $this->setField('amountPaid', 'summary=amount,summaryCaption=Платено');
 
         // Посредникът, платил митото и ДДС-то, и покупката от него (@see act_TransferToAgent)
         $this->FLD('agentFolderId', 'key2(mvc=doc_Folders,select=title,allowEmpty,restrictViewAccess=yes,coverInterface=crm_ContragentAccRegIntf)', 'caption=Посредник->Папка,input=hidden');
@@ -238,6 +246,45 @@ class purchase_CustomsDeclarations extends deals_CustomsDeclarationMaster
 
 
     /**
+     * Към името на документа добавя подзаглавие със сумите, както при сделките
+     *
+     * @see doc_DocumentIntf::getDocumentRow()
+     */
+    public function getDocumentRow_($id)
+    {
+        $row = parent::getDocumentRow_($id);
+        $rec = $this->fetch($id);
+        if (doc_plg_HidePrices::canSeePriceFields($this, $rec)) {
+            $row->subTitle = $this->getSubTitle($rec);
+        }
+
+        return $row;
+    }
+
+
+    /**
+     * Подзаглавие във вида "Мито: ХХХ, ДДС: ХХХ, Платено: ХХХ (остатък), Към посредник: ХХХ"
+     *
+     * @param stdClass $rec
+     * @return string
+     */
+    private function getSubTitle($rec)
+    {
+        $Double = $this->getFieldType('dutyAmount');
+        $totals = $this->getDisplayTotals($rec);
+        $subTitle = tr('Мито') . ': ' . $Double->toVerbal($totals['dutyAmount'] ?? 0) . ', ' . tr('ДДС') . ': ' . $Double->toVerbal($totals['vatAmount'] ?? 0);
+        if (!empty($rec->amountPaid)) {
+            $subTitle .= ', ' . tr('Платено') . ': ' . $Double->toVerbal($rec->amountPaid) . ' (' . $Double->toVerbal(-1 * round($rec->amountBl ?? 0, 2)) . ')';
+        }
+        if (!empty($rec->amountAgent)) {
+            $subTitle .= ', ' . tr('Към посредник') . ': ' . $Double->toVerbal($rec->amountAgent);
+        }
+
+        return $subTitle;
+    }
+
+
+    /**
      * След преобразуване на записа в четим за хора вид
      */
     protected static function on_AfterRecToVerbal($mvc, &$row, $rec, $fields = array())
@@ -246,20 +293,24 @@ class purchase_CustomsDeclarations extends deals_CustomsDeclarationMaster
             $totals = $mvc->getDisplayTotals($rec);
             $total = ($totals['dutyAmount'] ?? 0) + ($totals['vatAmount'] ?? 0);
             $row->totalAmount = ht::styleNumber($mvc->getFieldType('totalAmount')->toVerbal($total), $total);
-        }
-
-        if (isset($fields['-single'])) {
-            $amountAgent = round($rec->amountAgent ?? 0, 2);
-            $row->amountAgent = ht::styleNumber($mvc->getFieldType('amountAgent')->toVerbal($amountAgent), $amountAgent);
             $row->agentPurchaseId = null;
             if (!empty($rec->agentPurchaseId)) {
                 $purchaseState = purchase_Purchases::fetchField($rec->agentPurchaseId, 'state');
                 $row->agentPurchaseId = ht::createElement('span', array('class' => "state-{$purchaseState} document-handler"), purchase_Purchases::getLink($rec->agentPurchaseId));
-                if (in_array($purchaseState, array('active', 'closed')) && round(($rec->amountDeal ?? 0) - $amountAgent, 2) > 0) {
+                if (in_array($purchaseState, array('active', 'closed')) && round(($rec->amountDeal ?? 0) - ($rec->amountAgent ?? 0), 2) > 0) {
                     $row->agentPurchaseId = ht::createHint($row->agentPurchaseId, 'Митото и ДДС-то още не са приети изцяло от посредника', 'warning', false);
                 }
             }
+        }
+
+        if (isset($fields['-list']) && !empty($rec->partnerId)) {
+            $row->partnerName = cls::get($rec->partnerClassId)->getHyperlink($rec->partnerId, true);
+        }
+
+        if (isset($fields['-single'])) {
+            $amountAgent = round($rec->amountAgent ?? 0, 2);
             $row->agentId = !empty($rec->agentFolderId) ? doc_Folders::getCover($rec->agentFolderId)->getHyperlink(true) : null;
+            $row->amountAgent = ht::styleNumber($mvc->getFieldType('amountAgent')->toVerbal($amountAgent), $amountAgent);
 
             // Данъчната основа - на редовете с ДДС
             $vatBase = 0;
@@ -276,6 +327,25 @@ class purchase_CustomsDeclarations extends deals_CustomsDeclarationMaster
 
 
     /**
+     * Филтър по това дали декларацията е прехвърлена към посредник
+     */
+    protected static function on_AfterPrepareListFilter($mvc, $data)
+    {
+        $data->listFilter->FNC('agentType', 'enum(all=Всички,yes=С посредник,no=Без посредник)', 'caption=Вид,input,silent,autoFilter');
+        $data->listFilter->setDefault('agentType', 'all');
+        $data->listFilter->showFields .= ',agentType';
+        $data->listFilter->input('agentType', 'silent');
+
+        $agentType = $data->listFilter->rec->agentType ?? null;
+        if ($agentType == 'yes') {
+            $data->query->where('#agentPurchaseId IS NOT NULL');
+        } elseif ($agentType == 'no') {
+            $data->query->where('#agentPurchaseId IS NULL');
+        }
+    }
+
+
+    /**
      * Обобщението на списъка сумира записаното, а черновите се показват с текущото мито
      */
     protected static function on_AfterPrepareListSummary($mvc, &$res, &$data)
@@ -285,14 +355,24 @@ class purchase_CustomsDeclarations extends deals_CustomsDeclarationMaster
             return;
         }
 
+        // Платеното е след начисленото, както в колоните
+        $paid = array('amountPaid' => $data->listSummary->summary['amountPaid']);
+        unset($data->listSummary->summary['amountPaid']);
+        arr::insert($data->listSummary->summary, 'totalAmount', $paid, true);
+
         $query = clone $data->listSummary->query;
         $query->orderBy = array();
         $query->in('state', array('draft', 'pending'));
         while ($rec = $query->fetch()) {
             $rec = $mvc->fetch($rec->id);
             $totals = $mvc->getDisplayTotals($rec);
-            $diff = ($totals['dutyAmount'] ?? 0) + ($totals['vatAmount'] ?? 0) - ($rec->dutyAmount ?? 0) - ($rec->vatAmount ?? 0);
-            $data->listSummary->summary['totalAmount']->amount += $diff;
+            foreach (arr::make($mvc->totalFields) as $fld) {
+                $diff = ($totals[$fld] ?? 0) - ($rec->{$fld} ?? 0);
+                $data->listSummary->summary[$fld]->amount += $diff;
+                if ($fld != 'customsValue') {
+                    $data->listSummary->summary['totalAmount']->amount += $diff;
+                }
+            }
         }
     }
 

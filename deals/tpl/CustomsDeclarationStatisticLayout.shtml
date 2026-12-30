@@ -40,11 +40,13 @@
             </tr>
             <tr>
                 <td class='sum-th'>|Салдо|*, [#currencyId#]</td>
-                <td class='sum-th' colspan='2'>|Вх. фактури|*<!--ET_BEGIN invoiceTotalCurrencyId-->, [#invoiceTotalCurrencyId#]<!--ET_END invoiceTotalCurrencyId--></td>
+                <td class='sum-th'>|За плащане|*, [#currencyId#]</td>
+                <td class='sum-th'>|Вх. фактури|*<!--ET_BEGIN invoiceTotalCurrencyId-->, [#invoiceTotalCurrencyId#]<!--ET_END invoiceTotalCurrencyId--></td>
             </tr>
             <tr>
                 <td class='nowrap'>[#amountBl#]</td>
-                <td class='nowrap' colspan='2'>[#invoiceTotal#]</td>
+                <td class='nowrap'>[#amountToPay#]</td>
+                <td class='nowrap'>[#invoiceTotal#]</td>
             </tr>
         </table>
     </div>

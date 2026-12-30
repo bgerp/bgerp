@@ -202,6 +202,7 @@ abstract class deals_CustomsDeclarationMaster extends deals_DealBase
         $mvc->FLD('documents', 'text(rows=2)', 'caption=Допълнително->Представени документи');
         $mvc->FLD('notes', 'richtext(rows=3,bucket=Notes)', 'caption=Допълнително->Бележки');
 
+        $mvc->FLD('state', 'enum(draft=Чернова, active=Контиран, rejected=Оттеглен, closed=Приключен, stopped=Спряно)', 'caption=Състояние, input=none');
         $mvc->FLD('customsValue', 'double(decimals=2)', 'caption=Митническа стойност,input=none');
         $mvc->FLD('amountDeal', 'double(decimals=2)', 'caption=Плащания->Начислено,input=none');
         $mvc->FLD('amountPaid', 'double(decimals=2)', 'caption=Плащания->Платено,input=none');
@@ -223,6 +224,27 @@ abstract class deals_CustomsDeclarationMaster extends deals_DealBase
         $state = !empty($companyId) ? crm_Companies::fetchField($companyId, 'state') : null;
 
         return (!empty($state) && $state != 'rejected') ? $companyId : null;
+    }
+
+
+    /**
+     * След подготовка на заглавието на списъка - показва и избраната митница
+     */
+    protected static function on_AfterPrepareListTitle($mvc, &$res, $data)
+    {
+        $companyId = self::getCustomsCompanyId();
+        if (!empty($companyId)) {
+            $customs = crm_Companies::getVerbal($companyId, 'name');
+            $folderId = crm_Companies::fetchField($companyId, 'folderId');
+            if (!empty($folderId)) {
+                $customs = doc_Folders::getFolderTitle($folderId, $customs);
+            }
+        } else {
+            $customs = "<span class='red'>" . tr('Свържете се с администратор да настрои папка на митницата|*!') . '</span>';
+        }
+
+        $data->title = new ET('[#1#]', tr($data->title));
+        $data->title->append(" - {$customs}");
     }
 
 
@@ -1283,10 +1305,7 @@ abstract class deals_CustomsDeclarationMaster extends deals_DealBase
     {
         $me = cls::get(get_called_class());
         $rec = $me->fetchRec($rec);
-        $parts = array($me->getHandle($rec->id), $rec->mrn ?? null, str::limitLen($rec->partnerName ?? '', 16));
-        if (!empty($rec->valior)) {
-            $parts[] = dt::mysql2verbal($rec->valior, 'd.m.Y');
-        }
+        $parts = array($me->getHandle($rec->id), str::limitLen($rec->partnerName ?? '', 16), $rec->mrn ?? null);
         $title = implode('/', array_filter($parts));
 
         return $escaped ? type_Varchar::escape($title) : $title;
@@ -1463,7 +1482,7 @@ abstract class deals_CustomsDeclarationMaster extends deals_DealBase
         }
 
         if (isset($fields['-list'])) {
-            $row->title = $mvc->getLink($rec->id, 0);
+            $row->title = $mvc->getLink($rec->id);
 
             // Сумите в списъка са в основна валута, както в митническата декларация
             $totals = $mvc->getDisplayTotals($rec);
@@ -1508,6 +1527,10 @@ abstract class deals_CustomsDeclarationMaster extends deals_DealBase
                 $amount = round($rec->{$fld} ?? 0, 2);
                 $row->{$fld} = ht::styleNumber($Double->toVerbal($amount), $amount, $color);
             }
+
+            // Остатъкът към митницата - надплатеното не е за плащане
+            $amountToPay = max(0, -1 * round($rec->amountBl ?? 0, 2));
+            $row->amountToPay = ht::styleNumber($Double->toVerbal($amountToPay), $amountToPay);
 
             $row->currencyId = $currencyCode;
 
@@ -1579,7 +1602,7 @@ abstract class deals_CustomsDeclarationMaster extends deals_DealBase
         $rec = $this->fetch($id);
         $row = new stdClass();
 
-        $row->title = trim($this->singleTitle . ' ' . ($rec->mrn ?? ''));
+        $row->title = static::getRecTitle($rec);
         $row->authorId = $rec->createdBy;
         $row->author = $this->getVerbal($rec, 'createdBy');
         $row->recTitle = $row->title;

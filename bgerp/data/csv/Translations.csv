@@ -17066,3 +17066,6 @@ en,"В TARIC няма заредени мерки към датата на де�
 en,"В TARIC няма мита за този произход. Проверете произхода или въведете ставката на митото","TARIC has no duties for this origin. Check the origin or enter the duty rate"
 en,"Държавата на получаване не е в ЕС и митото не може да се вземе от TARIC. Въведете ставката на митото","The destination country is not in the EU and the duty cannot be taken from TARIC. Enter the duty rate"
 en,"Стойностите на редовете не можаха да се запишат и документът не е контиран","The row values could not be saved and the document was not posted"
+en,"С посредник","With an agent"
+en,"Без посредник","Without an agent"
+en,"Свържете се с администратор да настрои папка на митницата","Contact an administrator to set up the customs office folder"
