@@ -31,7 +31,7 @@ class purchase_CustomsDeclarations extends deals_CustomsDeclarationMaster
     /**
      * Абревиатура
      */
-    public $abbr = 'Cdi';
+    public $abbr = 'Mdi';
 
 
     /**
