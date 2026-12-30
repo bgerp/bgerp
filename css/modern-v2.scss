@@ -2565,6 +2565,9 @@ td.keylist-group > div {
 /* =========================================================================
    Форми
    ========================================================================= */
+$form-side-narrow: 14px;
+$ui-touch-control-height: 38px;
+
 .wide .vertical .formTable {
     border-radius: $ui-radius-lg;
     box-shadow: $ui-shadow;
@@ -2603,8 +2606,13 @@ td.keylist-group > div {
     color: $ui-text;
 }
 
+// Заглавието, полетата и бутоните започват на една линия
+.narrow .vertical .formTitle {
+    padding: 12px $form-side-narrow;
+}
+
 .narrow .vertical .formSection {
-    padding: 6px;
+    padding: 0 $form-side-narrow 16px;
 }
 
 .formGroup, .vertical .formGroup {
@@ -2665,13 +2673,19 @@ td.keylist-group > div {
     background-image: none;
     border: none;
     border-top: 1px solid $ui-border;
-    padding: 8px !important;
+    padding: 12px $form-side-narrow !important;
     background-color: $ui-surface;
-    input {
-        margin-right: 5px;
-    }
     .toolbar {
-        margin: 0 0 3px 0;
+        display: flex;
+        flex-wrap: wrap;
+        gap: 8px;
+        margin: 0 !important;
+        &:before, &:after { display: none; }
+        .button {
+            box-sizing: border-box;
+            height: $ui-touch-control-height;
+            margin: 0;
+        }
     }
 }
 
@@ -2778,7 +2792,7 @@ td.keylist-group > div {
     }
 }
 
-.v2-table-dragging, .v2-table-dragging * {
+.v2-dragging, .v2-dragging * {
     cursor: grabbing !important;
     user-select: none;
 }
@@ -4449,7 +4463,7 @@ h2 .button.btn-settings {
 
 .narrow.modern-v2 {
     .select2-container .select2-selection--single {
-        height: 38px;
+        height: $ui-touch-control-height;
         .select2-selection__rendered {
             line-height: 36px;
             max-height: 36px;
@@ -5133,11 +5147,11 @@ $bookmark-width: 280px;
         padding: 0 !important;
         background-position: center;
         overflow: hidden;
-        text-indent: 100%;
-        white-space: nowrap;
+        // Само иконата. Надписът остава за екранните четци.
+        font-size: 0;
         &.v2-aida-toggle {
             padding: 0 !important;
-            &:before { left: 6px; width: 24px; height: 24px; }
+            &:before { left: unquote("calc(50% - 12px)"); width: 24px; height: 24px; }
         }
     }
     #framecontentTop.v2-topbar {
@@ -6576,6 +6590,32 @@ html.v2-embed body.narrow .aiChat-askFields div.richEdit textarea[name="question
     .formCell > select:only-of-type + .select2 {
         width: 100% !important;
     }
+    // Широчината не зависи от избраната стойност - опциите често са по-дълги от нея
+    .hFormField > input[type="text"]:only-of-type:not(.combo),
+    .hFormField > select:only-of-type:not(.select2-hidden-accessible):not(.combo),
+    .hFormField > select:only-of-type + .select2 {
+        box-sizing: border-box;
+        width: 100% !important;
+        max-width: 100% !important;
+    }
+    // Полетата и бутоните са високи колкото едноредовия Select2 (38px)
+    .formCell input[type="text"], .formCell input[type="number"], .hFormField input[type="text"], .hFormField input[type="number"],
+    .formCell select:not(.select2-hidden-accessible), .hFormField select:not(.select2-hidden-accessible),
+    .toolbar .button {
+        box-sizing: border-box;
+        height: $ui-touch-control-height;
+    }
+    .formCell input[type="text"], .hFormField input[type="text"] {
+        padding-left: 10px;
+        font-size: 18px;
+    }
+    // При повече избрани стойности полето расте
+    .select2-container .select2-selection--multiple {
+        box-sizing: border-box;
+        min-height: $ui-touch-control-height !important;
+        padding-top: 3px;
+        padding-bottom: 3px;
+    }
     .select2 .select2-selection {
         border-color: $ui-border-strong;
         border-radius: $ui-radius-sm;
@@ -6584,6 +6624,14 @@ html.v2-embed body.narrow .aiChat-askFields div.richEdit textarea[name="question
     .select2-container--focus .select2-selection {
         border-color: var(--ui-accent-strong);
         box-shadow: 0 0 0 3px var(--ui-accent-ring) !important;
+    }
+}
+
+// Празният мултиселект е подравнен като останалите полета
+.narrow.modern-v2 .listFilter, .narrow.modern-v2 form[method="post"] .vertical {
+    .select2-selection--multiple:not(:has(.select2-selection__choice)) {
+        padding-left: 5px;
+        background-position: right 2px center !important;
     }
 }
 
@@ -8335,7 +8383,6 @@ fieldset.top-tab-content + fieldset.top-tab-content {
         }
     }
 
-    /* Контролите остават до плъзгащия се ред. Не заменяме връзките и обработката на AJAX табовете. */
     .narrow.modern-v2 {
         #framecontentTop.v2-topbar {
             .v2-sidebar-toggle, .v2-user > a, .v2-notify > a, .v2-notify > button.v2-dropdown-toggle, .v2-panel-toggle {
@@ -8363,49 +8410,7 @@ fieldset.top-tab-content + fieldset.top-tab-content {
                 cursor: pointer;
             }
         }
-        .tab-row:has(> .v2-tab-picker) {
-            display: flex;
-            align-items: center;
-            > .row-holder {
-                flex: 1 1 auto;
-                min-width: 0;
-                overflow-x: auto;
-            }
-        }
         .tab-control:not(.alphabet) > .tab-row .tab { min-height: 44px; box-sizing: border-box; }
-        .v2-tab-picker {
-            position: relative;
-            flex: 0 0 44px;
-            margin-left: auto;
-            width: 44px;
-            height: 44px;
-            background: $ui-surface;
-            border-left: 1px solid $ui-border;
-            color: var(--ui-accent-text);
-            &:before {
-                content: "";
-                position: absolute;
-                width: 14px;
-                height: 4px;
-                border-block: 2px solid currentColor;
-                top: 12px;
-                left: 15px;
-            }
-            &:after {
-                content: "";
-                position: absolute;
-                width: 6px;
-                height: 6px;
-                left: 18px;
-                top: 21px;
-                border: solid currentColor;
-                border-width: 0 2px 2px 0;
-                transform: rotate(45deg);
-                pointer-events: none;
-            }
-            select { opacity: 0; position: absolute; inset: 0; width: 100%; height: 100%; }
-            &:focus-within { outline: 2px solid var(--ui-accent-text); outline-offset: -2px; }
-        }
         .summary-block {
             max-width: 100%;
             box-sizing: border-box;
@@ -8426,6 +8431,58 @@ fieldset.top-tab-content + fieldset.top-tab-content {
             > .formTable, .vFormField {
                 table-layout: fixed;
                 width: 100%;
+            }
+            .vFormField > tbody > tr > .formCell {
+                padding: 14px 0 0 !important;
+                > small:first-child {
+                    display: inline-block;
+                    margin-bottom: 4px;
+                }
+            }
+            .formGroup { margin: 18px 0 0; }
+            .formCell input[type="text"]:not(.typeTable *), .formCell input[type="password"]:not(.typeTable *),
+            .formCell input[type="number"]:not(.typeTable *),
+            .formCell select:not(.select2-hidden-accessible):not(.typeTable *) {
+                box-sizing: border-box;
+                height: $ui-touch-control-height;
+                padding-left: 10px;
+                font-size: 18px;
+            }
+            .formCell textarea {
+                box-sizing: border-box;
+                padding: 8px 10px;
+                font-size: 18px;
+            }
+            .select2-container .select2-selection--multiple {
+                box-sizing: border-box;
+                min-height: $ui-touch-control-height !important;
+                padding-top: 3px;
+                padding-bottom: 3px;
+            }
+            div.richedit-toolbar { margin-bottom: 0; }
+            // Отметките са на еднакво разстояние от надписа и са подравнени с полетата
+            .formCell .keylist {
+                margin-bottom: 0;
+                td { padding: 0; }
+                input[type="checkbox"], input[type="radio"] {
+                    flex: none;
+                    margin: 0 7px 0 0;
+                    vertical-align: middle;
+                }
+                label {
+                    line-height: 32px;
+                    vertical-align: middle;
+                }
+                td.keylist-group > div {
+                    display: flex;
+                    align-items: center;
+                    box-sizing: border-box;
+                    min-height: $ui-touch-control-height;
+                    margin-top: 4px;
+                    padding: 4px 10px;
+                    .btns-icon { position: static; margin: 0; }
+                    .invertTitle { flex: 1; min-width: 0; margin: 0 7px; }
+                }
             }
             .formCell > .select2, .select2-search--inline, .select2-search__field {
                 box-sizing: border-box;

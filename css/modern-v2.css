@@ -3266,8 +3266,11 @@ td.keylist-group > div {
   padding: 18px 18px 0;
   color: var(--ui-text); }
 
+.narrow .vertical .formTitle {
+  padding: 12px 14px; }
+
 .narrow .vertical .formSection {
-  padding: 6px; }
+  padding: 0 14px 16px; }
 
 .formGroup,
 .vertical .formGroup {
@@ -3321,12 +3324,20 @@ td.keylist-group > div {
   background-image: none;
   border: none;
   border-top: 1px solid var(--ui-border);
-  padding: 8px !important;
+  padding: 12px 14px !important;
   background-color: var(--ui-surface); }
-  .narrow .vertical .formToolbar input {
-    margin-right: 5px; }
   .narrow .vertical .formToolbar .toolbar {
-    margin: 0 0 3px 0; }
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin: 0 !important; }
+    .narrow .vertical .formToolbar .toolbar:before,
+    .narrow .vertical .formToolbar .toolbar:after {
+      display: none; }
+    .narrow .vertical .formToolbar .toolbar .button {
+      box-sizing: border-box;
+      height: 38px;
+      margin: 0; }
 
 .vertical .formAll {
   background-color: var(--ui-accent-strong);
@@ -3409,8 +3420,8 @@ td.keylist-group > div {
     max-width: min(100%, 1000px) !important;
     box-sizing: border-box; } }
 
-.v2-table-dragging,
-.v2-table-dragging * {
+.v2-dragging,
+.v2-dragging * {
   cursor: grabbing !important;
   user-select: none; }
 
@@ -5781,12 +5792,11 @@ html:not(.v2-dark) .modern-v2 #fileDetail .webdrvIframe {
     padding: 0 !important;
     background-position: center;
     overflow: hidden;
-    text-indent: 100%;
-    white-space: nowrap; }
+    font-size: 0; }
     #framecontentTop > a.v2-panel-toggle.v2-aida-toggle {
       padding: 0 !important; }
       #framecontentTop > a.v2-panel-toggle.v2-aida-toggle:before {
-        left: 6px;
+        left: calc(50% - 12px);
         width: 24px;
         height: 24px; }
 
@@ -7140,6 +7150,30 @@ html.v2-embed body.narrow .aiChat-askFields div.richEdit textarea[name="question
   .narrow.modern-v2 .listFilter .formCell > select:only-of-type:not(.select2-hidden-accessible):not(.combo),
   .narrow.modern-v2 .listFilter .formCell > select:only-of-type + .select2 {
     width: 100% !important; }
+  .narrow.modern-v2 .listFilter .hFormField > input[type="text"]:only-of-type:not(.combo),
+  .narrow.modern-v2 .listFilter .hFormField > select:only-of-type:not(.select2-hidden-accessible):not(.combo),
+  .narrow.modern-v2 .listFilter .hFormField > select:only-of-type + .select2 {
+    box-sizing: border-box;
+    width: 100% !important;
+    max-width: 100% !important; }
+  .narrow.modern-v2 .listFilter .formCell input[type="text"],
+  .narrow.modern-v2 .listFilter .formCell input[type="number"],
+  .narrow.modern-v2 .listFilter .hFormField input[type="text"],
+  .narrow.modern-v2 .listFilter .hFormField input[type="number"],
+  .narrow.modern-v2 .listFilter .formCell select:not(.select2-hidden-accessible),
+  .narrow.modern-v2 .listFilter .hFormField select:not(.select2-hidden-accessible),
+  .narrow.modern-v2 .listFilter .toolbar .button {
+    box-sizing: border-box;
+    height: 38px; }
+  .narrow.modern-v2 .listFilter .formCell input[type="text"],
+  .narrow.modern-v2 .listFilter .hFormField input[type="text"] {
+    padding-left: 10px;
+    font-size: 18px; }
+  .narrow.modern-v2 .listFilter .select2-container .select2-selection--multiple {
+    box-sizing: border-box;
+    min-height: 38px !important;
+    padding-top: 3px;
+    padding-bottom: 3px; }
   .narrow.modern-v2 .listFilter .select2 .select2-selection {
     border-color: var(--ui-border-strong);
     border-radius: 6px; }
@@ -7147,6 +7181,11 @@ html.v2-embed body.narrow .aiChat-askFields div.richEdit textarea[name="question
   .narrow.modern-v2 .listFilter .select2-container--focus .select2-selection {
     border-color: var(--ui-accent-strong);
     box-shadow: 0 0 0 3px var(--ui-accent-ring) !important; }
+
+  .narrow.modern-v2 .listFilter .select2-selection--multiple:not(:has(.select2-selection__choice)),
+  .narrow.modern-v2 form[method="post"] .vertical .select2-selection--multiple:not(:has(.select2-selection__choice)) {
+    padding-left: 5px;
+    background-position: right 2px center !important; }
 
 table.keylist.autoRadioGroup,
 .narrow.modern-v2 .listFilter table.keylist:has(.twoColsFilterRadioOption) {
@@ -9303,9 +9342,7 @@ fieldset.top-tab-content + fieldset.top-tab-content {
       .narrow.modern-v2 .center-content.v2-about .v2-about-section td:first-child {
         width: 38%; }
 
-  /*
-   * Контролите остават до плъзгащия се ред. Не заменяме връзките и обработката на AJAX табовете.
-   */      .narrow.modern-v2 #framecontentTop.v2-topbar .v2-sidebar-toggle,
+      .narrow.modern-v2 #framecontentTop.v2-topbar .v2-sidebar-toggle,
       .narrow.modern-v2 #framecontentTop.v2-topbar .v2-user > a,
       .narrow.modern-v2 #framecontentTop.v2-topbar .v2-notify > a,
       .narrow.modern-v2 #framecontentTop.v2-topbar .v2-notify > button.v2-dropdown-toggle,
@@ -9334,53 +9371,9 @@ fieldset.top-tab-content + fieldset.top-tab-content {
         min-width: 44px;
         height: 42px;
         cursor: pointer; }
-    .narrow.modern-v2 .tab-row:has(> .v2-tab-picker) {
-      display: flex;
-      align-items: center; }
-      .narrow.modern-v2 .tab-row:has(> .v2-tab-picker) > .row-holder {
-        flex: 1 1 auto;
-        min-width: 0;
-        overflow-x: auto; }
     .narrow.modern-v2 .tab-control:not(.alphabet) > .tab-row .tab {
       min-height: 44px;
       box-sizing: border-box; }
-    .narrow.modern-v2 .v2-tab-picker {
-      position: relative;
-      flex: 0 0 44px;
-      margin-left: auto;
-      width: 44px;
-      height: 44px;
-      background: var(--ui-surface);
-      border-left: 1px solid var(--ui-border);
-      color: var(--ui-accent-text);
-      &: focus-within;
-      &-outline: 2px solid var(--ui-accent-text);
-      &-outline-offset: -2px; }
-      .narrow.modern-v2 .v2-tab-picker:before {
-        content: "";
-        position: absolute;
-        width: 14px;
-        height: 4px;
-        border-block: 2px solid currentColor;
-        top: 12px;
-        left: 15px; }
-      .narrow.modern-v2 .v2-tab-picker:after {
-        content: "";
-        position: absolute;
-        width: 6px;
-        height: 6px;
-        left: 18px;
-        top: 21px;
-        border: solid currentColor;
-        border-width: 0 2px 2px 0;
-        transform: rotate(45deg);
-        pointer-events: none; }
-      .narrow.modern-v2 .v2-tab-picker select {
-        opacity: 0;
-        position: absolute;
-        inset: 0;
-        width: 100%;
-        height: 100%; }
     .narrow.modern-v2 .summary-block {
       max-width: 100%;
       box-sizing: border-box;
@@ -9396,6 +9389,58 @@ fieldset.top-tab-content + fieldset.top-tab-content {
       .narrow.modern-v2 form[method="post"] .vertical .vFormField {
         table-layout: fixed;
         width: 100%; }
+      .narrow.modern-v2 form[method="post"] .vertical .vFormField > tbody > tr > .formCell {
+        padding: 14px 0 0 !important; }
+        .narrow.modern-v2 form[method="post"] .vertical .vFormField > tbody > tr > .formCell > small:first-child {
+          display: inline-block;
+          margin-bottom: 4px; }
+      .narrow.modern-v2 form[method="post"] .vertical .formGroup {
+        margin: 18px 0 0; }
+      .narrow.modern-v2 form[method="post"] .vertical .formCell input[type="text"]:not(.typeTable *),
+      .narrow.modern-v2 form[method="post"] .vertical .formCell input[type="password"]:not(.typeTable *),
+      .narrow.modern-v2 form[method="post"] .vertical .formCell input[type="number"]:not(.typeTable *),
+      .narrow.modern-v2 form[method="post"] .vertical .formCell select:not(.select2-hidden-accessible):not(.typeTable *) {
+        box-sizing: border-box;
+        height: 38px;
+        padding-left: 10px;
+        font-size: 18px; }
+      .narrow.modern-v2 form[method="post"] .vertical .formCell textarea {
+        box-sizing: border-box;
+        padding: 8px 10px;
+        font-size: 18px; }
+      .narrow.modern-v2 form[method="post"] .vertical .select2-container .select2-selection--multiple {
+        box-sizing: border-box;
+        min-height: 38px !important;
+        padding-top: 3px;
+        padding-bottom: 3px; }
+      .narrow.modern-v2 form[method="post"] .vertical div.richedit-toolbar {
+        margin-bottom: 0; }
+      .narrow.modern-v2 form[method="post"] .vertical .formCell .keylist {
+        margin-bottom: 0; }
+        .narrow.modern-v2 form[method="post"] .vertical .formCell .keylist td {
+          padding: 0; }
+        .narrow.modern-v2 form[method="post"] .vertical .formCell .keylist input[type="checkbox"],
+        .narrow.modern-v2 form[method="post"] .vertical .formCell .keylist input[type="radio"] {
+          flex: none;
+          margin: 0 7px 0 0;
+          vertical-align: middle; }
+        .narrow.modern-v2 form[method="post"] .vertical .formCell .keylist label {
+          line-height: 32px;
+          vertical-align: middle; }
+        .narrow.modern-v2 form[method="post"] .vertical .formCell .keylist td.keylist-group > div {
+          display: flex;
+          align-items: center;
+          box-sizing: border-box;
+          min-height: 38px;
+          margin-top: 4px;
+          padding: 4px 10px; }
+          .narrow.modern-v2 form[method="post"] .vertical .formCell .keylist td.keylist-group > div .btns-icon {
+            position: static;
+            margin: 0; }
+          .narrow.modern-v2 form[method="post"] .vertical .formCell .keylist td.keylist-group > div .invertTitle {
+            flex: 1;
+            min-width: 0;
+            margin: 0 7px; }
       .narrow.modern-v2 form[method="post"] .vertical .formCell > .select2,
       .narrow.modern-v2 form[method="post"] .vertical .select2-search--inline,
       .narrow.modern-v2 form[method="post"] .vertical .select2-search__field {

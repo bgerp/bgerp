@@ -10,7 +10,7 @@ function v2Init(comboLabels, cellLabels, editorCss, uiLabels) {
     v2InitUserAvatars();
     v2InitComboSuggestions(comboLabels);
     v2InitCellPreviews(cellLabels);
-    document.addEventListener('pointerdown', v2StartTableDrag);
+    document.addEventListener('pointerdown', v2StartDragScroll);
     var $app = $('#main-container');
     var isNarrow = function () {
         return $('body').hasClass('narrow') || $(window).width() < 900;
@@ -178,7 +178,7 @@ function v2Init(comboLabels, cellLabels, editorCss, uiLabels) {
         v2InitPortal(uiLabels);
     }
     if ($('body').hasClass('narrow')) {
-        v2InitTabRows(uiLabels);
+        v2InitTabRows();
         if (cellLabels) {
             $('<button type="button" class="v2-search-close">×</button>').attr('aria-label', cellLabels.close)
                 .appendTo($search).on('click', function () { $search.removeClass('open'); });
@@ -700,49 +700,14 @@ function v2InitUserAvatars() {
 
 
 /** Местим само реда на отрязания таб, без вертикално превъртане на страницата. */
-function v2InitTabRows(labels) {
-    // Собственият select на телефона отваря и табовете извън екрана.
-    // Кликът отива към оригиналния таб, включително при AJAX и права само за четене.
-    function tabPicker(row) {
-        if (!labels || row.closest('.alphabet')) return;
-        var picker = row.querySelector(':scope > .v2-tab-picker');
-        if (picker) picker.remove();
-        var holder = row.querySelector('.row-holder');
-        if (!holder || !row.clientWidth ||
-            (row.scrollWidth <= row.clientWidth && holder.scrollWidth <= holder.clientWidth)) return;
-        var tabs = Array.from(holder.querySelectorAll('.tab')).filter(function (tab) {
-            return tab.offsetWidth && tab.closest('.tab-row') === row;
-        });
-        if (tabs.length < 2) return;
-
-        picker = document.createElement('label');
-        picker.className = 'v2-tab-picker';
-        var select = document.createElement('select');
-        select.setAttribute('aria-label', labels.tabs);
-        tabs.forEach(function (tab, i) {
-            var title = tab.querySelector('.tab-title');
-            var option = new Option((title || tab).textContent.trim() || tab.title, i);
-            option.disabled = !tab.querySelector('a');
-            select.add(option);
-            option.selected = tab.classList.contains('selected');
-        });
-        select.onchange = function () {
-            var tab = tabs[select.value];
-            if (tab && tab.querySelector('a')) tab.click();
-        };
-        picker.appendChild(select);
-        row.appendChild(picker);
-    }
-
+function v2InitTabRows() {
     function revealSelected(root) {
-        $(root).find('.tab-row').each(function () { tabPicker(this); });
         $(root).find('.tab-row .tab.selected').each(function () {
             // При основните табове се превърта .tab-row, при вътрешните – .row-holder.
             var row = this.closest('.tab-row');
             var scroller = this.closest('.ef-drag-scroll, .row-holder');
             if (!scroller || scroller.scrollWidth <= scroller.clientWidth) scroller = row;
-            var picker = row.querySelector(':scope > .v2-tab-picker');
-            var width = scroller.clientWidth - (picker && scroller === row ? picker.offsetWidth : 0);
+            var width = scroller.clientWidth;
             if (!width || scroller.scrollWidth <= width) return;
 
             var tab = this.getBoundingClientRect();
@@ -2034,18 +1999,20 @@ function v2ShowCellPreview(box, labels) {
 }
 
 
-/** Хоризонтално влачене с мишка. На сензорен екран браузърът управлява и двете посоки. */
-function v2StartTableDrag(start) {
+/** Хоризонтално влачене с мишка на широки таблици и редове с табове. На сензорен екран браузърът управлява и двете посоки. */
+function v2StartDragScroll(start) {
     if (start.pointerType !== 'mouse' || start.button !== 0 || start.defaultPrevented ||
         start.ctrlKey || start.metaKey || start.shiftKey || start.altKey) return;
 
-    var table = start.target.closest('table');
-    if (!table || !table.closest('.v2-content') || start.target.closest(
+    // Ред с табове в клетка на таблица се влачи сам, не с таблицата.
+    var tabs = start.target.closest('.tab-row');
+    var source = tabs ? start.target : start.target.closest('table');
+    if (!source || !source.closest('.v2-content') || start.target.closest(
         'input, textarea, select, button, label, [contenteditable], [draggable="true"], .ui-sortable, .ui-draggable, .toolbar-btn, .ef-drag-scroll'
     )) return;
 
     // Вложените детайли може да имат собствен скрол или да ползват този на документа.
-    var holder = table.parentElement;
+    var holder = tabs ? source : source.parentElement;
     while (holder && !holder.classList.contains('v2-content')) {
         if (holder.scrollWidth > holder.clientWidth && /^(auto|scroll)$/.test(getComputedStyle(holder).overflowX)) break;
         holder = holder.parentElement;
@@ -2058,7 +2025,7 @@ function v2StartTableDrag(start) {
     var options = {capture: true, signal: listeners.signal};
 
     function stop() {
-        holder.classList.remove('v2-table-dragging');
+        holder.classList.remove('v2-dragging');
         listeners.abort();
     }
 
@@ -2073,14 +2040,14 @@ function v2StartTableDrag(start) {
         var dx = e.clientX - start.clientX;
         if (!dragging) {
             // Задържането преди движение оставя възможност за маркиране на текст.
-            if (e.timeStamp - start.timeStamp > 500) return stop();
+            if (!tabs && e.timeStamp - start.timeStamp > 500) return stop();
             var dy = e.clientY - start.clientY;
             if (Math.max(Math.abs(dx), Math.abs(dy)) < 5) return;
             if (Math.abs(dx) <= Math.abs(dy)) return stop();
 
             dragging = true;
             holder.setPointerCapture(start.pointerId);
-            holder.classList.add('v2-table-dragging');
+            holder.classList.add('v2-dragging');
             var selection = window.getSelection();
             if (selection && holder.contains(selection.anchorNode)) selection.removeAllRanges();
             holder.addEventListener('click', blockClick, options);
