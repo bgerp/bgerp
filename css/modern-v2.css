@@ -2171,7 +2171,7 @@ table.listTable:not(.noHoverTable) > tbody.rowBlock:hover > tr {
 
 /*
  * =========================================================================
- * Портали (карти): цветът на блока е в заглавието и горната рамка
+ * Портали (карти): цветът на блока е в лекия фон, заглавието и горната рамка
  * =========================================================================
  */
 .portal {
@@ -2217,127 +2217,348 @@ table.listTable:not(.noHoverTable) > tbody.rowBlock:hover > tr {
     .defaultPortal .portal .legend {
       background-color: var(--ui-surface); }
 
+/*
+ * Бледа икона според вида на блока зад заглавието му
+ */
+.modern-v2 [id^="blockPortal_"] > .portal > .legend:after {
+  content: "";
+  --ui-symbol: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M12 3a9 9 0 1 0 0 18a9 9 0 1 0 0-18M12 8a4 4 0 1 0 0 8a4 4 0 1 0 0-8'/%3E%3C/svg%3E");
+  position: absolute;
+  top: 1px;
+  right: 84px;
+  width: 42px;
+  height: 42px;
+  z-index: -1;
+  pointer-events: none;
+  opacity: var(--portal-icon, 0.22);
+  transform: rotate(-12deg);
+  background: currentColor;
+  -webkit-mask: var(--ui-symbol) center / contain no-repeat;
+  mask: var(--ui-symbol) center / contain no-repeat;
+  background: var(--portal-color, currentColor); }
+
+/*
+ * В тъмната тема иконата се изсветлява, иначе тъмните блокове я скриват.
+ */
+.v2-dark .modern-v2 [id^="blockPortal_"] > .portal > .legend:after {
+  background: color-mix(in srgb, var(--portal-color, currentColor), white 48%);
+  opacity: 0.22; }
+
+.modern-v2 .bgerp_drivers_Notifications > .portal > .legend:after {
+  --ui-symbol: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9M13.7 21a2 2 0 0 1-3.4 0'/%3E%3C/svg%3E"); }
+
+.modern-v2 .bgerp_drivers_Calendar > .portal > .legend:after {
+  --ui-symbol: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5 5h14a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2zM16 3v4M8 3v4M3 11h18'/%3E%3C/svg%3E"); }
+
+.modern-v2 .bgerp_drivers_Tasks > .portal > .legend:after,
+.modern-v2 .bgerp_drivers_TasksGantt > .portal > .legend:after {
+  --ui-symbol: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M9 11l3 3 8-8M20 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11'/%3E%3C/svg%3E"); }
+
+.modern-v2 .bgerp_drivers_Recently > .portal > .legend:after {
+  --ui-symbol: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M12 3a9 9 0 1 0 0 18a9 9 0 1 0 0-18M12 7v5l3 3'/%3E%3C/svg%3E"); }
+
 .color-lightgray .portal {
-  border-top: 1px solid var(--ui-border); }
+  border-top: 1px solid var(--ui-border);
+  background-color: var(--ui-bg-soft); }
+
+.color-lightgray .portal .legend,
+.color-lightgray .portal table.listTable {
+  background: rgba(0, 0, 0, 0); }
 
 .color-lightgray .legend {
   color: var(--ui-text); }
 
+.color-darkgray {
+  --portal-color: #333333;
+  --portal-icon: 0.11; }
   .color-darkgray .portal {
     background-color: var(--ui-surface);
+    background-color: color-mix(in srgb, #333333 11%, var(--ui-surface));
+    border-color: color-mix(in srgb, #333333 20%, var(--ui-surface));
     border-top: 3px solid #333333; }
+  .v2-dark .color-darkgray .portal {
+    background-color: color-mix(in srgb, #333333 9%, var(--ui-surface));
+    border-color: color-mix(in srgb, #333333 32%, var(--ui-surface));
+    border-top-color: #333333; }
+  .v2-dark .color-darkgray .portal .legend {
+    background: linear-gradient(to bottom, rgba(51, 51, 51, 0.4), rgba(51, 51, 51, 0)) no-repeat; }
+  .color-darkgray .portal .legend,
+  .color-darkgray .portal table.listTable {
+    background: rgba(0, 0, 0, 0); }
+  .color-darkgray .portal .legend {
+    background: linear-gradient(to bottom, rgba(51, 51, 51, 0.12), rgba(51, 51, 51, 0)) no-repeat;
+    border-bottom-color: rgba(51, 51, 51, 0.08) !important; }
   .color-darkgray .legend {
-    background: var(--ui-surface);
     color: #333333;
     color: color-mix(in srgb, #333333, white var(--ui-tint, 0%)); }
     .color-darkgray .legend a {
       color: #333333;
       color: color-mix(in srgb, #333333, white var(--ui-tint, 0%)); }
 
+.color-lightgreen {
+  --portal-color: #5fa83f;
+  --portal-icon: 0.22; }
   .color-lightgreen .portal {
     background-color: var(--ui-surface);
+    background-color: color-mix(in srgb, #5fa83f 16%, var(--ui-surface));
+    border-color: color-mix(in srgb, #5fa83f 32%, var(--ui-surface));
     border-top: 3px solid #5fa83f; }
+  .v2-dark .color-lightgreen .portal {
+    background-color: color-mix(in srgb, #5fa83f 9%, var(--ui-surface));
+    border-color: color-mix(in srgb, #5fa83f 32%, var(--ui-surface));
+    border-top-color: #5fa83f; }
+  .v2-dark .color-lightgreen .portal .legend {
+    background: linear-gradient(to bottom, rgba(95, 168, 63, 0.4), rgba(95, 168, 63, 0)) no-repeat; }
+  .color-lightgreen .portal .legend,
+  .color-lightgreen .portal table.listTable {
+    background: rgba(0, 0, 0, 0); }
+  .color-lightgreen .portal .legend {
+    background: linear-gradient(to bottom, rgba(95, 168, 63, 0.4), rgba(95, 168, 63, 0)) no-repeat;
+    border-bottom-color: rgba(95, 168, 63, 0.08) !important; }
   .color-lightgreen .legend {
-    background: var(--ui-surface);
     color: #5fa83f;
     color: color-mix(in srgb, #5fa83f, white var(--ui-tint, 0%)); }
     .color-lightgreen .legend a {
       color: #5fa83f;
       color: color-mix(in srgb, #5fa83f, white var(--ui-tint, 0%)); }
 
+.color-darkgreen {
+  --portal-color: #375d26;
+  --portal-icon: 0.11; }
   .color-darkgreen .portal {
     background-color: var(--ui-surface);
+    background-color: color-mix(in srgb, #375d26 11%, var(--ui-surface));
+    border-color: color-mix(in srgb, #375d26 20%, var(--ui-surface));
     border-top: 3px solid #375d26; }
+  .v2-dark .color-darkgreen .portal {
+    background-color: color-mix(in srgb, #375d26 9%, var(--ui-surface));
+    border-color: color-mix(in srgb, #375d26 32%, var(--ui-surface));
+    border-top-color: #375d26; }
+  .v2-dark .color-darkgreen .portal .legend {
+    background: linear-gradient(to bottom, rgba(55, 93, 38, 0.4), rgba(55, 93, 38, 0)) no-repeat; }
+  .color-darkgreen .portal .legend,
+  .color-darkgreen .portal table.listTable {
+    background: rgba(0, 0, 0, 0); }
+  .color-darkgreen .portal .legend {
+    background: linear-gradient(to bottom, rgba(55, 93, 38, 0.12), rgba(55, 93, 38, 0)) no-repeat;
+    border-bottom-color: rgba(55, 93, 38, 0.08) !important; }
   .color-darkgreen .legend {
-    background: var(--ui-surface);
     color: #375d26;
     color: color-mix(in srgb, #375d26, white var(--ui-tint, 0%)); }
     .color-darkgreen .legend a {
       color: #375d26;
       color: color-mix(in srgb, #375d26, white var(--ui-tint, 0%)); }
 
+.color-darkblue {
+  --portal-color: #261e75;
+  --portal-icon: 0.11; }
   .color-darkblue .portal {
     background-color: var(--ui-surface);
+    background-color: color-mix(in srgb, #261e75 11%, var(--ui-surface));
+    border-color: color-mix(in srgb, #261e75 20%, var(--ui-surface));
     border-top: 3px solid #261e75; }
+  .v2-dark .color-darkblue .portal {
+    background-color: color-mix(in srgb, #261e75 9%, var(--ui-surface));
+    border-color: color-mix(in srgb, #261e75 32%, var(--ui-surface));
+    border-top-color: #261e75; }
+  .v2-dark .color-darkblue .portal .legend {
+    background: linear-gradient(to bottom, rgba(38, 30, 117, 0.4), rgba(38, 30, 117, 0)) no-repeat; }
+  .color-darkblue .portal .legend,
+  .color-darkblue .portal table.listTable {
+    background: rgba(0, 0, 0, 0); }
+  .color-darkblue .portal .legend {
+    background: linear-gradient(to bottom, rgba(38, 30, 117, 0.12), rgba(38, 30, 117, 0)) no-repeat;
+    border-bottom-color: rgba(38, 30, 117, 0.08) !important; }
   .color-darkblue .legend {
-    background: var(--ui-surface);
     color: #261e75;
     color: color-mix(in srgb, #261e75, white var(--ui-tint, 0%)); }
     .color-darkblue .legend a {
       color: #261e75;
       color: color-mix(in srgb, #261e75, white var(--ui-tint, 0%)); }
 
+.color-lightblue {
+  --portal-color: #2085ca;
+  --portal-icon: 0.15; }
   .color-lightblue .portal {
     background-color: var(--ui-surface);
+    background-color: color-mix(in srgb, #2085ca 14%, var(--ui-surface));
+    border-color: color-mix(in srgb, #2085ca 26%, var(--ui-surface));
     border-top: 3px solid #2085ca; }
+  .v2-dark .color-lightblue .portal {
+    background-color: color-mix(in srgb, #2085ca 9%, var(--ui-surface));
+    border-color: color-mix(in srgb, #2085ca 32%, var(--ui-surface));
+    border-top-color: #2085ca; }
+  .v2-dark .color-lightblue .portal .legend {
+    background: linear-gradient(to bottom, rgba(32, 133, 202, 0.4), rgba(32, 133, 202, 0)) no-repeat; }
+  .color-lightblue .portal .legend,
+  .color-lightblue .portal table.listTable {
+    background: rgba(0, 0, 0, 0); }
+  .color-lightblue .portal .legend {
+    background: linear-gradient(to bottom, rgba(32, 133, 202, 0.2), rgba(32, 133, 202, 0)) no-repeat;
+    border-bottom-color: rgba(32, 133, 202, 0.08) !important; }
   .color-lightblue .legend {
-    background: var(--ui-surface);
     color: #2085ca;
     color: color-mix(in srgb, #2085ca, white var(--ui-tint, 0%)); }
     .color-lightblue .legend a {
       color: #2085ca;
       color: color-mix(in srgb, #2085ca, white var(--ui-tint, 0%)); }
 
+.color-lightred {
+  --portal-color: #ea5757;
+  --portal-icon: 0.15; }
   .color-lightred .portal {
     background-color: var(--ui-surface);
+    background-color: color-mix(in srgb, #ea5757 14%, var(--ui-surface));
+    border-color: color-mix(in srgb, #ea5757 26%, var(--ui-surface));
     border-top: 3px solid #ea5757; }
+  .v2-dark .color-lightred .portal {
+    background-color: color-mix(in srgb, #ea5757 9%, var(--ui-surface));
+    border-color: color-mix(in srgb, #ea5757 32%, var(--ui-surface));
+    border-top-color: #ea5757; }
+  .v2-dark .color-lightred .portal .legend {
+    background: linear-gradient(to bottom, rgba(234, 87, 87, 0.4), rgba(234, 87, 87, 0)) no-repeat; }
+  .color-lightred .portal .legend,
+  .color-lightred .portal table.listTable {
+    background: rgba(0, 0, 0, 0); }
+  .color-lightred .portal .legend {
+    background: linear-gradient(to bottom, rgba(234, 87, 87, 0.2), rgba(234, 87, 87, 0)) no-repeat;
+    border-bottom-color: rgba(234, 87, 87, 0.08) !important; }
   .color-lightred .legend {
-    background: var(--ui-surface);
     color: #ea5757;
     color: color-mix(in srgb, #ea5757, white var(--ui-tint, 0%)); }
     .color-lightred .legend a {
       color: #ea5757;
       color: color-mix(in srgb, #ea5757, white var(--ui-tint, 0%)); }
 
+.color-darkred {
+  --portal-color: #6b1e1e;
+  --portal-icon: 0.11; }
   .color-darkred .portal {
     background-color: var(--ui-surface);
+    background-color: color-mix(in srgb, #6b1e1e 11%, var(--ui-surface));
+    border-color: color-mix(in srgb, #6b1e1e 20%, var(--ui-surface));
     border-top: 3px solid #6b1e1e; }
+  .v2-dark .color-darkred .portal {
+    background-color: color-mix(in srgb, #6b1e1e 9%, var(--ui-surface));
+    border-color: color-mix(in srgb, #6b1e1e 32%, var(--ui-surface));
+    border-top-color: #6b1e1e; }
+  .v2-dark .color-darkred .portal .legend {
+    background: linear-gradient(to bottom, rgba(107, 30, 30, 0.4), rgba(107, 30, 30, 0)) no-repeat; }
+  .color-darkred .portal .legend,
+  .color-darkred .portal table.listTable {
+    background: rgba(0, 0, 0, 0); }
+  .color-darkred .portal .legend {
+    background: linear-gradient(to bottom, rgba(107, 30, 30, 0.12), rgba(107, 30, 30, 0)) no-repeat;
+    border-bottom-color: rgba(107, 30, 30, 0.08) !important; }
   .color-darkred .legend {
-    background: var(--ui-surface);
     color: #6b1e1e;
     color: color-mix(in srgb, #6b1e1e, white var(--ui-tint, 0%)); }
     .color-darkred .legend a {
       color: #6b1e1e;
       color: color-mix(in srgb, #6b1e1e, white var(--ui-tint, 0%)); }
 
+.color-purple {
+  --portal-color: #6d417b;
+  --portal-icon: 0.11; }
   .color-purple .portal {
     background-color: var(--ui-surface);
+    background-color: color-mix(in srgb, #6d417b 11%, var(--ui-surface));
+    border-color: color-mix(in srgb, #6d417b 20%, var(--ui-surface));
     border-top: 3px solid #6d417b; }
+  .v2-dark .color-purple .portal {
+    background-color: color-mix(in srgb, #6d417b 9%, var(--ui-surface));
+    border-color: color-mix(in srgb, #6d417b 32%, var(--ui-surface));
+    border-top-color: #6d417b; }
+  .v2-dark .color-purple .portal .legend {
+    background: linear-gradient(to bottom, rgba(109, 65, 123, 0.4), rgba(109, 65, 123, 0)) no-repeat; }
+  .color-purple .portal .legend,
+  .color-purple .portal table.listTable {
+    background: rgba(0, 0, 0, 0); }
+  .color-purple .portal .legend {
+    background: linear-gradient(to bottom, rgba(109, 65, 123, 0.12), rgba(109, 65, 123, 0)) no-repeat;
+    border-bottom-color: rgba(109, 65, 123, 0.08) !important; }
   .color-purple .legend {
-    background: var(--ui-surface);
     color: #6d417b;
     color: color-mix(in srgb, #6d417b, white var(--ui-tint, 0%)); }
     .color-purple .legend a {
       color: #6d417b;
       color: color-mix(in srgb, #6d417b, white var(--ui-tint, 0%)); }
 
+.color-pink {
+  --portal-color: #c147aa;
+  --portal-icon: 0.15; }
   .color-pink .portal {
     background-color: var(--ui-surface);
+    background-color: color-mix(in srgb, #c147aa 14%, var(--ui-surface));
+    border-color: color-mix(in srgb, #c147aa 26%, var(--ui-surface));
     border-top: 3px solid #c147aa; }
+  .v2-dark .color-pink .portal {
+    background-color: color-mix(in srgb, #c147aa 9%, var(--ui-surface));
+    border-color: color-mix(in srgb, #c147aa 32%, var(--ui-surface));
+    border-top-color: #c147aa; }
+  .v2-dark .color-pink .portal .legend {
+    background: linear-gradient(to bottom, rgba(193, 71, 170, 0.4), rgba(193, 71, 170, 0)) no-repeat; }
+  .color-pink .portal .legend,
+  .color-pink .portal table.listTable {
+    background: rgba(0, 0, 0, 0); }
+  .color-pink .portal .legend {
+    background: linear-gradient(to bottom, rgba(193, 71, 170, 0.2), rgba(193, 71, 170, 0)) no-repeat;
+    border-bottom-color: rgba(193, 71, 170, 0.08) !important; }
   .color-pink .legend {
-    background: var(--ui-surface);
     color: #c147aa;
     color: color-mix(in srgb, #c147aa, white var(--ui-tint, 0%)); }
     .color-pink .legend a {
       color: #c147aa;
       color: color-mix(in srgb, #c147aa, white var(--ui-tint, 0%)); }
 
+.color-yellow {
+  --portal-color: #c9b400;
+  --portal-icon: 0.22; }
   .color-yellow .portal {
     background-color: var(--ui-surface);
+    background-color: color-mix(in srgb, #c9b400 16%, var(--ui-surface));
+    border-color: color-mix(in srgb, #c9b400 32%, var(--ui-surface));
     border-top: 3px solid #c9b400; }
+  .v2-dark .color-yellow .portal {
+    background-color: color-mix(in srgb, #c9b400 9%, var(--ui-surface));
+    border-color: color-mix(in srgb, #c9b400 32%, var(--ui-surface));
+    border-top-color: #c9b400; }
+  .v2-dark .color-yellow .portal .legend {
+    background: linear-gradient(to bottom, rgba(201, 180, 0, 0.4), rgba(201, 180, 0, 0)) no-repeat; }
+  .color-yellow .portal .legend,
+  .color-yellow .portal table.listTable {
+    background: rgba(0, 0, 0, 0); }
+  .color-yellow .portal .legend {
+    background: linear-gradient(to bottom, rgba(201, 180, 0, 0.4), rgba(201, 180, 0, 0)) no-repeat;
+    border-bottom-color: rgba(201, 180, 0, 0.08) !important; }
   .color-yellow .legend {
-    background: var(--ui-surface);
     color: #c9b400;
     color: color-mix(in srgb, #c9b400, white var(--ui-tint, 0%)); }
     .color-yellow .legend a {
       color: #c9b400;
       color: color-mix(in srgb, #c9b400, white var(--ui-tint, 0%)); }
 
+.color-orange {
+  --portal-color: #e48027;
+  --portal-icon: 0.15; }
   .color-orange .portal {
     background-color: var(--ui-surface);
+    background-color: color-mix(in srgb, #e48027 14%, var(--ui-surface));
+    border-color: color-mix(in srgb, #e48027 26%, var(--ui-surface));
     border-top: 3px solid #e48027; }
+  .v2-dark .color-orange .portal {
+    background-color: color-mix(in srgb, #e48027 9%, var(--ui-surface));
+    border-color: color-mix(in srgb, #e48027 32%, var(--ui-surface));
+    border-top-color: #e48027; }
+  .v2-dark .color-orange .portal .legend {
+    background: linear-gradient(to bottom, rgba(228, 128, 39, 0.4), rgba(228, 128, 39, 0)) no-repeat; }
+  .color-orange .portal .legend,
+  .color-orange .portal table.listTable {
+    background: rgba(0, 0, 0, 0); }
+  .color-orange .portal .legend {
+    background: linear-gradient(to bottom, rgba(228, 128, 39, 0.2), rgba(228, 128, 39, 0)) no-repeat;
+    border-bottom-color: rgba(228, 128, 39, 0.08) !important; }
   .color-orange .legend {
-    background: var(--ui-surface);
     color: #e48027;
     color: color-mix(in srgb, #e48027, white var(--ui-tint, 0%)); }
     .color-orange .legend a {
@@ -2412,7 +2633,7 @@ li.color-orange {
 
   .portal table.listTable > tbody.rowBlock > tr > td {
     border-top: 1px solid var(--ui-border) !important;
-    padding: 7px 6px 6px; }
+    padding: 4px 6px 3px; }
   .portal table.listTable > tbody > tr.group-by-date-row > td {
     padding: 14px 0 4px !important;
     border-top: none !important; }
@@ -3211,7 +3432,7 @@ table.listTable {
   table.listTable > tbody > tr > td {
     border: none;
     border-bottom: 1px solid var(--ui-border);
-    padding: 6px 8px 5px;
+    padding: 4px 8px 3px;
     line-height: 1.3; }
   table.listTable > tbody > tr:last-child > td {
     border-bottom: none; }
@@ -8595,11 +8816,13 @@ fieldset.top-tab-content + fieldset.top-tab-content {
       padding: 9px 12px;
       overflow-wrap: anywhere;
       white-space: normal;
-      color: var(--ui-heading); }
+      color: color-mix(in srgb, var(--portal-color, var(--ui-heading)) 65%, black); }
+      .v2-dark .modern-v2 [id^="blockPortal_"] > .portal > .legend {
+        color: color-mix(in srgb, var(--portal-color, var(--ui-heading)) 45%, white); }
       .modern-v2 [id^="blockPortal_"] > .portal > .legend a:not(.profile) {
         color: inherit; }
     .modern-v2 [id^="blockPortal_"] > .portal .listTable > tbody > tr.group-by-date-row > td {
-      padding-top: 8px !important; }
+      padding-top: 6px !important; }
     .modern-v2 [id^="blockPortal_"] > .portal .portal-cal-day {
       background: rgba(0, 0, 0, 0);
       margin-bottom: 4px; }
@@ -8652,14 +8875,15 @@ fieldset.top-tab-content + fieldset.top-tab-content {
     .modern-v2 [id^="blockPortal_"] > .portal .progress[style*="--task-progress"] {
       display: inline-block;
       min-width: 34px;
+      line-height: 1.15;
       font-variant-numeric: tabular-nums;
       color: var(--ui-text) !important; }
       .modern-v2 [id^="blockPortal_"] > .portal .progress[style*="--task-progress"]:after {
         content: "";
         display: block;
-        height: 4px;
+        height: 3px;
         border-radius: 3px;
-        margin-top: 3px;
+        margin-top: 1px;
         background: linear-gradient(to right, var(--ui-accent-strong-text, var(--ui-accent-strong)) var(--task-progress), var(--ui-bg-muted) var(--task-progress)); }
 
   /*
@@ -8678,6 +8902,7 @@ fieldset.top-tab-content + fieldset.top-tab-content {
       overflow: auto !important;
       isolation: isolate;
       border-radius: 6px;
+      background: var(--ui-surface);
       scrollbar-gutter: stable;
       scrollbar-width: thin;
       scrollbar-color: var(--ui-scrollbar) var(--ui-bg-soft); }
