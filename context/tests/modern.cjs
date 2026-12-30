@@ -54,14 +54,18 @@ test('Modern file actions and confirmation from a toolbar menu', async () => {
                     assert.ok(await menu.evaluate(el => el.scrollHeight === el.clientHeight));
                     const buttons = await menu.locator('.button:visible').evaluateAll(elements => elements.map(el => {
                         const {x, y, bottom} = el.getBoundingClientRect();
-                        return {id: el.id, x, y, bottom, clipped: el.scrollWidth > el.clientWidth || el.scrollHeight > el.clientHeight};
+                        const second = el.parentElement.classList.contains('sideBorder');
+                        return {id: el.id, second, x, y, bottom, clipped: el.scrollWidth > el.clientWidth || el.scrollHeight > el.clientHeight};
                     }));
                     const columns = new Set(buttons.map(b => b.x));
                     assert.equal(columns.size, 2);
                     assert.equal(new Set(buttons.map(b => b.y)).size, answer === 'cancel' ? 7 : 6);
                     assert.ok(!buttons.some(b => b.clipped));
                     const reject = buttons.find(b => b.id === 'btnDelete123');
-                    assert.equal(reject.x, Math.max(...columns));
+                    for (const button of buttons) {
+                        assert.equal(button.x, button.second || button === reject ? Math.max(...columns) : Math.min(...columns),
+                            'Each action keeps its assigned column except for the bottom-right reject button');
+                    }
                     assert.equal(reject.bottom, Math.max(...buttons.map(b => b.bottom)));
                 } else {
                     assert.equal(await page.locator('.iw-two-columns').count(), 0);
@@ -71,6 +75,29 @@ test('Modern file actions and confirmation from a toolbar menu', async () => {
                 assert.equal(await page.evaluate(() => getEfae().waitPeriodicAjaxCall), 0);
                 await page.locator('.ef-confirm-' + answer).click();
                 assert.equal(await page.evaluate(() => window.calls), answer === 'ok' ? 1 : 0);
+            }
+
+            if (width < 600) {
+                const menu = page.locator('.twoColsContext');
+                // A toolbar can also hide all actions in the second group.
+                await menu.locator('.sideBorder input').evaluateAll(elements => elements.forEach(el => el.style.display = 'none'));
+                await page.locator('.more-btn').click();
+                assert.equal(await menu.locator('.button:visible').count(), 7);
+                assert.ok((await menu.boundingBox()).width < 280);
+                await page.keyboard.press('Escape');
+
+                // Company cards have only ROW2, even though the menu is called twoColsContext.
+                await menu.evaluate((el, actions) => {
+                    el.querySelector('.sideBorder').remove();
+                    el.querySelector('.context-column').innerHTML = actions;
+                }, ['Превод', 'Вграждане', 'Печат', 'Закриване'].map(action).join(''));
+                await page.locator('.more-btn').click();
+                const positions = await menu.locator('.button:visible').evaluateAll(elements =>
+                    elements.map(el => el.getBoundingClientRect().x));
+                assert.equal(positions.length, 4);
+                assert.equal(new Set(positions).size, 1);
+                assert.ok((await menu.boundingBox()).width < 280);
+                await page.keyboard.press('Escape');
             }
 
             // The menu opens near the edge before its actions arrive.
