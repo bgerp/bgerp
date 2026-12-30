@@ -54,7 +54,31 @@ class aida_utility_PublicPage
         $query->in('source', $classIds);
         $query->orderBy('domainId', 'ASC');
         $query->orderBy('order', 'ASC');
+        $byDomain = array();
         while ($menuRec = $query->fetch()) {
+            $byDomain[$menuRec->domainId][] = $menuRec;
+        }
+        foreach ($byDomain as $menus) {
+            $res = array_merge($res, self::searchMenus($menus, $q));
+        }
+        // Earlier clients do not support domain-scoped correction. Keep their original search.
+        if (!$res && method_exists('cms_Content', 'findSearchResults')) {
+            foreach ($byDomain as $domainId=>$menus) {
+                $term = self::inMenu($menus[0], array(), function () use ($domainId, $q) {
+                    return cms_Content::reduceSearch($q, $domainId);
+                });
+                if ($term && $term !== $q) $res = array_merge($res, self::searchMenus($menus, $term));
+            }
+        }
+
+        return $res;
+    }
+
+
+    private static function searchMenus($menus, $q)
+    {
+        $res = array();
+        foreach ($menus as $menuRec) {
             try {
                 $found = (array) self::inMenu($menuRec, array(), function () use ($menuRec, $q) {
                     $rows = array();
@@ -101,6 +125,7 @@ class aida_utility_PublicPage
         $modes = array(
             'currentUserRec'                    => null,  // Като анонимен посетител: без служебните връзки и настройки
             cms_Domains::CMS_CURRENT_DOMAIN_REC => $domainRec,
+            'currentPlg_cms_Domains'             => $domainRec,
             'cMenuId'                           => $menuRec->id,
             'screenMode'                        => 'wide',
             'lastActiveContragentFolder'        => null,  // Цените на посетителя, не на клиент от портала

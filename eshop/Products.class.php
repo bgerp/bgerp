@@ -788,6 +788,7 @@ class eshop_Products extends core_Master
                 $pQuery->in('groupId', $groupIds);
                 $pQuery->orLikeKeylist('sharedInGroups', keylist::fromArray($groupIds));
                 if (strlen($data->q ?? '')) {
+                    if (empty($data->onlyParamFilter)) $unsearched = clone $pQuery;
                     plg_Search::applySearch($data->q, $pQuery, null, 3);
                 }
             } else {
@@ -810,6 +811,14 @@ class eshop_Products extends core_Master
             $perPage = !empty($perPage) ? $perPage : eshop_Setup::get('PRODUCTS_PER_PAGE');
         }
         $data->recs = self::fetchGroupListRecs($pQuery, $data->groupId, is_object($displayedGroupRec) ? $groupRecs : array());
+        if (!$data->recs && isset($unsearched)) {
+            $term = cms_Content::reduceSearch($data->q, cms_Content::fetchField($data->menuId, 'domainId'));
+            if ($term) {
+                plg_Search::applySearch($term, $unsearched, null, 3);
+                $data->recs = self::fetchGroupListRecs($unsearched, $data->groupId);
+                if ($data->recs) $data->correctedQuery = $term;
+            }
+        }
 
         // Намерените се подреждат по рейтинг, както в бързото търсене
         if($data->groupId == eshop_Groups::SEARCH_SYSTEM_ID && countR($data->recs) && empty($data->onlyParamFilter)){

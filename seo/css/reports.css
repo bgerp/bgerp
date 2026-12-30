@@ -14,6 +14,15 @@
 .seo-content th:first-child { width: 26%; }
 .seo-content th:last-child { width: 22%; }
 .seo-content small { opacity: .8; }
+.seo-searches {
+    width: 100%;
+    table-layout: fixed;
+}
+.seo-searches th:first-child { width: 46%; }
+.seo-searches th, .seo-searches td {
+    white-space: normal;
+    overflow-wrap: anywhere;
+}
 @media (max-width: 720px) {
     .seo-content, .seo-content tbody, .seo-content tr, .seo-content td {
         display: block;

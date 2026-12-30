@@ -30,7 +30,7 @@ class seo_View
     public static function filters($view)
     {
         if ($view === 'changes') return array('view', 'from', 'to', 'page');
-        if ($view === 'history') return array('view', 'from', 'to');
+        if ($view === 'history' || $view === 'searches') return array('view', 'from', 'to');
         if ($view === 'landing' || $view === 'referrals') return array('view', 'from', 'to', 'channel', 'comparison');
 
         return array('view', 'page', 'query');
@@ -106,6 +106,51 @@ class seo_View
     }
 
 
+    /** A public link for the visitor's query and a separate, unlogged count on demand. */
+    private static function searchesTable($result, $reportId)
+    {
+        $check = Request::get('seoCheck', 'varchar');
+        $live = !Mode::is('readOnly') && !Mode::is('printing') && !Mode::is('pdf');
+        $table = '<table class="listTable seo-searches"><thead><tr><th>' . tr('Търсен израз') . '</th><th>' . tr('Търсения')
+            . '</th><th>' . tr('Намерени сега') . '</th></tr></thead><tbody>';
+        $local = null;
+        foreach ($result['rows'] as $row) {
+            $term = self::escape($row['key']);
+            $link = $row['url'];
+            if ($link && $link[0] === '/') {
+                if ($local === null) $local = self::servesDefault($result['domainId']);
+                if (!$local) $link = null;
+            }
+            if ($link) $term = ht::createLink($term, $link, false, array('target'=>'_blank', 'rel'=>'noopener noreferrer'));
+            $key = md5($reportId . '|' . $result['siteId'] . '|' . $row['key']);
+            $cell = '—';
+            if ($live && $row['url']) {
+                if ($check === $key) {
+                    try {
+                        $now = seo_Analytics::compare($result['siteId'], array('view'=>'searches', 'query'=>$row['key'], 'limit'=>1));
+                        $cell = (string) $now['foundNow'];
+                        if ($now['effectiveQuery'] !== $row['key']) $cell .= ' · ' . self::escape($now['effectiveQuery']);
+                    } catch (core_exception_Redirect $e) {
+                        throw $e;
+                    } catch (Throwable $e) {
+                        reportException($e);
+                        $cell = tr('Неуспешна проверка');
+                    }
+                } else {
+                    $url = getCurrentUrl();
+                    $url['seoCheck'] = $key;
+                    $url['#'] = 'seo' . $key;
+                    $cell = ht::createLink(tr('Провери'), $url);
+                }
+            }
+            $table .= '<tr id="seo' . $key . '"><td>' . $term . '</td><td class="aright">'
+                . (int) $row['searches'] . '</td><td>' . $cell . '</td></tr>';
+        }
+
+        return $table . '</tbody></table>';
+    }
+
+
     public static function render($id, $params, $reportId = null)
     {
         try {
@@ -140,7 +185,10 @@ class seo_View
             $tpl->append('<p>' . tr('Няма налични редове за този избор') . '</p>', 'SUMMARY');
             return $tpl;
         }
-        if (in_array($result['view'], array('inventory','opportunities'), true)) {
+        if ($result['view'] === 'searches') {
+            $tpl->append('<p>' . tr('Търсенията са от дневника. „Провери“ показва колко резултата би видял посетителят сега.') . '</p>', 'SUMMARY');
+            $tpl->append(self::searchesTable($result, $reportId), 'TABLE');
+        } elseif (in_array($result['view'], array('inventory','opportunities'), true)) {
             $tpl->append(self::contentTable($result['rows'], $result['domainId']), 'TABLE');
         } else {
             $keys = array();

@@ -58,6 +58,7 @@ class seo_tests_Reports
             $reports = cls::get('frame2_Reports');
             $views = array('inventory', 'changes');
             if (isset(seo_Analytics::views()['referrals'])) $views[] = 'referrals';
+            if (isset(seo_Analytics::views()['searches'])) $views[] = 'searches';
             foreach ($views as $view) {
                 $request = array('Ctr'=>'frame2_Reports', 'Act'=>'add', 'driverClass'=>core_Classes::getId('seo_reports_Performance'),
                     'view'=>$view, 'seoSiteId'=>array_key_first($sites));
@@ -68,8 +69,13 @@ class seo_tests_Reports
                     $this->check($form->rec->view === $view && (($form->getField('channel')->input ?? '') === 'none') === ($view !== 'referrals'), 'Only relevant filters');
                     if ($view === 'referrals') {
                         $this->check($form->rec->selectPeriod === 'last_month', 'Completed month for referrals');
-                    } elseif ($view === 'changes') {
+                    } elseif ($view === 'changes' || $view === 'searches') {
                         $this->check($form->rec->selectPeriod === 'last30', 'Bounded default period');
+                        if ($view === 'searches') {
+                            foreach (array('query','page','comparison') as $field) {
+                                $this->check($form->getField($field)->input === 'none', 'Only domain and period for searches');
+                            }
+                        }
                     } else {
                         $this->check(!$form->getField('selectPeriod', false), 'Live content has no period');
                         $form->input();
@@ -144,6 +150,8 @@ class seo_tests_Reports
                 $this->check(!seo_Sites::allowed() && !$driver->canSelectDriver(), 'CMS selection rights');
                 $refused = aida_Commands::run('seo.changes', 1, array('siteId'=>(int) $report->seoSiteId), array('userId'=>$viewer));
                 $this->check(isset($refused['error']), 'Aida cannot read another user’s history');
+                $refused = aida_Commands::run('seo.compare', 1, array('siteId'=>(int) $report->seoSiteId, 'view'=>'searches'), array('userId'=>$viewer));
+                $this->check(isset($refused['error']), 'Aida cannot read searches outside the user’s sites');
                 $this->check(strpos((string) $driver->renderData($report), 'Липсва достъп') !== false, 'Shared frame2 report');
                 try {
                     seo_Analytics::context($report->seoSiteId);
