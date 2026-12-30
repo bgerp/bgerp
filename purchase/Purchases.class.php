@@ -1044,15 +1044,34 @@ class purchase_Purchases extends deals_DealMaster
 
 
     /**
-     * След оттегляне - връзката с митническата декларация се маха и при възстановяване покупката е обикновена
+     * След оттегляне - митническата декларация се освобождава, но покупката я помни за възстановяването
      */
     protected static function on_AfterReject($mvc, &$res, $id)
     {
         $rec = $mvc->fetchRec($id);
         if (!empty($rec->customsDeclarationId)) {
             cls::get('purchase_CustomsDeclarations')->syncAgentPurchase($rec->id);
-            $rec->customsDeclarationId = null;
-            $mvc->save_($rec, 'customsDeclarationId');
         }
+    }
+
+
+    /**
+     * След възстановяване - покупката пак е към митническата декларация
+     */
+    protected static function on_AfterRestore($mvc, &$res, $id)
+    {
+        $rec = $mvc->fetchRec($id);
+        if (!empty($rec->customsDeclarationId)) {
+            cls::get('purchase_CustomsDeclarations')->syncAgentPurchase($rec->id);
+        }
+    }
+
+
+    /**
+     * След промяна в журнала - митото по декларациите следва складовете, в които са заприходени стоките
+     */
+    public static function on_AfterJournalItemAffect($mvc, $rec, $item)
+    {
+        cls::get('purchase_CustomsDeclarations')->syncDutyStores($rec);
     }
 }

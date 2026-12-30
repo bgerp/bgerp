@@ -18,6 +18,9 @@
                     <!--ET_BEGIN agentId-->
                     <span style='font-weight:normal'>|Посредник|*</span>: [#agentId#]<br>
                     <!--ET_END agentId-->
+                    <!--ET_BEGIN awaitedPurchaseId-->
+                    <span style='font-weight:normal'>|Чака заприхождаване по|*</span>: [#awaitedPurchaseId#]<br>
+                    <!--ET_END awaitedPurchaseId-->
                     <!--ET_BEGIN invoiceId-->
                     <span style='font-weight:normal'>|Фактура|*</span>: [#invoiceId#]<br>
                     <!--ET_END invoiceId-->

@@ -8,7 +8,7 @@
  * @package   tags
  *
  * @author    Yusein Yuseinov <yyuseinov@gmail.com>
- * @copyright 2006 - 2020 Experta OOD
+ * @copyright 2006 - 2026 Experta EOOD
  * @license   GPL 3
  *
  * @since     v 0.1
@@ -168,7 +168,7 @@ class tags_Tags extends core_Manager
         if ($rec->color) {
             $className .= phpcolor_Adapter::checkColor($rec->color, 'dark') ? ' darkBg' : ' lightBg';
             $resArr['color'] = $rec->color;
-            $style = "background-color: {$rec->color};";
+            $style = "background-color: {$rec->color}; --tag-color: {$rec->color};";
         }
 
         $resArr['span'] = "<span class='{$className}' style='{$style}'";

@@ -191,6 +191,7 @@ $row-stripe-width: 4px;
 
 /* надпис/етикет със състояние: цветен текст и тънка рамка */
 @mixin v2-label($c, $shade: 0%) {
+    --ui-state: #{$c};
     background-color: transparent !important;
     @if $shade == 0% {
         @include v2-tinted-text($c);
@@ -1560,6 +1561,61 @@ span.state-credit, .document-handler.state-credit { @include v2-label($st-credit
 span.state-blocked, .document-handler.state-blocked { @include v2-label($st-stopped); }
 span.state-stopped, .document-handler.state-stopped { @include v2-label($st-stopped); }
 span.state-removed, .document-handler.state-removed { @include v2-label($st-closed); }
+
+/* номер на документ: мек фон в цвета на състоянието вместо сива рамка */
+.modern-v2 .document-handler[class*="state-"] {
+    background-color: color-mix(in srgb, var(--ui-state, #{$st-closed}) 14%, transparent) !important;
+    border-color: color-mix(in srgb, var(--ui-state, #{$st-closed}) 16%, transparent);
+    box-shadow: none;
+    padding: 1px 6px;
+    color: color-mix(in srgb, var(--ui-state, #{$st-closed}), var(--ui-label-target, var(--ui-heading)) var(--ui-tint, 34%));
+}
+
+/* тагове: мек фон и точка в цвета на тага; личните са със заоблени краища */
+.modern-v2 .documentTags .tags {
+    border-color: var(--ui-border-strong);
+    border-radius: 5px;
+    opacity: 1;
+    &.tagType-personal { border-radius: 10px; }
+
+    &:not(:empty) {
+        height: 20px;
+        line-height: 18px;
+        padding: 0 7px;
+        margin: 2px 3px !important;
+        font-size: 11px;
+    }
+
+    &[style*="--tag-color"]:not(:empty) {
+        background-color: color-mix(in srgb, var(--tag-color) 34%, var(--ui-surface)) !important;
+        border-color: color-mix(in srgb, var(--tag-color) 65%, var(--ui-text-muted));
+        a { color: color-mix(in srgb, var(--tag-color) 32%, var(--ui-label-target, var(--ui-heading))) !important; }
+        &:before {
+            content: "";
+            display: inline-block;
+            width: 7px;
+            height: 7px;
+            margin-right: 5px;
+            border-radius: 50%;
+            background-color: var(--tag-color);
+            box-shadow: inset 0 0 0 1px rgba(0, 0, 0, .18);
+        }
+    }
+}
+
+/* в портала таговете са само цветни точки */
+.modern-v2 .portal .threadSubTitle .tags, .modern-v2 .documentTags .tags:empty {
+    width: 9px;
+    height: 9px;
+    padding: 0;
+    border-color: transparent;
+    border-radius: 50%;
+    &[style*="--tag-color"]:not(:empty) {
+        background-color: var(--tag-color) !important;
+        border-color: transparent;
+        &:before { content: none; }
+    }
+}
 
 a.state-draft { @include v2-dot($st-draft); }
 a.state-active { @include v2-dot($st-active); }
@@ -3037,6 +3093,14 @@ td.rowtools-column > #{$single-row-action} {
     background-position: center;
 }
 
+// В детайлите на документите бутонът влиза в отстъпите на клетката, за да не разтяга реда
+body.modern-v2:not(.narrow) :not(.listRows) > table.listTable > tbody > tr > td.rowtools-column {
+    > .rowtoolsGroup + img.toolbar-btn,
+    > #{$single-row-action} {
+        margin: -5px 0;
+    }
+}
+
 .rowtoolsGroup + img.toolbar-btn:hover,
 .rowtoolsGroup.iw-dropdown-open + img.toolbar-btn,
 td.rowtools-column > span > a.linkWithIcon:hover,
@@ -3667,6 +3731,173 @@ div.statuses-error {
     }
 }
 
+
+/* Съобщения във формите и цветните блокове в текстовете ([bInfo], [bWarn] ...): в стила на съобщенията за статус */
+@media screen {
+    .modern-v2 {
+        .formError, .formWarning, .formNotice, .formCustomInfo, .errorMsg, .warningMsg, .richtext-message, .richtext-info-no-image {
+            --msg-accent: var(--ui-link);
+            --msg-tint: var(--msg-accent);
+            @include v2-symbol("M21 12a9 9 0 1 1-18 0 9 9 0 1 1 18 0M12 8h.01M11 12h1v4h1");
+            position: relative;
+            box-sizing: border-box;
+            padding: 10px 14px 10px 42px;
+            border: 1px solid $ui-border;
+            border-color: color-mix(in srgb, var(--msg-tint, var(--msg-accent)) 28%, $ui-surface);
+            border-left: 4px solid var(--msg-accent);
+            border-radius: $ui-radius;
+            background: $ui-surface;
+            background: color-mix(in srgb, var(--msg-tint, var(--msg-accent)) 8%, $ui-surface);
+            color: $ui-text;
+            font-family: inherit;
+            line-height: 1.5;
+            &:before {
+                @include v2-symbol-mask;
+                content: "";
+                position: absolute;
+                top: 10px;
+                left: 12px;
+                width: 20px;
+                height: 20px;
+                color: var(--msg-accent);
+            }
+            > ul {
+                margin: 4px 0 0;
+                padding-left: 18px;
+            }
+        }
+        .formError > b:first-child, .formWarning > b:first-child { color: var(--msg-accent); }
+        .formError, .errorMsg, .richtext-error {
+            --msg-accent: var(--ui-negative, #dc2626);
+            @include v2-symbol("M8 3h8l5 5v8l-5 5H8l-5-5V8zM12 8v5m0 3h.01");
+        }
+        .formWarning, .warningMsg, .richtext-warning {
+            --msg-accent: var(--ui-warning, #a16207);
+            --msg-tint: #f59e0b;
+            @include v2-symbol("M10.3 4a2 2 0 0 1 3.4 0l8 13.8a2 2 0 0 1-1.7 3H4a2 2 0 0 1-1.7-3zM12 9v4m0 4h.01");
+        }
+        .richtext-tip {
+            --msg-accent: var(--ui-warning, #a16207);
+            --msg-tint: #eab308;
+            @include v2-symbol("M9 18h6M10 21h4M8.5 14.5a6 6 0 1 1 7 0c-.6.5-1 1.2-1 2v1.5h-5v-1.5c0-.8-.4-1.5-1-2z");
+        }
+        .richtext-success {
+            --msg-accent: var(--ui-positive, #15803d);
+            @include v2-symbol("M21 12a9 9 0 1 1-18 0 9 9 0 1 1 18 0M8 12l3 3 5-6");
+        }
+        .richtext-question {
+            @include v2-symbol("M22 12a10 10 0 1 1-20 0 10 10 0 1 1 20 0ZM9 9a3 3 0 1 1 4.5 2.6C12.5 12.2 12 12.7 12 14M12 17h.01");
+        }
+        .richtext-info-no-image {
+            padding-left: 14px;
+            &:before { display: none; }
+        }
+        // Редът "Игнорирай предупреждението" е със синя линия от core_Form
+        .formWarning > div[style*="border-top"] {
+            margin-top: 8px;
+            border-top-color: color-mix(in srgb, var(--msg-tint) 28%, $ui-surface) !important;
+        }
+
+        .inputError { border-color: var(--ui-negative, #dc2626); }
+        .inputWarning { border-color: var(--ui-warning, #a16207); }
+        input[type="radio"], input[type="checkbox"], .checkbox, .radiobutton {
+            &.inputError ~ label { color: var(--ui-negative, #dc2626) !important; }
+            &.inputWarning ~ label { color: var(--ui-warning, #a16207) !important; }
+        }
+        span.inputLackOfChoiceMandatory {
+            padding: 4px 8px;
+            border-color: var(--ui-negative, #dc2626);
+            border-radius: $ui-radius-sm;
+            background-color: color-mix(in srgb, var(--ui-negative, #dc2626) 7%, $ui-surface);
+            color: $ui-text;
+        }
+    }
+}
+
+/* Прозорецът за потвърждение (efConfirm) */
+@media screen {
+    .modern-v2 .ef-confirm-overlay { background-color: rgba(16, 24, 40, 0.45); }
+    // На най-горно ниво: phpsass чете вложен селектор с :focus-visible като свойство
+    .modern-v2 .ef-confirm-modal .ef-confirm-btn:focus-visible {
+        outline: 2px solid color-mix(in srgb, var(--msg-accent) 45%, transparent) !important;
+        outline-offset: 2px !important;
+    }
+    .modern-v2 .ef-confirm-modal {
+        --msg-accent: var(--ui-link);
+        --msg-button: var(--ui-accent-strong);
+        @include v2-symbol("M22 12a10 10 0 1 1-20 0 10 10 0 1 1 20 0ZM9 9a3 3 0 1 1 4.5 2.6C12.5 12.2 12 12.7 12 14M12 17h.01");
+        box-sizing: border-box;
+        max-width: unquote("min(440px, calc(100vw - 32px))");
+        padding: 24px;
+        border: 1px solid $ui-border;
+        border-radius: $ui-radius-lg;
+        background: $ui-surface;
+        box-shadow: $ui-shadow-lg;
+        color: $ui-text;
+
+        &.ef-confirm-warning {
+            --msg-accent: var(--ui-warning, #a16207);
+            --msg-button: #a16207;
+            --msg-tint: #f59e0b;
+            @include v2-symbol("M10.3 4a2 2 0 0 1 3.4 0l8 13.8a2 2 0 0 1-1.7 3H4a2 2 0 0 1-1.7-3zM12 9v4m0 4h.01");
+        }
+        &.ef-confirm-error {
+            --msg-accent: var(--ui-negative, #dc2626);
+            --msg-button: #dc2626;
+            @include v2-symbol("M8 3h8l5 5v8l-5 5H8l-5-5V8zM12 8v5m0 3h.01");
+        }
+        &.ef-confirm-wide { max-width: unquote("min(800px, calc(100vw - 32px))"); }
+
+        // Знакът от efConfirm() е текст - скрива се и на негово място е иконата на темата
+        .ef-confirm-icon {
+            width: 44px;
+            height: 44px;
+            margin-bottom: 12px;
+            background: color-mix(in srgb, var(--msg-tint, var(--msg-accent)) 14%, $ui-surface);
+            color: var(--msg-accent);
+            font-size: 0;
+            &:before {
+                @include v2-symbol-mask;
+                content: "";
+                width: 24px;
+                height: 24px;
+            }
+        }
+        .ef-confirm-title {
+            color: $ui-heading;
+            font-size: 1.15em;
+        }
+        .ef-confirm-message {
+            margin-bottom: 20px;
+            padding-top: 4px;
+            color: $ui-text;
+            line-height: 1.5;
+            hr { border-top-color: $ui-border; }
+            li { list-style: disc; }
+            pre {
+                border-radius: $ui-radius-sm;
+                background: $ui-bg-muted;
+            }
+        }
+        .ef-confirm-buttons { justify-content: center; }
+        .ef-confirm-btn {
+            width: auto;
+            min-width: 110px;
+            border: 1px solid $ui-border-strong;
+            border-radius: $ui-radius-sm;
+            background: $ui-surface;
+            color: $ui-text;
+            font-weight: 600;
+            &:hover { background: $ui-bg-hover; }
+        }
+        .ef-confirm-ok {
+            border-color: var(--msg-button) !important;
+            background: var(--msg-button);
+            color: #fff;
+            &:hover { background: color-mix(in srgb, var(--msg-button) 85%, black); }
+        }
+    }
+}
 
 /* Балончето на HTML хинтовете (ht::createHint), с и без пакета floatingui */
 @media screen {
@@ -6943,11 +7174,6 @@ fieldset.top-tab-content + fieldset.top-tab-content {
         input[type="radio"]:checked + label, input[type="checkbox"]:checked + label {
             color: $ui-heading;
         }
-        input[type="radio"], input[type="checkbox"], .checkbox, .radiobutton {
-            &.inputWarning ~ label { color: $ui-link !important; }
-            &.inputError ~ label { color: #ff9197 !important; }
-        }
-        .inputWarning { border-color: $ui-link; }
         .const-default-value { color: $ui-text-muted; }
         .const-default-value option, .shortSelect option { color: $ui-text; }
         option[style="color:#777;"] { color: $ui-text-muted !important; }
@@ -7025,24 +7251,21 @@ fieldset.top-tab-content + fieldset.top-tab-content {
         }
         .select2-results__option--highlighted[aria-selected] { color: #fff; }
         .select2-results__option[aria-disabled="true"] { color: $ui-text-muted; }
-        .richtext-success, .earlyPaymentDiscountActive, .type-badge, span.ins {
+        .earlyPaymentDiscountActive, .type-badge, span.ins {
             background-color: #203d34;
             border-color: #347259;
             color: #7de2a1;
         }
-        .formError, .errorMsg, .inputLackOfChoiceMandatory, .richtext-error, .invoiceNoteWarning,
-        .type-badge-red, span.del {
+        .invoiceNoteWarning, .type-badge-red, span.del {
             background-color: #452531;
             border-color: #a44c5d;
             color: #ffb0b6;
         }
-        .formWarning, .formCustomInfo, .warningMsg, .richtext-warning, .richtext-tip,
         .type-badge-amber, .amberBadge, .report-new-version-info, span.cng {
             background-color: #403422;
             border-color: #886531;
             color: #ffda92;
         }
-        .formNotice, .richtext-info, .richtext-info-no-image, .richtext-question,
         .type-badge-blue, .amountBadge {
             background-color: var(--ui-accent-soft);
             border-color: $ui-border-strong;
@@ -7051,14 +7274,6 @@ fieldset.top-tab-content + fieldset.top-tab-content {
         .type-badge-purple { background-color: #352a49; border-color: #73599c; color: #d7bcff; }
         .type-badge-teal { background-color: #193b40; border-color: #32777d; color: #83e3dd; }
         .type-badge-gray { background-color: $ui-bg-muted; border-color: $ui-border-strong; color: $ui-text-soft; }
-        .ef-confirm-modal {
-            background: $ui-surface;
-            .ef-confirm-title, .ef-confirm-message { color: $ui-text; }
-            .ef-confirm-btn:not(.ef-confirm-ok) {
-                background: $ui-bg-muted;
-                &:hover { background: $ui-bg-hover; }
-            }
-        }
 
         // Редакторът показва цвета на буквите и примерен текст върху избрания фон.
         .interface-container[style*="color:green"], .rtbutton[style*="color:green"] { color: #7de2a1 !important; }
@@ -7191,7 +7406,7 @@ fieldset.top-tab-content + fieldset.top-tab-content {
         // Профил и документи
         .productName { color: $ui-text; }
         .threadSubTitle, .history-reason, div.change-log, fieldset.sharing-history ul .user,
-        .quote_title, .receiver, .dark-gray { color: $ui-text-soft; }
+        .quote_title, .receiver, .lighterBold, .dark-gray { color: $ui-text-soft; }
         div.attachments .aHeader {
             background-color: $ui-bg-soft;
             border-color: $ui-border;
@@ -8038,6 +8253,15 @@ fieldset.top-tab-content + fieldset.top-tab-content {
             box-sizing: border-box;
             overflow-x: auto;
             overflow-wrap: anywhere;
+        }
+        // Позволяваме пренасяне на надписите и иконата пред валутата, но запазваме сумите на един ред.
+        .v2-content:not(.printing) .document {
+            table.business-doc-summary-table, table[id="business-doc-summary-table"] {
+                > tbody > tr.nowrap > td:not(:last-child) {
+                    font-size: 0.85em;
+                    white-space: normal;
+                }
+            }
         }
         .vertical .v2-undo { min-height: 44px; }
         form[method="post"] .vertical {

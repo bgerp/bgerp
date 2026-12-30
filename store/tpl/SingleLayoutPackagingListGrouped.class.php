@@ -71,7 +71,7 @@ class store_tpl_SingleLayoutPackagingListGrouped extends doc_TplScript
 
             $tariffNumber = $rec->tariffCode ?? null;
             if(empty($tariffNumber) && $getLiveTariffCode){
-                $tariffNumber = cat_Products::getParams($rec->productId, 'customsTariffNumber', true);
+                $tariffNumber = cat_Products::getParams($rec->productId, 'customsTariffNumber');
                 $tariffNumber = !empty($tariffNumber) ? $tariffNumber : self::EMPTY_TARIFF_NUMBER;
             }
 

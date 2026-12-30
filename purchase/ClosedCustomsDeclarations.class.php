@@ -142,7 +142,7 @@ class purchase_ClosedCustomsDeclarations extends deals_ClosedDeals
      */
     public static function on_AfterGetRequiredRoles($mvc, &$res, $action, $rec = null, $userId = null)
     {
-        if ($res == 'no_one' || !isset($rec) || !in_array($action, array('add', 'conto', 'restore'))) {
+        if ($res == 'no_one' || !isset($rec) || !in_array($action, array('add', 'conto', 'restore', 'reject'))) {
 
             return;
         }
@@ -152,11 +152,39 @@ class purchase_ClosedCustomsDeclarations extends deals_ClosedDeals
         if ($origin && $origin->isInstanceOf($mvc->dealClass)) {
             $originRec = $origin->fetch();
 
-            // Прехвърлената към посредник се приключва от покупката, а дължимото не се отписва
+            // Прехвърлената към посредник се приключва и отваря с покупката от него
             if (!empty($originRec->agentPurchaseId)) {
                 $res = 'no_one';
-            } elseif ($originRec->state == 'active' && !purchase_ClosedDeals::isPurchaseDiffAllowed($originRec)) {
+            } elseif ($action != 'reject' && $originRec->state == 'active' && !purchase_ClosedDeals::isPurchaseDiffAllowed($originRec)) {
                 $res = 'ceo,purchaseMaster';
+            }
+        }
+    }
+
+
+    /**
+     * Преди запис - в приключването на прехвърлена декларация е записана покупката от посредника
+     */
+    protected static function on_BeforeSave($mvc, &$id, $rec, &$fields = null, $mode = null)
+    {
+        if (empty($rec->id) && !empty($rec->docId)) {
+            $purchaseId = purchase_CustomsDeclarations::fetchField($rec->docId, 'agentPurchaseId', false);
+            if (!empty($purchaseId)) {
+                $rec->notes = tr('Приключена с') . ' #' . purchase_Purchases::getHandle($purchaseId);
+            }
+        }
+    }
+
+
+    /**
+     * Не се приключва, докато стоките с начислено мито не са заприходени
+     */
+    protected static function on_AfterGetContoBtnErrStr($mvc, &$res, $rec)
+    {
+        if (empty($res)) {
+            $firstDoc = doc_Threads::getFirstDocument($rec->threadId);
+            if ($firstDoc->isInstanceOf('purchase_CustomsDeclarations') && $firstDoc->getInstance()->hasUnreceivedProducts($firstDoc->fetch())) {
+                $res = 'Има незаприходени стоки, за които е начислено мито|*!';
             }
         }
     }

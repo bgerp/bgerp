@@ -103,12 +103,13 @@ class purchase_transaction_CustomsDeclaration extends acc_DocumentTransactionSou
 
 
     /**
-     * Митото увеличава стойността на заприходените стоки, за които е начислено
+     * Митото увеличава стойността на стоките, за които е начислено
      *
      *    Dt: 321. Суровини, материали, продукция, стоки                   (Склад, Артикул)
      *    Ct: 457. Разчети с митници                                       (Митница, Декларация, Валута)
      *
-     * Митото на незаприходените остава разход по покупката на фактурата (или неразпределен, ако няма такава):
+     * Незаприходените се отнасят в склада от покупката, а след заприхождаване декларацията се реконтира
+     * (@see purchase_CustomsDeclarations::syncDutyStores). Без склад митото им остава разход по покупката:
      *
      *    Dt: 60201. Разходи за (нескладируеми) услуги и консумативи       (Покупка, Мито)
      *    Ct: 457. Разчети с митници                                       (Митница, Декларация, Валута)
@@ -142,6 +143,25 @@ class purchase_transaction_CustomsDeclaration extends acc_DocumentTransactionSou
 
         // Количеството е сумата (цена 1), за да не се осредняват митата на различни декларации към една покупка
         $restDuty = round($duty - (countR($entries) ? $goodsDuty : 0), 2);
+        $storeId = is_object($firstDoc) ? $firstDoc->fetchField('shipmentStoreId') : null;
+        if (!empty($restDuty) && !empty($storeId)) {
+            $unreceived = array_diff_key($this->getDutyAmounts($rec), $products);
+            foreach ($unreceived as $productId => $amount) {
+                // Остатъкът от закръгляне е в последния ред
+                $amount = ($productId === array_key_last($unreceived)) ? $restDuty : min($restDuty, round($amount, 2));
+                if (empty($amount)) {
+                    continue;
+                }
+                $restDuty = round($restDuty - $amount, 2);
+                $entries[] = array(
+                    'amount' => $amount,
+                    'debit' => array('321', array('store_Stores', $storeId), array('cat_Products', $productId), 'quantity' => 0),
+                    'credit' => $customs + array('quantity' => $amount),
+                    'reason' => 'Мито при внос',
+                );
+            }
+        }
+
         if (!empty($restDuty)) {
             $expenseItemId = is_object($itemRec) ? $itemRec->id : acc_CostAllocations::getUnallocatedItemId();
             $entries[] = array(
@@ -157,18 +177,23 @@ class purchase_transaction_CustomsDeclaration extends acc_DocumentTransactionSou
 
 
     /**
-     * Покупката по фактурата на декларацията и перото ѝ
+     * Покупката, по която се заприхождават стоките от фактурата, и перото на покупката с фактурата
      *
      * @param stdClass $rec
      * @return array - core_ObjectReference|null и запис на перо|null
      */
-    private function getInvoicePurchase($rec)
+    public function getInvoicePurchase($rec)
     {
         $threadId = !empty($rec->invoiceId) ? purchase_Invoices::fetchField($rec->invoiceId, 'threadId') : null;
         $firstDoc = !empty($threadId) ? doc_Threads::getFirstDocument($threadId) : null;
         $itemRec = null;
         if (is_object($firstDoc) && $firstDoc->isInstanceOf('purchase_Purchases')) {
             $itemRec = acc_Items::fetchItem('purchase_Purchases', $firstDoc->that);
+
+            // Доставеното по обединена покупка е прехвърлено към обединяващата
+            if ($closeWith = $firstDoc->fetchField('closeWith')) {
+                $firstDoc = new core_ObjectReference('purchase_Purchases', $closeWith);
+            }
         }
 
         return array($firstDoc, is_object($itemRec) ? $itemRec : null);
@@ -223,11 +248,7 @@ class purchase_transaction_CustomsDeclaration extends acc_DocumentTransactionSou
      */
     private function getDutyByProducts($rec, $Purchase)
     {
-        $dutyArr = array();
-        foreach ($rec->_postingDetailRecs ?? $this->class->getDetailRecs($rec) as $dRec) {
-            $dutyArr[$dRec->productId] = ($dutyArr[$dRec->productId] ?? 0) + ($dRec->dutyAmount ?? 0);
-        }
-
+        $dutyArr = $this->getDutyAmounts($rec);
         $products = array();
         foreach ($Purchase->getCorrectableProducts($this->class, 'storable') as $productId => $pRec) {
             if (!empty($dutyArr[$productId])) {
@@ -237,5 +258,84 @@ class purchase_transaction_CustomsDeclaration extends acc_DocumentTransactionSou
         }
 
         return $products;
+    }
+
+
+    /**
+     * Митото по артикули
+     *
+     * @param stdClass $rec
+     * @return array - ид на артикул => мито в основна валута
+     */
+    private function getDutyAmounts($rec)
+    {
+        $res = array();
+        foreach ($rec->_postingDetailRecs ?? $this->class->getDetailRecs($rec) as $dRec) {
+            $res[$dRec->productId] = ($res[$dRec->productId] ?? 0) + ($dRec->dutyAmount ?? 0);
+        }
+
+        return array_filter($res);
+    }
+
+
+    /**
+     * Артикулите с мито, които още не са заприходени по покупката
+     *
+     * @param stdClass $rec
+     * @return array - ид на артикул => мито в основна валута
+     */
+    public function getUnreceivedProducts($rec)
+    {
+        list($firstDoc, $itemRec) = $this->getInvoicePurchase($rec);
+        if (!is_object($itemRec)) {
+
+            return array();
+        }
+
+        return array_diff_key($this->getDutyAmounts($rec), $this->getDutyByProducts($rec, $firstDoc));
+    }
+
+
+    /**
+     * Къде е отнесено митото - по журнала и по текущото заприхождаване
+     *
+     * @param stdClass $rec
+     * @return array - два масива със сметка|перо|перо => сума
+     */
+    public function getDutyPlacement($rec)
+    {
+        $posted = $current = array();
+        $accounts = array();
+        foreach (array('321', '60201') as $sysId) {
+            $accounts[acc_Accounts::getRecBySystemId($sysId)->id] = $sysId;
+        }
+
+        if ($jRec = acc_Journal::fetchByDoc($this->class, $rec->id)) {
+            $query = acc_JournalDetails::getQuery();
+            $query->where(array('#journalId = [#1#]', $jRec->id));
+            while ($dRec = $query->fetch()) {
+                if (isset($accounts[$dRec->debitAccId])) {
+                    $key = "{$accounts[$dRec->debitAccId]}|{$dRec->debitItem1}|{$dRec->debitItem2}";
+                    $posted[$key] = round(($posted[$key] ?? 0) + $dRec->amount, 2);
+                }
+            }
+        }
+
+        foreach ($this->getTransaction($rec->id)->entries as $entry) {
+            $debit = $entry['debit'];
+            if (!in_array($debit[0], $accounts)) {
+                continue;
+            }
+            $key = $debit[0];
+            foreach (array(1, 2) as $i) {
+                $itemRec = is_array($debit[$i]) ? acc_Items::fetchItem($debit[$i][0], $debit[$i][1]) : null;
+                $key .= '|' . (is_array($debit[$i]) ? (is_object($itemRec) ? $itemRec->id : '') : $debit[$i]);
+            }
+            $current[$key] = round(($current[$key] ?? 0) + $entry['amount'], 2);
+        }
+        ksort($posted);
+        ksort($current);
+
+        return array($posted, $current);
     }
 }

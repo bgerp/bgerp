@@ -169,7 +169,11 @@ class cond_type_Varchar extends cond_type_abstract_Proto
             $verbal = $Type->toVerbal($value);
             $hint = $this->getSelectHint($rec, $domainClass, $domainId, $value);
             if ($hint) {
-                $verbal = ht::createHint($verbal, $hint['hint'], $hint['type'], true, array('aiHint' => $hint['aiHint']));
+                // Без floatingui HTML-ът е в самата стойност и би останал след strip_tags(), затова хинтът е текст
+                if (!core_Packs::isInstalled('floatingui')) {
+                    unset($hint['html']);
+                }
+                $verbal = static::createSelectHint($verbal, $hint, true);
             }
 
             return $verbal;
@@ -223,6 +227,26 @@ class cond_type_Varchar extends cond_type_abstract_Proto
         }
 
         return $res;
+    }
+
+
+    /**
+     * Стойността с хинта от getSelectHint() - HTML, ако има такъв вариант
+     *
+     * @param mixed $verbal      - показваната стойност
+     * @param array $hint        - @see getSelectHint
+     * @param bool  $appendToEnd - иконката след стойността ли е
+     *
+     * @return core_ET
+     */
+    public static function createSelectHint($verbal, $hint, $appendToEnd)
+    {
+        if (!empty($hint['html'])) {
+
+            return ht::createHint($verbal, new core_ET("<span class='customsCodeHint'>[#1#]</span>", $hint['html']), $hint['type'], $appendToEnd, array('isHtml' => true, 'aiHint' => $hint['aiHint']));
+        }
+
+        return ht::createHint($verbal, $hint['hint'], $hint['type'], $appendToEnd, array('aiHint' => $hint['aiHint']));
     }
 
 
