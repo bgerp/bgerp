@@ -233,7 +233,7 @@ function v2InitForms(labels) {
     var initial = new WeakMap();
     var errorId = 0;
 
-    function prepare(form) {
+    function prepare(form, previous) {
         if (narrow && form.closest('.listFilter')) return;
         if (form.method !== 'post' || !form.querySelector('.vertical .formTable')) return;
         var buttons = form.querySelectorAll('.formToolbar input[type="submit"]:not(:disabled):not(.btn-disabled)');
@@ -272,22 +272,39 @@ function v2InitForms(labels) {
         // Пазим само стойността при отваряне на обикновено поле за редактиране.
         var id = form.elements.namedItem('id');
         if (!id || !id.value || !(form.getAttribute('id') || '').endsWith('-EditForm')) return;
+        var previousId = previous instanceof HTMLFormElement && previous.elements.namedItem('id');
+        var sameRecord = previousId && previousId.value === id.value && previous.getAttribute('id') === form.getAttribute('id');
         var fields = form.querySelectorAll('.vFormField input, .vFormField textarea, .vFormField select');
         fields.forEach(function (field) {
             if (initial.has(field) || !field.name || field.readOnly || field.disabled || field.multiple ||
                 !/^(text|search|email|tel|url|number|date|time|textarea|select-one)$/.test(field.type) ||
                 field.matches('.combo, .inputError, [autocomplete="one-time-code"]') || field.closest('.richEdit') ||
                 !field.closest('.formElement, .formCell')) return;
+
+            // При refreshForm пренасяме стойността, но бутонът трябва да работи с новото поле.
+            var before = sameRecord && previous.elements.namedItem(field.name);
+            var old = before && before.name === field.name && before.type === field.type && initial.get(before);
+            if (old) {
+                initial.set(field, {value: old.value, text: old.text});
+                updateUndo(field);
+                return;
+            }
             var option = field.selectedOptions && field.selectedOptions[0];
             initial.set(field, {value: field.value, text: option ? option.text : field.value});
         });
     }
 
-    $(document).on('input.v2Undo change.v2Undo', 'form .vFormField :input', function () {
-        var field = this;
+    function canRestore(field, value) {
+        if (field.disabled || field.readOnly) return false;
+        return !field.options || Array.from(field.options).some(function (option) {
+            return option.value === value && !option.matches(':disabled');
+        });
+    }
+
+    function updateUndo(field) {
         var old = initial.get(field);
         if (!old) return;
-        var changed = field.value !== old.value;
+        var changed = field.value !== old.value && canRestore(field, old.value);
         field.classList.toggle('v2-changed', changed);
         if (!changed) {
             if (old.button) old.button.remove();
@@ -300,8 +317,7 @@ function v2InitForms(labels) {
             var preview = old.text.length > 50 ? old.text.slice(0, 49) + '…' : old.text;
             button.textContent = old.value ? labels.undo + ' "' + preview + '"' : labels.empty;
             button.onclick = function () {
-                if (field.disabled || field.readOnly) return;
-                if (field.options && !Array.from(field.options).some(function (o) { return o.value === old.value; })) return;
+                if (!canRestore(field, old.value)) return;
                 field.value = old.value;
                 field.focus();
                 field.dispatchEvent(new Event('input', {bubbles:true}));
@@ -310,6 +326,10 @@ function v2InitForms(labels) {
             old.button = button;
         }
         if (!old.button.isConnected) field.closest('.formElement, .formCell').appendChild(old.button);
+    }
+
+    $(document).on('input.v2Undo change.v2Undo', 'form .vFormField :input', function () {
+        updateUndo(this);
     });
 
     var content = document.querySelector('.v2-content');
@@ -319,7 +339,7 @@ function v2InitForms(labels) {
         changes.forEach(function (change) {
             change.addedNodes.forEach(function (node) {
                 if (node.nodeType !== 1 || !node.isConnected) return;
-                if (node.matches('form')) prepare(node);
+                if (node.matches('form')) prepare(node, change.removedNodes[0]);
                 else if (node.childElementCount) node.querySelectorAll('form').forEach(prepare);
             });
         });

@@ -1,0 +1,48 @@
+<!doctype html>
+<!-- Open this file in a browser. No application, login or data required. -->
+<html lang="en">
+<meta charset="utf-8">
+<title>bgERP mobile portal tabs</title>
+<body class="narrow modern-theme">
+<pre id="report">Running…</pre>
+<div class="swipe-tabs">
+    <div id="notices" class="swipe-tab bgerp_drivers_Notifications"></div>
+    <div id="gantt" class="swipe-tab"></div>
+</div>
+<script src="../../jquery/3.7.1/jquery.min.js"></script>
+<script>
+    const cookies = {newPortalTabs: 'gantt', notifyTime: '100'};
+    function getCookie(key) { return cookies[key]; }
+    function setCookie(key, value) { cookies[key] = value; }
+</script>
+<script src="../modernTheme.js"></script>
+<script>
+    const report = document.getElementById('report');
+    let active;
+    window.prepareTabs = tab => active = tab.attr('id');
+    function check(ok, label) {
+        if (ok) return;
+        report.textContent = 'FAIL ' + label;
+        throw Error(label);
+    }
+
+    const url = location.href.split('#')[0];
+    const lengthBefore = history.length;
+    history.replaceState({test: 1}, '', '#notificationsPortal');
+    openNewCurrentTab('100');
+    check(active === 'gantt' && location.hash === '#notificationsPortal', 'Preserve the classic choice and URL');
+
+    document.body.classList.add('modern-v2');
+    openNewCurrentTab('100');
+    check(active === 'notices' && location.href === url, 'Open notifications once in v2');
+    check(history.state.test === 1 && history.length === lengthBefore, 'Keep the history entry and its state');
+    cookies.newPortalTabs = 'gantt';
+    openNewCurrentTab('100');
+    check(active === 'gantt', 'Keep the new choice on reload');
+    history.replaceState(null, '', '#other');
+    openNewCurrentTab('101');
+    check(active === 'notices' && location.hash === '#other', 'Respect new notifications and preserve other fragments');
+    report.textContent = 'OK';
+</script>
+</body>
+</html>
