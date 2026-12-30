@@ -312,6 +312,38 @@ abstract class deals_CustomsDeclarationMaster extends deals_DealBase
 
 
     /**
+     * Параметрите за нова декларация от документ-източник, като бутона "МД" във фактурата
+     *
+     * @param int $containerId - контейнер на източника
+     * @return array|null - null, ако източникът не е фактура от посоката или не е избрана митница
+     */
+    public static function getAddParamsFromSource($containerId)
+    {
+        $Source = doc_Containers::getDocument($containerId);
+        $companyId = self::getCustomsCompanyId();
+        if (empty($companyId) || !$Source->isInstanceOf(cls::get(get_called_class())->invoiceClass)) {
+
+            return null;
+        }
+
+        return self::getAddParams($companyId, $Source->that);
+    }
+
+
+    /**
+     * Параметрите на формата за декларация към фактура
+     *
+     * @param int $companyId - ид на митницата
+     * @param int $invoiceId - ид на фактурата
+     * @return array
+     */
+    private static function getAddParams($companyId, $invoiceId)
+    {
+        return array('folderId' => crm_Companies::forceCoverAndFolder($companyId), 'invoiceId' => $invoiceId, 'isFromInvoice' => 'yes');
+    }
+
+
+    /**
      * Фактурата, от която се взимат данните
      *
      * @param int|null $invoiceId
@@ -1330,10 +1362,10 @@ abstract class deals_CustomsDeclarationMaster extends deals_DealBase
             return new Redirect($retUrl, '|Не е избрана митница в настройките на пакет|* "crm"!', 'error');
         }
 
-        $folderId = crm_Companies::forceCoverAndFolder($companyId);
-        $this->requireRightFor('add', (object) array('folderId' => $folderId, 'invoiceId' => $invoiceId));
+        $params = self::getAddParams($companyId, $invoiceId);
+        $this->requireRightFor('add', (object) array('folderId' => $params['folderId'], 'invoiceId' => $invoiceId));
 
-        return new Redirect(array($this, 'add', 'folderId' => $folderId, 'invoiceId' => $invoiceId, 'isFromInvoice' => 'yes', 'ret_url' => $retUrl));
+        return new Redirect(array($this, 'add') + $params + array('ret_url' => $retUrl));
     }
 
 

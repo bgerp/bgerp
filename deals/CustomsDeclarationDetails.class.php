@@ -292,6 +292,14 @@ abstract class deals_CustomsDeclarationDetails extends doc_Detail
             }
         }
 
+        // Сметнатата и непроменена на ръка митническа стойност следва фактурната и добавките
+        if (isset($oldRec->invoiceAmount, $oldRec->customsValue, $rec->invoiceAmount, $rec->customsValue) && $rec->customsValue == $oldRec->customsValue && $oldRec->customsValue == self::calcCustomsValue($oldRec)) {
+            if (($rec->statisticalValue ?? null) == $rec->customsValue) {
+                $rec->statisticalValue = null;
+            }
+            $rec->customsValue = null;
+        }
+
         static::setCustomsValueFromInvoice($mvc, $form);
         if (isset($rec->customsValue) && !isset($rec->statisticalValue)) {
             $rec->statisticalValue = $rec->customsValue;
