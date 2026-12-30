@@ -27,7 +27,7 @@ class aida_utility_ShortCode
     const KEEP_MINUTES = 1440;
 
 
-    /** Последните издадени кодове, сред които се търси преписаният */
+    /** Само сред последните издадени кодове допускаме един сгрешен знак. */
     const MAX_ISSUED = 100;
 
 
@@ -113,22 +113,32 @@ class aida_utility_ShortCode
     /**
      * Издаденият на потребителя код, който отговаря на преписания; null - няма такъв
      *
-     * @param string $owner
-     * @param mixed  $given
+     * @param string        $owner
+     * @param mixed         $given
+     * @param callable|null $load Чете данните за точен код, когато се пазят отделно от keep().
+     * @param array|null    $stored Вече прочетените данни за код извън списъка.
      *
      * @return string|null
      */
-    public static function resolve($owner, $given)
+    public static function resolve($owner, $given, $load = null, &$stored = null)
     {
+        $stored = null;
         if (!is_string($given)) return null;
         $codes = core_Cache::get('aidaShortCode', self::key($owner, 'issued'));
-        if (!is_array($codes)) return null;
+        if (!is_array($codes)) $codes = array();
 
         // По-нов близък код не трябва да измества точно преписания.
         $plain = self::normalize($given);
-        if (strlen($plain) === self::LENGTH) {
+        if (strlen($plain) === self::LENGTH && ctype_xdigit($plain)) {
             $exact = self::format($plain);
             if (in_array($exact, $codes, true)) return $exact;
+            // Състоянието може още да е валидно, след като кодът е отпаднал от списъка.
+            $data = $load ? $load($exact) : core_Cache::get('aidaShortCode', self::key($owner, $exact));
+            if (is_array($data)) {
+                $stored = $data;
+
+                return $exact;
+            }
         }
         foreach (array_reverse($codes) as $code) {
             if (self::matches($code, $given)) return $code;
@@ -151,15 +161,15 @@ class aida_utility_ShortCode
     {
         if (!is_string($code)) return null;
         // Дългият маркер започва с произволни знаци и не бива да се сравнява с късите
-        $isShort = strlen($code) <= self::LENGTH + 5;
-        if ($isShort) $code = self::resolve($owner, $code) ?? $code;
-        if (!$isShort) {
+        if (strlen($code) > self::LENGTH + 5) {
             $signed = str::checkHash($code, 32, $oldKey . (int) core_Users::getCurrent());
             $state = $signed === false ? null : json_decode(base64_decode($signed, true) ?: '', true);
 
             return is_array($state) ? $state : null;
         }
-        $state = core_Cache::get('aidaShortCode', self::key($owner, $code));
+        $code = self::resolve($owner, $code, null, $state);
+        if ($code === null) return null;
+        $state = $state ?? core_Cache::get('aidaShortCode', self::key($owner, $code));
 
         return is_array($state) ? $state : null;
     }

@@ -1071,6 +1071,19 @@ $v2-bell-red: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' 
         padding: 0 !important;
         cursor: pointer;
     }
+    .v2-notify-new:not([hidden]) {
+        flex: 1;
+        align-self: stretch;
+        height: auto;
+        margin-right: 8px;
+        border-radius: $ui-radius;
+        background: var(--ui-accent-soft);
+        color: var(--ui-accent-text);
+        font: inherit;
+        font-weight: 600;
+        &:hover { text-decoration: underline; }
+        & + strong { display: none; }
+    }
     .v2-notify-list {
         overflow-y: auto;
         overscroll-behavior: contain;

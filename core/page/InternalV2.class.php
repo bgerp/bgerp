@@ -222,8 +222,9 @@ class core_page_InternalV2 extends core_page_InternalModern
         ));
         $menu = new ET("[#BELL#]
             <section id='v2-notifications' aria-labelledby='v2-notifications-title'>
-                <div class='v2-notify-head'>
-                    <strong id='v2-notifications-title' aria-live='polite'></strong>
+                <div class='v2-notify-head' aria-live='polite'>
+                    <button type='button' class='v2-notify-new' hidden><span aria-hidden='true'>&#8593;</span> |Нови известия||New notifications|*</button>
+                    <strong id='v2-notifications-title'></strong>
                     <button type='button' class='v2-notify-close v2-icon-btn' aria-label='|Затвори|*'>&#x2715;</button>
                 </div>
                 <div class='v2-notify-list'>

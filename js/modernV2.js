@@ -194,6 +194,7 @@ function v2InitNotifications() {
     var labels = $bell[0].dataset;
     var count = Number($bell.text());
     var $title = $menu.find('#v2-notifications-title');
+    var $new = $menu.find('.v2-notify-new');
     var $list = $menu.find('.v2-notify-list');
     var $items = $list.find('.v2-notify-items');
     var $status = $list.find('.v2-notify-status');
@@ -201,13 +202,29 @@ function v2InitNotifications() {
     var moreText = $more.text();
     // Вече заредените редове остават само в тази страница. Проверяваме версията при всяко отваряне.
     var request, version = '', hasMore = false, retryOffset = null, renderedCount = count;
+    var currentItems = [], itemsAtTop = currentItems;
+
+    function showNewButton(visible) {
+        if (!visible) itemsAtTop = currentItems;
+        $new.prop('hidden', !visible);
+    }
+
+    function clearList() {
+        currentItems = [];
+        showNewButton(false);
+        $items.empty();
+    }
 
     // Измерваме при получаване на отговора, защото потребителят може да е продължил да превърта.
     function scrollAnchor(items) {
         var anchor = {index: -1, missing: false};
-        if (!$list.scrollTop()) return anchor;
+        if ($list.scrollTop() <= 0) return anchor;
         var indexes = new Map();
         items.forEach(function (item, i) { indexes.set(item.id, i); });
+        // Пропускаме отпадналите известия, но помним началото до връщане най-горе.
+        var known = itemsAtTop.find(function (item) { return indexes.has(item.id); });
+        var first = items[0];
+        anchor.hasNew = first && (!known || first.id !== known.id || first.msg !== known.msg || first.time !== known.time);
         var box = $list[0].getBoundingClientRect();
         $items.children().each(function (i) {
             var rect = this.getBoundingClientRect();
@@ -228,7 +245,7 @@ function v2InitNotifications() {
     function load(offset, pending) {
         if (request) request.abort();
         if (!offset && !version) {
-            $items.empty();
+            clearList();
             $list.scrollTop(0);
             $title.text(count ? labels.pending : labels.recent);
         }
@@ -242,7 +259,7 @@ function v2InitNotifications() {
             if (status === 'abort') return;
             if (xhr && (xhr.status === 401 || xhr.status === 403 || status === 'parsererror')) {
                 version = '';
-                $items.empty();
+                clearList();
                 offset = 0;
             }
             retryOffset = offset;
@@ -268,6 +285,8 @@ function v2InitNotifications() {
                         if (anchor.missing && result.more && result.items.length <= limit) {
                             return load(0, result);
                         }
+                        currentItems = result.items;
+                        showNewButton(anchor.hasNew && !result.recent);
                         renderedCount = count;
                         $items.empty();
                     }
@@ -351,7 +370,13 @@ function v2InitNotifications() {
     $more.on('click', function () {
         if (!request) load(retryOffset === null ? $items.children().length : retryOffset);
     });
+    $new.on('click', function () {
+        $list.scrollTop(0);
+        showNewButton(false);
+        $items[0].firstElementChild.focus({preventScroll: true});
+    });
     $list.on('scroll', function () {
+        if (this.scrollTop <= 0) showNewButton(false);
         if (!request && retryOffset === null && hasMore && $menu.hasClass('open') && this.scrollTop + this.clientHeight >= this.scrollHeight - 80) {
             load($items.children().length);
         }
@@ -359,7 +384,7 @@ function v2InitNotifications() {
     $(window).on('pagehide', function () {
         v2CloseDropdowns();
         version = '';
-        $items.empty();
+        clearList();
     });
 }
 

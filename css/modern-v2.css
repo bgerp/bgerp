@@ -898,6 +898,20 @@ body > *,
     box-shadow: none;
     padding: 0 !important;
     cursor: pointer; }
+  #v2-notifications .v2-notify-new:not([hidden]) {
+    flex: 1;
+    align-self: stretch;
+    height: auto;
+    margin-right: 8px;
+    border-radius: 8px;
+    background: var(--ui-accent-soft);
+    color: var(--ui-accent-text);
+    font: inherit;
+    font-weight: 600; }
+    #v2-notifications .v2-notify-new:not([hidden]):hover {
+      text-decoration: underline; }
+    #v2-notifications .v2-notify-new:not([hidden]) + strong {
+      display: none; }
   #v2-notifications .v2-notify-list {
     overflow-y: auto;
     overscroll-behavior: contain; }
