@@ -104,6 +104,12 @@ abstract class deals_CustomsDeclarationMaster extends deals_DealBase
 
 
     /**
+     * Шаблон за единичния изглед в тесен режим
+     */
+    public $singleLayoutFileNarrow = 'deals/tpl/SingleLayoutCustomsDeclarationNarrow.shtml';
+
+
+    /**
      * Кои полета ще виждаме в листовия изглед
      */
     public $listFields = 'valior=Дата,title=Документ,mrn=MRN,invoiceId=Фактура,partnerName=Контрагент,invoiceCurrencyId=Валута,customsValue=Митническа стойност,folderId=Папка,state=Състояние,createdOn=Създаване->На,createdBy=Създаване->От';
@@ -1647,7 +1653,7 @@ abstract class deals_CustomsDeclarationMaster extends deals_DealBase
     public function loadSetupData()
     {
         $tplArr = array();
-        $tplArr[] = array('name' => $this->singleTitle, 'content' => $this->singleLayoutFile, 'lang' => 'bg');
+        $tplArr[] = array('name' => $this->singleTitle, 'content' => $this->singleLayoutFile, 'narrowContent' => $this->singleLayoutFileNarrow, 'lang' => 'bg');
 
         return doc_TplManager::addOnce($this, $tplArr);
     }
