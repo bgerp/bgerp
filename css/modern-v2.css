@@ -23,10 +23,9 @@
  * Светла палитра. core_page_InternalV2 задава акцента в :root според цвета на домейна.
  */
 html {
-  --ui-select-arrow: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16'%3E%3Cpath fill='%234b5563' d='M4 6h8l-4 5z'/%3E%3C/svg%3E");
   --ui-duration-icon: url("data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 24 24%27 fill=%27none%27 stroke=%27%234b5563%27 stroke-width=%272%27 stroke-linecap=%27round%27 stroke-linejoin=%27round%27%3E%3Ccircle cx=%2712%27 cy=%2714%27 r=%278%27/%3E%3Cpath d=%27M10 2h4M12 2v4M18 8l2 -2M12 14l3 -3%27/%3E%3C/svg%3E");
   --ui-location-icon: url("data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 width=%2716%27 height=%2716%27 viewBox=%270 0 24 24%27 fill=%27none%27 stroke=%27%234b5563%27 stroke-width=%272%27 stroke-linejoin=%27round%27%3E%3Cpath d=%27M20 10c0 5-8 12-8 12S4 15 4 10a8 8 0 1 1 16 0Z%27/%3E%3Ccircle cx=%2712%27 cy=%2710%27 r=%273%27/%3E%3C/svg%3E");
-  --ui-combo-arrow: url("data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 width=%2716%27 height=%2716%27 viewBox=%270 0 24 24%27 fill=%27none%27 stroke=%27%234b5563%27 stroke-width=%272%27 stroke-linecap=%27round%27 stroke-linejoin=%27round%27%3E%3Cpath d=%27M6 9l6 6 6 -6%27/%3E%3C/svg%3E");
+  --ui-select-arrow: url("data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 width=%2716%27 height=%2716%27 viewBox=%270 0 24 24%27 fill=%27none%27 stroke=%27%234b5563%27 stroke-width=%272%27 stroke-linecap=%27round%27 stroke-linejoin=%27round%27%3E%3Cpath d=%27M6 9l6 6 6 -6%27/%3E%3C/svg%3E");
   --ui-calendar-icon: url("data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 width=%2716%27 height=%2716%27 viewBox=%270 0 24 24%27 fill=%27none%27 stroke=%27%234b5563%27 stroke-width=%272%27 stroke-linecap=%27round%27 stroke-linejoin=%27round%27%3E%3Cpath d=%27M4 7a2 2 0 0 1 2 -2h12a2 2 0 0 1 2 2v12a2 2 0 0 1 -2 2h-12a2 2 0 0 1 -2 -2z%27/%3E%3Cpath d=%27M16 3v4%27/%3E%3Cpath d=%27M8 3v4%27/%3E%3Cpath d=%27M4 11h16%27/%3E%3Cpath d=%27M11 15h1%27/%3E%3Cpath d=%27M12 15v3%27/%3E%3C/svg%3E");
   --ui-clear-invert: 0;
   --ui-canvas: #f4f5f7;
@@ -87,10 +86,9 @@ html {
  */
 @media screen {
   html.v2-dark {
-    --ui-select-arrow: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16'%3E%3Cpath fill='%23c1ccdc' d='M4 6h8l-4 5z'/%3E%3C/svg%3E");
     --ui-duration-icon: url("data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 24 24%27 fill=%27none%27 stroke=%27%23c1ccdc%27 stroke-width=%272%27 stroke-linecap=%27round%27 stroke-linejoin=%27round%27%3E%3Ccircle cx=%2712%27 cy=%2714%27 r=%278%27/%3E%3Cpath d=%27M10 2h4M12 2v4M18 8l2 -2M12 14l3 -3%27/%3E%3C/svg%3E");
     --ui-location-icon: url("data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 width=%2716%27 height=%2716%27 viewBox=%270 0 24 24%27 fill=%27none%27 stroke=%27%23c1ccdc%27 stroke-width=%272%27 stroke-linejoin=%27round%27%3E%3Cpath d=%27M20 10c0 5-8 12-8 12S4 15 4 10a8 8 0 1 1 16 0Z%27/%3E%3Ccircle cx=%2712%27 cy=%2710%27 r=%273%27/%3E%3C/svg%3E");
-    --ui-combo-arrow: url("data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 width=%2716%27 height=%2716%27 viewBox=%270 0 24 24%27 fill=%27none%27 stroke=%27%23c1ccdc%27 stroke-width=%272%27 stroke-linecap=%27round%27 stroke-linejoin=%27round%27%3E%3Cpath d=%27M6 9l6 6 6 -6%27/%3E%3C/svg%3E");
+    --ui-select-arrow: url("data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 width=%2716%27 height=%2716%27 viewBox=%270 0 24 24%27 fill=%27none%27 stroke=%27%23c1ccdc%27 stroke-width=%272%27 stroke-linecap=%27round%27 stroke-linejoin=%27round%27%3E%3Cpath d=%27M6 9l6 6 6 -6%27/%3E%3C/svg%3E");
     --ui-calendar-icon: url("data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 width=%2716%27 height=%2716%27 viewBox=%270 0 24 24%27 fill=%27none%27 stroke=%27%23c1ccdc%27 stroke-width=%272%27 stroke-linecap=%27round%27 stroke-linejoin=%27round%27%3E%3Cpath d=%27M4 7a2 2 0 0 1 2 -2h12a2 2 0 0 1 2 2v12a2 2 0 0 1 -2 2h-12a2 2 0 0 1 -2 -2z%27/%3E%3Cpath d=%27M16 3v4%27/%3E%3Cpath d=%27M8 3v4%27/%3E%3Cpath d=%27M4 11h16%27/%3E%3Cpath d=%27M11 15h1%27/%3E%3Cpath d=%27M12 15v3%27/%3E%3C/svg%3E");
     --ui-clear-invert: 1;
     color-scheme: dark;
@@ -3203,8 +3201,19 @@ input[type="radio"] {
 
 @media screen {
   .modern-v2 select,
-  .modern-v2 .select2-selection--multiple {
-    background-image: var(--ui-select-arrow) !important; }
+  .modern-v2 .select2-selection__arrow,
+  .modern-v2 .select2-container--default .select2-selection--multiple {
+    background-image: var(--ui-select-arrow) !important;
+    background-position: right 6px center !important;
+    background-repeat: no-repeat; }
+
+  .modern-v2 select:not(.combo,
+  [multiple],
+  .select2-hidden-accessible,
+  [size]:not([size="0"],
+  [size="1"])),
+  .modern-v2 .select2-selection--single:not(:has(.select2-selection__clear)) .select2-selection__rendered {
+    padding-right: 22px; }
 
   .modern-v2 select:disabled,
   .modern-v2 select[multiple],
@@ -3213,8 +3222,31 @@ input[type="radio"] {
   .modern-v2 .select2-container--disabled .select2-selection--multiple {
     background-image: none !important; }
 
-  .modern-v2 .select2-selection__arrow b {
-    border-color: var(--ui-text-soft) rgba(0, 0, 0, 0) !important; }
+    .modern-v2 .select2-container--default .select2-selection--single .select2-selection__arrow {
+      width: 22px; }
+      .modern-v2 .select2-container--default .select2-selection--single .select2-selection__arrow b {
+        display: none; }
+    .modern-v2 .select2-container--default .select2-selection--single .select2-selection__clear {
+      right: 22px; }
+
+  .modern-v2 .select2-container--open .select2-selection__arrow {
+    transform: scaleY(-1); }
+
+  .modern-v2 .select2-container--default .select2-selection--multiple {
+    padding-right: 26px; }
+    .modern-v2 .select2-container--default .select2-selection--multiple:has(.select2-selection__clear) {
+      padding-right: 38px;
+      background-position: right 17px center !important; }
+    .modern-v2 .select2-container--default .select2-selection--multiple .select2-selection__clear {
+      margin: 0 !important;
+      top: 50%;
+      transform: translateY(-50%);
+      right: 0; }
+    .modern-v2 .select2-container--default .select2-selection--multiple .select2-selection__rendered > .select2-selection__clear {
+      right: -38px; }
+    .modern-v2 .select2-container--default .select2-selection--multiple .select2-search__field[placeholder] {
+      white-space: nowrap;
+      text-overflow: ellipsis; }
 
     .modern-v2 .select2-selection__clear::before,
     .modern-v2 .select2-selection__choice__remove::before {
@@ -3250,7 +3282,7 @@ body.modern-v2 select.combo {
   visibility: hidden !important; }
 
 .modern-v2 select.combo + input.combo {
-  background-image: var(--ui-combo-arrow);
+  background-image: var(--ui-select-arrow);
   background-repeat: no-repeat;
   background-position: right 6px center; }
 
@@ -3755,10 +3787,6 @@ td.keylist-group > div {
         outline-offset: -3px; }
     .formFields table.typeTable select:not(.combo) {
       appearance: none;
-      --ui-select-arrow: var(--ui-combo-arrow);
-      background-repeat: no-repeat;
-      background-position: right center;
-      padding-right: 20px;
       margin-right: 0;
       text-overflow: ellipsis; }
 
@@ -5641,8 +5669,9 @@ h2 .button.btn-settings {
   .wide.modern-v2 .select2-container .select2-selection--multiple {
     min-height: 32px !important;
     box-sizing: border-box;
-    padding: 2px 30px 2px 4px;
-    background-position: right 15px center !important; }
+    padding-top: 2px;
+    padding-bottom: 2px;
+    padding-left: 4px; }
     .wide.modern-v2 .select2-container .select2-selection--multiple .select2-selection__rendered {
       top: 0;
       margin: 0;
@@ -5679,13 +5708,6 @@ h2 .button.btn-settings {
         font-size: 0.95em; }
     .wide.modern-v2 .select2-container .select2-selection--multiple input {
       height: 24px; }
-  .wide.modern-v2 .select2-container--default .select2-selection--multiple .select2-selection__clear {
-    margin: 0 !important;
-    top: 50%;
-    transform: translateY(-50%);
-    right: 0; }
-  .wide.modern-v2 .select2-container--default .select2-selection--multiple .select2-selection__rendered > .select2-selection__clear {
-    right: -30px; }
 
   .wide.modern-v2 .select2-container--default.select2-container--focus .select2-selection--single,
   .wide.modern-v2 .select2-container--default.select2-container--focus .select2-selection--multiple,
@@ -7327,7 +7349,7 @@ html.v2-embed body.narrow .aiChat-askFields div.richEdit textarea[name="question
   .modern-v2 input[type="text"].jqDateInput.combo {
     min-width: calc(9.5ch + 60px);
     padding-right: 48px !important;
-    background-image: var(--ui-calendar-icon), var(--ui-combo-arrow);
+    background-image: var(--ui-calendar-icon), var(--ui-select-arrow);
     background-position: right 28px center, right 6px center; }
 
 /*
@@ -7407,7 +7429,6 @@ html.v2-embed body.narrow .aiChat-askFields div.richEdit textarea[name="question
       height: 32px;
       padding: 0 28px 0 10px !important;
       background-color: var(--ui-surface);
-      background-position: right 6px center !important;
       border: 1px solid var(--ui-border-strong);
       color: var(--ui-text);
       font-size: 14px;
@@ -7734,8 +7755,7 @@ html.v2-embed body.narrow .aiChat-askFields div.richEdit textarea[name="question
 
   .narrow.modern-v2 .listFilter .select2-selection--multiple:not(:has(.select2-selection__choice)),
   .narrow.modern-v2 form[method="post"] .vertical .select2-selection--multiple:not(:has(.select2-selection__choice)) {
-    padding-left: 5px;
-    background-position: right 2px center !important; }
+    padding-left: 5px; }
 
 table.keylist.autoRadioGroup,
 .narrow.modern-v2 .listFilter table.keylist:has(.twoColsFilterRadioOption) {
@@ -9903,7 +9923,7 @@ fieldset.top-tab-content + fieldset.top-tab-content {
         flex: none;
         width: 18px;
         height: 18px;
-        background: var(--ui-combo-arrow) center / 18px no-repeat;
+        background: var(--ui-select-arrow) center / 18px no-repeat;
         transform: rotate(180deg); }
       .wide.modern-v2 [id^="blockPortal_"] > .portal .v2-block-toggle[aria-expanded="false"]:before {
         transform: none; }
@@ -10200,7 +10220,7 @@ fieldset.top-tab-content + fieldset.top-tab-content {
         height: 38px;
         padding-left: 10px;
         font-size: 18px; }
-      .narrow.modern-v2 form[method="post"] .vertical .formCell textarea {
+      .narrow.modern-v2 form[method="post"] .vertical .formCell textarea:not(.select2-search__field) {
         box-sizing: border-box;
         padding: 8px 10px;
         font-size: 18px; }
@@ -10566,10 +10586,9 @@ fieldset.top-tab-content + fieldset.top-tab-content {
     html.v2-dark .modern-v2 .tds-document,
     html.v2-dark .modern-v2 .cmr-holder,
     html.v2-dark .modern-v2 .document .document[style*="background: white"] {
-      --ui-select-arrow: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16'%3E%3Cpath fill='%234b5563' d='M4 6h8l-4 5z'/%3E%3C/svg%3E");
       --ui-duration-icon: url("data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 24 24%27 fill=%27none%27 stroke=%27%234b5563%27 stroke-width=%272%27 stroke-linecap=%27round%27 stroke-linejoin=%27round%27%3E%3Ccircle cx=%2712%27 cy=%2714%27 r=%278%27/%3E%3Cpath d=%27M10 2h4M12 2v4M18 8l2 -2M12 14l3 -3%27/%3E%3C/svg%3E");
       --ui-location-icon: url("data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 width=%2716%27 height=%2716%27 viewBox=%270 0 24 24%27 fill=%27none%27 stroke=%27%234b5563%27 stroke-width=%272%27 stroke-linejoin=%27round%27%3E%3Cpath d=%27M20 10c0 5-8 12-8 12S4 15 4 10a8 8 0 1 1 16 0Z%27/%3E%3Ccircle cx=%2712%27 cy=%2710%27 r=%273%27/%3E%3C/svg%3E");
-      --ui-combo-arrow: url("data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 width=%2716%27 height=%2716%27 viewBox=%270 0 24 24%27 fill=%27none%27 stroke=%27%234b5563%27 stroke-width=%272%27 stroke-linecap=%27round%27 stroke-linejoin=%27round%27%3E%3Cpath d=%27M6 9l6 6 6 -6%27/%3E%3C/svg%3E");
+      --ui-select-arrow: url("data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 width=%2716%27 height=%2716%27 viewBox=%270 0 24 24%27 fill=%27none%27 stroke=%27%234b5563%27 stroke-width=%272%27 stroke-linecap=%27round%27 stroke-linejoin=%27round%27%3E%3Cpath d=%27M6 9l6 6 6 -6%27/%3E%3C/svg%3E");
       --ui-calendar-icon: url("data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 width=%2716%27 height=%2716%27 viewBox=%270 0 24 24%27 fill=%27none%27 stroke=%27%234b5563%27 stroke-width=%272%27 stroke-linecap=%27round%27 stroke-linejoin=%27round%27%3E%3Cpath d=%27M4 7a2 2 0 0 1 2 -2h12a2 2 0 0 1 2 2v12a2 2 0 0 1 -2 2h-12a2 2 0 0 1 -2 -2z%27/%3E%3Cpath d=%27M16 3v4%27/%3E%3Cpath d=%27M8 3v4%27/%3E%3Cpath d=%27M4 11h16%27/%3E%3Cpath d=%27M11 15h1%27/%3E%3Cpath d=%27M12 15v3%27/%3E%3C/svg%3E");
       --ui-clear-invert: 0;
       --ui-canvas: #f4f5f7;
