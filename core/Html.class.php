@@ -978,7 +978,7 @@ class core_Html
                 if (log_Browsers::isRetina()) {
                     $icon2 = str_replace('/16/', '/32/', $icon);
                     
-                    if (getFullPath($icon2)) {
+                    if (self::haveIcon($icon2)) {
                         $srcset = sbf($icon2, '', Mode::is('text', 'xhtml')) . ' 2x';
                     }
                 }
@@ -1127,7 +1127,7 @@ class core_Html
             if ((log_Browsers::isRetina())) {
                 if ($dotPos = mb_strrpos($path, '.')) {
                     $path2x = mb_substr($path, 0, $dotPos) . '2x' . mb_substr($path, $dotPos);
-                    if (getFullPath($path2x)) {
+                    if (self::haveIcon($path2x)) {
                         $url2x = sbf($path2x, '');
                         $attr['srcset'] = "{$url2x} 2x";
                     }
@@ -2089,7 +2089,7 @@ class core_Html
             unset($attr['ef_icon']);
         }
         
-        if (!empty($icon) && getFullPath($icon)) {
+        if (!empty($icon) && self::haveIcon($icon)) {
             $attr['class'] = ($attr['class'] ?? '') . ' linkWithIcon';
             
             $attr['style'] = self::getIconStyle($icon, $attr['style'] ?? null, $isSubmit);
@@ -2099,6 +2099,18 @@ class core_Html
     }
     
     
+    /**
+     * Има ли такава икона. Помни се в хита, защото едни и същи икони се търсят във всички хранилища за всеки ред
+     */
+    private static function haveIcon($icon)
+    {
+        static $found = array();
+        $icon = (string) $icon;
+
+        return $found[$icon] ??= (bool) getFullPath($icon);
+    }
+
+
     /**
      * Връща SVG иконата на съвременната тема вместо PNG със същото име. Файловете се правят от _docs/theme-v2/gen_svg.php
      *
@@ -2117,7 +2129,7 @@ class core_Html
         $dir = in_array($m[1], array('img/32', 'img/16or32')) ? 'img/16' : $m[1];
         $svg = "{$dir}/{$m[2]}{$suffix}.svg";
 
-        return getFullPath($svg) ? $svg : $icon;
+        return self::haveIcon($svg) ? $svg : $icon;
     }
 
 
@@ -2164,7 +2176,7 @@ class core_Html
             } elseif (log_Browsers::isRetina()) {
                 $icon2 = str_replace('/16/', '/32/', $icon);
                 
-                if (getFullPath($icon2)) {
+                if (self::haveIcon($icon2)) {
                     $icon = $icon2;
                 }
             }
