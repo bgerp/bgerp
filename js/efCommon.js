@@ -3652,12 +3652,12 @@ function addLinkOnCopy(text, symbolCount) {
 
 
 /**
- * Приготвяне на контекстно менщ от ajax
+ * Подготвя контекстните менюта за посочените връзки или за цялата страница.
  */
-function prepareContextHtmlFromAjax() {
-
-    $(".ajaxContext").parent().css('position', 'relative');
-    $(".ajaxContext").each(function () {
+function prepareContextHtmlFromAjax($links) {
+    $links = $links || $('.ajaxContext');
+    $links.parent().css('position', 'relative');
+    $links.each(function () {
         var holder = document.createElement('div');
         var minHeight = $(this).parent().hasClass('fileHolder') ? "160px" : "60px";
         $(holder).addClass('modal-toolbar');
@@ -3668,6 +3668,11 @@ function prepareContextHtmlFromAjax() {
         $(holder).css('min-width', '140px');
 
         $(holder).appendTo('body');
+        $(this).contextMenu('#' + holder.id, {
+            triggerOn: 'contextmenu',
+            'sizeStyle': 'context',
+            'displayAround': 'cursor'
+        });
     });
 }
 
@@ -3689,15 +3694,6 @@ function getContextMenuFromAjax() {
             openAjaxMenu(this);
             data[id] = true;
         }
-    });
-
-    $('.ajaxContext').each(function () {
-        var el = $(this);
-        el.contextMenu('#' + el.attr('data-id'), {
-            triggerOn: 'contextmenu',
-            'sizeStyle': 'context',
-            'displayAround': 'cursor'
-        });
     });
 }
 

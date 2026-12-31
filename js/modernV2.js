@@ -526,10 +526,20 @@ function v2InitNotifications() {
         $new.prop('hidden', !newCount);
     }
 
+    function removeRows() {
+        // Менютата са в body, извън редовете, които подменяме.
+        $items.find('a.iw-mTrigger').each(function () {
+            var $context = $('#' + this.dataset.id);
+            if ($context.is(':visible')) $(this).contextMenu('close');
+            $context.remove();
+        });
+        $items.empty();
+    }
+
     function clearList() {
         currentItems = [];
         updateNewButton(0);
-        $items.empty();
+        removeRows();
     }
 
     // Измерваме при получаване на отговора, защото потребителят може да е продължил да превърта.
@@ -615,7 +625,7 @@ function v2InitNotifications() {
                         currentItems = result.items;
                         updateNewButton(result.recent ? 0 : anchor.newCount);
                         renderedCount = count;
-                        $items.empty();
+                        removeRows();
                     } else {
                         // При отпадане на цяла порция разпознаваме и по-старите заредени редове.
                         currentItems.push.apply(currentItems, result.items);
@@ -635,6 +645,7 @@ function v2InitNotifications() {
                         previous = item;
                         var $link = $('<a>').attr('href', item.url).addClass(result.recent ? 'v2-notify-recent' : 'v2-notify-' + item.priority);
                         $link[0].dataset.notificationId = item.id;
+                        if (item.context) $link.attr(item.context);
                         $link.append($('<time>').attr('title', item.time).text(item.hour), $('<span>').text(item.msg));
                         group.appendChild($link[0]);
                     });
@@ -683,6 +694,20 @@ function v2InitNotifications() {
     $menu.on('click', '.v2-notify-close', function () {
         v2CloseDropdowns();
         $toggle.trigger('focus');
+    });
+    // Създаваме меню само за поисканото известие, включително след дозареждане.
+    $items.on('contextmenu', 'a[data-url]', function (e) {
+        if (typeof $.fn.contextMenu !== 'function') return;
+        var $link = $(this);
+        if (!$link.hasClass('iw-mTrigger')) {
+            prepareContextHtmlFromAjax($link);
+            $link.contextMenu('open', {event: e});
+        }
+        var $context = $('#' + this.dataset.id);
+        if ($context.is(':visible')) {
+            $context.empty();
+            openAjaxMenu(this);
+        }
     });
     $menu.on('click', 'a', function (e) {
         if (count && $items[0].contains(this)) {
