@@ -56,7 +56,7 @@ class colab_drivers_ThreadTabBlock extends core_BaseClass
      */
     public function getBlockTabName()
     {
-        return 'Теми';
+        return 'Теми||Threads';
     }
 
 

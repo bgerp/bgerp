@@ -101,6 +101,28 @@ class cms_ProtoTheme extends core_ProtoInner
     }
 
 
+    /** Цветове на съдържанието. В партньорския портал на v2 те идват от системната тема. */
+    protected function getContentStyles($baseColor, $borderColor, $formColor, $fontColor, $bgcolorActive)
+    {
+        if (Mode::is('partnerPortalV2')) {
+            return '';
+        }
+
+        $visitedFontColor = phpcolor_Adapter::changeColor($fontColor, 'mix', 1, '#6611BB');
+        if (strlen($visitedFontColor) != 6) {
+            $visitedFontColor = '660099';
+        }
+
+        $css = "\n    .vertical form[method=post] input[type=submit], form[method=post] .formTable input[type=submit] {color:{$formColor} !important; background-color:#{$baseColor} !important; border: 1px solid #{$borderColor} !important}";
+        $css .= "\n    .vertical .formTitle, .vertical .formMiddleCaption, .vertical .formGroup {color:{$formColor} !important; background-color:#{$baseColor} !important; border-color:#{$borderColor};}";
+        $css .= "\n    #all #maincontent .richtext a:visited, #all #maincontent .articles-menu a:visited, #all #maincontent .blogm-categories a:visited{ color: #{$visitedFontColor};}";
+        $css .= "\n    a:hover, .eshop-group-button:hover .eshop-group-button-title a {color: #{$fontColor} !important;}";
+        $css .= "\n    h2 {background-color:#{$bgcolorActive} !important; padding: 5px 10px;border:none !important}";
+
+        return $css;
+    }
+
+
     /**
      * Папка с шаблоните на темата; наследникът задава своя и държи в нея само различните
      */

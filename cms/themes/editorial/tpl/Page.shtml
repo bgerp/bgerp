@@ -11,7 +11,8 @@
     [#COMMERCE_TOP_NEWS#]
     <!--ET_BEGIN USERLINK-->
     <div class="commerce-account-bar">
-        <!--ET_BEGIN USER_NOTIFICATIONS--><span id="notificationCountStatus">[#USER_NOTIFICATIONS#]</span><!--ET_END USER_NOTIFICATIONS-->[#BARCODE_LINK#] [#USERLINK#] [#LOGOUT#]
+        [#PARTNER_SITE_LINK#]
+        <!--ET_BEGIN USER_NOTIFICATIONS--><span id="notificationCountStatus">[#USER_NOTIFICATIONS#]</span><!--ET_END USER_NOTIFICATIONS-->[#USERLINK#] [#LOGOUT#]
     </div>
     <!--ET_END USERLINK-->
     [#TOP_PAGE#]

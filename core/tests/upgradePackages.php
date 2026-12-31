@@ -61,6 +61,8 @@ class core_App
 {
     static $repos = array();
     static function getRepos() { return self::$repos; }
+    static $limits = array();
+    static function setTimeLimit($limit) { self::$limits[] = $limit; }
 }
 class core_Updates { static function getNewVersionTag() { return 'v26.08'; } }
 class Debug
@@ -266,6 +268,27 @@ $notice->warn = false;
 $short = (new SetupPackages())->setupPack('notice', 0, true, true, false);
 checkSetup(strpos($short, 'Успешна') !== false && strpos($short, 'Deferred migration') === false, 'Do not reuse previous warnings');
 
+class SetupWithData extends SetupPackage
+{
+    function loadSetupData($itr = '') { return '<li>Data pass ' . ($itr ?: 1) . '</li>'; }
+}
+cls::$models['sample_Setup'] = new SetupWithData();
+$installer = new bgerp_Setup();
+$errors = array();
+$html = '';
+core_App::$limits = array();
+file_put_contents(EF_SETUP_LOG_PATH, '');
+$installer->loadSetupDataProc('sample', $errors, $html);
+checkSetup(strpos($html, 'Data pass 1') !== false && file_get_contents(EF_SETUP_LOG_PATH) === '' && !core_App::$limits, 'Standalone setup keeps its return value and time limit');
+$setupFlag = true;
+$html = '';
+$installer->loadSetupDataProc('sample', $errors, $html);
+checkSetup(strpos(file_get_contents(EF_SETUP_LOG_PATH), 'Data pass 1') !== false, 'First pass is visible before the second starts');
+$installer->loadSetupDataProc('sample', $errors, $html, '2');
+checkSetup(substr_count(file_get_contents(EF_SETUP_LOG_PATH), 'Data pass') === 2 && $html === '' && !$errors, 'Stream both passes once');
+checkSetup(core_App::$limits === array(400, 400), 'Renew the per-package budget in both passes');
+$setupFlag = false;
+
 $source = file_get_contents(dirname(__DIR__) . '/Setup.inc.php');
 $begin = strpos($source, 'function lockSetupWorker(');
 $end = strpos($source, 'function setupLock()', $begin);
@@ -286,10 +309,23 @@ eval(substr($source, $begin, $end - $begin));
 checkSetup(strpos($layout, '"?SetupKey=abc&step=start&update=all"') !== false && strpos($layout, ':8443') === false, 'Start in the current browser origin on a custom port');
 checkSetup(strpos($texts['body'], '?SetupKey=abc&amp;step=setup&amp;update=all') !== false, 'Preserve setup parameters in progress view');
 checkSetup(readSetupResult() === 'pending' && !is_resource($setupWorker), 'Ready for worker after preparing the two URLs');
+checkSetup(readSetupLog() === '', 'A new run starts without the previous journal');
 file_put_contents(EF_SETUP_LOG_PATH, 'first', LOCK_EX);
-checkSetup(readSetupLog() === 'first' && readSetupLog() === '', 'Drain each log fragment once');
+$offset = 0;
+checkSetup(readSetupLog($offset) === 'first' && readSetupLog($offset) === '', 'Read each log fragment once per viewer');
 file_put_contents(EF_SETUP_LOG_PATH, 'last', FILE_APPEND | LOCK_EX);
-checkSetup(readSetupLog() === 'last', 'Keep the last log entry');
+checkSetup(readSetupLog($offset) === 'last', 'Keep the last log entry');
+$reconnect = 0;
+checkSetup(readSetupLog($reconnect) === 'firstlast' && readSetupLog($offset) === '', 'Reconnecting replays the journal without disturbing an active viewer');
+$setupWorker = lockSetupWorker();
+$selfUrl = 'https://example.invalid:8443/site/?setupAccess=1&step=5';
+$setupCsrf = 'fixture';
+$texts = array();
+$layout = '<!-- filled_with_start_initialization_JS --!>';
+eval(substr($source, $begin, $end - $begin));
+checkSetup(substr_count($layout, 'step=start') === 1 && strpos($layout, "xmlHttp.open('POST'") !== false && strpos($layout, "setupCsrf: 'fixture'") !== false, 'Authenticated start is still a single protected POST');
+checkSetup(strpos($texts['body'], '?setupAccess=1&amp;step=setup') !== false && readSetupLog() === '', 'Only the read-only progress view goes in the frame');
+$setupCsrf = null;
 file_put_contents(EF_SETUP_LOG_PATH . '.result', 'pending');
 checkSetup(readSetupResult() === 'pending', 'Allow the worker to start');
 touch(EF_SETUP_LOG_PATH . '.result', time() - 250);

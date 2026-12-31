@@ -245,7 +245,7 @@ class planning_plg_StateManager extends core_Plugin
             if ($requiredRoles != 'no_one') {
                 
                 // Минимални роли за промяна на състоянието
-                $requiredRoles = $mvc->getRequiredRoles('changestate', $rec);
+                $requiredRoles = $mvc->getRequiredRoles('changestate', $rec, $userId);
             }
         }
         

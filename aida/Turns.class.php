@@ -102,11 +102,20 @@ class aida_Turns extends core_Manager
     /** Обясненията на отказите за питащия */
     const ERRORS = array(
         'no_subscription' => 'Няма наличен абонамент за Аида.',
+        'not_serving' => 'Сървърът на Аида в момента не обслужва други инсталации. Обърнете се към администратора.',
         'conflict' => 'Разговорът е променен междувременно. Отворете го отново.',
         'not_found' => 'Сървърът вече няма този разговор. Започнете нов.',
         'invalid_params' => 'Въпросът не може да бъде изпратен до сървъра на Аида.',
         'rate_limited' => 'Има твърде много въпроси към Аида. Опитайте след малко.',
         'busy' => 'Сървърът на Аида е зает. Опитайте след малко.',
+    );
+
+
+    /** Само тези съобщения за прекъсната връзка могат да се показват на автора в чата. */
+    const CONNECTION_ERRORS = array(
+        'retry' => 'Няма връзка със сървъра на Аида. Опитайте след малко.',
+        'new_dialog' => 'Няма връзка със сървъра на Аида. Започнете нов разговор или опитайте след малко.',
+        'not_repeated' => 'Няма връзка със сървъра на Аида. Въпросът не е повторен автоматично.',
     );
 
 
@@ -200,7 +209,7 @@ class aida_Turns extends core_Manager
                 break;
             }
             if (time() > strtotime($rec->deadline) + self::OVERRUN_GRACE + (int) ($rec->progress['credit'] ?? 0)) {
-                self::finish($rec, 'failed', $rec->kind === 'task' ? 'Няма връзка със сървъра на Аида.' : 'Няма връзка със сървъра на Аида. Въпросът не е повторен автоматично.');
+                self::finish($rec, 'failed', $rec->kind === 'task' ? 'Няма връзка със сървъра на Аида.' : self::CONNECTION_ERRORS['not_repeated']);
                 break;
             }
             $pause = self::RETRY[min($attempt++, count(self::RETRY) - 1)];
@@ -219,7 +228,7 @@ class aida_Turns extends core_Manager
         // Започнатият разговор е само на своя сървър
         $canStartNew = $rec->sessionId && aida_Servers::getOtherId($rec->serverId) != $rec->serverId;
 
-        return 'Няма връзка със сървъра на Аида. ' . ($canStartNew ? 'Започнете нов разговор или опитайте след малко.' : 'Опитайте след малко.');
+        return self::CONNECTION_ERRORS[$canStartNew ? 'new_dialog' : 'retry'];
     }
 
 
@@ -453,7 +462,10 @@ class aida_Turns extends core_Manager
 
             return $error['code'];
         }
-        if (!empty($error['retryable'])) {
+        // При спряно обслужване не чакаме неприет въпрос или тема. Задачите по разписание опитват пак.
+        $refused = $operation === 'turn.submit' && $error['code'] === 'not_serving'
+            && in_array($rec->kind, array('chat', 'subject'), true) && empty($rec->progress['maybeSent']);
+        if (!$refused && !empty($error['retryable'])) {
             self::save($rec, 'lastError');
 
             return $error['code'];
@@ -469,8 +481,11 @@ class aida_Turns extends core_Manager
     protected static function submit($rec, $params)
     {
         $res = self::submitTo($rec, $params);
-        if (empty($res['error']['notSent']) && ($res['error']['code'] ?? null) !== 'busy') return $res;
         if ($rec->sessionId || !empty($rec->progress['maybeSent'])) return $res;
+        // При спряно обслужване основният отказва още преди да приеме въпроса или темата.
+        $code = $res['error']['code'] ?? null;
+        $stopped = $code === 'not_serving' && !$rec->serverId && in_array($rec->kind, array('chat', 'subject'), true);
+        if (empty($res['error']['notSent']) && $code !== 'busy' && !$stopped) return $res;
         $otherId = aida_Servers::getOtherId($rec->serverId);
         if ($otherId == $rec->serverId) return $res;
         $rec->serverId = $otherId;

@@ -145,7 +145,7 @@ class cms_Profiles extends core_Master
 
             // Фирмите на партньора - отделна секция като останалите в профила
             if (!empty($companyRows)) {
-                $companiesTpl = new core_ET("<fieldset class='detail-info'><legend class='groupTitle'>[#1#]</legend><div class='groupList'><table>[#2#]</table></div></fieldset>", tr('Фирми'), $companyRows);
+                $companiesTpl = new core_ET("<fieldset class='detail-info profile-companies'><legend class='groupTitle'>[#1#]</legend><div class='groupList'><table>[#2#]</table></div></fieldset>", tr('Фирми'), $companyRows);
                 $tpl->append($companiesTpl, 'DETAILS');
             }
         }

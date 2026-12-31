@@ -27,6 +27,7 @@ require dirname(__DIR__, 2) . '/core/Plugin.class.php';
 class core_Mvc extends core_BaseClass {}
 class core_Manager extends core_Mvc {}
 class core_Master extends core_Manager {}
+class cls { public static function haveInterface($name, $mvc) { return false; } }
 class arr
 {
     public static function make($value, $assoc = false)
@@ -65,6 +66,8 @@ class doc_Containers
     public static function notifyToSubscribedUsers($id, ...$args) { self::$notifications[] = $id; }
     public static function touchDocumentsByOrigin($id) {}
 }
+require dirname(__DIR__, 2) . '/doc/Files.class.php';
+require dirname(__DIR__, 2) . '/doc/ApprovalRequests.class.php';
 require dirname(__DIR__, 2) . '/doc/DocumentPlg.class.php';
 require dirname(__DIR__, 2) . '/doc/ActivatePlg.class.php';
 require $argv[1] ?? dirname(__DIR__) . '/plg/StateManager.class.php';
@@ -78,6 +81,7 @@ class ActivationForm
 }
 class ActivationDocument extends core_Manager
 {
+    public $fields = array();
     public $className = 'ActivationDocument', $mustUpdateUsed = false, $canEditActivated = false;
     public $saveFileArr = array(), $notifyActionNamesArr = array('active' => 'Активиране');
     public $events = array(), $logs = array(), $stored = array(), $activate = true, $nested = false;
@@ -87,7 +91,9 @@ class ActivationDocument extends core_Manager
         $this->_plugins = $plugins;
     }
     public function activateNow($rec, &$msg) { return $this->activate; }
+    public function fetch($id) { return $this->stored[$id] ?? null; }
     public function fetchRec($rec) { return $rec; }
+    public function lockUntilShutdown($id) {}
     public function persist($rec)
     {
         $id = $rec->id ?? null;

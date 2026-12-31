@@ -35,6 +35,7 @@ class autosize_Plugin extends core_Plugin
             $tpl->push($file, 'JS');
         }
         
-        jquery_Jquery::run($tpl, "$('.autosize:visible').autosize({maxHeight:$(window).height() - 150});");
+        // Ако файлът на плъгина не е зареден (прекъсната връзка, блокиране), полето остава без автоматична височина
+        jquery_Jquery::run($tpl, "if (typeof $.fn.autosize === 'function') { $('.autosize:visible').autosize({maxHeight:$(window).height() - 150}); }");
     }
 }

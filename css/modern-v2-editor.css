@@ -101,3 +101,9 @@ html.cm-s-default,
 :is(html.cm-s-default, .tox-dialog) :is(.cm-attribute, .cm-property) { color: #ffc574; }
 :is(html.cm-s-default, .tox-dialog) :is(.cm-string, .cm-string-2) { color: #7de2a1; }
 :is(html.cm-s-default, .tox-dialog) :is(.cm-keyword, .cm-atom, .cm-number) { color: #c3a9ff; }
+
+/* Изгледът на документ (doc_View) има собствен бял фон и цветове за него */
+.mce-content-body .document[style*="background: white"] {
+    color-scheme: light;
+    color: #1f2937;
+}

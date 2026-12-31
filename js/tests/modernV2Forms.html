@@ -5,6 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>bgERP v2 mobile filters, field errors and undo</title>
 <link rel="stylesheet" href="../../css/common.css">
+<link rel="stylesheet" href="../../select2/4.1.0/select2.min.css">
 <link rel="stylesheet" href="../../css/modern-v2.css">
 <body class="narrow modern-theme modern-v2">
 <pre id="report">Running…</pre>
@@ -35,16 +36,26 @@
         <div class="vertical"><table class="vFormField formTable">
             <tr><td class="formCell"><input name="amount" value="100"></td></tr>
             <tr><td class="formCell"><select name="unitId"><option value="a">Alpha</option><option value="b">Beta</option></select></td></tr>
+            <tr><td class="formCell"><select name="country"><option value=""></option><option value="1">Albania</option></select></td></tr>
+            <tr><td class="formCell"><textarea name="note"></textarea></td></tr>
+            <tr><td class="formCell"><input class="jqDateInput" name="fromDate"></td></tr>
         </table></div>
     </form>
 </main>
 <script src="../../jquery/3.7.1/jquery.min.js"></script>
+<script src="../../select2/4.1.0/select2.min.js"></script>
 <script src="../efCommon.js"></script>
 <script src="../modernV2.js"></script>
 <script>
     const find = selector => document.querySelector(selector);
     function check(ok, label) {
         if (!ok) throw Error(label);
+    }
+    function checkUndoLabel(button) {
+        const label = document.createRange();
+        label.selectNodeContents(button.firstChild);
+        const right = button.getBoundingClientRect().right - parseFloat(getComputedStyle(button).paddingRight);
+        check(label.getBoundingClientRect().right <= right + 1, 'Reserve room for the arrow and the entire undo label');
     }
     function verify() {
         const period = find('[name=period]');
@@ -72,28 +83,252 @@
             $('#Demo-EditForm').replaceWith(next);
             await new Promise(requestAnimationFrame);
         }
-        $('[name=amount]').val('150').trigger('input');
+        const amount = find('[name=amount]');
+        const height = amount.form.offsetHeight;
+        amount.focus();
+        $(amount).val('150').trigger('input');
+        check(amount.classList.contains('v2-changed') && !find('.v2-undo'), 'Keep typing free of undo prompts');
+        amount.blur();
+        check(!find('.v2-undo'), 'No extra row on blur');
+        amount.focus();
+        const button = find('.v2-undo');
+        check(button?.offsetWidth && button.offsetHeight >= 44 && amount.form.offsetHeight === height, 'Floating touch target without layout shift');
+        checkUndoLabel(button);
+        button.focus();
+        check(document.activeElement === button, 'Reach undo with the keyboard');
+        button.dispatchEvent(new KeyboardEvent('keydown', {key: 'Escape', bubbles: true}));
+        check(!find('.v2-undo') && document.activeElement === amount && amount.value === '150', 'Escape returns focus without restoring');
+        amount.blur();
+        amount.focus();
         await refresh('1', '150');
+        check(!find('.v2-undo'), 'Remove the old prompt on refresh');
+        find('[name=amount]').focus();
         check(find('.v2-undo')?.textContent === 'Restore "100"', 'Restore the initial value immediately after refresh');
         $('[name=amount]').val('200').trigger('input');
+        check(!find('.v2-undo'), 'Dismiss on further input');
         await refresh('1', '200');
+        find('[name=amount]').focus();
+        find('.v2-undo').focus();
         find('.v2-undo').click();
-        check(find('[name=amount]').value === '100' && !find('.v2-undo'), 'Undo on the current field after two refreshes');
+        check(find('[name=amount]').value === '100' && !find('.v2-undo') &&
+            document.activeElement === find('[name=amount]'), 'Undo from the focused button after two refreshes');
         await refresh('1', '100', true);
+        find('[name=unitId]').focus();
         check(!find('.v2-undo'), 'Do not offer an unavailable option');
         await refresh('1', '100');
+        find('[name=unitId]').focus();
         $('[name=unitId]').val('b').trigger('change');
+        check(!find('.v2-undo'), 'No prompt on the initial select change');
+        find('[name=amount]').focus();
+        find('[name=unitId]').focus();
+        check(find('.v2-undo')?.textContent === 'Restore "Alpha"', 'Use the original option label');
         find('.v2-undo').click();
         check(find('[name=unitId]').value === 'a', 'Restore the option when available again');
+        const unit = $('[name=unitId]').select2({width: '100%', allowClear: true, placeholder: ''});
+        const selection = find('.select2-selection--single');
+        unit.select2('open');
+        unit.val('b').trigger('change');
+        unit.select2('close');
+        check(document.activeElement === selection && !find('.v2-undo'), 'Select2 returning focus after a choice is not re-entry');
+        unit.select2('open');
+        unit.select2('close');
+        check(!find('.v2-undo'), 'Toggling the same Select2 is still one visit');
+        find('[name=amount]').focus();
+        selection.focus();
+        const restore = find('.v2-undo');
+        check(selection.querySelector('.select2-selection__clear') && restore?.textContent === 'Restore "Alpha"',
+            'Keep restore for a non-empty original option even with the Select2 clear button');
+        unit.select2('open');
+        await new Promise(requestAnimationFrame);
+        check(document.activeElement.matches('.select2-search__field') && restore === find('.v2-undo'), 'Keep the button while searching');
+        unit.select2('close');
+        find('[name=amount]').focus();
+        check(!find('.v2-undo'), 'Dismiss when leaving Select2');
+        unit.select2('open');
+        await new Promise(requestAnimationFrame);
+        const openUndo = find('.v2-undo');
+        const rect = openUndo.getBoundingClientRect();
+        check(openUndo.contains(document.elementFromPoint(rect.left + rect.width / 2, rect.top + rect.height / 2)),
+            'Opening Select2 directly leaves undo clickable');
+        openUndo.click();
+        check(unit.val() === 'a' && selection.querySelector('.select2-selection__rendered').textContent === 'Alpha'
+            && !find('.select2-dropdown') && !find('.v2-undo'),
+            'Restore from the open list and close it');
+        unit.select2('destroy');
+        const country = $('[name=country]').select2({width: '100%', allowClear: true, placeholder: ''});
+        country.val('1').trigger('change');
+        const countryControl = find('.select2-selection--single');
+        countryControl.focus();
+        check(countryControl.querySelector('.select2-selection__clear') && !find('.v2-undo'),
+            'Do not duplicate the Select2 clear button for an initially empty field');
+        country.select2('open');
+        check(!find('.v2-undo'), 'No duplicate clear button in the open list');
+        country.select2('close');
+        country.select2('destroy').select2({width: '100%', allowClear: false});
+        find('.select2-selection--single').focus();
+        check(find('.v2-undo')?.textContent === 'Clear', 'Offer clear when Select2 has no clear button');
+        find('.v2-undo').click();
+        check(country.val() === '', 'Restore the empty option');
+        country.select2('destroy');
         await refresh('2', '300');
+        find('[name=amount]').focus();
         check(!find('.v2-undo'), 'Do not reuse the value from another record');
         $('[name=amount]').val('400').trigger('input');
+        const note = find('[name=note]');
+        $(note).val('New').trigger('input');
+        note.focus();
+        check(find('.v2-undo')?.textContent === 'Clear', 'Restore an initially empty field');
+        checkUndoLabel(find('.v2-undo'));
+        find('[name=amount]').focus();
+        check(document.querySelectorAll('.v2-undo').length === 1, 'Only the focused field offers undo');
         find('.v2-undo').click();
-        check(find('[name=amount]').value === '300', 'Restore the new record');
+        check(find('[name=amount]').value === '300' && note.value === 'New', 'Restore only this field of the new record');
+
+        const longValue = 'Original <text>\n' + 'LongValue'.repeat(60) + ' — end';
+        original.querySelector('[name=note]').value = longValue;
+        await refresh('3', '500');
+        const longNote = find('[name=note]');
+        $(longNote).val('New').trigger('input');
+        longNote.focus();
+        const action = find('.v2-undo');
+        checkUndoLabel(action);
+        const preview = document.getElementById(action.getAttribute('aria-describedby'));
+        check(preview?.textContent === longValue && !preview.childElementCount, 'Preserve the complete original as plain text');
+        check(preview.scrollWidth <= preview.clientWidth + 1 && preview.scrollHeight > preview.clientHeight,
+            'Wrap and scroll long values on mobile without hovering');
+        preview.scrollTop = preview.scrollHeight;
+        preview.click();
+        check(preview.scrollTop > 0 && longNote.value === 'New', 'Reading the preview does not restore the value');
+        action.click();
+        check(longNote.value === longValue && !preview.isConnected, 'Only the action restores the full value');
+
+        const calendar = $('<div class="datepick-popup"><div class="datepick"><a class="datepick-cmd-clear">Clear</a></div></div>');
+        async function openDate() {
+            const date = $('[name=fromDate]');
+            date.val('16.12.2026').trigger('datepick:select');
+            date[0].focus();
+            date.trigger('datepick:show', [calendar.children()[0]]);
+            calendar.appendTo(document.body);
+            await new Promise(requestAnimationFrame);
+            return date;
+        }
+        const date = await openDate();
+        check(date.hasClass('v2-changed') && !find('.v2-undo'), 'Do not duplicate Clear in an open calendar');
+        calendar.detach();
+        date.val('').trigger('datepick:select');
+        check(!date.hasClass('v2-changed'), 'Calendar clear removes the marker even without a change event');
+        date[0].blur();
+        calendar.find('a').hide();
+        await openDate();
+        check(find('.v2-undo')?.textContent === 'Clear', 'Keep Clear when the calendar has no visible clear action');
+        checkUndoLabel(find('.v2-undo'));
+        calendar.detach().find('a').show();
+        original.querySelector('[name=fromDate]').value = '12.12.2026';
+        await refresh('4', '500');
+        const existing = await openDate();
+        check(find('.v2-undo')?.textContent === 'Restore "12.12.2026"', 'Keep the original date available alongside Clear');
+        find('.v2-undo').click();
+        check(existing.val() === '12.12.2026', 'Restore the original date');
+        calendar.remove();
+
+        await refresh('', '600');
+        const draft = find('[name=amount]');
+        draft.focus();
+        check(!find('.v2-undo'), 'A new record starts with its own defaults');
+        $(draft).val('650').trigger('input');
+        addCmdRefresh(draft.form);
+        await refresh('', '650');
+        find('[name=amount]').focus();
+        check(find('.v2-undo')?.textContent === 'Restore "600"', 'Preserve defaults on refresh of a new record');
+        await refresh('', '700');
+        check(!find('#Demo-EditForm .v2-changed'), 'A second new record does not inherit the first one');
+    }
+    async function verifyCombo() {
+        const form = find('#Demo-EditForm').cloneNode(true);
+        form.querySelector('[name=id]').remove();
+        form.querySelector('.formCell').innerHTML = `
+            <select class="combo" name="type_cs" id="type_cs" onchange="comboSelectOnChange('type', this.value, this.id)">
+                <option></option><option>HDPE</option><option>LDPE</option>
+            </select><input class="combo" name="type" id="type" value="HDPE">`;
+        find('#Demo-EditForm').replaceWith(form);
+        await new Promise(requestAnimationFrame);
+        const combo = find('#type');
+        combo.focus();
+        combo.click();
+        find('#v2-combo-option-2').click();
+        check(combo.value === 'LDPE' && combo.classList.contains('v2-changed') && !find('.v2-undo') &&
+            !find('#type_cs').classList.contains('v2-changed'), 'Only the editable part of the combobox tracks changes');
+        combo.blur();
+        combo.focus();
+        combo.click();
+        check(find('.v2-undo')?.textContent === 'Restore "HDPE"' && find('#v2-combo-options'),
+            'Offer the original value alongside suggestions on re-entry');
+        find('.v2-undo').click();
+        check(combo.value === 'HDPE' && !find('#v2-combo-options') && !find('.v2-undo'), 'Restore without reopening suggestions');
+        $(combo).val('Custom').trigger('input');
+        combo.blur();
+        combo.focus();
+        find('.v2-undo').click();
+        check(combo.value === 'HDPE' && !combo.classList.contains('v2-changed'), 'Undo a typed value in a combobox');
+
+        const next = form.cloneNode(true);
+        next.querySelector('#type').value = '';
+        const options = next.querySelector('#type_cs');
+        for (let i = 1; i <= 20; i++) options.add(new Option(String(i * 5)));
+        form.replaceWith(next);
+        await new Promise(requestAnimationFrame);
+        const empty = find('#type');
+        empty.focus();
+        $(empty).val('55').trigger('input');
+        empty.blur();
+        empty.focus();
+        empty.click();
+        const list = find('#v2-combo-options');
+        check(list.scrollTop > 0 && find('.v2-undo')?.offsetWidth, 'Keep Clear when the empty option is out of view');
+        list.scrollTop = 0;
+        await new Promise(requestAnimationFrame);
+        check(!find('.v2-undo')?.offsetWidth, 'Do not duplicate the visible Clear option');
+        find('#v2-combo-option-0').click();
+        check(!empty.value && !empty.classList.contains('v2-changed'), 'The empty option clears the marker');
+    }
+    async function verifySettings() {
+        $('#Demo-EditForm').replaceWith(`
+            <form method="post" id="listSettingsForm"><div class="vertical"><table class="vFormField formTable">
+                <tr><td class="formCell"><select name="perPage"><option>40</option><option>80</option></select></td></tr>
+                <tr><td class="formCell"><select name="lines"><option>3</option><option>5</option></select></td></tr>
+                <tr><td class="formCell"><table class="keylist"><tr>
+                    <td><input type="checkbox" name="columns[card]" id="card" checked><label for="card">Card</label></td>
+                    <td><input type="checkbox" name="columns[type]" id="type"><label for="type">Type</label></td>
+                </tr></table></td></tr>
+            </table></div></form>`);
+        await new Promise(requestAnimationFrame);
+        const perPage = find('[name=perPage]'), lines = find('[name=lines]');
+        perPage.focus();
+        $(perPage).val('80').trigger('change');
+        check(!find('.v2-undo'), 'No prompt on the initial settings change');
+        lines.focus();
+        $(lines).val('5').trigger('change');
+        perPage.focus();
+        find('.v2-undo').click();
+        check(perPage.value === '40' && lines.value === '5', 'Undo just the page size on a form without a record ID');
+        const card = find('#card'), type = find('#type');
+        card.focus();
+        card.click();
+        type.focus();
+        type.click();
+        check(find('.keylist.v2-changed') && !find('.v2-undo'), 'Moving within a set is one visit');
+        lines.focus();
+        check(find('.v2-undo')?.textContent === 'Restore "3"', 'Offer the original number of lines');
+        type.focus();
+        check(find('.v2-undo')?.textContent === 'Restore "Card"', 'Show the original selection on re-entry');
+        find('.v2-undo').click();
+        check(card.checked && !type.checked && !find('.keylist.v2-changed') && lines.value === '5',
+            'Restore visible columns together without resetting other preferences');
     }
     async function run() {
         $.fx.off = true;
         const replacement = find('#edit').cloneNode(true);
+        v2InitComboSuggestions({clear: 'Clear', empty: 'No matches', searching: 'Searching'});
         v2InitForms({undo: 'Restore', empty: 'Clear'});
         check(!find('.v2-filter-toggle') && find('[name=search]').offsetWidth &&
             find('[name=state]').offsetWidth && find('.listFilter button').offsetWidth, 'Show mobile filters immediately');
@@ -102,6 +337,8 @@
         await new Promise(requestAnimationFrame);
         verify();
         await verifyUndo();
+        await verifyCombo();
+        await verifySettings();
     }
     run().then(() => find('#report').textContent = 'OK', error => {
         find('#report').textContent = 'FAIL ' + error.message;

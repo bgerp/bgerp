@@ -45,6 +45,7 @@ try {
     setupUnlock();
     verifySetupAccess(setupProcess() && !lockSetupWorker(), 'Closing another wizard cannot stop the live worker or progress view');
     core_SystemLock::block('fixture');
+    verifySetupAccess(core_SystemLock::getLockInfo()[2] === 'fixture', 'Viewer can report the current package without renewing the lock');
     $path = core_SystemLock::getPath();
     touch($path, time() - 150);
     verifySetupAccess(core_SystemLock::isBlocked(), 'A live initialization protects a slow migration');

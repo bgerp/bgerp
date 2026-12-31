@@ -718,6 +718,7 @@ class core_Mvc extends core_FieldSet
     public function dbTableUpdated_()
     {
         $this->_cachedRecords = array();
+        $this->makeArray4selectCache = array();
         $this->lastFetchedRec = null;
         $this->lastUpdateTime = DT::verbal2mysql();
         $key = $this->db->dbName . '|' . $this->dbTableName;

@@ -1379,11 +1379,33 @@ div.acc-detail {
     position: relative; }
     .portal.no-border .portal-filter {
       position: absolute;
-      right: 0;
-      top: 5px;
-      float: none; }
-    .portal.no-border .SearchBtnPortal {
-      border: none !important; }
+      right: 8px;
+      top: 2px;
+      z-index: 1;
+      float: none;
+      max-width: 46%; }
+      .portal.no-border .portal-filter .hFormField {
+        box-sizing: border-box;
+        width: 11em;
+        max-width: 100%;
+        height: 26px;
+        margin: 0;
+        padding-right: 26px;
+        background-color: var(--ui-surface, white);
+        top: 0; }
+        .portal.no-border .portal-filter .hFormField input {
+          box-sizing: border-box;
+          width: 100% !important;
+          height: 24px !important;
+          top: 0; }
+      .portal.no-border .portal-filter .SearchBtnPortal {
+        right: 0 !important;
+        width: 26px;
+        height: 26px !important;
+        padding: 0 !important;
+        margin: 0 !important;
+        background-position: center !important;
+        border: none !important; }
   .portal .state-closed {
     background-color: rgba(0, 0, 0, 0); }
   .portal.planning,

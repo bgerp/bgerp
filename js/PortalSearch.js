@@ -1,26 +1,40 @@
 function portalSearch() {
-	if($('body').hasClass('narrow')) return;
-	// Скриваме формите за търсене ако те са празни, при зареждане на страницата
-	$.each( $(".portal-filter .hFormField"), function(){
-		if($(this).children("input").val() == '' && !$(this).children("input").is(':focus')){
-			$(this).hide();
-		}
-	});
-	
-	// Ако инпута на формата е празен ние я Toggle-ваме
-	// AJAX обновяването не трябва да дублира обработчиците.
-	$(document.body).off("click.portalSearch", ".SearchBtnPortal").on("click.portalSearch", ".SearchBtnPortal", function(e){
-		var object = $(this).parents('.portal-filter').children(".hFormField");
-		if(object.children('input').val() == ''){
-			object.toggle();
+	var narrow = document.body.classList.contains('narrow');
+	$('.portal-filter').each(function () {
+		var field = this.querySelector('.hFormField');
+		var input = field && field.querySelector('input');
+		var button = this.querySelector('.SearchBtnPortal');
+		if (!input || !button || this.dataset.portalSearch) return;
+		this.dataset.portalSearch = '1';
 
-			if (object.is(':visible')) {
-				e.preventDefault();
-				object.children('input').focus();  
-			}
+		function show(open) {
+			$(field).toggle(open);
+			button.setAttribute('aria-expanded', String(open));
 		}
+
+		if (!narrow) show(!!input.value.trim() || input === document.activeElement);
+
+		// Един и същ път за лупата и Enter. Празна заявка има смисъл само за изчистване.
+		$(this).on('submit', function (e) {
+			input.value = input.value.trim();
+			if (input.value || input.defaultValue.trim()) return;
+			e.preventDefault();
+			if (narrow) return;
+			var open = field.style.display === 'none';
+			show(open);
+			(open ? input : button).focus();
+		});
+
+		$(input).on('keydown', function (e) {
+			if (e.key !== 'Escape') return;
+			e.preventDefault();
+			input.value = input.defaultValue;
+			if (!narrow && !input.value) {
+				show(false);
+				button.focus();
+			}
+		});
 	});
-	
 }
 
 function render_portalSearch() {

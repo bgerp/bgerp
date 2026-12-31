@@ -178,7 +178,7 @@ class bgerp_drivers_Recently extends core_BaseClass
         // Попълваме титлата
         $tpl->append($data->title ?? '', 'PortalTitle');
         
-        if (!empty($data->listFilter)) {
+        if (bgerp_Portal::shouldShowSearch($Recently, $data)) {
             $tpl->append($data->listFilter->renderHtml(), 'ListFilter');
         }
         
@@ -273,10 +273,7 @@ class bgerp_drivers_Recently extends core_BaseClass
         $pageVarVal = isset($pageVarVal) ? $pageVarVal : 1;
         $cArr[] = $pageVarVal;
         
-        $sVal = bgerp_Portal::getPortalSearchInputFieldName($Recently->searchInputField, $dRec->originIdCalc);
-        $nSearchVal = Request::get($sVal);
-        $nSearchVal = isset($nSearchVal) ? $nSearchVal : '';
-        $cArr[] = $nSearchVal;
+        $cArr[] = bgerp_Portal::getSearchCacheKey($Recently, $dRec->originIdCalc);
         
         return md5(implode('|', $cArr));
     }

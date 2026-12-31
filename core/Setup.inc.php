@@ -1083,6 +1083,37 @@ if ($step == 5) {
         xmlHttp.open('{$startMethod}', " . json_encode($startUrl, JSON_HEX_TAG) . ", true);
         xmlHttp.send({$startBody});
     </script>";
+    // При прекъсната връзка презареждаме само журнала. Повторение на стъпка 5 би стартирало пакетите отначало.
+    $jsStart .= <<<'HTML'
+<script>
+(function () {
+    var frame = document.getElementById('init');
+    var last = Date.now(), retries = 0;
+    var monitor = setInterval(function () {
+        var doc = frame.contentDocument;
+        if (doc && doc.querySelector('#startHeader .stats')) {
+            clearInterval(monitor);
+            return;
+        }
+        if (doc && frame.contentWindow.setupPulse) last = Math.max(last, frame.contentWindow.setupPulse);
+        // След резултата остава проверката за нов код, която може да отнеме минута.
+        var timeout = doc && doc.getElementById('startHeader') ? 90000 : 30000;
+        if (Date.now() - last < timeout) return;
+        if (++retries > 3) {
+            clearInterval(monitor);
+            var link = document.createElement('a');
+            link.href = frame.src;
+            link.target = frame.name;
+            link.textContent = 'Прекъсната връзка. Заредете отново само журнала »';
+            frame.parentNode.insertBefore(link, frame);
+            return;
+        }
+        last = Date.now();
+        frame.src = frame.src;
+    }, 5000);
+}());
+</script>
+HTML;
     $layout = str_replace('<!-- filled_with_start_initialization_JS --!>', $jsStart, $layout);
 }
 
@@ -1101,7 +1132,7 @@ if ($step == 'setup') {
     $rowsFile = EF_SETUP_LOG_PATH . '.rows';
     $expectedRows = is_file($rowsFile) ? (int) @file_get_contents($rowsFile) : 0;
     if ($expectedRows <= 0) $expectedRows = 25000;
-    $logRows = $percents = 0;
+    $logOffset = $logRows = $percents = 0;
     
     
     contentFlush("<!doctype html><html lang='bg'><head><meta charset='utf-8'>");
@@ -1240,7 +1271,7 @@ HTML
         // Четем състоянието преди лога, за да включим и последния запис на работния процес.
         $running = setupProcess();
         $result = readSetupResult();
-        $setupLog = readSetupLog();
+        $setupLog = readSetupLog($logOffset);
         if ($setupLog !== '') {
             // Едно четене може да съдържа хиляди редове без нито един символ за нов ред.
             $logRows += preg_match_all('~<(?:li|h[234])\b~i', $setupLog);
@@ -1271,9 +1302,20 @@ HTML
         if (!$running || in_array($result, array('success', 'partial', 'failed'), true)) {
             break;
         }
+        // И при дълга миграция без нови редове връзката с браузъра трябва да остане активна.
+        $title = 'Инициализация на системата';
+        if ($result === 'running') {
+            list($since, , $operation) = core_SystemLock::getLockInfo();
+            $elapsed = time() - (int) $since;
+            if ($operation) $title = $operation;
+            if ($since && $elapsed >= 2) $title .= " · {$elapsed} сек.";
+        }
+        $title = json_encode($title, JSON_HEX_TAG | JSON_UNESCAPED_UNICODE | JSON_INVALID_UTF8_SUBSTITUTE);
+        contentFlush("<script>window.setupPulse = Date.now(); document.getElementById('progressTitle').textContent = {$title};</script>\n");
         sleep(2);
     } while (true);
 
+    contentFlush("<script>document.getElementById('progressTitle').textContent = 'Инициализация на системата';</script>");
     $completed = $result === 'success';
     if ($completed) {
         // Липсващ или недостъпен ориентир не трябва да блокира завършването.
@@ -1368,15 +1410,14 @@ HTML
  * Setup на bgerp самостоятелно инсталиране
  **********************************/
 if ($step == 'start') {
+    // Отказът на браузъра или проксито от дългата заявка не трябва да спира миграциите.
+    ignore_user_abort(true);
+    core_App::setTimeLimit(core_Packs::SETUP_TIME_LIMIT);
+
     // Затваряме връзката с извикване
-    
-    // Следващият ред генерира notice,
-    // но без него file_get_contents забива, ако трябва да връща повече от 0 байта
-    
     header("Connection: close");
-    header("Content-Encoding: none");
     ob_implicit_flush();
-    ob_end_flush();
+    if (ob_get_level()) ob_end_flush();
     flush();
     
     // Подтиска използването на сесията на сесията.
@@ -1402,7 +1443,7 @@ if ($step == 'start') {
         if (!file_put_contents(EF_SETUP_LOG_PATH . '.result', 'running', LOCK_EX)) {
             throw new RuntimeException('Не може да се запише състоянието на инициализацията.');
         }
-        core_SystemLock::block('Starting bgERP initialization...');
+        core_SystemLock::block('Подготовка на инициализацията');
         setupMarkInitialization(false);
         setlocale(LC_ALL, 'en_US.UTF8');
         $ef = new core_Setup();
@@ -1445,10 +1486,7 @@ if ($efSaltGenerated && !$setupCsrf) {
     $layout = str_replace($_GET['SetupKey'], $setKeyFortune, $layout);
 }
 
-echo $layout;
-
-ob_flush();
-flush();
+contentFlush($layout);
 
 die;
 
@@ -1900,7 +1938,7 @@ function contentFlush($content)
 {
     echo($content);
     
-    ob_flush();
+    if (ob_get_level()) ob_flush();
     flush();
 }
 
@@ -2022,24 +2060,23 @@ function readSetupResult()
 
 
 /**
- * Четенето и изпразването на лога са под една ключалка с писателите (FILE_APPEND | LOCK_EX).
+ * Всеки изглед чете от своя позиция. При прекъсване новият изглед получава и предишните
+ * съобщения. Стъпка 5 изчиства журнала преди следващото изпълнение.
  */
-function readSetupLog()
+function readSetupLog(&$offset = 0)
 {
-    $file = fopen(EF_SETUP_LOG_PATH, 'r+');
+    $file = fopen(EF_SETUP_LOG_PATH, 'rb');
     if (!$file) {
         return '';
     }
     try {
-        if (!flock($file, LOCK_EX)) {
+        if (!flock($file, LOCK_SH) || fseek($file, $offset) !== 0) {
             return '';
         }
-        $log = stream_get_contents($file);
-        if ($log !== false && $log !== '') {
-            ftruncate($file, 0);
-        }
+        $log = (string) stream_get_contents($file);
+        $offset += strlen($log);
 
-        return (string) $log;
+        return $log;
     } finally {
         fclose($file);
     }

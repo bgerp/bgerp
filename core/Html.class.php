@@ -472,12 +472,10 @@ class core_Html
 
         } elseif ($optionsCnt <= $maxRadio) {
             $hasGroups = countR($options) != $optionsCnt;
-            $keyListClass = '';
-            if ($optionsCnt < 4) {
-                $keyListClass = ' shrinked';
-            }
+            $allowEmpty = $allowEmpty && !$emptyOptionIsDisabled && empty($attr['#mandatory']);
+            $toggleRadio = false;
 
-            // Празната allowEmpty опция остава видима и получава еднозначен надпис
+            // „Всички“, „Автоматично“ и другите изрично зададени избори остават видими.
             if ($allowEmpty && $hasEmptyOption) {
                 $emptyOption = $options[''];
                 if ($emptyOption instanceof core_ET) {
@@ -490,9 +488,10 @@ class core_Html
 
                 if (!strlen($emptyTitle)) {
                     $emptyTitle = trim($attr['placeholder'] ?? '');
-                    $emptyTitle = strlen($emptyTitle) ? $emptyTitle : tr('Без избор');
-
-                    if (is_object($emptyOption) && !($emptyOption instanceof core_ET)) {
+                    if (!strlen($emptyTitle)) {
+                        $toggleRadio = true;
+                        unset($options['']);
+                    } elseif (is_object($emptyOption) && !($emptyOption instanceof core_ET)) {
                         $emptyOption = clone $emptyOption;
                         $emptyOption->title = $emptyTitle;
                         $options[''] = $emptyOption;
@@ -504,6 +503,10 @@ class core_Html
                 // Служебният placeholder на задължително поле не е позволен избор
                 unset($options['']);
             }
+
+            // Прагът за select се запазва, но само видимите опции заемат клетки.
+            $optionsCnt = self::countOptions($options);
+            $keyListClass = $optionsCnt < 4 ? ' shrinked' : '';
 
             // Във V2 всяка опция е в собствена клетка, за да се пренася заедно
             // с етикета си в реда на опциите според свободното място.
@@ -561,15 +564,17 @@ class core_Html
                     
                     self::setUniqId($radioAttr);
                     
-                    if ($value == $id) {
+                    if (($value === null || is_scalar($value)) && (string) $value === (string) $id) {
                         $radioAttr['checked'] = 'checked';
                     } else {
                         unset($radioAttr['checked']);
                     }
 
                     $radioAttr['class'] = ($radioAttr['class'] ?? '') . ' radiobutton';
-                    if(isset($attr['onchange'])){
-                        $radioAttr['onclick'] = $attr['onchange'];
+                    // При щракване change стига и до контейнера. Една промяна
+                    // трябва да изпрати само една заявка за филтриране или refresh.
+                    if (!empty($attr['onchange'])) {
+                        $radioAttr['onchange'] = $attr['onchange'];
                     }
                     
                     $input->append($indent ?? '');
@@ -591,9 +596,12 @@ class core_Html
             // Добавка (временна) за да не се свиват радио бутоните от w25 - w75
             $attr['style'] = ($attr['style'] ?? '') . ';width:100%;';
 
-            if($allowEmpty){
+            unset($attr['onchange'], $attr['_isAllowEmpty']);
+            if ($allowEmpty) {
                 $attr['class'] = ($attr['class'] ?? '') . ' allowEmptyRadioHolder';
-                unset($attr['_isAllowEmpty']);
+                if ($toggleRadio) {
+                    $attr['class'] .= ' toggleRadioHolder';
+                }
             } else {
                 $attr['class'] = ($attr['class'] ?? '') . ' notAllowEmptyRadioHolder';
             }
@@ -970,7 +978,7 @@ class core_Html
                 if (log_Browsers::isRetina()) {
                     $icon2 = str_replace('/16/', '/32/', $icon);
                     
-                    if (getFullPath($icon2)) {
+                    if (self::haveIcon($icon2)) {
                         $srcset = sbf($icon2, '', Mode::is('text', 'xhtml')) . ' 2x';
                     }
                 }
@@ -1119,7 +1127,7 @@ class core_Html
             if ((log_Browsers::isRetina())) {
                 if ($dotPos = mb_strrpos($path, '.')) {
                     $path2x = mb_substr($path, 0, $dotPos) . '2x' . mb_substr($path, $dotPos);
-                    if (getFullPath($path2x)) {
+                    if (self::haveIcon($path2x)) {
                         $url2x = sbf($path2x, '');
                         $attr['srcset'] = "{$url2x} 2x";
                     }
@@ -2081,7 +2089,7 @@ class core_Html
             unset($attr['ef_icon']);
         }
         
-        if (!empty($icon) && getFullPath($icon)) {
+        if (!empty($icon) && self::haveIcon($icon)) {
             $attr['class'] = ($attr['class'] ?? '') . ' linkWithIcon';
             
             $attr['style'] = self::getIconStyle($icon, $attr['style'] ?? null, $isSubmit);
@@ -2091,6 +2099,18 @@ class core_Html
     }
     
     
+    /**
+     * Има ли такава икона. Помни се в хита, защото едни и същи икони се търсят във всички хранилища за всеки ред
+     */
+    private static function haveIcon($icon)
+    {
+        static $found = array();
+        $icon = (string) $icon;
+
+        return $found[$icon] ??= (bool) getFullPath($icon);
+    }
+
+
     /**
      * Връща SVG иконата на съвременната тема вместо PNG със същото име. Файловете се правят от _docs/theme-v2/gen_svg.php
      *
@@ -2109,7 +2129,7 @@ class core_Html
         $dir = in_array($m[1], array('img/32', 'img/16or32')) ? 'img/16' : $m[1];
         $svg = "{$dir}/{$m[2]}{$suffix}.svg";
 
-        return getFullPath($svg) ? $svg : $icon;
+        return self::haveIcon($svg) ? $svg : $icon;
     }
 
 
@@ -2156,7 +2176,7 @@ class core_Html
             } elseif (log_Browsers::isRetina()) {
                 $icon2 = str_replace('/16/', '/32/', $icon);
                 
-                if (getFullPath($icon2)) {
+                if (self::haveIcon($icon2)) {
                     $icon = $icon2;
                 }
             }

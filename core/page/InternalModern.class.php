@@ -182,6 +182,15 @@ class core_page_InternalModern extends core_page_Active
     
     
     /**
+     * Адресите в шаблона зависят от базовия път, който е различен при CLI и при уеб достъп.
+     */
+    protected static function getTemplateCacheKey($file)
+    {
+        return static::class . '-' . filemtime($file) . '-' . getBoot();
+    }
+
+
+    /**
      * Връща шаблона за страницата
      */
     public static function getTemplate()
@@ -220,7 +229,7 @@ class core_page_InternalModern extends core_page_Active
         }
         $data->avatar = avatar_Plugin::getImg(core_Users::getCurrent(), null, 28);
         
-        $key = 'intrnalModernTpl-debug';
+        $key = self::getTemplateCacheKey(__FILE__);
         
         if (($tpl = core_Cache::get($key, 'page')) === false) {
             $menuImg = ht::createElement('img', array('src' => sbf('img/menu.png', ''), 'class' => 'menuIcon', 'alt' => 'menu'));

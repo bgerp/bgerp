@@ -14,6 +14,12 @@ if (PHP_SAPI !== 'cli') exit(1);
 error_reporting(E_ALL);
 set_error_handler(function ($n, $m, $f, $l) { throw new ErrorException($m, 0, $n, $f, $l); });
 class core_BaseClass { public function __construct($params = null) {} }
+class Mode {
+    public static $partnerPortalV2 = false;
+    public static $partnerPortal = false;
+    public static $screenMode = 'wide';
+    public static function is($key, $value = true) { return (self::${$key} ?? null) === $value; }
+}
 class core_FieldSet {
     public $fields = array();
     public function FLD($name, $type, $params) { $this->fields[$name] = array($type, $params); }
@@ -26,6 +32,23 @@ class EffectTemplate {
     public function push($file, $type) { $this->assets[$file] = $type; }
     public function appendOnce($value, $place) {}
 }
+class ET extends EffectTemplate {
+    public $html;
+    public function __construct($html) { $this->html = $html; }
+    public function append($value, $place) {}
+}
+class cms_Domains {
+    public static function getSiteIdentity() { return (object) array('name' => 'Site'); }
+}
+class thumb_Img {
+    private $file;
+    public function __construct($params) { $this->file = $params[0]; }
+    public function getUrl($mode) { return $this->file; }
+}
+class ht {
+    public static function createElement($tag, $attr) { return $attr['src']; }
+}
+function sbf($file, $quote) { return $file; }
 class jquery_Jquery {
     public static function run($tpl, $script) { $tpl->scripts[] = $script; }
 }
@@ -60,6 +83,57 @@ foreach (array('cms_DefaultTheme', 'cms_FancyTheme', 'cms_themes_cards_Theme', '
         check(!isset($tpl->assets['cms/js/ThemeEffects.js']), "$class legacy $section has no effects");
     }
 }
+$innerForm = new ReflectionProperty('core_ProtoInner', 'innerForm');
+$innerForm->setAccessible(true);
+foreach (array('cms_themes_cards_Theme', 'cms_themes_editorial_Theme') as $class) {
+    $theme = new $class();
+    $domainForm = (object) array('headerColor' => null, 'innerColor' => '#245ea0');
+    $theme->setInnerForm($domainForm);
+    $settings = $innerForm->getValue($theme);
+    check($settings == $domainForm, "{$class} reads the domain settings");
+    $settings->headerColor = '#142d38';
+    check($domainForm->headerColor === null, "{$class} public palette leaves the domain colors intact");
+
+    foreach (array(false, true, false) as $v2) {
+        Mode::$partnerPortalV2 = $v2;
+        $tpl = new EffectTemplate();
+        $theme->addAssets($tpl, 'page');
+        foreach (array('CommerceCheckout.css', 'CommerceColab.css') as $file) {
+            check(isset($tpl->assets["cms/themes/cards/css/{$file}"]) === !$v2, "{$class} partner form styles");
+        }
+        check(isset($tpl->assets['cms/themes/cards/css/CommerceMenu.css']), "{$class} keeps the shared header styles");
+    }
+}
+// The same visitor can switch between the partner tabs and the public catalog.
+$theme = new cms_themes_cards_Theme();
+$menu = new ReflectionMethod($theme, 'getMenu');
+$menu->setAccessible(true);
+$banners = (object) array('wImg3' => 'first.png', 'wImg8' => 'last.png', 'nImg' => 'mobile.png');
+foreach (array('wide', 'narrow') as $screen) {
+    Mode::$screenMode = $screen;
+    foreach (array(false, true) as $v2) {
+        Mode::$partnerPortal = true;
+        Mode::$partnerPortalV2 = $v2;
+        check($menu->invoke($theme) === false, 'Partner tabs omit the public menu and language selector');
+        $theme->setInnerForm($banners);
+        check($theme->getHeaderImg() === 'mobile.png', 'The mobile banner wins in both portals');
+        $theme->setInnerForm((object) array('wImg3' => 'first.png', 'wImg8' => 'last.png'));
+        check($theme->getHeaderImg() === 'first.png', 'Use the first nonempty slot without rotation');
+        $theme->setInnerForm(new stdClass());
+        check($theme->getHeaderImg() === $theme->defaultBanner, 'No uploads uses the theme banner');
+    }
+    Mode::$partnerPortal = Mode::$partnerPortalV2 = false;
+    check(strpos($menu->invoke($theme)->html, '[#CMS_MENU#]') !== false, 'The same partner keeps the menu on the public site');
+    $theme->setInnerForm($banners);
+    $banner = $theme->getHeaderImg();
+    if ($screen === 'wide') {
+        check($banner instanceof ET && preg_match('/first\.png.*last\.png/s', $banner->html)
+            && strpos($banner->html, 'mobile.png') === false && count($banner->scripts) === 1, 'Public desktop keeps rotation');
+    } else {
+        check($banner === 'mobile.png', 'Public phone keeps the mobile banner');
+    }
+}
+Mode::$screenMode = 'wide';
 $theme = new cms_ProtoTheme();
 $values = array('buttonEffect' => 'underline', 'productHoverEffect' => 'border', 'imageRevealEffect' => 'left', 'productRevealEffect' => 'right');
 $theme->setInnerForm((object) $values);

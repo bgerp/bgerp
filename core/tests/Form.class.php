@@ -93,6 +93,69 @@ class core_tests_Form extends unit_Class
 
 
     /**
+     * Незадължителен enum, задължително поле и филтър с изричен надпис.
+     */
+    public static function test_ToggleRadioFields(core_Form $Form)
+    {
+        $form = clone $Form;
+        $form->FLD('salutation', 'enum(,mr=Г-н,mrs=Г-жа,miss=Г-ца)', 'caption=Обръщение');
+        $form->FLD('requiredChoice', 'enum(,first=Първа,second=Втора)', 'caption=Избор,mandatory');
+        $form->FLD('status', 'enum(,yes=Да,no=Не)', 'caption=Статус,placeholderType=all');
+        $html = self::renderInBulgarian($form);
+
+        ut::expectEqual(substr_count($html, 'toggleRadioHolder'), 1);
+        ut::expectEqual(substr_count($html, 'notAllowEmptyRadioHolder'), 1);
+        ut::expectEqual(substr_count($html, 'name="salutation"'), 3);
+        ut::expectEqual(substr_count($html, 'name="requiredChoice"'), 2);
+        ut::expectEqual(strpos($html, '>Всички</label>') !== false, true);
+        ut::expectEqual(strpos($html, '>Без избор</label>') === false, true);
+    }
+
+
+    /**
+     * При refresh изчистваме само изпратената празна група. Изключените от
+     * removeAndRefreshForm полета и другите стойности по подразбиране остават.
+     */
+    public static function test_ToggleRadioInput(core_Form $Form)
+    {
+        foreach (array('refresh', 'save', 'filter') as $cmd) {
+            $form = clone $Form;
+            $form->method = $cmd === 'filter' ? 'GET' : 'POST';
+            $form->FLD('salutation', 'enum(,mr=Г-н,mrs=Г-жа)', 'caption=Обръщение,silent');
+            $form->FLD('choice', 'varchar(allowEmpty)', 'caption=Избор,silent');
+            $form->setOptions('choice', array('first' => 'Първа', 'second' => 'Втора'));
+            $form->FLD('omitted', 'enum(,yes=Да,no=Не)', 'caption=Пропуснато,silent');
+            $form->FLD('note', 'varchar', 'caption=Бележка');
+            $form->rec = (object) array('salutation' => 'mrs', 'choice' => 'first', 'omitted' => 'yes', 'note' => 'old');
+            $params = array('Cmd' => array($cmd => 1), 'salutation' => '', 'choice' => '', 'note' => '');
+            if ($cmd === 'refresh') {
+                $params['_emptyRadio'] = array('salutation', 'choice', 'omitted');
+            }
+            $oldMethod = $_SERVER['REQUEST_METHOD'] ?? null;
+            $_SERVER['REQUEST_METHOD'] = $form->method;
+            Request::push($params, 'testRadioInput');
+            try {
+                $form->input(null, $cmd === 'filter');
+            } finally {
+                Request::pop('testRadioInput');
+                if ($oldMethod === null) {
+                    unset($_SERVER['REQUEST_METHOD']);
+                } else {
+                    $_SERVER['REQUEST_METHOD'] = $oldMethod;
+                }
+            }
+            ut::expectEqual($form->gotErrors(), false);
+            ut::expectEqual($form->rec->salutation === null, true);
+            ut::expectEqual($form->rec->choice === '', true);
+            if ($cmd !== 'save') {
+                ut::expectEqual($form->rec->omitted, 'yes');
+                ut::expectEqual($form->rec->note, 'old');
+            }
+        }
+    }
+
+
+    /**
      * Проверява стандартния select над лимита за радиогрупа в add/edit форма
      */
     public static function test_AllowEmptySelectInStandardForm(core_Form $Form)

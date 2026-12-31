@@ -31,7 +31,7 @@ class fileman_Blanks
     public static function templates($bucketId, $callback)
     {
         if (!$bucketId || !$callback || !haveRole('user') || !fileman_Upload::haveRightFor('add')
-            || !fileman_Buckets::canAddFileToBucket($bucketId) || !fileman_Files::haveRightFor('editfile')
+            || !fileman_Buckets::canAddFileToBucket($bucketId) || !fileman_Files::haveRightFor('editcontent')
             || !fileman_Files::haveRightFor('single')) {
             return array();
         }

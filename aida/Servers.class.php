@@ -255,9 +255,10 @@ class aida_Servers extends core_Manager
         }
         // Записва се копие: plg_CryptStore криптира токъна в самия запис
         self::save(clone $rec, 'state,lastError,envFingerprint,installationRef,statusMinutes,tokenExpiresOn,lastCheckOn');
-        if (($code === null || $code === 'not_serving') && $rec->id == (self::getDefault()->id ?? null)) {
-            core_Permanent::set('aidaSeatSync' . $rec->id, empty($res['result']['seatSync']) ? 'no' : 'yes', 100000);
-            if (!empty($res['result']['seatSync'])) aida_plg_Seats::synchronize($rec);
+        if (($code === null || $code === 'not_serving') && !empty($rec->id)) {
+            $sync = $code === null && !empty($res['result']['seatSync']);
+            core_Permanent::set('aidaSeatSync' . $rec->id, $sync ? 'yes' : 'no', 100000);
+            if ($sync) aida_plg_Seats::synchronize($rec);
         }
         if ($code === null && $rec->installationRef && isset($res['result']['usage']) && !cls::load('ai_Setup', true)) {
             aida_Usage::remember($rec, $res['result']['usage']);
@@ -418,7 +419,13 @@ class aida_Servers extends core_Manager
     protected static function on_AfterRecToVerbal($mvc, &$row, $rec)
     {
         if (($main = self::getDefault()) && $rec->id != $main->id) $row->name .= ' (' . tr('резервен') . ')';
-        if ($rec->lastError) $row->lastError = core_Type::escape(self::getErrorText($rec->lastError));
+        if (!empty($rec->lastError)) {
+            $row->lastError = core_Type::escape(self::getErrorText($rec->lastError));
+            // Спряното обслужване не отменя одобрението на връзката.
+            if (isset($row->state) && ($rec->state ?? null) === 'approved' && $rec->lastError === 'not_serving') {
+                $row->state = tr('Спряно обслужване');
+            }
+        }
         $links = array();
         foreach (array('connect' => strlen($rec->token ?? '') ? 'Нов токън' : 'Въвеждане на токън', 'check' => 'Проверка', 'moved' => 'Инсталацията е преместена', 'disconnect' => 'Прекъсване') as $action => $caption) {
             if ($mvc->haveRightFor($action, $rec)) $links[] = ht::createLink(tr($caption), array($mvc, $action, $rec->id), $action === 'disconnect' ? 'Токънът ще бъде изтрит. Да се прекъсне ли връзката?' : false);

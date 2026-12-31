@@ -48,4 +48,29 @@ function blocked() { throw new Error('Storage unavailable'); }
 const privatePage = page(['a', 'b'], 'bg', { getItem: blocked, setItem: blocked });
 assert.strictEqual(privatePage.order(), 'ab');
 privatePage.events.navigate({ destination: { sameDocument: false } });
-console.log('Commerce banner: rotation, crossfade, Back, language and storage fallback passed');
+
+function partnerImage(complete, height = 120) {
+    const image = {
+        complete, naturalWidth: 600, naturalHeight: height, currentSrc: '/mobile.png',
+        style: { setProperty(key, value) { this[key] = value; } },
+        addEventListener(event, callback) { this[event] = callback; }
+    };
+    const document = {
+        readyState: 'interactive',
+        querySelector: selector => selector.includes('.partner-portal') ? image : null
+    };
+    vm.runInNewContext(source, { document });
+    return image;
+}
+
+for (const complete of [true, false]) {
+    const image = partnerImage(complete);
+    if (!complete) {
+        assert.strictEqual(image.style.borderImageSource, undefined);
+        image.load();
+    }
+    assert.strictEqual(image.style['--partner-banner-ratio'], 5);
+    assert.strictEqual(image.style.borderImageSource, 'url("/mobile.png")');
+}
+assert.strictEqual(partnerImage(true, 0).style.borderImageSource, undefined);
+console.log('Commerce banner: partner edges, rotation, crossfade, Back, language and storage fallback passed');

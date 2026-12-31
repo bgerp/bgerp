@@ -17,7 +17,7 @@ class minipaint_Editor extends core_BaseClass
 
     public static function canEdit($file)
     {
-        return self::canInsertImage($file) && fileman_Files::haveRightFor('editfile', $file)
+        return self::canInsertImage($file) && fileman_Files::haveRightFor('editcontent', $file)
             && fileman_Buckets::fetchField($file->bucketId, 'maxSize') > 0;
     }
 
@@ -37,7 +37,7 @@ class minipaint_Editor extends core_BaseClass
     public static function formatsFor($bucketId)
     {
         if (!$bucketId || !core_Packs::isInstalled('minipaint') || !haveRole('user')
-            || !fileman_Upload::haveRightFor('add') || !fileman_Buckets::canAddFileToBucket($bucketId)) {
+            || !fileman_Files::haveRightFor('editcontent') || !fileman_Upload::haveRightFor('add') || !fileman_Buckets::canAddFileToBucket($bucketId)) {
             return array();
         }
         $bucket = fileman_Buckets::fetch($bucketId);

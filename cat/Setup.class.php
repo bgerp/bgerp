@@ -483,6 +483,26 @@ class cat_Setup extends core_ProtoSetup
 
 
     /**
+     * Позволените знаци в кода на артикула според настройката - за подсказка във формата
+     *
+     * @return string
+     */
+    public static function getProductCodeHint()
+    {
+        $hints = array(
+            'default' => 'Латински букви, цифри, тирета, интервали и долна черта',
+            'all' => 'Букви, цифри, тирета, интервали и долна черта',
+            'allExtended' => 'Букви, цифри, тирета, интервали, долна черта, наклонена черта и точка',
+            'alphanumeric' => 'Латински букви, цифри, тирета и долна черта',
+            'numbers' => 'Само цифри',
+        );
+        $hint = $hints[static::get('PRODUCT_CODE_TYPE')] ?? null;
+
+        return $hint ? $hint . '|*; |без "Art" и цифри след него' : 'Без "Art" и цифри след него';
+    }
+
+
+    /**
      * Зареждане на данните
      */
     public function loadSetupData($itr = '')

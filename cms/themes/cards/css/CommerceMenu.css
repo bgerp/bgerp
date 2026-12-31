@@ -490,6 +490,97 @@ body.commerce-theme:not(.studio-theme) header .narrowCenter:has(.headerImg:not(.
 body.commerce-theme:not(.studio-theme) header .narrowCenter:has(.headerImg:not(.commerce-default-banner)) .app-subtitle {
     grid-row: 2;
 }
+
+/* Keep the public site link and the account actions on one row when they fit. */
+body.commerce-theme.partner-portal .commerce-account-bar > .partner-site-link {
+    display: inline-flex;
+    align-items: center;
+    margin-inline-end: auto;
+    padding: 0 0.6em;
+    min-height: 36px;
+    color: var(--ui-accent-text, var(--c-accent-deep));
+    font-weight: 600;
+    white-space: nowrap;
+}
+body.commerce-theme.partner-portal .partner-site-link::after {
+    content: "→";
+    margin-inline-start: 0.35em;
+}
+body.commerce-theme.partner-portal .partner-site-link:hover { text-decoration: underline; }
+body.commerce-theme.partner-portal .commerce-account-bar #notificationCountStatus a {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    box-sizing: border-box;
+    min-width: 1.8em;
+    min-height: 1.8em;
+    top: 0;
+}
+/* If the profile wraps onto another row, leave room for Log out beside it. */
+body.commerce-theme.partner-portal .commerce-account-bar > a.linkWithIcon:not(:last-child) {
+    display: inline-flex;
+    align-items: center;
+    box-sizing: border-box;
+    max-width: calc(100% - 7em);
+    min-height: 36px;
+    line-height: 1.35;
+    white-space: normal;
+    overflow-wrap: anywhere;
+}
+@media (max-width: 480px) {
+    body.commerce-theme.partner-portal .externalPage .commerce-account-bar {
+        gap: 0;
+        padding-inline: 4px;
+    }
+    body.commerce-theme.partner-portal .commerce-account-bar > .partner-site-link { padding-inline: 0.3em; }
+}
+
+/* The partner tabs share one compact banner in both interface themes. */
+body.commerce-theme.partner-portal .externalPage > header {
+    --partner-banner-height: 120px;
+}
+body.commerce-theme.partner-portal:is(.narrow, .commerce-compact) .externalPage > header {
+    --partner-banner-height: 72px;
+}
+body.commerce-theme.partner-portal .externalPage > header .narrowCenter .headerImg {
+    max-height: var(--partner-banner-height) !important;
+    object-fit: contain;
+}
+/* Extend the two outer pixel columns. Overlap by 1px to cover subpixel rounding. */
+body.commerce-theme.partner-portal .externalPage > header .headerImg:not(.commerce-default-banner) {
+    border-image-slice: 0 1;
+    border-image-width: 0 calc(50% + 1px - var(--partner-banner-height) * var(--partner-banner-ratio) / 2);
+}
+/* Keep the company name clear of the artwork when both are supplied. */
+body.commerce-theme.partner-portal .externalPage > header .narrowCenter:has(.headerImg:not(.commerce-default-banner)):has(.app-name, .app-subtitle) {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    grid-template-rows: auto auto;
+    min-height: 0;
+    padding: 0;
+    gap: 0;
+}
+body.commerce-theme.partner-portal .externalPage > header .narrowCenter:has(.app-name, .app-subtitle) > a:has(.headerImg:not(.commerce-default-banner)) {
+    grid-area: 1 / 2 / 3 / 3;
+}
+/* Allow longer company names to wrap instead of clipping the text. */
+body.commerce-theme.partner-portal .externalPage > header .narrowCenter:has(.commerce-default-banner):has(.app-name, .app-subtitle) {
+    height: auto !important;
+    min-height: var(--partner-banner-height);
+    padding-block: 6px;
+    gap: 4px;
+}
+body.commerce-theme.partner-portal .externalPage > header .narrowCenter:has(.headerImg) .app-name {
+    font-size: clamp(1.125rem, 2.25vw, 2rem) !important;
+    margin-top: auto !important;
+}
+body.commerce-theme.partner-portal .externalPage > header .narrowCenter:has(.headerImg) .app-subtitle {
+    font-size: clamp(0.875rem, 1.2vw, 1rem) !important;
+    margin: 0 0 auto !important;
+}
+body.commerce-theme.partner-portal .externalPage > header .narrowCenter:has(.headerImg) :is(.app-name, .app-subtitle) {
+    padding: 2px clamp(8px, 2vw, 24px) !important;
+}
+
 /* Direct language links, available without a separate selector page. */
 body.commerce-theme #cmsMenu .commerce-languages { position: relative; align-self: center; font-size: 0.875rem; }
 body.commerce-theme #cmsMenu .commerce-languages summary {

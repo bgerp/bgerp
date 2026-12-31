@@ -1,0 +1,84 @@
+<!doctype html>
+<!-- Open locally in a browser. No mail account or application data required. -->
+<html class="v2-dark" lang="bg">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Контраст на входящите писма</title>
+<link rel="stylesheet" href="../../css/common.css">
+<link rel="stylesheet" href="../../css/Application.css">
+<link rel="stylesheet" href="../../css/modern-v2.css">
+<script src="../../hclean/jssanitize/html-css-sanitizer-minified.js"></script>
+<script src="../js/messageBody.js"></script>
+<body class="modern-v2 modern-theme">
+<script>document.body.classList.add(matchMedia('(max-width: 600px)').matches ? 'narrow' : 'wide');</script>
+<main class="v2-content">
+<div class="document">
+    <div class="innerDocument">
+        <bgerp-email-body style="display:block"><div class="richtext">
+            Сърдечни поздрави,<br>Екипът<br><br>
+            <span id="dark" style="color:#333!important">Вижте цялата нишка от имейли</span> <a href="#links">[2]</a><br>
+            <span id="light" style="color:hsl(0,0%,97%)">Светъл текст</span><br>
+            <span id="outer" style="color:#111">Подпис <b style="background:white"><i id="inner">на бяло</i></b></span>
+            <span id="fixed" style="background:#162431;color:#7de2a1">Потвърдено</span>
+        </div></bgerp-email-body>
+        <bgerp-email-body style="display:block"><iframe class="webdrvIframe webdrvIframeSingle"></iframe></bgerp-email-body>
+    </div>
+</div>
+</main>
+<div hidden class="richtext"><span id="other" style="color:#333">Друг документ</span></div>
+<output id="report">Running…</output>
+<script>
+    const report = document.getElementById('report');
+    const frame = document.querySelector('iframe');
+    const color = el => getComputedStyle(el).color;
+    const find = id => document.getElementById(id) || frame.contentDocument.getElementById(id);
+    const nextFrame = () => new Promise(resolve => requestAnimationFrame(resolve));
+    function check(ok, label) {
+        if (!ok) throw Error(label);
+    }
+    function luminance(value) {
+        const [r, g, b] = value.match(/\d+/g).map(v => v / 255)
+            .map(v => v < .04045 ? v / 12.92 : ((v + .055) / 1.055) ** 2.4);
+        return .05 + .2126 * r + .7152 * g + .0722 * b;
+    }
+    function verify(dark) {
+        const bg = luminance(getComputedStyle(document.querySelector('.document')).backgroundColor);
+        for (const id of ['dark', 'light', 'outer', 'font', 'link', 'late']) {
+            const fg = luminance(color(find(id)));
+            check(Math.max(bg / fg, fg / bg) >= 4.5, 'Low contrast: ' + id + ' in ' + (dark ? 'dark' : 'light'));
+        }
+        check(color(find('inner')) === 'rgb(17, 17, 17)', 'Inherited color on a white background');
+        check(color(find('fixed')) === 'rgb(125, 226, 161)', 'Keep readable colors');
+        check(color(find('other')) === 'rgb(51, 51, 51)', 'Scope to mail');
+        check(color(find('cell')) === 'rgb(51, 51, 51)', 'Keep dark text on a white table');
+        check(luminance(color(find('badCell'))) <= 1.05 / 4.5, 'Light text in a white table');
+        check(find('link').getAttribute('href') === '#links', 'Keep link target');
+        if (dark) check(color(find('light')) === 'rgb(247, 247, 247)', 'Restore light text');
+        else check(color(find('dark')) === 'rgb(51, 51, 51)' &&
+            find('dark').style.getPropertyPriority('color') === 'important', 'Restore dark text and priority');
+    }
+    async function run() {
+        const doc = frame.contentDocument;
+        doc.open();
+        doc.write(html_sanitize('<font id="font" color="#111">HTML</font> ' +
+            '<a id="link" href="#links" style="color:#000055">Връзки</a>' +
+            '<table bgcolor="#fff"><tr><td id="cell" style="color:#333">Сума</td>' +
+            '<td id="badCell" style="color:#eee">125 EUR</td></tr></table>', url => url));
+        doc.close();
+        document.querySelector('.document').insertAdjacentHTML('beforeend',
+            '<bgerp-email-body style="display:block"><div class="richtext"><span id="late" style="color:rgba(0,0,0,.2)">Ново писмо</span></div></bgerp-email-body>');
+        await nextFrame();
+        verify(true);
+        for (const dark of [false, true]) {
+            document.documentElement.classList.toggle('v2-dark', dark);
+            await nextFrame();
+            verify(dark);
+        }
+        report.textContent = 'PASS';
+    }
+    window.addEventListener('load', () => run().catch(error => {
+        report.textContent = 'FAIL ' + error;
+        throw error;
+    }));
+</script>
+</html>

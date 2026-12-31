@@ -64,6 +64,49 @@ class fileman_tests_Versions extends unit_Class
     }
 
 
+    /** Партньорът преименува своя файл, но без роля от настройката не прави и не редактира файлове. */
+    public static function test_editContentRight($mvc)
+    {
+        $query = core_Users::getQuery();
+        $query->where("#state = 'active'");
+        $query->likeKeylist('roles', keylist::addKey('', core_Roles::fetchByName('partner')));
+        if (!($partner = $query->fetch()) || fileman_Setup::get('EDIT_CONTENT_ROLES')) {
+
+            return;
+        }
+        // Кофа с размер: без него бланки няма
+        $bucket = fileman_Buckets::fetchByName('archive');
+        $sudo = core_Users::sudo($partner->id);
+        try {
+            $file = fileman_Files::fetchByFh(self::newFile());
+            self::check(fileman_Files::haveRightFor('editfile', $file), 'partner renames own file');
+            self::check(!fileman_Files::haveRightFor('editcontent', $file), 'partner cannot edit the content');
+            self::check(!fileman_Blanks::templates($bucket, 'test'), 'no blanks for partner');
+        } finally {
+            core_Users::exitSudo($sudo);
+        }
+        self::check(fileman_Files::haveRightFor('editcontent', $file), 'employee edits');
+        self::check((bool) fileman_Blanks::templates($bucket, 'test'), 'blanks for employee');
+    }
+
+
+    /** Самостоятелната страница показва файла със сваляне, без вътрешните табове. */
+    public static function test_cleanView($mvc)
+    {
+        $file = fileman_Files::fetchByFh(self::newFile());
+        Mode::push('wrapper', Mode::get('wrapper'));
+        try {
+            $data = (object) array('rec' => $file);
+            fileman_Indexes::prepare($data, $file->fileHnd);
+            $html = fileman_CleanView::render($data)->getContent();
+        } finally {
+            Mode::pop('wrapper');
+        }
+        self::check(strpos($html, 'fileClean-back') && strpos($html, 'fileClean-download'), 'back and download');
+        self::check(strpos($html, 'fileman_webdrv_') && !strpos($html, 'currentTab'), 'file body without tabs');
+    }
+
+
     /**
      * Нова версия, обновяване на текущата и правилата за сесия и 4 часа
      *

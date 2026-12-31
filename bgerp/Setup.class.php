@@ -196,7 +196,7 @@ class bgerp_Setup extends core_ProtoSetup
         'BGERP_ACCESS_KEYS' => array('text(rows=6)', 'caption=Клавиши за бързо избиране на бутони->Дефиниции, customizeBy=powerUser'),
         'BGERP_QUICK_MENU_KEY' => array('bgerp_type_Hotkey', 'caption=Клавиши за бързо избиране на бутони->Бързо търсене, customizeBy=powerUser'),
         'BGERP_ENABLE_DOUBLE_CLICK_ON_LINK' => array('enum(no=Изключено,yes=Включено)', 'caption=Изпълняване на заложени действия при дабъл клик върху линк с икона->Избор, customizeBy=powerUser'),
-        'BGERP_VERTICAL_FORM_DEFAULT_MAX_RADIO_LENGTH' => array('int(min=1)', 'caption=Максимална обща дължина на опциите за да се показват като радио бутони->Брой символи, unit=(в това число 3 символа за бутона на всяка опция), customizeBy=user'),
+        'BGERP_VERTICAL_FORM_DEFAULT_MAX_RADIO_LENGTH' => array('int(min=1)', 'caption=Максимална обща дължина на опциите за да се показват като радио бутони->Брой символи, unit=(в това число 3 символа за бутона на всяка опция), customizeBy=powerUser'),
 
         'BGERP_NOTIFY_ALERT' => array('time(suggestions=1 min|5 min|10 min|20 min|30 min|60 min|2 hours|3 hours|6 hours|12 hours|24 hours)', 'caption=Изчакване преди сигнализация за нови известия->Критични,placeholder=Неограничено, customizeBy=powerUser'),
         
@@ -277,7 +277,7 @@ class bgerp_Setup extends core_ProtoSetup
         Debug::$isLogging = false;
         
         // Блокираме други процеси
-        core_SystemLock::block('Prepare bgERP installation...');
+        core_SystemLock::block('Подготовка на инсталацията на bgERP');
 
         // Спираме SQL лога, ако има такъв
         core_Db::$sqlLogEnebled = false;
@@ -302,12 +302,12 @@ class bgerp_Setup extends core_ProtoSetup
         $instances = array();
         
         foreach ($managers as $manager) {
-            core_SystemLock::block("Install {$manager}");
+            core_SystemLock::block("Инсталиране на {$manager}");
             $instances[$manager] = &cls::get($manager);
             $html .= $instances[$manager]->setupMVC();
         }
         
-        core_SystemLock::block('Starting bgERP installation...');
+        core_SystemLock::block('Подготовка на пакетите');
 
         // Инстанция на мениджъра на пакетите
         $Packs = cls::get('core_Packs');
@@ -380,7 +380,7 @@ class bgerp_Setup extends core_ProtoSetup
         
         $haveError = array();
         
-        core_SystemLock::block('Clearing cache');
+        core_SystemLock::block('Изчистване на кеша');
         
         core_Debug::$isLogging = false;
         $Cache = cls::get('core_Cache');
@@ -395,14 +395,14 @@ class bgerp_Setup extends core_ProtoSetup
             $packArr = arr::make($packs);
             
             $packCnt = countR($packArr);
-            $i = 1;
+            $i = 0;
 
             $isSetup = array();
 
             // Извършваме инициализирането на всички включени в списъка пакети
             foreach ($packArr as $p) {
                 $i++;
-                core_SystemLock::block("Load Setup Data For {$p} ({$i}/{$packCnt})");
+                core_SystemLock::block("Инсталиране на {$p} ({$i}/{$packCnt})");
                 
                 try {
                     if (!isset($isSetup[$p]) && cls::load($p . '_Setup', true)) {
@@ -433,7 +433,7 @@ class bgerp_Setup extends core_ProtoSetup
 
         core_Debug::$isLogging = true;
 
-        core_SystemLock::block('Finishing bgERP Installation');
+        core_SystemLock::block('Завършване на инициализацията');
         
         $html .= implode("\n", $haveError);
         
@@ -536,12 +536,14 @@ class bgerp_Setup extends core_ProtoSetup
         $packArr = arr::make($packs);
         
         $packCnt = countR($packArr);
-        $i = 1;
+        $i = 0;
+        $stage = $itr ?: 1;
+        $stream = !empty($GLOBALS['setupFlag']);
         
         // Извършваме инициализирането на всички включени в списъка пакети
         foreach ($packArr as $p) {
             $i++;
-            core_SystemLock::block("Load Setup Data For {$p} ({$i}/{$packCnt})");
+            core_SystemLock::block("Зареждане на данни, етап {$stage} · {$p} ({$i}/{$packCnt})");
             
             if (isset($haveError[$p]) || isset($isLoad[$p])) {
                 continue;
@@ -554,9 +556,16 @@ class bgerp_Setup extends core_ProtoSetup
                 }
                 $packsInst[$p] = cls::get($p . '_Setup');
                 if (method_exists($packsInst[$p], 'loadSetupData')) {
+                    if ($stream) {
+                        // Срокът на setupPack() е за един пакет, а не за двата обхода на всички пакети.
+                        core_App::setTimeLimit(core_Packs::SETUP_TIME_LIMIT);
+                    }
                     $loadRes = $packsInst[$p]->loadSetupData($itr);
                     if ($loadRes) {
-                        $html .= "<h2>Инициализиране на {$p}</h2><ul>{$loadRes}</ul>";
+                        $part = "<h2>Инициализиране на {$p}</h2><ul>{$loadRes}</ul>";
+                        if (!$stream || !core_Packs::appendSetupLog($part)) {
+                            $html .= $part;
+                        }
                     }
                     $isLoad[$p] = true;
                     unset($haveError[$errorKey]);
@@ -564,7 +573,7 @@ class bgerp_Setup extends core_ProtoSetup
             } catch (core_exception_Redirect $e) {
                 throw $e;
             } catch (Throwable $e) {
-                $haveError[$errorKey] = self::packageError($p, 'зареждане на данни, етап ' . ($itr ?: '1'), $e, !isset($haveError[$errorKey]));
+                $haveError[$errorKey] = self::packageError($p, 'зареждане на данни, етап ' . $stage, $e, !isset($haveError[$errorKey]));
             }
         }
     }
@@ -584,7 +593,7 @@ class bgerp_Setup extends core_ProtoSetup
         // Данните се събират до края на обхода. Покажи първия проблем веднага,
         // но остави в списъка с грешки само етапите, които не са успели след повторенията.
         if ($firstFailure && !empty($GLOBALS['setupFlag'])) {
-            @file_put_contents(EF_SETUP_LOG_PATH, "<li class='debug-info'>{$message} Продължаваме с останалите пакети.</li>", FILE_APPEND | LOCK_EX);
+            core_Packs::appendSetupLog("<li class='debug-info'>{$message} Продължаваме с останалите пакети.</li>");
         }
 
         // Запазваме и локалната следа. При PHP 7 обработчикът получава дори локалните променливи.

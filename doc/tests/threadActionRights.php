@@ -92,9 +92,10 @@ class core_Manager extends core_BaseClass
         return $roles != 'no_one' && core_Users::haveRole($roles, $userId);
     }
 }
+require $root . '/core/Master.class.php';
 require $root . '/colab/Threads.class.php';
 
-class ThreadActionDocumentFixture extends core_BaseClass
+class ThreadActionDocumentFixture extends core_Master
 {
     public $record;
     public $lateChecks = 0;
@@ -104,12 +105,14 @@ class ThreadActionDocumentFixture extends core_BaseClass
         $this->record = (object) array('id' => 1, 'threadId' => 10, 'createdBy' => 11, 'state' => 'draft');
     }
     public function fetch($id) { return $id == 1 ? clone $this->record : false; }
-    public function getRequiredRoles_($action, $rec = null, $userId = null) { return 'no_one'; }
-    public static function on_AfterGetRequiredRoles($mvc, &$roles)
+    public function getRequiredRoles_(&$action, $rec = null, $userId = null) { return 'no_one'; }
+    public static function on_AfterGetRequiredRoles($mvc, &$roles, $action, $rec = null, $userId = null)
     {
         // Моделът има последната дума само ако общата проверка допуска действието.
         $mvc->lateChecks++;
         $roles = 'powerUser';
+
+        return false;
     }
 }
 
@@ -176,12 +179,12 @@ check($mvc->getRequiredRoles('activate', $mvc->record, 13) === 'no_one', 'A miss
 class ThreadReadDocumentFixture extends ThreadActionDocumentFixture
 {
     public $canViewpsingle = 'storeAll';
-    public function getRequiredRoles_($action, $rec = null, $userId = null)
+    public function getRequiredRoles_(&$action, $rec = null, $userId = null)
     {
         return $action == 'viewpsingle' ? $this->canViewpsingle : 'powerUser';
     }
     public function getAllowedContainerName() { return 'allowedContainers'; }
-    public static function on_AfterGetRequiredRoles($mvc, &$roles) { return false; }
+    public static function on_AfterGetRequiredRoles($mvc, &$roles, $action, $rec = null, $userId = null) { return false; }
 }
 core_Packs::$colab = false;
 $reader = new ThreadReadDocumentFixture();
@@ -193,6 +196,8 @@ check($reader->getRequiredRoles('viewpsingle', $reader->record, 11) === 'storeAl
 Mode::$allowed['allowedContainers'][30] = 30;
 check($reader->getRequiredRoles('psingle', $reader->record, 11) === 'powerUser', 'An allowed pSingle remains readable');
 check($reader->getRequiredRoles('single', $reader->record, 11) === 'powerUser', 'pSingle access continues to permit the restricted single');
+check($reader->getRequiredRoles('single', $reader->record, 13) === 'no_one', 'The session grant does not apply to a different partner');
+check($reader->getRequiredRoles('psingle', $reader->record, 13) === 'no_one', 'A different partner cannot inherit the preview grant');
 check($reader->getRequiredRoles('changerec', $reader->record, 11) === 'powerUser', 'Document changes retain their existing checks without thread access');
 
 echo "OK: {$checks} checks\n";

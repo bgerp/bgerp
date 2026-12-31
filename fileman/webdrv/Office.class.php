@@ -323,6 +323,9 @@ class fileman_webdrv_Office extends fileman_webdrv_Generic
         
         // Ако има грешка кода не се изпълнява
         if ($error) {
+            // Изгледът чака картинките: без тази грешка би се опреснявал безкрайно
+            $params['type'] = 'jpg';
+            fileman_Indexes::createError($params);
             
             return false;
         }

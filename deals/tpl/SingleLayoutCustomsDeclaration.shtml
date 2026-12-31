@@ -59,7 +59,7 @@
         <table class="innerTable footer-notes paddingCells" style='width:100%'>
             <tbody>
                 <tr>
-                    <td class="topCell first vtop" style='width:50%;line-height: 140%;'>
+                    <td class="topCell first vtop" style='width:34%;line-height: 140%;'>
                         <div class='custom-bg-block'><b>|Митница|*</b></div>
                         <table class='customsInfo'>
                             <!--ET_BEGIN declarationType--><tr><td class='quiet'>|Вид|*:</td><td>[#declarationType#]</td></tr><!--ET_END declarationType-->
@@ -69,7 +69,8 @@
                             <!--ET_BEGIN lrn--><tr><td class='quiet'>LRN:</td><td>[#lrn#]</td></tr><!--ET_END lrn-->
                             <!--ET_BEGIN invoiceAmount--><tr><td class='quiet'>|Фактурна стойност|*:</td><td>[#invoiceAmount#] [#invoiceCurrencyId#]<!--ET_BEGIN rate--> <span class='quiet'>(|курс|* [#rate#])</span><!--ET_END rate--></td></tr><!--ET_END invoiceAmount-->
                         </table>
-                        <hr class='printVisible'>
+                    </td>
+                    <td class="topCell vtop" style='width:34%;line-height: 140%;'>
                         <div class='custom-bg-block'><b>|Доставка|*</b></div>
                         <table class='customsInfo'>
                             <!--ET_BEGIN dispatchCountryId--><tr><td class='quiet'>|Държава на изпращане|*:</td><td>[#dispatchCountryId#]</td></tr><!--ET_END dispatchCountryId-->
@@ -80,10 +81,8 @@
                             <!--ET_BEGIN totalWeight--><tr><td class='quiet'>|Бруто тегло|*:</td><td>[#totalWeight#]</td></tr><!--ET_END totalWeight-->
                             <!--ET_BEGIN totalNetWeight--><tr><td class='quiet'>|Нето тегло|*:</td><td>[#totalNetWeight#]</td></tr><!--ET_END totalNetWeight-->
                         </table>
-                        <!--ET_BEGIN documents--><hr><div><span class='quiet'>|Представени документи|*:</span> [#documents#]</div><!--ET_END documents-->
-                        <!--ET_BEGIN notes--><hr>[#notes#]<!--ET_END notes-->
                     </td>
-                    <td class="topCell vtop aright">
+                    <td class="topCell vtop aright" style='width:32%'>
                         <table class='no-border paddingCells business-doc-summary-table' style='width:100%'>
                             <!--ET_BEGIN customsValue--><tr class='nowrap'><td class='aright'>|Митническа стойност|*:</td><td class='info-right' style='width:1%'><span class='cCode'>[#customsValueCurrencyId#]</span></td><td class='aright' style='width:1%'><b class="lighterBold">[#customsValue#]</b></td></tr><!--ET_END customsValue-->
                             <!--ET_BEGIN statisticalValue--><tr class='nowrap'><td class='aright'>|Статистическа стойност|*:</td><td class='info-right'><span class='cCode'>[#statisticalValueCurrencyId#]</span></td><td class='aright'><b class="lighterBold">[#statisticalValue#]</b></td></tr><!--ET_END statisticalValue-->
@@ -95,8 +94,18 @@
                         </table>
                     </td>
                 </tr>
+                <!--ET_BEGIN documents-->
+                <tr>
+                    <td class="topCell first vtop" colspan="3" style='line-height: 140%;'><span class='quiet'>|Представени документи|*:</span> [#documents#]</td>
+                </tr>
+                <!--ET_END documents-->
+                <!--ET_BEGIN notes-->
+                <tr>
+                    <td class="topCell first vtop" colspan="3" style='line-height: 140%;'>[#notes#]</td>
+                </tr>
+                <!--ET_END notes-->
                 <tr class='footerDocInfo'>
-                    <td colspan="2">
+                    <td colspan="3">
                         [#/doc/tpl/Copyright.shtml#]
                     </td>
                 </tr>

@@ -32,6 +32,12 @@ class fileman_Files extends core_Master
 
 
     /**
+     * Кой прави нови файлове и променя съдържанието им в редакторите (виж on_AfterGetRequiredRoles)
+     */
+    public $canEditcontent = 'user';
+
+
+    /**
      * Детайла, на модела
      */
     public $details = 'fileman_FileDetails';
@@ -2252,7 +2258,7 @@ class fileman_Files extends core_Master
             $icon = 'fileman/icons/16/default.png';
         }
         
-        if ($ext == 'pdf') {
+        if ($ext == 'pdf' && !core_Users::isContractor()) {
             // Вземаме линка към преглед на файла в браузъра
             $urlPreview = array('fileman_Files', 'PreviewFile', $fh);
         } else {
@@ -2463,7 +2469,7 @@ class fileman_Files extends core_Master
      */
     public static function on_BeforeGetRequiredRoles($mvc, &$roles, $action, $rec = null, $userId = null)
     {
-        if (is_object($rec) && in_array($action, array('single', 'download', 'printfiles', 'editfile'))) {
+        if (is_object($rec) && in_array($action, array('single', 'download', 'printfiles', 'editfile', 'editcontent'))) {
             // core_Master проверява основния запис преди подготовката на изгледа на старата версия.
             if ($action == 'single' && empty($rec->_version) && !empty($mvc->versionHndInUrl) && strtolower(Request::get('Act') ?? '') == 'single') {
                 $selected = static::fetchByFh($mvc->versionHndInUrl);
@@ -2498,14 +2504,22 @@ class fileman_Files extends core_Master
      */
     public static function on_AfterGetRequiredRoles($mvc, &$roles, $action, $rec = null, $userId = null)
     {
-        if ($rec && Mode::is('aiToolInvocation') && in_array($action, array('single', 'download', 'editfile'), true)
+        if ($rec && Mode::is('aiToolInvocation') && in_array($action, array('single', 'download', 'editfile', 'editcontent'), true)
             && !fileman_FileSafety::canProcess($rec)) {
             $roles = 'no_one';
 
             return;
         }
 
-        if ($action == 'editfile' && !haveRole('powerUser', $userId)) {
+        // Служителите винаги, другите само с роля от настройката
+        if ($action == 'editcontent' && !haveRole('powerUser', $userId)) {
+            $editRoles = fileman_Setup::get('EDIT_CONTENT_ROLES');
+            if (empty($editRoles) || !haveRole($editRoles, $userId)) {
+                $roles = 'no_one';
+            }
+        }
+
+        if (in_array($action, array('editfile', 'editcontent')) && !haveRole('powerUser', $userId)) {
             if ($rec && ($rec->createdBy ?? null) != $userId) {
                 $roles = 'no_one';
             }
@@ -2804,14 +2818,19 @@ class fileman_Files extends core_Master
     public function act_Single()
     {
         if (core_Users::isContractor()) {
-            Mode::set('noWrapper', true);
+            // Партньорите виждат само файла, без вътрешните табове и бутони
+            expect($id = Request::get('id', 'int'));
+            $data = (object) array('rec' => $this->fetch($id));
+            expect404($data->rec);
+            $this->requireRightFor('single', $data->rec);
+            $this->prepareSingle($data);
+            $res = fileman_CleanView::render($data);
 
-            $res = new ET();
-            $res->append("<div class='filemanSingle'>");
-            $res->append(parent::act_Single());
-            $res->append("</div>");
+            fileman_Log::updateLogInfo($data->rec->fileHnd, 'preview');
+            bgerp_Notifications::clear(array($this, 'single', $data->rec->fileHnd));
+            $this->logRead('Виждане', $id);
 
-            return  $res;
+            return $res;
         }
 
         return parent::act_Single();

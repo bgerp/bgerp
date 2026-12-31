@@ -37,7 +37,7 @@ class barcode_Search extends core_Manager
     /**
      * Кой има достъп до списъчния изглед
      */
-    public $canList = 'user';
+    public $canList = 'powerUser';
 
 
     /**
@@ -49,7 +49,6 @@ class barcode_Search extends core_Manager
         $this->requireRightFor('list');
         
         $form = cls::get('core_Form');
-        $isColab = core_Packs::isInstalled('colab') && core_Users::isContractor();
         $this->currentTab = 'Търсене';
 
         
@@ -204,10 +203,6 @@ class barcode_Search extends core_Manager
             $tpl->append($tableTpl);
         }
 
-        if($isColab){
-            plg_ProtoWrapper::changeWrapper($this, 'cms_ExternalWrapper');
-        }
-
         // Фокусира елемента, ако се напише нещо и предава текста, ако не е фоксиран друг
 //        $tpl->appendOnce("document.addEventListener('keydown', (event) => {
 //  // Проверяваме дали потребителят вече не пише в някое поле
@@ -306,20 +301,5 @@ class barcode_Search extends core_Manager
         }
         
         return new Redirect($retUrl);
-    }
-
-
-    /**
-     * Изпълнява се след подготовката на ролите, които могат да изпълняват това действие
-     */
-    public static function on_AfterGetRequiredRoles($mvc, &$requiredRoles, $action, $rec = null, $userId = null)
-    {
-        if($action == 'list'){
-            if(!core_Packs::isInstalled('colab')){
-                if(!haveRole('powerUser', $userId)){
-                    $requiredRoles = 'no_one';
-                }
-            }
-        }
     }
 }

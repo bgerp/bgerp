@@ -7,6 +7,10 @@ function euroofficeInit() {
         filemanEditor.setState(true, false);
         holder.innerHTML = '<div id="eurooffice-error"></div>';
         holder.firstChild.textContent = holder.getAttribute('data-error');
+        var link = document.createElement('a');
+        link.href = holder.dataset.download;
+        link.textContent = holder.dataset.downloadTitle;
+        holder.firstChild.append(document.createElement('br'), link);
         return;
     }
 

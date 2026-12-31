@@ -2159,6 +2159,14 @@ class ai_DialogTurns extends core_Detail
         }
 
         $tools = cls::get('core_RowToolbar');
+        // Лентата на сингъла не се вижда в панела и не се обновява с AJAX - тук „Спри“ следва
+        // състоянието на хода (то е в отпечатъка getSignature(), затова менюто се подменя)
+        if (!empty($dialog->id) && ai_Dialogs::haveRightFor('ask', $dialog)
+            && ($turn = self::getActiveTurn($dialog->id) ?: self::getWaitingTurn($dialog->id))) {
+            $tools->addLink('Спри', array('ai_Dialogs', 'stop', $dialog->id, 'turnId' => $turn->id, 'ret_url' => true),
+                array('ef_icon' => 'img/16/stop.png', 'title' => 'Спиране на Аида при следващата безопасна стъпка - извършеното дотук не се отменя',
+                    'warning' => 'Да се спре ли работата на Аида по текущия въпрос?'));
+        }
         $tools->addFnLink('Копиране', 'aiChatCopyMessage(this); return false;', array('ef_icon' => 'img/16/duplicate.png', 'class' => 'aiChat-copy', 'href' => '#'));
         if ($reuse) {
             $tools->addLink('Преизползване||Reuse', $reuse, array('class' => 'aiChat-fork', 'title' => $title, 'ef_icon' => 'img/16/comment_add.png'));

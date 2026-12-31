@@ -2,7 +2,7 @@
 
 
 /**
- * Файловете в кофата на Библиотеката се виждат с правата на записа си и не се променят направо
+ * Файловете в кофата на Библиотеката се отварят според ролите на групите си и не се променят направо
  *
  * @category  bgerp
  * @package   library
@@ -25,6 +25,6 @@ class library_plg_FileAccess extends core_Plugin
             return;
         }
         $file = library_Files::byHandle($rec->fileHnd ?? '');
-        if (!$file || !library_Files::haveRightFor('single', $file, $userId)) $roles = 'no_one';
+        if (!$file || !library_Files::canOpen($file, $userId)) $roles = 'no_one';
     }
 }

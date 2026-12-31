@@ -171,7 +171,7 @@ class bgerp_drivers_Calendar extends core_BaseClass
 
             $pArr = array();
             $pArr['tPageVar'] = $this->getPageVar($dRec->originIdCalc);
-            $pArr['search'] = Request::get($sInputField);
+            $pArr['search'] = Request::get($sInputField, 'varchar');
             $pArr['tPerPage'] = $dRec->fTasksPerPage ? $dRec->fTasksPerPage : 5;
             $pArr['fTasksDays'] = $dRec->fTasksDays ? $dRec->fTasksDays : core_DateTime::SECONDS_IN_MONTH;
             $pArr['hideClosedTasks'] = isset($dRec->hideClosedTasks) ? $dRec->hideClosedTasks : 86400;
@@ -885,11 +885,7 @@ class bgerp_drivers_Calendar extends core_BaseClass
         
         $Calendar = cls::get('cal_Calendar');
         
-        $sInputField = bgerp_Portal::getPortalSearchInputFieldName($Calendar->searchInputField, $dRec->originIdCalc);
-        
-        $cSearchVal = Request::get($sInputField);
-        $cSearchVal = isset($cSearchVal) ? $cSearchVal : '';
-        $cArr[] = $cSearchVal;
+        $cArr[] = bgerp_Portal::getSearchCacheKey($Calendar, $dRec->originIdCalc);
         
         $month = Request::get('cal_month', 'int');
         $month = $month ? $month : date('m');

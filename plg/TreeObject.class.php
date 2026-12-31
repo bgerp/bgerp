@@ -4,6 +4,13 @@
 /**
  * Клас 'plg_TreeObject' - плъгин за обекти със дървовидна структура
  *
+ * Полето, с което друг модел избира от дървото, е keylist(mvc=...,select=name,parentId=parentId)
+ * и се показва като сгъваемо дърво. Пътят до обекта е getVerbal($id, 'name').
+ *
+ * Свойства на модела:
+ * о parentFieldName - полето с бащата, по подразбиране parentId
+ * о nameField - полето с името, по подразбиране name
+ * о descendantsAsFeatures - false, когато обектите не са счетоводни признаци
  *
  * @category  bgerp
  * @package   plg
@@ -26,6 +33,7 @@ class plg_TreeObject extends core_Plugin
     {
         setPartIfNot($mvc, 'parentFieldName', 'parentId');
         setPartIfNot($mvc, 'nameField', 'name');
+        setPartIfNot($mvc, 'descendantsAsFeatures', true);
         
         // Създаваме поле за име, ако няма такова
         if (!$mvc->getField($mvc->nameField, false)) {
@@ -39,7 +47,7 @@ class plg_TreeObject extends core_Plugin
         $mvc->setField($mvc->parentFieldName, 'silent');
         
         // Дали наследниците на обекта да са счетоводни пера
-        if (!$mvc->getField('makeDescendantsFeatures', false)) {
+        if ($mvc->descendantsAsFeatures && !$mvc->getField('makeDescendantsFeatures', false)) {
             $mvc->FLD('makeDescendantsFeatures', 'enum(yes=Да,no=Не)', 'caption=Наследниците да бъдат ли счетоводни признаци?->Избор,notNull,value=yes');
         }
         
@@ -59,7 +67,9 @@ class plg_TreeObject extends core_Plugin
             $data->form->setReadOnly($mvc->parentFieldName);
         }
         
-        $data->form->setDefault('makeDescendantsFeatures', 'yes');
+        if ($mvc->descendantsAsFeatures) {
+            $data->form->setDefault('makeDescendantsFeatures', 'yes');
+        }
     }
     
     
@@ -643,27 +653,22 @@ class plg_TreeObject extends core_Plugin
             }
             
             $array = array();
-            
-            // За всяко от подадените ид-та
             foreach ($keylist as $id) {
-                
-                // Добавяме го към множеството
                 $array[$id] = $id;
-                
-                // Намираме всички записи, които са негови поделементи
+            }
+            
+            // Обхождаме ниво по ниво, за да влязат всички разклонения
+            $parents = $array;
+            while (countR($parents)) {
                 $query = $mvc->getQuery();
-                $query->where("#{$mvc->parentFieldName} = {$id}");
-                $query->show("{$mvc->parentFieldName},id");
+                $query->in($mvc->parentFieldName, $parents);
+                $query->show('id');
+                $parents = array();
                 while ($rec = $query->fetch()) {
                     
-                    // Добавяме наследника
-                    $array[$rec->id] = $rec->id;
-                    
-                    // Добавяме и всички негови наследници
-                    $parent = $rec->id;
-                    while ($parent && ($pRec = $mvc->fetch("#{$mvc->parentFieldName} = {$parent}", 'id'))) {
-                        $array[$pRec->id] = $pRec->id;
-                        $parent = $pRec->id;
+                    // Вече намереният не се обхожда пак - така цикъл в данните не спира работата
+                    if (!isset($array[$rec->id])) {
+                        $array[$rec->id] = $parents[$rec->id] = $rec->id;
                     }
                 }
             }
@@ -700,9 +705,9 @@ class plg_TreeObject extends core_Plugin
                 $rec = $mvc->fetch($id);
                 
                 // Добавяме и всички негови бащи
-                $parent = $rec->{$mvc->parentFieldName};
+                $parent = $rec->{$mvc->parentFieldName} ?? null;
                 
-                while ($parent && ($pRec = $mvc->fetch("#id = {$parent}", "id,{$mvc->parentFieldName}"))) {
+                while ($parent && !isset($array[$parent]) && ($pRec = $mvc->fetch("#id = {$parent}", "id,{$mvc->parentFieldName}"))) {
                     $array[$pRec->id] = $pRec->id;
                     $parent = $pRec->{$mvc->parentFieldName};
                 }

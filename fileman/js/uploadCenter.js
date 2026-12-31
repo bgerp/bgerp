@@ -680,7 +680,7 @@ function filemanRecentUploads(text, changed, removed) {
         const timeout = setTimeout(() => controller.abort(), 15000);
         try {
             if (item.gallery) {
-                if (!await item.gallery.remove()) {
+                if (!await item.gallery.remove(controller.signal)) {
                     item.error = text.undoUnknown;
                     return false;
                 }

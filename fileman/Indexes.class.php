@@ -186,6 +186,11 @@ class fileman_Indexes extends core_Manager
         $tabsArr = static::orderTabs($tabsArr);
         $selectedTab = $data->currentTab ?? null;
         
+        // Самостоятелната страница показва файла, ако има изглед
+        if (!empty($data->bodyOnly) && empty($tabsArr[$selectedTab]) && !empty($tabsArr['preview'])) {
+            $selectedTab = 'preview';
+        }
+        
         // Ако е избран някой таб
         if (!empty($tabsArr[$selectedTab])) {
 
@@ -241,7 +246,7 @@ class fileman_Indexes extends core_Manager
         }
         
         // Рендираме съдържанието на таба
-        $tpl = $tabs->renderHtml($body, $currentTab);
+        $tpl = !empty($data->bodyOnly) ? new ET('[#1#]', $body) : $tabs->renderHtml($body, $currentTab);
         
         // Ако има подаден шаблон
         if (!empty($tabsArr[$currentTab]->tpl)) {

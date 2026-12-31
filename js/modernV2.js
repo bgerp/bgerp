@@ -10,7 +10,19 @@ function v2Init(comboLabels, cellLabels, editorCss, uiLabels) {
     v2InitUserAvatars();
     v2InitComboSuggestions(comboLabels);
     v2InitCellPreviews(cellLabels);
-    document.addEventListener('pointerdown', v2StartTableDrag);
+    document.addEventListener('pointerdown', v2StartDragScroll);
+
+    // След Escape полето запазва фокуса и следващият клик не предизвиква focus.
+    $(document).on('click', 'input.is-datepick:not(.combo), input.hasDatepick:not(.combo)', function () {
+        if (!this.disabled && !this.readOnly) $(this).datepick('show');
+    });
+
+    // Партньорите ползват навигацията и търсенето на сайта.
+    if (document.body.classList.contains('v2-partner')) {
+        v2InitForms(uiLabels);
+        if (document.body.classList.contains('narrow')) v2InitTabRows();
+        return;
+    }
     var $app = $('#main-container');
     var isNarrow = function () {
         return $('body').hasClass('narrow') || $(window).width() < 900;
@@ -27,11 +39,6 @@ function v2Init(comboLabels, cellLabels, editorCss, uiLabels) {
     setTimeout(function () {
         $app.addClass('v2-ready');
     }, 50);
-
-    // След Escape полето запазва фокуса и следващият клик не предизвиква focus.
-    $(document).on('click', 'input.is-datepick:not(.combo), input.hasDatepick:not(.combo)', function () {
-        if (!this.disabled && !this.readOnly) $(this).datepick('show');
-    });
 
     $('.v2-sidebar-toggle').on('click', function (e) {
         e.preventDefault();
@@ -63,7 +70,8 @@ function v2Init(comboLabels, cellLabels, editorCss, uiLabels) {
     });
 
     $(document).on('click', function (e) {
-        if (!$(e.target).closest('.v2-dropdown').length) {
+        // Контекстното меню на известие от списъка не затваря списъка.
+        if (!$(e.target).closest('.v2-dropdown, .iw-contextMenu').length) {
             v2CloseDropdowns();
         }
         if (!$(e.target).closest('.v2-search').length) {
@@ -154,7 +162,7 @@ function v2Init(comboLabels, cellLabels, editorCss, uiLabels) {
     if (!isEmbed && cellLabels) v2InitMenuDialogs(cellLabels.close);
     if (!isEmbed) v2InitSidePanel($app, isNarrow);
 
-    // В панела остават само действията по разговора. Другите диалози и списъците се четат на цял екран.
+    // В панела остават действията по разговора и другите диалози (виж openDialogLink). Списъците се четат на цял екран.
     if (isEmbed) {
         if (document.body.classList.contains('narrow')) v2InitMobileQuestion();
         $(document).on('click', 'a[href]', function () {
@@ -181,7 +189,7 @@ function v2Init(comboLabels, cellLabels, editorCss, uiLabels) {
     if ($('body').hasClass('narrow')) {
         v2InitTabRows();
         if (cellLabels) {
-            $('<button type="button" class="v2-search-close">×</button>').attr('aria-label', cellLabels.close)
+            $('<button type="button" class="v2-search-close"></button>').attr('aria-label', cellLabels.close)
                 .appendTo($search).on('click', function () { $search.removeClass('open'); });
         }
     }
@@ -233,6 +241,12 @@ function v2InitForms(labels) {
     var narrow = document.body.classList.contains('narrow');
     var initial = new WeakMap();
     var errorId = 0;
+    var undo, activeSelect2;
+
+    function recordId(form) {
+        var id = form.elements.namedItem('id');
+        return id && id.value || '';
+    }
 
     function prepare(form, previous) {
         if (narrow && form.closest('.listFilter')) return;
@@ -245,6 +259,9 @@ function v2InitForms(labels) {
             var field = form.elements.namedItem(item.dataset.errorFor);
             if (!field) return;
             var controls = field instanceof RadioNodeList ? Array.from(field) : [field];
+            // Служебната празна стойност не е отделно поле с грешка.
+            controls = controls.filter(function (el) { return !el.classList.contains('emptyRadioValue'); });
+            if (!controls.length) return;
             var cell = controls[0].closest('.formElement, .formCell');
             if (!cell || controls.some(function (el) { return el.type === 'hidden' || !cell.contains(el); })) return;
 
@@ -270,23 +287,34 @@ function v2InitForms(labels) {
             if (!summary.querySelector('li')) summary.hidden = true;
         });
 
-        // Пазим само стойността при отваряне на обикновено поле за редактиране.
-        var id = form.elements.namedItem('id');
-        if (!id || !id.value || !(form.getAttribute('id') || '').endsWith('-EditForm')) return;
-        var previousId = previous instanceof HTMLFormElement && previous.elements.namedItem('id');
-        var sameRecord = previousId && previousId.value === id.value && previous.getAttribute('id') === form.getAttribute('id');
+        if (form.closest('.listFilter, #login-form')) return;
+        // И новите записи, и настройките имат начални стойности. Без ID ги пренасяме
+        // само при refreshForm, за да не ги наследи следващият нов запис.
+        var formId = form.getAttribute('id');
+        var id = recordId(form);
+        var sameRecord = formId && previous instanceof HTMLFormElement && previous.getAttribute('id') === formId &&
+            id === recordId(previous) && (id || previous.elements.namedItem('Cmd[refresh]'));
         var fields = form.querySelectorAll('.vFormField input, .vFormField textarea, .vFormField select');
         fields.forEach(function (field) {
-            if (initial.has(field) || !field.name || field.readOnly || field.disabled || field.multiple ||
-                !/^(text|search|email|tel|url|number|date|time|textarea|select-one)$/.test(field.type) ||
-                field.matches('.combo, .inputError, [autocomplete="one-time-code"]') || field.closest('.richEdit') ||
+            if (initial.has(field) || !field.name || field.readOnly || field.multiple ||
+                !/^(text|search|email|tel|url|number|date|time|textarea|select-one|checkbox)$/.test(field.type) ||
+                field.matches(':disabled, select.combo, .inputError, [autocomplete="one-time-code"]') || field.closest('.richEdit') ||
                 !field.closest('.formElement, .formCell')) return;
 
-            // При refreshForm пренасяме стойността, но бутонът трябва да работи с новото поле.
             var before = sameRecord && previous.elements.namedItem(field.name);
             var old = before && before.name === field.name && before.type === field.type && initial.get(before);
+            if (field.type === 'checkbox') {
+                // Всички отметки на едно поле имат обща маркировка и действие.
+                var group = field.closest('table.keylist');
+                if (!group) return;
+                if (!initial.has(group)) initial.set(group, {items: []});
+                initial.get(group).items.push(field);
+                initial.set(field, {group: group, checked: old ? old.checked : field.checked});
+                if (old && old.checked !== field.checked) group.classList.add('v2-changed');
+                return;
+            }
             if (old) {
-                initial.set(field, {value: old.value, text: old.text});
+                initial.set(field, old);
                 updateUndo(field);
                 return;
             }
@@ -296,47 +324,262 @@ function v2InitForms(labels) {
     }
 
     function canRestore(field, value) {
-        if (field.disabled || field.readOnly) return false;
+        if (field.matches(':disabled') || field.readOnly) return false;
         return !field.options || Array.from(field.options).some(function (option) {
             return option.value === value && !option.matches(':disabled');
         });
     }
 
-    function updateUndo(field) {
-        var old = initial.get(field);
-        if (!old) return;
-        var changed = field.value !== old.value && canRestore(field, old.value);
-        field.classList.toggle('v2-changed', changed);
-        if (!changed) {
-            if (old.button) old.button.remove();
-            return;
-        }
-        if (!old.button) {
-            var button = document.createElement('button');
-            button.type = 'button';
-            button.className = 'v2-undo';
-            var preview = old.text.length > 50 ? old.text.slice(0, 49) + '…' : old.text;
-            button.textContent = old.value ? labels.undo + ' "' + preview + '"' : labels.empty;
-            button.onclick = function () {
-                if (!canRestore(field, old.value)) return;
-                field.value = old.value;
-                field.focus();
-                field.dispatchEvent(new Event('input', {bubbles:true}));
-                field.dispatchEvent(new Event('change', {bubbles:true}));
-            };
-            old.button = button;
-        }
-        if (!old.button.isConnected) field.closest('.formElement, .formCell').appendChild(old.button);
+    function changedItem(item) {
+        return item.isConnected && item.checked !== initial.get(item).checked && canRestore(item);
     }
 
-    $(document).on('input.v2Undo change.v2Undo', 'form .vFormField :input', function () {
+    function updateUndo(field, control) {
+        var old = initial.get(field);
+        if (!old) return;
+        if (old.group) {
+            field = old.group;
+            old = initial.get(field);
+        }
+        var changed = old.items ? old.items.some(changedItem) : field.value !== old.value && canRestore(field, old.value);
+        if (undo && undo.field === field && (!old.items || !changed)) hideUndo();
+        field.classList.toggle('v2-changed', changed);
+        if (changed && control) showUndo(field, control, old);
+    }
+
+    function hideUndo() {
+        if (!undo) return;
+        if (undo.resize) undo.resize.disconnect();
+        var popup = undo.popup;
+        undo = null;
+        popup.remove();
+        document.removeEventListener('scroll', positionUndo, true);
+        $(window).off('resize', positionUndo);
+        $(window.visualViewport).off('resize scroll', positionUndo);
+    }
+
+    // При тесен екран или много редове отделяме текста, за да се превърта без връщане.
+    function prepareUndoPreview() {
+        var old = initial.get(undo.field);
+        if (!old.value) return;
+        var popup = undo.popup;
+        var button = undo.button;
+        var text = button.firstElementChild;
+        // При завъртане на телефона измерваме без старото ограничение от positionAdditionalInfo.
+        popup.style.maxWidth = '';
+        if (text.scrollWidth <= text.clientWidth && old.text.indexOf('\n') === -1) return;
+
+        undo.preview = text;
+        popup.classList.add('v2-undo-long');
+        popup.appendChild(text);
+        text.id = 'v2-undo-value';
+        text.textContent = old.text;
+        button.textContent = labels.undo;
+        button.setAttribute('aria-describedby', text.id);
+        if (narrow || window.matchMedia('(hover: none)').matches) {
+            popup.classList.add('expanded');
+        } else {
+            popup.onpointerenter = button.onfocus = function () {
+                popup.classList.add('expanded');
+                positionUndo();
+            };
+            popup.onpointerleave = function () {
+                if (popup.contains(document.activeElement)) return;
+                popup.classList.remove('expanded');
+                positionUndo();
+            };
+        }
+    }
+
+    function positionUndo(e) {
+        if (!undo || (e && undo.preview && e.target === undo.preview)) return;
+        var popup = undo.popup;
+        var cell = popup.parentElement;
+        var rect = undo.control.getBoundingClientRect();
+        var bar = document.querySelector('#framecontentTop.v2-topbar');
+        var view = window.visualViewport;
+        var top = Math.max(view ? view.offsetTop : 0, bar ? bar.getBoundingClientRect().bottom : 0);
+        var bottom = view ? view.offsetTop + view.height : window.innerHeight;
+        if (!cell || !rect.width || rect.bottom <= top || rect.top >= bottom) return hideUndo();
+        // В дълъг Combobox редът за изчистване може да е извън видимата част.
+        var clear = undo.comboClear;
+        var scroll = clear && undo.dropdown.scrollTop;
+        popup.hidden = !!(clear && clear.isConnected && clear.offsetTop >= scroll &&
+            clear.offsetTop + clear.offsetHeight <= scroll + undo.dropdown.clientHeight);
+        if (popup.hidden) return;
+        if (!undo.preview && (!e || e.type === 'resize')) prepareUndoPreview();
+        var alignTo = cell.classList.contains('inlineTo') ? undo.control : cell;
+        var anchor = undo.control;
+        var above = rect.top > top + popup.offsetHeight + 6;
+        if (undo.dropdown && undo.dropdown.isConnected) {
+            // От свободната страна на полето, а до ръба на екрана – отвъд списъка.
+            above = undo.dropdown.getBoundingClientRect().top >= rect.top;
+            var space = above ? rect.top - top : bottom - rect.bottom;
+            if (space < undo.minHeight + 16) {
+                anchor = undo.dropdown;
+                above = !above;
+            }
+        } else if (undo.preview) {
+            // Избираме страната преди hover, за да не преместим бутона под мишката.
+            above = rect.top - top >= Math.min(3 * undo.minHeight, bottom - rect.bottom);
+        }
+        if (undo.preview) {
+            // На телефон надписът на полето стои точно над контролата.
+            if (narrow && above && anchor === undo.control && cell.getBoundingClientRect().top - top >= undo.minHeight + 16) {
+                anchor = cell;
+            }
+            var bounds = anchor.getBoundingClientRect();
+            var available = above ? bounds.top - top : bottom - bounds.bottom;
+            popup.style.setProperty('--undo-space', Math.max(undo.minHeight, available - 18) + 'px');
+            undo.preview.tabIndex = undo.preview.scrollHeight > undo.preview.clientHeight ? 0 : -1;
+        }
+        positionAdditionalInfo(popup, anchor, above, alignTo);
+
+        // До късо поле ползваме свободното място след него и мерната единица.
+        var spaceEnd = popup.getBoundingClientRect().left;
+        if (!undo.preview && spaceEnd > rect.right && rect.top >= top && rect.bottom <= bottom) {
+            var range = document.createRange();
+            range.setStartBefore(undo.control);
+            range.setEndBefore(popup);
+            var left = range.getBoundingClientRect().right + 10;
+            if (left <= spaceEnd) {
+                popup.style.left = left + 'px';
+                popup.style.top = rect.top + (rect.height - popup.offsetHeight) / 2 + 'px';
+            }
+        }
+    }
+
+    // Балонът се появява при връщане в промененото поле и изчезва при писане.
+    function showUndo(field, control, old) {
+        hideUndo();
+        if (old.items) {
+            old.text = old.items.filter(function (item) { return initial.get(item).checked; }).map(function (item) {
+                var label = item.labels[0];
+                return label ? label.title || label.textContent.trim() : item.value;
+            }).join(', ');
+            old.value = old.text;
+        }
+        // При празна начална стойност кръстчето на Select2 вече върши същото.
+        if (!old.value && control !== field && $(control).find('.select2-selection__clear:visible:not(:disabled)').length) return;
+
+        var popup = document.createElement('div');
+        popup.className = 'v2-undo-popup';
+        var button = document.createElement('button');
+        button.type = 'button';
+        button.className = 'v2-undo';
+        var text = document.createElement('span');
+        text.textContent = old.value ? labels.undo + ' "' + old.text + '"' : labels.empty;
+        button.appendChild(text);
+        popup.appendChild(button);
+        // Запазваме фокуса до click, включително в браузърите, които не фокусират бутони.
+        popup.onmousedown = function (e) {
+            e.preventDefault();
+            // Select2 затваря списъка на mousedown извън него и би преместил бутона преди click.
+            if (control.closest('.select2-container--open')) e.stopPropagation();
+        };
+        var focusTarget = old.items ? document.activeElement : control;
+        button.onclick = function () {
+            hideUndo();
+            var target = field;
+            if (old.items) {
+                var changed = old.items.filter(changedItem);
+                if (!changed.length) return updateUndo(field);
+                changed.forEach(function (item) { item.checked = initial.get(item).checked; });
+                // Един change за цялото поле, включително когато то обновява формата.
+                target = changed[0];
+            } else {
+                if (!canRestore(field, old.value)) return updateUndo(field);
+                if (control.closest('.select2-container--open')) $(field).select2('close');
+                field.value = old.value;
+            }
+            focusTarget.focus();
+            // Изборът в Combobox също изпраща само change. input би започнал ново търсене.
+            if (!target.matches('input.combo')) target.dispatchEvent(new Event('input', {bubbles:true}));
+            target.dispatchEvent(new Event('change', {bubbles:true}));
+        };
+        field.closest('.formElement, .formCell').appendChild(popup);
+        undo = {field: field, control: control, focusTarget: focusTarget, button: button, popup: popup, minHeight: popup.offsetHeight};
+        document.addEventListener('scroll', positionUndo, true);
+        $(window).on('resize', positionUndo);
+        $(window.visualViewport).on('resize scroll', positionUndo);
+        positionUndo();
+    }
+
+    // Select2 мести фокуса в търсачката и го връща при затваряне. Това е едно посещение.
+    function enterSelect2(control) {
+        if (!control || control === activeSelect2) return;
+        activeSelect2 = control;
+        if (!undo || undo.control !== control) updateUndo(control.closest('.select2').previousElementSibling, control);
+    }
+
+    $(document).on('input.v2Undo change.v2Undo datepick:select.v2Undo', 'form .vFormField :input', function () {
         updateUndo(this);
+    }).on('mousedown.v2Undo', 'form .vFormField table.keylist.v2-changed label', function (e) {
+        // Клик върху надпис първо мести фокуса извън групата, после върху отметката.
+        if (this.closest('table.keylist').contains(document.activeElement)) e.preventDefault();
+    }).on('click.v2Undo', 'form .vFormField .invert-checkbox', function () {
+        updateUndo(this.closest('table.keylist'));
+    }).on('focusin.v2Undo', 'form .vFormField .v2-changed:not(.select2-hidden-accessible)', function (e) {
+        if (this.contains(e.relatedTarget)) return;
+        if (!undo || undo.control !== this) updateUndo(this, this);
+    }).on('combo:open.v2Undo', 'form .vFormField input.combo', function (e, list, clear) {
+        if (!undo || undo.field !== this) return;
+        if (!initial.get(this).value) undo.comboClear = clear;
+        undo.dropdown = list;
+        positionUndo();
+    }).on('datepick:show.v2Undo', 'form .vFormField input.jqDateInput', function (e, picker) {
+        var field = this;
+        // Datepick добавя календара и избира посоката му след onShow.
+        requestAnimationFrame(function () {
+            if (!undo || undo.field !== field || !picker.isConnected) return;
+            if (!initial.get(field).value && $(picker).find('.datepick-cmd-clear:visible:not(.datepick-disabled)').length) {
+                return hideUndo();
+            }
+            undo.dropdown = picker.closest('.datepick-popup');
+            positionUndo();
+        });
+    }).on('focusin.v2Undo', 'form .vFormField select + .select2 .select2-selection--single', function () {
+        enterSelect2(this);
+    }).on('select2:open.v2Undo select2:unselecting.v2Undo', 'form .vFormField select', function (e) {
+        if (!initial.has(this)) return;
+        var control = this.nextElementSibling.querySelector('.select2-selection--single');
+        if (!control) return;
+        // Кръстчето за изчистване променя стойността преди полето да получи фокуса.
+        if (e.type === 'select2:unselecting') {
+            activeSelect2 = control;
+            return;
+        }
+        enterSelect2(control);
+        if (!undo || undo.field !== this) return;
+        // Резултатите от AJAX могат да обърнат посоката на вече отворения списък.
+        var results = document.getElementById(control.getAttribute('aria-owns'));
+        undo.dropdown = results && results.closest('.select2-dropdown');
+        if (undo.dropdown) {
+            if (!undo.resize) undo.resize = new ResizeObserver(positionUndo);
+            undo.resize.observe(undo.dropdown);
+        }
+        positionUndo();
+    }).on('focusout.v2Undo', function (e) {
+        if (e.target === activeSelect2) {
+            if (activeSelect2.closest('.select2-container--open')) return;
+            activeSelect2 = null;
+        }
+        if (!undo || (!undo.control.contains(e.target) && !undo.popup.contains(e.target))) return;
+        if (!undo.control.contains(e.relatedTarget) && !undo.popup.contains(e.relatedTarget)) hideUndo();
+    }).on('keydown.v2Undo', function (e) {
+        if (undo && e.key === 'Escape') {
+            e.preventDefault();
+            if (undo.popup.contains(e.target)) undo.focusTarget.focus();
+            hideUndo();
+        }
     });
 
     var content = document.querySelector('.v2-content');
     if (!content) return;
     content.querySelectorAll('form').forEach(prepare);
     new MutationObserver(function (changes) {
+        if (activeSelect2 && !activeSelect2.isConnected) activeSelect2 = null;
+        if (undo && (!undo.control.isConnected || !undo.button.isConnected)) hideUndo();
         changes.forEach(function (change) {
             change.addedNodes.forEach(function (node) {
                 if (node.nodeType !== 1 || !node.isConnected) return;
@@ -348,17 +591,30 @@ function v2InitForms(labels) {
 }
 
 
-/** Запазваме състоянието при подмяна на съдържанието на отделен портален блок. */
+/** Сгъването е лично за този браузър. На телефон блоковете са отделни табове. */
 function v2InitPortal(labels) {
     var narrow = document.body.classList.contains('narrow');
+    var portal = document.querySelector('[data-portal-user]');
     document.querySelectorAll('[id^="blockPortal_"]').forEach(function (block) {
         var notices = block.classList.contains('bgerp_drivers_Notifications');
-        if (narrow && !notices) return;
+        var key = !narrow && portal && 'v2PortalFolded:' + portal.dataset.portalUser + ':' + block.id;
         var folded = false;
+        if (key) {
+            try { folded = localStorage.getItem(key) === '1'; } catch (e) {}
+            // Резултатите от търсене се виждат, без да променяме запомнения изглед.
+            var search = block.querySelector('.portal-filter .hFormField input');
+            if (search && search.defaultValue.trim()) folded = false;
+        }
+        var headSize = new ResizeObserver(function () {
+            v2PortalIcon(block.querySelector('.portal > .legend'));
+        });
         function prepare() {
             var head = block.querySelector('.portal > .legend');
+            headSize.disconnect();
             if (!head) return;
             var panel = head.parentElement;
+            // Полето за търсене се отваря, без да променя размера на заглавната лента
+            [head].concat(Array.from(head.querySelectorAll(':scope > *, .hFormField'))).forEach(function (el) { headSize.observe(el); });
             if (notices) {
                 var place = narrow ? document.getElementById('tab_' + block.id) : head.firstElementChild;
                 if (place) {
@@ -374,7 +630,14 @@ function v2InitPortal(labels) {
                     badge.hidden = !count;
                 }
             }
-            if (narrow || head.querySelector('.v2-block-toggle')) return;
+            if (narrow) {
+                // Заглавието и броячът са в таба, а тук остава само търсенето.
+                if (notices || block.classList.contains('bgerp_drivers_Recently')) {
+                    head.hidden = !head.querySelector('.portal-filter');
+                }
+                return;
+            }
+            if (head.querySelector('.v2-block-toggle')) return;
             var button = document.createElement('button');
             button.className = 'v2-block-toggle';
             button.type = 'button';
@@ -386,6 +649,12 @@ function v2InitPortal(labels) {
             }
             button.onclick = function () {
                 folded = !folded;
+                if (key) {
+                    try {
+                        if (folded) localStorage.setItem(key, '1');
+                        else localStorage.removeItem(key);
+                    } catch (e) {}
+                }
                 sync();
                 if (!folded) window.dispatchEvent(new Event('resize'));
             };
@@ -395,6 +664,28 @@ function v2InitPortal(labels) {
         prepare();
         new MutationObserver(prepare).observe(block, {childList:true});
     });
+}
+
+
+/** Бледата икона на блока се показва само ако не застъпва заглавието и бутоните до него. */
+function v2PortalIcon(head) {
+    if (!head) return;
+    var icon = getComputedStyle(head, '::after');
+    var right = head.getBoundingClientRect().right - parseFloat(icon.right);
+    // Наклонената икона излиза извън мястото си, затова остават 8px до заглавието
+    var left = right - parseFloat(icon.width) - 8;
+    var range = document.createRange();
+    var hidden = Array.from(head.childNodes).some(function (node) {
+        if (node.nodeType === 1 && node.matches('.v2-block-toggle, .clearfix21')) return false;
+        // Формата за търсене е на целия ред, затова гледаме самите ѝ полета
+        var items = node.nodeType === 1 && node.matches('form') ? Array.from(node.querySelectorAll('input:not([type="hidden"])')) : [node];
+        return items.some(function (item) {
+            range.selectNodeContents(item);
+            var rects = item.nodeType === 1 ? [item.getBoundingClientRect()] : Array.from(range.getClientRects());
+            return rects.some(function (r) { return r.width && r.left < right && r.right > left; });
+        });
+    });
+    head.classList.toggle('v2-no-icon', hidden);
 }
 
 
@@ -430,10 +721,20 @@ function v2InitNotifications() {
         $new.prop('hidden', !newCount);
     }
 
+    function removeRows() {
+        // Менютата са в body, извън редовете, които подменяме.
+        $items.find('a.iw-mTrigger').each(function () {
+            var $context = $('#' + this.dataset.id);
+            if ($context.is(':visible')) $(this).contextMenu('close');
+            $context.remove();
+        });
+        $items.empty();
+    }
+
     function clearList() {
         currentItems = [];
         updateNewButton(0);
-        $items.empty();
+        removeRows();
     }
 
     // Измерваме при получаване на отговора, защото потребителят може да е продължил да превърта.
@@ -519,7 +820,7 @@ function v2InitNotifications() {
                         currentItems = result.items;
                         updateNewButton(result.recent ? 0 : anchor.newCount);
                         renderedCount = count;
-                        $items.empty();
+                        removeRows();
                     } else {
                         // При отпадане на цяла порция разпознаваме и по-старите заредени редове.
                         currentItems.push.apply(currentItems, result.items);
@@ -539,6 +840,7 @@ function v2InitNotifications() {
                         previous = item;
                         var $link = $('<a>').attr('href', item.url).addClass(result.recent ? 'v2-notify-recent' : 'v2-notify-' + item.priority);
                         $link[0].dataset.notificationId = item.id;
+                        if (item.context) $link.attr(item.context);
                         $link.append($('<time>').attr('title', item.time).text(item.hour), $('<span>').text(item.msg));
                         group.appendChild($link[0]);
                     });
@@ -587,6 +889,21 @@ function v2InitNotifications() {
     $menu.on('click', '.v2-notify-close', function () {
         v2CloseDropdowns();
         $toggle.trigger('focus');
+    });
+    // Създаваме меню само за поисканото известие, включително след дозареждане.
+    $items.on('contextmenu', 'a[data-url]', function (e) {
+        if (typeof $.fn.contextMenu !== 'function') return;
+        var $link = $(this);
+        if (!$link.hasClass('iw-mTrigger')) {
+            prepareContextHtmlFromAjax($link);
+            // Без top и left плагинът заменя мястото на мишката с 'auto'.
+            $link.contextMenu('open', {event: e, top: e.clientY, left: e.clientX});
+        }
+        var $context = $('#' + this.dataset.id);
+        if ($context.is(':visible')) {
+            $context.empty();
+            openAjaxMenu(this);
+        }
     });
     $menu.on('click', 'a', function (e) {
         if (count && $items[0].contains(this)) {
@@ -820,7 +1137,7 @@ function v2InitComboSuggestions(labels) {
         var fromServer = query && input.savedValue === query;
         var words = query.toLowerCase().trim().split(/\s+/).filter(Boolean);
         var previous = searchFinished && active ? active.option.value : null;
-        var selected, highlighted, rows = document.createDocumentFragment();
+        var selected, highlighted, clear, rows = document.createDocumentFragment();
         active = null;
         input.removeAttribute('aria-activedescendant');
         $.each(select.options, function (index, option) {
@@ -839,6 +1156,7 @@ function v2InitComboSuggestions(labels) {
             row.textContent = (group ? group + ' › ' : '') + (label || labels.clear);
             row.option = option;
             rows.appendChild(row);
+            if (!label) clear = row;
             if (current && option.value) selected = row;
             if (option.value === previous) highlighted = row;
         });
@@ -853,6 +1171,7 @@ function v2InitComboSuggestions(labels) {
         list[0].scrollTop = selected ? selected.offsetTop - (list[0].clientHeight - selected.offsetHeight) / 2 : 0;
         if (highlighted) highlight(highlighted);
         else if (selected && !filtering) highlight(selected);
+        if (!filtering) $(input).trigger('combo:open', [list[0], clear]);
     }
 
     function open(field, filter) {
@@ -915,7 +1234,7 @@ function v2InitComboSuggestions(labels) {
         open(this, true);
     }).on('comboOptionsUpdated', fields, function () {
         if (input === this) render(true);
-    }).on('focusout', fields, function () {
+    }).on('focusout change', fields, function () {
         if (input === this) close();
     }).on('keydown', fields, function (e) {
         if (e.originalEvent && e.originalEvent.isComposing) return;
@@ -1272,6 +1591,40 @@ function v2InitSidePanel($app, isNarrow) {
         return /^\d[a-zA-Z0-9]*$/.test(id) ? id : null;
     }
 
+    // Връзка или бутон на ht::createBtn към разговор. Бутоните с въпрос преди отварянето не се пипат.
+    function dialogLink(element) {
+        var link = element.closest('a[href], [onclick*="/ai_Dialogs/single/"]');
+        if (!link || link.target || link.disabled) return null;
+        var href = link.getAttribute('href');
+        if (href === null) {
+            var click = /^\s*document\.location='([^']+)'/.exec(link.getAttribute('onclick'));
+            href = click && click[1];
+        }
+        if (!href || href.charAt(0) === '#') return null;
+        try { var url = new URL(href, document.baseURI); } catch (e) { return null; }
+        var id = dialogId(url);
+        return id && {source: link, dialog: id, url: url};
+    }
+
+    // Разговорите се отварят в панела от всяко място, за да остане страницата пред потребителя.
+    function openDialogLink(e) {
+        if (e.defaultPrevented || e.button || e.ctrlKey || e.metaKey || e.shiftKey || e.altKey) return;
+        var link = dialogLink(e.target);
+        // Връзките към отворения разговор в самия него са страниците и ходовете му.
+        if (!link || (this !== document && link.dialog === dialogId(this.location))) return;
+        var context = {dialog: link.dialog};
+        if (/^#aiChatQuestion\d+$/.test(link.url.hash)) {
+            // Към определен въпрос: пазим страницата на разговора и мястото в нея.
+            link.url.searchParams.delete('ret_url');
+            link.url.searchParams.set('aidaPanel', '1');
+            context.place = link.url.href;
+        }
+        e.preventDefault();
+        // Пропускаме onclick за презареждане на портала при Назад. Менюто на реда трябва да се затвори.
+        if (!link.source.closest('.rowtoolsGroup')) e.stopPropagation();
+        showPanel(link.source, context);
+    }
+
     function markActiveDialog() {
         $app.find(subjectLinks).each(function () {
             var id = dialogId(this);
@@ -1357,8 +1710,9 @@ function v2InitSidePanel($app, isNarrow) {
         var fresh = source && source.hasAttribute('data-aida-new');
         var url = frame && chatUrl(context);
         var unloaded = frame && !hasChatFrame();
-        var stored = unloaded && readChat();
-        var reload = frame && (fresh || unloaded ||
+        var place = context && context.place;
+        var stored = (unloaded || place) && readChat();
+        var reload = frame && (fresh || unloaded || place ||
             (context && (!input || chatUrl(currentChat()) !== url)));
         var restore = !fresh && stored && (!context || chatUrl(stored) === url);
         if (reload && !restore && ((input && input.value.trim()) || (stored && stored.draft))
@@ -1382,7 +1736,13 @@ function v2InitSidePanel($app, isNarrow) {
                 saveChat(null);
                 setSubject('');
             }
-            loadChat(resume ? chatUrl(resume) : url);
+            // Повторно избраното място е в същия документ: само превъртаме до него.
+            if (place && !unloaded && frame.contentDocument.URL.split('#')[0] === place.split('#')[0]) {
+                resume = null;
+                frame.contentWindow.location.replace(place);
+            } else {
+                loadChat(place || (resume ? chatUrl(resume) : url));
+            }
         } else if (focusOnLoad && input) {
             focusOnLoad = false;
             focusQuestion();
@@ -1460,20 +1820,7 @@ function v2InitSidePanel($app, isNarrow) {
                 if (window.innerWidth < 1300) closePanel();
             });
         }
-        if (dialogList || $app.find('.aiPortal').length) {
-            var dialogLinks = dialogList ? subjectLinks + ', .ai_Dialogs .listRows .rowtoolsGroup a[href]' : '.aiPortal a[href]';
-            $app[0].addEventListener('click', function (e) {
-                if (e.defaultPrevented || e.ctrlKey || e.metaKey || e.shiftKey || e.altKey) return;
-                var link = e.target.closest(dialogLinks);
-                if (!link || link.target) return;
-                var id = dialogId(link);
-                if (!id) return;
-                e.preventDefault();
-                // Пропускаме onclick за презареждане на портала при Назад. В списъка менюто трябва да се затвори.
-                if (!dialogList) e.stopPropagation();
-                showPanel(link, {dialog: id});
-            }, true);
-        }
+        document.addEventListener('click', openDialogLink, true);
         $app[0].addEventListener('mousedown', function (e) {
             clickedRow = documentRow(e.target) || clickedRow;
         }, true);
@@ -1531,6 +1878,7 @@ function v2InitSidePanel($app, isNarrow) {
             activeDocument = doc;
             syncChatLayout();
             doc.addEventListener('keydown', shrinkOnEscape);
+            doc.addEventListener('click', openDialogLink, true);
             doc.defaultView.addEventListener('click', rememberChatView);
             var state = currentChat();
             var input = field();
@@ -1546,7 +1894,7 @@ function v2InitSidePanel($app, isNarrow) {
                 // Два раздела могат да получат еднаква кеширана форма. Ключът е за
                 // едно зареждане на формата и остава същият при повторно изпращане.
                 var clientKey = input.form.elements.clientKey;
-                if (clientKey && (inline || (state && state.dialog && doc.location.search === '?aidaPanel=1'))) {
+                if (clientKey && (inline || (state && state.dialog && /[?&]aidaPanel=1(&|$)/.test(doc.location.search)))) {
                     var bytes = window.crypto.getRandomValues(new Uint8Array(16));
                     clientKey.value = Array.from(bytes, function (n) { return n.toString(16).padStart(2, '0'); }).join('');
                 }
@@ -1558,6 +1906,8 @@ function v2InitSidePanel($app, isNarrow) {
                 watchSubject(doc);
             } else {
                 setSubject('');
+                // Старите записи от документните форми се четат тук, но не се продължават.
+                if (dialogId(doc.location)) newDialog.hidden = false;
             }
             // При първия гласов въпрос диалогът се появява без презареждане на iframe.
             var startForm = doc.querySelector('form.aiChat-newDialog');
@@ -1747,9 +2097,16 @@ function v2InitIcons() {
             eye.type = 'button';
             eye.className = 'v2-read-receipt';
             eye.setAttribute('aria-label', el.dataset.readAt);
-            // Същата скала за време като датата, която иконата замества.
             var time = el.querySelector('.timeSpan, .timespan');
             if (time) eye.style.color = time.style.color;
+            // Само окото има по-отчетливи нюанси между 1, 10 и 60 минути. Подсказката запазва цвета на датата.
+            var minutes = Math.max(1, (Date.now() / 1000 - Number(el.dataset.readTs)) / 60);
+            if (minutes < 60) {
+                var firstTen = minutes < 10;
+                var progress = firstTen ? (minutes - 1) / 9 : (minutes - 10) / 50;
+                eye.classList.add(firstTen ? 'v2-read-fresh' : 'v2-read-recent');
+                eye.style.setProperty('--read-progress', progress * 100 + '%');
+            }
             el.replaceWith(eye);
             return;
         }
@@ -2124,18 +2481,20 @@ function v2ShowMenuDialog(html, closeLabel, className) {
 }
 
 
-/** Хоризонтално влачене с мишка. На сензорен екран браузърът управлява и двете посоки. */
-function v2StartTableDrag(start) {
+/** Хоризонтално влачене с мишка на широки таблици и редове с табове. На сензорен екран браузърът управлява и двете посоки. */
+function v2StartDragScroll(start) {
     if (start.pointerType !== 'mouse' || start.button !== 0 || start.defaultPrevented ||
         start.ctrlKey || start.metaKey || start.shiftKey || start.altKey) return;
 
-    var table = start.target.closest('table');
-    if (!table || !table.closest('.v2-content') || start.target.closest(
+    // Ред с табове в клетка на таблица се влачи сам, не с таблицата.
+    var tabs = start.target.closest('.tab-row');
+    var source = tabs ? start.target : start.target.closest('table');
+    if (!source || !source.closest('.v2-content') || start.target.closest(
         'input, textarea, select, button, label, [contenteditable], [draggable="true"], .ui-sortable, .ui-draggable, .toolbar-btn, .ef-drag-scroll'
     )) return;
 
     // Вложените детайли може да имат собствен скрол или да ползват този на документа.
-    var holder = table.parentElement;
+    var holder = tabs ? source : source.parentElement;
     while (holder && !holder.classList.contains('v2-content')) {
         if (holder.scrollWidth > holder.clientWidth && /^(auto|scroll)$/.test(getComputedStyle(holder).overflowX)) break;
         holder = holder.parentElement;
@@ -2148,7 +2507,7 @@ function v2StartTableDrag(start) {
     var options = {capture: true, signal: listeners.signal};
 
     function stop() {
-        holder.classList.remove('v2-table-dragging');
+        holder.classList.remove('v2-dragging');
         listeners.abort();
     }
 
@@ -2163,14 +2522,14 @@ function v2StartTableDrag(start) {
         var dx = e.clientX - start.clientX;
         if (!dragging) {
             // Задържането преди движение оставя възможност за маркиране на текст.
-            if (e.timeStamp - start.timeStamp > 500) return stop();
+            if (!tabs && e.timeStamp - start.timeStamp > 500) return stop();
             var dy = e.clientY - start.clientY;
             if (Math.max(Math.abs(dx), Math.abs(dy)) < 5) return;
             if (Math.abs(dx) <= Math.abs(dy)) return stop();
 
             dragging = true;
             holder.setPointerCapture(start.pointerId);
-            holder.classList.add('v2-table-dragging');
+            holder.classList.add('v2-dragging');
             var selection = window.getSelection();
             if (selection && holder.contains(selection.anchorNode)) selection.removeAllRanges();
             holder.addEventListener('click', blockClick, options);

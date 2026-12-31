@@ -83,8 +83,10 @@ class cms_page_External extends core_page_Active
         $Browser = cls::get('log_Browsers');
         $this->append($Browser->renderBrowserDetectingCode(), 'BROWSER_DETECT');
         
-        // Добавяме основното меню
-        $this->replace(cms_Content::getMenu(), 'CMS_MENU');
+        // Не подготвяме навигацията и търсачката, когато темата е пропуснала менюто.
+        if ($this->isPlaceholderExists('CMS_MENU')) {
+            $this->replace(cms_Content::getMenu(), 'CMS_MENU');
+        }
         
         // Добавяме лейаута
         $this->replace(cms_Content::getLayout(), 'CMS_LAYOUT');
@@ -123,7 +125,6 @@ class cms_page_External extends core_page_Active
         $Ctr = Request::get('Ctr');
 
         $selectedProfileClass = in_array($Ctr, array('cms_Profiles', 'colab_Folders', 'colab_Threads', 'colab_Search', 'school_GroupSchedules')) ? 'class=selected-external-tab' : '';
-        $selectedBarcodeSearchClass = ($Ctr == 'barcode_Search') ? 'class=selected-external-tab' : '';
 
         $nick = core_Users::getNick(core_Users::getCurrent());
 
@@ -138,10 +139,15 @@ class cms_page_External extends core_page_Active
         }
 
         $user = ht::createLink($nick, array('cms_Profiles', 'single'), false, "ef_icon=img/16/user-black.png,title=Към профила,{$selectedProfileClass}");
-        $logout = ht::createLink(tr('Изход'), array('core_Users', 'logout'), false, 'ef_icon=img/16/logout.png,title=Изход от системата');
+        $logout = ht::createLink(tr('Изход||Log out'), array('core_Users', 'logout'), false, 'ef_icon=img/16/logout.png,title=Изход от системата');
 
-        $barcodeLink = ht::createLink(tr('Баркод'), array('barcode_Search', 'list'), false, "ef_icon=img/16/barcode-icon.png,title=Търсене по баркод,{$selectedBarcodeSearchClass}");
-        $this->replace($barcodeLink, 'BARCODE_LINK');
+        if (Mode::is('partnerPortalV2')) {
+            $theme = cls::get('core_page_InternalV2');
+            $theme->applyTheme($this);
+            $theme::initPage($this);
+            $this->appendOnce(' v2-partner', 'BODY_CLASS_NAME');
+        }
+
         $this->replace($user, 'USERLINK');
         $this->replace($logout, 'LOGOUT');
         $this->replace("class='cmsTopContractor'", 'TOP_CLASS');

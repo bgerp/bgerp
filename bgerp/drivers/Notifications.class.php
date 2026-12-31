@@ -87,29 +87,28 @@ class bgerp_drivers_Notifications extends core_BaseClass
             
             // Създаваме обекта $data
             $data = new stdClass();
+            $data->isPartnerView = $this->isPartnerView();
             
             // Създаваме заявката
             $data->query = $Notifications->getQuery();
+            $data->query->where("#userId = {$userId} AND #hidden != 'yes'");
+
+            if (Mode::is('screenMode', 'narrow') && !$data->isPartnerView && !Request::get($Notifications->searchInputField, 'varchar') && ($dRec->showClosed ?? null) != 'yes') {
+                $allNotifications = clone $data->query;
+                $data->query->where("#state = 'active'");
+                $data->query->orWhere("#modifiedOn >= '{$modifiedBefore}'");
+                $data->query->orWhere("#lastTime >= '{$modifiedBefore}'");
+            }
             
             $data->query->show('msg,state,userId,priority,cnt,url,customUrl,modifiedOn,modifiedBy,searchKeywords');
 
             // Подготвяме полетата за показване
             $data->listFields = 'modifiedOn=Време,msg=Съобщение';
             
-            $data->query->where("#userId = {$userId} AND #hidden != 'yes'");
-            
             $data->query->XPR('modifiedOnTop', 'datetime', "IF((((#modifiedOn >= '{$modifiedBefore}') || (#state = 'active') || (#lastTime >= '{$modifiedBefore}'))), IF(((#state = 'active') || (#lastTime > #modifiedOn)), #modifiedOn, #lastTime), NULL)");
             $data->query->orderBy('modifiedOnTop', 'DESC');
             
             $data->query->orderBy('modifiedOn=DESC');
-
-            if (Mode::is('screenMode', 'narrow') && !Request::get($Notifications->searchInputField) && (($dRec->showClosed ?? null) != 'yes')) {
-                $data->query->where("#state = 'active'");
-                
-                // Нотификациите, модифицирани в скоро време да се показват
-                $data->query->orWhere("#modifiedOn >= '{$modifiedBefore}'");
-                $data->query->orWhere("#lastTime >= '{$modifiedBefore}'");
-            }
 
             // Подготвяме филтрирането
             $Notifications->prepareListFilter($data);
@@ -126,7 +125,20 @@ class bgerp_drivers_Notifications extends core_BaseClass
             
             // Подготвяме записите за таблицата
             $Notifications->prepareListRecs($data);
+
+            // На телефон търсенето намира и стари известия. Проверяваме за още един запис без COUNT.
+            if (isset($allNotifications) && ($data->pager->pagesCount ?? 0) <= 1) {
+                $allNotifications->show('id');
+                $allNotifications->startFrom(countR($data->recs ?? array()));
+                $allNotifications->limit(1);
+                $data->searchIncludesOlder = (bool) $allNotifications->fetch();
+            }
             
+            // Партньорите виждат датата на всеки ред, вместо групиране по дни
+            if ($data->isPartnerView) {
+                $data->groupByDateField = '';
+            }
+
             // Подготвяме редовете на таблицата
             $Notifications->prepareListRows($data);
             
@@ -194,7 +206,7 @@ class bgerp_drivers_Notifications extends core_BaseClass
             $tpl->append($data->title, 'PortalTitle');
         }
         
-        if ($data->listFilter) {
+        if (bgerp_Portal::shouldShowSearch($Notifications, $data)) {
             $formTpl = $data->listFilter->renderHtml();
             $formTpl->removeBlocks();
             $formTpl->removePlaces();
@@ -204,11 +216,70 @@ class bgerp_drivers_Notifications extends core_BaseClass
         // Попълваме долния страньор
         $tpl->append($Notifications->renderListPager($data), 'PortalPagerBottom');
         
-        // Попълваме таблицата с редовете без инструменти за отделните редове
-        Mode::push('hideToolbar', true);
-        $tpl->append($Notifications->renderListTable($data), 'PortalTable');
-        Mode::pop('hideToolbar');
+        if (!empty($data->isPartnerView)) {
+            $tpl->append($this->renderPartnerList($data), 'PortalTable');
+        } else {
+            // Попълваме таблицата с редовете без инструменти за отделните редове
+            Mode::push('hideToolbar', true);
+            $tpl->append($Notifications->renderListTable($data), 'PortalTable');
+            Mode::pop('hideToolbar');
+        }
         jquery_Jquery::runAfterAjax($tpl, 'getContextMenuFromAjax');
+        
+        return $tpl;
+    }
+    
+    
+    /**
+     * Дали блокът се показва на партньор със съвременната тема
+     *
+     * @return bool
+     */
+    protected function isPartnerView()
+    {
+        return Mode::is('renderNotificationsInExternalWrapper')
+            && cms_ExternalWrapper::isPartnerPortalV2(cls::get('colab_Notifications'));
+    }
+    
+    
+    /**
+     * Рендира известията на партньора: първо новите, после прочетените
+     *
+     * @param stdClass $data
+     *
+     * @return core_ET
+     */
+    protected function renderPartnerList($data)
+    {
+        if (empty($data->recs)) {
+            $searchField = cls::get('bgerp_Notifications')->searchInputField;
+            $isSearch = (string) Request::get($searchField, 'varchar') !== '';
+            $msg = $isSearch ? tr('Няма намерени новини||No notifications found') : tr('Няма новини||No notifications');
+            
+            return new core_ET("<div class='partner-news-empty'>[#1#]</div>", $msg);
+        }
+        
+        $groups = array('new' => new core_ET(), 'old' => new core_ET());
+        $cnt = array('new' => 0, 'old' => 0);
+        foreach ($data->recs as $id => $rec) {
+            $group = (($rec->state ?? null) == 'active') ? 'new' : 'old';
+            $time = dt::mysql2verbal($rec->modifiedOn ?? null, 'smartTime');
+            $groups[$group]->append(new core_ET("<div class='partner-news-row partner-news-{$group}'>[#1#]<span class='partner-news-time'>[#2#]</span></div>", $data->rows[$id]->msg ?? '', $time));
+            $cnt[$group]++;
+        }
+        
+        $tpl = new core_ET("<div class='partner-news'>[#LIST#]</div>");
+        if ($cnt['new']) {
+            $tpl->append("<h3>" . tr('Нови||New') . '</h3>', 'LIST');
+            $tpl->append($groups['new'], 'LIST');
+        }
+        if ($cnt['old']) {
+            // Без нови известия заглавието остава само като място за търсенето
+            if ($cnt['new'] || bgerp_Portal::shouldShowSearch(cls::get('bgerp_Notifications'), $data)) {
+                $tpl->append("<h3>" . tr('По-ранни||Earlier') . '</h3>', 'LIST');
+            }
+            $tpl->append($groups['old'], 'LIST');
+        }
         
         return $tpl;
     }
@@ -274,6 +345,7 @@ class bgerp_drivers_Notifications extends core_BaseClass
 
         $cArr = bgerp_Portal::getPortalCacheKey($dRec, $userId);
         $cArr[] = (int) bgerp_Notifications::haveRightFor('list', null, $userId);
+        $cArr[] = (int) $this->isPartnerView();
         
         $pageVar = $this->getPageVar($dRec->originIdCalc);
         $pageVarVal = Request::get($pageVar);
@@ -281,10 +353,7 @@ class bgerp_drivers_Notifications extends core_BaseClass
         $cArr[] = $pageVarVal;
         
         $Notifications = cls::get('bgerp_Notifications');
-        $sVal = bgerp_Portal::getPortalSearchInputFieldName($Notifications->searchInputField, $dRec->originIdCalc);
-        $nSearchVal = Request::get($sVal);
-        $nSearchVal = isset($nSearchVal) ? $nSearchVal : '';
-        $cArr[] = $nSearchVal;
+        $cArr[] = bgerp_Portal::getSearchCacheKey($Notifications, $dRec->originIdCalc);
         
         $cArr[] = bgerp_Notifications::getUserVersion($userId);
 

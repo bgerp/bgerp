@@ -673,7 +673,10 @@ class doc_DocumentPlg extends core_Plugin
      */
     public static function on_AfterGetSingleUrlArray($mvc, &$res, $id)
     {
-        if (!isset($res) || (is_array($res) && empty($res))) {
+        // Кешираният документ може да се отвори в друга сесия без временното разрешение.
+        $temporary = is_array($res) && ($res[1] ?? null) === 'single' && Mode::get('saveObjectsToCid')
+            && $mvc->hasPsingleGrant($id);
+        if (!isset($res) || (is_array($res) && empty($res)) || $temporary) {
             if ($mvc->haveRightFor('viewpsingle', $id)) {
                 if (is_object($id)) {
                     $id = $id->id;
@@ -723,7 +726,7 @@ class doc_DocumentPlg extends core_Plugin
             // Ако документа е скрит и е оттеглен, показваме от кого
             if (doc_HiddenContainers::isHidden($rec->containerId ?? null)) {
                 if ($state == 'rejected') {
-                    $tpl = new ET(tr('|* |от|* [#user#] |на|* [#date#]'));
+                    $tpl = new ET(' ' . tr('от [#user#] на [#date#]'));
                     $row->state .= $tpl->placeArray(array('user' => crm_Profiles::createLink($rec->modifiedBy), 'date' => dt::mysql2Verbal($rec->modifiedOn)));
                 }
             }
@@ -1671,7 +1674,9 @@ class doc_DocumentPlg extends core_Plugin
             expect($pSingle = Request::get('pUrl'));
             
             list($clsId, $recId, $docId, $fromList) = explode('_', $pSingle) + ['', '', '', ''];
-            
+
+            // Защитената връзка важи само за посочения в нея документ.
+            expect($docId == $data->rec->id);
             expect(cls::load($clsId, true));
             
             if ($clsId == $mvc->getClassId() && ($docId == $recId)) {
@@ -2967,10 +2972,10 @@ class doc_DocumentPlg extends core_Plugin
                     
                     // Никой не може да добавя
                     $requiredRoles = 'no_one';
-                } elseif (!doc_Threads::haveRightFor('single', $rec->threadId)) {
-                    if (core_Users::haveRole('partner') && core_Packs::isInstalled('colab')) {
+                } elseif (!doc_Threads::haveRightFor('single', $rec->threadId, $userId)) {
+                    if (core_Users::haveRole('partner', $userId) && core_Packs::isInstalled('colab')) {
                         $tRec = doc_Threads::fetch($rec->threadId);
-                        if (!colab_Threads::haveRightFor('single', $tRec)) {
+                        if (!colab_Threads::haveRightFor('single', $tRec, $userId)) {
                             $requiredRoles = 'no_one';
                         }
                     } else {
@@ -3001,8 +3006,8 @@ class doc_DocumentPlg extends core_Plugin
             }
             
             if ($requiredRoles != 'no_one') {
-                if (core_Users::haveRole('partner') && core_Packs::isInstalled('colab')) {
-                    if (!colab_Threads::haveRightFor('list', (object) array('folderId' => $rec->folderId ?? null))) {
+                if (core_Users::haveRole('partner', $userId) && core_Packs::isInstalled('colab')) {
+                    if (!colab_Threads::haveRightFor('list', (object) array('folderId' => $rec->folderId ?? null), $userId)) {
                         $requiredRoles = 'no_one';
                     }
                 }
@@ -3034,7 +3039,7 @@ class doc_DocumentPlg extends core_Plugin
                 // Ако потребителя няма достъп до сингъла, той не може и да редактира записа
                 $haveRightForSingle = $mvc->haveRightFor('single', $rec->id, $userId);
                 if (!$haveRightForSingle) {
-                    if (core_Packs::isInstalled('colab') && core_Users::haveRole('partner')) {
+                    if (core_Packs::isInstalled('colab') && core_Users::haveRole('partner', $userId)) {
                         if ($oRec->createdBy == $userId) {
                             $requiredRoles = 'partner';
                         } else {
@@ -3083,19 +3088,8 @@ class doc_DocumentPlg extends core_Plugin
                         $requiredRoles = 'no_one';
                     }
                     
-                    if ($requiredRoles == 'no_one' && $rec) {
-                        $modeAllowedContainerIdName = $mvc->getAllowedContainerName();
-                        $allowedCidArr = Mode::get($modeAllowedContainerIdName);
-                        
-                        $cId = $rec->containerId ?? null;
-                        
-                        if (!$cId && !empty($rec->id)) {
-                            $cId = $mvc->fetchField($rec->id, 'containerId');
-                        }
-                        
-                        if ($cId && ($allowedCidArr[$cId] ?? null)) {
-                            $requiredRoles = $mvc->getRequiredRoles('psingle', $rec, $userId);
-                        }
+                    if ($requiredRoles == 'no_one' && $rec && $mvc->hasPsingleGrant($rec, $userId)) {
+                        $requiredRoles = $mvc->getRequiredRoles('psingle', $rec, $userId);
                     }
                 } else {
                     if (($requiredRoles != 'every_one') || ($requiredRoles != 'user')) {
@@ -3132,7 +3126,7 @@ class doc_DocumentPlg extends core_Plugin
                         $haveRightForClone = ($docMvc->getInstance()->canAddToFolder($oRec->folderId) === false) ? false : true;
                     }
                 } else {
-                    if (core_Users::haveRole('partner') && $oRec->threadId && core_Packs::isInstalled('colab')) {
+                    if (core_Users::haveRole('partner', $userId) && $oRec->threadId && core_Packs::isInstalled('colab')) {
                         // За останалите, проверяваме за сингъл в нишката
                         $tRec = doc_Threads::fetch($oRec->threadId);
                         $haveRightForClone = colab_Threads::haveRightFor('single', $tRec, $userId);
@@ -3184,11 +3178,11 @@ class doc_DocumentPlg extends core_Plugin
             // Ако няма сингъл достъп до нишката пак да няма права
             if ($requiredRoles != 'no_one') {
                 if (core_Packs::isInstalled('colab') && core_Users::haveRole('partner', $userId)) {
-                    if (!colab_Threads::haveRightFor('single', $tRec)) {
+                    if (!colab_Threads::haveRightFor('single', $tRec, $userId)) {
                         $requiredRoles = 'no_one';
                     }
                 } else {
-                    if (!doc_Threads::haveRightFor('single', $tRec)) {
+                    if (!doc_Threads::haveRightFor('single', $tRec, $userId)) {
                         $requiredRoles = 'no_one';
                     }
                 }
@@ -3310,19 +3304,8 @@ class doc_DocumentPlg extends core_Plugin
             }
         }
         
-        if ($action == 'psingle' && $rec) {
-            $modeAllowedContainerIdName = $mvc->getAllowedContainerName();
-            $allowedCidArr = Mode::get($modeAllowedContainerIdName);
-            
-            $cId = $rec->containerId ?? null;
-
-            if (!$cId && ($rec->id ?? null)) {
-                $cId = $mvc->fetchField($rec->id, 'containerId');
-            }
-            
-            if (!$cId || empty($allowedCidArr[$cId])) {
-                $requiredRoles = 'no_one';
-            }
+        if ($action == 'psingle' && $rec && !$mvc->hasPsingleGrant($rec, $userId)) {
+            $requiredRoles = 'no_one';
         }
         
         if ($action == 'pending' && isset($rec)) {
@@ -5243,13 +5226,13 @@ class doc_DocumentPlg extends core_Plugin
             $date = $rejected ? $data->rec->modifiedOn : ($data->rec->activatedOn ?? null);
             $values = array('user' => crm_Profiles::createLink($userId));
             if ($date) {
-                $nTpl = new ET(tr('|* |от|* [#user#] |на|* [#date#]'));
+                $nTpl = new ET(' ' . tr('от [#user#] на [#date#]'));
                 $values['date'] = ht::createElement('span', array(
                     'class' => 'timeSpan',
                     'style' => '--ui-document-time:#' . dt::getColorByTime($date),
                 ), dt::mysql2verbal($date));
             } else {
-                $nTpl = new ET(tr('|* |от|* [#user#]'));
+                $nTpl = new ET(' ' . tr('от [#user#]'));
             }
 
             $data->row->HEADER_STATE = ($data->row->HEADER_STATE ?? '') . $nTpl->placeArray($values);

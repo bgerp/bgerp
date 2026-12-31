@@ -1051,6 +1051,23 @@ class email_Incomings extends core_Master
             
             $data->row->ExternalThreadViewAvatar = avatar_Plugin::getImg(null, $data->rec->fromEml);
         }
+
+        if (!empty($data->row->textPart) && !Mode::isReadOnly() && !Mode::is('text', 'plain')
+            && !Mode::is('renderForAI') && !Mode::is('renderForLlm')) {
+            $data->row->textPart = self::getMessageBodyTpl($data->row->textPart);
+        }
+    }
+
+
+    /**
+     * Контрастът зависи от фона при прегледа, включително за вече запазените писма.
+     */
+    public static function getMessageBodyTpl($content)
+    {
+        $tpl = new ET('<bgerp-email-body style="display:block">[#1#]</bgerp-email-body>', $content);
+        $tpl->push('email/js/messageBody.js', 'JS', true);
+
+        return $tpl;
     }
     
     

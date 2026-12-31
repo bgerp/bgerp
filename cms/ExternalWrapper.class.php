@@ -50,6 +50,17 @@ class cms_ExternalWrapper extends plg_ProtoWrapper
     }
     
     
+    /** Формата се подготвя преди да се зададе partnerPortalV2 при рендирането на табовете. */
+    public static function isPartnerPortalV2($mvc)
+    {
+        return $mvc->hasPlugin(__CLASS__)
+            && !Mode::isReadOnly() && !Mode::is('text', 'plain') && !Mode::is('exporting') && !Mode::is('renderForLlm')
+            && (!Mode::get('wrapper') || Mode::is('wrapper', 'cms_page_External'))
+            && haveRole('partner') && core_Users::isContractor()
+            && core_page_Wrapper::getInternalTheme() === 'core_page_InternalV2';
+    }
+
+
     /**
      * Извиква се след рендирането на 'опаковката' на мениджъра
      */
@@ -62,13 +73,26 @@ class cms_ExternalWrapper extends plg_ProtoWrapper
             return;
         }
         
+        $v2 = self::isPartnerPortalV2($invoker);
+        if ($v2) {
+            $this->htmlClass = 'partner-tabs';
+        }
+
         // Рендиране на обвивката от бащата
         Mode::push('externalWrapper', true);
         parent::on_AfterRenderWrapping($invoker, $tpl, $blankTpl, $data);
         
         // Обграждаме обвивката със div
         if ($tpl instanceof core_ET) {
-            $tpl->prepend("<div class = 'contractorExtHolder'>");
+            // Същият партньор може да разглежда и публичния сайт без тези табове.
+            Mode::set('partnerPortal');
+            if ($v2) {
+                Mode::set('partnerPortalV2');
+                $tpl->prepend(new ET("<div id='main-container' class='v2-content'><span class='v2-display-mode'>[#1#]</span>",
+                    core_page_InternalV2::getThemeToggle()));
+            } else {
+                $tpl->prepend("<div class = 'contractorExtHolder'>");
+            }
             $tpl->append('</div>');
         }
         Mode::pop('externalWrapper');

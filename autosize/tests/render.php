@@ -106,7 +106,7 @@ $emptyAttr = array();
 $plugin->on_BeforeRenderInput($invoker, $tpl, 'text', '', $emptyAttr);
 expect(trim($emptyAttr['class']) === 'autosize', 'Missing class attribute');
 $plugin->on_AfterRenderInput($invoker, $tpl, 'text', '', $attr);
-expect(strpos($tpl->code, "$('.autosize:visible').autosize({maxHeight:$(window).height() - 150});") !== false, 'Initialization changed');
+expect(strpos($tpl->code, "if (typeof $.fn.autosize === 'function') { $('.autosize:visible').autosize({maxHeight:$(window).height() - 150}); }") !== false, 'Initialization changed');
 define('EF_SBF_PATH', rtrim($argv[1], '/'));
 foreach (array('', '/js', '/css') as $dir) if (!is_dir(EF_SBF_PATH . $dir)) mkdir(EF_SBF_PATH . $dir, 0775, true);
 if ($argv[5] === 'compact') {

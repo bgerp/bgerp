@@ -783,19 +783,9 @@ class bgerp_Notifications extends core_Manager
         }
         
         
-        if (!Mode::isReadOnly() && ($rec->userId == core_Users::getCurrent())) {
-            if (!isset($attr['class'])) {
-                $attr['class'] = '';
-            }
-            $attr['class'] .= ' ajaxContext';
-            $attr['name'] = 'context-holder';
-            ht::setUniqId($attr);
-            $replaceId = $attr['id'];
-            unset($attr['name'], $attr['id']);
-            
-            $dataUrl = toUrl(array(get_called_class(), 'getContextMenu', $rec->id, 'replaceId' => $replaceId), 'local');
-            $attr['data-id'] = $replaceId;
-            $attr['data-url'] = $dataUrl;
+        if (!Mode::isReadOnly() && ($rec->userId ?? null) == core_Users::getCurrent()) {
+            $attr['class'] = ($attr['class'] ?? '') . ' ajaxContext';
+            $attr += self::getContextMenuAttrs($rec->id ?? 0, ht::getUniqId('context-holder'));
         }
         
         // Превеждаме съобщението
@@ -807,6 +797,16 @@ class bgerp_Notifications extends core_Manager
     }
     
     
+    /** Едно известие може да присъства едновременно в портала и в камбанката. */
+    private static function getContextMenuAttrs($id, $replaceId)
+    {
+        return array(
+            'data-id' => $replaceId,
+            'data-url' => toUrl(array(get_called_class(), 'getContextMenu', $id, 'replaceId' => $replaceId), 'local'),
+        );
+    }
+
+
     /**
      * Екшън връщащ бутоните за контекстното меню
      */
@@ -926,7 +926,10 @@ class bgerp_Notifications extends core_Manager
         if ($ctr && $act && cls::load($ctr, true)) {
             $clsInst = cls::get($ctr);
 
-            if (($clsInst instanceof core_Manager) && ($clsInst->haveRightFor($act, $dId))) {
+            // В адреса на файл стои манипулаторът му, а проверката на правата очаква запис
+            $rightsRec = ($dId && ($clsInst instanceof fileman_Files)) ? fileman_Files::fetchByFh($dId) : $dId;
+
+            if (($clsInst instanceof core_Manager) && ($clsInst->haveRightFor($act, $rightsRec))) {
                 if ($dId) {
                     if (is_numeric($dId) && $dRec = $clsInst->fetch($dId)) {
                         $folderId = $dRec->folderId ?? $folderId;
@@ -1137,13 +1140,25 @@ class bgerp_Notifications extends core_Manager
         $res[] = (object) array('func' => 'closeContextMenu');
         
         // Ако се отписваме от активна нотификация - да не е болд
-        if ($rec->state == 'active') {
-            $res = array_merge(Request::forward(array(get_called_class(), 'mark', $rec->id)), $res);
+        if (($rec->state ?? null) == 'active') {
+            $res = array_merge(Request::forward(array(get_called_class(), 'mark', $id)), $res);
+        } elseif (self::shouldRefreshPortal(parseLocalUrl(Request::get('parentUrl')))) {
+            bgerp_LastTouch::set('portal');
         }
         
-        bgerp_LastTouch::set('portal');
-        
         return $res;
+    }
+
+
+    /** Камбанката работи и извън портала. Запазваме поведението за партньорите и старите заявки. */
+    private static function shouldRefreshPortal($url)
+    {
+        if (!$url || core_Users::isContractor()) {
+            return true;
+        }
+
+        return in_array(strtolower($url['Ctr'] ?? ''), array('portal', 'bgerp_portal'), true)
+            && strtolower($url['Act'] ?? '') === 'show';
     }
     
     
@@ -1192,8 +1207,9 @@ class bgerp_Notifications extends core_Manager
         }
         
         // Да не прескача страницата - при маркиране/отмаркиране или отписване
-        if ($parentUrlStr = Request::get('parentUrl')) {
-            $parentUrlArr = parseLocalUrl($parentUrlStr);
+        $parentUrlArr = parseLocalUrl(Request::get('parentUrl'));
+        $onPortal = self::shouldRefreshPortal($parentUrlArr);
+        if ($onPortal && $parentUrlArr) {
             $rArr = array();
             foreach ($parentUrlArr as $fName => $fVal) {
                 $r = Request::get($fName);
@@ -1207,7 +1223,7 @@ class bgerp_Notifications extends core_Manager
             }
         }
 
-        $res = cls::get('bgerp_Portal')->getPortalBlockForAJAX();
+        $res = $onPortal ? cls::get('bgerp_Portal')->getPortalBlockForAJAX() : array();
 
         // Добавяме резултата и броя на нотификациите
         if (is_array($res)) {
@@ -1236,7 +1252,9 @@ class bgerp_Notifications extends core_Manager
             $res[] = (object) array('func' => 'closeContextMenu');
         }
         
-        bgerp_LastTouch::set('portal');
+        if ($onPortal) {
+            bgerp_LastTouch::set('portal');
+        }
         
         return $res;
     }
@@ -1437,7 +1455,7 @@ class bgerp_Notifications extends core_Manager
     /** Общ ключ за проверката от брояча и за списъка в камбанката. */
     private static function getBellVersion($userId)
     {
-        return md5('v3|' . $userId . '|' . core_Lg::getCurrent() . '|' . dt::today() . '|' . dt::getTimezoneDiff() . '|' . self::getUserVersion($userId));
+        return md5('v4|' . $userId . '|' . core_Lg::getCurrent() . '|' . dt::today() . '|' . dt::getTimezoneDiff() . '|' . self::getUserVersion($userId));
     }
 
 
@@ -1503,8 +1521,10 @@ class bgerp_Notifications extends core_Manager
                 $relative = dt::getRelativeDayName($date);
                 $days[$date] = ($relative ? $relative . ', ' : '') . dt::mysql2verbal($date, 'd F-YEAR, l', null, false);
             }
+            $id = (string) $this->protectId($rec->id ?? 0);
             $items[] = array(
-                'id' => (string) $this->protectId($rec->id ?? 0),
+                'id' => $id,
+                'context' => self::getContextMenuAttrs($rec->id ?? 0, 'bell-context-' . $id),
                 'msg' => html_entity_decode(tr('|*' . ($rec->msg ?? '')), ENT_QUOTES, 'UTF-8'),
                 'url' => toUrl(self::getUrl($rec)),
                 'day' => $days[$date],

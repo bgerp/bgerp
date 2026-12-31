@@ -734,6 +734,9 @@ function prepareTabs(currentTab, lastNotifyTime){
 
 
 	$swipeTabs.on('click', function(event) {
+		// след влачене с мишка браузърът изпраща и клик върху таба под нея
+		if (event.originalEvent && $swipeTabsContainer.slick('getSlick').shouldClick === false) return;
+
 		// gets index of clicked tab
 		currentIndex = $(this).data('index');
 		$swipeTabs.removeClass(activeTabClassName);

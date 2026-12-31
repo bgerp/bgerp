@@ -1,10 +1,11 @@
 <form class='portal-filter'>
     <div class='hFormField'>
-        <input value="[#VALUE#]" name="[#FLD_NAME#]"  placeholder="|Търсене|*" list="[#LIST#]" autocomplete="off"/>
+        <input value="[#VALUE#]" name="[#FLD_NAME#]" placeholder="|Търсене|*" aria-label="|Търсене|*"
+               list="[#LIST#]" autocomplete="off" inputmode="search" enterkeyhint="search"/>
         <div style = 'display:none'>
             [#DATA_LIST#]
         </div>
     </div>
-    <input class='SearchBtnPortal button linkWithIcon' type='submit' style='background-image:url([#ICON#]);' value='' name='Cmd[]'/>
+    <input class='SearchBtnPortal button linkWithIcon' type='submit' style='background-image:url([#ICON#]);' value='' name='Cmd[]' aria-label='|Търсене|*'/>
     [#FORM_HIDDEN#]
 </form>

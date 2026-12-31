@@ -21,6 +21,12 @@ defIfNot('LINK_NARROW_MIN_FILELEN_SHOW', 102400);
 
 
 /**
+ * Кой освен служителите прави нови файлове и ги променя в редакторите
+ */
+defIfNot('FILEMAN_EDIT_CONTENT_ROLES', '');
+
+
+/**
  * Широчината на preview' то
  */
 defIfNot('FILEMAN_PREVIEW_WIDTH', 848);
@@ -252,6 +258,8 @@ class fileman_Setup extends core_ProtoSetup
         'FILEMAN_DELETE_UNUSED_AFTER' => array('time(suggestions=1 година|2 години|5 години,unit=year)', 'canView=debug, caption=Изтриване на неизползваните файлове->Време'),
 
         'FILEMAN_DELETE_UNUSED_VERSIONS' => array('enum(no=Не,yes=Да)', 'caption=Версии на файловете->Изтриване на неизползваните версии,hint=При включване се запазват текущата версия и версиите с вътрешни бележки или използвани от активирани документи. Другите стари версии се изтриват безвъзвратно.'),
+
+        'FILEMAN_EDIT_CONTENT_ROLES' => array('keylist(mvc=core_Roles,select=role,groupBy=type)', 'caption=Създаване и редактиране на файлове в браузъра->И за роли,hint=Служителите имат това право винаги. Добавете например partner за партньорите'),
 
         'FILEMAN_CHUNK_SIZE' => array('fileman_FileSize', 'caption=Максимален размер на част от файл при качване->Размер'),
 

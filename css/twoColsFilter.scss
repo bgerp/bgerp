@@ -336,7 +336,7 @@ $twoColsFilterSummaryMaxWidth: unquote("var(--two-cols-filter-summary-max-width,
     max-width: 100%;
     gap: 3px;
 }
-.wide .twoColsFilter .twoColsFilterRadioOption > input[type=radio] {
+.wide .twoColsFilter .twoColsFilterRadioOption > input.radiobutton {
     flex-shrink: 0;
     margin: 0;
 }

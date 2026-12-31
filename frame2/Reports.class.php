@@ -1133,7 +1133,7 @@ class frame2_Reports extends embed_Manager
                 $requiredRoles = 'no_one';
             }
             
-            if(!$mvc->haveRightFor('edit', $rec)){
+            if (!$mvc->haveRightFor('edit', $rec, $userId)) {
                 $requiredRoles = 'no_one';
             }
         }
@@ -1167,7 +1167,7 @@ class frame2_Reports extends embed_Manager
                 
                 // Може да се клонира/редактира ако може да се избере драйвера и има посочени полета за промяна
                 if (isset($userId) && !haveRole('ceo', $userId)) {
-                    if (!($userId == $createdBy || (keylist::isIn($userId, $sharedUsers) && countR($changeAbleFields)) || ($mvc->haveRightFor('single', $rec)))) {
+                    if (!($userId == $createdBy || (keylist::isIn($userId, $sharedUsers) && countR($changeAbleFields)) || ($mvc->haveRightFor('single', $rec, $userId)))) {
                         $requiredRoles = 'no_one';
                     }
                 }
