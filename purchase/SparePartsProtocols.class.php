@@ -323,7 +323,8 @@ class purchase_SparePartsProtocols extends core_Master
         }
 
         if(isset($fields['-single'])){
-            list($row->date, $row->time) = explode(' ', $row->date);
+            // Скритият документ се показва само с част от полетата, без датата
+            list($row->date, $row->time) = explode(' ', $row->date ?? '') + array('', '');
             list($row->handedOverOn, $row->handedOverOnTime) = explode(' ', $row->handedOverOn ?? '') + array('', '');
 
             if(!empty($rec->repairBy)){
