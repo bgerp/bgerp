@@ -103,6 +103,17 @@ class core_page_InternalV2 extends core_page_InternalModern
     }
 
 
+    /** Темата за форма в отделен прозорец (page_Dialog), без навигация и панели. */
+    public function applyDialogTheme($page)
+    {
+        $page->push('css/Application.css', 'CSS');
+        $page->prepend(' v2-dialog ', 'BODY_CLASS_NAME');
+        $this->applyTheme($page);
+        self::pushThemeScripts($page);
+        jquery_Jquery::run($page, 'v2InitIcons();');
+    }
+
+
     /** Цветовете на инсталацията и за самостоятелни страници със собствени стилове. */
     public function applyThemeColors($page)
     {

@@ -3337,6 +3337,76 @@ td.keylist-group > div {
   border: none; }
 
 /*
+ * Форма в отделен прозорец (applyDialogTheme): заема целия прозорец, а надписите са над полетата.
+ * dialog.css и default-theme.css са заредени преди темата, но с по-тежки селектори.
+ */
+@media screen {
+  body.modern-v2.v2-dialog {
+    margin: 0;
+    padding: 0;
+    overflow: auto;
+    background: var(--ui-surface);
+    color: var(--ui-text); }
+    body.modern-v2.v2-dialog form {
+      margin: 0; }
+    body.modern-v2.v2-dialog .vertical {
+      margin: 0 !important; }
+    body.modern-v2.v2-dialog .vertical .formTable {
+      border: none;
+      border-radius: 0;
+      border-spacing: 0; }
+    body.modern-v2.v2-dialog .vertical .formTable td {
+      max-width: none; }
+    body.modern-v2.v2-dialog .vertical .formTitle {
+      position: static;
+      padding: 13px 48px 13px 16px;
+      background: var(--ui-bg-soft) !important;
+      border-bottom: 1px solid var(--ui-border) !important;
+      font-size: 1.05em;
+      font-weight: 600; }
+      body.modern-v2.v2-dialog .vertical .formTitle img {
+        vertical-align: -2px; }
+    body.modern-v2.v2-dialog .vertical .formSection {
+      padding: 12px 16px 4px; }
+    body.modern-v2.v2-dialog .vertical .formToolbar {
+      padding: 12px 16px !important;
+      border-top: 1px solid var(--ui-border) !important; }
+    body.modern-v2.v2-dialog .vFormField,
+    body.modern-v2.v2-dialog .vFormField > tbody,
+    body.modern-v2.v2-dialog .vFormField > tbody > tr,
+    body.modern-v2.v2-dialog .vFormField > tbody > tr > td {
+      display: block;
+      width: 100%;
+      box-sizing: border-box;
+      text-align: left; }
+    body.modern-v2.v2-dialog .vFormField > tbody > tr > td.formFieldCaption {
+      padding: 6px 0 3px !important; }
+    body.modern-v2.v2-dialog .vFormField > tbody > tr > td.formElement {
+      padding: 0 0 4px !important; }
+      body.modern-v2.v2-dialog .formElement > input[type="text"],
+      body.modern-v2.v2-dialog .formElement > input[type="email"],
+      body.modern-v2.v2-dialog .formElement > input[type="url"],
+      body.modern-v2.v2-dialog .formElement > textarea,
+      body.modern-v2.v2-dialog .formCell > input[type="text"],
+      body.modern-v2.v2-dialog .formCell > input[type="email"],
+      body.modern-v2.v2-dialog .formCell > input[type="url"],
+      body.modern-v2.v2-dialog .formCell > textarea {
+        width: 100% !important;
+        max-width: 100%;
+        box-sizing: border-box; }
+      body.modern-v2.v2-dialog .formElement > textarea,
+      body.modern-v2.v2-dialog .formCell > textarea {
+        resize: vertical; }
+    body.modern-v2.v2-dialog .dialog-close {
+      top: 8px;
+      right: 10px;
+      width: 32px;
+      height: 32px;
+      margin: 0;
+      padding: 0 !important;
+      font-size: 14px; } }
+
+/*
  * =========================================================================
  * Таблици: без вертикални линии, светло заглавие
  * =========================================================================
