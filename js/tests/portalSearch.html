@@ -1,0 +1,89 @@
+<!doctype html>
+<!-- Open in a browser. No application, login or saved preferences required. -->
+<html lang="en">
+<meta charset="utf-8">
+<title>bgERP portal search and folding</title>
+<body class="wide modern-v2">
+<pre id="report">Running…</pre>
+<main></main>
+<script src="../../jquery/3.7.1/jquery.min.js"></script>
+<script src="../PortalSearch.js"></script>
+<script src="../modernV2.js"></script>
+<script>
+    const report = document.getElementById('report');
+    const main = document.querySelector('main');
+    const saved = new Map();
+    Object.defineProperty(window, 'localStorage', {value: {
+        getItem: key => saved.get(key),
+        setItem: (key, value) => saved.set(key, value),
+        removeItem: key => saved.delete(key)
+    }});
+    const submissions = [];
+    main.addEventListener('submit', event => {
+        if (!event.defaultPrevented) submissions.push(event.target.elements.term.value);
+        event.preventDefault();
+    });
+    function check(ok, label) {
+        if (ok) return;
+        report.textContent = 'FAIL ' + label;
+        throw Error(label);
+    }
+
+    const panel = '<div class="portal"><div class="legend">Title<form class="portal-filter">' +
+        '<div class="hFormField"><input name="term"></div>' +
+        '<button class="SearchBtnPortal" type="submit">Search</button></form></div></div>';
+    let block, input, button;
+    function load(user, term = '') {
+        main.dataset.portalUser = user;
+        main.innerHTML = '<div id="blockPortal_1">' + panel + '</div>';
+        block = main.firstElementChild;
+        button = block.querySelector('.SearchBtnPortal');
+        input = block.querySelector('input');
+        input.defaultValue = term;
+        portalSearch();
+        v2InitPortal({collapse: 'Collapse', expand: 'Expand'});
+    }
+    const folded = () => block.firstElementChild.classList.contains('v2-block-folded');
+
+    (async function () {
+        load('one');
+        button.click();
+        render_portalSearch();
+        check(document.activeElement === input && input.offsetWidth, 'Open and keep focus on reinitialization');
+        input.value = '   ';
+        button.click();
+        check(!input.offsetWidth && !submissions.length, 'Close without searching');
+        button.click();
+        input.value = 'draft';
+        input.dispatchEvent(new KeyboardEvent('keydown', {key: 'Escape'}));
+        check(!input.value && !input.offsetWidth && document.activeElement === button, 'Cancel the draft');
+        button.click();
+        input.value = ' term ';
+        button.click();
+        check(submissions.length === 1 && submissions[0] === 'term', 'Search once');
+        block.querySelector('.v2-block-toggle').click();
+        block.innerHTML = panel;
+        render_portalSearch();
+        await Promise.resolve();
+        check(folded(), 'Keep folded on AJAX replacement');
+        load('two');
+        check(!folded(), 'Separate users');
+        load('one', 'term');
+        check(!folded() && input.offsetWidth, 'Show filtered results in a folded block');
+        input.value = '';
+        button.click();
+        check(submissions.length === 2 && submissions[1] === '', 'Clear an applied filter');
+        load('one');
+        check(folded(), 'Restore after clearing');
+        block.querySelector('.v2-block-toggle').click();
+        load('one');
+        check(!folded(), 'Remember expansion');
+        document.body.className = 'narrow modern-v2';
+        load('one');
+        button.click();
+        check(input.offsetWidth && submissions.length === 2 && !block.querySelector('.v2-block-toggle'), 'Mobile tabs and empty search');
+        report.textContent = 'OK';
+    })();
+</script>
+</body>
+</html>

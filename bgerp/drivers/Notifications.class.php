@@ -90,26 +90,24 @@ class bgerp_drivers_Notifications extends core_BaseClass
             
             // Създаваме заявката
             $data->query = $Notifications->getQuery();
+            $data->query->where("#userId = {$userId} AND #hidden != 'yes'");
+
+            if (Mode::is('screenMode', 'narrow') && !Request::get($Notifications->searchInputField, 'varchar') && ($dRec->showClosed ?? null) != 'yes') {
+                $allNotifications = clone $data->query;
+                $data->query->where("#state = 'active'");
+                $data->query->orWhere("#modifiedOn >= '{$modifiedBefore}'");
+                $data->query->orWhere("#lastTime >= '{$modifiedBefore}'");
+            }
             
             $data->query->show('msg,state,userId,priority,cnt,url,customUrl,modifiedOn,modifiedBy,searchKeywords');
 
             // Подготвяме полетата за показване
             $data->listFields = 'modifiedOn=Време,msg=Съобщение';
             
-            $data->query->where("#userId = {$userId} AND #hidden != 'yes'");
-            
             $data->query->XPR('modifiedOnTop', 'datetime', "IF((((#modifiedOn >= '{$modifiedBefore}') || (#state = 'active') || (#lastTime >= '{$modifiedBefore}'))), IF(((#state = 'active') || (#lastTime > #modifiedOn)), #modifiedOn, #lastTime), NULL)");
             $data->query->orderBy('modifiedOnTop', 'DESC');
             
             $data->query->orderBy('modifiedOn=DESC');
-
-            if (Mode::is('screenMode', 'narrow') && !Request::get($Notifications->searchInputField) && (($dRec->showClosed ?? null) != 'yes')) {
-                $data->query->where("#state = 'active'");
-                
-                // Нотификациите, модифицирани в скоро време да се показват
-                $data->query->orWhere("#modifiedOn >= '{$modifiedBefore}'");
-                $data->query->orWhere("#lastTime >= '{$modifiedBefore}'");
-            }
 
             // Подготвяме филтрирането
             $Notifications->prepareListFilter($data);
@@ -126,6 +124,14 @@ class bgerp_drivers_Notifications extends core_BaseClass
             
             // Подготвяме записите за таблицата
             $Notifications->prepareListRecs($data);
+
+            // На телефон търсенето намира и стари известия. Проверяваме за още един запис без COUNT.
+            if (isset($allNotifications) && ($data->pager->pagesCount ?? 0) <= 1) {
+                $allNotifications->show('id');
+                $allNotifications->startFrom(countR($data->recs ?? array()));
+                $allNotifications->limit(1);
+                $data->searchIncludesOlder = (bool) $allNotifications->fetch();
+            }
             
             // Подготвяме редовете на таблицата
             $Notifications->prepareListRows($data);
@@ -194,7 +200,7 @@ class bgerp_drivers_Notifications extends core_BaseClass
             $tpl->append($data->title, 'PortalTitle');
         }
         
-        if ($data->listFilter) {
+        if (bgerp_Portal::shouldShowSearch($Notifications, $data)) {
             $formTpl = $data->listFilter->renderHtml();
             $formTpl->removeBlocks();
             $formTpl->removePlaces();
@@ -281,10 +287,7 @@ class bgerp_drivers_Notifications extends core_BaseClass
         $cArr[] = $pageVarVal;
         
         $Notifications = cls::get('bgerp_Notifications');
-        $sVal = bgerp_Portal::getPortalSearchInputFieldName($Notifications->searchInputField, $dRec->originIdCalc);
-        $nSearchVal = Request::get($sVal);
-        $nSearchVal = isset($nSearchVal) ? $nSearchVal : '';
-        $cArr[] = $nSearchVal;
+        $cArr[] = bgerp_Portal::getSearchCacheKey($Notifications, $dRec->originIdCalc);
         
         $cArr[] = bgerp_Notifications::getUserVersion($userId);
 

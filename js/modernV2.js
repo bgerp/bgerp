@@ -588,12 +588,20 @@ function v2InitForms(labels) {
 }
 
 
-/** Запазваме състоянието при подмяна на съдържанието на отделен портален блок. */
+/** Сгъването е лично за този браузър. На телефон блоковете са отделни табове. */
 function v2InitPortal(labels) {
     var narrow = document.body.classList.contains('narrow');
+    var portal = document.querySelector('[data-portal-user]');
     document.querySelectorAll('[id^="blockPortal_"]').forEach(function (block) {
         var notices = block.classList.contains('bgerp_drivers_Notifications');
+        var key = !narrow && portal && 'v2PortalFolded:' + portal.dataset.portalUser + ':' + block.id;
         var folded = false;
+        if (key) {
+            try { folded = localStorage.getItem(key) === '1'; } catch (e) {}
+            // Резултатите от търсене се виждат, без да променяме запомнения изглед.
+            var search = block.querySelector('.portal-filter .hFormField input');
+            if (search && search.defaultValue.trim()) folded = false;
+        }
         var headSize = new ResizeObserver(function () {
             v2PortalIcon(block.querySelector('.portal > .legend'));
         });
@@ -619,7 +627,14 @@ function v2InitPortal(labels) {
                     badge.hidden = !count;
                 }
             }
-            if (narrow || head.querySelector('.v2-block-toggle')) return;
+            if (narrow) {
+                // Заглавието и броячът са в таба, а тук остава само търсенето.
+                if (notices || block.classList.contains('bgerp_drivers_Recently')) {
+                    head.hidden = !head.querySelector('.portal-filter');
+                }
+                return;
+            }
+            if (head.querySelector('.v2-block-toggle')) return;
             var button = document.createElement('button');
             button.className = 'v2-block-toggle';
             button.type = 'button';
@@ -631,6 +646,12 @@ function v2InitPortal(labels) {
             }
             button.onclick = function () {
                 folded = !folded;
+                if (key) {
+                    try {
+                        if (folded) localStorage.setItem(key, '1');
+                        else localStorage.removeItem(key);
+                    } catch (e) {}
+                }
                 sync();
                 if (!folded) window.dispatchEvent(new Event('resize'));
             };

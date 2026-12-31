@@ -18,6 +18,9 @@
  */
 class bgerp_Portal extends embed_Manager
 {
+    const SEARCH_TEMPLATE = 'bgerp/tpl/PortalSearch.shtml';
+
+
     /**
      * Свойство, което указва интерфейса на вътрешните обекти
      */
@@ -235,7 +238,7 @@ class bgerp_Portal extends embed_Manager
             jquery_Jquery::run($tpl, "openNewCurrentTab('" . 1000 * dt::mysql2timestamp(bgerp_Notifications::getLastNotificationTime(core_Users::getCurrent())) . "'); ");
         } else {
             $tpl = new ET("
-                <table style='width:100%' class='top-table large-spacing'>
+                <table style='width:100%' class='top-table large-spacing' data-portal-user='{$cu}'>
                 <tr>
                     <td style='width:33.3%'>[#LEFT_COLUMN#]</td>
                     <td style='width:33.4%'>[#MIDDLE_COLUMN#]</td>
@@ -828,6 +831,15 @@ class bgerp_Portal extends embed_Manager
     }
 
     
+    /** При активен филтър полето остава достъпно и при нулев резултат. */
+    public static function shouldShowSearch(core_Mvc $mvc, $data)
+    {
+        return !empty($data->listFilter) && (!empty($data->searchIncludesOlder)
+            || ($data->pager->pagesCount ?? 0) > 1
+            || (string) Request::get($mvc->searchInputField, 'varchar') !== '');
+    }
+
+
     /**
      * Подготвя форма за търсене в портала
      *
@@ -836,13 +848,12 @@ class bgerp_Portal extends embed_Manager
      */
     public static function prepareSearchForm(core_Mvc $mvc, core_Form &$form)
     {
-        $form->layout = getTplFromFile('bgerp/tpl/PortalSearch.shtml');
+        $form->layout = getTplFromFile(self::SEARCH_TEMPLATE);
         $form->layout->replace($mvc->searchInputField, 'FLD_NAME');
         
-        if ($search = Request::get($mvc->searchInputField)) {
-            $search = strip_tags($search);
-            $search = type_Varchar::escape($search);
-            $form->layout->replace($search, 'VALUE');
+        $search = (string) Request::get($mvc->searchInputField, 'varchar');
+        if ($search !== '') {
+            $form->layout->replace(ht::escapeAttr($search), 'VALUE');
         }
         
         $findIcon = sbf('img/16or32/find.png');
@@ -853,9 +864,12 @@ class bgerp_Portal extends embed_Manager
         $form->toolbar->addSbBtn('', null, 'ef_icon=img/16/find.png,class=SearchBtnPortal');
         $form->setField('id', 'input=none');
         
-        // Зареждаме всички стойности от GET заявката в формата, като
-        // пропускаме тези които не са параметри в нея
+        // Полето и страньорът завършват с id на блока. Ново търсене започва от първата му страница.
+        $blockSuffix = strrchr($mvc->searchInputField, '_');
         foreach (getCurrentUrl() as $key => $value) {
+            if ($blockSuffix && strpos($key, 'P_') === 0 && strrchr($key, '_') === $blockSuffix) {
+                continue;
+            }
             if ($key != 'App' && $key != 'Ctr' && $key != 'Act' && $key != 'Cmd' && !strpos($key, 'Search')) {
                 if (!($form->fields[$key] ?? null)) {
                     $form->FNC($key, 'varchar', 'input=hidden');
@@ -874,15 +888,7 @@ class bgerp_Portal extends embed_Manager
         $name = $form->mvc->dbTableName . '.' . $mvc->searchInputField;
         $suggestions = recently_Values::fetchSuggestions($name);
         
-        $html = "<datalist id='{$mvc->className}'>\n";
-        
-        if (countR($suggestions)) {
-            foreach ($suggestions as $string) {
-                $html .= "<option value='{$string}'>\n";
-            }
-        }
-        $html .= "</datalist>\n";
-        $form->layout->append(new ET($html), 'DATA_LIST');
+        $form->layout->append(ht::createDataList($mvc->className, $suggestions), 'DATA_LIST');
     }
     
     
@@ -935,6 +941,17 @@ class bgerp_Portal extends embed_Manager
     }
     
     
+    /** Кешът на блока съдържа и готовия HTML на формата. */
+    public static function getSearchCacheKey(core_Mvc $mvc, $originId)
+    {
+        static $templateVersion;
+        $templateVersion = $templateVersion ?? filemtime(getFullPath(self::SEARCH_TEMPLATE));
+        $name = self::getPortalSearchInputFieldName($mvc->searchInputField, $originId);
+
+        return $templateVersion . ':' . Request::get($name, 'varchar');
+    }
+
+
     /**
      * Помощна функция за вземане на името за страниране за търсене в портала
      *
