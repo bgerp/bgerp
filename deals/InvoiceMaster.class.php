@@ -1700,8 +1700,14 @@ abstract class deals_InvoiceMaster extends core_Master
             
             if (!empty($rec->deliveryPlaceId)) {
                 $row->deliveryPlaceId = crm_Locations::getHyperlink($rec->deliveryPlaceId);
-                if ($gln = crm_Locations::fetchField($rec->deliveryPlaceId, 'gln')) {
-                    $row->deliveryPlaceId .= ', ' . $gln;
+                $locRec = crm_Locations::fetch($rec->deliveryPlaceId, 'gln,countryId');
+                if (!empty($locRec->gln)) {
+                    $row->deliveryPlaceId .= ', ' . $locRec->gln;
+                }
+                
+                // Държавата на обекта, когато е различна от тази на контрагента (за ДДС режима е важна)
+                if (!empty($locRec->countryId) && $locRec->countryId != ($rec->contragentCountryId ?? null)) {
+                    $row->deliveryPlaceId .= ', ' . crm_Locations::getVerbal($locRec, 'countryId');
                 }
             }
             
