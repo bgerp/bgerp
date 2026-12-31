@@ -9436,7 +9436,7 @@ fieldset.top-tab-content + fieldset.top-tab-content {
         --form-mode-btn-bg: var(--ui-accent-soft); }
     .modern-v2 form[method="post"] .vertical .v2-changed:not(.inputError):not(:focus),
     .modern-v2 form[method="post"] .vertical .v2-changed + .select2:not(.select2-container--focus) .select2-selection--single {
-      box-shadow: inset 3px 0 var(--ui-accent-strong-text, var(--ui-accent-strong)) !important; }
+      box-shadow: inset -3px 0 var(--ui-accent-strong-text, var(--ui-accent-strong)) !important; }
     .modern-v2 form[method="post"] .vertical .v2-field-error {
       display: block;
       margin-top: 4px;

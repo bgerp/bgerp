@@ -8470,7 +8470,7 @@ fieldset.top-tab-content + fieldset.top-tab-content {
         }
         .v2-changed:not(.inputError):not(:focus),
         .v2-changed + .select2:not(.select2-container--focus) .select2-selection--single {
-            box-shadow: inset 3px 0 var(--ui-accent-strong-text, var(--ui-accent-strong)) !important;
+            box-shadow: inset -3px 0 var(--ui-accent-strong-text, var(--ui-accent-strong)) !important;
         }
         .v2-field-error {
             display: block;
