@@ -361,10 +361,16 @@ function v2InitPortal(labels) {
     document.querySelectorAll('[id^="blockPortal_"]').forEach(function (block) {
         var notices = block.classList.contains('bgerp_drivers_Notifications');
         var folded = false;
+        var headSize = new ResizeObserver(function () {
+            v2PortalIcon(block.querySelector('.portal > .legend'));
+        });
         function prepare() {
             var head = block.querySelector('.portal > .legend');
+            headSize.disconnect();
             if (!head) return;
             var panel = head.parentElement;
+            // Полето за търсене се отваря, без да променя размера на заглавната лента
+            [head].concat(Array.from(head.querySelectorAll(':scope > *, .hFormField'))).forEach(function (el) { headSize.observe(el); });
             if (notices) {
                 var place = narrow ? document.getElementById('tab_' + block.id) : head.firstElementChild;
                 if (place) {
@@ -401,6 +407,28 @@ function v2InitPortal(labels) {
         prepare();
         new MutationObserver(prepare).observe(block, {childList:true});
     });
+}
+
+
+/** Бледата икона на блока се показва само ако не застъпва заглавието и бутоните до него. */
+function v2PortalIcon(head) {
+    if (!head) return;
+    var icon = getComputedStyle(head, '::after');
+    var right = head.getBoundingClientRect().right - parseFloat(icon.right);
+    // Наклонената икона излиза извън мястото си, затова остават 8px до заглавието
+    var left = right - parseFloat(icon.width) - 8;
+    var range = document.createRange();
+    var hidden = Array.from(head.childNodes).some(function (node) {
+        if (node.nodeType === 1 && node.matches('.v2-block-toggle, .clearfix21')) return false;
+        // Формата за търсене е на целия ред, затова гледаме самите ѝ полета
+        var items = node.nodeType === 1 && node.matches('form') ? Array.from(node.querySelectorAll('input:not([type="hidden"])')) : [node];
+        return items.some(function (item) {
+            range.selectNodeContents(item);
+            var rects = item.nodeType === 1 ? [item.getBoundingClientRect()] : Array.from(range.getClientRects());
+            return rects.some(function (r) { return r.width && r.left < right && r.right > left; });
+        });
+    });
+    head.classList.toggle('v2-no-icon', hidden);
 }
 
 
