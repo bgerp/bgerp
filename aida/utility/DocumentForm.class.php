@@ -968,7 +968,8 @@ class aida_utility_DocumentForm extends aida_utility_FormSimulation
         $actions = self::getSourceActions($mvc, $source, $buttons);
         if (!$actions) {
             if ($error = self::deliveryRestriction($mvc, $source->threadId ?? null)) return null;
-            $error = "{$mvc->className} cannot be created from {$source->handle}: no available native creation action. Use " . aida_Commands::name('documents.getCreatableTypes') . ' on the source document.';
+            $error = "{$mvc->className} cannot be created from {$source->handle}: no available native creation action. "
+                . (self::classDestinationHint($mvc) ?: 'Use ' . aida_Commands::name('documents.getCreatableTypes') . ' on the source document.');
             return null;
         }
         $candidates = $actions;
@@ -1732,6 +1733,11 @@ class aida_utility_DocumentForm extends aida_utility_FormSimulation
      */
     protected static function allowedDestinationText($mvc, $folderId)
     {
+        if ($hint = self::classDestinationHint($mvc)) {
+
+            return $hint;
+        }
+
         $where = 'a folder whose cover type accepts this document';
         try {
             if (is_a($mvc, 'deals_DealMaster') || is_a($mvc, 'deals_Document')) {
@@ -1743,6 +1749,34 @@ class aida_utility_DocumentForm extends aida_utility_FormSimulation
         }
 
         return "Create it in {$where}: find it with " . aida_Commands::name('folders.find') . ' and confirm with ' . aida_Commands::name('documents.getCreatableTypes') . ' on that folder before requesting the schema.';
+    }
+
+
+    /**
+     * Упътването на самия документ къде и от какво се създава (getAddDestinationHint()), ако има такова.
+     * За документи с условия, които не личат от вида на папката - напр. само в една избрана папка.
+     *
+     * @param core_Master $mvc
+     *
+     * @return string|null
+     */
+    protected static function classDestinationHint($mvc)
+    {
+        if (!method_exists($mvc, 'getAddDestinationHint')) {
+
+            return null;
+        }
+
+        try {
+            $hint = $mvc::getAddDestinationHint();
+        } catch (core_exception_Redirect $e) {
+            throw $e;
+        } catch (Throwable $e) {
+
+            return null;
+        }
+
+        return is_string($hint) && trim($hint) !== '' ? trim($hint) : null;
     }
 
 
