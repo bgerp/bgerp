@@ -145,7 +145,6 @@ class cms_page_External extends core_page_Active
             $theme->applyTheme($this);
             $theme::initPage($this);
             $this->appendOnce(' v2-partner', 'BODY_CLASS_NAME');
-            $user = new ET("[#1#] <span class='v2-display-mode'>[#2#]</span>", $user, $theme::getThemeToggle());
         }
 
         $barcodeLink = ht::createLink(tr('Баркод'), array('barcode_Search', 'list'), false, "ef_icon=img/16/barcode-icon.png,title=Търсене по баркод,{$selectedBarcodeSearchClass}");

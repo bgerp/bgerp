@@ -1602,6 +1602,15 @@ select.tab-control, select.tab-control option {
         }
         &.narrow #all #cmsTop .headerImg { max-height: 56px; }
         &.commerce-theme .externalPage > header { --commerce-banner-height: auto; }
+        // Табовете се превъртат отделно от бутона за темата.
+        .v2-content > .v2-display-mode {
+            float: right;
+            margin-left: 6px;
+            button.v2-theme-toggle {
+                width: 40px;
+                height: 38px;
+            }
+        }
         .externalPage #maincontent.hasLogoutBlock { padding: 0 !important; }
         #maincontent.hasLogoutBlock > .centerContent { padding-top: 0; }
         .logoutBlock, .commerce-account-bar {
@@ -1634,6 +1643,7 @@ select.tab-control, select.tab-control option {
             }
         }
         &.narrow {
+            .v2-content > .v2-display-mode button.v2-theme-toggle { width: 44px; height: 44px; }
             .partner-tabs > .tab-page { padding: 0; }
             .logoutBlock, .commerce-account-bar {
                 justify-content: center;
@@ -3504,7 +3514,7 @@ table.listTable {
 }
 
 @media print {
-    .v2-cell-dialog[open] {
+    .v2-partner .v2-display-mode, .v2-cell-dialog[open] {
         display: none;
     }
     .printing.v2-content {

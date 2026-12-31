@@ -1393,6 +1393,12 @@ select.tab-control option {
       max-height: 56px; }
     body.v2-partner.commerce-theme .externalPage > header {
       --commerce-banner-height: auto; }
+    body.v2-partner .v2-content > .v2-display-mode {
+      float: right;
+      margin-left: 6px; }
+      body.v2-partner .v2-content > .v2-display-mode button.v2-theme-toggle {
+        width: 40px;
+        height: 38px; }
     body.v2-partner .externalPage #maincontent.hasLogoutBlock {
       padding: 0 !important; }
     body.v2-partner #maincontent.hasLogoutBlock > .centerContent {
@@ -1429,6 +1435,9 @@ select.tab-control option {
         body.v2-partner .commerce-account-bar > a.linkWithIcon.selected-external-tab {
           color: var(--ui-accent-text) !important;
           background-color: var(--ui-accent-soft); }
+      body.v2-partner.narrow .v2-content > .v2-display-mode button.v2-theme-toggle {
+        width: 44px;
+        height: 44px; }
       body.v2-partner.narrow .partner-tabs > .tab-page {
         padding: 0; }
       body.v2-partner.narrow .logoutBlock,
@@ -4153,6 +4162,7 @@ table.listTable {
       border-radius: 6px; } }
 
 @media print {
+  .v2-partner .v2-display-mode,
   .v2-cell-dialog[open] {
     display: none; }
 

@@ -50,6 +50,17 @@ class cms_ExternalWrapper extends plg_ProtoWrapper
     }
     
     
+    /** Формата се подготвя преди да се зададе partnerPortalV2 при рендирането на табовете. */
+    public static function isPartnerPortalV2($mvc)
+    {
+        return $mvc->hasPlugin(__CLASS__)
+            && !Mode::isReadOnly() && !Mode::is('text', 'plain') && !Mode::is('exporting') && !Mode::is('renderForLlm')
+            && (!Mode::get('wrapper') || Mode::is('wrapper', 'cms_page_External'))
+            && haveRole('partner') && core_Users::isContractor()
+            && core_page_Wrapper::getInternalTheme() === 'core_page_InternalV2';
+    }
+
+
     /**
      * Извиква се след рендирането на 'опаковката' на мениджъра
      */
@@ -62,11 +73,7 @@ class cms_ExternalWrapper extends plg_ProtoWrapper
             return;
         }
         
-        // Само страниците с партньорските табове следват вътрешната тема.
-        $v2 = !Mode::isReadOnly() && !Mode::is('text', 'plain') && !Mode::is('exporting') && !Mode::is('renderForLlm')
-            && (!Mode::get('wrapper') || Mode::is('wrapper', 'cms_page_External'))
-            && haveRole('partner') && core_Users::isContractor()
-            && core_page_Wrapper::getInternalTheme() === 'core_page_InternalV2';
+        $v2 = self::isPartnerPortalV2($invoker);
         if ($v2) {
             $this->htmlClass = 'partner-tabs';
         }
@@ -79,7 +86,8 @@ class cms_ExternalWrapper extends plg_ProtoWrapper
         if ($tpl instanceof core_ET) {
             if ($v2) {
                 Mode::set('partnerPortalV2');
-                $tpl->prepend("<div id='main-container' class='v2-content'>");
+                $tpl->prepend(new ET("<div id='main-container' class='v2-content'><span class='v2-display-mode'>[#1#]</span>",
+                    core_page_InternalV2::getThemeToggle()));
             } else {
                 $tpl->prepend("<div class = 'contractorExtHolder'>");
             }
