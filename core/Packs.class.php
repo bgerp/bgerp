@@ -16,6 +16,9 @@
  */
 class core_Packs extends core_Manager
 {
+    // Време за инсталиране или зареждане на данни на един пакет, в секунди.
+    const SETUP_TIME_LIMIT = 400;
+
     /**
      * Заглавие на модела
      */
@@ -821,8 +824,7 @@ class core_Packs extends core_Manager
      */
     public function setupPack($pack, $version = 0, $force = true, $loadData = false, $verbose = true)
     {
-        // Максиламно време за инсталиране на пакет
-        set_time_limit(400);
+        set_time_limit(self::SETUP_TIME_LIMIT);
         
         // Забраняваме кеша на кода
         ini_set('opcache.enable', false);
@@ -853,23 +855,32 @@ class core_Packs extends core_Manager
 
 
     /**
+     * Записва целия фрагмент между две четения на журнала.
+     */
+    public static function appendSetupLog($html)
+    {
+        for ($i = 0; $i <= 100; $i++) {
+            $written = @file_put_contents(EF_SETUP_LOG_PATH, $html, FILE_APPEND | LOCK_EX);
+            if ($written !== false) {
+                return $written === strlen($html);
+            }
+            usleep(1000);
+        }
+
+        return false;
+    }
+
+
+    /**
      * Инсталира пакета и зависимостите му след проверката за повторно влизане.
      */
     private function installPackage($pack, $version, $force, $loadData, $verbose)
     {
-        $i = 0;
-        
         global $setupFlag;
         
         // Ако е пуснат от сетъп-а записваме в Лог-а
         if ($setupFlag) {
-            do {
-                $res = @file_put_contents(EF_SETUP_LOG_PATH, "<h2>Инсталиране на {$pack} ... </h2>", FILE_APPEND | LOCK_EX);
-                if ($res !== false) {
-                    break;
-                }
-                usleep(1000);
-            } while ($i++ < 100);
+            self::appendSetupLog("<h2>Инсталиране на {$pack} ... </h2>");
         }
         
         // Проверка дали Setup класа съществува
@@ -993,15 +1004,7 @@ class core_Packs extends core_Manager
                 $res = substr($res, strpos($res, '</h2>') + 5);
             }
             
-            do {
-                $written = @file_put_contents(EF_SETUP_LOG_PATH, $res, FILE_APPEND | LOCK_EX);
-                if ($written !== false) {
-                    break;
-                }
-                usleep(1000);
-            } while ($i++ < 100);
-            
-            if ($written === false) {
+            if (!self::appendSetupLog($res)) {
                 core_ProtoSetup::$setupFailed = true;
             }
             unset($res);

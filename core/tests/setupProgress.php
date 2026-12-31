@@ -33,6 +33,10 @@ register_shutdown_function(function () {
     if (is_file(EF_SETUP_LOG_PATH . '.rows')) unlink(EF_SETUP_LOG_PATH . '.rows');
 });
 class core_Session { public static $mute; }
+class core_SystemLock
+{
+    static function getLockInfo() { return array(time() - 65, 120, 'Зареждане на данни · demo </script>'); }
+}
 class Debug { public static function log($message) {} }
 function gitCurrentBranch($path, &$log) { return BGERP_GIT_BRANCH; }
 function gitHasNewVersion($path, &$log, $branch) { return !empty($GLOBALS['newVersion']); }
@@ -107,6 +111,11 @@ $html = renderProgress(array($normal), 'success');
 checkProgress(strpos($html, '?SetupKey=demo&amp;step=2&amp;update=all') !== false, 'Final update link must replace the progress step');
 $html = renderProgress(array("<li>\"</script><script>unexpected()</script>\xFF</li>"), 'failed');
 checkProgress(strpos($html, '<script>unexpected()') === false && strpos($html, 'unexpected()') !== false, 'Keep malformed text inside the log');
+
+$html = renderProgress(array('<li>Начало</li>', '', '', '', '<li>Край</li>'), 'success');
+checkProgress(substr_count($html, 'window.setupPulse = Date.now()') === 4, 'Keep the connection alive even without new log entries');
+checkProgress(strpos($html, 'Зареждане на данни · demo') !== false && strpos($html, 'demo </script>') === false, 'Show current operation as text');
+checkProgress(substr_count($html, 'part.innerHTML = ') === 2 && strpos($html, "'100%'") !== false, 'Quiet reads add no log rows and allow completion');
 
 $html = renderProgress(array($missing), 'success');
 checkProgress(strpos($html, "class='wrn'") !== false && strpos($html, 'seo_Visits') !== false, 'Legacy red row prevents an unqualified success');

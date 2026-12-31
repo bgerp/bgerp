@@ -75,6 +75,15 @@ class core_SystemLock
     
     
     /**
+     * Начало, срок и текуща операция. Приключилият процес може вече да е изтрил файла.
+     */
+    public static function getLockInfo()
+    {
+        return array_pad(explode("\n", (string) @file_get_contents(self::getPath()), 3), 3, null);
+    }
+
+
+    /**
      * Дали сетъп-лога е активен и не трябва да се изпълняват ивенти?
      */
     public static function isBlocked()
@@ -84,10 +93,7 @@ class core_SystemLock
             clearstatcache(true, $setupLockFile);
             $at = time() - filemtime($setupLockFile);
 
-            $lockParts = explode("\n", (string) file_get_contents($setupLockFile), 3);
-            $startTime = $lockParts[0] ?? null;
-            $lockTime = $lockParts[1] ?? null;
-            $msg = $lockParts[2] ?? null;
+            list(, $lockTime) = self::getLockInfo();
             
             if (!$lockTime > 0) {
                 $lockTime = BGERP_SYSTEM_LOCK_TIME;
@@ -133,11 +139,7 @@ class core_SystemLock
     public static function stopIfBlocked()
     {
         if (self::isBlocked()) {
-            $setupLockFile = self::getPath();
-            $lockParts = explode("\n", (string) file_get_contents($setupLockFile), 3);
-            $startTime = $lockParts[0] ?? null;
-            $lockTime = $lockParts[1] ?? null;
-            $msg = $lockParts[2] ?? null;
+            list($startTime, $lockTime, $msg) = self::getLockInfo();
             header('HTTP/1.1 503 Service Temporarily Unavailable');
             header('Status: 503 Service Temporarily Unavailable');
             header('Retry-After: ' . ($lockTime + 100));
