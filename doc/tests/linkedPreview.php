@@ -67,8 +67,9 @@ class core_Packs
 class doc_Threads
 {
     public static $allowed = array(101 => true);
+    public static $checks = 0;
     /** Разделя нормалния достъп до нишката от pSingle. */
-    public static function haveRightFor($action, $id, $userId = null) { return self::$allowed[$id] ?? false; }
+    public static function haveRightFor($action, $id, $userId = null) { self::$checks++; return self::$allowed[$id] ?? false; }
 }
 class Mode
 {
@@ -270,5 +271,15 @@ check($product->haveRightFor('single', 102), 'The redirected request sees the se
 Mode::$values['saveObjectsToCid'] = 101;
 check($product->getSingleUrlArray(102)[1] === 'pSingle', 'A cached offer keeps a link usable in the next session');
 check($product->getSingleUrlArray(101)[1] === 'single', 'Ordinary access keeps a direct link');
+
+// Първият преглед в заявката е временен, следващият разчита на запазените права.
+previewFixture();
+core_Cache::$entries = array();
+check($product->haveRightFor('single', 101), 'Ordinary access is cached for the next request');
+core_Manager::on_Shutdown($product);
+Mode::$values['allowedContainers'][102] = 102;
+check($product->haveRightFor('single', 102), 'A temporary preview can be the first check in the request');
+$before = doc_Threads::$checks;
+check($product->haveRightFor('single', 101) && doc_Threads::$checks === $before, 'A temporary preview does not bypass cached rights for other products');
 
 echo "OK: {$checks} linked preview checks\n";

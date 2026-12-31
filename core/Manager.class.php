@@ -1575,8 +1575,15 @@ class core_Manager extends core_Mvc
             $userId = core_Users::getCurrent();
         }
 
-        $key = crc32("{$className}|{$action}") . "|" . (is_scalar($id) ? $id : serialize($id)) . "|" . crc32(serialize($rec));
         $duration = (int) $self->cacheRightsDuration;
+        if ($duration > 0 && $userId > 0 && !isset(self::$cacheRights[$userId])) {
+            self::$cacheRights[$userId] = core_Cache::get('RightsForObject', $userId);
+            if (!is_array(self::$cacheRights[$userId])) {
+                self::$cacheRights[$userId] = array();
+            }
+        }
+
+        $key = crc32("{$className}|{$action}") . "|" . (is_scalar($id) ? $id : serialize($id)) . "|" . crc32(serialize($rec));
         // Временният преглед зависи от сесията. Не споделяме решението между сесии
         // и не ползваме предишен отказ, ако разрешението е дадено в същата заявка.
         if (isset($id, $self->canPsingle) && $self instanceof core_Master && in_array(strtolower($action), array('single', 'psingle'), true)) {
@@ -1587,13 +1594,6 @@ class core_Manager extends core_Mvc
             }
         }
         $expiration = time() + $duration;
-
-        if ($duration > 0 && $userId > 0 && !isset(self::$cacheRights[$userId])) {
-            self::$cacheRights[$userId] = core_Cache::get('RightsForObject', $userId);
-            if (!is_array(self::$cacheRights[$userId])) {
-                self::$cacheRights[$userId] = array();
-            }
-        }
 
         // При нулев срок кешът важи само за текущия хит.
         if (!isset(self::$cacheRights[$userId][$key]) || !isset($id) ||
