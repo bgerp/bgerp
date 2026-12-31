@@ -131,7 +131,6 @@ class core_page_InternalV2 extends core_page_InternalModern
         
         // JS: помощните функции от старата тема + поведението на новия лейаут
         $this->push('js/modernTheme.js', 'JS');
-        self::pushThemeScripts($this);
         
         // Хедъри за контрол на кеша
         $this->push('Cache-Control: private, max-age=0', 'HTTP_HEADER');
@@ -159,7 +158,33 @@ class core_page_InternalV2 extends core_page_InternalModern
         
         // Вкарваме съдържанието
         $this->replace(static::getTemplate(), 'PAGE_CONTENT');
-        
+        self::initPage($this);
+        jquery_Jquery::run($this, 'scrollToHash();');
+
+        if (Mode::is('screenMode', 'narrow')) {
+            jquery_Jquery::run($this, 'checkForElementWidthChange();');
+            jquery_Jquery::run($this, 'sumOfChildrenWidth();');
+        }
+
+        $this->prepareNotifications();
+
+        $hasAida = $this->canUseAida();
+        $menu = bgerp_Menu::getMenuObject();
+        // Скриваме диалозите от „Документи“ само когато са достъпни от панела.
+        if ($hasAida) {
+            foreach ($menu as $key => $item) {
+                if ($item->ctr === 'ai_Dialogs') unset($menu[$key]);
+            }
+        }
+        $this->replace(self::renderMenu($menu), 'V2_MENU');
+        $this->prepareSidePanel($hasAida);
+    }
+
+
+    /** Скриптове и преводи за вътрешната страница и партньорския портал. */
+    public static function initPage($page)
+    {
+        self::pushThemeScripts($page);
         $comboLabels = array(
             'clear' => tr('Изчисти||Clear'),
             'searching' => tr('Търсене…||Searching…'),
@@ -179,26 +204,7 @@ class core_page_InternalV2 extends core_page_InternalModern
             'expand' => tr('Разгъни блока||Expand block'),
             'active' => tr('Активни известия на тази страница||Active notifications on this page'),
         );
-        jquery_Jquery::run($this, 'v2Init(' . json_encode($comboLabels) . ', ' . json_encode($cellLabels) . ', ' . sbf('css/modern-v2-editor.css') . ', ' . json_encode($uiLabels) . ');');
-        jquery_Jquery::run($this, 'scrollToHash();');
-        
-        if (Mode::is('screenMode', 'narrow')) {
-            jquery_Jquery::run($this, 'checkForElementWidthChange();');
-            jquery_Jquery::run($this, 'sumOfChildrenWidth();');
-        }
-        
-        $this->prepareNotifications();
-        
-        $hasAida = $this->canUseAida();
-        $menu = bgerp_Menu::getMenuObject();
-        // Скриваме диалозите от „Документи“ само когато са достъпни от панела.
-        if ($hasAida) {
-            foreach ($menu as $key => $item) {
-                if ($item->ctr === 'ai_Dialogs') unset($menu[$key]);
-            }
-        }
-        $this->replace(self::renderMenu($menu), 'V2_MENU');
-        $this->prepareSidePanel($hasAida);
+        jquery_Jquery::run($page, 'v2Init(' . json_encode($comboLabels) . ', ' . json_encode($cellLabels) . ', ' . sbf('css/modern-v2-editor.css') . ', ' . json_encode($uiLabels) . ');');
     }
 
 
@@ -450,6 +456,20 @@ class core_page_InternalV2 extends core_page_InternalModern
     }
     
     
+    /** Превключвател за светъл и тъмен изглед. */
+    public static function getThemeToggle()
+    {
+        return ht::createElement('button', array(
+            'type' => 'button', 'class' => 'v2-theme-toggle v2-icon-btn',
+            'data-dark' => tr('Включване на тъмната тема||Switch to dark theme'),
+            'data-light' => tr('Включване на светлата тема||Switch to light theme'),
+        ), "<svg width='20' height='20' viewBox='0 0 24 24' fill='none' stroke='currentColor' stroke-width='2' stroke-linecap='round' stroke-linejoin='round' aria-hidden='true'>
+                <path class='v2-moon' d='M20.9 13A9 9 0 0 1 11 3.1 9 9 0 1 0 20.9 13Z'/>
+                <g class='v2-sun'><circle cx='12' cy='12' r='4'/><path d='M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19M5 19l1.5-1.5m11-11L19 5'/></g>
+            </svg>");
+    }
+
+
     /**
      * Връща шаблона за страницата
      *
@@ -459,17 +479,10 @@ class core_page_InternalV2 extends core_page_InternalModern
     public static function getTemplate()
     {
         debug::log('StartTemplate');
-        
+
         $data = new stdClass();
         $data->avatar = avatar_Plugin::getImg(core_Users::getCurrent(), null, 32);
-        $data->themeToggle = ht::createElement('button', array(
-            'type' => 'button', 'class' => 'v2-theme-toggle v2-icon-btn',
-            'data-dark' => tr('Включване на тъмната тема||Switch to dark theme'),
-            'data-light' => tr('Включване на светлата тема||Switch to light theme'),
-        ), "<svg width='20' height='20' viewBox='0 0 24 24' fill='none' stroke='currentColor' stroke-width='2' stroke-linecap='round' stroke-linejoin='round' aria-hidden='true'>
-                <path class='v2-moon' d='M20.9 13A9 9 0 0 1 11 3.1 9 9 0 1 0 20.9 13Z'/>
-                <g class='v2-sun'><circle cx='12' cy='12' r='4'/><path d='M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19M5 19l1.5-1.5m11-11L19 5'/></g>
-            </svg>");
+        $data->themeToggle = self::getThemeToggle();
         
         $key = 'intrnalV2Tpl-' . filemtime(__FILE__);
         

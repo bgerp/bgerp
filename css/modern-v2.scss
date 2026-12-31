@@ -29,6 +29,7 @@ $ui-text-soft: var(--ui-text-soft);
 $ui-text-muted: var(--ui-text-muted);
 $ui-link: var(--ui-link);
 $ui-link-hover: var(--ui-link-hover);
+$ui-title-gradient: unquote("linear-gradient(to right, var(--ui-accent-soft), var(--ui-form-title-end))");
 $ui-radius: 8px;
 $ui-radius-sm: 6px;
 $ui-radius-lg: 12px;
@@ -1547,6 +1548,110 @@ select.tab-control, select.tab-control option {
     padding-top: 0;
 }
 
+/* Партньорският портал запазва банера, менюто и връзките на сайта. */
+@media screen {
+    body.v2-partner {
+        &, .background-holder, .externalPage #maincontent {
+            background-color: $ui-canvas !important;
+        }
+        &:has(.doc_Containers > .thread-opened) .externalPage #maincontent {
+            background-color: var(--ui-thread-opened) !important;
+        }
+        .externalPage {
+            font: inherit;
+            color: $ui-text;
+        }
+        #all {
+            min-width: 0;
+            border: none;
+            #cmsTop {
+                display: flex;
+                align-items: center;
+                flex-wrap: wrap;
+                background-color: var(--ui-accent-strong) !important;
+                .app-name, .app-subtitle {
+                    position: static;
+                    margin: 0 16px;
+                    font: inherit;
+                    color: #fff;
+                    overflow-wrap: anywhere;
+                    text-shadow: none;
+                }
+                .app-name { font-size: 1.25em !important; font-weight: 700; }
+                > .headerImg, .fadein {
+                    order: 1;
+                    margin-left: auto;
+                    max-width: 100%;
+                }
+                .headerImg { width: auto; max-height: 100px; object-fit: contain; }
+            }
+        }
+        &.narrow #all #cmsTop .headerImg { max-height: 56px; }
+        &.commerce-theme .externalPage > header { --commerce-banner-height: auto; }
+        .externalPage #maincontent.hasLogoutBlock { padding: 0 !important; }
+        #maincontent.hasLogoutBlock > .centerContent { padding-top: 0; }
+        .logoutBlock, .commerce-account-bar {
+            position: static;
+            display: flex;
+            flex-wrap: wrap;
+            justify-content: flex-end;
+            align-items: center;
+            gap: 4px;
+            padding: 4px 10px;
+            background: $ui-surface;
+            border: none;
+            border-bottom: 1px solid $ui-border;
+            border-radius: 0;
+            box-shadow: none;
+            font-size: 0.93em;
+            > a.linkWithIcon {
+                color: $ui-text-soft !important;
+                padding: 0 8px 0 30px !important;
+                background-position: 8px center !important;
+                line-height: 36px;
+                border: none !important;
+                border-radius: $ui-radius-sm;
+                overflow-wrap: anywhere;
+                &:hover { background-color: $ui-bg-hover; opacity: 1; }
+                &.selected-external-tab {
+                    color: var(--ui-accent-text) !important;
+                    background-color: var(--ui-accent-soft);
+                }
+            }
+        }
+        &.narrow {
+            .partner-tabs > .tab-page { padding: 0; }
+            .logoutBlock, .commerce-account-bar {
+                justify-content: center;
+                font-size: 14px;
+                padding: 4px;
+                gap: 0;
+                > a.linkWithIcon {
+                    padding: 0 5px 0 25px !important;
+                    background-position: 5px center !important;
+                }
+            }
+        }
+        #nCntLink .noNtf, #nCntLink.noNtf { display: none; }
+        #notificationCountStatus a, #nCntLink .haveNtf, #nCntLink.haveNtf {
+            position: static;
+            padding: 2px 6px;
+            border: none !important;
+            border-radius: $ui-radius-sm;
+            box-shadow: none;
+            color: #fff !important;
+            background: $st-rejected;
+            font-size: 12px;
+            font-weight: 700;
+        }
+        .v2-content .vertical .formTable { margin: 0; padding: 0; }
+        .v2-content .path-title span.linkWithIcon { color: $ui-text-muted !important; }
+    }
+    html.v2-dark body.v2-partner .vertical {
+        --ui-control: var(--ui-bg-soft);
+    }
+}
+
 
 /* =========================================================================
    Състояния на редове, етикети и връзки
@@ -2685,7 +2790,7 @@ $ui-touch-control-height: 38px;
 // Формите за създаване и редакция имат лек оттенък на активния цвят; филтрите остават сиви, за да води списъкът
 @media screen {
     .modern-v2 form .vertical .formTitle {
-        background: unquote("linear-gradient(to right, var(--ui-accent-soft), var(--ui-form-title-end))") !important;
+        background: $ui-title-gradient !important;
         color: var(--ui-accent-text) !important;
         a { color: var(--ui-accent-text) !important; }
     }
@@ -6860,6 +6965,36 @@ $v2-filter-width: unquote("calc(var(--two-cols-filter-width, 0px)*1 - var(--two-
     }
 }
 
+/* Секции във визитките и профила - заглавен ред вместо рамка. */
+@mixin v2-cover-section {
+    border: none;
+    border-radius: 0;
+    margin: 0 0 14px;
+    padding: 0;
+    background: none;
+    min-width: 0;
+    > legend.groupTitle {
+        display: block;
+        width: 100%;
+        box-sizing: border-box;
+        padding: 0 0 5px;
+        margin: 0 0 8px;
+        border-bottom: 1px solid $ui-border;
+        border-radius: 0;
+        font-size: 0.78em;
+        font-weight: 600;
+        text-transform: uppercase;
+        letter-spacing: 0.05em;
+        color: $ui-text-muted;
+        white-space: normal;
+        a.linkWithIcon {
+            vertical-align: middle;
+            text-transform: none;
+            letter-spacing: 0;
+        }
+    }
+}
+
 div.folder-cover {
     background: $ui-surface !important;
     border: 1px solid $ui-border;
@@ -6937,34 +7072,8 @@ div.folder-cover {
         }
     }
 
-    /* секциите са със заглавие-ред вместо рамка */
     > fieldset.detail-info, > .inner-folder > fieldset.detail-info {
-        border: none;
-        border-radius: 0;
-        margin: 0 0 14px;
-        padding: 0;
-        background: none;
-        min-width: 0;
-        > legend.groupTitle {
-            display: block;
-            width: 100%;
-            box-sizing: border-box;
-            padding: 0 0 5px;
-            margin: 0 0 8px;
-            border-bottom: 1px solid $ui-border;
-            border-radius: 0;
-            font-size: 0.78em;
-            font-weight: 600;
-            text-transform: uppercase;
-            letter-spacing: 0.05em;
-            color: $ui-text-muted;
-            white-space: normal;
-            a.linkWithIcon {
-                vertical-align: middle;
-                text-transform: none;
-                letter-spacing: 0;
-            }
-        }
+        @include v2-cover-section;
     }
     .groupList {
         font-size: 0.95em;
@@ -7092,16 +7201,18 @@ div.folder-cover.cms-cover {
             .groupList td.dt + td { overflow-wrap: anywhere; }
             .block_title, .group-link, .groupTitle { white-space: normal; }
         }
+        .user-profile .colabFolders {
+            overflow-x: auto;
+            // Списъкът е с една колона и не изисква зададените от шаблона 440px.
+            > table { min-width: 0 !important; }
+        }
+    }
+    .narrow .v2-content, .v2-partner .v2-content {
         .user-profile {
             display: block;
             background: $ui-surface !important;
             border: 1px solid $ui-border;
             border-radius: $ui-radius;
-            .colabFolders {
-                overflow-x: auto;
-                // Списъкът е с една колона и не изисква зададените от шаблона 440px.
-                > table { min-width: 0 !important; }
-            }
             .user-title {
                 height: auto;
                 padding: 12px;
@@ -7118,16 +7229,89 @@ div.folder-cover.cms-cover {
             }
             .profile-image > div, .profile-image > a {
                 position: static;
-                width: 60px;
-                height: 60px;
+                --avatar-size: 60px;
+                width: var(--avatar-size);
+                height: var(--avatar-size);
                 border: 2px solid $ui-surface;
-                .v2-avatar-initial { --avatar-size: 60px; }
+                .v2-avatar-initial { --avatar-size: inherit; }
             }
             .detail-info {
                 line-height: 1.45;
                 .groupTitle { background: $ui-surface; }
             }
         }
+    }
+    // В партньорския портал профилът съдържа контакти, данни за вход и фирми.
+    body.v2-partner .v2-content .user-profile {
+        box-sizing: border-box;
+        width: 34em;
+        max-width: 100%;
+        border-radius: $ui-radius-lg;
+        box-shadow: $ui-shadow;
+        overflow-wrap: anywhere;
+        .user-title {
+            background: $ui-title-gradient !important;
+            border-bottom: 1px solid $ui-border;
+            border-radius: $ui-radius-lg $ui-radius-lg 0 0;
+            .nickBlock { flex: 1; }
+            .user-name {
+                display: flex;
+                justify-content: space-between;
+                align-items: center;
+                gap: 8px;
+                font-size: 1.2em;
+                line-height: 1.3;
+            }
+            .profile-editLink a {
+                display: block;
+                width: 32px;
+                height: 32px;
+                padding: 0 !important;
+                background-position: center;
+                background-color: $ui-control;
+                border: 1px solid $ui-control-border;
+                border-radius: $ui-radius-sm;
+                &:hover, &:focus { background-color: $ui-control-hover; }
+            }
+        }
+        .v2-avatar-initial { background: $ui-surface; }
+        .inner-holder { padding: 14px 12px 0; }
+        .inner-holder > fieldset.detail-info {
+            @include v2-cover-section;
+            font-size: 1em;
+            > legend.groupTitle {
+                color: var(--ui-accent-text);
+                background: none;
+            }
+        }
+        .groupList > table {
+            width: 100%;
+            td { padding: 3px 0; overflow-wrap: anywhere; }
+            td.dt {
+                width: 36%;
+                padding-right: 12px;
+                text-align: left;
+                line-height: 1.5;
+                white-space: normal;
+                color: $ui-text-soft;
+            }
+        }
+        .profile-companies {
+            tr {
+                display: flex;
+                flex-wrap: wrap;
+                justify-content: space-between;
+            }
+            tr + tr { border-top: 1px solid $ui-border; }
+            .groupList td.dt { width: auto; color: $ui-text !important; }
+        }
+    }
+    body.wide.v2-partner .v2-content .user-profile {
+        .user-title { padding: 16px 20px; gap: 16px; }
+        .user-title .user-name { font-size: 1.35em; }
+        .profile-image > div { --avatar-size: 72px; }
+        .inner-holder { padding: 18px 20px 2px; }
+        .detail-info:not(.profile-companies) .groupList td.dt { width: 32%; }
     }
 }
 

@@ -11,6 +11,18 @@ function v2Init(comboLabels, cellLabels, editorCss, uiLabels) {
     v2InitComboSuggestions(comboLabels);
     v2InitCellPreviews(cellLabels);
     document.addEventListener('pointerdown', v2StartDragScroll);
+
+    // След Escape полето запазва фокуса и следващият клик не предизвиква focus.
+    $(document).on('click', 'input.is-datepick:not(.combo), input.hasDatepick:not(.combo)', function () {
+        if (!this.disabled && !this.readOnly) $(this).datepick('show');
+    });
+
+    // Партньорите ползват навигацията и търсенето на сайта.
+    if (document.body.classList.contains('v2-partner')) {
+        v2InitForms(uiLabels);
+        if (document.body.classList.contains('narrow')) v2InitTabRows();
+        return;
+    }
     var $app = $('#main-container');
     var isNarrow = function () {
         return $('body').hasClass('narrow') || $(window).width() < 900;
@@ -27,11 +39,6 @@ function v2Init(comboLabels, cellLabels, editorCss, uiLabels) {
     setTimeout(function () {
         $app.addClass('v2-ready');
     }, 50);
-
-    // След Escape полето запазва фокуса и следващият клик не предизвиква focus.
-    $(document).on('click', 'input.is-datepick:not(.combo), input.hasDatepick:not(.combo)', function () {
-        if (!this.disabled && !this.readOnly) $(this).datepick('show');
-    });
 
     $('.v2-sidebar-toggle').on('click', function (e) {
         e.preventDefault();

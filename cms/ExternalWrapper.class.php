@@ -62,13 +62,27 @@ class cms_ExternalWrapper extends plg_ProtoWrapper
             return;
         }
         
+        // Само страниците с партньорските табове следват вътрешната тема.
+        $v2 = !Mode::isReadOnly() && !Mode::is('text', 'plain') && !Mode::is('exporting') && !Mode::is('renderForLlm')
+            && (!Mode::get('wrapper') || Mode::is('wrapper', 'cms_page_External'))
+            && haveRole('partner') && core_Users::isContractor()
+            && core_page_Wrapper::getInternalTheme() === 'core_page_InternalV2';
+        if ($v2) {
+            $this->htmlClass = 'partner-tabs';
+        }
+
         // Рендиране на обвивката от бащата
         Mode::push('externalWrapper', true);
         parent::on_AfterRenderWrapping($invoker, $tpl, $blankTpl, $data);
         
         // Обграждаме обвивката със div
         if ($tpl instanceof core_ET) {
-            $tpl->prepend("<div class = 'contractorExtHolder'>");
+            if ($v2) {
+                Mode::set('partnerPortalV2');
+                $tpl->prepend("<div id='main-container' class='v2-content'>");
+            } else {
+                $tpl->prepend("<div class = 'contractorExtHolder'>");
+            }
             $tpl->append('</div>');
         }
         Mode::pop('externalWrapper');
