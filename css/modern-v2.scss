@@ -80,6 +80,8 @@ $aida-color: #267d83;
 }
 
 @mixin v2-field-icons($stroke) {
+    --ui-select-arrow: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16'%3E%3Cpath fill='%23#{$stroke}' d='M4 6h8l-4 5z'/%3E%3C/svg%3E");
+    --ui-duration-icon: url("data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 24 24%27 fill=%27none%27 stroke=%27%23#{$stroke}%27 stroke-width=%272%27 stroke-linecap=%27round%27 stroke-linejoin=%27round%27%3E%3Ccircle cx=%2712%27 cy=%2714%27 r=%278%27/%3E%3Cpath d=%27M10 2h4M12 2v4M18 8l2 -2M12 14l3 -3%27/%3E%3C/svg%3E");
     --ui-location-icon: url("data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 width=%2716%27 height=%2716%27 viewBox=%270 0 24 24%27 fill=%27none%27 stroke=%27%23#{$stroke}%27 stroke-width=%272%27 stroke-linejoin=%27round%27%3E%3Cpath d=%27M20 10c0 5-8 12-8 12S4 15 4 10a8 8 0 1 1 16 0Z%27/%3E%3Ccircle cx=%2712%27 cy=%2710%27 r=%273%27/%3E%3C/svg%3E");
     --ui-combo-arrow: url("data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 width=%2716%27 height=%2716%27 viewBox=%270 0 24 24%27 fill=%27none%27 stroke=%27%23#{$stroke}%27 stroke-width=%272%27 stroke-linecap=%27round%27 stroke-linejoin=%27round%27%3E%3Cpath d=%27M6 9l6 6 6 -6%27/%3E%3C/svg%3E");
     --ui-calendar-icon: url("data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 width=%2716%27 height=%2716%27 viewBox=%270 0 24 24%27 fill=%27none%27 stroke=%27%23#{$stroke}%27 stroke-width=%272%27 stroke-linecap=%27round%27 stroke-linejoin=%27round%27%3E%3Cpath d=%27M4 7a2 2 0 0 1 2 -2h12a2 2 0 0 1 2 2v12a2 2 0 0 1 -2 2h-12a2 2 0 0 1 -2 -2z%27/%3E%3Cpath d=%27M16 3v4%27/%3E%3Cpath d=%27M8 3v4%27/%3E%3Cpath d=%27M4 11h16%27/%3E%3Cpath d=%27M11 15h1%27/%3E%3Cpath d=%27M12 15v3%27/%3E%3C/svg%3E");
@@ -87,6 +89,8 @@ $aida-color: #267d83;
 
 /* Ползва се и от документите, които остават като на хартия в тъмен режим (v2-paper). */
 @mixin v2-light-palette {
+    @include v2-field-icons('4b5563');
+    --ui-clear-invert: 0;
     --ui-canvas: #f4f5f7;
     --ui-thread-opened: #e2f3e7;
     --ui-thread-meta: var(--ui-surface);
@@ -120,7 +124,6 @@ $aida-color: #267d83;
 
 /* Светла палитра. core_page_InternalV2 задава акцента в :root според цвета на домейна. */
 html {
-    @include v2-field-icons('4b5563');
     @include v2-light-palette;
     --theme-color: #2a6db0;
     --ui-accent: #2a6db0;
@@ -143,6 +146,7 @@ html {
 @media screen {
     html.v2-dark {
         @include v2-field-icons('c1ccdc');
+        --ui-clear-invert: 1;
         color-scheme: dark;
         --ui-canvas: #101722;
         --ui-thread-opened: #12291f;
@@ -2436,10 +2440,26 @@ input[type="checkbox"], input[type="radio"] {
     &:checked + label { text-shadow: none; }
 }
 
-// Същата стрелка като при единичния избор в Select2 и в двете палитри.
+// Обикновените списъци (вкл. датника) и Select2 ползват еднакъв цвят вместо darrow.png и #888.
 @media screen {
-    .modern-v2 .select2-selection--multiple, .modern-v2 select.datepick-month-year {
-        background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16'%3E%3Cpath fill='%23888' d='M4 6h8l-4 5z'/%3E%3C/svg%3E") !important;
+    .modern-v2 select, .modern-v2 .select2-selection--multiple {
+        background-image: var(--ui-select-arrow) !important;
+    }
+    .modern-v2 select:disabled, .modern-v2 select[multiple], .modern-v2 select[size]:not([size="0"], [size="1"]),
+    .modern-v2 .select2-container--disabled .select2-selection--multiple {
+        background-image: none !important;
+    }
+    // При отваряне Select2 разменя ширините на горната и долната рамка на триъгълника.
+    .modern-v2 .select2-selection__arrow b {
+        border-color: $ui-text-soft transparent !important;
+    }
+    .modern-v2 .select2-selection__clear, .modern-v2 .select2-selection__choice__remove {
+        &::before { filter: unquote("invert(var(--ui-clear-invert))"); }
+        &:not(:hover)::before { opacity: 0.9; }
+    }
+    // При смяна на темата фонът следва знаците веднага. Запазваме подсветката при обновяване на формата.
+    .modern-v2 .select2:not(.flashElem) > .selection > .select2-selection {
+        transition: none;
     }
 }
 
@@ -2483,7 +2503,7 @@ body.modern-v2 select.combo {
 }
 
 .modern-v2 input.combo.timeDuration {
-    background-image: url("data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 24 24%27 fill=%27none%27 stroke=%27%234b5563%27 stroke-width=%272%27 stroke-linecap=%27round%27 stroke-linejoin=%27round%27%3E%3Ccircle cx=%2712%27 cy=%2714%27 r=%278%27/%3E%3Cpath d=%27M10 2h4M12 2v4M18 8l2 -2M12 14l3 -3%27/%3E%3C/svg%3E") !important;
+    background-image: var(--ui-duration-icon) !important;
     background-size: 16px 16px;
 }
 
@@ -3022,7 +3042,7 @@ $ui-touch-control-height: 38px;
 
         select:not(.combo) {
             appearance: none;
-            background-image: var(--ui-combo-arrow) !important;
+            --ui-select-arrow: var(--ui-combo-arrow);
             background-repeat: no-repeat;
             background-position: right center;
             padding-right: 20px;
@@ -8004,9 +8024,6 @@ fieldset.top-tab-content + fieldset.top-tab-content {
         .select2-container--disabled .select2-selection__rendered,
         .select2-container--disabled .select2-selection__choice {
             color: $ui-text-soft !important;
-        }
-        .select2-selection__clear::before, .select2-selection__choice__remove::before {
-            filter: unquote("invert(1)");
         }
         .select2-container--default .select2-selection--multiple .select2-selection__choice {
             background-color: $ui-bg-muted;
