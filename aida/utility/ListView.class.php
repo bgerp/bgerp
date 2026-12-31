@@ -46,7 +46,7 @@ class aida_utility_ListView
 
     const ROW_SCAN_CHUNK = 500;
 
-    const WHERE_OPS = array('eq', 'ne', 'lt', 'lte', 'gt', 'gte', 'between', 'in', 'like', 'empty', 'notEmpty', 'has');
+    const WHERE_OPS = array('eq', 'ne', 'lt', 'lte', 'gt', 'gte', 'between', 'in', 'like', 'startsWith', 'empty', 'notEmpty', 'has');
 
     const AGGREGATE_OPS = array('count', 'sum', 'avg', 'min', 'max');
 
@@ -226,7 +226,13 @@ class aida_utility_ListView
         self::releaseDateIndex($mvc, $data->query);
         if (countR($opts['sort'])) {
             $data->query->orderBy = array();
-            foreach ($opts['sort'] as $sort) {
+            foreach ($opts['sort'] as $i => $sort) {
+                $path = self::refPath($mvc, $sort['field']);
+                if ($path) {
+                    $data->query->XPR("aiSort{$i}", 'varchar', self::refExpression($path));
+                    $data->query->orderBy("aiSort{$i}", $sort['dir']);
+                    continue;
+                }
                 $data->query->orderBy(self::comparableSortField($mvc, $data, $sort['field']), $sort['dir']);
             }
             // При равни стойности редът и страниците иначе се менят от заявка на заявка
@@ -1142,6 +1148,14 @@ class aida_utility_ListView
             }
         }
 
+        // Полетата на свързани записи се четат с подзаявка към реда
+        foreach ($opts['groupBy'] as $i => $group) {
+            $path = self::refPath($mvc, $group['field']);
+            if ($path) {
+                $query->XPR("aiPath{$i}", 'varchar', self::refExpression($path));
+            }
+        }
+
         $groups = array();
         $hiddenRows = 0;
         $query->orderBy('id', 'ASC');
@@ -1180,7 +1194,7 @@ class aida_utility_ListView
 
                 $raw = array();
                 foreach ($opts['groupBy'] as $i => $group) {
-                    $raw[$i] = $rec->{$group['field']} ?? null;
+                    $raw[$i] = self::refPath($mvc, $group['field']) ? ($rec->{"aiPath{$i}"} ?? null) : ($rec->{$group['field']} ?? null);
                 }
                 $keys = self::groupKeys($mvc, $opts['groupBy'], $raw);
                 if (isset($keys['error'])) {
@@ -1256,12 +1270,14 @@ class aida_utility_ListView
     protected static function groupExpression($mvc, $group)
     {
         $formats = array('day' => '%Y-%m-%d', 'month' => '%Y-%m', 'year' => '%Y');
+        $path = self::refPath($mvc, $group['field']);
+        $expr = $path ? self::refExpression($path) : "#{$group['field']}";
         if ($group['by'] !== null) {
 
-            return "DATE_FORMAT(#{$group['field']}, '{$formats[$group['by']]}')";
+            return "DATE_FORMAT({$expr}, '{$formats[$group['by']]}')";
         }
 
-        return "#{$group['field']}";
+        return $expr;
     }
 
 
@@ -1366,7 +1382,7 @@ class aida_utility_ListView
     protected static function isListGroup($mvc, $group)
     {
         return ($group['by'] ?? null) === null
-            && in_array(self::fieldKind($mvc->getFieldType($group['field'])), array('keylist', 'users'), true);
+            && in_array(self::fieldKind(self::typeOf($mvc, $group['field'])), array('keylist', 'users'), true);
     }
 
 
@@ -1410,7 +1426,7 @@ class aida_utility_ListView
     {
         $header = array();
         foreach ($opts['groupBy'] as $group) {
-            $refMvc = ($group['by'] === null) ? self::referenceMvc($mvc->getFieldType($group['field'])) : null;
+            $refMvc = ($group['by'] === null) ? self::referenceMvc(self::typeOf($mvc, $group['field'])) : null;
             $header[] = $group['field'] . ($group['by'] ? " ({$group['by']})" : '') . ($refMvc ? " [{$refMvc}]" : '');
         }
         foreach ($opts['aggregate'] as $agg) {
@@ -1473,7 +1489,7 @@ class aida_utility_ListView
 
             return (string) $value;
         }
-        $Type = $mvc->getFieldType($group['field']);
+        $Type = self::typeOf($mvc, $group['field']);
         if (in_array(self::fieldKind($Type), array('user', 'users'), true)) {
 
             return self::nicks($value);
@@ -1536,6 +1552,19 @@ class aida_utility_ListView
     {
         foreach ($where as $cond) {
             $field = $cond['field'];
+            $path = self::refPath($mvc, $field);
+            if ($path) {
+                if (isset($path['error'])) {
+
+                    return $path;
+                }
+                $error = self::applyRefWhere($query, $path, $cond);
+                if ($error) {
+
+                    return $error;
+                }
+                continue;
+            }
             $kind = self::fieldKind($mvc->getFieldType($field));
             $isKeylist = in_array($kind, array('keylist', 'users'), true);
             if ($isKeylist && in_array($cond['op'], array('eq', 'in'), true)) {
@@ -1544,6 +1573,20 @@ class aida_utility_ListView
             }
             // like по препратка търси в заглавията на свързаните записи, не в ид-тата
             $isRefLike = ($cond['op'] === 'like') && in_array($kind, self::REFERENCE_KINDS, true);
+            // Префикс (код на държава в ДДС номер, начало на код) - само за текст, без превод на стойността
+            if ($cond['op'] === 'startsWith') {
+                $prefix = (string) (is_array($cond['value'] ?? null) ? reset($cond['value']) : ($cond['value'] ?? ''));
+                if ($kind !== 'text') {
+
+                    return array('error' => "where {$field}: startsWith is only for text fields; the field is {$kind}.");
+                }
+                if (trim($prefix) === '') {
+
+                    return array('error' => "where {$field}: startsWith needs a text.");
+                }
+                $query->where(array("#{$field} LIKE '[#1#]%'", str_replace(array('\\', '%', '_'), array('\\\\', '\%', '\_'), $prefix)));
+                continue;
+            }
             $values = array();
             foreach ((array) ($cond['value'] ?? array()) as $value) {
                 $converted = $isRefLike ? $value : self::convertValue($mvc, $field, $kind, $value);
@@ -1632,6 +1675,39 @@ class aida_utility_ListView
         }
 
         return array();
+    }
+
+
+    /**
+     * Условие върху поле на свързан запис: ид-тата на отговарящите записи се търсят с подзаявка.
+     * При ne и empty отговарят и редовете без препратка - празната препратка няма стойност.
+     *
+     * @return array|null грешка
+     */
+    protected static function applyRefWhere($query, $path, $cond)
+    {
+        $target = $path['mvc'];
+        $sub = $target->getQuery();
+        $error = self::applyWhere($target, $sub, array(array('field' => $path['field']) + $cond));
+        if (isset($error['error'])) {
+
+            return array('error' => str_replace("where {$path['field']}", "where {$cond['field']}", $error['error']));
+        }
+        $clause = $sub->getWhereAndHaving(true);
+        if (trim((string) $clause->h) !== '' || countR($sub->tables ?? array()) > 0) {
+
+            return array('error' => "where {$cond['field']}: this condition cannot be checked on the linked records.");
+        }
+        $table = $target->dbTableName;
+        $inner = "SELECT `{$table}`.`id` FROM `{$table}`" . (trim((string) $clause->w) !== '' ? " WHERE {$clause->w}" : '');
+        $ref = $path['ref'];
+        if (in_array($cond['op'], array('ne', 'empty'), true)) {
+            $query->where("#{$ref} IS NULL OR #{$ref} IN ({$inner})");
+        } else {
+            $query->where("#{$ref} IN ({$inner})");
+        }
+
+        return null;
     }
 
 
@@ -1944,7 +2020,7 @@ class aida_utility_ListView
 
                 return array('error' => $error);
             }
-            $kind = self::fieldKind($mvc->getFieldType($field));
+            $kind = self::fieldKind(self::typeOf($mvc, $field));
             if ($by !== null && (!in_array($by, array('day', 'month', 'year'), true) || !in_array($kind, array('date', 'datetime'), true))) {
 
                 return array('error' => "groupBy {$field}: by is day, month or year, only for dates.");
@@ -1967,12 +2043,102 @@ class aida_utility_ListView
 
 
     /**
+     * Поле на свързан запис - "препратка.поле", едно ниво: напр. deliveryPlaceId.countryId
+     *
+     * Препратката е ключ по ид към модел; полето е записано в базата, не е чувствително,
+     * не е скрита цена и не е списък. Празната препратка дава празна стойност - редът остава.
+     *
+     * @return array|null ['ref', 'mvc', 'field'] или ['error']; null, ако името не е път
+     */
+    protected static function refPath($mvc, $name, $param = 'where')
+    {
+        if (!is_string($name) || strpos($name, '.') === false) {
+
+            return null;
+        }
+        $parts = explode('.', $name);
+        if (countR($parts) !== 2 || $parts[0] === '' || $parts[1] === '') {
+
+            return array('error' => "{$param}: '{$name}' - give one link and one field, e.g. deliveryPlaceId.countryId.");
+        }
+        list($ref, $field) = $parts;
+        $error = self::checkField($mvc, $ref, $param);
+        if ($error) {
+
+            return array('error' => $error);
+        }
+        $refMvc = (self::fieldKind($mvc->getFieldType($ref)) === 'key') ? self::referenceMvc($mvc->getFieldType($ref)) : null;
+        if (!$refMvc) {
+
+            return array('error' => "{$param}: '{$ref}' is not a link to one record, so '{$name}' cannot be used.");
+        }
+        $target = cls::get($refMvc);
+        if (empty($target->dbTableName)) {
+
+            return array('error' => "{$param}: the records of '{$ref}' are not stored in the database.");
+        }
+        $error = self::checkField($target, $field, $param);
+        if ($error) {
+
+            return array('error' => str_replace("'{$field}'", "'{$field}' in {$refMvc}", $error));
+        }
+        if (in_array(self::fieldKind($target->getFieldType($field)), array('keylist', 'users'), true)) {
+
+            return array('error' => "{$param}: '{$name}' is a list field; only single-value fields of a linked record can be used.");
+        }
+        if (self::isHiddenPriceField($target, $field)) {
+
+            return array('error' => "{$param}: '{$name}' - its values are hidden for the executing user.");
+        }
+
+        return array('ref' => $ref, 'mvc' => $target, 'field' => $field);
+    }
+
+
+    /**
+     * Типът на поле от списъка или на поле на свързан запис
+     */
+    protected static function typeOf($mvc, $field)
+    {
+        $path = self::refPath($mvc, $field);
+        if (is_array($path) && !isset($path['error'])) {
+
+            return $path['mvc']->getFieldType($path['field']);
+        }
+
+        return $mvc->getFieldType($field);
+    }
+
+
+    /**
+     * SQL израз за полето на свързания запис; при празна препратка - NULL
+     */
+    protected static function refExpression($path)
+    {
+        $table = $path['mvc']->dbTableName;
+        $column = str::phpToMysqlName($path['field']);
+
+        // Псевдоним: при препратка към същия модел #ref трябва да е от външния ред
+        return "(SELECT `aiRefT`.`{$column}` FROM `{$table}` AS `aiRefT` WHERE `aiRefT`.`id` = #{$path['ref']})";
+    }
+
+
+    /**
      * Полето съществува, не е чувствително и (без $allowFnc) е в базата
      *
      * @return string|null грешка
      */
     protected static function checkField($mvc, $name, $param, $allowFnc = false)
     {
+        if (is_string($name) && strpos($name, '.') !== false) {
+            if (!in_array($param, array('where', 'groupBy', 'sort'), true)) {
+
+                return "{$param}: a field of a linked record ('{$name}') works only in where, groupBy and sort.";
+            }
+            $path = self::refPath($mvc, $name, $param);
+
+            return $path['error'] ?? null;
+        }
         if (!is_string($name) || $name === '' || !isset($mvc->fields[$name])) {
 
             return "{$param}: unknown field '" . (is_scalar($name) ? $name : '') . "'. Call with describe=true for the fields.";
@@ -2058,6 +2224,11 @@ class aida_utility_ListView
      */
     protected static function isHiddenPriceField($mvc, $field)
     {
+        $path = self::refPath($mvc, $field);
+        if (is_array($path) && !isset($path['error'])) {
+
+            return self::isHiddenPriceField($path['mvc'], $path['field']);
+        }
         if (!in_array($field, self::getPriceFields($mvc), true)) {
 
             return false;

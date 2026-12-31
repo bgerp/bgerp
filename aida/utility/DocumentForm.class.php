@@ -321,6 +321,9 @@ class aida_utility_DocumentForm extends aida_utility_FormSimulation
             $ctx->originId = $sourceParams['originId'] ?? $params['originId'];
         }
         $ctx->requestVars = $sourceParams + self::sourceRequestVars($mvc, $params);
+        if ($driverError = self::normalizeDriverParam($mvc, $params)) {
+            return self::schemaErr($driverError, 'invalid_params');
+        }
         $ctx->choiceParams = array_intersect_key($sourceParams + (array) $params, self::requestChoiceFields($mvc));
 
         $sourceRestriction = self::schemaSourceRestriction($mvc, $ctx, $contextHandle);
@@ -636,6 +639,10 @@ class aida_utility_DocumentForm extends aida_utility_FormSimulation
         $sourceRestriction = self::schemaSourceRestriction($mvc, $ctx, $contextHandle);
         if ($sourceRestriction) {
             return $sourceRestriction;
+        }
+
+        if ($driverError = self::normalizeDriverParam($mvc, $params)) {
+            return self::refuse($driverError, 'invalid_params');
         }
 
         $choice = self::missingRequestChoice($mvc, $ctx, $params);
@@ -1204,6 +1211,40 @@ class aida_utility_DocumentForm extends aida_utility_FormSimulation
         }
 
         return $vars;
+    }
+
+
+    /**
+     * Драйверът (напр. innerClass на артикула) се подава в URL-а като номер на клас; формата
+     * не приема името му и отказва с общо "Некоректна стойност за входен параметър".
+     * Името на съществуващ драйвер става номер, а непознатото - отказ с името на полето.
+     *
+     * @param core_Mvc $mvc
+     * @param array    $params
+     *
+     * @return string|null
+     */
+    protected static function normalizeDriverParam($mvc, &$params)
+    {
+        $name = $mvc->driverClassField ?? null;
+        if (!$name || !is_array($params) || !isset($params[$name]) || !is_scalar($params[$name])) return null;
+        $value = trim((string) $params[$name]);
+        if ($value === '' || ctype_digit($value)) return null;
+
+        $field = $mvc->getField($name, false);
+        if (is_object($field) && ($field->type ?? null) instanceof type_Class) {
+            $type = clone $field->type;
+            $type->error = null;
+            $id = $type->fromVerbal($value);
+            if ($id && empty($type->error) && ctype_digit((string) $id)) {
+                $params[$name] = (string) $id;
+
+                return null;
+            }
+        }
+        $value = mb_substr($value, 0, 100);
+
+        return "Invalid value for {$name}: \"{$value}\" is not an existing driver. Pass the numeric key of one of the {$name} options, as the create schema lists them.";
     }
 
 
