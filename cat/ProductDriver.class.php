@@ -679,8 +679,10 @@ abstract class cat_ProductDriver extends core_BaseClass
 
         $folderId = $Master->fetchField($dRec->{$Detail->masterKey}, 'folderId');
         if(haveRole('partner') && marketing_Inquiries2::haveRightFor('add', (object)array('folderId' => $folderId, 'innerClass' => $this->getClassId()))){
-            $toolbar->addLink('Ново запитване||New inquiry', array('marketing_Inquiries2', 'add', 'folderId' => $folderId, 'innerClass' => $this->getClassId(), 'proto' => $id, 'quantity1' => $packQuantity,'ret_url' => true), 'ef_icon=img/16/help_contents.png');
-       }
+            $hint = 'Ново запитване за този артикул||New inquiry about this product';
+            $toolbar->addLink('Ново запитване||New inquiry', array('marketing_Inquiries2', 'add', 'folderId' => $folderId, 'innerClass' => $this->getClassId(), 'proto' => $id, 'quantity1' => $packQuantity, 'ret_url' => true),
+                array('ef_icon' => 'img/16/comment_add.png', 'title' => $hint, 'aria-label' => tr($hint)));
+        }
     }
     
     

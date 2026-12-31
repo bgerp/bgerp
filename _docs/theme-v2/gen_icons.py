@@ -107,7 +107,7 @@ MAP = {
     'hammer_screwdriver': 'tools', 'construction-work-icon': 'crane', 'ruler': 'ruler', 'scanner': 'scan',
     'scanner2': 'scan', 'barcode-icon': 'barcode', 'barcode-search-icon': 'barcode', 'passage': 'route',
     'location_pin': 'map-pin', 'draw_island': 'map', 'compass': 'compass', 'working-travel': 'plane',
-    'anchor-image': 'photo', 'picture': 'photo', 'image': 'photo', 'pictures': 'photo', 'photos': 'photo',
+    'picture': 'photo', 'image': 'photo', 'pictures': 'photo', 'photos': 'photo',
     'extract_foreground_objects': 'photo', 'web_camera': 'camera', 'palette': 'palette', 'color_swatch_1': 'palette',
     'pipette': 'color-picker', 'vector': 'vector',
     # задачи, календар, състояния
@@ -125,7 +125,8 @@ MAP = {
     # навигация
     'back16': 'arrow-left', 'red-back': 'arrow-left', 'back': 'arrow-left', 'back-img': 'arrow-left',
     'arrow_left': 'arrow-left', 'forward16': 'arrow-right', 'arrow_right': 'arrow-right', 'next-img': 'arrow-right',
-    'application_go': 'arrow-right', 'arrow_out': 'arrow-up-right', 'arrow_up': 'arrow-up', 'up16': 'arrow-up',
+    'application_go': 'arrow-right', 'arrow_out': 'arrow-up-right', 'anchor-image': 'arrow-up-right',
+    'arrow_up': 'arrow-up', 'up16': 'arrow-up',
     'arrow_down': 'chevron-down', 'down16': 'arrow-down', 'toggle1': 'chevron-down', 'toggle2': 'chevron-up',
     'arrow_switch': 'arrows-exchange', 'arrow_switch2': 'arrows-exchange', 'shape_move_back': 'arrow-back',
     'rowtools-btn': 'caret-down', 'rowtools-btn-grey-orange': 'dots', 'dots': 'dots', 'door_in': 'door-enter',
