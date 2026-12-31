@@ -151,7 +151,7 @@ function v2Init(comboLabels, cellLabels, editorCss, uiLabels) {
     }
 
     var isEmbed = document.documentElement.classList.contains('v2-embed');
-    if (!isEmbed && cellLabels) v2InitNewDocMenu(cellLabels.close);
+    if (!isEmbed && cellLabels) v2InitMenuDialogs(cellLabels.close);
     if (!isEmbed) v2InitSidePanel($app, isNarrow);
 
     // В панела остават само действията по разговора. Другите диалози и списъците се четат на цял екран.
@@ -2055,47 +2055,69 @@ function v2ShowCellPreview(box, labels) {
 }
 
 
-/** Бутонът "Нов..." в папка отваря менюто с документи в прозорец. При проблем остава обикновената страница. */
-function v2InitNewDocMenu(closeLabel) {
+/** Бутоните "Нов..." в папка, "Добави..." в нишка и "С избраните ..." отварят менютата си в прозорец. При проблем остава обикновената страница. */
+function v2InitMenuDialogs(closeLabel) {
     if (!window.HTMLDialogElement || !HTMLDialogElement.prototype.showModal) return;
     var loading = false;
 
-    // Прихващаме преди вградения onclick на бутона, който сменя страницата
-    document.addEventListener('click', async function (e) {
-        var btn = e.target.closest && e.target.closest('[onclick*="/doc_Threads/ShowDocMenu/"]');
-        var match = btn && btn.getAttribute('onclick').match(/document\.location\s*=\s*'([^']+)'/);
-        if (!match || btn.disabled) return;
-        e.preventDefault();
-        e.stopPropagation();
+    async function open(address, className) {
         if (loading) return;
         loading = true;
         try {
-            var url = new URL(match[1], document.baseURI);
+            var url = new URL(address, document.baseURI);
             url.searchParams.set('ajax_mode', '1');
-            // Отказ от формата на новия документ връща в папката, а не в менюто
+            // Отказ от формата на новия документ връща в папката или нишката, а не в менюто
             var parentUrl = typeof getEfae == 'function' && getEfae().getParentUrl();
             if (parentUrl) url.searchParams.set('parentUrl', parentUrl);
             var response = await fetch(url);
             var result = response.ok && await response.json();
+            // Сървърът може да върне пренасочване със съобщение, напр. когато няма достъпни действия
+            var redirect = Array.isArray(result) && result.find(function (cmd) { return cmd.func === 'redirect'; });
+            if (redirect) {
+                document.location = redirect.arg.url;
+                return;
+            }
             if (!result || !result.html) throw new Error('No menu');
-            v2ShowNewDocMenu(result.html, closeLabel);
+            v2ShowMenuDialog(result.html, closeLabel, className);
         } catch (err) {
-            document.location = match[1];
+            document.location = address;
         } finally {
             loading = false;
         }
+    }
+
+    // Прихващаме преди вградения onclick на бутона, който сменя страницата
+    document.addEventListener('click', function (e) {
+        var btn = e.target.closest && e.target.closest('[onclick*="/ShowDocMenu/"]');
+        var match = btn && btn.getAttribute('onclick').match(/document\.location\s*=\s*'([^']+)'/);
+        if (!match || btn.disabled) return;
+        e.preventDefault();
+        e.stopPropagation();
+        open(match[1]);
+    }, true);
+
+    document.addEventListener('submit', function (e) {
+        var btn = e.submitter;
+        if (!btn || btn.name !== 'Cmd[with_selected]') return;
+        e.preventDefault();
+        e.stopPropagation();
+        // Същият адрес, който би отворил браузърът при изпращане на формата
+        var url = new URL(e.target.getAttribute('action'), document.baseURI);
+        url.search = new URLSearchParams(new FormData(e.target)).toString();
+        url.searchParams.append(btn.name, btn.value);
+        open(url.href, 'v2-menu-dialog-small');
     }, true);
 }
 
 
-function v2ShowNewDocMenu(html, closeLabel) {
+function v2ShowMenuDialog(html, closeLabel, className) {
     var dialog = document.createElement('dialog');
-    dialog.className = 'v2-newdoc-dialog';
-    dialog.setAttribute('aria-labelledby', 'v2-newdoc-title');
-    dialog.innerHTML = '<header><strong id="v2-newdoc-title"></strong><button type="button">×</button></header>' +
-        '<div class="v2-newdoc-content"></div>';
+    dialog.className = 'v2-menu-dialog' + (className ? ' ' + className : '');
+    dialog.setAttribute('aria-labelledby', 'v2-menu-title');
+    dialog.innerHTML = '<header><strong id="v2-menu-title"></strong><button type="button">×</button></header>' +
+        '<div class="v2-menu-content"></div>';
     var close = dialog.querySelector('header button');
-    var content = dialog.querySelector('.v2-newdoc-content');
+    var content = dialog.querySelector('.v2-menu-content');
     close.setAttribute('aria-label', closeLabel);
     close.onclick = function () { dialog.close(); };
     content.innerHTML = html;

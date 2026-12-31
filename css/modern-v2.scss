@@ -3022,9 +3022,9 @@ table.listTable {
     }
 }
 
-/* менюто "Нов документ" в прозорец (v2ShowNewDocMenu); doc/tpl/style.css не е зареден в списъка */
+/* менюто "Нов документ" в прозорец (v2ShowMenuDialog); doc/tpl/style.css не е зареден в списъка */
 @media screen {
-    .v2-newdoc-dialog {
+    .v2-menu-dialog {
         margin: auto;
         padding: 0;
         box-sizing: border-box;
@@ -3066,10 +3066,22 @@ table.listTable {
                 padding: 0 !important;
             }
         }
-        .v2-newdoc-content {
+        .v2-menu-content {
             overflow: auto;
             overscroll-behavior: contain;
             padding: 16px;
+        }
+        // Действията с избраните редове (plg_Select)
+        &.v2-menu-dialog-small { width: unquote("min(380px, 100vw - 24px)"); }
+        .no-border-table {
+            width: 100%;
+            margin: 0;
+            td { padding: 3px 0; }
+            .button {
+                width: 100%;
+                margin: 0;
+                text-align: left;
+            }
         }
         .accordian {
             max-width: none;
