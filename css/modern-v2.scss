@@ -8468,30 +8468,50 @@ fieldset.top-tab-content + fieldset.top-tab-content {
                 --form-mode-btn-bg: var(--ui-accent-soft);
             }
         }
-        .v2-changed:not(.inputError) {
-            border-color: var(--ui-accent-text) !important;
-            box-shadow: inset 3px 0 var(--ui-accent-strong-text, var(--ui-accent-strong));
+        .v2-changed:not(.inputError):not(:focus),
+        .v2-changed + .select2:not(.select2-container--focus) .select2-selection--single {
+            box-shadow: inset 3px 0 var(--ui-accent-strong-text, var(--ui-accent-strong)) !important;
         }
-        .v2-undo, .v2-field-error {
+        .v2-field-error {
             display: block;
             margin-top: 4px;
             font-size: 0.88em;
             line-height: 1.4;
             white-space: normal;
             overflow-wrap: anywhere;
+            color: var(--ui-negative, #b91c1c);
         }
         button.v2-undo {
-            max-width: unquote("min(24em, 100%)");
+            position: fixed;
+            z-index: 890;
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            width: max-content;
+            box-sizing: border-box;
+            background: $ui-surface;
+            box-shadow: $ui-shadow;
+            font-size: 14px;
+            font-weight: 500;
+            line-height: 1.4;
             text-align: left;
-            background: transparent;
-            border: none;
-            padding: 2px 4px;
             color: var(--ui-accent-text);
             cursor: pointer;
-            &:before { content: "↶ "; }
-            &:hover { text-decoration: underline; background: var(--ui-accent-soft); }
+            > span {
+                max-width: unquote("min(21em, 50vw)");
+                white-space: nowrap;
+                text-overflow: ellipsis;
+                overflow: hidden;
+            }
+            &:before {
+                content: "";
+                flex: 0 0 17px;
+                height: 17px;
+                @include v2-symbol("M9 14l-4-4 4-4M5 10h11a4 4 0 1 1 0 8h-1");
+                @include v2-symbol-mask;
+            }
+            &:hover, &:focus-visible { background: $ui-bg-hover; border-color: currentColor !important; }
         }
-        .v2-field-error { color: var(--ui-negative, #b91c1c); }
         .formError[hidden] { display: none; }
     }
 

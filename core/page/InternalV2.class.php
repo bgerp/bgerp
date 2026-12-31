@@ -210,7 +210,7 @@ class core_page_InternalV2 extends core_page_InternalModern
         );
         $uiLabels = array(
             'undo' => tr('Върни||Restore'),
-            'empty' => tr('Върни празно поле||Restore empty field'),
+            'empty' => tr('Изчистване||Clear'),
             'collapse' => tr('Свий блока||Collapse block'),
             'expand' => tr('Разгъни блока||Expand block'),
             'active' => tr('Активни известия на тази страница||Active notifications on this page'),

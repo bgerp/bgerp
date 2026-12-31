@@ -240,6 +240,7 @@ function v2InitForms(labels) {
     var narrow = document.body.classList.contains('narrow');
     var initial = new WeakMap();
     var errorId = 0;
+    var undo;
 
     function prepare(form, previous) {
         if (narrow && form.closest('.listFilter')) return;
@@ -289,11 +290,11 @@ function v2InitForms(labels) {
                 field.matches('.combo, .inputError, [autocomplete="one-time-code"]') || field.closest('.richEdit') ||
                 !field.closest('.formElement, .formCell')) return;
 
-            // При refreshForm пренасяме стойността, но бутонът трябва да работи с новото поле.
+            // При refreshForm пренасяме началната стойност само за същия запис.
             var before = sameRecord && previous.elements.namedItem(field.name);
             var old = before && before.name === field.name && before.type === field.type && initial.get(before);
             if (old) {
-                initial.set(field, {value: old.value, text: old.text});
+                initial.set(field, old);
                 updateUndo(field);
                 return;
             }
@@ -309,41 +310,102 @@ function v2InitForms(labels) {
         });
     }
 
-    function updateUndo(field) {
+    function updateUndo(field, control) {
         var old = initial.get(field);
         if (!old) return;
+        if (undo && undo.field === field) hideUndo();
         var changed = field.value !== old.value && canRestore(field, old.value);
         field.classList.toggle('v2-changed', changed);
-        if (!changed) {
-            if (old.button) old.button.remove();
-            return;
-        }
-        if (!old.button) {
-            var button = document.createElement('button');
-            button.type = 'button';
-            button.className = 'v2-undo';
-            var preview = old.text.length > 50 ? old.text.slice(0, 49) + '…' : old.text;
-            button.textContent = old.value ? labels.undo + ' "' + preview + '"' : labels.empty;
-            button.onclick = function () {
-                if (!canRestore(field, old.value)) return;
-                field.value = old.value;
-                field.focus();
-                field.dispatchEvent(new Event('input', {bubbles:true}));
-                field.dispatchEvent(new Event('change', {bubbles:true}));
-            };
-            old.button = button;
-        }
-        if (!old.button.isConnected) field.closest('.formElement, .formCell').appendChild(old.button);
+        if (changed && control) showUndo(field, control, old);
     }
 
-    $(document).on('input.v2Undo change.v2Undo', 'form .vFormField :input', function () {
-        updateUndo(this);
+    function hideUndo() {
+        if (!undo) return;
+        var button = undo.button;
+        undo = null;
+        button.remove();
+        document.removeEventListener('scroll', positionUndo, true);
+        $(window).off('resize', positionUndo);
+        $(window.visualViewport).off('resize scroll', positionUndo);
+    }
+
+    function positionUndo() {
+        if (!undo) return;
+        var button = undo.button;
+        var cell = button.parentElement;
+        var rect = undo.control.getBoundingClientRect();
+        var bar = document.querySelector('#framecontentTop.v2-topbar');
+        var top = bar ? bar.getBoundingClientRect().bottom : 0;
+        if (!cell || !rect.width || rect.bottom <= top || rect.top >= window.innerHeight) return hideUndo();
+        var alignTo = cell.classList.contains('inlineTo') ? undo.control : cell;
+        positionAdditionalInfo(button, undo.control, rect.top > top + button.offsetHeight + 6, alignTo);
+
+        // До късо поле ползваме свободното място след него и мерната единица.
+        var spaceEnd = button.getBoundingClientRect().left;
+        if (spaceEnd > rect.right && rect.top >= top && rect.bottom <= window.innerHeight) {
+            var range = document.createRange();
+            range.setStartBefore(undo.control);
+            range.setEndBefore(button);
+            var left = range.getBoundingClientRect().right + 10;
+            if (left <= spaceEnd) {
+                button.style.left = left + 'px';
+                button.style.top = rect.top + (rect.height - button.offsetHeight) / 2 + 'px';
+            }
+        }
+    }
+
+    // Балонът се появява при връщане в промененото поле и изчезва при писане.
+    function showUndo(field, control, old) {
+        hideUndo();
+        var button = document.createElement('button');
+        button.type = 'button';
+        button.className = 'v2-undo';
+        var preview = old.text.length > 50 ? old.text.slice(0, 49) + '…' : old.text;
+        var text = document.createElement('span');
+        text.textContent = old.value ? labels.undo + ' "' + preview + '"' : labels.empty;
+        button.appendChild(text);
+        // Запазваме фокуса до click, включително в браузърите, които не фокусират бутони.
+        button.onmousedown = function (e) { e.preventDefault(); };
+        button.onclick = function () {
+            hideUndo();
+            if (!canRestore(field, old.value)) return updateUndo(field);
+            field.value = old.value;
+            control.focus();
+            field.dispatchEvent(new Event('input', {bubbles:true}));
+            field.dispatchEvent(new Event('change', {bubbles:true}));
+        };
+        field.closest('.formElement, .formCell').appendChild(button);
+        undo = {field: field, control: control, button: button};
+        document.addEventListener('scroll', positionUndo, true);
+        $(window).on('resize', positionUndo);
+        $(window.visualViewport).on('resize scroll', positionUndo);
+        positionUndo();
+    }
+
+    $(document).on('input.v2Undo change.v2Undo', 'form .vFormField :input', function (e) {
+        // При избор с докосване следващото натискане отново отваря списъка.
+        var selected = e.type === 'change' && this.type === 'select-one' && document.activeElement === this;
+        updateUndo(this, selected ? this : null);
+    }).on('focusin.v2Undo', 'form .vFormField .v2-changed, form .vFormField .v2-changed + .select2 .select2-selection--single', function () {
+        if (undo && undo.control === this) return;
+        var field = this.matches('.select2-selection--single') ? this.closest('.select2').previousElementSibling : this;
+        updateUndo(field, this);
+    }).on('focusout.v2Undo', function (e) {
+        if (!undo || (e.target !== undo.control && e.target !== undo.button)) return;
+        if (e.relatedTarget !== undo.control && e.relatedTarget !== undo.button) hideUndo();
+    }).on('keydown.v2Undo', function (e) {
+        if (undo && e.key === 'Escape') {
+            e.preventDefault();
+            if (e.target === undo.button) undo.control.focus();
+            hideUndo();
+        }
     });
 
     var content = document.querySelector('.v2-content');
     if (!content) return;
     content.querySelectorAll('form').forEach(prepare);
     new MutationObserver(function (changes) {
+        if (undo && (!undo.control.isConnected || !undo.button.isConnected)) hideUndo();
         changes.forEach(function (change) {
             change.addedNodes.forEach(function (node) {
                 if (node.nodeType !== 1 || !node.isConnected) return;

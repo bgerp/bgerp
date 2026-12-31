@@ -9434,32 +9434,50 @@ fieldset.top-tab-content + fieldset.top-tab-content {
       .modern-v2 form[method="post"] .vertical .formToolbar input[type="submit"].v2-secondary:hover {
         background-color: var(--ui-accent-soft);
         --form-mode-btn-bg: var(--ui-accent-soft); }
-    .modern-v2 form[method="post"] .vertical .v2-changed:not(.inputError) {
-      border-color: var(--ui-accent-text) !important;
-      box-shadow: inset 3px 0 var(--ui-accent-strong-text, var(--ui-accent-strong)); }
-    .modern-v2 form[method="post"] .vertical .v2-undo,
+    .modern-v2 form[method="post"] .vertical .v2-changed:not(.inputError):not(:focus),
+    .modern-v2 form[method="post"] .vertical .v2-changed + .select2:not(.select2-container--focus) .select2-selection--single {
+      box-shadow: inset 3px 0 var(--ui-accent-strong-text, var(--ui-accent-strong)) !important; }
     .modern-v2 form[method="post"] .vertical .v2-field-error {
       display: block;
       margin-top: 4px;
       font-size: 0.88em;
       line-height: 1.4;
       white-space: normal;
-      overflow-wrap: anywhere; }
+      overflow-wrap: anywhere;
+      color: var(--ui-negative, #b91c1c); }
     .modern-v2 form[method="post"] .vertical button.v2-undo {
-      max-width: min(24em, 100%);
+      position: fixed;
+      z-index: 890;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      width: max-content;
+      box-sizing: border-box;
+      background: var(--ui-surface);
+      box-shadow: 0 1px 2px rgba(16, 24, 40, 0.05), 0 1px 3px rgba(16, 24, 40, 0.06);
+      font-size: 14px;
+      font-weight: 500;
+      line-height: 1.4;
       text-align: left;
-      background: rgba(0, 0, 0, 0);
-      border: none;
-      padding: 2px 4px;
       color: var(--ui-accent-text);
       cursor: pointer; }
+      .modern-v2 form[method="post"] .vertical button.v2-undo > span {
+        max-width: min(21em, 50vw);
+        white-space: nowrap;
+        text-overflow: ellipsis;
+        overflow: hidden; }
       .modern-v2 form[method="post"] .vertical button.v2-undo:before {
-        content: "↶ "; }
-      .modern-v2 form[method="post"] .vertical button.v2-undo:hover {
-        text-decoration: underline;
-        background: var(--ui-accent-soft); }
-    .modern-v2 form[method="post"] .vertical .v2-field-error {
-      color: var(--ui-negative, #b91c1c); }
+        content: "";
+        flex: 0 0 17px;
+        height: 17px;
+        --ui-symbol: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M9 14l-4-4 4-4M5 10h11a4 4 0 1 1 0 8h-1'/%3E%3C/svg%3E");
+        background: currentColor;
+        -webkit-mask: var(--ui-symbol) center / contain no-repeat;
+        mask: var(--ui-symbol) center / contain no-repeat; }
+      .modern-v2 form[method="post"] .vertical button.v2-undo:hover,
+      .modern-v2 form[method="post"] .vertical button.v2-undo:focus-visible {
+        background: var(--ui-bg-hover);
+        border-color: currentColor !important; }
     .modern-v2 form[method="post"] .vertical .formError[hidden] {
       display: none; }
 

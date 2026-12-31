@@ -219,8 +219,9 @@ function fadeImages(el, transition, delay) {
  * Позиционира балонче спрямо viewport-а, за да не се реже от скролиращ контейнер
  *
  * preferAbove - балончето да е над анкера, както е при обикновения хинт
+ * alignRightTo - елемент, по чийто десен край да се подравни балончето
  */
-function positionAdditionalInfo(element, anchor, preferAbove) {
+function positionAdditionalInfo(element, anchor, preferAbove, alignRightTo) {
     if (!element || !anchor || !$(element).is(':visible')) {
         return;
     }
@@ -275,7 +276,9 @@ function positionAdditionalInfo(element, anchor, preferAbove) {
     top = Math.max(margin, Math.min(top, viewportHeight - tooltipRect.height - margin));
 
     var left = anchorRect.left;
-    if (left + tooltipRect.width > viewportWidth - margin) {
+    if (alignRightTo) {
+        left = alignRightTo.getBoundingClientRect().right - tooltipRect.width;
+    } else if (left + tooltipRect.width > viewportWidth - margin) {
         left = anchorRect.right - tooltipRect.width;
     }
     left = Math.max(margin, Math.min(left, viewportWidth - tooltipRect.width - margin));

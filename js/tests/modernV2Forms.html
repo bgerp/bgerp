@@ -35,6 +35,7 @@
         <div class="vertical"><table class="vFormField formTable">
             <tr><td class="formCell"><input name="amount" value="100"></td></tr>
             <tr><td class="formCell"><select name="unitId"><option value="a">Alpha</option><option value="b">Beta</option></select></td></tr>
+            <tr><td class="formCell"><textarea name="note"></textarea></td></tr>
         </table></div>
     </form>
 </main>
@@ -72,24 +73,55 @@
             $('#Demo-EditForm').replaceWith(next);
             await new Promise(requestAnimationFrame);
         }
-        $('[name=amount]').val('150').trigger('input');
+        const amount = find('[name=amount]');
+        const height = amount.form.offsetHeight;
+        amount.focus();
+        $(amount).val('150').trigger('input');
+        check(amount.classList.contains('v2-changed') && !find('.v2-undo'), 'Keep typing free of undo prompts');
+        amount.blur();
+        check(!find('.v2-undo'), 'No extra row on blur');
+        amount.focus();
+        const button = find('.v2-undo');
+        check(button?.offsetWidth && button.offsetHeight >= 44 && amount.form.offsetHeight === height, 'Floating touch target without layout shift');
+        button.focus();
+        check(document.activeElement === button, 'Reach undo with the keyboard');
+        button.dispatchEvent(new KeyboardEvent('keydown', {key: 'Escape', bubbles: true}));
+        check(!find('.v2-undo') && document.activeElement === amount && amount.value === '150', 'Escape returns focus without restoring');
+        amount.blur();
+        amount.focus();
         await refresh('1', '150');
+        check(!find('.v2-undo'), 'Remove the old prompt on refresh');
+        find('[name=amount]').focus();
         check(find('.v2-undo')?.textContent === 'Restore "100"', 'Restore the initial value immediately after refresh');
         $('[name=amount]').val('200').trigger('input');
+        check(!find('.v2-undo'), 'Dismiss on further input');
         await refresh('1', '200');
+        find('[name=amount]').focus();
+        find('.v2-undo').focus();
         find('.v2-undo').click();
-        check(find('[name=amount]').value === '100' && !find('.v2-undo'), 'Undo on the current field after two refreshes');
+        check(find('[name=amount]').value === '100' && !find('.v2-undo') &&
+            document.activeElement === find('[name=amount]'), 'Undo from the focused button after two refreshes');
         await refresh('1', '100', true);
+        find('[name=unitId]').focus();
         check(!find('.v2-undo'), 'Do not offer an unavailable option');
         await refresh('1', '100');
+        find('[name=unitId]').focus();
         $('[name=unitId]').val('b').trigger('change');
+        check(find('.v2-undo')?.textContent === 'Restore "Alpha"', 'Use the original option label');
         find('.v2-undo').click();
         check(find('[name=unitId]').value === 'a', 'Restore the option when available again');
         await refresh('2', '300');
+        find('[name=amount]').focus();
         check(!find('.v2-undo'), 'Do not reuse the value from another record');
         $('[name=amount]').val('400').trigger('input');
+        const note = find('[name=note]');
+        $(note).val('New').trigger('input');
+        note.focus();
+        check(find('.v2-undo')?.textContent === 'Clear', 'Restore an initially empty field');
+        find('[name=amount]').focus();
+        check(document.querySelectorAll('.v2-undo').length === 1, 'Only the focused field offers undo');
         find('.v2-undo').click();
-        check(find('[name=amount]').value === '300', 'Restore the new record');
+        check(find('[name=amount]').value === '300' && note.value === 'New', 'Restore only this field of the new record');
     }
     async function run() {
         $.fx.off = true;
