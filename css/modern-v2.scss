@@ -3022,6 +3022,76 @@ table.listTable {
     }
 }
 
+/* менюто "Нов документ" в прозорец (v2ShowNewDocMenu); doc/tpl/style.css не е зареден в списъка */
+@media screen {
+    .v2-newdoc-dialog {
+        margin: auto;
+        padding: 0;
+        box-sizing: border-box;
+        width: unquote("min(680px, 100vw - 24px)");
+        max-width: none;
+        max-height: 85vh;
+        overflow: hidden;
+        color: $ui-text;
+        background: $ui-surface;
+        border: 1px solid $ui-border-strong;
+        border-radius: $ui-radius-lg;
+        box-shadow: $ui-shadow-lg;
+        &[open] {
+            display: flex;
+            flex-direction: column;
+        }
+        &::backdrop {
+            background: rgba(16, 24, 40, 0.4);
+        }
+        header {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 12px;
+            padding: 10px 16px;
+            border-bottom: 1px solid $ui-border;
+            background: $ui-bg-soft;
+            strong {
+                min-width: 0;
+                overflow-wrap: anywhere;
+            }
+            button {
+                flex: none;
+                margin: 0;
+                font-size: 21px;
+                line-height: 1;
+                width: 34px;
+                height: 34px;
+                padding: 0 !important;
+            }
+        }
+        .v2-newdoc-content {
+            overflow: auto;
+            overscroll-behavior: contain;
+            padding: 16px;
+        }
+        .accordian {
+            max-width: none;
+            margin: 0;
+            ul {
+                margin: 0;
+                padding: 0;
+            }
+            li {
+                list-style: none;
+                margin-left: 0;
+            }
+            li.btns-title {
+                cursor: pointer;
+                &.active .plus, &:not(.active) .minus, &:not(.active) + li.dimension {
+                    display: none;
+                }
+            }
+        }
+    }
+}
+
 @mixin cell-preview-mobile() {
     .v2-cell-dialog {
         width: 100%;

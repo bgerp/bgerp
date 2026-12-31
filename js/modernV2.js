@@ -151,6 +151,7 @@ function v2Init(comboLabels, cellLabels, editorCss, uiLabels) {
     }
 
     var isEmbed = document.documentElement.classList.contains('v2-embed');
+    if (!isEmbed && cellLabels) v2InitNewDocMenu(cellLabels.close);
     if (!isEmbed) v2InitSidePanel($app, isNarrow);
 
     // В панела остават само действията по разговора. Другите диалози и списъците се четат на цял екран.
@@ -2051,6 +2052,88 @@ function v2ShowCellPreview(box, labels) {
     dialog.showModal();
     place();
     window.addEventListener('resize', place);
+}
+
+
+/** Бутонът "Нов..." в папка отваря менюто с документи в прозорец. При проблем остава обикновената страница. */
+function v2InitNewDocMenu(closeLabel) {
+    if (!window.HTMLDialogElement || !HTMLDialogElement.prototype.showModal) return;
+    var loading = false;
+
+    // Прихващаме преди вградения onclick на бутона, който сменя страницата
+    document.addEventListener('click', async function (e) {
+        var btn = e.target.closest && e.target.closest('[onclick*="/doc_Threads/ShowDocMenu/"]');
+        var match = btn && btn.getAttribute('onclick').match(/document\.location\s*=\s*'([^']+)'/);
+        if (!match || btn.disabled) return;
+        e.preventDefault();
+        e.stopPropagation();
+        if (loading) return;
+        loading = true;
+        try {
+            var url = new URL(match[1], document.baseURI);
+            url.searchParams.set('ajax_mode', '1');
+            // Отказ от формата на новия документ връща в папката, а не в менюто
+            var parentUrl = typeof getEfae == 'function' && getEfae().getParentUrl();
+            if (parentUrl) url.searchParams.set('parentUrl', parentUrl);
+            var response = await fetch(url);
+            var result = response.ok && await response.json();
+            if (!result || !result.html) throw new Error('No menu');
+            v2ShowNewDocMenu(result.html, closeLabel);
+        } catch (err) {
+            document.location = match[1];
+        } finally {
+            loading = false;
+        }
+    }, true);
+}
+
+
+function v2ShowNewDocMenu(html, closeLabel) {
+    var dialog = document.createElement('dialog');
+    dialog.className = 'v2-newdoc-dialog';
+    dialog.setAttribute('aria-labelledby', 'v2-newdoc-title');
+    dialog.innerHTML = '<header><strong id="v2-newdoc-title"></strong><button type="button">×</button></header>' +
+        '<div class="v2-newdoc-content"></div>';
+    var close = dialog.querySelector('header button');
+    var content = dialog.querySelector('.v2-newdoc-content');
+    close.setAttribute('aria-label', closeLabel);
+    close.onclick = function () { dialog.close(); };
+    content.innerHTML = html;
+    var title = content.querySelector('.listTitle');
+    if (title) {
+        dialog.querySelector('strong').append(...title.childNodes);
+        title.remove();
+    }
+
+    // Отворена е само една група, както в страницата с менюто
+    var groups = content.querySelectorAll('.btns-title');
+    function openGroup(group) {
+        groups.forEach(function (el) {
+            el.classList.toggle('active', el === group);
+            el.setAttribute('aria-expanded', el === group);
+        });
+    }
+    groups.forEach(function (group) {
+        group.tabIndex = 0;
+        group.setAttribute('role', 'button');
+        group.onclick = function () { openGroup(group); };
+        group.onkeydown = function (e) {
+            if (e.key !== 'Enter' && e.key !== ' ') return;
+            e.preventDefault();
+            openGroup(group);
+        };
+    });
+    if (groups.length) openGroup(groups[0]);
+
+    dialog.onkeydown = function (e) { e.stopPropagation(); };
+    dialog.onclick = function (e) {
+        if (e.target !== dialog) return;
+        var r = dialog.getBoundingClientRect();
+        if (e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom) dialog.close();
+    };
+    dialog.onclose = function () { dialog.remove(); };
+    document.body.appendChild(dialog);
+    dialog.showModal();
 }
 
 

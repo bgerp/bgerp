@@ -3625,6 +3625,67 @@ table.listTable {
       .v2-cell-dialog .v2-cell-content table {
         overflow-wrap: break-word; } }
 
+/*
+ * менюто "Нов документ" в прозорец (v2ShowNewDocMenu); doc/tpl/style.css не е зареден в списъка
+ */
+@media screen {
+  .v2-newdoc-dialog {
+    margin: auto;
+    padding: 0;
+    box-sizing: border-box;
+    width: min(680px, 100vw - 24px);
+    max-width: none;
+    max-height: 85vh;
+    overflow: hidden;
+    color: var(--ui-text);
+    background: var(--ui-surface);
+    border: 1px solid var(--ui-border-strong);
+    border-radius: 12px;
+    box-shadow: 0 12px 32px rgba(16, 24, 40, 0.16), 0 2px 6px rgba(16, 24, 40, 0.08); }
+    .v2-newdoc-dialog[open] {
+      display: flex;
+      flex-direction: column; }
+    .v2-newdoc-dialog::backdrop {
+      background: rgba(16, 24, 40, 0.4); }
+    .v2-newdoc-dialog header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 10px 16px;
+      border-bottom: 1px solid var(--ui-border);
+      background: var(--ui-bg-soft); }
+      .v2-newdoc-dialog header strong {
+        min-width: 0;
+        overflow-wrap: anywhere; }
+      .v2-newdoc-dialog header button {
+        flex: none;
+        margin: 0;
+        font-size: 21px;
+        line-height: 1;
+        width: 34px;
+        height: 34px;
+        padding: 0 !important; }
+    .v2-newdoc-dialog .v2-newdoc-content {
+      overflow: auto;
+      overscroll-behavior: contain;
+      padding: 16px; }
+    .v2-newdoc-dialog .accordian {
+      max-width: none;
+      margin: 0; }
+      .v2-newdoc-dialog .accordian ul {
+        margin: 0;
+        padding: 0; }
+      .v2-newdoc-dialog .accordian li {
+        list-style: none;
+        margin-left: 0; }
+      .v2-newdoc-dialog .accordian li.btns-title {
+        cursor: pointer; }
+        .v2-newdoc-dialog .accordian li.btns-title.active .plus,
+        .v2-newdoc-dialog .accordian li.btns-title:not(.active) .minus,
+        .v2-newdoc-dialog .accordian li.btns-title:not(.active) + li.dimension {
+          display: none; } }
+
 @media screen {
   .narrow .v2-cell-dialog {
     width: 100%;
