@@ -494,6 +494,10 @@ class core_page_InternalV2 extends core_page_InternalModern
         $data = new stdClass();
         $data->avatar = avatar_Plugin::getImg(core_Users::getCurrent(), null, 32);
         $data->themeToggle = self::getThemeToggle();
+        // Общият шаблон се използва от всички езици.
+        $data->menuTitle = ht::escapeAttr(tr('Меню'));
+        $data->searchTitle = ht::escapeAttr(tr('Търсене'));
+        $data->recentTitle = ht::escapeAttr(tr('Последни търсения'));
         
         $key = 'intrnalV2Tpl-' . filemtime(__FILE__);
         
@@ -501,31 +505,27 @@ class core_page_InternalV2 extends core_page_InternalModern
             $menuImg = ht::createElement('img', array('src' => sbf('img/menu.png', ''), 'class' => 'menuIcon', 'alt' => 'menu'));
             $searchImg = ht::createElement('img', array('src' => sbf(ht::getThemeIcon('img/32/search.png'), ''), 'alt' => 'search', 'width' => '18', 'height' => '18'));
             
-            $menuTitle = tr('Меню');
-            $searchTitle = tr('Търсене');
-            $recentTitle = tr('Последни търсения');
-            
             $sidebar = "<aside id='nav-panel' class='v2-sidebar'>
                             <div class='v2-brand'>
                                 <div class='logoText'>[#PORTAL#]</div>
-                                <a class='v2-sidebar-toggle v2-icon-btn v2-sidebar-close' title='{$menuTitle}'>" . $menuImg . "</a>
+                                <a class='v2-sidebar-toggle v2-icon-btn v2-sidebar-close' title='[#menuTitle#]'>" . $menuImg . "</a>
                             </div>
                             <nav class='v2-nav'>[#V2_MENU#]</nav>
                             [#LEFT_BOOKMARKS#]
                         </aside>";
             
             $topbar = "<header id='framecontentTop' class='v2-topbar'>
-                            <a class='v2-sidebar-toggle v2-icon-btn' title='{$menuTitle}'>" . $menuImg . "</a>
+                            <a class='v2-sidebar-toggle v2-icon-btn' title='[#menuTitle#]'>" . $menuImg . "</a>
                             <div class='v2-topbar-brand logoText'>[#PORTAL#]</div>
-                            <div class='v2-search' data-placeholder='{$searchTitle}'>
+                            <div class='v2-search' data-placeholder='[#searchTitle#]'>
                                 <span class='v2-search-icon'>" . $searchImg . "</span>
                                 [#SEARCH_INPUT#]
-                                <div class='v2-search-types' data-recent-title='{$recentTitle}'>[#SEARCH_LINK#]</div>
+                                <div class='v2-search-types' data-recent-title='[#recentTitle#]'>[#SEARCH_LINK#]</div>
                             </div>
                             <div class='v2-topbar-spacer'></div>
                             <div class='v2-dropdown v2-notify'>[#NOTIFICATIONS_CNT#]</div>
                             <div class='v2-dropdown v2-user'>
-                                <a href='#' class='v2-dropdown-toggle' aria-label='{$menuTitle}'>[#avatar#]</a>
+                                <a href='#' class='v2-dropdown-toggle' aria-label='[#menuTitle#]'>[#avatar#]</a>
                                 <div class='v2-dropdown-menu'>
                                     [#USERLINK#]
                                     <div class='v2-display-mode'>[#CHANGE_MODE#][#themeToggle#]</div>
