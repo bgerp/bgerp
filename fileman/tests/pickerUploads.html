@@ -1204,6 +1204,7 @@ async function testRichSelection() {
     await waitFor(() => blocked.has('undoImage.png'));
     blocked.get('undoImage.png')();
     await waitFor(() => label() === 'Done' && doc.querySelector('.uploaded-title .fm-delete') && !form.deferRichtextRefresh);
+    check(!form.querySelector('.richtext-paste-status'), 'gallery deletion is available in the picker without a banner in the form');
     const confirm = window.confirm;
     window.confirm = text => text.includes('Delete from gallery?') && text.includes('undoImage.png');
     doc.querySelector('.uploaded-title .fm-delete').click();
@@ -1211,8 +1212,8 @@ async function testRichSelection() {
     check(editor.value.includes('[img=#undoImage]') && !submit(), 'gallery deletion keeps the image until the original endpoint confirms');
     respondToUndo(true);
     await waitFor(() => !doc.body.inert && !doc.querySelector('.uploaded-title'));
-    check(editor.value === 'first last' && !find('.pasted-image') && label() === 'Close' && submit(),
-        'gallery deletion clears the correct pasted row and releases the form');
+    check(editor.value === 'first last' && label() === 'Close' && submit(),
+        'gallery deletion clears the correct marker and releases the form');
     window.confirm = confirm;
     await closePicker();
     doc = await prepare(false, 'step1.png', 'step2.png');

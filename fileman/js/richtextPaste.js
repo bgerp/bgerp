@@ -306,7 +306,7 @@ function bindRichtextPaste(messages) {
         return bytes.toLocaleString() + ' B';
     }
 
-    // Един общ панел за напредъка и последно поставените картинки в полето.
+    // Един общ панел за напредъка и грешките при качване.
     function statusRow(field) {
         const editor = field.closest('.richEdit');
         const viewport = window.visualViewport;
@@ -349,73 +349,19 @@ function bindRichtextPaste(messages) {
         return btn;
     }
 
-    function offerImageDelete(field, title, marker, inserted, url) {
-        const form = field.form;
-        const {status, remove} = statusRow(field);
-        status.className = 'pasted-image';
-        const label = document.createElement('span');
-        label.textContent = title;
-        label.title = marker;
-        status.appendChild(label);
-        const del = button(status, messages.deleteImage, () => deleteImage(true));
-        del.className = 'delete-image';
-        del.setAttribute('aria-label', messages.deleteImage + ' ' + title);
-        const dismiss = button(status, '×', close);
-        dismiss.className = 'dismiss-image';
-        dismiss.title = messages.dismiss;
-        dismiss.setAttribute('aria-label', messages.dismiss);
-        status.onmousedown = event => {
-            if (document.activeElement === field && event.target.type === 'button') event.preventDefault();
-        };
+    function galleryDeletion(url) {
         const expires = Date.now() + 30000;
-        let timer = setTimeout(close, 30000);
-        form?.addEventListener('submit', onSubmit);
+        let used = false;
+        const available = () => !used && Date.now() < expires;
 
-        function onSubmit(event) {
-            if (!event.defaultPrevented && !form.deferRichtextRefresh) close();
-        }
-
-        function close() {
-            clearTimeout(timer);
-            form?.removeEventListener('submit', onSubmit);
-            remove();
-        }
-
-        function available() {
-            return Date.now() < expires && !del.disabled && status.isConnected && field.isConnected &&
-                field.form === form && !field.readOnly && !field.disabled && !form?.inert;
-        }
-
-        async function deleteImage(removeMarker) {
+        async function remove(signal) {
             if (!available()) return false;
-            clearTimeout(timer);
-            del.disabled = dismiss.disabled = true;
-            del.textContent = messages.deleting;
-            const release = guardForm(form, {busy: true, wait() {}});
-            const controller = new AbortController();
-            const timeout = setTimeout(() => controller.abort(), 15000);
-            try {
-                const response = await fetch(url, {method: 'POST', mode: 'same-origin', redirect: 'error', signal: controller.signal});
-                if (!response.ok || (await response.json()).ok !== true) throw new Error();
-
-                if (removeMarker && field.isConnected && field.form === form) filemanRemoveMarker(field, marker, inserted);
-                close();
-                return true;
-            } catch (error) {
-                label.textContent = title + ' - ' + messages.deleteError;
-                status.className = 'pasted-image red';
-                del.remove();
-                dismiss.disabled = false;
-                timer = setTimeout(close, 10000);
-                return false;
-            } finally {
-                clearTimeout(timeout);
-                release();
-            }
+            used = true;
+            const response = await fetch(url, {method: 'POST', mode: 'same-origin', redirect: 'error', signal});
+            return response.ok && (await response.json()).ok === true;
         }
 
-        // Само редакторът знае адреса за изтриване и живота на командата.
-        return {expires, available, remove: () => deleteImage(false)};
+        return {expires, available, remove};
     }
 
     function getManager(field, options, image, restoreOnly = false) {
@@ -466,7 +412,7 @@ function bindRichtextPaste(messages) {
             const inserted = insertText(field, pos.start, pos.end, marker, false, pos.inserted);
             pos.start = pos.end = inserted.pos;
             pos.inserted = true;
-            const gallery = image && result.deleteUrl && offerImageDelete(field, id, marker, inserted, result.deleteUrl);
+            const gallery = image && result.deleteUrl && galleryDeletion(result.deleteUrl);
             // Индикаторът разпознава и [img], но изтриването му принадлежи на галерията.
             window.filemanUploadCenter?.offer?.(field, job.data, image ? {title:id} : result, previous, null, inserted, gallery);
             panel?.uploaded(job, result, 'keep', inserted);
