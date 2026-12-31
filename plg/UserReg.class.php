@@ -14,7 +14,7 @@ defIfNot(
     'USERREG_THANK_FOR_REG_MSG',
     'Благодарим Ви за регистрацията|*!' .
     '<br><br>|На посочения от вас адрес беше изпратено писмо със заглавие "Активиране на акаунт"|*.' .
-    '<br>|В него се съдържа линк, чрез който трябва да зададете вашата парола за|* [#EF_APP_TITLE#] .' .
+    '<br>|В него се съдържа линк, чрез който трябва да зададете вашата парола за|* [#EF_APP_TITLE#].' .
     '<br><br>|Поздрави от екипа!'
 );
 
@@ -26,7 +26,7 @@ defIfNot(
     'USERREG_THANK_FOR_RESET_PASS_MSG',
     'Заявката за смяната на паролата е приета|*!' .
     "<br><br>|На посочения от вас адрес беше изпратено писмо със заглавие 'Промяна на парола'|*." .
-    '<br>|В него се съдържа линк, чрез който трябва да зададете вашата нова парола за|* [#EF_APP_TITLE#] .' .
+    '<br>|В него се съдържа линк, чрез който трябва да зададете вашата нова парола за|* [#EF_APP_TITLE#].' .
     '<br><br>|Поздрави от екипа!'
 );
 
@@ -98,7 +98,7 @@ class plg_UserReg extends core_Plugin
             if ($invoker->haveRightFor('resetpassout')) {
                 $tpl->append("<p>&nbsp;<A HREF='" .
                     toUrl(array($invoker, 'resetPassForm')) .
-                    "' {$className} rel='nofollow'>»&nbsp;" . tr('Забравена парола||Forgot Password') . '?</A>', 'FORM');
+                    "' {$className} rel='nofollow'>»&nbsp;" . tr('Забравена парола||Forgot password') . '?</A>', 'FORM');
             }
             
             if ($invoker->haveRightFor('registernewuserout')) {

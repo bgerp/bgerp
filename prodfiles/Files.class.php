@@ -589,7 +589,7 @@ class prodfiles_Files extends core_Manager
             $data->otherRows[] = $this->prepareOtherFileRow($item, $data->classId, $data->masterId);
         }
         $data->listFields = ($hasDetails ? array('detail' => 'Детайл') : array()) + array('file' => 'Файл', 'version' => 'Версия', 'state' => 'Състояние',
-            'created' => 'Направен||Made', 'tools' => '|*&nbsp;', 'note' => '@Забележка');
+            'created' => 'Направен||Created', 'tools' => '|*&nbsp;', 'note' => '@Забележка');
 
         $data->buttons = array();
         $docKey = (object) array('classId' => $data->classId, 'objectId' => $data->masterId);
@@ -672,7 +672,7 @@ class prodfiles_Files extends core_Manager
             $row->state .= ' <span class="red" title="' . tr('Направен е от версия, която вече не е действащата') . '">' . tr('от стар') . ' '
                 . type_Varchar::escape(mb_strtolower(prodfiles_FileTypes::getName($src->typeId))) . ' v' . (int) $src->version . '</span>';
         }
-        $row->created = $this->getVerbal($rec, 'createdOn') . ' ' . tr('от') . ' ' . crm_Profiles::createLink($rec->createdBy);
+        $row->created = $this->getVerbal($rec, 'createdOn') . ' ' . tr('от||by') . ' ' . crm_Profiles::createLink($rec->createdBy);
         $tools = array();
         if (!Mode::isReadOnly() && $this->haveRightFor('activate', $rec)) {
             $tools[] = ht::createLink(tr('Действащ'), array($this, 'activate', $rec->id, 'ret_url' => true), 'Тази версия да стане ли действаща?', 'ef_icon=img/16/tick-circle-frame.png,title=Тази версия да е за производство');

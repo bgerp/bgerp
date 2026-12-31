@@ -49,7 +49,7 @@ class colab_drivers_NotificationTabBlock extends core_BaseClass
      */
     public function getBlockTabName()
     {
-        $tabName = tr("Новини||News");
+        $tabName = tr("Новини||Notifications");
         $openNotifications = bgerp_Notifications::getOpenCnt();
 
         // Ако имаме нотификации, добавяме ги към титлата и контейнера до логото

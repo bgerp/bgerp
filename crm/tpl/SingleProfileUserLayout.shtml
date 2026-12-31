@@ -24,20 +24,20 @@
             <!--ET_END password-->
             <!--ET_BEGIN createdOn-->
             <tr>
-                <td class='dt'>|Създаден|*</td>
-                <td>|на|* [#createdOn#] |от|* [#createdBy#]</td>
+                <td class='dt'>|Създаден от|*</td>
+                <td>[#createdBy#] |на|* [#createdOn#]</td>
             </tr>
             <!--ET_END createdOn-->
             <!--ET_BEGIN modifiedOn-->
             <tr>
-                <td class='dt'>|Модифициран|*</td>
-                <td>|на|* [#modifiedOn#] |от|* [#modifiedBy#]</td>
+                <td class='dt'>|Модифициран от|*</td>
+                <td>[#modifiedBy#] |на|* [#modifiedOn#]</td>
             </tr>
             <!--ET_END modifiedOn-->
             <!--ET_BEGIN lastLoginInfo-->
             [#lastLoginInfo#]
             <tr>
-                <td class='dt'>|Последно|*</td>
+                <td class='dt'>|Последно логване|*</td>
                 <td>
                     [#lastLoginTime#]<!--ET_BEGIN lastLoginIp--> |от|* [#lastLoginIp#]<!--ET_END lastLoginIp-->
                 </td>

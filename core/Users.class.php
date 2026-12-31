@@ -975,9 +975,9 @@ class core_Users extends core_Manager
         $form->addAttr('nick,pass,email', array('style' => 'min-width:14em;'));
         
         if (core_Setup::get('ALLOW_PASS_SAVE') == 'no') {
-            $form->toolbar->addFnBtn('Вход', $submit, array('class' => 'noicon checkPassDisable'));
+            $form->toolbar->addFnBtn('Вход||Log in', $submit, array('class' => 'noicon checkPassDisable'));
         } else {
-            $form->toolbar->addSbBtn('Вход', 'default', array('class' => 'noicon checkPassDisable'));
+            $form->toolbar->addSbBtn('Вход||Log in', 'default', array('class' => 'noicon checkPassDisable'));
         }
         
         if (EF_HTTPS === 'OPTIONAL' && !$isHttps) {
@@ -1102,7 +1102,7 @@ class core_Users extends core_Manager
                 $layout->append($form->renderHtml($form->InputFields, $inputs), 'FORM');
 
                 if (!Mode::is('modalLogin')) {
-                    $layout->prepend(tr('Вход') . ' « ', 'PAGE_TITLE');
+                    $layout->prepend(tr('Вход||Log in') . ' « ', 'PAGE_TITLE');
                     $layout->prepend("\n<meta name=\"robots\" content=\"noindex\">", 'HEAD');
                 }
 

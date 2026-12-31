@@ -2572,7 +2572,7 @@ class doclog_Documents extends core_Manager
                 static::ACTION_PRINT => array('отпечатване', 'отпечатвания'),
                 static::ACTION_OPEN => array('виждане', 'виждания'),
                 static::ACTION_DOWNLOAD => array('сваляне', 'сваляния'),
-                static::ACTION_CHANGE => array('промяна', 'промени'),
+                static::ACTION_CHANGE => array('промяна', 'промени||changes'),
                 static::ACTION_FORWARD => array('препратен', 'препратени'),
                 static::ACTION_USED => array('използване', 'използвания'),
                 static::ACTION_FAX => array('факс', 'факс'),

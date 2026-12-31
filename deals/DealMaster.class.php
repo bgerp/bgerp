@@ -1451,6 +1451,11 @@ abstract class deals_DealMaster extends deals_DealBase
      */
     public static function on_AfterRecToVerbal($mvc, &$row, $rec, $fields = array())
     {
+        // Статистиката се показва на езика на интерфейса, независимо от шаблона.
+        if (isset($fields['-single'], $row->oneTimeDelivery) && !empty($rec->tplLang) && $rec->tplLang != core_Lg::getCurrent()) {
+            $row->oneTimeDelivery = $mvc->getVerbal($rec, 'oneTimeDelivery');
+        }
+
         $amountType = $mvc->getField('amountDeal')->type;
 
         if ($rec->state == 'active' || isset($fields['-subTitle'])) {

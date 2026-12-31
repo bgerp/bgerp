@@ -5,13 +5,12 @@ en,"Ако не желаете да получавате повече инфор
 en,"Ако не желаете да получавате повече информация от нас, моля натиснете","If you no longer want to receive information from us, please click"
 en,Благодаря за Вашето запитване,Thank you for your inquiry
 en,"получено на","received on"
-en,"получено на","received on"
-en,"чрез нашия уеб сайт","through our web site"
+en,"чрез нашия уеб сайт","through our website"
 en,"Възможен е проблем с домейна","Possible problem with the domain"
 en,"Имейл адреса, с_c775","Email address, corresponding of the account"
 en,"Имейли, които не могат да се парсират",Emails that are unparsable
 en,"Класове, имащи _436a",Classes with interfaces
-en,"Логнете се, за да видите нишката",Login to see the thread
+en,"Логнете се, за да видите нишката","Log in to view the thread"
 en,"Свали като PDF",Download as PDF
 en,"Свали като",Download as
 en,"Можете да натиснете","You can click"
@@ -27,14 +26,12 @@ en,"Неполучени, върнати писма","Not received, returned mai
 en,"Обекти, достъп_a7851",Available objects for publishing
 en,Обнови,Refresh
 en,обнови,refresh
-en,Обновяване,Refresh
-en,обновяване,refresh
 en,"Отчети и доклади, за любителите на цифрите",Records and reports for lovers of numbers
 en,"Параметри, под_a428f","Parameters, supported by the sensors"
 en,"Позиция по въпроси касаещи България, Европа и света","Position on issues relating to Bulgaria, Europe and the world"
 en,"Сигурни ли сте,_3da1",Are you sure you want to unblock this folder and allow to add documents in it?
 en,"Сигурни ли сте,_78d8",Are you sure you want to block this folder and can not add documents to it?
-en,"Сортиране по ""п_8f67","Sorted by ""Last"""
+en,"Сортиране по ""последно""","Latest activity"
 en,"Търсене по ""Заг_230d",Searching by “Title”
 en,"не отговаря. Проверете имейл-а", "doesn't respond, Check the email"
 en,"символа, което _7c7b","characters, which is over limit"
@@ -82,7 +79,6 @@ en,MKB код,ICD code
 en,normal,normal
 en,on time,on time
 en,Оператори,Operators
-en,Описание,Description
 en,PDF файлове,PDF files
 en,PDF-и на документи,PDFs of documents
 en,Pixlr,Pixlr
@@ -92,7 +88,6 @@ en,SMS-и,SMS
 en,SMTP сървър,SMTP server
 en,SNM « Сайт,SNM « Site
 en,title,title
-en,Таблица,Table
 en,Тел. код,Tel. code
 en,Търсене на доку_d783,Search documents
 en,URL адрес,URL address
@@ -124,7 +119,7 @@ en,Автоматично,Automatic
 en,Автор,Author
 en,Админ,Admin
 en,Администриране,Admin
-en,Адрес и контакти,Addresses and contacts
+en,"Адрес и контакти","Address and contact details"
 en,Адрес на друга _cab0,Address of other bgERP system
 en,Адрес,Address
 en,Адресант,Addressee
@@ -155,7 +150,7 @@ en,Анкети,Surveys
 en,Апостроф,Single quote
 en,Април,April
 en,Артикул,Item
-en,Артикули в кат_f7279,Products in Catalog
+en,"Артикули в каталога","Catalog items"
 en,Артикули,Items
 en,артикул за,item for
 en,артикула за,items for
@@ -238,7 +233,7 @@ en,В брой,Cash
 en,В края,From the end
 en,В началото,From the top
 en,В процес на раз_26e5,Under construction
-en,В сила от,In effect from
+en,"В сила от","Effective from"
 en,В сила,In effect
 en,В състава на,In structure on
 en,В употреба от,In use from
@@ -338,20 +333,20 @@ en,Всяка сряда,Every Wednesday
 en,Всяка събота,Every Saturday
 en,Вто,Tue
 en,Вторник,Tuesday
-en,Вход в,Sign in
+en,"Вход в","Log in to"
 en,Вход,Enter
 en,Входящ документ,Incoming Document
 en,Входящ имейл,Incoming email
 en,Входящ,Incoming
 en,Входящи докуме_aae3,Incoming documents
-en,Входящи имейли,Incoming e-mails
+en,"Входящи имейли","Incoming emails"
 en,Входящи фактури,Incoming invoices
 en,Входящи,Incoming
 en,Входящо писмо,Incoming mail
 en,Въведената сто_3607,The value length is
 en,Въведената сто_ab9f,Input value is above the permissible
 en,Въведете вашия коментар тук,Enter your comment here
-en,Въведете досег_93ca,Enter your current password
+en,"Въведете досегашната си парола","Enter your current password"
 en,Въведете количество, Please insert quantity
 en,Въведете отнов_2206,Enter the password again for confirmation
 en,Въведете съответстващите полета,Enter the corresponding fields
@@ -418,7 +413,7 @@ en,Грешка при изп_bd922,Error sending to
 en,Грешка при пол_93864,Error receiving
 en,Грешка,Error
 en,Грешки,Errors
-en,Грешна парола _88a27,Wrong password or username
+en,"Грешна парола или ник","Incorrect username or password"
 en,Група A,Group A
 en,Група Б,Group B
 en,Група В,Group C
@@ -507,11 +502,11 @@ en,Добавки,Additions
 en,Добавяне,Add
 en,Добавяне в,Add in
 en,Добавяне на вр_ef44b,Add link
-en,Добавяне на документ/и от системата,Add document/s from the system
+en,"Добавяне на документ/и от системата","Insert documents from the system"
 en,Добавяне на за_4524f,"Add an entry in ""Catering Companies"""
 en,Добавяне на запис,Add a new record
 en,Добавяне на картинка,Add a picture
-en,Добавяне на ко_1ce3b,Add a comment to document
+en,"Добавяне на коментар към документа","Add a comment to this document"
 en,Добавяне на прогрес към задачата,Add a progress to the task
 en,Добавяне на прогрес към задача,Add a progress to task
 en,Добавяне на но_877ab,Add new document to this thread
@@ -521,7 +516,7 @@ en,Добавяне на но_b0da9,Add a new bank account
 en,Добавяне на но_ef55d,Add a new task
 en,Добавяне на оп_42af5,Add packaging for 
 en,Добавяне на файл(ове),Add file(s)
-en,Добавяне на файлове/документи,Add files/documents
+en,"Добавяне на файлове/документи","Insert files or documents"
 en,Добавяне на,Add new
 en,Добавяне на линия,Add line
 en,Добавяне на линк,Add link
@@ -572,7 +567,7 @@ en,Е-кутия,E-box
 en,Е-маг,E-shop
 en,ЕАН,EAN
 en,ЕГН,EGN
-en,ЕИК,TAX ID
+en,"ЕИК","UIC"
 en,ЕИК №,TAX ID
 en,Език на интерф_82872,Interface language after logging
 en,Език,Language
@@ -582,8 +577,8 @@ en,Екипен,Team
 en,Експедиране,Shipment
 en,Експедици,Shipping orders
 en,Експедиции,Shipments
-en,Експедиционни _b21d,Shipping orders
-en,Експедиционно _da6c,Shipping Order
+en,"Експедиционни нареждания","Dispatch orders"
+en,"Експедиционно нареждане","Dispatch order"
 en,Експедиция,Shipping
 en,Експорт в CSV,CSV export
 en,Експорт,Export
@@ -608,11 +603,11 @@ en,За артикул,For article
 en,За всички потр_93adb,For all users
 en,За да изпратит_e780e,You must fill the field
 en,За дата,Date
-en,За доставяне,For delivery
+en,"За доставяне","To deliver"
 en,За кореспонден_20dd,For correspondence
-en,За плащане,For payment
+en,"За плащане","Amount due"
 en,За получаване _f5844,Shipment address
-en,За фактуриране,For invoice
+en,"За фактуриране","To invoice"
 en,За,Re
 en,Забележки,Remarks
 en,забележки,remarks
@@ -623,7 +618,6 @@ en,Заглавие,Title
 en,Заглавия,Headings
 en,Заготовки,Preformed
 en,Задание,Assignment
-en,Задания за про_80703,Assignments for production
 en,Задания,Assignments
 en,Задача за прои_b5dd5,Manufacturing task
 en,Задача,Task
@@ -679,7 +673,7 @@ en,Звуков сигнал _e1185,Notification sound
 en,Здравейте колеги,Hello colleagues
 en,Здравейте,Hello
 en,Зелен фон,Green background
-en,Зелени букви,Green letters
+en,"Зелени букви","Green text"
 en,Знаци,Chars
 en,Зони,Zones
 en,Игнорирай пред_32cc,Ignore warning
@@ -732,8 +726,8 @@ en,Изход,Exit
 en,Изходен код на _2665,Source code of the email
 en,Изходящ имейл,Outgoing email
 en,Изходящ,Outgoing
-en,Изходящи имейли,Outgoings emails
-en,Изходящи оферти,Outgoing Quotations
+en,"Изходящи имейли","Outgoing emails"
+en,"Изходящи оферти","Sales quotations"
 en,Изходящи,Outgoing
 en,Изчакайте и оп_cee8a,Please try again later
 en,Изчислена,Calculated
@@ -756,7 +750,7 @@ en,Имейлът Ви е пр_a287,Your email has been removed from the list of
 en,Имейлът в имет_2b0d0,Email in the name does not match the original
 en,Имейлът ви (задължително),Your email (required)
 en,Имейлът,The email
-en,Имена,Names
+en,"Имена","Full name"
 en,Именици във в_afabd,Name-day celebrating in Contacts
 en,Именици,Name days
 en,Името ви (задължително),Your name (required)
@@ -832,7 +826,6 @@ en,Кеширана цена,Cached price
 en,Кеширани обекти,Cached objects
 en,Кеширани цени,Cached prices
 en,Клас баща на до_a705,Parent class for tack documents
-en,Клас,Class
 en,Класове,Classes
 en,Клиент,Customer
 en,Клиенти,Customers
@@ -916,7 +909,6 @@ en,Към документ,For document
 en,Към момент,At the time
 en,Към основна ва_172de,To main currency
 en,Към продажба,To sale
-en,Към,Attn
 en,Кюпове,Pot
 en,ЛК,ID card
 en,ЛС,HR
@@ -1010,7 +1002,6 @@ en,Мемориални ордери,Accounting memos
 en,Мениджър екип,Team manager
 en,Мениджър изгледи,Views manager
 en,Мениджър на шаблони за документи,Manager of templates for documents
-en,Меню,Menu
 en,Мерки,Measures
 en,Мерни единици,Measures
 en,Месец,Month
@@ -1067,7 +1058,7 @@ en,Мониторинг,Monitor
 en,Моята Фирма ООД,My Company Ltd
 en,Мюсюлмански,Muslim
 en,Мярка / Опаковка,Measure/Packaging
-en,Мярка,Measure
+en,"Мярка","Unit"
 en,Мярка/Опак.,Measure/Pack.
 en,Място,Place
 en,Н - нощна,N - night
@@ -1164,7 +1155,7 @@ en,Несъответсвия,Inconsistencies
 en,Несъответствия,Inconsistencies
 en,Нето,Net
 en,Нефактурирани,Uninvoiced
-en,Ник,Nick
+en,"Ник","Username"
 en,Никога,Never
 en,Нисък,Low
 en,Нишка,Thread
@@ -1182,7 +1173,7 @@ en,Нова валута,New currency
 en,Нова нишка,New thread
 en,Нова папка на л_4ecb,New person folder
 en,Нова папка на ф_bbf2,New company folder
-en,Нова парола (пак),New password (again)
+en,"Нова парола (пак)","Confirm new password"
 en,Нова парола,New password
 en,Нова стойност,New value
 en,Нова тема в,New thread in
@@ -1205,18 +1196,17 @@ en,Нормална,Normal
 en,Нормално,Normally
 en,Носещи колони _068c0,Supporting columns in number of pallet locations
 en,Нотификация,Notification
-en,Нотификация-ако няма отговор,Notification-if no reply
 en,Нюзбар,Newsbar
 en,Няма,None
 en,Няма коментари,No comments
-en,Няма данни,No data available
+en,"Няма данни","No data"
 en,Няма достъпна _a3fb2,No accessible system
 en,Няма записи,No records
 en,Няма информация,No Information
 en,Няма наличност,Not in stock
 en,Няма права за п_b9e7,No write rights in
 en,Няма продаваеми Спецификации,No marketable Specifications
-en,Няма резултати,No results found
+en,"Няма резултати","No results"
 en,Няма файлове,No files
 en,Нямате добавен_416b,Not added a list for circulars. Please add.
 en,Нямате добавен_cfec,Not added a list for emails. Please add.
@@ -1278,7 +1268,6 @@ en,Основно меню,Main Menu
 en,Осредняване,Averaging
 en,Остатък,Balance
 en,От URL,From URL
-en,От адрес,From address
 en,От мен,By me
 en,От начална дата,From start date
 en,От някого,By someone
@@ -1288,8 +1277,8 @@ en,От склад,Warehouse
 en,От,From
 en,Отваряне на нишката,Open thread
 en,Отваряне,Open
-en,Отворени теми в,Open themes in
-en,Отворени теми,Open themes
+en,"Отворени теми в","Open threads in"
+en,"Отворени теми","Open threads"
 en,Отворено,Opened
 en,Отвори,Open
 en,Отговарят на, Meet the requirements
@@ -1306,9 +1295,8 @@ en,Отдел,Department
 en,Отдели,Departments
 en,Отделно,Separately
 en,Отказ,Cancel
-en,Прекратяване на действията,Canceling of actions
-en,Запис на данните,Recording Data
-en,Отказ от харесване,Dislike
+en,"Запис на данните","Save changes"
+en,"Отказ от харесване","Unlike"
 en,Откриване,Unblocking
 en,Отложени,Postponed
 en,Отметки,Bookmarks
@@ -1367,7 +1355,6 @@ en,Пакета,Packs
 en,пакета,Packs
 en,Палет,Pallet
 en,Палети в СКЛАД,Pallets in Warehouse
-en,Палети,Pallets
 en,Палитра,Palette
 en,Палитри,Palettes
 en,Папка,Folder
@@ -1377,9 +1364,8 @@ en,Параметри за л_3a5df,Parameters for laboratory tests
 en,Параметри,Parameters
 en,Параметър,Parameter
 en,Парични средства,Bankroll
-en,Парола (пак),Password (again)
+en,"Парола (пак)","Confirm password"
 en,Парола,Password
-en,Паролата трябв_08f2,The password must be at least
 en,Партида,Batch
 en,Партиди,Batches
 en,партида,batch
@@ -1429,16 +1415,16 @@ en,Площ,Surface
 en,Плъгин,Plugin
 en,Плъгини,Plugins
 en,Плъгинът,The plugin
-en,По брой документи,By documents cnt
+en,"По брой документи","Most documents first"
 en,По дни,Daily
 en,По договор,According to contract
 en,По края,By end
 en,По началото,By begin
 en,По подразбиране,By default
 en,По подразделен_e850,By Divisions / Activities
-en,По последно,By Last
+en,"По последно","Latest activity"
 en,По седмици,Weekly
-en,По създаване,By creation
+en,"По създаване","Newest first"
 en,По часове,Hourly
 en,По-нови от,Newer than
 en,Повторение на,Repetition 
@@ -1453,9 +1439,9 @@ en,Подпапка,Subfolder
 en,Подпис за изхо_85f04,Signature for outgoing emails
 en,Подпис,Signature
 en,Подразделение,Subdivision
-en,Подравняване на текста,Text align
+en,"Подравняване на текста","Text alignment"
 en,Подредба на те_1a2fe,Themes ordering
-en,Подредба,Order
+en,"Подредба","Sort order"
 en,Подреждане,Ordering
 en,Подчертан текст,Underline
 en,Подчинен на,Depend on
@@ -1529,7 +1515,7 @@ en,Потребител,User
 en,Потребители,Users
 en,Потребителски _2eff,User profile
 en,Потребителски _74e3,User rules
-en,Потребителски _842c,User Data
+en,"Потребителски данни","Account details"
 en,Потребителски правила за рутиране,Rules by user for routing
 en,Потребителя тр_ac2a,User must have at least one role to rank!
 en,Потребителя тр_b2f5,User must have at least one role for a team!
@@ -1594,7 +1580,7 @@ en,Прехвърляне на_7446,Transfer of outstanding amounts
 en,Прехвърляне на_77df,Payables Transfer
 en,Прехвърляния,Transfers
 en,Прецизност,Precision
-en,При промяна на _81b9,When changing the nickname of the user must be assigned a new password
+en,"При промяна на ника на потребителя трябва да се зададе нова парола","Set a new password when changing the username"
 en,Привет в изход_360ba,Greetings in outgoing emails
 en,Привет,Greetings
 en,Приемателни пр_da94,Acceptance protocol
@@ -1630,14 +1616,14 @@ en,Приспадане на авансово плащане,Deduction of downpa
 en,Притежание,Possession
 en,Притежания,Possessions
 en,Притежател,Holder
-en,Приходен банко_ac29,Incoming Bank Transfer
-en,Приходен касов_9be4,Credit Cash Order
+en,"Приходен банков документ","Incoming bank transfer"
+en,"Приходен касов ордер","Cash receipt order"
 en,Приходи / Разходи,Revenues / Expenses
 en,Приходи и Разходи,Revenues and Expenses
 en,Приходни банко_d760,Incoming bank transfers
 en,Приходни докум_bbe4,Revenue documents
 en,Приходни касов_b832,Credit cash orders
-en,приходен касов ордер,credit cash order
+en,"приходен касов ордер","cash receipt order"
 en,Причина,Reason
 en,Проблем при по_0f996,Problem in rendering
 en,Проверен на,Proof in
@@ -1659,7 +1645,7 @@ en,Продажбени артикули,Sales articles
 en,Продукт,Product
 en,Продукти - нест_4a43,Products - nonstandard
 en,Продукти - стан_a7ed,Products - standard
-en,Продукти в кат_97d96,Products in catalog
+en,"Продукти в каталога","Catalog products"
 en,Продукти,Products
 en,Продуктов мени_9da9,Product manager
 en,Продуктов_мени_affe,Product_manager
@@ -1686,14 +1672,14 @@ en,Пропуснати,Missed
 en,Проследяване,Follower
 en,Просрочени,Overdue
 en,Просрочено,Overdue
-en,Протокол за отговорно пазене,Consignment Protocol
+en,"Протокол за отговорно пазене","Consignment protocol"
 en,Протокол за пр_2df4e,Protocol for changing LTA
 en,Протокол,Protocol
 en,Протокол за производство,Production note
 en,Протокол за влагане в производство,Consumption note
 en,Протоколи за в_19dc8,Production notes
 en,Протоколи за в_b4591,Protocols for return of manufacturing
-en,Протокол за връщане от производство,Protocols for return of manufacturing
+en,"Протокол за връщане от производство","Production return note"
 en,Протоколи за инвентаризация,Inventory notes
 en,Протокол за инвентаризация,Inventory note
 en,протокол за инвентаризация,inventory note
@@ -1708,8 +1694,8 @@ en,Професии,Professions
 en,Професия,Profession
 en,Профил,Profile
 en,Профили,Profiles
-en,Проформа фактура,Proforma Invoice
-en,Проформа фактури,Proforma invoices
+en,"Проформа фактура","Pro forma invoice"
+en,"Проформа фактури","Pro forma invoices"
 en,Проформи,Proforma Invoices
 en,Проформа,Proforma Invoice
 en,Публикувана,Published
@@ -1722,7 +1708,7 @@ en,Пускане,Release
 en,Пускане в експ_8dd6f,Commissioning of LTA
 en,Първи документ,First document
 en,Първи документ_e7b9,First document in the thread
-en,Първо отворените,Opened first
+en,"Първо отворените","Open items first"
 en,Първо чакащите,Waiting first
 en,Път до хранилище,Path to repository
 en,Път,Path
@@ -1752,13 +1738,12 @@ en,Разработка,Elaboration
 en,Разрешени,Allowed
 en,Разх. норми,Cons. norms
 en,Разходен банко_9860,Outgoing bank transfer
-en,Разходен касов_5ac8,Debit cash order
-en,разходен касов ордер,debit cash order
+en,"Разходен касов ордер","Cash payment order"
+en,"разходен касов ордер","cash payment order"
 en,Разходни банко_a3df,Outgoing bank transfers
 en,Разходни докум_4dc4,Expenditure documents
 en,Разходни касов_8e6a,Debit cash orders
 en,Разширения,File extensions
-en,разширени настройки,Advanced Settings
 en,Разширено,Extensively
 en,Ранг,Rank
 en,Рег. номер,Reg. number
@@ -1788,7 +1773,7 @@ en,Редове,Rows
 en,Режим,Regime
 en,Резервни части,Spare parts
 en,Резолюции,Resolution
-en,Резолюция на с_c297a,Issues Resolution
+en,"Резолюция на сигнал","Issue resolution"
 en,Резултат,Result
 en,Рекламации,Reclamations
 en,Рекламация,Reclamation
@@ -1821,7 +1806,7 @@ en,Сайт,Site
 en,Сайт/Блог,Site/Blog
 en,Салдо,Balance
 en,Само лица,Persons only
-en,Само моите,Only my documents
+en,"Само моите","Mine only"
 en,Само фирми,Companies only
 en,Самостоятелна,Separate
 en,Свален файл,Downloaded file
@@ -1844,12 +1829,12 @@ en,Септември,September
 en,Сериен номер,Serial number
 en,Сериен,Serial
 en,Сертификат,Certificate
-en,Сиви букви,Gray letters
-en,Сиви задраскан_985f,Gray strikethrough letters
+en,"Сиви букви","Gray text"
+en,"Сиви задраскан_985f","Strikethrough"
 en,Сигнал,Signal
 en,Сигнали,Issues
 en,Сигурност,Security
-en,Сини букви,Blue letters
+en,"Сини букви","Blue text"
 en,Синхронизация,Synchronisation
 en,Система,System
 en,Системен Администратор,System Administrator
@@ -1866,7 +1851,6 @@ en,Складови разпи_4bad,Warehouse receipts
 en,Скриване,Hide
 en,Скриптове,Scripts
 en,Скрито,Hidden
-en,Следващо напом_731f,Next reminder
 en,Следващо,Next
 en,Следене,Tracking
 en,Следени,Followed
@@ -1906,7 +1890,7 @@ en,Списъци с конт_d23a7,Contact lists
 en,Списъци,Lists
 en,Споделен,Shared
 en,Споделяне,Share
-en,Споделяния,Sharings
+en,"Споделяния","Shares"
 en,Справки,Reports
 en,Спрени,Stopped
 en,Спрян,Stopped
@@ -1922,7 +1906,7 @@ en,Стандартна вът_9205,Standard internal theme
 en,Стара парола,Current password
 en,Стара стойност,Old value
 en,Статии,Articles
-en,Статистика,Statistic
+en,"Статистика","Statistics"
 en,Статия,Article
 en,Статус на съоб_e3628,Message status
 en,Статус,Status
@@ -1980,7 +1964,6 @@ en,Събития за сед_bd9fe,Events for the week
 en,Събития,Events
 en,Съблюдаване на,Compliance
 en,Съблюдаване,Observation
-en,Събудено,Awakened
 en,Събуждане,Wake up
 en,Събуждане на,Wake up
 en,Съвет,Advice
@@ -2042,8 +2025,8 @@ en,Телефонни кодове,Phone codes
 en,Телефонни разг_10a0,Phone calls
 en,Тема,Topic
 en,Теми на една ст_547f,Themes in one page
-en,Теми,Subjects
-en,Темите,The subjects
+en,"Теми","Topics"
+en,"Темите","The topics"
 en,Терминология,Terminology
 en,Тесен,Mobile
 en,Тестове,Tests
@@ -2092,7 +2075,7 @@ en,Видове търговски условия,Types of trade conditions
 en,Търговски условия по държави,Trade conditions by country
 en,Търг. условия,Trade cond.
 en,Търсен,Searched
-en,Търсене на док_9b38e,Documents search
+en,"Търсене на документи","Search documents"
 en,Търсене на лица,Search persons
 en,Търсене на пал_74cfe,Search pallet in warehouse
 en,Търсене на пап_380be,Searching for folders corresponding to
@@ -2111,7 +2094,6 @@ en,Уникод,Unicode
 en,Управител,Manager
 en,Управители,Managers
 en,Управление на _1cd80,Package manager
-en,Условие на дос_9b604,Delivery term
 en,Условие на доставката,Delivery term
 en,Условие,Condition
 en,Условия на доставка,Delivery terms
@@ -2120,7 +2102,7 @@ en,Условия,Conditions
 en,Услуга,Service
 en,Услуги,Services
 en,Усмивка,Smile
-en,Усмивки,Smiles
+en,"Усмивки","Emoji"
 en,Успех,Success
 en,Успешен избор _69597,Successful warehouse selection
 en,Успешен избор _bcd79,Successful domain selection
@@ -2184,7 +2166,7 @@ en,Хранилища,Repositories
 en,Хранилище,Repository
 en,Хранилки,Feeds
 en,Хронология,Chronology
-en,Цвят на буквите,Letters color
+en,"Цвят на буквите","Text color"
 en,Цвят на фона,Background color
 en,Цвят,Colour
 en,Цена,Price
@@ -2192,9 +2174,8 @@ en,Цени,Prices
 en,Ценова група,Price group
 en,Ценова политика,Price policy
 en,Ценови групи,Price groups
-en,Ценови политики,Pricing policies
 en,Ценообразуване,Pricing
-en,Ценоразпис,Price List
+en,"Ценоразпис","Price list"
 en,Ценоразписи,Price lists
 en,Централа,Call center
 en,Център на дейност,Activity center
@@ -2217,7 +2198,7 @@ en,Часове,Hours
 en,Частен,Private
 en,Частни,Private
 en,Червен фон,Red background
-en,Червени букви,Red letters
+en,"Червени букви","Red text"
 en,Черен фон,Black background
 en,Чернова,Draft
 en,Чернова-копие на темата,Draft-copy thread
@@ -2306,8 +2287,8 @@ en,задача,task
 en,запитване,inquiry
 en,затворена,closed
 en,звено,unit
-en,и добави други документи,and add other documents
-en,и друг документ,and other document
+en,"и добави други документи","and added other documents"
+en,"и друг документ","and another document"
 en,и,and
 en,използване,use
 en,използвания,uses
@@ -2366,7 +2347,6 @@ en,март,March
 en,мг,mg
 en,мес.,month
 en,месец,month
-en,месеца,months
 en,месеца-ден от н_9f9b7,month-day from the beginning of the month
 en,месеца-ден от н_d94c7,month-day from the beginning of the week
 en,месеца,months
@@ -2431,7 +2411,7 @@ en,продажба,sale
 en,продукти и услуги,products and services
 en,промяна,change
 en,просрочване с,overdue with
-en,протокол за отговорно пазене,consignment protocols
+en,"протокол за отговорно пазене","consignment protocol"
 en,разширени настройки,advanced settings
 en,разширение,extension
 en,ролка,roll
@@ -2449,14 +2429,14 @@ en,сек.,s
 en,секунда,second
 en,септември,September
 en,сигнал,signal
-en,символа,symbols
+en,"символа","characters"
 en,см,cm
 en,списък с контакти,contact list
-en,сподели,share
+en,"сподели","shared"
 en,стек,stack
 en,стойност,value
 en,също да бъдат п_e017,also be moved
-en,също добави документ,also add a document
+en,"също добави документ","also added a document"
 en,т,t
 en,тон,ton
 en,транспортна линия,transport line
@@ -2464,11 +2444,11 @@ en,тук,here
 en,файл,file
 en,февруари,February
 en,фирми,companies
-en,хареса,like
+en,"хареса","liked"
 en,хил. бр.,K pcs
 en,хиляди бройки,thousand pieces
 en,цените са в,prices are in
-en,ценоразпис,Price list
+en,"ценоразпис","price list"
 en,циркулярни кон_6939,circulars contacts
 en,ч,h
 en,час,hour
@@ -2481,8 +2461,6 @@ en,юни,June
 en,януари,January
 bg,Reset,Нулиране
 bg,Export CSV,Експорт CSV
-en,по проформа,based on pro forma
-en,по фактура,based on invoice
 en,Словом,Say words
 en,Папка към,Folder for
 en,Създаване на папка за документи към,Create folder for documents for
@@ -2490,7 +2468,7 @@ en,Отваряне на папката,Open folder
 en,Показване на debug информация,Show debug info
 en,Превключване на системата в мобилен режим,Switch to mobile view
 en,Превключване на системата в десктоп режим,Switch to desktop view
-en,Излизане от системата,Logout from the system
+en,"Излизане от системата","Log out"
 en,Изпращане на сигнал към разработчиците на bgERP,Send signal to bgERP developers
 en,Прекъсване на сесията,Logout from the system
 en,Деактивиране,Deactivate
@@ -2530,20 +2508,20 @@ en,товарителница,cmr waybill
 en,с просрочия,with overdue
 en,Има просрочени сделки,There are overdue deals
 en,Клиент от,Client from
-en,Възстановяване на забравена парола за,Password recovery for
-en,Разпознаване,Recognition
-en,Тук въведете предходните цифри,Please enter the digits from the left
+en,"Възстановяване на забравена парола за","Reset your password for"
+en,"Разпознаване","Verification"
+en,"Тук въведете предходните цифри","Enter the digits shown in the image"
 en,Изпрати заявка,Send request
 en,За публикуване в сайта,For site publishing
 en,Виж още на,See more on
-en,Попълнете полетата и натиснете бутона за изпращане.,Fill the form and send request.
-en,"Имейл адресът трябва да бъде този, с който сте се регистрирали.",The email address should be the one you signed up for.
-en,На този имейл ще получите линк за избор на нова парола за достъп.,At this email address you will receive a link to choice a new password.
-en,Няма регистриран потребител с този имейл,There is no registered user with this email
-en,"За съжаление възникна грешка и не успяхме да изпратим имейла за възстановяване на паролата. Опитайте по-късно или се свържете със системния администратор","Unfortunately, there was an error and we were unable to send the password recovery email. Try it later or contact your system administrator"
+en,"Попълнете полетата и натиснете бутона за изпращане.","Complete the form and click “Send request”."
+en,"Имейл адресът трябва да бъде този, с който сте се регистрирали.","Use the email address you registered with."
+en,"На този имейл ще получите линк за избор на нова парола за достъп.","We will email you a link to reset your password."
+en,"Няма регистриран потребител с този имейл","No account is registered with this email address"
+en,"За съжаление възникна грешка и не успяхме да изпратим имейла за възстановяване на паролата. Опитайте по-късно или се свържете със системния администратор","We could not send the password reset email. Try again later or contact your system administrator"
 en,Продуктови групи,Product groups
 en,Детайли за,Details for
-en,Създайте нов акаунт в,Create a new account at
+en,"Създайте нов акаунт в","Create your account at"
 en,Нов партньор от,New partner from
 en,Експортиране на документ,Document export
 en,Интернет линк,Internet link
@@ -2561,24 +2539,23 @@ en,Грешка при експорт,Export error
 en,Кошница,Basket
 en,Кошници,Baskets
 en,Количка,Cart
-en,Печат на документа,Document printing
-en,Експорт на документа,Document exporting
-en,Клониране на,Cloning of
+en,"Печат на документа","Print this document"
+en,"Експорт на документа","Export this document"
+en,"Клониране на","Clone"
 en,Потребителят,The user
 en,е блокиран,is blocked
 en,"За да го отблокирате, моля последвайте този линк","To unblock it, please follow this link"
-en,Линкът ще изтече на,Link will expire on
 en,Поздрави,Regards
 en,Отблокиран потребител,Unblocked user
-en,"Успешно отблокирахте потребителя. Моля, логнете се и сменете паролата си.","Successful unblock user. Please sign-in and change your password"
+en,"Успешно отблокирахте потребителя. Моля, логнете се и сменете паролата си.","Your account has been unlocked. Log in and change your password."
 en,Отблокиран локален потребител,Unblocked local user
-en,Активиране на вашия достъп до системата,Your system access activation
+en,"Активиране на вашия достъп до системата","Activate your account"
 en,Паролата трябва да е минимум,The password must be at least
 en,Вашата парола,Your password
-en,"Въведете отново паролата за потвърждение, че сте я написали правилно","Please input your password again, to prove correct spelling"
-en,"За да си активирате достъпа до системата, моля въведете избраната от вас парола в полетата по-долу. Паролата трябва да е поне","In order to activate your account, please input your chosen password on the following fields. The password must be at least"
-en,"символа и да съдържа букви, цифри и други символи.","symbols and must contain letters, digits and other characters"
-en,Задаване на нова парола,Setting new password
+en,"Въведете отново паролата за потвърждение, че сте я написали правилно","Re-enter your new password to confirm it"
+en,"За да си активирате достъпа до системата, моля въведете избраната от вас парола в полетата по-долу. Паролата трябва да е поне","To activate your account, enter and confirm your password below. It must be at least"
+en,"символа и да съдържа букви, цифри и други символи.","characters long and include letters, numbers and special characters."
+en,"Задаване на нова парола","Set a new password"
 en,Текстът е над допустимите,Text is over allowed
 en,Неправилен формат на данните,Invalid data format
 en,палети,pallets
@@ -2594,29 +2571,29 @@ en,товара,loads
 en,Товар,Cargo
 en,Товара,loads
 en,ЛЕ,LU
-en,На посочения от вас имейл ще получите линк за избор на паролата за достъп,"At the email you specify, you will receive a link to select the password"
-en,Регистриране на нов потребител в,Register new user in
-en,"След като попълните полетата по-долу натиснете бутона 'Регистрирай'","After filling in the fields below, click the 'Register'"
+en,"На посочения от вас имейл ще получите линк за избор на паролата за достъп","We will email you a link to set your password"
+en,"Регистриране на нов потребител в","Create an account at"
+en,"След като попълните полетата по-долу натиснете бутона 'Регистрирай'","Complete the fields below and click “Register”"
 en,Регистрирай,Register
 en,Активиране на акаунт,Account activation
-en,"За съжаление възникна грешка и не успяхме да изпратим имейла за активиране. Опитайте по-късно или се свържете със системния администратор","Unfortunately, there was an error and we were unable to send the activation email. Try it later or contact your system administrator"
-en,"Има вече такъв потребител. Ако това сте Вие, може да се логнете от","There is already a registered user. If this is you, you may log in from"
-en,"Вече има регистриран потребител с този имейл. Ако това сте Вие, може да се логнете от","There is already a registered user with this email. If this is you, you may log in from"
-en,"Вече има регистриран потребител с този ник. Ако това сте Вие, може да се логнете от","There is already a registered user with this nick. If this is you, you may log in from"
-en,"Изберете друг, например","Choose another e.g."
-en,"Моля проверете всички папки, в т.ч. и папката за СПАМ, за имейл със заглавие 'Activation'","Please check all folders, incl. and the SPAM folder for an email with the subject 'Activation'"
+en,"За съжаление възникна грешка и не успяхме да изпратим имейла за активиране. Опитайте по-късно или се свържете със системния администратор","We could not send the activation email. Try again later or contact your system administrator"
+en,"Има вече такъв потребител. Ако това сте Вие, може да се логнете от","This account already exists. If it is yours, log in"
+en,"Вече има регистриран потребител с този имейл. Ако това сте Вие, може да се логнете от","This email address is already registered. If it is yours, log in"
+en,"Вече има регистриран потребител с този ник. Ако това сте Вие, може да се логнете от","This username is already taken. If it is yours, log in"
+en,"Изберете друг, например","Choose another username, for example"
+en,"Моля проверете всички папки, в т.ч. и папката за СПАМ, за имейл със заглавие 'Activation'","Check all folders, including spam, for an email with the subject “Activation”"
 en,В него се съдържат инструкции за активиране на вашата сметка,It contains instructions for activating your account
-en,"Ако не откриете писмото, опитайте да се регистрирате чрез друг ваш имейл адрес или направете опит с този след няколко дни","If you do not find the letter, try signing up with another email address or try this one within a few days"
+en,"Ако не откриете писмото, опитайте да се регистрирате чрез друг ваш имейл адрес или направете опит с този след няколко дни","If you cannot find the email, try registering with another address or try this one again in a few days"
 en,Благодарим ви за регистрацията,Thank you for your registration
-en,"На посочения от вас адрес беше изпратено писмо със заглавие 'Активиране на акаунт'","An email has been sent to the address you specified, 'Account activation'"
-en,"В него се съдържа линк, чрез който трябва да зададете вашата парола за","It contains a link that you need to set your password for"
-en,Поздрави от екипа!,Greetings from the team!
-en,Заявката за смяната на паролата е приета,The password change request has been accepted
-en,На посочения от вас адрес беше изпратено писмо със заглавие 'Промяна на парола',"An email has been sent to the address you specified, 'Change Password'"
-en,"В него се съдържа линк, чрез който трябва да зададете вашата нова парола за","It contains a link that you need to set your new password for"
+en,"На посочения от вас адрес беше изпратено писмо със заглавие 'Активиране на акаунт'","We sent you an email with the subject “Account activation”"
+en,"В него се съдържа линк, чрез който трябва да зададете вашата парола за","Use the link in the email to set your password for"
+en,"Поздрави от екипа!","Best regards from the team!"
+en,"Заявката за смяната на паролата е приета","We received your password reset request"
+en,"На посочения от вас адрес беше изпратено писмо със заглавие 'Промяна на парола'","We sent you an email with the subject “Password change”"
+en,"В него се съдържа линк, чрез който трябва да зададете вашата нова парола за","Use the link in the email to reset your password for"
 en,Благодарим за регистрацията Ви,Thank you for your registration
 en,"За да активирате акаунта си, моля следвайте долния линк","To activate your account, please follow the link below"
-en,Линка ще изтече в,Link will expire on
+en,"Линка ще изтече в","The link expires at"
 en,първи понеделник,first monday
 en,първи вторник,first tuesday
 en,първа сряда,first wednesday
@@ -2654,8 +2631,8 @@ en,последна събота,last saturday
 en,последна неделя,last sunday
 en,цвят,colour
 en,цвята,colours
-en,Нотификация-ако няма отговор,Notification-if no answer
-en,Следващо напомняне,Next remindering
+en,"Нотификация-ако няма отговор","Notify me if there is no reply"
+en,"Следващо напомняне","Next reminder"
 en,Архив,Archive
 en,Навигация,Navigation
 en,Всички продукти,All products
@@ -2688,7 +2665,6 @@ en,Няма статии за този месец,There are no articles for this
 en,Няма новини за този месец,There is no news for this month
 en,Няма статии в този блог,There are no articles in this blog
 en,Няма новини в този блог,There is no news in this blog
-en,Търси този текст в статиите,Search this text in the articles
 en,Брой коментари,Number of comments
 en,Виж цялата статия,Read the full article
 en,Ние четем,We read
@@ -2785,10 +2761,10 @@ en,Корекция на гр_d8d84,Error correction rounding
 en,Твърде голяма _16855,Too high value
 en,Неподходящи ра_da3c,Inappropriate sizes
 en,"За транспортните разходи, моля свържете се с представител на фирмата", "For shipping costs, please contact a company representative"
-en,"Получихме заявка за промяна на паролата Ви","We have received a request to change your password"
-en,"За да промените паролата, моля използвайте следния линк","To change the password, please follow the link"
+en,"Получихме заявка за промяна на паролата Ви","We received a request to change your password"
+en,"За да промените паролата, моля използвайте следния линк","To change your password, follow this link"
 en,Промяна на парола,Password change
-en,Грешна стара парола,Wrong current password
+en,"Грешна стара парола","The current password is incorrect"
 en,Инструкции,Instructions
 en,Онлайн поръчка,Online order
 en,Данни за фактура,Invoice details
@@ -2800,7 +2776,7 @@ en,Връщане в онлайн магазина,Return to the eshop
 en,"Сигурни ли сте, че искате да изчистите артикулите?","Are you sure, that you want to clear all items?"
 en,Изчисти,Clear
 en,"Имате предишна активна поръчка, моля проверете си имейла","You already have an active order, please check your email"
-en,Прекратяване на действията,Cancel all actions
+en,"Прекратяване на действията","Cancel"
 en,Запис на данните за поръчката,Save order details
 en,Редактиране на данните на поръчката,Edit order details
 en,Завършване,Finish
@@ -2824,7 +2800,7 @@ en,Към профила,View profile
 en,До локация,To location
 en,От локация,From location
 en,представител,representative
-en,Изход от системата,Exit system
+en,"Изход от системата","Log out"
 en,Назад към магазина,Return to store
 en,Наистина ли желаете да премахнете артикула?,Do you really like to remove this product?
 en,"Ако имате регистрация, моля логнете се от","If you have an account, please login from"
@@ -2888,9 +2864,9 @@ en,кутия,box
 en,бандерол,banderole
 en,по договори,according to contracts
 en,по фактури,according to invoices
-en,по фактура,according to invoice
+en,"по фактура","as per the invoice"
 en,по проформи,according to proforma invoices
-en,по проформа,according to proforma invoice
+en,"по проформа","as per the pro forma invoice"
 en,Данъчно събитие,Tax event
 en,Дълготраен материален актив,Tangible fixed asset
 en,Дълготраен нематериален актив,Intangible fixed asset
@@ -2933,11 +2909,11 @@ en,Картата вече не е активна,The card is no longer active
 en,Въвеждане на клиентска карта,Add client card
 en,Въведи,Enter
 en,Сканирай,Scan
-en,Регистриране на нов акаунт на партньор,Register a new partner account
+en,"Регистриране на нов акаунт на партньор","Create a partner account"
 en,Справка,Report
 en,Отсъствия,Absences
 en,Без партида,Without batch
-en,Никът трябва да е поне,The nick must be
+en,"Никът трябва да е поне","The username must be at least"
 en,Нова,New
 en,Плати,Pay
 en,Избор на терминал в,Select terminal in
@@ -2947,7 +2923,7 @@ en,ПИН код,PIN code
 en,Известяване за добавен документ в нишка,Notification for added document in thread
 en,Известяване при нов документ,Notification for a new document
 en,Известяване при контиране,Notification for conto
-en,Известяване на споделените потребители на папка,Notify shared users to a folder
+en,"Известяване на споделените потребители на папка","Notify users who have access to the folder"
 en,Известяване за създадени документи,Notification of created documents
 en,Превеждане на имейли от,Translate emails from
 en,Автоматично попълване на имейлите в полето копие,Automatically fill in the emails in the copy field
@@ -2991,11 +2967,9 @@ en,Ваш №,Your No
 en,Фактуриран аванс,Downpayment invoiced
 en,Аванс за приспадане,For deduction
 en,По банков път,Bank payment
-en,"Търсене на","Searching for"
 en,"При търсене на","Your search for"
 en,"не бяха открити точни резултати, затова са показани приблизителни","did not return an exact result, so estimates are shown"
 en,"не бяха открити резултати","did not return any result"
-еn,В CSV-източника са открити по-малко колони от колкото са необходими за този списък,Fewer columns were found in the CSV source than are needed for this list
 en,Всички статии в блога,All Articles in the Blog
 en,Количка за пазаруване,Shopping cart
 en,Кошница за пазаруване,Shopping basket
@@ -3014,8 +2988,8 @@ en,"Приемат се поръчки за минимално","Minimum order v
 en,"Контрагентът е от България, начислено е ДДС","The contragent is from Bulgaria, VAT is included"
 en,"Фактурането е за лице от ЕС, начислено е ДДС","Billing is for person from EU, VAT is included"
 en,"Контрагентът е от ЕС, но с невалиден ДДС №, начислено е ДДС","The contragent is from EU, but with invalid VAT ID, VAT is included"
-en,Невалиден ЕИК,Invalid TAX ID
-en,ЕИК не съответства на ДДС номера,TAX ID does not match the VAT ID
+en,"Невалиден ЕИК","Invalid UIC"
+en,"ЕИК не съответства на ДДС номера","The UIC does not match the VAT number"
 en,"Цената за транспорт ще ви бъде оферирана отделно, за да я потвърдите или отхвърлите","The delivery cost will be offered later, for you to confirm or reject it"
 en,Неразпределени,Unallocated
 en,Спедитор,Forwarder
@@ -3042,12 +3016,12 @@ en,Отровни и заразни вещества,Poisonous and infectious su
 en,Радиоактивни материали,Radioactive materials
 en,Други опасни вещества,Other dangerous substances
 en,Съгласно офериране,According to auction
-en,"Невалидно потребителско име. Трябва да започва с буква", "Invalid nick. It must start with a letter"
-en,"Може да съдържа малки и големи букви, цифри, долна черта и точка", "It may contain small and big letters, digits, underscore or a dot"
+en,"Невалидно потребителско име. Трябва да започва с буква","Invalid username. Start with a letter"
+en,"Може да съдържа малки и големи букви, цифри, долна черта и точка","Use only letters, digits, underscores and periods"
 en,"Изберете, поставете (Ctrl+V) или провлачете файл", "Select, paste (Ctrl+V) or drop file"
-en,Този потребител е блокиран, This user is blocked
-en,Може да го активирате от тук, You can activate it from here
-en,На имейла от регистрацията е изпратена информация и инструкция за ре-активация, We sent information for reactivation to email from registration
+en,"Този потребител е блокиран","This account is locked"
+en,"Може да го активирате от тук","Reactivate your account here"
+en,"На имейла от регистрацията е изпратена информация и инструкция за ре-активация","We sent instructions for reactivating your account to the email address you registered with"
 en,"Посоченият имейл е запазен за вътрешните потребители на системата. Моля посочете друг имейл", "The email is reserved for internal users only. Please use another email"
 en,Разбиване на цитиран текст на параграфи,Separate text to paragraph on quote
 en,Връщане на стока,Return of goods
@@ -3062,7 +3036,7 @@ en,Файлово разширение,File extension
 en,Нов ред,New line
 en,Ограждане,Enclosure
 en,Цена без ДДС,Price without VAT
-en,Напишете поне две имена разделени с интервал,Write at least two names separated by a space
+en,"Напишете поне две имена разделени с интервал","Enter at least two names separated by a space"
 en,Продадени с фактура,Sold with invoice
 en,До 45 дни след фактуриране,Until 45 days after invoicing
 en,"Имате създадени, но неактивирани документи", "There are created documents, which haven't been activated"
@@ -3111,7 +3085,7 @@ en,в състояние,in state of
 en,още символа,more symbols
 en,Клонирано от,Cloned from
 en,Куриерско API,Courier API
-en,Еднократно експедиране,One time delivery
+en,"Еднократно експедиране","Single shipment"
 en,Очакван транспорт,Expected transport
 en,Скрит транспорт,Hidden transport
 en,Явен транспорт,Explicit transport
@@ -3208,7 +3182,7 @@ en,Вложими материали,Convertable materials
 en,Е-маг артикули,E-shop items
 en,Вариации,Variations
 en,Вариация,Variation
-en,Ценови политики,Price policies
+en,"Ценови политики","Pricing policies"
 en,Клиентски политики,Client policies
 en,ценова политика,price policy
 en,Автоматични отстъпки,Automatic discounts
@@ -3270,7 +3244,6 @@ en,Основна опаковка,Main packaging
 en,Поръч.,Ord.
 en,Дост.,Del.
 en,Плат.,Paid
-en,Факт.,Inv.
 en,Остав.,Rem.
 en,Факт.,Inv.
 en,Поръчано (без ДДС),Ordered (excl. VAT)
@@ -3288,7 +3261,7 @@ en,Затворени,Closed
 en,Избор на текущ и използване в документи,Select for use in documents
 en,Контиране на документи,Posting of documents
 en,Екипи,Teams
-en,Operation,
+en,"Operation","Operation"
 en,Тагове,Tags
 en,Данъци и такси,Taxes and fees
 en,Инвентаризация,Inventory
@@ -3330,7 +3303,7 @@ en,Оттеглени,Rejected
 en,Основни,Main
 en,най-често поради използването на акаунта на две различни устройства едновременно,most often due to using the account on two different devices at the same time
 en,"За да се отблокирате, моля последвайте този линк","To unblock, please follow this link"
-en,Линкът ще изтече на,The link will expire on
+en,"Линкът ще изтече на","The link expires on"
 en,"Размерът на файла надвишава ограничението, зададено в ""php.ini""","The file size exceeds the limit specified in ""php.ini"""
 en,"Размерът на файла надвишава стойността на ""MAX_FILE_SIZE"" от формуляра","The file size exceeds the ""MAX_FILE_SIZE"" directive specified in the form"
 en,Файлът беше качен само частично,The file was only partially uploaded
@@ -3363,16 +3336,10 @@ en,Платени по сделката,Paid under the deal
 en,отстъпка при плащане до,discount for payment by
 en,Засклаждане,Stock In
 en,Авансово плащане към Доставчик,Advance payment to Supplier
-en,Авансово плащане към Доставчик,Advance payment to Supplier
-en,Плащане към Доставчик,Payment to Supplier
 en,Плащане към Доставчик,Payment to Supplier
 en,Прихващане на плащане,Offsetting of payment
-en,Прихващане на плащане,Offsetting of payment
-en,Връщане от Доставчик,Refund from Supplier
 en,Връщане от Доставчик,Refund from Supplier
 en,Прихванат аванс от Доставчик,Offset advance from Supplier
-en,Прихванат аванс от Доставчик,Offset advance from Supplier
-en,Връщане на аванс от Доставчик,Refund of advance from Supplier
 en,Връщане на аванс от Доставчик,Refund of advance from Supplier
 en,Прихващане на вземания,Offsetting of receivables
 en,Прихващане на задължение,Offsetting of liability
@@ -3401,8 +3368,6 @@ en,Хендлър,Handle
 en,По разписание,Scheduled
 en,Сесии,Sessions
 en,Разписание,Schedule
-en,Следващо изпъл_2f96,Next run
-en,Последно изпъл_f5ab,Last run
 en,Изпълнения,Runs
 en,Последна сесия,Last session
 en,Причина за пауза,Pause reason
@@ -3739,8 +3704,8 @@ en,Тек. начало,Current start
 en,Про-грес,Progress
 en,Тек. край,Current end
 en,Следв. начало,Next start
-en,Тираж (Зад.),Quantity (Job)
-en,Тираж (ПО),Quantity (Operation)
+en,"Тираж (Зад.)","Run size (job)"
+en,"Тираж (ПО)","Run size (operation)"
 en,Хора,People
 en,Зависимости,Dependencies
 en,Използване в п_6a30d,Use in production
@@ -3986,7 +3951,6 @@ en,Куриерско Api,Courier API
 en,С прихващане,By offsetting
 en,С карта,By card
 en,Факторинг,Factoring
-en,Пощенски парич_6eb7,Postal money transfer
 en,Без плащане,No payment
 en,Без избор,No selection
 en,Наем на зала,Room rental
@@ -4012,10 +3976,10 @@ en,Проблем,Problem
 en,Вашето запитване,Your inquiry
 en,самостоятелно,Standalone
 en,от коуъркинг п_e0903,From a coworking package
-en,Разглеждане на_7205,View thread
-en,Скриване на до_08308,Hide document in thread
+en,"Разглеждане на нишката","View thread"
+en,"Скриване на документа в нишката","Collapse this document"
 en,Търсене на статии,Search articles
-en,Търси този тек_c3254,Search for this text in articles
+en,"Търси този текст в статиите","Search for this text in articles"
 en,Споделете в,Share on
 en,Поне едно от полетата трябва да бъде въведено,At least one of the fields must be filled in
 en,"Изберете група или потърсете в търсачката, за да се покажат филтрите",Choose a group or use the search to see the filters
@@ -4201,7 +4165,7 @@ en,Дата и час,Date and time
 en,Ден от месеца,Day of month
 en,Часова зона,Time zone
 en,Брой изпълнения,Number of runs
-en,Промени в папки,Changes in folders
+en,"Промени в папки","Folder changes"
 en,Видове документи,Document types
 en,Обработка,Processing
 en,Промени след,Changes after
@@ -5211,7 +5175,7 @@ en,Без ресурс,No resource
 en,Без речник,No dictionary
 en,Без свойства,No properties
 en,Без себестойност,No cost
-en,Без споделените,Without shared
+en,"Без споделените","Exclude shared items"
 en,Без стил,No style
 en,Без сянка,No shadow
 en,Без текуща наличност,No current stock
@@ -5402,7 +5366,7 @@ en,Бяха изтрити,Were deleted
 en,Бяха променени групите на,The groups of were changed
 en,Бяха променени свойствата на,The properties of were changed
 en,В <b>[,In <b>[
-en,В CSV-източника са открити по-малко колони от колкото са необходими за този списък,Fewer columns were found in the CSV source than are required for this list
+en,"В CSV-източника са открити по-малко колони от колкото са необходими за този списък","The CSV file has fewer columns than this list requires"
 en,"В Заданието(и операциите към него) няма контиран Протокол за влагане с посочения артикул, а е избрано влагане от Незавършено производство! Ако няма предварително (общо) влагане - изберете склад за изписване на материала!","In the Job (and its operations) there is no posted Material Issue Protocol with the specified item, but issue from Work in Progress has been selected! If there is no preliminary (general) issue - select a warehouse for issuing the material!"
 en,"В Заданието(и операциите към него) няма контиран Протокол за влагане, а е избрано влагане на материалите от ""Незавършено производство""! Ако няма предварително (общо) влагане - изберете склад за изписване на материалите!","In the Job (and its operations) there is no posted Material Issue Protocol, but issue of materials from ""Work in Progress"" has been selected! If there is no preliminary (general) issue - select a warehouse for issuing the materials!"
 en,В ПРОЦЕС,IN PROGRESS
@@ -5932,7 +5896,7 @@ en,"Въведете текст, който да се показва при ли
 en,Въведете токъна за URL шаблона.,Enter the token for the URL template.
 en,"Въведете файл в CSV формат, и посочете формата на данните","Enter a file in CSV format, and specify the data format"
 en,"Въведете число или знак +, -, *, /, последван от число","Enter a number or a +, -, *, / sign followed by a number"
-en,Въведете числото от изображението,Enter the number from the image
+en,"Въведете числото от изображението","Enter the number shown in the image"
 en,Въведи max,Enter max
 en,Въведи min,Enter min
 en,Въведи един или няколко имейла,Enter one or more emails
@@ -5984,7 +5948,7 @@ en,Възстановяване на,Restore of
 en,Възстановяване на документа,Document restoration
 en,Възстановяване на липсващи движения от историята,Restoring missing movements from history
 en,Възстановяване на оригиналните данни,Restoring the original data
-en,Възстановяване на профила на споделен партньор,Restoring shared partner profile
+en,"Възстановяване на профила на споделен партньор","Restore this partner’s account"
 en,Възстановяване от bgERP бекъп,Restore from bgERP backup
 en,Възстановяване от архив,Restore from archive
 en,Възходящ,Ascending
@@ -6136,7 +6100,7 @@ en,Грешка при качване на файл,Error uploading file
 en,Грешка при клониране на запис,Error cloning record
 en,Грешка при конвертиране на справката в XLS формат,Error converting the report to XLS format
 en,Грешка при копиране,Error copying
-en,Грешка при логване,Error logging in
+en,"Грешка при логване","Login failed"
 en,Грешка при обновяване на серийния номер,Error updating the serial number
 en,Грешка при обновяване на справката,Error updating the report
 en,Грешка при отваряне на шкафче,Error opening locker
@@ -6175,7 +6139,7 @@ en,Грешки при изпращане,Errors when sending
 en,Грешки при създаване на продукти,Errors creating products
 en,Грешки),Errors)
 en,Грешна парола,Wrong password
-en,Грешна парола или имейл,Wrong password or email
+en,"Грешна парола или имейл","Incorrect email address or password"
 en,Грешна цена,Wrong price
 en,Гривна,Wristband
 en,Грузия,Georgia
@@ -6388,7 +6352,7 @@ en,Двата артикула са вече свързани в симетри�
 en,"Двата плана са преизчислени към един и същ момент, за да се вижда само ефектът от редакцията. Номерата следват операциите; ↑/↓ показват преместването в реда. Получер: променено време; зелено: по-рано; червено: по-късно. Синята рамка свързва операциите в пакет. Габърчето показва фиксирано начало — посочете го за подробности.",The two plans have been recalculated to the same moment so that only the effect of the edit is visible. The numbers follow the operations; ↑/↓ show the movement in the row. Bold: changed time; green: earlier; red: later. The blue frame links operations into a package. The pin shows a fixed start - point to it for details.
 en,Две,Two
 en,Двете,Both
-en,Двете пароли не съвпадат,The two passwords do not match
+en,"Двете пароли не съвпадат","The passwords do not match"
 en,Двете полета трябва да са попълнени,Both fields must be filled in
 en,Двете полета трябва или да са попълнени или да не са,Both fields must either be filled in or not
 en,Движ. (Започв.),Movement (Start)
@@ -6462,7 +6426,7 @@ en,Делти в нишки на продажба,Deltas in sales threads
 en,Делти по документа,Deltas by document
 en,Делът на бързите се изчислява само от записите с данни за бързина. При липса на такива записи е показано тире.,"The share of fast ones is calculated only from records with speed data. If there are no such records, a dash is shown."
 en,Демократична република Конго,Democratic Republic of the Congo
-en,Ден (по вальор),Day (value date)
+en,"Ден (по вальор)","Day (by value date)"
 en,Ден от месеца за изчисляване на Счетоводна дата на входяща фактура,Day of the month for calculating the accounting date of an incoming invoice
 en,Департаменти,Departments
 en,Депозитна,Deposit
@@ -6592,7 +6556,7 @@ en,Дни с продажби,Days with sales
 en,Дните са над допустимите за ативиране без одобрение. Документа е приведен в състояние 'Заявка' и чака одобрение.,The days exceed the allowed for activation without approval. The document has been set to 'Request' status and is awaiting approval.
 en,До дата,To date
 en,До днес,To date
-en,До имейл,To email
+en,"До имейл","Recipient email"
 en,До кога,Until when
 en,До кога да се приемат заявки за доставка по маршрути за следващия работен ден,Until when delivery requests by routes for the next working day are accepted
 en,До кога след приключване на заданието да се контират протоколи за влагане и връщане,Until when after completion of the job should material issue and return protocols be posted
@@ -6817,7 +6781,7 @@ en,Документът е премахнат от зоната,The document has
 en,Документът е реконтиран,The document has been re-posted
 en,Документът е създаден с,The document was created with
 en,Документът изпратен до,The document sent to
-en,"Документът не е видим за партньори, затова са махнати споделените такива","The document is not visible to partners, so the shared ones have been removed"
+en,"Документът не е видим за партньори, затова са махнати споделените такива","Partners were removed from the sharing list because they cannot see this document"
 en,Документът не е реконтиран,The document has not been re-posted
 en,"Документът не може да бъде контиран, докато няма посочена банкова сметка",The document cannot be posted until a bank account is specified
 en,"Документът не може да бъде контиран, докато няма посочена каса",The document cannot be posted until a cash register is specified
@@ -6825,7 +6789,7 @@ en,"Документът не може да бъде контиран, защо�
 en,"Документът не може да бъде контиран, защото няма себестойност",The document cannot be posted because there is no cost
 en,"Документът не може да бъде контиран, защото операцията е приключена",The document cannot be posted because the operation is completed
 en,"Документът не може да бъде оттеглен/възстановен, докато първият документ в нишката е затворен",The document cannot be withdrawn/restored while the first document in the thread is closed
-en,Документът не може да бъде споделен към,The document cannot be shared to
+en,"Документът не може да бъде споделен към","Cannot share this document with"
 en,Документът не може да бъде създаден в избраната папка,The document cannot be created in the selected folder
 en,Документът не може да бъде създаден в папката,The document cannot be created in the folder
 en,"Документът не може да се контира, без да е закачен към зона",The document cannot be posted without being attached to a zone
@@ -7068,7 +7032,7 @@ en,Едновременното Произвеждане и Влагане на 
 en,Еднократни процеси,One-time processes
 en,Еднократно,One-time
 en,Еднократно за цялото движение,Once for the entire movement
-en,Еднократно получаване,One-time receipt
+en,"Еднократно получаване","Single receipt"
 en,Еднократно преминаване на системата към еврозоната,One-time transition of the system to the eurozone
 en,Едноредов текст,Single-line text
 en,Едностранно,One side
@@ -7618,7 +7582,7 @@ en,Заявка за работа от вкъщи  №,Work-from-home request  N
 en,Заявка и отговор (JSON),Request and response (JSON)
 en,Заявка+Активни,Request+Active
 en,Заявката за отказване на товарителницата е приета успешно,The request to cancel the consignment note was accepted successfully
-en,Заявката за търсене е много обща и вероятно ще се изпълни бавно. Добавете още думи или я ограничете по дати,The search query is too general and will probably run slowly. Add more words or restrict it by dates
+en,"Заявката за търсене е много обща и вероятно ще се изпълни бавно. Добавете още думи или я ограничете по дати","This search may take a long time. Add more keywords or narrow the date range"
 en,Заявката не завърши. Опитайте отново,The request did not complete. Try again
 en,Заявката не може да се изпълни,The request cannot be executed
 en,Заявки за кетъринг,Catering requests
@@ -7955,16 +7919,16 @@ en,Изпращане на данни,Sending data
 en,Изпращане на документа по имейл,Sending the document by email
 en,Изпращане на запитването,Sending the inquiry
 en,Изпращане на запитването по имейл,Sending the inquiry by email
-en,Изпращане на имейл за покана за регистрация в е-маг,Sending an email invitation to register in e-mag
-en,Изпращане на имейл за регистрация на парньори,Sending an email for partner registration
-en,Изпращане на имейл за регистрация на партньори към фирмата,Sending an email for partner registration to the company
+en,"Изпращане на имейл за покана за регистрация в е-маг","Send an invitation to register in the online store"
+en,"Изпращане на имейл за регистрация на парньори","Send a partner invitation by email"
+en,"Изпращане на имейл за регистрация на партньори към фирмата","Invite a partner to register with this company by email"
 en,Изпращане на имейл към,Sending email to
 en,Изпращане на имейла,Sending the email
 en,Изпращане на имейла като факс,Sending the email as a fax
 en,Изпращане на имейла по факс,Sending the email by fax
 en,Изпращане на писма,Sending letters
 en,Изпращане на промпта към агента,Sending the prompt to the agent
-en,Изпращане на регистрация на партньори в,Sending partner registration in
+en,"Изпращане на регистрация на партньори в","Invite a partner to register with"
 en,Изпращане на сигнал за повреда на оборудването,Sending an equipment malfunction signal
 en,Изпращане на сигнала,Sending the alert
 en,Изпращане на събитие,Sending an event
@@ -8147,7 +8111,7 @@ en,Има вече параметър за тегло,A weight parameter already
 en,Има вече разпечатана касова бележка,There is already a printed cash receipt
 en,Има вече същия прогрес с тези данни,The same progress with this data already exists
 en,Има детайли с цени,Has details with prices
-en,Има друг регистриран потребител с този имейл.,Another registered user with this email already exists.
+en,"Има друг регистриран потребител с този имейл.","This email address is already registered."
 en,Има други поръчки за същата / близка дестинация! (клик за подробности),There are other orders for the same / nearby destination! (click for details)
 en,Има започнати но неприключени бележки,There are started but unfinished notes
 en,Има и глобална променлива със същото име,There is also a global variable with the same name
@@ -8964,7 +8928,7 @@ en,Кратност,Multiplicity
 en,Кратък,Short
 en,Кратък въпрос,Short question
 en,Кратък текст,Short text
-en,Края на периода за търсене не може да е преди началото му,The end of the search period cannot be before its start
+en,"Края на периода за търсене не може да е преди началото му","The end date cannot be earlier than the start date"
 en,Краят е преди началото,The end is before the beginning
 en,"Краят на периода за повторение, трябва да е след началото на интервала!",The end of the recurrence period must be after the start of the interval!
 en,Кредит к-во,Credit qty
@@ -9095,7 +9059,7 @@ en,Линията не може да бъде затворена докато и
 en,Линк за сваляне активен,Download link active
 en,Линк към документацията на bgerp.com,Link to bgerp.com documentation
 en,Линк хеш,Link hash
-en,Линка ще изтече на,The link will expire on
+en,"Линка ще изтече на","The link expires on"
 en,Линкове,Links
 en,Линкове на телефон и факс,Phone and fax links
 en,Липса на наличност,Out of stock
@@ -9125,8 +9089,8 @@ en,Липсва отговор от Hikvision,Missing response from Hikvision
 en,Липсва очаквана цена,Missing expected price
 en,"Липсва параметър ""contextHandle""","Missing parameter ""contextHandle"""
 en,Липсва парола,Missing password
-en,Липсва парола!,Missing password!
-en,Липсва плейсхолдера на линка за регистриране,Missing registration link placeholder
+en,"Липсва парола!","Enter your password!"
+en,"Липсва плейсхолдера на линка за регистриране","The registration link placeholder is missing"
 en,Липсва промпт,Missing prompt
 en,Липсва регистрация на драйвера за отдалечен bgERP. Обновете setup-а на пакет remote,Missing registration of the driver for remote bgERP. Update the setup of the remote package
 en,Липсва силозът на операцията,Missing operation silo
@@ -9183,7 +9147,7 @@ en,Лични данни,Personal data
 en,Лични карти,ID cards
 en,Лк. No,ID card No.
 en,Лог на движенията,Movement log
-en,Лог на документи за контрактори,Log of documents for contractors
+en,"Лог на документи за контрактори","Partner document views"
 en,Лог на използване на платените заявки,Log of paid request usage
 en,Лог на изпращаните писма,Log of sent letters
 en,Лог на изпращанията,Dispatch log
@@ -9514,7 +9478,7 @@ en,Модифицирано от,Modified by
 en,Модул (N),Module (N)
 en,Модули за уеб-сайт,Website modules
 en,Модули на ПолигонТийм,PoligonTeam modules
-en,"Може да съдържа малки и големи букви на латиница, цифри, долна черта и точка","May contain lowercase and uppercase Latin letters, digits, underscore and dot"
+en,"Може да съдържа малки и големи букви на латиница, цифри, долна черта и точка","Use only Latin letters, digits, underscores and periods"
 en,Можете да имате само една активна корпоративна сметка,You can have only one active corporate account
 en,Мозамбик,Mozambique
 en,Моите,My
@@ -9553,8 +9517,8 @@ en,Моля променете количеството и/или цената,P
 en,Моля свържете се с наш представител да зададе обновяването,Please contact our representative to set the update
 en,"Моля увеличете количеството, защото цената по политика е много ниска","Please increase the quantity, because the policy price is very low"
 en,"Моля уточнете, кои редове ще се прехвърлят в сделката",Please specify which rows will be transferred to the transaction
-en,"Моля, въведете (и повторете) новата парола",Please enter (and repeat) the new password
-en,"Моля, въведете (и повторете) паролата",Please enter (and repeat) the password
+en,"Моля, въведете (и повторете) новата парола","Enter and confirm your new password"
+en,"Моля, въведете (и повторете) паролата","Enter and confirm your password"
 en,"Моля, въведете крайното количество",Please enter the final quantity
 en,"Моля, въведете поне един контролер с изход",Please enter at least one controller with an output
 en,"Моля, да ми бъде разрешен","Please, grant me"
@@ -9637,7 +9601,7 @@ en,На държава,By country
 en,На една страница,On one page
 en,На задача,By task
 en,На избрания от Вас файл не могат да се приложат обработки,Processing cannot be applied to the file you selected
-en,На имейла от регистрацията е изпратена информация и инструкция за активация,Information and activation instructions have been sent to the email from registration
+en,"На имейла от регистрацията е изпратена информация и инструкция за активация","We sent activation instructions to the email address you registered with"
 en,На имейла от регистрацията е изпратена информация и инструкция за отблокиране,Information and instructions for unblocking have been sent to the registration email
 en,На клиент,By customer
 en,На кого е предаден документа,To whom the document was handed over
@@ -9645,7 +9609,7 @@ en,На кои документи да се преизчислят делтит�
 en,На лицето,On the face
 en,На лицето е добавена ценовата политика за клиенти на фирмата,The company's customer pricing policy has been added to the person
 en,На палет,On pallet
-en,"На посочения от вас адрес беше изпратено писмо със заглавие ""Активиране на акаунт""","A letter titled ""Account activation"" was sent to the address you specified"
+en,"На посочения от вас адрес беше изпратено писмо със заглавие ""Активиране на акаунт""","We sent you an email with the subject “Account activation”"
 en,На посоченото URL има само web-съдържание,The specified URL contains only web content
 en,На потребители,To users
 en,На производство по партида,By production batch
@@ -9880,7 +9844,7 @@ en,Наредител,Remitter
 en,Наредител - име,Originator - name
 en,Населени места,Settlements
 en,Населени места в България,Populated places in Bulgaria
-en,Населено място,Place
+en,"Населено място","City or town"
 en,Населеното място не може да бъде определено еднозначно от тяхната система,The populated place cannot be uniquely determined by their system
 en,Населеното място трябва да има минимум три символа,The populated place must have at least three characters
 en,Наследени,Inherited
@@ -9934,7 +9898,6 @@ en,Нац. №,National No.
 en,Нац.номер,National number
 en,Национална класификация на икономическите дейности,National classification of economic activities
 en,Национална класификация на професиите и длъжностите,National classification of professions and positions
-en,Начален,Initial
 en,Начален документ,Initial document
 en,Начален километраж,Starting mileage
 en,Начален номер,Starting number
@@ -10008,7 +9971,7 @@ en,Не е въведено количество,Quantity not entered
 en,Не е въведено цяло положително число,No positive integer entered
 en,Не е въведено число,No number entered
 en,Не е зададена нито една заявка,No request has been set
-en,Не е зададена парола за достъп на потребителя,No access password has been set for the user
+en,"Не е зададена парола за достъп на потребителя","No password has been set for this account"
 en,Не е зададено коректно разширение на домейна,A correct domain extension has not been set
 en,Не е избран артикул,No item selected
 en,Не е избран конкретен ред,No specific row selected
@@ -10062,7 +10025,7 @@ en,Не може да бъде определена папка на фирмат
 en,"Не може да бъде оттеглен, докато има по-нов производствен документ",Cannot be withdrawn while a newer production document exists
 en,Не може да бъде получаван на ОП чужд нестандартен артикул споделен/достъпен в друга папка,A foreign non-standard item shared/available in another folder cannot be received on a production operation
 en,Не може да бъде сменена валутата след като е имало вече салдо по нея,The currency cannot be changed after there has already been a balance in it
-en,Не може да бъде създаден потребител с този ник,A user with this nickname cannot be created
+en,"Не може да бъде създаден потребител с този ник","This username is unavailable"
 en,Не може да взъстановите финансова сделка в лева след влизането ни в еврозоната,You cannot restore a financial transaction in BGN after our entry into the eurozone
 en,Не може да въведете дата в миналото,You cannot enter a date in the past
 en,"Не може да възстановите договора, докато има друг активен",You cannot restore the contract while another active one exists
@@ -10114,7 +10077,7 @@ en,Не може да се издаде касов бон на договор в
 en,Не може да се използва наследника като родител.,The descendant cannot be used as a parent.
 en,Не може да се използва същата система.,The same system cannot be used.
 en,Не може да се използва частна мрежа,A private network cannot be used
-en,Не може да се използват временни имейли за регистрация!,Temporary emails cannot be used for registration!
+en,"Не може да се използват временни имейли за регистрация!","You cannot register with a temporary email address!"
 en,Не може да се изпрати,Cannot be sent
 en,"Не може да се изпълни движение, което ще доведе до отрицателна наличност",A movement that would result in negative stock cannot be executed
 en,"Не може да се изпълни движение, което ще превиши максималната вместимост от",A movement that would exceed the maximum capacity of cannot be executed
@@ -10138,7 +10101,7 @@ en,"Не може да се начислява аванс, ако фактура
 en,Не може да се определи автоматично,Cannot be determined automatically
 en,Не може да се определи размера на клишето,The die size cannot be determined
 en,Не може да се определи статуса на EORI номера,The status of the EORI number cannot be determined
-en,Не може да се определи статуса на VAT номера,The status of the VAT number cannot be determined
+en,"Не може да се определи статуса на VAT номера","The status of this VAT number could not be verified"
 en,Не може да се определи стойността от баркода,The value cannot be determined from the barcode
 en,"Не може да се определи, защото има артикули с експедиции в различни сч. периоди",Cannot be determined because there are items with shipments in different accounting periods
 en,Не може да се осъществи връзка с отдалечения хост,Cannot connect to the remote host
@@ -10161,7 +10124,7 @@ en,Не може да се създаде известие с нулева ст�
 en,Не може да се създаде линия за предишен ден!,A line for a previous day cannot be created!
 en,Не може да се създаде папка,Folder cannot be created
 en,Не може да се създаде поддиректорията,The subdirectory cannot be created
-en,Не може да се търси в бъдеще,Cannot search in the future
+en,"Не може да се търси в бъдеще","You cannot search for future dates"
 en,Не може да се установи връзка с експортиращата система,Cannot establish connection with the exporting system
 en,Не може да сторнирате сторнираща бележка,You cannot reverse a reversal receipt
 en,Не може двете полета да са едновременно попълнени,The two fields cannot be filled in at the same time
@@ -10257,7 +10220,7 @@ en,Невалидни параметри,Invalid parameters
 en,Невалидно име и фамилия,Invalid first and last name
 en,Невалидно име на домейн,Invalid domain name
 en,Невалидно количество,Invalid quantity
-en,Невалидно потребителско име и/или парола,Invalid username and/or password
+en,"Невалидно потребителско име и/или парола","Incorrect username or password"
 en,Невалидно разширение на домейн,Invalid domain extension
 en,Невалидно устройство,Invalid device
 en,Невалидно число,Invalid number
@@ -10274,9 +10237,9 @@ en,Недопустима,Not allowed
 en,Недопустима стойност за изброим тип,Invalid value for enumerable type
 en,Недопустими в ПО,Not allowed in production operations
 en,Недопустими данни,Invalid data
-en,Недоставени (Всички),Undelivered (All)
-en,Недоставени (Складируеми),Undelivered (Storable)
-en,Недоставени (Услуги),Undelivered (Services)
+en,"Недоставени (Всички)","All outstanding items"
+en,"Недоставени (Складируеми)","Outstanding stock items"
+en,"Недоставени (Услуги)","Outstanding services"
 en,Недостатъчна наличност,Insufficient stock
 en,Недостатъчна наличност в касата,Insufficient cash in the register
 en,Недостатъчна наличност в незавършеното производство,Insufficient stock in work in progress
@@ -10289,9 +10252,9 @@ en,Недостъпен източник,Unavailable source
 en,Недостъпен потребител,Inaccessible user
 en,Недостъпна нишка,Inaccessible thread
 en,Нееднозначно определяне,Ambiguous determination
-en,Неекспедирани (Всички),Unshipped (All)
-en,Неекспедирани (Складируеми),Unshipped (Storable)
-en,Неекспедирани (Услуги),Unshipped (Services)
+en,"Неекспедирани (Всички)","All unshipped items"
+en,"Неекспедирани (Складируеми)","Unshipped stock items"
+en,"Неекспедирани (Услуги)","Outstanding services"
 en,Неекспедирани и налични,Unshipped and available
 en,Незав. произв,WIP
 en,Незавършена поръчка,Incomplete order
@@ -10383,7 +10346,7 @@ en,Несъществуващ ред на стелажа,Rack row does not exist
 en,Несъществуваща бележка,Non-existent receipt
 en,Несъществуваща колона на стелажа,Rack column does not exist
 en,Нетна продължителност,Net duration
-en,Нето (ед.),Net (unit)
+en,"Нето (ед.)","Net weight per unit"
 en,Нетфинити,Netfinity
 en,Нетъкан ПП,Nonwoven PP
 en,Нетъкан ПП на рула (kg),Non-woven PP on rolls (kg)
@@ -10697,7 +10660,7 @@ en,Нямате права за избрания източник,You do not hav
 en,Нямате права за контиране на автоматично определената каса,You do not have permission to post the automatically determined cash register
 en,Нямате права за преподреждане,You do not have permission to reorder
 en,Нямате права за създаване на протокол за влагане към,You do not have permission to create a material input record for
-en,Нямате право да изпращате от този имейл,You do not have permission to send from this email
+en,"Нямате право да изпращате от този имейл","You cannot send messages from this email address"
 en,Нямате право да приключите покупка с разлика над допустимото,You do not have the right to close a purchase with a difference above the allowed limit
 en,Нямате право да приключите продажба с разлика над допустимото,You do not have the right to close a sale with a difference above the allowed limit
 en,Нямате право за избрания вариант на подреждане,You do not have permission for the selected sorting option
@@ -11122,7 +11085,7 @@ en,От договора,From the contract
 en,От документи,From documents
 en,От етапа,From the stage
 en,От изпращача,From the sender
-en,От имейл,From email
+en,"От имейл","Sender email"
 en,От името на,On behalf of
 en,От индикаторите,From the indicators
 en,От категория,From category
@@ -11877,7 +11840,7 @@ en,Подредба спрямо другите блокове,Ordering relative
 en,Подредени по,Sorted by
 en,Подредете реалните посещения и добавете началния и крайния пункт. Предложението е по реда на документите,Arrange the actual visits and add the start and end point. The suggestion is in the order of the documents
 en,Подреди по,Sort by
-en,Подреждане артикули по,Sorting items by
+en,"Подреждане артикули по","Items sorted by"
 en,Подреждане и сортиране,Ordering and sorting
 en,Подреждане на операциите в заданието,Ordering of operations in the production job
 en,Подреждане на резултата,Result ordering
@@ -12013,9 +11976,9 @@ en,Показване/Скриване на настройките на опер
 en,Показват се първите партиди,The first batches are shown
 en,Покана BG,Invitation BG
 en,Покана EN,Invitation EN
-en,Покана е-шоп,E-shop invitation
+en,"Покана е-шоп","Invite to store"
 en,Покана за абонамент,Subscription invitation
-en,Покана партньор,Partner invitation
+en,"Покана партньор","Invite partner"
 en,Покриваема площ,Coverage area
 en,Покриваемост,Coverage
 en,Покриваемост Сито,Screen coverage
@@ -12626,7 +12589,7 @@ en,"При въведен комплекс, трябва да е посочен 
 en,"При директно изпълнение, трябва да са посочени оператори","For direct execution, operators must be specified"
 en,При добавяне,When adding
 en,При дублиране,When duplicating
-en,"При забранено споделяне с партньори, ще бъде заличено споделянето с","When sharing with partners is disabled, sharing with will be deleted"
+en,"При забранено споделяне с партньори, ще бъде заличено споделянето с","Turning off partner sharing will remove access for"
 en,"При задължителна локация за партньор, в условията на доставка трябва да има поне едно условие с адрес на получаване локацията на получателя като","When a partner location is mandatory, the delivery terms must have at least one condition with a receiving address using the recipient's location as"
 en,"При замяна на артикула, формулата за количествата му не може да изчисли положително число","When replacing the item, its quantity formula cannot calculate a positive number"
 en,"При замяна на артикула, формулата за количествата му няма да може да се изчисли","When replacing the item, its quantity formula cannot be calculated"
@@ -12983,7 +12946,7 @@ en,Промяна на курса,Change exchange rate
 en,Промяна на лична карта,Change ID card
 en,Промяна на логистичните данни на документа,Change document logistics data
 en,Промяна на мета-свойствата на артикула,Change item meta-properties
-en,Промяна на ник,Change nickname
+en,"Промяна на ник","Change username"
 en,Промяна на обобщения ред на митническия код,Change summary line of customs code
 en,Промяна на партидата,Change batch
 en,Промяна на партидите,Batch change
@@ -13664,7 +13627,7 @@ en,Свързани ресурси към,Linked resources to
 en,Свързване (сек),Connection (sec)
 en,Свързване в Е-маг,Linking in E-mag
 en,Свързване на карта с потребител,Linking a card to a user
-en,Свързване на партньор към папката на обекта,Linking a partner to the site folder
+en,"Свързване на партньор към папката на обекта","Give a partner access to this folder"
 en,Свързване на файлове и документи с,Linking files and documents with
 en,Свързване с вече съществуващи ресурси,Linking to existing resources
 en,Сграда,Building
@@ -13866,7 +13829,7 @@ en,Скролира до началото на страницата,Scrolls to t
 en,Скъп,Expensive
 en,Слаба,Weak
 en,След,After
-en,"След активиране, документът ще е видим за партньори","After activation, the document will be visible to partners"
+en,"След активиране, документът ще е видим за партньори","Partners will be able to see the document once it is activated"
 en,След всяко съобщение обработката се стартира чрез заявка към самия bgERP или чрез PHP CLI. Това обхваща работата до отговора на Аида. Изпълнението на инструментите се настройва отделно в Инструменти на Аида,"After each message, processing is started via a request to bgERP itself or via PHP CLI. This covers the work up to Aida's response. Tool execution is configured separately in Aida Tools"
 en,След запис няма да имате достъп до корицата,"After saving, you will not have access to the cover"
 en,След затваряне,After closing
@@ -14009,13 +13972,13 @@ en,Споделени папки,Shared folders
 en,Споделени папки към ресурси,Shared folders for resources
 en,Споделени потребители,Shared users
 en,Споделени фирми,Shared companies
-en,Споделения с партньори,Shared with partners
+en,"Споделения с партньори","Items shared with partners"
 en,Споделено меню],Shared menu]
 en,Споделено с,Shared with
 en,Споделяне на нова папка,Sharing a new folder
 en,Споделяне на сделките с другите отговорници,Sharing transactions with other responsible persons
 en,Споделяне с,Share with
-en,Споделяне с партньор,Sharing with partner
+en,"Споделяне с партньор","Share with a partner"
 en,Споделяне чрез тагване на @nick в текст на документ,Sharing by tagging @nick in document text
 en,Споделянето е записано,Sharing has been saved
 en,Споменат,Mentioned
@@ -14354,7 +14317,7 @@ en,Създаване на нов междускладов трансфер от
 en,Създаване на нов надпис,Creating a new caption
 en,Създаване на нов нестандартен артикул,Creating a new non-standard item
 en,Създаване на нов нестандартен артикул в,Creating a new non-standard item in
-en,Създаване на нов партньор,Creating a new partner
+en,"Създаване на нов партньор","Create a partner account"
 en,Създаване на нов приключващ документ за периода,Creating a new period-closing document
 en,Създаване на нов приходен банков документ,Creating a new incoming bank document
 en,Създаване на нов приходен банков документ към проформата,Creating a new incoming bank document for the proforma invoice
@@ -14562,7 +14525,7 @@ en,Такава релация вече съществува,Such a relation alr
 en,Такса гориво,Fuel surcharge
 en,Такса тежък пакет,Heavy package fee
 en,Такси,Fees
-en,Тара (ед.),Tare (unit)
+en,"Тара (ед.)","Tare per unit"
 en,Тарата е сметната на база брутото и нетото,Tare is calculated based on gross and net
 en,Тарелка с наклонени стени,Plate with sloped walls
 en,Твърда надценка,Fixed markup
@@ -14718,8 +14681,8 @@ en,Този линк е невалиден. Вероятно е използва
 en,"Този ник вече се използва в чата. Няма да бъде създаден нов, но ще му бъде променена паролата.","This nickname is already used in the chat. A new one will not be created, but its password will be changed."
 en,Този номер е към друга партида,This number belongs to another batch
 en,Този отчет вече е отпечатан,This report has already been printed
-en,Този потребител все още не е активиран,This user is not activated yet
-en,Този потребител е деактивиран,This user is deactivated
+en,"Този потребител все още не е активиран","This account has not yet been activated"
+en,"Този потребител е деактивиран","This account has been deactivated"
 en,Този потребител има неосчетоводени посещения,This user has unposted visits
 en,Този потребител има просрочие от предишна консумация за,This user has overdue payment from previous consumption for
 en,Този стар отчет няма резултати по отделни стъпки. За оцветяване на точния тест е нужно ново изпълнение.,This old report has no results by individual steps. A new run is needed to color the exact test.
@@ -14806,7 +14769,6 @@ en,Трето след,Third after
 en,Три,Three
 en,Триъгълна кутия-призма,Triangular prism box
 en,Трудов договор на,Employment contract of
-en,Тръгване,Departure
 en,Трябва да бъде заместен,Must be replaced
 en,Трябва да бъде заместен с конкретния такъв,Must be replaced with the specific one
 en,Трябва да бъде избран период,A period must be selected
@@ -14958,7 +14920,7 @@ en,Условия за стартиране,Start conditions
 en,Условия на офертата,Offer terms
 en,Условия на продажбата под количката,Terms of sale under the cart
 en,Услуга за връщане,Return service
-en,Услуги (Всички),Services (All)
+en,"Услуги (Всички)","All services"
 en,Услуги в ЕС,Services in the EU
 en,Услуги на Google,Google services
 en,Услуги на които по подразбиране се вграждат връзките към тяхно съдържание,Services for which links to their content are embedded by default
@@ -15001,7 +14963,7 @@ en,Успешно прехвърляне на бележката,Note successful
 en,Успешно пуснат сигнал,Signal successfully sent
 en,Успешно регистриран номер.,Number successfully registered.
 en,Успешно са изтрити,Successfully deleted
-en,Успешно са създадени потребител и визитка на нов партньор,A user and a contact card for a new partner were created successfully
+en,"Успешно са създадени потребител и визитка на нов партньор","The partner account and contact card have been created"
 en,Успешно свързване с устройството. Синхронизирано е времето.,Successfully connected to the device. Time has been synchronized.
 en,Успешно спряхте изпращането до имейл,You successfully stopped email sending
 en,Успешно спряхте писмото,You have successfully stopped the letter
@@ -15302,7 +15264,7 @@ en,Цената трябва да е положително число,The price
 en,Цени без ДДС,Prices without VAT
 en,Цени в каталога,Prices in the catalogue
 en,Цени и кодове на Метро артикулите,Prices and codes of Metro items
-en,Цени и суми в нишката,Prices and amounts in the thread
+en,"Цени и суми в нишката","Prices and totals in this thread"
 en,Цени към,Prices as of
 en,Цени към дата,Prices as of date
 en,Цени на нестандартни артикули,Non-standard item prices
@@ -15931,7 +15893,7 @@ en,при показване в комбобокс,when displayed in a combo box
 en,при тираж,for print run
 en,приближи,zoom in
 en,приблизително,approximately
-en,приходен банков документ,incoming bank document
+en,"приходен банков документ","incoming bank transfer"
 en,проба,sample
 en,продажби с обща сума,sales with total amount
 en,продукти на страница,products per page
@@ -15939,21 +15901,21 @@ en,продуктите,the products
 en,"продължава разговора с цялата история на сесията, с текущите си инструменти и настройки","continues the conversation with the full session history, with its current tools and settings"
 en,произведените артикули са без цена или на нулева стойност,the produced items have no price or are at zero value
 en,променени редове,changed rows
-en,промени,changes
+en,"промени","updated"
 en,промени информацията за транспорта на,changes the transport information for
 en,промени сметка,change account
-en,промени файла,change the file
+en,"промени файла","edited the file"
 en,пропуснати,skipped
 en,протокол,protocol
-en,протокол за влагане в производство,protocol for input into production
-en,протокол за връщане от производство,protocol for return from production
+en,"протокол за влагане в производство","consumption note"
+en,"протокол за връщане от производство","production return note"
 en,протокол за въвеждане в експлоатация,protocol for commissioning
 en,протокол за групово производство,group production protocol
 en,протокол за ликвидация,liquidation protocol
 en,протокол за промяна,change protocol
 en,протоколи,protocols
 en,професионална болест,occupational disease
-en,проформа фактура,proforma invoice
+en,"проформа фактура","pro forma invoice"
 en,пъти,times
 en,работен ден,working day
 en,работни дни,working days
@@ -15964,7 +15926,7 @@ en,разминаване,discrepancy
 en,разрешение за ползване на,permission to use
 en,разсъждение,reasoning
 en,разход,expense
-en,разходен банков документ,outgoing bank document
+en,"разходен банков документ","outgoing bank transfer"
 en,разходи,expenses
 en,регионално,regional
 en,регистрирате чрез друг ваш имейл адрес или направете опит с този след няколко дни,register with another email address of yours or try again with this one in a few days
@@ -16560,7 +16522,7 @@ en,Документ по чл.,Document under Art.
 en,за край,for the end
 en,за начало,for the beginning
 en,за част от номера,for part of the number
-en,Папките на,Folders of
+en,"Папките на","Folders shared with"
 en,Разширението на файла,File extension
 en,не е в допустимите,is not in allowed
 en,Няма зададен БУЛСТАТ номер,No BULSTAT number specified
@@ -16885,7 +16847,6 @@ en,"Дата на излизане","Exit date"
 en,"Създаване на митническа декларация към фактурата","Create a customs declaration for the invoice"
 en,"Вече има декларация с този MRN","There is already a declaration with this MRN"
 en,"Липсва името на представителя","The representative's name is missing"
-en,"МД","CD"
 en,"Добавяния/приспадания - транспорт","Additions/deductions - transport"
 en,"застраховка и др","insurance etc"
 en,"с която декларацията влиза в дневника за покупките","on which the declaration enters the purchase ledger"
@@ -17085,3 +17046,541 @@ en,"Има незаприходени стоки, за които е начис�
 en,"Митото не е преразпределено по складовете, защото периодът е затворен","The customs duty was not reallocated between warehouses because the period is closed"
 en,"Приключена с","Closed with"
 en,"Чака заприхождаване по","Awaiting receipt of goods for"
+en,"Показване на всички документи в нишката","Show all documents in this thread"
+en,"Скриване на всички документи в нишката","Collapse all documents in this thread"
+en,"Показване на целия документ","Show the full document"
+en,"Виждания от колаборатори","Views by partners"
+en,"Фирмата няма имейли, или нямате имейл кутия","The company has no email address or you have no mailbox"
+en,"Успешно изпратен имейл","Email sent successfully"
+en,"Проблем при изпращането на имейл","Could not send the email"
+en,"Партньорът не е споделен към папката или няма достъп до нишката","The partner does not have access to the folder or thread"
+en,"и добави друг документ","and added another document"
+en,"и други документи","and other documents"
+en,"също добави документи","also added documents"
+en,"също добавиха документи","also added documents"
+en,"Очаква одобрение от:","Awaiting approval from:"
+en,"Създаден от","Created by"
+en,"Модифициран от","Modified by"
+en,"За да смените паролата си за достъп до системата, моля въведете новата парола в полетата по-долу. Паролата трябва да е поне","Enter and confirm your new password below. It must be at least"
+en,"Европейски съюз","European Union"
+en,"Обнови фирмените данни","Update company details"
+en,"Има нови данни в Търговския регистър","New details are available in the Commercial Register"
+en,"Обновяване на данни за","Update details for"
+en,"Сверяване","Verification"
+en,"Промени на данни","Data changes"
+en,"Да се предлагат ли промени на името и адреса по данните от Търговския регистър","Suggest name and address updates based on the Commercial Register"
+en,"Промени на фирмени данни","Company information updates"
+en,"Промяна на фирмени данни","Company information update"
+en,"Публичен регистър","Public register"
+en,"За преглед","Pending review"
+en,"Предложена промяна на фирмени данни","Proposed change to company details"
+en,"При нас","Current details"
+en,"Предложено","Proposed"
+en,"Предложението ще бъде прегледано от отговорника на фирмата. Въведете датата само ако е известна.","The person responsible for this company will review your changes. Enter the effective date only if you know it."
+en,"Други промени или пояснение","Other changes or comments"
+en,"Изпрати за преглед","Submit for review"
+en,"По данни от Търговския регистър за ЕИК","Commercial Register details for UIC"
+en,"Използвай новите данни","Use new details"
+en,"По-късно","Later"
+en,"Предложи друга промяна","Suggest a different change"
+en,"Данните са се променили. Прегледайте ги отново","The details have changed. Please review them again"
+en,"Фирмените данни са обновени","Company details updated"
+en,"Данните не са записани. Прегледайте предложението отново","The changes were not saved. Please review the proposal again"
+en,"Посочете промяна","Specify what you would like to change"
+en,"Предложението е изпратено за преглед","Your proposed changes have been submitted for review"
+en,"Имейлът на подателя е сред контактите на фирмата.","The sender’s email address is listed in the company’s contacts."
+en,"Непознат имейл. Потвърдете искането чрез записан контакт на фирмата.","Unknown email address. Confirm the request with a listed company contact."
+en,"Данните са проверени по ЕИК","Details verified using UIC"
+en,"Фактури за преглед","Invoices to review"
+en,"Приеми показаните полета","Accept the changes shown"
+en,"Затвори без запис","Close without saving"
+en,"Визитката или валидността ѝ са променени. Проверете историята и отразете промяната във визитката","The contact card or its validity period has changed. Check the history and update the contact card"
+en,"Липсва име","Name is missing"
+en,"Персонализиране на настройките","Customize settings"
+en,"Събиране на контрагентски данни","Collect customer and supplier details"
+en,"ДДС номерът не е на тази фирма","This VAT number belongs to a different company"
+en,"Името на фирмата е поправено според регистъра по ЗДДС","The company name has been corrected to match the VAT register"
+en,"Няма регистрация по ЗДДС с този номер","No VAT registration was found for this number"
+en,"Регистрацията по ЗДДС с този номер е прекратена","This VAT registration is no longer active"
+en,"Според Търговския регистър този ЕИК е на","The Commercial Register lists this UIC under"
+en,"Според регистъра по ЗДДС този ЕИК е на","The VAT register lists this UIC under"
+en,"Валутата на плащането се различава от изпратената","The payment currency differs from the requested currency"
+en,"Отговорът е от друг терминал","The response came from a different payment terminal"
+en,"Платената сума се различава от изпратената","The amount paid differs from the requested amount"
+en,"Поръчката е променена или платена, докато е течало плащането","The order was changed or paid for while the payment was being processed"
+en,"Филтър по параметри:","Filter by attributes:"
+en,"1 количество","1 quantity"
+en,"2 количества","2 quantities"
+en,"3 количества","3 quantities"
+en,"Споделено меню","Shared menu"
+en,"Бърз достъп","Quick access"
+en,"Грешка при изпращане:","Could not send:"
+en,"документи","documents"
+en,"файлове","files"
+en,"файлове и документи","files and documents"
+en,"Брой изпращания:","Times sent:"
+en,"Избраната сметка не обслужва този имейл адрес","The selected account does not handle this email address"
+en,"Липсваща сметка","Missing account"
+en,"Не можете да използвате тази сметка за кутията","You cannot use this account for the mailbox"
+en,"Група не може да бъде стойност за полето","You cannot select a group for this field"
+en,"Невъзможна стойност за полето","Invalid value for this field"
+en,"Задължително трябва да е попълнено поне едно от полетата","Complete at least one of these fields"
+en,"Изтрит документ","Deleted document"
+en,"Качване на файлове","Upload files"
+en,"Редактирайте и запишете или премахнете бланките преди заявка или активиране","Edit and save the templates or remove them before submitting a request or activating the document"
+en,"Да се върне ли стандартният изглед за всички папки на този екран? Промените по папката няма да бъдат записани.","Restore the default view for all folders on this screen? Your changes to this folder will not be saved."
+en,"Колоните и редовете в клетка важат за всички папки на този екран.","The columns and rows per cell apply to all folders on this screen."
+en,"Нулирай изгледа","Reset view"
+en,"Отворете настройките отново от списъка с теми","Reopen the settings from the thread list"
+en,"По подразбиране за всички папки","Default for all folders"
+en,"Само за тази папка","This folder only"
+en,"Грешен тип във връзките:","Invalid link type:"
+en,"Добавена","Added"
+en,"Избрали сте същия","You selected the same"
+en,"Данните от предишната стъпка вече не са налични. Започнете преместването отначало.","The data from the previous step is no longer available. Start the move again."
+en,"Нито една от избраните нишки не може да бъде обработена","None of the selected threads can be processed"
+en,"Въведете положителен срок","Enter a duration greater than zero"
+en,"Издадени линкове","Shared links"
+en,"Издадени линкове към файлове","Shared file links"
+en,"Име за клиента","Name shown to the customer"
+en,"Линк към файл","File link"
+en,"Оттеглен на","Revoked on"
+en,"Оттегляне на линк","Revoke link"
+en,"Разглеждането вече не е достъпно за този файл","This file is no longer available for viewing"
+en,"След оттегляне клиентът няма да може да отвори този линк.","If you revoke the link, the customer will no longer be able to open it."
+en,"Създаване на линк към файла","Create a link to this file"
+en,"изтича","expires"
+en,"Линкове за разглеждане","Preview links"
+en,"Създаване на линк към растерния изглед","Create a link to the raster preview"
+en,"Недостъпен обект","Item unavailable"
+en,"Нямате право да използвате този файл.","You do not have permission to use this file."
+en,"Очаква се валиден файлов идентификатор.","Enter a valid file ID."
+en,"Съдържанието на файла не е достъпно.","The file contents are unavailable."
+en,"Файлът с този идентификатор не е намерен.","No file was found with this ID."
+en,"до 1 MB","up to 1 MB"
+en,"над 100 MB","over 100 MB"
+en,"версия","version"
+en,"Нямате права за добавяне на файл.","You do not have permission to add a file."
+en,"Файлът надвишава допустимия размер от","The file exceeds the maximum size of"
+en,"Автоматичната обработка и прегледът са спрени.","Automatic processing and previews have been disabled."
+en,"Безопасност","Safety"
+en,"Въведете бележка от 1 до","Enter a note between 1 and"
+en,"Последна редакция","Last edited"
+en,"Стар номер","Previous number"
+en,"Вложен документ","Embedded document"
+en,"Данните са прочетени от подписа. Валидността му не е проверена.","These details were read from the signature. Its validity has not been verified."
+en,"Издател на сертификата","Certificate issuer"
+en,"Контейнерът не съдържа четим подпис със сертификат.","The container has no readable signature with a certificate."
+en,"Неразпознат подпис.","Unrecognized signature."
+en,"Отделен подпис. За проверката е необходим оригиналният документ.","Detached signature. You need the original document to verify it."
+en,"Подписващ","Signer"
+en,"Свали вложения документ","Download the embedded document"
+en,"Файлът е недостъпен или надхвърля 48 MiB.","The file is unavailable or exceeds 48 MiB."
+en,"Браузърът не може да възпроизведе този запис.","Your browser cannot play this recording."
+en,"Добавен от","Added by"
+en,"Метаданни","Metadata"
+en,"Браузърът не успя да зареди този шрифт.","Your browser could not load this font."
+en,"Зареждане на шрифта","Loading font"
+en,"Не е намерен автоматичен образец. Можете да въведете пробен текст.","No sample is available. You can enter your own text."
+en,"Пробен текст","Sample text"
+en,"Шрифт от колекцията","Font from the collection"
+en,"Шрифтът не съдържа част от въведените знаци.","This font does not support some of the characters you entered."
+en,"Неуспешен преглед на файла.","Could not preview the file."
+en,"Палитрата няма цветове за преглед.","There are no colors to preview in this palette."
+en,"Приложения","Attachments"
+en,"Свали","Download"
+en,"Текстът на писмото е записан само в RTF. Можете да го прочетете в оригиналния MSG файл.","The message is stored only in RTF format. Open the original MSG file to read it."
+en,"Файлът няма вградено изображение за преглед.","This file has no embedded preview image."
+en,"Зареждане на монтажния лист","Loading imposition sheet"
+en,"Монтажен лист","Imposition sheet"
+en,"Общ изглед","Overview"
+en,"Файлът няма вградено изображение в поддържан CIP3 формат.","This file has no embedded image in a supported CIP3 format."
+en,"Цветоотделка","Color separation"
+en,"Цветоотделки без зададен цвят, видими поотделно","Separations with no assigned color, shown individually"
+en,"Избор на лист","Select a sheet"
+en,"Извлечени данни. Възможно е празните редове да липсват.","Extracted data. Blank rows may have been omitted."
+en,"Листове","Sheets"
+en,"Листът е твърде голям за преглед в таблица.","This sheet is too large to preview as a table."
+en,"Някои стойности са изчислени само за прегледа.","Some values were calculated for this preview only."
+en,"Празен лист","Empty sheet"
+en,"Таблицата не може да се отвори. Проверете другите изгледи на файла.","Could not open the spreadsheet. Try another file view."
+en,"Формулата няма записан резултат.","This formula has no saved result."
+en,"Файлът не може да бъде прочетен","Could not read the file"
+en,"Файлът не може да се прочете или надхвърля 48 MiB.","The file cannot be read or exceeds 48 MiB."
+en,"Не може да се покаже прегледа на файла.","The file preview is unavailable."
+en,"Редактиране на текста в нов таб","Edit text in a new tab"
+en,"Достъпът е прекратен. Влезте отново в bgERP.","Your session has ended. Log in to bgERP again."
+en,"Заключването изтече. Копирайте промените и отворете файла отново.","The editing lock has expired. Copy your changes and reopen the file."
+en,"Записване…","Saving…"
+en,"Зареждане…","Loading…"
+en,"Незаписани промени","Unsaved changes"
+en,"Незаписано. Има недопустими символи за кодировката на файла.","Could not save. Some characters are not supported by this file’s encoding."
+en,"Незаписано. Надвишен е допустимият размер на файла.","Could not save. The file exceeds the size limit."
+en,"Няма потвърждение от сървъра. Нов опит след малко…","No confirmation from the server. Retrying shortly…"
+en,"Презаредете и редактирайте","Reload and edit"
+en,"Редактиране на текущата версия","Edit the current version"
+en,"Само за четене. Вече редактирате този файл в друг таб.","Read-only. You are already editing this file in another tab."
+en,"Само за четене. Нямате право да редактирате този файл.","Read-only. You do not have permission to edit this file."
+en,"Само за четене. Отворена е стара версия №%s.","Read-only. You are viewing an earlier version (No. %s)."
+en,"Само за четене. Файлът се редактира в момента.","Read-only. This file is currently being edited."
+en,"Само за четене. Файлът се редактира от %s.","Read-only. %s is editing this file."
+en,"Файлът е променен. Копирайте вашите промени и го отворете отново.","The file has changed. Copy your edits and reopen it."
+en,"Файлът е свободен.","The file is available for editing."
+en,"Файлът не е в поддържан текстов формат.","This file is not in a supported text format."
+en,"Файлът не се зареди. Отворете го отново.","Could not load the file. Open it again."
+en,"Вмъкване на картинка","Insert image"
+en,"Запазване като","Save as"
+en,"Записано като","Saved as"
+en,"Записване","Saving"
+en,"Картинката не беше вмъкната","Could not insert the image"
+en,"Сесията приключи или правата за файла се промениха. Отворете файла отново от bgERP.","Your session has ended or the file permissions have changed. Reopen the file from bgERP."
+en,"Копие при конфликт","Conflict copy"
+en,"Копието е блокирано заради риск от вирус","The copy has been blocked because it may contain a virus"
+en,"Копието не беше изтеглено","Could not download the copy"
+en,"Невалидно име или адрес","Invalid name or address"
+en,"В библиотеката","In the library"
+en,"Добавяне в Библиотеката на фирмата","Add to the company library"
+en,"Файлът е в Библиотеката","This file is in the library"
+en,"Артикул или друг документ","Item or other document"
+en,"Вече са в Библиотеката","Already in the library"
+en,"Двубуквен код","Two-letter code"
+en,"Добавени файлове","Files added"
+en,"Добавяне на един или много файлове","Add one or more files"
+en,"За файлове","For files"
+en,"Има по-нова версия на файла. Отворете отново записа.","A newer version of this file is available. Reopen the record."
+en,"Например вид торбичка","For example, the type of bag"
+en,"Файлът е от папка с ограничен достъп, а в Библиотеката ще го виждат и други колеги","This file is from a restricted folder. Other colleagues will be able to see it in the library"
+en,"Файлът не е достъпен.","This file is unavailable."
+en,"изтекъл","expired"
+en,"Групата не може да се слее със себе си или със своя подгрупа.","You cannot merge a group with itself or one of its subgroups."
+en,"Изберете действаща група.","Select an active group."
+en,"Празно - за всички","Leave blank for all"
+en,"Ролите на тази група няма да важат за преместените файлове.","The roles assigned to this group will no longer apply to the moved files."
+en,"Файловете и подгрупите се преместват в избраната група, а тази се затваря.","The files and subgroups will move to the selected group and this group will close."
+en,"Официален","Official"
+en,"Разширения със запетая. Празно - всички","Enter file extensions separated by commas. Leave blank for all"
+en,"Със срок","With an expiration date"
+en,"Файл с постоянен код от този вид се сменя само от отговорник на Библиотеката","Only a library manager can replace a file of this type that has a permanent code"
+en,"В файл","In file"
+en,"За какво","Purpose"
+en,"Употреба на файловете от Библиотеката","Library file usage"
+en,"Версии на файловете в Библиотеката","Library file versions"
+en,"от [#user#] на [#date#]","· [#user#], [#date#]"
+en,"от [#user#]","· [#user#]"
+en,"Изберете Да само при уговорка за една обща доставка. Без такава уговорка оставете Не – разрешени са частични доставки.","Select Yes only if a single delivery has been agreed. Otherwise, leave No selected to allow partial deliveries."
+en,"Общо за фактурата с осчетоводените известия","Invoice total including posted credit and debit notes"
+en,"друга нишка","another thread"
+en,"непарично","non-cash"
+en,"Грешка при импорт:","Import error:"
+en,"За част от документите липсват данни или достъп. Салдото и общите суми са по показаните стойности","Some documents are unavailable or incomplete. The balance and totals reflect only the amounts shown"
+en,"Няма документи за показване","No documents to display"
+en,"Фактурир.","Invoiced"
+en,"салдо","balance"
+en,"В рамките на 1 час","Within 1 hour"
+en,"Значещи цифри ≠0 (поне)","Minimum number of nonzero significant digits"
+en,"Митническа декларация","Customs declaration"
+en,"Инициатори на оферти","Quotation requesters"
+en,"Месец 1","Month 1"
+en,"Месец 2","Month 2"
+en,"Ед. цена в EUR","Unit price in EUR"
+en,"Вальора - 1 ден","One day before the value date"
+en,"Не съществуващ артикул с код:","No item found with code:"
+en,"Обем[m3]","Volume [m³]"
+en,"10. Статистически №","10. Statistical number"
+en,"11. Тегло Бруто","11. Gross weight"
+en,"12. Обем","12. Volume"
+en,"6. Знаци и Номера","6. Marks and numbers"
+en,"7. Брой колети","7. Number of packages"
+en,"8. Вид опаковка","8. Method of packing"
+en,"9. Вид стока","9. Nature of the goods"
+en,"Приложение № 15 към Наредба № 33","Annex No. 15 to Ordinance No. 33"
+en,"1 ден","1 day"
+en,"2 дни","2 days"
+en,"5 дни","5 days"
+en,"7 дни","7 days"
+en,"10 дни","10 days"
+en,"15 дни","15 days"
+en,"20 дни","20 days"
+en,"30 дни","30 days"
+en,"60 дни","60 days"
+en,"90 дни","90 days"
+en,"120 дни","120 days"
+en,"3 месеца","3 months"
+en,"6 месеца","6 months"
+en,"12 месеца","12 months"
+en,"24 месеца","24 months"
+en,"създаде и сподели","created and shared"
+en,"към екипа за поддръжка на","to the support team for"
+en,"Външна връзка","External link"
+en,"Заглавие на формата EN","Form title in English"
+en,"Без мобилен номер","No mobile number"
+en,"Вече подадени","Already submitted"
+en,"Вече подадени за тази кампания","Already submitted for this campaign"
+en,"Въведете код на кампанията с латински букви, цифри, тире или долна черта","Use Latin letters, digits, hyphens or underscores for the campaign code"
+en,"Използвайте един и същ код за всички порции и при продължаване","Use the same code for all batches and when resuming the campaign"
+en,"Кампания","Campaign"
+en,"Мобилни номера за изпращане","Recipient mobile numbers"
+en,"Номера в порция","Numbers per batch"
+en,"Общо оставащи","Total remaining"
+en,"Остават за проверка или подаване","Awaiting verification or submission"
+en,"Повторения","Duplicates"
+en,"Празно за всички оставащи номера","Leave blank for all remaining numbers"
+en,"Приети за изпращане","Accepted for delivery"
+en,"Проверка на текста и броя получатели","Check the message and recipient count"
+en,"Без артикул","No item"
+en,"В артикулите","Assigned to items"
+en,"Внасяне на стари EAN номера","Import existing EANs"
+en,"Внасяне на стари номера от текст или нишка","Import existing numbers from text or a thread"
+en,"Зает EAN номер","EAN already in use"
+en,"Заети EAN номера извън артикулите","EANs used outside the catalog"
+en,"Заети извън артикулите","Used outside the catalog"
+en,"Запазен","Reserved"
+en,"Записват се всички 13-цифрени номера от нашите диапазони, които ги няма в опаковките на артикулите. Редът около номера става бележка, а [Art...] в него - артикул.","All 13-digit numbers in our ranges that are missing from item packaging will be saved. The line containing each number becomes a note. An [Art...] reference identifies the item."
+en,"Нишки (хендъли на документи)","Threads (document handles)"
+en,"Номерът вече е записан","This number has already been saved"
+en,"Номерът вече е на","This number is already assigned to"
+en,"Номерът не е от този диапазон","The number is outside this range"
+en,"Посочете нишка или текст","Specify a thread or enter text"
+en,"Стари","Old"
+en,"вече в артикулите","already assigned to items"
+en,"вече записани","already saved"
+en,"с повече от един артикул","with more than one item"
+en,"EAN диапазон","EAN range"
+en,"Артикулът не е производим. Нашите номера са само за наши изделия. Да се даде ли?","This item is not marked for production. Our numbers are reserved for products we manufacture. Assign a number anyway?"
+en,"Диапазони на нашите EAN номера","Our EAN ranges"
+en,"Заети извън тях","Used elsewhere"
+en,"Номерата на GS1 не се дават повторно","GS1 numbers cannot be reassigned"
+en,"Префиксът е от 6 до 12 цифри","The prefix must contain 6 to 12 digits"
+en,"Кат. №","Catalog No."
+en,"Непопълнено поле","Empty field"
+en,"Без дата няма ограничение","Leave the date blank for no date restriction"
+en,"Без избор важи за всички дни. Празник / Неработен / Отработван са според календара","Leave blank to include all days. The calendar determines holidays, days off and make-up working days"
+en,"Без часове важи за целия ден","Leave the times blank to include the whole day"
+en,"Дати","Dates"
+en,"За еднократен ред въведете една и съща дата","For a single occurrence, enter the same start and end date"
+en,"Крайната дата е преди началната","The end date is earlier than the start date"
+en,"Началото и краят съвпадат. За цял ден оставете часовете празни","The start and end times are the same. Leave both blank for a full day"
+en,"Работно време по дни","Working hours by day"
+en,"Час преди началото е за следващия ден","An end time earlier than the start time falls on the following day"
+en,"По дни от седмицата","By day of the week"
+en,"По период","By period"
+en,"По период е за смени на няколко дни без връзка със седмицата","Use a period for shifts that repeat every few days independently of the day of the week"
+en,"Критичното трябва да е по-голямо от отбелязването","The critical threshold must exceed the marking threshold"
+en,"Критичното трябва да е по-голямо от предупреждението","The critical threshold must exceed the warning threshold"
+en,"Предупреждението трябва да е по-голямо от отбелязването","The warning threshold must exceed the marking threshold"
+en,"Активни+Събудени+Спрени","Active, resumed and paused"
+en,"Известие за липса на първа продукция","Notify if no initial output has been reported"
+en,"Общият процент не може да се изчисли, защото за един или повече от отчетените отпадъци липсва преобразуване в килограми.","The total percentage cannot be calculated because at least one reported waste item has no conversion to kilograms."
+en,"План. колич.","Planned qty."
+en,"В група","In a group"
+en,"Изборът създава цикъл между ръчно посочени предходни операции","This selection creates a cycle among manually selected predecessor operations"
+en,"Избраната операция вече не е налична в заданието","The selected operation is no longer available in this job"
+en,"Избраната предходна операция противоречи на реда на финалните етапи","The selected predecessor conflicts with the order of the final stages"
+en,"Начин на клониране","Cloning method"
+en,"Операции без предходна или с прогрес на непосредствено предходната в заданието равен или над посочения","Operations with no predecessor or whose immediate predecessor in the job has reached at least the specified progress"
+en,"По предходни етапи","By previous stages"
+en,"Подредба в заданието","Order within the job"
+en,"Подредбата не може да бъде записана, защото операция е поставена пред започната операция или редът/пакетна връзка противоречат на технологична зависимост:","Cannot save this order. An operation precedes one that has already started, or the order or batch link conflicts with a production dependency:"
+en,"Поединично","Individually"
+en,"Предх. над","Predecessor above"
+en,"Преместването не може да бъде записано, защото противоречи на технологична зависимост:","Cannot save this move because it conflicts with a production dependency:"
+en,"Преместването противоречи на ръчно избрана предходна операция","The move conflicts with a manually selected predecessor operation"
+en,"Фактическо / Реално начало","Actual start"
+en,"Фиксиран","Fixed"
+en,"Фиксирана финална извън рецепта","Fixed final operation outside the BOM"
+en,"Изразходено","Consumed"
+en,"Изберете договори само от разрешените състояния","Select only contracts with an allowed status"
+en,"Състояния на договорите","Contract statuses"
+en,"Операция и Етап","Operation and stage"
+en,"Показване на продажба","Show sale"
+en,"Само Етап","Stage only"
+en,"Само Операция","Operation only"
+en,"Промяна съст-ние","Change status"
+en,"Задание към, което е операцията","Production job for this operation"
+en,"Изглед на  производствената операция","Production operation view"
+en,"Поддръжка на оборудването в центъра на дейност","Equipment maintenance at the work center"
+en,"Мярката на нормата не е разрешена в настройките на производството","This rate unit is not allowed in the production settings"
+en,"Непозната мярка на нормата","Unknown rate unit"
+en,"Последните 24 часа (по въвеждане)","Last 24 hours (by entry time)"
+en,"Нямате права да добавяте файлове във файловата група на заданието","You do not have permission to add files to this job’s file group"
+en,"Вече има такъв тип","This type already exists"
+en,"За програмите","For applications"
+en,"Нов файл от типа оттегля ли предишните от неговата група; генерираният - само предишните генерирани","Should a new file of this type supersede earlier files in its group? Generated files only supersede earlier generated files"
+en,"- оттеглени","– withdrawn"
+en,"Версията е действаща","This version is now active"
+en,"Генериране на файл от данните на документа","Generate a file from the document data"
+en,"Действащ","Active"
+en,"Детайлът на изделието","Product component"
+en,"Един файл в няколко формата (напр. PDF и SVG) се качва наведнъж","Upload all formats of the same file together (for example, PDF and SVG)"
+en,"Записване на файла в регистъра","Add the file to the register"
+en,"Изберете задание","Select a production job"
+en,"Изберете файл","Select a file"
+en,"Изберете хранилище","Select a repository"
+en,"Качване на нов файл или нова версия","Upload a new file or version"
+en,"Качване на файла от хранилището в системата","Import the file from the repository"
+en,"Качете файл","Upload a file"
+en,"Към машина: във файловата група на заданието, откъдето хранилището го изтегля","Send to the machine via the job’s file group, where the repository retrieves it"
+en,"Направен от","Created from"
+en,"Отделна поредица от версии за всеки вариант на детайла","Keep a separate version history for each variant of the component"
+en,"Тази версия да е за производство","Use this version for production"
+en,"Файлът вече е записан като","The file has already been saved as"
+en,"Файлът не е генериран","The file was not generated"
+en,"Файлът не може да се качи от хранилището","Could not import the file from the repository"
+en,"Файлът се качва от хранилището - след малко ще може да се вземе","The file is being imported from the repository and will be available shortly"
+en,"е без промяна","is unchanged"
+en,"Направен е от версия, която вече не е действащата","Created from a version that is no longer active"
+en,"от стар","from an earlier version of"
+en,"Тази версия да стане ли действаща?","Make this the active version?"
+en,"Наистина ли желаете да оттеглите файла?","Are you sure you want to withdraw this file?"
+en,"Файлът да се качи ли от хранилището в системата?","Import this file from the repository?"
+en,"Настройка на типовете файлове","Configure file types"
+en,"Аудитория","Audience"
+en,"Въведете езиков код като bg или en.","Enter a language code such as bg or en."
+en,"За кого и при какви условия","Intended audience and terms of use"
+en,"Избраният файл липсва, променен е или няма достъп до комплекта. Регистрирайте актуалната версия.","The selected file is missing, has changed or belongs to a set you cannot access. Register the current version."
+en,"Клиентски сегмент","Customer segment"
+en,"Конкретен клиент","Specific customer"
+en,"Общи презентации","General presentations"
+en,"Одобрен PDF","Approved PDF"
+en,"Одобрен PowerPoint","Approved PowerPoint"
+en,"Повторно използване","Reuse"
+en,"Презентация","Presentation"
+en,"Проверете правата за снимки и марки и поверителните данни. За PowerPoint проверете и бележките и скритите слайдове.","Check permissions for photos and trademarks and look for confidential information. In PowerPoint, also check the notes and hidden slides."
+en,"Продукти и пазар","Products and market"
+en,"Променена или недостъпна версия","Version changed or unavailable"
+en,"Регистър на презентациите","Presentation register"
+en,"Уточнете разрешената употреба на проверената версия.","Specify how the reviewed version may be used."
+en,"Презентации","Presentations"
+en,"Презентации за тази папка","Presentations for this folder"
+en,"Има нови данни","New data is available"
+en,"Бриф","Brief"
+en,"Бриф информация","Brief details"
+en,"Вече има ръчен бриф за този обект. Редактирайте го от списъка.","This item already has a manually written brief. Edit it from the list."
+en,"Вид обект","Object type"
+en,"Други записи","Other records"
+en,"Максимум 4000 знака","Up to 4,000 characters"
+en,"Невалиден или недостъпен обект","Invalid or inaccessible item"
+en,"Обем на бизнеса","Business volume"
+en,"Проверено","Verified"
+en,"Проучвания","Research"
+en,"Факти","Facts"
+en,"Умение на Аида","Aida skill"
+en,"Глас","Voice"
+en,"Нов разговор със същия въпрос","Start a new conversation with the same question"
+en,"Няма отговор от модела","No response from the model"
+en,"Озвучаване на отговора","Read the answer aloud"
+en,"Отговор за слушане","Audio response"
+en,"Попълване без изпращане. Tab/Shift+Tab сменят предложението напред/назад до редакция на текста; Esc скрива предложенията.","Insert without sending. Use Tab or Shift+Tab to cycle through suggestions before editing. Press Esc to hide them."
+en,"Следващ въпрос","Follow-up question"
+en,"Следващи въпроси","Follow-up questions"
+en,"Частичен отговор - изпълнението е прекъснато","Partial answer. The task was interrupted"
+en,"предишно","previous"
+en,"скриване","hide"
+en,"следващо предложение","next suggestion"
+en,"AI услугата временно не отговаря, Аида опитва отново…","The AI service is temporarily unavailable. Aida is trying again…"
+en,"Аида изпълнява стъпка по задачата…","Aida is working on the next step…"
+en,"Аида подготвя изпълнението…","Aida is preparing the task…"
+en,"Аида подготвя отговора…","Aida is preparing the answer…"
+en,"Аида преглежда получените резултати…","Aida is reviewing the results…"
+en,"Спира се…","Stopping…"
+en,"В момента се записва друго споделяне. Опитайте отново.","Another sharing request is being saved. Please try again."
+en,"Всички участници виждат коментара. Избраните тук или споменатите с @nick потребители получават известие и достъп до целия диалог.","All participants can see your comment. Users you select here or mention with @nick will be notified and given access to the entire conversation."
+en,"Въпросът не е изпратен. Проверете текста и отворете разговора отново","Your question was not sent. Check the text and reopen the conversation"
+en,"Изберете активни потребители с достъп до Аида","Select active users who have access to Aida"
+en,"Липсва валутен курс за изчисляване на общия разход.","An exchange rate needed to calculate the total cost is missing."
+en,"Отчетено дотук","Cost so far"
+en,"Партньорски разговор","Partner conversation"
+en,"Прогноза за текущата заявка","Estimate for this request"
+en,"Разходът включва подагентите и е в EUR по последните записани курсове.","The cost includes subagents and is shown in EUR using the latest recorded exchange rates."
+en,"няма данни","no data"
+en,"частични данни","partial data"
+en,"Данни при отваряне или последен запис","Data when opened or last saved"
+en,"Изпълнение с известието","Run associated with the notification"
+en,"Резултат при известието","Result at the time of notification"
+en,"Проверката е успешна.","Check passed."
+en,"Променя се само от собственика","Only the owner can change this"
+en,"Само начало на нишка","First document in a thread only"
+en,"В групата","In the group"
+en,"Визуална група","Visual group"
+en,"Групата не може да бъде в собственото си поддърво.","You cannot move a group into one of its subgroups."
+en,"Групи за визуални материали","Visual asset groups"
+en,"Експорт ZIP","Export ZIP"
+en,"Използвайте малки латински букви, цифри, точка, тире или долна черта.","Use lowercase Latin letters, digits, periods, hyphens or underscores."
+en,"Кога се използва","When to use"
+en,"Постоянен код с латински букви цифри точка тире или долна черта","Permanent code using Latin letters, digits, periods, hyphens or underscores"
+en,"Родителската група не съществува.","The parent group does not exist."
+en,"Визуален материал","Visual asset"
+en,"Визуални материали","Visual assets"
+en,"Дизайнерски принцип","Design principle"
+en,"Добър пример","Good example"
+en,"Допълнително изображение за сравнение преди и след","Additional image for a before-and-after comparison"
+en,"Какво показва","What it shows"
+en,"Кога и как се прилага","When and how to use it"
+en,"Лиценз и условия","License and terms"
+en,"Недостъпен файл","File unavailable"
+en,"Неуточнени","Unspecified"
+en,"Постоянен код","Permanent code"
+en,"Преди и след","Before and after"
+en,"Пример за проблем","Example of a problem"
+en,"Разрешено използване","Permitted use"
+en,"Само за изучаване","For study only"
+en,"Собствен материал","Original material"
+en,"В момента друг потребител генерира протоколи за ВОП","Another user is generating intra-Community acquisition protocols"
+en,"Ако е празна","If left blank"
+en,"при генерирането се взима датата на първата складова разписка","the date of the first warehouse receipt is used"
+en,"Генериране на протокол за ВОП към","Generate an intra-Community acquisition protocol for"
+en,"Генериране на протокол за вътреобщностно придобиване","Generate an intra-Community acquisition protocol"
+en,"Генериране на протоколи за ВОП","Generate intra-Community acquisition protocols"
+en,"Генериране на протоколите за вътреобщностно придобиване за избран месец","Generate intra-Community acquisition protocols for the selected month"
+en,"Генерирани протоколи за ВОП","Intra-Community acquisition protocols generated"
+en,"Датата на издаден протокол за ВОП може да се променя само в рамките на същия месец","You can only change the date of an issued intra-Community acquisition protocol within the same month"
+en,"Датата на складовия документ по сделката е","Warehouse document date for this transaction"
+en,"Записване на номерата и датите на протоколите","Save protocol numbers and dates"
+en,"Известия без документ за връщане","Credit or debit notes without a return document"
+en,"Към фактурата няма контирана доставка. Контирайте складовия документ или въведете датата на протокола ръчно","No delivery has been posted for this invoice. Post the warehouse document or enter the protocol date manually"
+en,"Няма документ за връщане - датата е на известието","No return document is available. The date of the credit or debit note is used"
+en,"Няма издадени протоколи за ВОП за избрания месец","No intra-Community acquisition protocols were issued for the selected month"
+en,"Няма фактури, за които да се генерират протоколи за ВОП","No invoices require intra-Community acquisition protocols"
+en,"Основание за ДДС","VAT basis"
+en,"Печат ВОП","Print ICA protocol"
+en,"Печат на ВОП","Print ICA protocols"
+en,"Печат на протоколите за ВОП","Print intra-Community acquisition protocols"
+en,"Преглед на протоколите","Preview protocols"
+en,"Проверете дали доставката не е пропусната. Ако е през следващ месец, протоколът ще се генерира тогава","Check for a missing delivery. If the delivery is in a later month, the protocol will be generated then"
+en,"Протокол за ВОП","Intra-Community acquisition protocol"
+en,"Протоколите им ще се запишат с датата на известието","Each protocol will use the date of the corresponding note"
+en,"Разпечатване на всички протоколи за вътреобщностно придобиване за избран месец","Print all intra-Community acquisition protocols for the selected month"
+en,"Разпечатване на протокола за вътреобщностно придобиване","Print the intra-Community acquisition protocol"
+en,"Разпечатване на протоколите за месеца","Print the protocols for the month"
+en,"Фактури с дата през месеца без доставка","Invoices dated this month without a delivery"
+en,"Фактури без протокол с по-ранна дата","Earlier invoices without a protocol"
+en,"Импортиране на артикули от списък","Import items from a list"
+en,"Импортиране на списък без промяна","Import the list as is"
+en,"Грешка при опит за реконтиране","Could not repost the transaction"
+en,"Промяна на курс","Change exchange rate"
+en,"Реконтиране след промяна на курса","Reposting after an exchange rate change"
+en,"НЕ Е контиран","NOT posted"
+en,"Счетоводство » Приходи от продажби на Стоки и Продукти","Accounting » Revenue from sales of goods and products"
+en,"Извънредни приходи - надплатени","Extraordinary income from overpayments"
+en,"Извънредни разходи - недоплатени","Extraordinary expenses from underpayments"
+en,"Приходи от продажба (суровини/материали)","Sales revenue (raw materials and supplies)"
+en,"Приходи от продажби (Стоки и Продукти)","Sales revenue (goods and products)"
+en,"Приходи от продажби (Услуги)","Sales revenue (services)"
+en,"Разходи за Труд (неразпределени)","Unallocated labor costs"
+en,"Разходи за амортизация (неразпределени)","Unallocated depreciation expenses"
+en,"Разходи за външни услуги (неразпределени)","Unallocated external service costs"
+en,"Разходи за материали (неразпределени)","Unallocated material costs"
+en,"MT940 извлечение №","MT940 statement No."
+en,"Създаване на нова бележка на същия клиент","Create another receipt for this customer"
+en,"Не може да платите, докато има артикули изискващи препоръчител и няма такъв","Some items require a referrer. Select one before taking payment"
+en,"Непълно експедиране на нестандартен Артикул","Partial shipment of a custom item"
+en,"сподели папка","shared the folder"
+en,"създаде и сподели папка","created and shared the folder"
+en,"Партньор","Partner"
+en,"партньор","partner"
+en,"Колаборатор","Collaborator"
+en,"Колаборатори","Collaborators"
+en,"декларация за съответствие","declaration of conformity"
+en,"проект","project"
+en,"производствена операция","production operation"
+en,"резолюция на сигнал","issue resolution"

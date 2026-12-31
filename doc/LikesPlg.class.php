@@ -425,7 +425,9 @@ class doc_LikesPlg extends core_Plugin
                 $row->DocumentSettingsLeft = new ET($row->DocumentSettingsLeft ?? '');
 
                 if ($rec->state != 'draft' && $rec->state != 'rejected') {
-                    $likesLink = self::renderLikeButton($mvc, $rec);
+                    // Бутонът е част от интерфейса и когато документът е на друг език.
+                    $uiLang = !empty($rec->tplLang) && Mode::is('lg', $rec->tplLang) ? Mode::get('lg', -1) : null;
+                    $likesLink = self::renderLikeButton($mvc, $rec, $uiLang);
                     if ($likesLink) {
                         $buttonId = self::getElemId($rec) . '_button';
                         $row->DocumentSettingsLeft->append("<span id='{$buttonId}'>{$likesLink}</span>");
@@ -445,7 +447,7 @@ class doc_LikesPlg extends core_Plugin
     /**
      * Съдържание на бутона и брояча при първоначално показване и след харесване.
      */
-    protected static function renderLikeButton($mvc, $rec)
+    protected static function renderLikeButton($mvc, $rec, $uiLang = null)
     {
         $likesCnt = doc_Likes::getLikesCnt($rec->containerId, $rec->threadId);
         $liked = doc_Likes::isLiked($rec->containerId, $rec->threadId, core_Users::getCurrent());
@@ -458,7 +460,7 @@ class doc_LikesPlg extends core_Plugin
             $attr = array(
                 'ef_icon' => $liked ? 'img/16/heart.png' : 'img/16/heart_empty.png',
                 'class' => $liked ? 'liked' : 'disliked',
-                'title' => $liked ? 'Отказ от харесване' : 'Харесване',
+                'title' => '|*' . tr($liked ? 'Отказ от харесване' : 'Харесване', false, $uiLang),
             );
 
             if ($mvc->haveRightFor($action, $rec->id)) {

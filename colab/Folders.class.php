@@ -42,7 +42,7 @@ class colab_Folders extends core_Manager
     /**
      * Полета, които ще се показват в листов изглед
      */
-    public $listFields = 'RowNumb=№,title=Заглавие,type=Тип,last=Последно';
+    public $listFields = 'RowNumb=№,title=Заглавие,type=Тип,last=Последно||Last activity';
     
     
     /**
