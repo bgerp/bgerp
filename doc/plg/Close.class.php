@@ -99,11 +99,11 @@ class doc_plg_Close extends core_Plugin
     {
         if ($action == 'close' && isset($rec)) {
             if ($rec->threadId ?? null) {
-                if (!doc_Threads::haveRightFor('single', $rec->threadId) && !$mvc->haveRightFor('single', $rec)) {
+                if (!doc_Threads::haveRightFor('single', $rec->threadId, $userId) && !$mvc->haveRightFor('single', $rec, $userId)) {
                     $res = 'no_one';
                 }
             } else {
-                if (!$mvc->haveRightFor('single', $rec)) {
+                if (!$mvc->haveRightFor('single', $rec, $userId)) {
                     $res = 'no_one';
                 }
             }

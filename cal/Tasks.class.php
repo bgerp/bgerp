@@ -1396,7 +1396,7 @@ class cal_Tasks extends embed_Manager
         
         if ($action == 'edit') {
             if (is_object($rec) && !empty($rec->id)) {
-                if (!cal_Tasks::haveRightFor('single', $rec)) {
+                if (!cal_Tasks::haveRightFor('single', $rec, $userId)) {
                     $requiredRoles = 'no_one';
                 }
             }

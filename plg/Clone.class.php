@@ -227,7 +227,7 @@ class plg_Clone extends core_Plugin
                 if (isset($rec) && ($rec->createdBy ?? null) == core_Users::SYSTEM_USER) {
                     
                     // Проверява се дали има права да клонира системните данни
-                    if (!$mvc->haveRightFor('clonesysdata', $rec)) {
+                    if (!$mvc->haveRightFor('clonesysdata', $rec, $userId)) {
                         $requiredRoles = 'no_one';
                     }
                 } else {
@@ -235,7 +235,7 @@ class plg_Clone extends core_Plugin
                     // Ако е създаден от потребител
                     
                     // Проверява се дали има права за клониране на данните
-                    if (!$mvc->haveRightFor('cloneuserdata', $rec)) {
+                    if (!$mvc->haveRightFor('cloneuserdata', $rec, $userId)) {
                         $requiredRoles = 'no_one';
                     }
                 }

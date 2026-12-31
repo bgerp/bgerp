@@ -2972,10 +2972,10 @@ class doc_DocumentPlg extends core_Plugin
                     
                     // Никой не може да добавя
                     $requiredRoles = 'no_one';
-                } elseif (!doc_Threads::haveRightFor('single', $rec->threadId)) {
-                    if (core_Users::haveRole('partner') && core_Packs::isInstalled('colab')) {
+                } elseif (!doc_Threads::haveRightFor('single', $rec->threadId, $userId)) {
+                    if (core_Users::haveRole('partner', $userId) && core_Packs::isInstalled('colab')) {
                         $tRec = doc_Threads::fetch($rec->threadId);
-                        if (!colab_Threads::haveRightFor('single', $tRec)) {
+                        if (!colab_Threads::haveRightFor('single', $tRec, $userId)) {
                             $requiredRoles = 'no_one';
                         }
                     } else {
@@ -3006,8 +3006,8 @@ class doc_DocumentPlg extends core_Plugin
             }
             
             if ($requiredRoles != 'no_one') {
-                if (core_Users::haveRole('partner') && core_Packs::isInstalled('colab')) {
-                    if (!colab_Threads::haveRightFor('list', (object) array('folderId' => $rec->folderId ?? null))) {
+                if (core_Users::haveRole('partner', $userId) && core_Packs::isInstalled('colab')) {
+                    if (!colab_Threads::haveRightFor('list', (object) array('folderId' => $rec->folderId ?? null), $userId)) {
                         $requiredRoles = 'no_one';
                     }
                 }
@@ -3039,7 +3039,7 @@ class doc_DocumentPlg extends core_Plugin
                 // Ако потребителя няма достъп до сингъла, той не може и да редактира записа
                 $haveRightForSingle = $mvc->haveRightFor('single', $rec->id, $userId);
                 if (!$haveRightForSingle) {
-                    if (core_Packs::isInstalled('colab') && core_Users::haveRole('partner')) {
+                    if (core_Packs::isInstalled('colab') && core_Users::haveRole('partner', $userId)) {
                         if ($oRec->createdBy == $userId) {
                             $requiredRoles = 'partner';
                         } else {
@@ -3126,7 +3126,7 @@ class doc_DocumentPlg extends core_Plugin
                         $haveRightForClone = ($docMvc->getInstance()->canAddToFolder($oRec->folderId) === false) ? false : true;
                     }
                 } else {
-                    if (core_Users::haveRole('partner') && $oRec->threadId && core_Packs::isInstalled('colab')) {
+                    if (core_Users::haveRole('partner', $userId) && $oRec->threadId && core_Packs::isInstalled('colab')) {
                         // За останалите, проверяваме за сингъл в нишката
                         $tRec = doc_Threads::fetch($oRec->threadId);
                         $haveRightForClone = colab_Threads::haveRightFor('single', $tRec, $userId);
@@ -3178,11 +3178,11 @@ class doc_DocumentPlg extends core_Plugin
             // Ако няма сингъл достъп до нишката пак да няма права
             if ($requiredRoles != 'no_one') {
                 if (core_Packs::isInstalled('colab') && core_Users::haveRole('partner', $userId)) {
-                    if (!colab_Threads::haveRightFor('single', $tRec)) {
+                    if (!colab_Threads::haveRightFor('single', $tRec, $userId)) {
                         $requiredRoles = 'no_one';
                     }
                 } else {
-                    if (!doc_Threads::haveRightFor('single', $tRec)) {
+                    if (!doc_Threads::haveRightFor('single', $tRec, $userId)) {
                         $requiredRoles = 'no_one';
                     }
                 }
