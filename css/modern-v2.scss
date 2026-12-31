@@ -8595,6 +8595,7 @@ fieldset.top-tab-content + fieldset.top-tab-content {
             .v2-dark & { color: color-mix(in srgb, var(--portal-color, #{$ui-heading}) 45%, #fff); }
             a:not(.profile) { color: inherit; }
         }
+        table.listTable { --ui-row-hover: var(--ui-shade); }
         .listTable > tbody > tr.group-by-date-row > td { padding-top: 6px !important; }
         .portal-cal-day {
             background: transparent;

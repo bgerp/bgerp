@@ -9572,6 +9572,8 @@ fieldset.top-tab-content + fieldset.top-tab-content {
         color: color-mix(in srgb, var(--portal-color, var(--ui-heading)) 45%, white); }
       .modern-v2 [id^="blockPortal_"] > .portal > .legend a:not(.profile) {
         color: inherit; }
+    .modern-v2 [id^="blockPortal_"] > .portal table.listTable {
+      --ui-row-hover: var(--ui-shade); }
     .modern-v2 [id^="blockPortal_"] > .portal .listTable > tbody > tr.group-by-date-row > td {
       padding-top: 6px !important; }
     .modern-v2 [id^="blockPortal_"] > .portal .portal-cal-day {
