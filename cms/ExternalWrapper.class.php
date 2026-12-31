@@ -84,6 +84,8 @@ class cms_ExternalWrapper extends plg_ProtoWrapper
         
         // Обграждаме обвивката със div
         if ($tpl instanceof core_ET) {
+            // Същият партньор може да разглежда и публичния сайт без тези табове.
+            Mode::set('partnerPortal');
             if ($v2) {
                 Mode::set('partnerPortalV2');
                 $tpl->prepend(new ET("<div id='main-container' class='v2-content'><span class='v2-display-mode'>[#1#]</span>",

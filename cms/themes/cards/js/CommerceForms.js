@@ -1,7 +1,23 @@
+/** Use the uploaded image itself to fill the space beside the partner banner. */
+function initPartnerBanner() {
+    var image = document.querySelector('body.commerce-theme.partner-portal .externalPage > header .headerImg:not(.commerce-default-banner)');
+    if (!image) return;
+
+    function extendEdges() {
+        if (!image.naturalHeight) return;
+        image.style.setProperty('--partner-banner-ratio', image.naturalWidth / image.naturalHeight);
+        image.style.borderImageSource = 'url("' + image.currentSrc + '")';
+    }
+
+    if (image.complete) extendEdges();
+    else image.addEventListener('load', extendEdges, { once: true });
+}
+
 /** Resume the header rotation in this tab, including pages restored by Back. */
 function initCommerceBanner() {
     var banner = document.querySelector('body.commerce-theme .externalPage > header .fadein');
-    if (!banner || banner.childElementCount < 2 || banner.dataset.commerceBanner) return;
+    if (!banner) return initPartnerBanner();
+    if (banner.childElementCount < 2 || banner.dataset.commerceBanner) return;
     banner.dataset.commerceBanner = 'true';
     var key = 'cms.banner.' + document.documentElement.lang;
 

@@ -144,16 +144,31 @@ class cms_themes_cards_Theme extends cms_FancyTheme
         if (empty($this->innerForm->colorPalette) || !in_array($this->innerForm->menuPosition ?? null, array('above', 'below'))) {
             $this->innerForm->menuPosition = $this->defaultMenuPosition;
         }
+        if (Mode::is('partnerPortal')) {
+            $tpl->appendOnce(' partner-portal', 'BODY_CLASS_NAME');
+            $home = cms_Content::getHomeMenuRec();
+            if ($home && cms_Content::haveRightFor('show', $home)) {
+                $tpl->replace(new ET('<a class="partner-site-link" href="[#HOME_URL#]">[#1#]</a>', tr('Към сайта||Go to site')), 'PARTNER_SITE_LINK');
+            }
+        } else {
+            $tpl->appendOnce(' cms-menu-' . $this->innerForm->menuPosition, 'BODY_CLASS_NAME');
+        }
         parent::prepareWrapper($tpl);
         $bannerBgColor = $this->innerForm->bannerBgColor ?? '';
         if (preg_match('/^#[0-9a-f]{6}$/iD', $bannerBgColor)) {
             $tpl->replace($bannerBgColor, 'BANNER_BG_COLOR');
         }
-        $tpl->appendOnce(' cms-menu-' . $this->innerForm->menuPosition, 'BODY_CLASS_NAME');
         $palette = $this->innerForm->colorPalette ?? 'default';
         if (in_array($palette, array('bordeaux', 'sky', 'navy', 'teal', 'purple', 'sand'))) {
             $tpl->appendOnce(' cms-palette cms-palette-' . $palette, 'BODY_CLASS_NAME');
         }
+    }
+
+
+    /** Публичното меню и изборът на език са само за сайта. */
+    protected function getMenu()
+    {
+        return Mode::is('partnerPortal') ? false : parent::getMenu();
     }
 
 
@@ -203,27 +218,16 @@ class cms_themes_cards_Theme extends cms_FancyTheme
     public $defaultBanner = 'cms/themes/cards/img/commerce-banner.png';
 
 
-    /** Банер по подразбиране, когато няма изображение за текущия екран. */
+    /** В портала и на телефон показваме мобилния или първия наличен десктоп банер. */
     public function getHeaderImg()
     {
-        if (Mode::is('screenMode', 'narrow') && empty($this->innerForm->nImg)) {
-            for ($i = 1; $i <= 8; $i++) {
-                $wideImage = $this->innerForm->{'wImg' . $i} ?? null;
-                if (!$wideImage) continue;
-                $mobileImage = $this->innerForm->nImg ?? null;
-                $this->innerForm->nImg = $wideImage;
-                try {
-                    return parent::getHeaderImg();
-                } finally {
-                    $this->innerForm->nImg = $mobileImage;
-                }
-            }
+        $single = Mode::is('partnerPortal') || Mode::is('screenMode', 'narrow');
+        $image = $single ? ($this->innerForm->nImg ?? null) : null;
+        for ($i = 1; !$image && $i <= 8; $i++) {
+            $image = $this->innerForm->{'wImg' . $i} ?? null;
         }
-        $fields = Mode::is('screenMode', 'narrow') ? array('nImg') : array('wImg1', 'wImg2', 'wImg3', 'wImg4', 'wImg5', 'wImg6', 'wImg7', 'wImg8');
-        foreach ($fields as $field) {
-            if (!empty($this->innerForm->{$field})) {
-                return parent::getHeaderImg();
-            }
+        if ($image) {
+            return $single ? $this->renderSingleHeaderImg($image) : parent::getHeaderImg();
         }
 
         return ht::createElement('img', array(

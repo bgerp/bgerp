@@ -66,6 +66,7 @@
     [#COMMERCE_TOP_NEWS#]
     <!--ET_BEGIN USERLINK-->
     <div class="commerce-account-bar">
+        [#PARTNER_SITE_LINK#]
         <!--ET_BEGIN USER_NOTIFICATIONS--><span id='notificationCountStatus'>[#USER_NOTIFICATIONS#]</span><!--ET_END USER_NOTIFICATIONS-->[#USERLINK#] [#LOGOUT#]
     </div>
     <!--ET_END USERLINK-->

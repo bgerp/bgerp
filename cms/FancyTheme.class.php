@@ -301,40 +301,29 @@ class cms_FancyTheme extends cms_ProtoTheme
 
                 return $banner;
             }
-        } else {
-            if (!empty($this->innerForm->nImg)) {
-                $imgs[1] = $this->innerForm->nImg;
-            }
+        } elseif (!empty($this->innerForm->nImg)) {
+            return $this->renderSingleHeaderImg($this->innerForm->nImg);
         }
 
+        return $this->renderSingleHeaderImg(null);
+    }
+
+
+    /** Единичен банер без контейнер и скрипт за ротация. */
+    protected function renderSingleHeaderImg($fileHnd)
+    {
         $imageURL = null;
-        $imgsCnt = countR($imgs);
-
-        if ($imgsCnt) {
-
-            // Ключа да започава от 1 до броя
-            $imgs = array_combine(range(1, $imgsCnt), array_values($imgs));
-
-            $img = $imgs[rand(1, countR($imgs))];
-
-            if (!empty($img)) {
-                if (!Mode::is('screenMode', 'narrow')) {
-                    $img = new thumb_Img(array($img, 1400, 220, 'fileman', 'isAbsolute' => true, 'mode' => 'large-no-change'));
-                } else {
-                    $img = new thumb_Img(array($img, 600, 120, 'fileman', 'isAbsolute' => true, 'mode' => 'large-no-change'));
-                }
-                $imageURL = $img->getUrl('forced');
-                $this->haveOwnHeaderImages = true;
-            }
-        }
-        // Да покаже дефолт картинките, ако няма зададени
-        if (!$imageURL) {
-            $imageURL = sbf("cms/img/bgerp_fancy.png", "");
+        if ($fileHnd) {
+            $img = new thumb_Img(array($fileHnd, 600, 120, 'fileman', 'isAbsolute' => true, 'mode' => 'large-no-change'));
+            $imageURL = $img->getUrl('forced');
+            $this->haveOwnHeaderImages = true;
         }
 
-        $hImage = ht::createElement('img', array('src' => $imageURL, 'alt' => cms_Domains::getSiteIdentity()->name, 'class' => 'headerImg'));
-
-        return $hImage;
+        return ht::createElement('img', array(
+            'src' => $imageURL ?: sbf('cms/img/bgerp_fancy.png', ''),
+            'alt' => cms_Domains::getSiteIdentity()->name,
+            'class' => 'headerImg',
+        ));
     }
 
 

@@ -83,8 +83,10 @@ class cms_page_External extends core_page_Active
         $Browser = cls::get('log_Browsers');
         $this->append($Browser->renderBrowserDetectingCode(), 'BROWSER_DETECT');
         
-        // Добавяме основното меню
-        $this->replace(cms_Content::getMenu(), 'CMS_MENU');
+        // Не подготвяме навигацията и търсачката, когато темата е пропуснала менюто.
+        if ($this->isPlaceholderExists('CMS_MENU')) {
+            $this->replace(cms_Content::getMenu(), 'CMS_MENU');
+        }
         
         // Добавяме лейаута
         $this->replace(cms_Content::getLayout(), 'CMS_LAYOUT');
