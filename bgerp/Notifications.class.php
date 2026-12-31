@@ -926,7 +926,10 @@ class bgerp_Notifications extends core_Manager
         if ($ctr && $act && cls::load($ctr, true)) {
             $clsInst = cls::get($ctr);
 
-            if (($clsInst instanceof core_Manager) && ($clsInst->haveRightFor($act, $dId))) {
+            // В адреса на файл стои манипулаторът му, а проверката на правата очаква запис
+            $rightsRec = ($dId && ($clsInst instanceof fileman_Files)) ? fileman_Files::fetchByFh($dId) : $dId;
+
+            if (($clsInst instanceof core_Manager) && ($clsInst->haveRightFor($act, $rightsRec))) {
                 if ($dId) {
                     if (is_numeric($dId) && $dRec = $clsInst->fetch($dId)) {
                         $folderId = $dRec->folderId ?? $folderId;

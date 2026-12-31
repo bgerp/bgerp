@@ -1669,7 +1669,100 @@ select.tab-control, select.tab-control option {
         }
         .v2-content .vertical .formTable { margin: 0; padding: 0; }
         .v2-content .path-title span.linkWithIcon { color: $ui-text-muted !important; }
+        // Новините: рамка има само около списъка, празният екран е без нея.
+        .portal:has(.partner-news, .partner-news-empty) {
+            padding: 0;
+            border: none;
+            box-shadow: none;
+            background: transparent;
+        }
+        .partner-news {
+            clear: both;
+            overflow: hidden;
+            background: $ui-surface;
+            border: 1px solid $ui-border;
+            border-radius: $ui-radius-lg;
+            h3 {
+                margin: 0;
+                padding: 12px 16px 8px;
+                font-size: 14px;
+                font-weight: 600;
+                color: $ui-text-soft;
+            }
+            > * + * { border-top: 1px solid $ui-border; }
+            > * + h3 { padding-top: 16px; }
+        }
+        .partner-news-row {
+            position: relative;
+            display: grid;
+            grid-template-columns: unquote("8px minmax(0, 1fr) auto");
+            gap: 2px 12px;
+            align-items: baseline;
+            padding: 11px 16px;
+            line-height: 1.4;
+            overflow-wrap: anywhere;
+            &:before {
+                content: "";
+                width: 8px;
+                height: 8px;
+                border-radius: 50%;
+                align-self: start;
+                margin-top: 6px;
+            }
+            > a {
+                color: $ui-text;
+                text-decoration: none;
+                // Целият ред отваря известието и контекстното му меню.
+                &:after {
+                    content: "";
+                    position: absolute;
+                    top: 0;
+                    right: 0;
+                    bottom: 0;
+                    left: 0;
+                }
+            }
+            > a:focus-visible { outline: none; }
+            > a:focus-visible:after { outline: 2px solid $ui-link; outline-offset: -2px; }
+            &:hover { background: $ui-bg-hover; }
+        }
+        .partner-news-new {
+            background: var(--ui-accent-soft);
+            &:before { background: $ui-link; }
+            > a { font-weight: 600 !important; }
+        }
+        .partner-news-old > a { color: $ui-text !important; }
+        .partner-news-time, .partner-news-time span {
+            color: $ui-text-soft !important;
+            font-size: 13px;
+            white-space: nowrap;
+        }
+        &.narrow .partner-news-row {
+            grid-template-columns: unquote("8px minmax(0, 1fr)");
+            .partner-news-time { grid-column: 2; }
+        }
+        .partner-news-empty {
+            clear: both;
+            padding: 56px 16px;
+            text-align: center;
+            color: $ui-text-soft;
+            &:before {
+                content: "";
+                display: block;
+                width: 36px;
+                height: 36px;
+                margin: 0 auto 10px;
+                background: $v2-bell no-repeat center;
+                background-size: contain;
+                opacity: 0.55;
+            }
+        }
     }
+    // Изсветляващият филтър на темата е излишен тук и стеснява връзката до текста ѝ.
+    html.v2-dark body.v2-partner .partner-news {
+        .partner-news-time .timeSpan[style], .partner-news-old > a.ajaxContext[style] { filter: none; }
+    }
+    html.v2-dark body.v2-partner .partner-news-empty:before { filter: brightness(2.2); }
     html.v2-dark body.v2-partner .vertical {
         --ui-control: var(--ui-bg-soft);
     }
