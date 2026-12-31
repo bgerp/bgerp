@@ -7103,6 +7103,45 @@ fieldset.top-tab-content + fieldset.top-tab-content {
     margin-top: 16px !important;
 }
 
+/* Секциите на справките ("Филтър", "Обобщени резултати", "Предишни версии") са карти със заглавен ред.
+   Само в документи с .reportHolder (frame2/tpl/SingleLayoutReport.shtml). */
+@media screen {
+    .modern-v2 .document:has(.reportHolder) fieldset.detail-info {
+        box-sizing: border-box;
+        min-width: 0;
+        margin-top: 12px;
+        padding: 8px 14px 10px;
+        border: 1px solid $ui-border;
+        border-radius: $ui-radius;
+        background: $ui-surface;
+        // Плаващият legend влиза в картата, вместо да прекъсва рамката ѝ.
+        > legend {
+            float: left;
+            box-sizing: border-box;
+            width: unquote("calc(100% + 28px)");
+            margin: -8px -14px 8px;
+            padding: 7px 14px;
+            border-bottom: 1px solid $ui-border;
+            border-radius: 7px 7px 0 0;
+            background: $ui-bg-soft;
+            color: $ui-text-muted;
+            font-weight: 600;
+            line-height: 1.4;
+            text-transform: uppercase;
+            letter-spacing: 0.05em;
+            white-space: normal;
+            small, b { font-size: inherit; font-weight: inherit; }
+            &.groupTitle { font-size: 0.78em; }
+        }
+        > legend + * { clear: both; }
+        .invoice-report-filter-row, .invoice-report-filter-flags { border-color: $ui-border; }
+    }
+    .modern-v2 .document .reportHolder tr.group-by-field-row {
+        background-color: $ui-bg-muted !important;
+        color: $ui-heading;
+    }
+}
+
 .portal.acc-summary, .top-tab-content .detail-info {
     .summary-group {
         border: 1px solid $ui-border;

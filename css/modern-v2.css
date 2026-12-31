@@ -7691,6 +7691,50 @@ fieldset.top-tab-content {
 fieldset.top-tab-content + fieldset.top-tab-content {
   margin-top: 16px !important; }
 
+/*
+ * Секциите на справките ("Филтър", "Обобщени резултати", "Предишни версии") са карти със заглавен ред.
+ * Само в документи с .reportHolder (frame2/tpl/SingleLayoutReport.shtml).
+ */
+@media screen {
+  .modern-v2 .document:has(.reportHolder) fieldset.detail-info {
+    box-sizing: border-box;
+    min-width: 0;
+    margin-top: 12px;
+    padding: 8px 14px 10px;
+    border: 1px solid var(--ui-border);
+    border-radius: 8px;
+    background: var(--ui-surface); }
+    .modern-v2 .document:has(.reportHolder) fieldset.detail-info > legend {
+      float: left;
+      box-sizing: border-box;
+      width: calc(100% + 28px);
+      margin: -8px -14px 8px;
+      padding: 7px 14px;
+      border-bottom: 1px solid var(--ui-border);
+      border-radius: 7px 7px 0 0;
+      background: var(--ui-bg-soft);
+      color: var(--ui-text-muted);
+      font-weight: 600;
+      line-height: 1.4;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      white-space: normal; }
+      .modern-v2 .document:has(.reportHolder) fieldset.detail-info > legend small,
+      .modern-v2 .document:has(.reportHolder) fieldset.detail-info > legend b {
+        font-size: inherit;
+        font-weight: inherit; }
+      .modern-v2 .document:has(.reportHolder) fieldset.detail-info > legend.groupTitle {
+        font-size: 0.78em; }
+    .modern-v2 .document:has(.reportHolder) fieldset.detail-info > legend + * {
+      clear: both; }
+    .modern-v2 .document:has(.reportHolder) fieldset.detail-info .invoice-report-filter-row,
+    .modern-v2 .document:has(.reportHolder) fieldset.detail-info .invoice-report-filter-flags {
+      border-color: var(--ui-border); }
+
+  .modern-v2 .document .reportHolder tr.group-by-field-row {
+    background-color: var(--ui-bg-muted) !important;
+    color: var(--ui-heading); } }
+
   .portal.acc-summary .summary-group,
   .top-tab-content .detail-info .summary-group {
     border: 1px solid var(--ui-border);
