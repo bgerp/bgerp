@@ -295,6 +295,10 @@ HINTS = [
     ('label', 'tag'), ('barcode', 'barcode'), ('key', 'key'), ('arrow', 'arrow-right'),
 ]
 
+# Стрелката на менюто се показва по-едра от останалите икони, затова линията ѝ е по-тънка.
+STROKE_WIDTHS = {'caret-down': '1.3'}
+
+
 def load_shapes(outline_dir, name, accent=None):
     path = os.path.join(outline_dir, name + '.svg')
     if not os.path.exists(path):
@@ -314,6 +318,8 @@ def load_shapes(outline_dir, name, accent=None):
             for ptag in paths:
                 if ptag is not longest:
                     s = s.replace(ptag, ptag.replace('<path', '<path stroke="%s"' % accent, 1), 1)
+    if name in STROKE_WIDTHS:
+        s = s.replace('<path', '<path stroke-width="%s"' % STROKE_WIDTHS[name])
     return s.replace('"', "'")
 
 

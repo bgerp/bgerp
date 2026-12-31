@@ -834,24 +834,25 @@ var comboBoxInited = [];
 /**
  * Скрива и показва групите във формите
  * @param id на групата
+ * @param form ограничава действието до формата при еднакви номера на групите
  */
-function toggleFormGroup(id) {
-    if ($('.fs' + id).css('display') == 'none') {
-        $('.fs' + id).fadeIn('slow');
-        if ($('.fs' + id).find('input.combo').length) {
-            $('.fs' + id).find('input.combo').each(function () {
-                var idComboBox = $(this).attr('id');
-                if (!comboBoxInited[idComboBox]) {
-                    comboBoxInit(idComboBox, idComboBox + "_cs");
-                    comboBoxInited[idComboBox] = true;
-                }
-            });
-        }
+function toggleFormGroup(id, form) {
+    var $rows = $('.fs' + id, form);
+    var $header = $('.fs-toggle' + id, form);
+    if ($rows.css('display') == 'none') {
+        $rows.fadeIn('slow');
+        $rows.find('input.combo').each(function () {
+            var idComboBox = $(this).attr('id');
+            if (!comboBoxInited[idComboBox]) {
+                comboBoxInit(idComboBox, idComboBox + "_cs");
+                comboBoxInited[idComboBox] = true;
+            }
+        });
     } else {
-        $('.fs' + id).fadeOut('slow');
+        $rows.fadeOut('slow');
     }
-    $('.fs-toggle' + id).find('.btns-icon').fadeToggle();
-    $('.fs-toggle' + id).toggleClass('openToggleRow');
+    $header.find('.btns-icon').fadeToggle();
+    $header.toggleClass('openToggleRow');
     setRicheditWidth();
     setTimeout(function () {
         if (typeof $.fn.autosize === 'function') {

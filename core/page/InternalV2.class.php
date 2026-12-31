@@ -103,6 +103,17 @@ class core_page_InternalV2 extends core_page_InternalModern
     }
 
 
+    /** Темата за форма в отделен прозорец (page_Dialog), без навигация и панели. */
+    public function applyDialogTheme($page)
+    {
+        $page->push('css/Application.css', 'CSS');
+        $page->prepend(' v2-dialog ', 'BODY_CLASS_NAME');
+        $this->applyTheme($page);
+        self::pushThemeScripts($page);
+        jquery_Jquery::run($page, 'v2InitIcons();');
+    }
+
+
     /** Цветовете на инсталацията и за самостоятелни страници със собствени стилове. */
     public function applyThemeColors($page)
     {
@@ -175,8 +186,6 @@ class core_page_InternalV2 extends core_page_InternalModern
         $uiLabels = array(
             'undo' => tr('Върни||Restore'),
             'empty' => tr('Върни празно поле||Restore empty field'),
-            'tabs' => tr('Всички табове||All tabs'),
-            'filters' => tr('Филтри||Filters'),
             'collapse' => tr('Свий блока||Collapse block'),
             'expand' => tr('Разгъни блока||Expand block'),
             'active' => tr('Активни известия на тази страница||Active notifications on this page'),

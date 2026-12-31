@@ -159,7 +159,13 @@ class plg_Select extends core_Plugin
             
             $res = new ET();
             
-            $res->append("\n<h2>" . tr('Действия с избраните редове') . ':</h2>');
+            // Тема v2 показва действията в модален прозорец (js/modernV2.js)
+            $isDialog = (bool) Request::get('ajax_mode');
+            if ($isDialog) {
+                $res->append("<div class='listTitle'>" . tr('Действия с избраните редове') . '</div>');
+            } else {
+                $res->append("\n<h2>" . tr('Действия с избраните редове') . ':</h2>');
+            }
             $res->append("\n<table class='no-border-table'>");
             
             foreach ($actArr as $action => $caption) {
@@ -181,6 +187,10 @@ class plg_Select extends core_Plugin
             }
             
             $res->append("\n</table>");
+            
+            if ($isDialog) {
+                core_App::outputJson(array('html' => $res->getContent()));
+            }
             
             $res = $mvc->renderWrapping($res);
 

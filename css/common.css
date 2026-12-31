@@ -3970,8 +3970,11 @@ td.leftColImportant {
   .customsAmounts .customsAmountsCaption {
     color: #888888;
     font-size: 0.85em; }
+  .customsAmounts tr:has(.cCode) td {
+    padding-bottom: 4px !important; }
   .customsAmounts .customsAmountsTotal td {
     border-top: 1px solid #cccccc !important;
+    padding-top: 3px !important;
     font-weight: bold; }
   .customsAmounts .customsAmountsTax td {
     padding-top: 4px !important; }

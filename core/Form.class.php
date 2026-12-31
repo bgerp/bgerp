@@ -1058,7 +1058,8 @@ class core_Form extends core_FieldSet
      */
     public function renderFieldsLayout($fields1, $vars)
     {
-        $requiredClass = core_page_Wrapper::isInternalV2() ? " class='form-required-label'" : '';
+        $v2 = core_page_Wrapper::isInternalV2();
+        $requiredClass = $v2 ? " class='form-required-label'" : '';
 
         // Подреждане на полетата на формата
         $fields = $res = array();
@@ -1293,13 +1294,14 @@ class core_Form extends core_FieldSet
             }
             
             $usedGroups = self::getUsedGroups($this, $fields, $vars, $vars, 'input');
+            $groupScope = $v2 ? ", this.closest('form')" : '';
             
             // Заменяме състоянието на секциите
             foreach ($fsArr as $id => $group) {
                 if (!($usedGroups[$group] ?? null) && !Mode::is('javascript', 'no')) {
                     $tpl->replace(" fs{$id}  hiddenFormRow", "FS_ROW{$id}");
                     $tpl->replace(" fs{$id}  hiddenFormRow", "FS1_ROW{$id}");
-                    $tpl->replace(" class='fs-toggle{$id}' style='cursor: pointer;' onclick=\"toggleFormGroup({$id});\"", "FS_HEAD{$id}");
+                    $tpl->replace(" class='fs-toggle{$id}' style='cursor: pointer;' onclick=\"toggleFormGroup({$id}{$groupScope});\"", "FS_HEAD{$id}");
                     $tpl->replace(" {$plusImg}", "FS_IMAGE{$id}");
                 }
             }

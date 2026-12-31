@@ -1802,6 +1802,11 @@ class doc_Containers extends core_Manager
         
         $tpl = doc_Containers::getNewDocMenu($rec);
         
+        // Тема v2 показва менюто в модален прозорец (js/modernV2.js)
+        if (Request::get('ajax_mode')) {
+            core_App::outputJson(array('html' => $tpl instanceof core_ET ? $tpl->getContent() : (string) $tpl));
+        }
+        
         return $this->renderWrapping($tpl);
     }
     

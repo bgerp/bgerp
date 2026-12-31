@@ -31,6 +31,12 @@ html {
   --ui-border-strong: #cfd4dc;
   --ui-bg-soft: #f8f9fb;
   --ui-bg-muted: #eef0f3;
+    /*
+   * Филтърът и заглавният ред на списъците са върху --ui-canvas и трябва да се отличават от него
+   */
+  --ui-list-head: #e6e9ee;
+  --ui-list-head-border: #cfd4dc;
+  --ui-list-head-top: #b3bbc7;
   --ui-bg-hover: #f3f4f6;
   --ui-heading: #111827;
   --ui-text: #1f2937;
@@ -53,9 +59,10 @@ html {
   color-scheme: light; }
 
 /*
- * Иконата на основния бутон е бяла и в двата режима (ht::getIconStyle).
+ * Иконата на основния бутон е бяла и в двата режима (ht::getIconStyle). Филтърът без надпис в детайлите не е основен бутон.
  */
-.modern-v2 form[method="post"] input[type="submit"][style*="--icon-white"]:not(.v2-secondary) {
+.modern-v2 form[method="post"] input[type="submit"][style*="--icon-white"]:not(.v2-secondary,
+:where(.details #filter[value=""])) {
   background-image: var(--icon-white) !important; }
 
 /*
@@ -76,6 +83,9 @@ html {
     --ui-border-strong: #485b72;
     --ui-bg-soft: #1f2c3d;
     --ui-bg-muted: #27374b;
+    --ui-list-head: #1f2c3d;
+    --ui-list-head-border: #303f51;
+    --ui-list-head-top: #485b72;
     --ui-bg-hover: #2b3c52;
     --ui-heading: #f4f7fc;
     --ui-text: #e2e8f0;
@@ -151,6 +161,14 @@ body {
  */
   body:has(.doc_Containers > .thread-opened) {
     background: var(--ui-thread-opened); }
+
+/*
+ * оттеглена нишка: страницата е в цвета на състоянието, както зеленото при отворената
+ */
+@media screen {
+  body:has(.doc_Containers > .thread-rejected) {
+    background: var(--ui-canvas);
+    background: color-mix(in srgb, #dc2626 13%, var(--ui-canvas)); } }
 
 body.wide {
   font-size: 15px; }
@@ -2119,6 +2137,18 @@ table.listTable:not(.noHoverTable) > tbody.rowBlock:hover > tr {
 .state-rejected .anchor-arrow {
   opacity: 0.5; }
 
+/*
+ * Съдържанието на оттегления документ е избледняло, но остава четливо; етикетът му е плътен.
+ */
+@media screen {
+  .single-thread .document:has(> .header.state-rejected) > *:not(.header) {
+    opacity: 0.55; }
+
+  .modern-v2 .single-thread .document .header.state-rejected .document-title-group .document-state-label {
+    background: #dc2626;
+    color: white;
+    box-shadow: none; } }
+
 .soft-rejected {
   background-color: rgba(0, 0, 0, 0);
   box-shadow: inset 0 0 0 1px rgba(220, 38, 38, 0.45);
@@ -2161,7 +2191,7 @@ table.listTable:not(.noHoverTable) > tbody.rowBlock:hover > tr {
 
 /*
  * =========================================================================
- * Портали (карти): цветът на блока е в заглавието и горната рамка
+ * Портали (карти): цветът на блока е в лекия фон, заглавието и горната рамка
  * =========================================================================
  */
 .portal {
@@ -2208,126 +2238,296 @@ table.listTable:not(.noHoverTable) > tbody.rowBlock:hover > tr {
       background-color: var(--ui-surface); }
 
 .color-lightgray .portal {
-  border-top: 1px solid var(--ui-border); }
+  border-top: 1px solid var(--ui-border);
+  background-color: var(--ui-bg-soft); }
+
+.color-lightgray .portal .legend,
+.color-lightgray .portal table.listTable {
+  background: rgba(0, 0, 0, 0); }
 
 .color-lightgray .legend {
   color: var(--ui-text); }
 
+.color-darkgray {
+  --portal-color: #333333; }
   .color-darkgray .portal {
     background-color: var(--ui-surface);
+    background-color: color-mix(in srgb, #333333 11%, var(--ui-surface));
+    border-color: color-mix(in srgb, #333333 20%, var(--ui-surface));
     border-top: 3px solid #333333; }
+  .v2-dark .color-darkgray .portal {
+    background-color: color-mix(in srgb, #333333 9%, var(--ui-surface));
+    border-color: color-mix(in srgb, #333333 32%, var(--ui-surface));
+    border-top-color: #333333; }
+  .v2-dark .color-darkgray .portal .legend {
+    background: linear-gradient(to bottom, rgba(51, 51, 51, 0.4), rgba(51, 51, 51, 0)) no-repeat; }
+  .color-darkgray .portal .legend,
+  .color-darkgray .portal table.listTable {
+    background: rgba(0, 0, 0, 0); }
+  .color-darkgray .portal .legend {
+    background: linear-gradient(to bottom, rgba(51, 51, 51, 0.12), rgba(51, 51, 51, 0)) no-repeat;
+    border-bottom-color: rgba(51, 51, 51, 0.08) !important; }
   .color-darkgray .legend {
-    background: var(--ui-surface);
     color: #333333;
     color: color-mix(in srgb, #333333, white var(--ui-tint, 0%)); }
     .color-darkgray .legend a {
       color: #333333;
       color: color-mix(in srgb, #333333, white var(--ui-tint, 0%)); }
 
+.color-lightgreen {
+  --portal-color: #5fa83f; }
   .color-lightgreen .portal {
     background-color: var(--ui-surface);
+    background-color: color-mix(in srgb, #5fa83f 16%, var(--ui-surface));
+    border-color: color-mix(in srgb, #5fa83f 32%, var(--ui-surface));
     border-top: 3px solid #5fa83f; }
+  .v2-dark .color-lightgreen .portal {
+    background-color: color-mix(in srgb, #5fa83f 9%, var(--ui-surface));
+    border-color: color-mix(in srgb, #5fa83f 32%, var(--ui-surface));
+    border-top-color: #5fa83f; }
+  .v2-dark .color-lightgreen .portal .legend {
+    background: linear-gradient(to bottom, rgba(95, 168, 63, 0.4), rgba(95, 168, 63, 0)) no-repeat; }
+  .color-lightgreen .portal .legend,
+  .color-lightgreen .portal table.listTable {
+    background: rgba(0, 0, 0, 0); }
+  .color-lightgreen .portal .legend {
+    background: linear-gradient(to bottom, rgba(95, 168, 63, 0.4), rgba(95, 168, 63, 0)) no-repeat;
+    border-bottom-color: rgba(95, 168, 63, 0.08) !important; }
   .color-lightgreen .legend {
-    background: var(--ui-surface);
     color: #5fa83f;
     color: color-mix(in srgb, #5fa83f, white var(--ui-tint, 0%)); }
     .color-lightgreen .legend a {
       color: #5fa83f;
       color: color-mix(in srgb, #5fa83f, white var(--ui-tint, 0%)); }
 
+.color-darkgreen {
+  --portal-color: #375d26; }
   .color-darkgreen .portal {
     background-color: var(--ui-surface);
+    background-color: color-mix(in srgb, #375d26 11%, var(--ui-surface));
+    border-color: color-mix(in srgb, #375d26 20%, var(--ui-surface));
     border-top: 3px solid #375d26; }
+  .v2-dark .color-darkgreen .portal {
+    background-color: color-mix(in srgb, #375d26 9%, var(--ui-surface));
+    border-color: color-mix(in srgb, #375d26 32%, var(--ui-surface));
+    border-top-color: #375d26; }
+  .v2-dark .color-darkgreen .portal .legend {
+    background: linear-gradient(to bottom, rgba(55, 93, 38, 0.4), rgba(55, 93, 38, 0)) no-repeat; }
+  .color-darkgreen .portal .legend,
+  .color-darkgreen .portal table.listTable {
+    background: rgba(0, 0, 0, 0); }
+  .color-darkgreen .portal .legend {
+    background: linear-gradient(to bottom, rgba(55, 93, 38, 0.12), rgba(55, 93, 38, 0)) no-repeat;
+    border-bottom-color: rgba(55, 93, 38, 0.08) !important; }
   .color-darkgreen .legend {
-    background: var(--ui-surface);
     color: #375d26;
     color: color-mix(in srgb, #375d26, white var(--ui-tint, 0%)); }
     .color-darkgreen .legend a {
       color: #375d26;
       color: color-mix(in srgb, #375d26, white var(--ui-tint, 0%)); }
 
+.color-darkblue {
+  --portal-color: #261e75; }
   .color-darkblue .portal {
     background-color: var(--ui-surface);
+    background-color: color-mix(in srgb, #261e75 11%, var(--ui-surface));
+    border-color: color-mix(in srgb, #261e75 20%, var(--ui-surface));
     border-top: 3px solid #261e75; }
+  .v2-dark .color-darkblue .portal {
+    background-color: color-mix(in srgb, #261e75 9%, var(--ui-surface));
+    border-color: color-mix(in srgb, #261e75 32%, var(--ui-surface));
+    border-top-color: #261e75; }
+  .v2-dark .color-darkblue .portal .legend {
+    background: linear-gradient(to bottom, rgba(38, 30, 117, 0.4), rgba(38, 30, 117, 0)) no-repeat; }
+  .color-darkblue .portal .legend,
+  .color-darkblue .portal table.listTable {
+    background: rgba(0, 0, 0, 0); }
+  .color-darkblue .portal .legend {
+    background: linear-gradient(to bottom, rgba(38, 30, 117, 0.12), rgba(38, 30, 117, 0)) no-repeat;
+    border-bottom-color: rgba(38, 30, 117, 0.08) !important; }
   .color-darkblue .legend {
-    background: var(--ui-surface);
     color: #261e75;
     color: color-mix(in srgb, #261e75, white var(--ui-tint, 0%)); }
     .color-darkblue .legend a {
       color: #261e75;
       color: color-mix(in srgb, #261e75, white var(--ui-tint, 0%)); }
 
+.color-lightblue {
+  --portal-color: #2085ca; }
   .color-lightblue .portal {
     background-color: var(--ui-surface);
+    background-color: color-mix(in srgb, #2085ca 14%, var(--ui-surface));
+    border-color: color-mix(in srgb, #2085ca 26%, var(--ui-surface));
     border-top: 3px solid #2085ca; }
+  .v2-dark .color-lightblue .portal {
+    background-color: color-mix(in srgb, #2085ca 9%, var(--ui-surface));
+    border-color: color-mix(in srgb, #2085ca 32%, var(--ui-surface));
+    border-top-color: #2085ca; }
+  .v2-dark .color-lightblue .portal .legend {
+    background: linear-gradient(to bottom, rgba(32, 133, 202, 0.4), rgba(32, 133, 202, 0)) no-repeat; }
+  .color-lightblue .portal .legend,
+  .color-lightblue .portal table.listTable {
+    background: rgba(0, 0, 0, 0); }
+  .color-lightblue .portal .legend {
+    background: linear-gradient(to bottom, rgba(32, 133, 202, 0.2), rgba(32, 133, 202, 0)) no-repeat;
+    border-bottom-color: rgba(32, 133, 202, 0.08) !important; }
   .color-lightblue .legend {
-    background: var(--ui-surface);
     color: #2085ca;
     color: color-mix(in srgb, #2085ca, white var(--ui-tint, 0%)); }
     .color-lightblue .legend a {
       color: #2085ca;
       color: color-mix(in srgb, #2085ca, white var(--ui-tint, 0%)); }
 
+.color-lightred {
+  --portal-color: #ea5757; }
   .color-lightred .portal {
     background-color: var(--ui-surface);
+    background-color: color-mix(in srgb, #ea5757 14%, var(--ui-surface));
+    border-color: color-mix(in srgb, #ea5757 26%, var(--ui-surface));
     border-top: 3px solid #ea5757; }
+  .v2-dark .color-lightred .portal {
+    background-color: color-mix(in srgb, #ea5757 9%, var(--ui-surface));
+    border-color: color-mix(in srgb, #ea5757 32%, var(--ui-surface));
+    border-top-color: #ea5757; }
+  .v2-dark .color-lightred .portal .legend {
+    background: linear-gradient(to bottom, rgba(234, 87, 87, 0.4), rgba(234, 87, 87, 0)) no-repeat; }
+  .color-lightred .portal .legend,
+  .color-lightred .portal table.listTable {
+    background: rgba(0, 0, 0, 0); }
+  .color-lightred .portal .legend {
+    background: linear-gradient(to bottom, rgba(234, 87, 87, 0.2), rgba(234, 87, 87, 0)) no-repeat;
+    border-bottom-color: rgba(234, 87, 87, 0.08) !important; }
   .color-lightred .legend {
-    background: var(--ui-surface);
     color: #ea5757;
     color: color-mix(in srgb, #ea5757, white var(--ui-tint, 0%)); }
     .color-lightred .legend a {
       color: #ea5757;
       color: color-mix(in srgb, #ea5757, white var(--ui-tint, 0%)); }
 
+.color-darkred {
+  --portal-color: #6b1e1e; }
   .color-darkred .portal {
     background-color: var(--ui-surface);
+    background-color: color-mix(in srgb, #6b1e1e 11%, var(--ui-surface));
+    border-color: color-mix(in srgb, #6b1e1e 20%, var(--ui-surface));
     border-top: 3px solid #6b1e1e; }
+  .v2-dark .color-darkred .portal {
+    background-color: color-mix(in srgb, #6b1e1e 9%, var(--ui-surface));
+    border-color: color-mix(in srgb, #6b1e1e 32%, var(--ui-surface));
+    border-top-color: #6b1e1e; }
+  .v2-dark .color-darkred .portal .legend {
+    background: linear-gradient(to bottom, rgba(107, 30, 30, 0.4), rgba(107, 30, 30, 0)) no-repeat; }
+  .color-darkred .portal .legend,
+  .color-darkred .portal table.listTable {
+    background: rgba(0, 0, 0, 0); }
+  .color-darkred .portal .legend {
+    background: linear-gradient(to bottom, rgba(107, 30, 30, 0.12), rgba(107, 30, 30, 0)) no-repeat;
+    border-bottom-color: rgba(107, 30, 30, 0.08) !important; }
   .color-darkred .legend {
-    background: var(--ui-surface);
     color: #6b1e1e;
     color: color-mix(in srgb, #6b1e1e, white var(--ui-tint, 0%)); }
     .color-darkred .legend a {
       color: #6b1e1e;
       color: color-mix(in srgb, #6b1e1e, white var(--ui-tint, 0%)); }
 
+.color-purple {
+  --portal-color: #6d417b; }
   .color-purple .portal {
     background-color: var(--ui-surface);
+    background-color: color-mix(in srgb, #6d417b 11%, var(--ui-surface));
+    border-color: color-mix(in srgb, #6d417b 20%, var(--ui-surface));
     border-top: 3px solid #6d417b; }
+  .v2-dark .color-purple .portal {
+    background-color: color-mix(in srgb, #6d417b 9%, var(--ui-surface));
+    border-color: color-mix(in srgb, #6d417b 32%, var(--ui-surface));
+    border-top-color: #6d417b; }
+  .v2-dark .color-purple .portal .legend {
+    background: linear-gradient(to bottom, rgba(109, 65, 123, 0.4), rgba(109, 65, 123, 0)) no-repeat; }
+  .color-purple .portal .legend,
+  .color-purple .portal table.listTable {
+    background: rgba(0, 0, 0, 0); }
+  .color-purple .portal .legend {
+    background: linear-gradient(to bottom, rgba(109, 65, 123, 0.12), rgba(109, 65, 123, 0)) no-repeat;
+    border-bottom-color: rgba(109, 65, 123, 0.08) !important; }
   .color-purple .legend {
-    background: var(--ui-surface);
     color: #6d417b;
     color: color-mix(in srgb, #6d417b, white var(--ui-tint, 0%)); }
     .color-purple .legend a {
       color: #6d417b;
       color: color-mix(in srgb, #6d417b, white var(--ui-tint, 0%)); }
 
+.color-pink {
+  --portal-color: #c147aa; }
   .color-pink .portal {
     background-color: var(--ui-surface);
+    background-color: color-mix(in srgb, #c147aa 14%, var(--ui-surface));
+    border-color: color-mix(in srgb, #c147aa 26%, var(--ui-surface));
     border-top: 3px solid #c147aa; }
+  .v2-dark .color-pink .portal {
+    background-color: color-mix(in srgb, #c147aa 9%, var(--ui-surface));
+    border-color: color-mix(in srgb, #c147aa 32%, var(--ui-surface));
+    border-top-color: #c147aa; }
+  .v2-dark .color-pink .portal .legend {
+    background: linear-gradient(to bottom, rgba(193, 71, 170, 0.4), rgba(193, 71, 170, 0)) no-repeat; }
+  .color-pink .portal .legend,
+  .color-pink .portal table.listTable {
+    background: rgba(0, 0, 0, 0); }
+  .color-pink .portal .legend {
+    background: linear-gradient(to bottom, rgba(193, 71, 170, 0.2), rgba(193, 71, 170, 0)) no-repeat;
+    border-bottom-color: rgba(193, 71, 170, 0.08) !important; }
   .color-pink .legend {
-    background: var(--ui-surface);
     color: #c147aa;
     color: color-mix(in srgb, #c147aa, white var(--ui-tint, 0%)); }
     .color-pink .legend a {
       color: #c147aa;
       color: color-mix(in srgb, #c147aa, white var(--ui-tint, 0%)); }
 
+.color-yellow {
+  --portal-color: #c9b400; }
   .color-yellow .portal {
     background-color: var(--ui-surface);
+    background-color: color-mix(in srgb, #c9b400 16%, var(--ui-surface));
+    border-color: color-mix(in srgb, #c9b400 32%, var(--ui-surface));
     border-top: 3px solid #c9b400; }
+  .v2-dark .color-yellow .portal {
+    background-color: color-mix(in srgb, #c9b400 9%, var(--ui-surface));
+    border-color: color-mix(in srgb, #c9b400 32%, var(--ui-surface));
+    border-top-color: #c9b400; }
+  .v2-dark .color-yellow .portal .legend {
+    background: linear-gradient(to bottom, rgba(201, 180, 0, 0.4), rgba(201, 180, 0, 0)) no-repeat; }
+  .color-yellow .portal .legend,
+  .color-yellow .portal table.listTable {
+    background: rgba(0, 0, 0, 0); }
+  .color-yellow .portal .legend {
+    background: linear-gradient(to bottom, rgba(201, 180, 0, 0.4), rgba(201, 180, 0, 0)) no-repeat;
+    border-bottom-color: rgba(201, 180, 0, 0.08) !important; }
   .color-yellow .legend {
-    background: var(--ui-surface);
     color: #c9b400;
     color: color-mix(in srgb, #c9b400, white var(--ui-tint, 0%)); }
     .color-yellow .legend a {
       color: #c9b400;
       color: color-mix(in srgb, #c9b400, white var(--ui-tint, 0%)); }
 
+.color-orange {
+  --portal-color: #e48027; }
   .color-orange .portal {
     background-color: var(--ui-surface);
+    background-color: color-mix(in srgb, #e48027 14%, var(--ui-surface));
+    border-color: color-mix(in srgb, #e48027 26%, var(--ui-surface));
     border-top: 3px solid #e48027; }
+  .v2-dark .color-orange .portal {
+    background-color: color-mix(in srgb, #e48027 9%, var(--ui-surface));
+    border-color: color-mix(in srgb, #e48027 32%, var(--ui-surface));
+    border-top-color: #e48027; }
+  .v2-dark .color-orange .portal .legend {
+    background: linear-gradient(to bottom, rgba(228, 128, 39, 0.4), rgba(228, 128, 39, 0)) no-repeat; }
+  .color-orange .portal .legend,
+  .color-orange .portal table.listTable {
+    background: rgba(0, 0, 0, 0); }
+  .color-orange .portal .legend {
+    background: linear-gradient(to bottom, rgba(228, 128, 39, 0.2), rgba(228, 128, 39, 0)) no-repeat;
+    border-bottom-color: rgba(228, 128, 39, 0.08) !important; }
   .color-orange .legend {
-    background: var(--ui-surface);
     color: #e48027;
     color: color-mix(in srgb, #e48027, white var(--ui-tint, 0%)); }
     .color-orange .legend a {
@@ -2402,7 +2602,7 @@ li.color-orange {
 
   .portal table.listTable > tbody.rowBlock > tr > td {
     border-top: 1px solid var(--ui-border) !important;
-    padding: 7px 6px 6px; }
+    padding: 4px 6px 3px; }
   .portal table.listTable > tbody > tr.group-by-date-row > td {
     padding: 14px 0 4px !important;
     border-top: none !important; }
@@ -3049,8 +3249,27 @@ td.keylist-group > div {
   padding: 6px 0 4px;
   margin: 14px 0 6px;
   border: none;
-  border-bottom: 1px solid var(--ui-border);
-  border-radius: 0; }
+  border-radius: 0;
+  display: flex;
+  align-items: center;
+  gap: 10px; }
+  .formGroup:after,
+  .vertical .formGroup:after {
+    content: "";
+    flex: 1;
+    min-width: 0;
+    border-top: 1px solid var(--ui-border-strong); }
+  .formGroup img.btns-icon,
+  .vertical .formGroup img.btns-icon {
+    order: 1;
+    position: static;
+    margin: 0;
+    transition: transform 0.2s; }
+
+.openToggleRow .formGroup img.btns-icon {
+  display: block !important;
+  opacity: 1 !important;
+  transform: rotate(180deg); }
 
 .formGroup a {
   color: var(--ui-accent-text) !important; }
@@ -3085,6 +3304,76 @@ td.keylist-group > div {
 .simpleForm .vertical .formTable {
   box-shadow: none;
   border: none; }
+
+/*
+ * Форма в отделен прозорец (applyDialogTheme): заема целия прозорец, а надписите са над полетата.
+ * dialog.css и default-theme.css са заредени преди темата, но с по-тежки селектори.
+ */
+@media screen {
+  body.modern-v2.v2-dialog {
+    margin: 0;
+    padding: 0;
+    overflow: auto;
+    background: var(--ui-surface);
+    color: var(--ui-text); }
+    body.modern-v2.v2-dialog form {
+      margin: 0; }
+    body.modern-v2.v2-dialog .vertical {
+      margin: 0 !important; }
+    body.modern-v2.v2-dialog .vertical .formTable {
+      border: none;
+      border-radius: 0;
+      border-spacing: 0; }
+    body.modern-v2.v2-dialog .vertical .formTable td {
+      max-width: none; }
+    body.modern-v2.v2-dialog .vertical .formTitle {
+      position: static;
+      padding: 13px 48px 13px 16px;
+      background: var(--ui-bg-soft) !important;
+      border-bottom: 1px solid var(--ui-border) !important;
+      font-size: 1.05em;
+      font-weight: 600; }
+      body.modern-v2.v2-dialog .vertical .formTitle img {
+        vertical-align: -2px; }
+    body.modern-v2.v2-dialog .vertical .formSection {
+      padding: 12px 16px 4px; }
+    body.modern-v2.v2-dialog .vertical .formToolbar {
+      padding: 12px 16px !important;
+      border-top: 1px solid var(--ui-border) !important; }
+    body.modern-v2.v2-dialog .vFormField,
+    body.modern-v2.v2-dialog .vFormField > tbody,
+    body.modern-v2.v2-dialog .vFormField > tbody > tr,
+    body.modern-v2.v2-dialog .vFormField > tbody > tr > td {
+      display: block;
+      width: 100%;
+      box-sizing: border-box;
+      text-align: left; }
+    body.modern-v2.v2-dialog .vFormField > tbody > tr > td.formFieldCaption {
+      padding: 6px 0 3px !important; }
+    body.modern-v2.v2-dialog .vFormField > tbody > tr > td.formElement {
+      padding: 0 0 4px !important; }
+      body.modern-v2.v2-dialog .formElement > input[type="text"],
+      body.modern-v2.v2-dialog .formElement > input[type="email"],
+      body.modern-v2.v2-dialog .formElement > input[type="url"],
+      body.modern-v2.v2-dialog .formElement > textarea,
+      body.modern-v2.v2-dialog .formCell > input[type="text"],
+      body.modern-v2.v2-dialog .formCell > input[type="email"],
+      body.modern-v2.v2-dialog .formCell > input[type="url"],
+      body.modern-v2.v2-dialog .formCell > textarea {
+        width: 100% !important;
+        max-width: 100%;
+        box-sizing: border-box; }
+      body.modern-v2.v2-dialog .formElement > textarea,
+      body.modern-v2.v2-dialog .formCell > textarea {
+        resize: vertical; }
+    body.modern-v2.v2-dialog .dialog-close {
+      top: 8px;
+      right: 10px;
+      width: 32px;
+      height: 32px;
+      margin: 0;
+      padding: 0 !important;
+      font-size: 14px; } }
 
 /*
  * =========================================================================
@@ -3182,7 +3471,7 @@ table.listTable {
   table.listTable > tbody > tr > td {
     border: none;
     border-bottom: 1px solid var(--ui-border);
-    padding: 6px 8px 5px;
+    padding: 4px 8px 3px;
     line-height: 1.3; }
   table.listTable > tbody > tr:last-child > td {
     border-bottom: none; }
@@ -3375,6 +3664,78 @@ table.listTable {
       .v2-cell-dialog .v2-cell-content table {
         overflow-wrap: break-word; } }
 
+/*
+ * менюто "Нов документ" в прозорец (v2ShowMenuDialog); doc/tpl/style.css не е зареден в списъка
+ */
+@media screen {
+  .v2-menu-dialog {
+    margin: auto;
+    padding: 0;
+    box-sizing: border-box;
+    width: min(680px, 100vw - 24px);
+    max-width: none;
+    max-height: 85vh;
+    overflow: hidden;
+    color: var(--ui-text);
+    background: var(--ui-surface);
+    border: 1px solid var(--ui-border-strong);
+    border-radius: 12px;
+    box-shadow: 0 12px 32px rgba(16, 24, 40, 0.16), 0 2px 6px rgba(16, 24, 40, 0.08); }
+    .v2-menu-dialog[open] {
+      display: flex;
+      flex-direction: column; }
+    .v2-menu-dialog::backdrop {
+      background: rgba(16, 24, 40, 0.4); }
+    .v2-menu-dialog header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 10px 16px;
+      border-bottom: 1px solid var(--ui-border);
+      background: var(--ui-bg-soft); }
+      .v2-menu-dialog header strong {
+        min-width: 0;
+        overflow-wrap: anywhere; }
+      .v2-menu-dialog header button {
+        flex: none;
+        margin: 0;
+        font-size: 21px;
+        line-height: 1;
+        width: 34px;
+        height: 34px;
+        padding: 0 !important; }
+    .v2-menu-dialog .v2-menu-content {
+      overflow: auto;
+      overscroll-behavior: contain;
+      padding: 16px; }
+    .v2-menu-dialog.v2-menu-dialog-small {
+      width: min(380px, 100vw - 24px); }
+    .v2-menu-dialog .no-border-table {
+      width: 100%;
+      margin: 0; }
+      .v2-menu-dialog .no-border-table td {
+        padding: 3px 0; }
+      .v2-menu-dialog .no-border-table .button {
+        width: 100%;
+        margin: 0;
+        text-align: left; }
+    .v2-menu-dialog .accordian {
+      max-width: none;
+      margin: 0; }
+      .v2-menu-dialog .accordian ul {
+        margin: 0;
+        padding: 0; }
+      .v2-menu-dialog .accordian li {
+        list-style: none;
+        margin-left: 0; }
+      .v2-menu-dialog .accordian li.btns-title {
+        cursor: pointer; }
+        .v2-menu-dialog .accordian li.btns-title.active .plus,
+        .v2-menu-dialog .accordian li.btns-title:not(.active) .minus,
+        .v2-menu-dialog .accordian li.btns-title:not(.active) + li.dimension {
+          display: none; } }
+
 @media screen {
   .narrow .v2-cell-dialog {
     width: 100%;
@@ -3518,9 +3879,24 @@ td.rowtools-column > span:only-child > a.linkWithIcon:only-child:empty {
   padding: 0 !important;
   background-position: center; }
 
+td.rowtools-column > .rowtoolsGroup ~ a.linkWithIcon:empty {
+  display: inline-block;
+  box-sizing: border-box;
+  top: 0 !important;
+  width: 24px;
+  height: 28px;
+  padding: 0 !important;
+  margin: 0;
+  vertical-align: middle;
+  background-position: center;
+  border-radius: 6px; }
+
   body.modern-v2:not(.narrow) :not(.listRows) > table.listTable > tbody > tr > td.rowtools-column > .rowtoolsGroup + img.toolbar-btn,
   body.modern-v2:not(.narrow) :not(.listRows) > table.listTable > tbody > tr > td.rowtools-column > span:only-child > a.linkWithIcon:only-child:empty {
     margin: -5px 0; }
+  body.modern-v2:not(.narrow) :not(.listRows) > table.listTable > tbody > tr > td.rowtools-column > .rowtoolsGroup + img.toolbar-btn,
+  body.modern-v2:not(.narrow) :not(.listRows) > table.listTable > tbody > tr > td.rowtools-column > .rowtoolsGroup ~ a.linkWithIcon:empty {
+    margin: -7px 0 -3px; }
 
 .rowtoolsGroup + img.toolbar-btn:hover,
 .rowtoolsGroup.iw-dropdown-open + img.toolbar-btn,
@@ -4499,6 +4875,17 @@ div.statuses-error {
     padding: 0 !important;
     line-height: normal; }
 
+.modern-v2 .details .formToolbar #filter[value=""] {
+  width: 32px;
+  height: 32px;
+  padding: 0 !important;
+  background-color: var(--ui-surface);
+  background-position: center !important;
+  border-color: var(--ui-border-strong) !important;
+  border-radius: 6px !important; }
+  .modern-v2 .details .formToolbar #filter[value=""]:hover {
+    background-color: var(--ui-bg-hover); }
+
 h2 .button.btn-settings {
   font-size: 0.55em; }
 
@@ -4515,8 +4902,9 @@ h2 .button.btn-settings {
       font-size: 1.35em;
       font-weight: 600; }
   .wide .listBlock > .listTopContainer {
-    background: var(--ui-bg-soft);
-    border: 1px solid var(--ui-border);
+    background: var(--ui-list-head);
+    border: 1px solid var(--ui-list-head-border);
+    border-top: 2px solid var(--ui-list-head-top);
     border-radius: 8px;
     padding: 12px 16px 8px;
     margin-bottom: 14px;
@@ -4540,10 +4928,13 @@ h2 .button.btn-settings {
     font-size: 0.92em;
     padding-right: 10px; }
   .wide .listBlock .listRows > table.listTable {
-    font-size: 0.95em; }
+    font-size: 0.95em;
+    border-top: 2px solid var(--ui-list-head-top); }
     .wide .listBlock .listRows > table.listTable > thead > tr > th {
       padding: 8px 8px 7px;
-      vertical-align: middle; }
+      vertical-align: middle;
+      background-color: var(--ui-list-head);
+      border-bottom-color: var(--ui-list-head-border); }
       .wide .listBlock .listRows > table.listTable > thead > tr > th .rowtools .l {
         padding-right: 2px; }
     .wide .listBlock .listRows > table.listTable > tbody > tr > td {
@@ -4836,6 +5227,16 @@ h2 .button.btn-settings {
     width: 12px;
     height: 12px;
     padding: 0; }
+
+.modern-v2 .select2-container .color-preview:not([class*="tagType-"]) {
+  box-sizing: border-box;
+  width: 14px !important;
+  height: 14px !important;
+  padding: 0 !important;
+  margin: 0 !important;
+  position: relative;
+  top: -1px;
+  vertical-align: middle; }
 
 /*
  * select2-custom.css се зарежда след темата. Рамките и фокусът са общи за двата изгледа.
@@ -5500,6 +5901,11 @@ html:not(.v2-dark) .modern-v2 #fileDetail .webdrvIframe {
         width: 24px;
         height: 24px; }
 
+  .narrow.modern-v2 #framecontentTop > a.v2-panel-toggle {
+    text-indent: 44px; }
+    .narrow.modern-v2 #framecontentTop > a.v2-panel-toggle.v2-aida-toggle:before {
+      left: 10px; }
+
   #framecontentTop.v2-topbar {
     padding: 0 8px;
     gap: 4px; }
@@ -6091,7 +6497,7 @@ html.v2-embed body.narrow .aiChat-askFields div.richEdit textarea[name="question
       display: contents; }
     .doc_Containers > .single-thread > .listRows > table.listTable > tbody > tr > td:first-child .gravatar-box img,
     .doc_Containers > .single-thread > .listRows > table.listTable > tbody > tr > td:first-child .gravatar-box .v2-avatar-initial {
-      --avatar-size: 52px;
+      --avatar-size: 100px;
       order: -1;
       width: var(--avatar-size) !important;
       height: var(--avatar-size) !important;
@@ -6215,6 +6621,24 @@ html.v2-embed body.narrow .aiChat-askFields div.richEdit textarea[name="question
     margin-right: 8px; }
 
 /*
+ * оттеглена нишка: същото в червено
+ */
+  .doc_Containers > .thread-rejected > .listRows > table.listTable > thead > tr > th {
+    border-bottom-color: rgba(220, 38, 38, 0.45); }
+  .doc_Containers > .thread-rejected > .listRows > table.listTable > tbody > tr {
+    border-bottom-color: rgba(220, 38, 38, 0.45); }
+  .doc_Containers > .thread-rejected > .listRows > table.listTable > tbody > tr > td:first-child {
+    border-right-color: rgba(220, 38, 38, 0.45) !important; }
+  .doc_Containers > .thread-rejected > .listRows > table.listTable > thead > tr > th:first-child:before {
+    content: "";
+    display: inline-block;
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background: #dc2626;
+    margin-right: 8px; }
+
+/*
  * отворена нишка: зеленият фон е в документите, а блоковете в тях са полупрозрачни и се смесват с него
  */
 /*
@@ -6313,6 +6737,9 @@ html.v2-embed body.narrow .aiChat-askFields div.richEdit textarea[name="question
 
 .narrow .doc_Containers > .thread-opened > .listRows > table.listTable > tbody > tr {
   border-color: rgba(22, 163, 74, 0.45); }
+
+.narrow .doc_Containers > .thread-rejected > .listRows > table.listTable > tbody > tr {
+  border-color: rgba(220, 38, 38, 0.45); }
 
 @media screen {
   .document .header .document-state > .timeSpan {
@@ -6838,8 +7265,12 @@ html.v2-embed body.narrow .aiChat-askFields div.richEdit textarea[name="question
   .narrow.modern-v2 .listFilter .vFormField {
     table-layout: fixed;
     width: 100%; }
+  .narrow.modern-v2 .listFilter .hFormField {
+    max-width: 300px; }
   .narrow.modern-v2 .listFilter .formCell > input[type="text"]:not(.combo),
+  .narrow.modern-v2 .listFilter .hFormField > input[type="text"]:not(.combo),
   .narrow.modern-v2 .listFilter .formCell > select:not(.select2-hidden-accessible):not(.combo),
+  .narrow.modern-v2 .listFilter .hFormField > select:not(.select2-hidden-accessible):not(.combo),
   .narrow.modern-v2 .listFilter select + .select2.select2-container,
   .narrow.modern-v2 .listFilter .select2-search--inline,
   .narrow.modern-v2 .listFilter .select2-search--inline .select2-search__field {
@@ -6847,9 +7278,28 @@ html.v2-embed body.narrow .aiChat-askFields div.richEdit textarea[name="question
     min-width: 0;
     max-width: 100% !important; }
   .narrow.modern-v2 .listFilter .formCell > input[type="text"]:only-of-type:not(.combo),
+  .narrow.modern-v2 .listFilter .hFormField > input[type="text"]:only-of-type:not(.combo),
   .narrow.modern-v2 .listFilter .formCell > select:only-of-type:not(.select2-hidden-accessible):not(.combo),
-  .narrow.modern-v2 .listFilter .formCell > select:only-of-type + .select2 {
+  .narrow.modern-v2 .listFilter .hFormField > select:only-of-type:not(.select2-hidden-accessible):not(.combo),
+  .narrow.modern-v2 .listFilter .formCell > select:only-of-type + .select2,
+  .narrow.modern-v2 .listFilter .hFormField > select:only-of-type + .select2 {
     width: 100% !important; }
+  .narrow.modern-v2 .listFilter .formCell > select.combo + input.combo:only-of-type,
+  .narrow.modern-v2 .listFilter .hFormField > select.combo + input.combo:only-of-type {
+    box-sizing: border-box;
+    width: 100% !important;
+    max-width: 100% !important; }
+  .narrow.modern-v2 .listFilter .formCell > input[type="text"],
+  .narrow.modern-v2 .listFilter .hFormField > input[type="text"],
+  .narrow.modern-v2 .listFilter .formCell > select:not(.select2-hidden-accessible):not([multiple]),
+  .narrow.modern-v2 .listFilter .hFormField > select:not(.select2-hidden-accessible):not([multiple]) {
+    box-sizing: border-box;
+    height: 38px; }
+  .narrow.modern-v2 .listFilter .formCell > input[type="text"]:only-of-type,
+  .narrow.modern-v2 .listFilter .hFormField > input[type="text"]:only-of-type,
+  .narrow.modern-v2 .listFilter .formCell > select:only-of-type:not(.select2-hidden-accessible):not([multiple]),
+  .narrow.modern-v2 .listFilter .hFormField > select:only-of-type:not(.select2-hidden-accessible):not([multiple]) {
+    padding-left: 10px; }
   .narrow.modern-v2 .listFilter .select2 .select2-selection {
     border-color: var(--ui-border-strong);
     border-radius: 6px; }
@@ -6919,13 +7369,15 @@ table.keylist.autoRadioGroup td,
      */
     --two-cols-filter-field-width: max(var(--two-cols-filter-left-field-width, 400px), var(--two-cols-filter-right-field-width, 400px)); }
   .wide.modern-v2 .twoColsFilter.twoColsFilterActive .listFilter {
-    flex-basis: calc(var(--two-cols-filter-width, 0px)*1 - var(--two-cols-filter-left-field-width, 0px)*1 - var(--two-cols-filter-right-field-width, 0px)*1 + 2*max(var(--two-cols-filter-left-field-width, 400px), var(--two-cols-filter-right-field-width, 400px)));
-    min-width: calc(var(--two-cols-filter-width, 0px)*1 - var(--two-cols-filter-left-field-width, 0px)*1 - var(--two-cols-filter-right-field-width, 0px)*1 + 2*max(var(--two-cols-filter-left-field-width, 400px), var(--two-cols-filter-right-field-width, 400px))); }
+    flex: 0 1 calc(var(--two-cols-filter-width, 0px)*1 - var(--two-cols-filter-left-field-width, 0px)*1 - var(--two-cols-filter-right-field-width, 0px)*1 + 2*max(var(--two-cols-filter-left-field-width, 400px), var(--two-cols-filter-right-field-width, 400px)));
+    min-width: var(--two-cols-filter-width, 0px); }
+    .wide.modern-v2 .twoColsFilter.twoColsFilterActive .listFilter > form {
+      width: 100%; }
     .wide.modern-v2 .twoColsFilter.twoColsFilterActive .listFilter .vFormField {
-      width: calc(var(--two-cols-filter-width, 0px)*1 - var(--two-cols-filter-left-field-width, 0px)*1 - var(--two-cols-filter-right-field-width, 0px)*1 + 2*max(var(--two-cols-filter-left-field-width, 400px), var(--two-cols-filter-right-field-width, 400px)));
-      min-width: calc(var(--two-cols-filter-width, 0px)*1 - var(--two-cols-filter-left-field-width, 0px)*1 - var(--two-cols-filter-right-field-width, 0px)*1 + 2*max(var(--two-cols-filter-left-field-width, 400px), var(--two-cols-filter-right-field-width, 400px))); }
+      width: 100%;
+      min-width: var(--two-cols-filter-width, 0px); }
       .wide.modern-v2 .twoColsFilter.twoColsFilterActive .listFilter .vFormField > tbody {
-        grid-template-columns: calc(var(--two-cols-filter-left-width, 0px)*1 - var(--two-cols-filter-left-field-width, 0px)*1 + max(var(--two-cols-filter-left-field-width, 400px), var(--two-cols-filter-right-field-width, 400px))) calc(var(--two-cols-filter-right-width, 0px)*1 - var(--two-cols-filter-right-field-width, 0px)*1 + max(var(--two-cols-filter-left-field-width, 400px), var(--two-cols-filter-right-field-width, 400px))); }
+        grid-template-columns: minmax(var(--two-cols-filter-left-width, 0px), calc(var(--two-cols-filter-left-width, 0px)*1 - var(--two-cols-filter-left-field-width, 0px)*1 + max(var(--two-cols-filter-left-field-width, 400px), var(--two-cols-filter-right-field-width, 400px)))) minmax(var(--two-cols-filter-right-width, 0px), calc(var(--two-cols-filter-right-width, 0px)*1 - var(--two-cols-filter-right-field-width, 0px)*1 + max(var(--two-cols-filter-left-field-width, 400px), var(--two-cols-filter-right-field-width, 400px)))); }
 
 /*
  * компактният мултиселект (напр. "Етикет") е с височината на останалите контроли
@@ -7295,9 +7747,9 @@ fieldset.top-tab-content {
     display: block;
     width: 100%;
     box-sizing: border-box;
-    padding: 0 0 5px;
-    margin: 0 0 8px;
-    border-bottom: 1px solid var(--ui-border);
+    padding: 8px 0 0;
+    margin: 0 0 6px;
+    border-top: 1px solid var(--ui-border);
     font-size: 0.78em;
     font-weight: 600;
     text-transform: uppercase;
@@ -7314,6 +7766,50 @@ fieldset.top-tab-content {
  */
 fieldset.top-tab-content + fieldset.top-tab-content {
   margin-top: 16px !important; }
+
+/*
+ * Секциите на справките ("Филтър", "Обобщени резултати", "Предишни версии") са карти със заглавен ред.
+ * Само в документи с .reportHolder (frame2/tpl/SingleLayoutReport.shtml).
+ */
+@media screen {
+  .modern-v2 .document:has(.reportHolder) fieldset.detail-info {
+    box-sizing: border-box;
+    min-width: 0;
+    margin-top: 12px;
+    padding: 8px 14px 10px;
+    border: 1px solid var(--ui-border);
+    border-radius: 8px;
+    background: var(--ui-surface); }
+    .modern-v2 .document:has(.reportHolder) fieldset.detail-info > legend {
+      float: left;
+      box-sizing: border-box;
+      width: calc(100% + 28px);
+      margin: -8px -14px 8px;
+      padding: 7px 14px;
+      border-bottom: 1px solid var(--ui-border);
+      border-radius: 7px 7px 0 0;
+      background: var(--ui-bg-soft);
+      color: var(--ui-text-muted);
+      font-weight: 600;
+      line-height: 1.4;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      white-space: normal; }
+      .modern-v2 .document:has(.reportHolder) fieldset.detail-info > legend small,
+      .modern-v2 .document:has(.reportHolder) fieldset.detail-info > legend b {
+        font-size: inherit;
+        font-weight: inherit; }
+      .modern-v2 .document:has(.reportHolder) fieldset.detail-info > legend.groupTitle {
+        font-size: 0.78em; }
+    .modern-v2 .document:has(.reportHolder) fieldset.detail-info > legend + * {
+      clear: both; }
+    .modern-v2 .document:has(.reportHolder) fieldset.detail-info .invoice-report-filter-row,
+    .modern-v2 .document:has(.reportHolder) fieldset.detail-info .invoice-report-filter-flags {
+      border-color: var(--ui-border); }
+
+  .modern-v2 .document .reportHolder tr.group-by-field-row {
+    background-color: var(--ui-bg-muted) !important;
+    color: var(--ui-heading); } }
 
   .portal.acc-summary .summary-group,
   .top-tab-content .detail-info .summary-group {
@@ -7371,6 +7867,24 @@ fieldset.top-tab-content + fieldset.top-tab-content {
     .portal.acc-summary table.listTable tbody tr:first-child td,
     .top-tab-content .detail-info table.listTable tbody tr:first-child td {
       border-top: none; }
+
+@media screen {
+  .portal.acc-summary table.listTable > thead > tr > th,
+    .portal.acc-summary table.listTable > thead > tr:first-child > th,
+    .top-tab-content .detail-info table.listTable > thead > tr > th,
+    .top-tab-content .detail-info table.listTable > thead > tr:first-child > th,
+    .document .detail-info.portal table.listTable > thead > tr > th,
+    .document .detail-info.portal table.listTable > thead > tr:first-child > th {
+      background: var(--ui-bg-muted) !important;
+      border-color: var(--ui-border-strong) !important;
+      color: var(--ui-text);
+      font-weight: 700; }
+
+    .portal.acc-summary table.listTable > thead > tr > th,
+    .portal.acc-summary table.listTable > thead > tr:first-child > th,
+    .top-tab-content .detail-info table.listTable > thead > tr > th,
+    .top-tab-content .detail-info table.listTable > thead > tr:first-child > th {
+      font-size: 0.95em; } }
 
 /*
  * редът "Общо" е с th клетки; специфичността надвива "tr:first-child th" от Application.scss
@@ -7872,8 +8386,6 @@ fieldset.top-tab-content + fieldset.top-tab-content {
         color: var(--ui-text) !important; }
     html.v2-dark .typeTable td {
       background: var(--ui-surface); }
-    html.v2-dark form .inputAdvanced {
-      background-color: #203d34 !important; }
     html.v2-dark .flashElem,
     html.v2-dark .flashElem.select2 > .selection > .select2-selection {
       background-color: var(--ui-highlight) !important; }
@@ -8387,6 +8899,23 @@ fieldset.top-tab-content + fieldset.top-tab-content {
     .modern-v2 .v2-content .doc_Folders .listTable td > span[style*="color:#5a6"] {
       color: var(--ui-positive, #166534) !important; }
 
+    .modern-v2 form .inputAdvanced,
+    .modern-v2 form .inputAdvanced + .select2 > .selection > .select2-selection {
+      background-color: var(--ui-accent-soft) !important; }
+    .modern-v2 form div.inputAdvanced {
+      display: inline-block;
+      vertical-align: middle;
+      max-width: 100%;
+      box-sizing: border-box;
+      width: auto !important;
+      min-width: 0 !important;
+      padding: 2px 0 2px 2px;
+      border-radius: 6px; }
+      .modern-v2 form div.inputAdvanced > .keylist {
+        width: auto !important; }
+        .modern-v2 form div.inputAdvanced > .keylist > tbody > tr > td {
+          padding-right: 14px; }
+
     .modern-v2 form[method="post"] .vertical .keylist input:not(:checked):not(:disabled) + label {
       color: var(--ui-text-soft); }
     .modern-v2 form[method="post"] .vertical .form-required-label:before,
@@ -8397,9 +8926,11 @@ fieldset.top-tab-content + fieldset.top-tab-content {
     .modern-v2 form[method="post"] .vertical .formToolbar input[type="submit"].v2-secondary {
       color: var(--ui-accent-text);
       background-color: var(--ui-surface);
-      border-color: var(--ui-accent-text) !important; }
+      border-color: var(--ui-accent-text) !important;
+      --form-mode-btn-bg: var(--ui-surface); }
       .modern-v2 form[method="post"] .vertical .formToolbar input[type="submit"].v2-secondary:hover {
-        background-color: var(--ui-accent-soft); }
+        background-color: var(--ui-accent-soft);
+        --form-mode-btn-bg: var(--ui-accent-soft); }
     .modern-v2 form[method="post"] .vertical .v2-changed:not(.inputError) {
       border-color: var(--ui-accent-text) !important;
       box-shadow: inset 3px 0 var(--ui-accent-strong-text, var(--ui-accent-strong)); }
@@ -8452,7 +8983,9 @@ fieldset.top-tab-content + fieldset.top-tab-content {
       .modern-v2 .v2-content:not(.printing) .document table[id="business-doc-summary-table"] > tbody > tr.nowrap:has(> td.info-right + td.aright:last-child > b:not(.lighterBold)):not(:has(~ tr.nowrap)) > td {
         background-color: var(--ui-accent-soft) !important;
         color: var(--ui-accent-text);
-        font-weight: 600; }
+        font-weight: 600;
+        padding-top: 6px !important;
+        padding-bottom: 6px !important; }
         .modern-v2 .v2-content:not(.printing) .document table.business-doc-summary-table > tbody > tr.nowrap:has(> td.info-right + td.aright:last-child > b:not(.lighterBold)):not(:has(~ tr.nowrap)) > td:first-child,
         .modern-v2 .v2-content:not(.printing) .document table[id="business-doc-summary-table"] > tbody > tr.nowrap:has(> td.info-right + td.aright:last-child > b:not(.lighterBold)):not(:has(~ tr.nowrap)) > td:first-child {
           border-radius: 5px 0 0 5px; }
@@ -8489,11 +9022,13 @@ fieldset.top-tab-content + fieldset.top-tab-content {
       padding: 9px 12px;
       overflow-wrap: anywhere;
       white-space: normal;
-      color: var(--ui-heading); }
+      color: color-mix(in srgb, var(--portal-color, var(--ui-heading)) 65%, black); }
+      .v2-dark .modern-v2 [id^="blockPortal_"] > .portal > .legend {
+        color: color-mix(in srgb, var(--portal-color, var(--ui-heading)) 45%, white); }
       .modern-v2 [id^="blockPortal_"] > .portal > .legend a:not(.profile) {
         color: inherit; }
     .modern-v2 [id^="blockPortal_"] > .portal .listTable > tbody > tr.group-by-date-row > td {
-      padding-top: 8px !important; }
+      padding-top: 6px !important; }
     .modern-v2 [id^="blockPortal_"] > .portal .portal-cal-day {
       background: rgba(0, 0, 0, 0);
       margin-bottom: 4px; }
@@ -8546,14 +9081,15 @@ fieldset.top-tab-content + fieldset.top-tab-content {
     .modern-v2 [id^="blockPortal_"] > .portal .progress[style*="--task-progress"] {
       display: inline-block;
       min-width: 34px;
+      line-height: 1.15;
       font-variant-numeric: tabular-nums;
       color: var(--ui-text) !important; }
       .modern-v2 [id^="blockPortal_"] > .portal .progress[style*="--task-progress"]:after {
         content: "";
         display: block;
-        height: 4px;
+        height: 3px;
         border-radius: 3px;
-        margin-top: 3px;
+        margin-top: 1px;
         background: linear-gradient(to right, var(--ui-accent-strong-text, var(--ui-accent-strong)) var(--task-progress), var(--ui-bg-muted) var(--task-progress)); }
 
   /*
@@ -8572,6 +9108,7 @@ fieldset.top-tab-content + fieldset.top-tab-content {
       overflow: auto !important;
       isolation: isolate;
       border-radius: 6px;
+      background: var(--ui-surface);
       scrollbar-gutter: stable;
       scrollbar-width: thin;
       scrollbar-color: var(--ui-scrollbar) var(--ui-bg-soft); }
@@ -8760,28 +9297,33 @@ fieldset.top-tab-content + fieldset.top-tab-content {
         margin: 0; }
     .wide.modern-v2 [id^="blockPortal_"] > .portal .v2-block-toggle {
       position: absolute;
+      display: flex;
+      align-items: center;
+      justify-content: center;
       top: 4px;
       right: 4px;
       width: 32px;
       height: 32px;
-      padding: 0;
-      border: 0;
+      padding: 0 !important;
+      border-color: rgba(0, 0, 0, 0) !important;
+      box-shadow: none;
       border-radius: 6px;
       background: rgba(0, 0, 0, 0);
       color: var(--ui-text-soft);
       cursor: pointer; }
-      .wide.modern-v2 [id^="blockPortal_"] > .portal .v2-block-toggle:hover {
-        background: var(--ui-bg-hover); }
+      .wide.modern-v2 [id^="blockPortal_"] > .portal .v2-block-toggle:hover,
+      .wide.modern-v2 [id^="blockPortal_"] > .portal .v2-block-toggle:focus-visible {
+        background: var(--ui-bg-hover);
+        border-color: var(--ui-border-strong) !important; }
       .wide.modern-v2 [id^="blockPortal_"] > .portal .v2-block-toggle:before {
-        display: inline-block;
         content: "";
-        width: 7px;
-        height: 7px;
-        border: solid currentColor;
-        border-width: 0 2px 2px 0;
-        transform: rotate(225deg); }
+        flex: none;
+        width: 18px;
+        height: 18px;
+        background: var(--ui-combo-arrow) center / 18px no-repeat;
+        transform: rotate(180deg); }
       .wide.modern-v2 [id^="blockPortal_"] > .portal .v2-block-toggle[aria-expanded="false"]:before {
-        transform: rotate(45deg); }
+        transform: none; }
     .wide.modern-v2 [id^="blockPortal_"] > .portal.v2-block-folded {
       padding-bottom: 0; }
       .wide.modern-v2 [id^="blockPortal_"] > .portal.v2-block-folded > :not(.legend) {
@@ -8965,9 +9507,7 @@ fieldset.top-tab-content + fieldset.top-tab-content {
       .narrow.modern-v2 .center-content.v2-about .v2-about-section td:first-child {
         width: 38%; }
 
-  /*
-   * Контролите остават до плъзгащия се ред. Не заменяме връзките и обработката на AJAX табовете.
-   */      .narrow.modern-v2 #framecontentTop.v2-topbar .v2-sidebar-toggle,
+      .narrow.modern-v2 #framecontentTop.v2-topbar .v2-sidebar-toggle,
       .narrow.modern-v2 #framecontentTop.v2-topbar .v2-user > a,
       .narrow.modern-v2 #framecontentTop.v2-topbar .v2-notify > a,
       .narrow.modern-v2 #framecontentTop.v2-topbar .v2-notify > button.v2-dropdown-toggle,
@@ -8978,6 +9518,22 @@ fieldset.top-tab-content + fieldset.top-tab-content {
       .narrow.modern-v2 #framecontentTop.v2-topbar .v2-search {
         height: 44px;
         box-sizing: border-box; }
+      .narrow.modern-v2 #framecontentTop.v2-topbar .v2-search:not(.open) {
+        flex: 0 0 44px;
+        min-width: 44px;
+        padding: 0;
+        justify-content: center; }
+        .narrow.modern-v2 #framecontentTop.v2-topbar .v2-search:not(.open) .v2-search-icon {
+          position: absolute;
+          pointer-events: none; }
+        .narrow.modern-v2 #framecontentTop.v2-topbar .v2-search:not(.open) input.search-input-modern {
+          width: 100%;
+          height: 100%;
+          padding: 0;
+          opacity: 0;
+          cursor: pointer; }
+          .narrow.modern-v2 #framecontentTop.v2-topbar .v2-search:not(.open) input.search-input-modern::-webkit-search-cancel-button {
+            display: none; }
       .narrow.modern-v2 #framecontentTop.v2-topbar .v2-search.open {
         position: absolute;
         left: 54px;
@@ -8996,83 +9552,9 @@ fieldset.top-tab-content + fieldset.top-tab-content {
         min-width: 44px;
         height: 42px;
         cursor: pointer; }
-    .narrow.modern-v2 .tab-row:has(> .v2-tab-picker) {
-      display: flex;
-      align-items: center; }
-      .narrow.modern-v2 .tab-row:has(> .v2-tab-picker) > .row-holder {
-        flex: 1 1 auto;
-        min-width: 0;
-        overflow-x: auto; }
     .narrow.modern-v2 .tab-control:not(.alphabet) > .tab-row .tab {
       min-height: 44px;
       box-sizing: border-box; }
-    .narrow.modern-v2 .v2-tab-picker {
-      position: relative;
-      flex: 0 0 44px;
-      margin-left: auto;
-      width: 44px;
-      height: 44px;
-      background: var(--ui-surface);
-      border-left: 1px solid var(--ui-border);
-      color: var(--ui-accent-text);
-      &: focus-within;
-      &-outline: 2px solid var(--ui-accent-text);
-      &-outline-offset: -2px; }
-      .narrow.modern-v2 .v2-tab-picker:before {
-        content: "";
-        position: absolute;
-        width: 14px;
-        height: 4px;
-        border-block: 2px solid currentColor;
-        top: 12px;
-        left: 15px; }
-      .narrow.modern-v2 .v2-tab-picker:after {
-        content: "";
-        position: absolute;
-        width: 6px;
-        height: 6px;
-        left: 18px;
-        top: 21px;
-        border: solid currentColor;
-        border-width: 0 2px 2px 0;
-        transform: rotate(45deg);
-        pointer-events: none; }
-      .narrow.modern-v2 .v2-tab-picker select {
-        opacity: 0;
-        position: absolute;
-        inset: 0;
-        width: 100%;
-        height: 100%; }
-    .narrow.modern-v2 .listFilter .v2-filter-toggle {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 10px;
-      width: 100%;
-      min-height: 44px;
-      font: inherit;
-      font-size: 14px;
-      background: var(--ui-surface);
-      color: var(--ui-text-soft);
-      border: 1px solid var(--ui-border-strong);
-      padding: 9px 14px;
-      box-sizing: border-box;
-      border-radius: 8px;
-      text-align: left;
-      white-space: normal;
-      overflow-wrap: anywhere; }
-      .narrow.modern-v2 .listFilter .v2-filter-toggle:after {
-        content: "";
-        flex: none;
-        width: 7px;
-        height: 7px;
-        border: solid var(--ui-accent-text);
-        border-width: 0 2px 2px 0;
-        transform: rotate(45deg); }
-      .narrow.modern-v2 .listFilter .v2-filter-toggle[aria-expanded="true"]:after {
-        transform: rotate(225deg); }
-    .narrow.modern-v2 .v2-filter-toggle[aria-expanded="false"] + form {
-      display: none; }
     .narrow.modern-v2 .summary-block {
       max-width: 100%;
       box-sizing: border-box;
@@ -9120,9 +9602,13 @@ fieldset.top-tab-content + fieldset.top-tab-content {
   body.narrow.modern-v2 {
     min-width: 0; }
 
+  .narrow.modern-v2 .swipe-tab {
+    font-size: clamp(14px, 4.4vw, 16px); }
+    .narrow.modern-v2 .swipe-tab .v2-notice-count {
+      margin-left: 4px;
+      padding-inline: 4px; }
+
   .narrow.modern-v2 #framecontentTop.v2-topbar {
     padding-inline: 5px;
-    gap: 2px; }
-    .narrow.modern-v2 #framecontentTop.v2-topbar .v2-topbar-spacer {
-      display: none; } }
+    gap: 2px; } }
 
