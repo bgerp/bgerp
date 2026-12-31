@@ -6766,24 +6766,30 @@ html.v2-embed body.narrow .aiChat-askFields div.richEdit textarea[name="question
     .hFormField > select:only-of-type + .select2 {
         width: 100% !important;
     }
-    // Бутонът за избор на дата остава на реда на полето, със същата височина (38px, както полетата долу)
-    // Застъпва рамката на полето с 1px
+    // Бутонът за избор на дата е висок колкото полето (38px, както полетата долу)
+    // Календарът се отваря под връзката, затова и тя е висока колкото бутона
+    .formCell, .hFormField {
+        > input[type="text"] + a:has(> img[src*="/calendarpicker/img"]) {
+            display: inline-block;
+            vertical-align: top;
+        }
+        > input[type="text"] + a > img[src*="/calendarpicker/img"] {
+            width: 38px;
+            height: 38px !important;
+            padding: 10px;
+        }
+    }
+    // Единичното поле за дата остава на един ред с бутона (застъпва рамката му с 1px)
     .formCell:has(> input[type="text"]:only-of-type + a > img[src*="/calendarpicker/img"]),
     .hFormField:has(> input[type="text"]:only-of-type + a > img[src*="/calendarpicker/img"]) {
         white-space: nowrap;
         > input[type="text"]:not(.combo) {
             width: unquote("calc(100% - 37px)") !important;
         }
-        // Календарът се отваря под връзката, затова тя е висока колкото бутона
-        > a {
-            display: inline-block;
-            vertical-align: top;
-        }
-        > a > img[src*="/calendarpicker/img"] {
-            width: 38px;
-            height: 38px !important;
-            padding: 10px;
-        }
+    }
+    // Бързият избор на период е на цял ред, а датите са под него с отстъп
+    .formCell > select.shortSelect {
+        margin-bottom: 6px;
     }
     // Комбобоксът ("Ключови думи") получава ширина в пиксели от comboBoxInit().
     // Видимо е само полето, SELECT-ът е скрит под него. Дата и час в една клетка не се разтягат.
