@@ -123,7 +123,6 @@ class cms_page_External extends core_page_Active
         $Ctr = Request::get('Ctr');
 
         $selectedProfileClass = in_array($Ctr, array('cms_Profiles', 'colab_Folders', 'colab_Threads', 'colab_Search', 'school_GroupSchedules')) ? 'class=selected-external-tab' : '';
-        $selectedBarcodeSearchClass = ($Ctr == 'barcode_Search') ? 'class=selected-external-tab' : '';
 
         $nick = core_Users::getNick(core_Users::getCurrent());
 
@@ -147,8 +146,6 @@ class cms_page_External extends core_page_Active
             $this->appendOnce(' v2-partner', 'BODY_CLASS_NAME');
         }
 
-        $barcodeLink = ht::createLink(tr('Баркод'), array('barcode_Search', 'list'), false, "ef_icon=img/16/barcode-icon.png,title=Търсене по баркод,{$selectedBarcodeSearchClass}");
-        $this->replace($barcodeLink, 'BARCODE_LINK');
         $this->replace($user, 'USERLINK');
         $this->replace($logout, 'LOGOUT');
         $this->replace("class='cmsTopContractor'", 'TOP_CLASS');
