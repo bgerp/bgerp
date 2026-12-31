@@ -24,7 +24,7 @@ class aida_plg_Seats extends core_Plugin
         if (!core_Packs::isInstalled('aida') || cls::load('ai_Setup', true)) return;
         if (!core_Locks::obtain(self::LOCK, 20, 1, 1)) return;
         try {
-            self::sendUsers($server);
+            self::sendUsers(array($server));
         } finally {
             core_Locks::release(self::LOCK);
         }
@@ -48,12 +48,16 @@ class aida_plg_Seats extends core_Plugin
 
 
     /** При прекъсване отнемането остава в сила локално до следващата сверка. */
-    private static function sendUsers($server)
+    private static function sendUsers($servers)
     {
         $users = self::activeUsers();
         $params = array('userIds' => array_keys($users), 'nicks' => $users);
-        $reply = aida_Servers::call('seats.sync', $params, $server->id, 8);
-        if (isset($reply['error'])) aida_Servers::logWarning('Неуспешна сверка на местата за Аида', $server->id);
+        foreach ($servers as $server) {
+            $id = (int) ($server->id ?? 0);
+            if (!$id) continue;
+            $reply = aida_Servers::call('seats.sync', $params, $id, 8);
+            if (isset($reply['error'])) aida_Servers::logWarning('Неуспешна сверка на местата за Аида', $id);
+        }
     }
 
 
@@ -68,7 +72,7 @@ class aida_plg_Seats extends core_Plugin
             }
             if (isset($rec->rolesInput)) $rec->roles = keylist::fromArray(core_Roles::expand($rec->rolesInput));
         }
-        $server = self::serverForChange($mvc, $rec, null);
+        $server = self::serversForChange($mvc, $rec, null)['main'] ?? null;
         if (!$server) return;
         $change = self::change($mvc, $rec, null);
         if ($change && ($error = self::check($server, $change))) {
@@ -80,15 +84,16 @@ class aida_plg_Seats extends core_Plugin
     /** Между потвърждението и записа друга редакция не трябва да заеме последното място. */
     public static function on_PrepareSaveOperation($mvc, &$operation, $rec, $fields = null, $mode = null)
     {
-        $server = self::serverForChange($mvc, $rec, $fields);
-        if (!$server) return;
+        $servers = self::serversForChange($mvc, $rec, $fields);
+        if (!$servers) return;
         $save = $operation;
-        $operation = function () use ($mvc, $server, $save, $rec, $fields) {
+        $operation = function () use ($mvc, $servers, $save, $rec, $fields) {
             if (!core_Locks::obtain(self::LOCK, 60, 10, 5)) error('503 ' . tr('Аида е заета. Опитайте отново след малко.'));
             try {
                 $change = self::change($mvc, $rec, $fields);
                 if (!$change) return $save();
-                if ($error = self::check($server, $change)) error('403 ' . $error);
+                // Само основният сървър потвърждава новите места преди запис.
+                if (isset($servers['main']) && ($error = self::check($servers['main'], $change))) error('403 ' . $error);
                 $result = $save();
                 if ($result === false) return $result;
                 if ($mvc instanceof core_Roles) {
@@ -102,7 +107,7 @@ class aida_plg_Seats extends core_Plugin
                     }
                     $mvc->recalcRoles = false;
                 }
-                self::sendUsers($server);
+                self::sendUsers($servers);
 
                 return $result;
             } finally {
@@ -112,16 +117,21 @@ class aida_plg_Seats extends core_Plugin
     }
 
 
-    /** Само за клиент с основна връзка към сървър, обявил поддръжка на местата. */
-    private static function serverForChange($mvc, $rec, $fields)
+    /** Всяка връзка обявява отделно дали поддържа сверка на потребителите. */
+    private static function serversForChange($mvc, $rec, $fields)
     {
-        if (self::$rebuilding || !core_Packs::isInstalled('aida') || cls::load('ai_Setup', true)) return null;
+        if (self::$rebuilding || !core_Packs::isInstalled('aida') || cls::load('ai_Setup', true)) return array();
         $keys = $mvc instanceof core_Users ? 'roles,state,nick' : 'role,inheritInput,inheritAdd,inheritRemove';
         $written = $fields ? arr::make($fields, true) : (array) $rec;
-        if (!array_intersect_key($written, arr::make($keys, true))) return null;
-        $server = aida_Servers::getDefault();
+        if (!array_intersect_key($written, arr::make($keys, true))) return array();
+        $servers = array();
+        $main = aida_Servers::getDefault();
+        $backup = aida_Servers::getBackup();
+        if (!empty($main->id) && core_Permanent::get('aidaSeatSync' . $main->id) === 'yes') $servers['main'] = $main;
+        if (!empty($backup->id) && ($backup->state ?? null) === 'approved' && !empty($backup->token)
+            && core_Permanent::get('aidaSeatSync' . $backup->id) === 'yes') $servers['backup'] = $backup;
 
-        return $server && core_Permanent::get('aidaSeatSync' . $server->id) === 'yes' ? $server : null;
+        return $servers;
     }
 
 

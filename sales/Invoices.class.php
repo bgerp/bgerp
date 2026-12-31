@@ -325,7 +325,12 @@ class sales_Invoices extends deals_InvoiceMaster
             $form->setDefault('selectInvoiceText', 'both');
         }
 
-        $firstDoc = doc_Threads::getFirstDocument($rec->threadId);
+        // Фактурата се издава в нишката на сделка. Без нишка (адрес без сделка) формата не се
+        // допълва от нея - правата след подготовката отказват добавянето в папката
+        if (empty($rec->threadId) || !($firstDoc = doc_Threads::getFirstDocument($rec->threadId))) {
+
+            return;
+        }
         $firstRec = $firstDoc->rec();
 
         if (!empty($rec->sourceContainerId)) {
@@ -363,7 +368,7 @@ class sales_Invoices extends deals_InvoiceMaster
         if(!empty($form->rec->contragentVatNo)){
             $Vats = cls::get('drdata_Vats');
             list(, $vies) = $Vats->check($form->rec->contragentVatNo);
-            $vies = trim($vies);
+            $vies = trim((string) $vies);
             if(!empty($vies)){
                 $form->info = "<div class='formCustomInfo'><b>VIES</b>: {$vies}</div>";
             }
