@@ -504,6 +504,9 @@ class cat_Products extends embed_Manager
                 $form->setDefault('meta', $form->getFieldType('meta')->fromVerbal($defMetas));
             }
 
+            // Позволените знаци се виждат преди грешката при запис
+            $form->setParams('code', array('hint' => cat_Setup::getProductCodeHint()));
+
             // Ако корицата не е на контрагент
             $lastCode = Mode::get('cat_LastProductCode');
             if (!$cover->haveInterface('crm_ContragentAccRegIntf')) {
