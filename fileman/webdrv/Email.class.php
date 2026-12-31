@@ -85,12 +85,14 @@ class fileman_webdrv_Email extends fileman_webdrv_Generic
 
         // Ако няма HTML част
         if ($htmlPart !== false) {
-            
+            $htmlPart = email_Incomings::getMessageBodyTpl($htmlPart);
+            $htmlPart->prepend($prevLink . $nextLink);
+
             // Таб за HTML част
             $tabsArr['html'] = (object)
                 array(
                     'title' => 'HTML',
-                    'html' => "{$prevLink}{$nextLink}{$htmlPart}",
+                    'html' => $htmlPart,
                     'order' => 3,
                 );
         } else {
