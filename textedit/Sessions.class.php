@@ -29,7 +29,7 @@ class textedit_Sessions extends core_BaseClass
     public static function canEdit($file)
     {
         return !empty($file->fileHnd) && empty($file->_version) && core_Users::getCurrent() > 0
-            && fileman_Files::haveRightFor('editfile', $file);
+            && fileman_Files::haveRightFor('editcontent', $file);
     }
 
 

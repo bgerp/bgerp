@@ -163,7 +163,7 @@ class eurooffice_Sessions extends core_Manager
      */
     public static function canEdit($fRec)
     {
-        return empty($fRec->_version) && fileman_Files::haveRightFor('editfile', $fRec);
+        return empty($fRec->_version) && fileman_Files::haveRightFor('editcontent', $fRec);
     }
     
     
@@ -188,7 +188,7 @@ class eurooffice_Sessions extends core_Manager
         $bucketId = (int) ($file->bucketId ?? 0);
 
         return !empty($file->_version) && $bucketId
-            && fileman_Files::haveRightFor('editfile', $file)
+            && fileman_Files::haveRightFor('editcontent', $file)
             && fileman_Buckets::canAddFileToBucket($bucketId);
     }
 
@@ -292,6 +292,9 @@ class eurooffice_Sessions extends core_Manager
             $tpl->replace(eurooffice_Jwt::encode($dark, eurooffice_Setup::get('SECRET')), 'DARK_TOKEN');
         }
         $tpl->replace(self::FRAME_ID, 'FRAME_ID');
+        $tpl->replace(ht::escapeAttr(toUrl(array('fileman_Download', 'Download', 'fh' => $fh, 'forceDownload' => true))), 'DOWNLOAD_URL');
+        $adminHint = haveRole('admin') ? ' ' . tr('Проверете адреса на сървъра на Euro-Office в настройките на пакета') . '.' : '';
+        $tpl->replace(ht::escapeAttr($adminHint), 'ADMIN_HINT');
         $tpl->replace((int) eurooffice_Setup::get('EDITOR_SCALE'), 'EDITOR_SCALE');
         $tpl->replace(ht::escapeAttr(json_encode($config, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES)), 'CONFIG');
         $tpl->replace(ht::escapeAttr(toUrl(array(get_called_class(), 'check', 'fh' => $fh, 'ajax_mode' => 1))), 'CHECK_URL');

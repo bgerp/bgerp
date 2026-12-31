@@ -4,6 +4,7 @@ html, body { height: 100%; margin: 0; }
 body { display: flex; flex-direction: column; color: #243438; font: 14px system-ui, sans-serif; background: #eef1f1; }
 header { position: relative; z-index: 1; display: flex; align-items: center; gap: .55rem; padding: .4rem .65rem; background: #fff; border-bottom: 1px solid #c7cece; }
 #filename { flex: 1 1 0; min-width: 5.5rem; }
+#filename[hidden] ~ .zoom { margin-inline-start: auto; }
 #filename summary { display: flex; align-items: center; width: fit-content; max-width: 100%; gap: .3rem; padding: 0 .45rem; min-height: 32px; border: 1px solid #aab7b9; border-radius: 4px; cursor: pointer; }
 #filename summary img, #filename summary svg { flex: none; }
 #filename summary span { min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font-weight: bold; }

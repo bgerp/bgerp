@@ -69,7 +69,11 @@ class core_ProtoSetup
     }
 }
 class core_Packs { public static function isInstalled($name) { return $name === 'proofview'; } }
-class core_Users { public static function isContractor() { return false; } }
+class core_Users
+{
+    public static $contractor = false;
+    public static function isContractor() { return self::$contractor; }
+}
 class core_Cache
 {
     public static $ready = 0;
@@ -214,6 +218,15 @@ $model = proofview_Links::issueProduct($product, 60, null, $fh);
 $context = core_Manager::$saved->viewData ?? core_Manager::$saved;
 check(isset($model['url']) && $fh === 'test9' && $context->productId === 12 &&
     $context->fileId === 9 && $context->modelDataId === 19, 'Model snapshot changed');
+
+// Партньорът вижда слоевете като клиентски линк, служителят - всички.
+$publicOnly = new ReflectionMethod('proofview_Viewer', 'publicOnly');
+if (PHP_VERSION_ID < 80100) $publicOnly->setAccessible(true);
+check(!$publicOnly->invoke(null, array('fh' => 'test7')), 'Employee lost the internal layers');
+check($publicOnly->invoke(null, array('share' => 'f41')), 'Shared link shows internal layers');
+core_Users::$contractor = true;
+check($publicOnly->invoke(null, array('fh' => 'test7')), 'Partner sees internal layers');
+core_Users::$contractor = false;
 
 // Липсваща плочка от публикувана пирамида се различава от плочка извън страницата.
 $cache = sys_get_temp_dir() . '/proofview-test-' . bin2hex(random_bytes(4));

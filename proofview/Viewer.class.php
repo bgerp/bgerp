@@ -158,6 +158,12 @@ class proofview_Viewer extends core_Manager
         return array($file, proofview_Jobs::ensure($file), array('fh' => $file->fileHnd), null, $file->name);
     }
 
+    /** Links and partners get only the public views; employees see every layer. */
+    private static function publicOnly($scope)
+    {
+        return isset($scope['share']) || core_Users::isContractor();
+    }
+
     private static function headers($type, $cacheControl = 'private, no-store')
     {
         header('Content-Type: ' . $type);
@@ -258,14 +264,14 @@ class proofview_Viewer extends core_Manager
             if ($job->status === 'queued' && $job->fallbackAt && !isset($scope['share'])) {
                 $data['waitingForConversion'] = true;
             }
-            if ($job->status === 'error' && !isset($scope['share'])) {
+            if ($job->status === 'error' && !self::publicOnly($scope)) {
                 $data['error'] = $job->error;
             }
         } else {
             $data['status'] = 'ready';
             unset($data['vectorSource']);
             foreach ($data['pages'] as &$page) {
-                if (isset($scope['share'])) {
+                if (self::publicOnly($scope)) {
                     if (!empty($page['omittedInks'])) {
                         $page['note'] = 'partialInks';
                         unset($page['omittedInks']);
@@ -274,7 +280,7 @@ class proofview_Viewer extends core_Manager
                 }
             }
             unset($page);
-            if (isset($scope['share'])) {
+            if (self::publicOnly($scope)) {
                 $data['pages'] = array_values(array_filter($data['pages'], function ($page) { return !empty($page['views']); }));
             }
         }
@@ -295,7 +301,7 @@ class proofview_Viewer extends core_Manager
         $id = Request::get('v', 'int');
         $views = $page ? array_column($page['views'], null, 'id') : array();
         $view = $views[$id] ?? null;
-        $shared = isset($scope['share']);
+        $shared = self::publicOnly($scope);
         if (!$view || ($shared && !$view['public'])) self::unavailable();
         $box = array();
         foreach (array('x', 'y', 'right', 'bottom') as $key) {
@@ -349,7 +355,7 @@ class proofview_Viewer extends core_Manager
         }
         $page = $manifest['pages'][$pageId] ?? null;
         $views = $page ? array_column($page['views'], null, 'id') : array();
-        if ($viewId === null || !isset($views[$viewId]) || (isset($scope['share']) && !$views[$viewId]['public'])) {
+        if ($viewId === null || !isset($views[$viewId]) || (self::publicOnly($scope) && !$views[$viewId]['public'])) {
             self::unavailable();
         }
 

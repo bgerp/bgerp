@@ -1,0 +1,4 @@
+<div class="fileClean">
+<header class="fileClean-bar">[#BACK#]<span class="fileClean-name" title="[#NAME#]">[#NAME#]</span><span class="fileClean-actions">[#ACTIONS#]</span></header>
+<main class="fileClean-body">[#BODY#]</main>
+</div>
