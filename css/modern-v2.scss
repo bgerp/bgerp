@@ -1877,6 +1877,10 @@ table.listTable:not(.noHoverTable) > tbody > tr:hover, table.listTable:not(.noHo
     opacity: 0.22;
 }
 
+.narrow.modern-v2 [id^="blockPortal_"] > .portal > .legend:after {
+    content: none;
+}
+
 .modern-v2 .bgerp_drivers_Notifications > .portal > .legend:after {
     @include v2-symbol("M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9M13.7 21a2 2 0 0 1-3.4 0");
 }
@@ -5302,6 +5306,10 @@ $bookmark-width: 280px;
             &:before { left: 6px; width: 24px; height: 24px; }
         }
     }
+    .narrow.modern-v2 #framecontentTop > a.v2-panel-toggle {
+        text-indent: 44px;
+        &.v2-aida-toggle:before { left: 10px; }
+    }
     #framecontentTop.v2-topbar {
         padding: 0 8px;
         gap: 4px;
@@ -8595,7 +8603,6 @@ fieldset.top-tab-content + fieldset.top-tab-content {
         }
     }
 
-    /* Контролите остават до плъзгащия се ред. Не заменяме връзките и обработката на AJAX табовете. */
     .narrow.modern-v2 {
         #framecontentTop.v2-topbar {
             .v2-sidebar-toggle, .v2-user > a, .v2-notify > a, .v2-notify > button.v2-dropdown-toggle, .v2-panel-toggle {
@@ -8604,6 +8611,22 @@ fieldset.top-tab-content + fieldset.top-tab-content {
                 box-sizing: border-box;
             }
             .v2-search { height: 44px; box-sizing: border-box; }
+            // Цялата площ на лупата фокусира полето и отваря търсенето.
+            .v2-search:not(.open) {
+                flex: 0 0 44px;
+                min-width: 44px;
+                padding: 0;
+                justify-content: center;
+                .v2-search-icon { position: absolute; pointer-events: none; }
+                input.search-input-modern {
+                    width: 100%;
+                    height: 100%;
+                    padding: 0;
+                    opacity: 0;
+                    cursor: pointer;
+                    &::-webkit-search-cancel-button { display: none; }
+                }
+            }
             .v2-search.open {
                 position: absolute;
                 left: 54px;
@@ -8623,49 +8646,7 @@ fieldset.top-tab-content + fieldset.top-tab-content {
                 cursor: pointer;
             }
         }
-        .tab-row:has(> .v2-tab-picker) {
-            display: flex;
-            align-items: center;
-            > .row-holder {
-                flex: 1 1 auto;
-                min-width: 0;
-                overflow-x: auto;
-            }
-        }
         .tab-control:not(.alphabet) > .tab-row .tab { min-height: 44px; box-sizing: border-box; }
-        .v2-tab-picker {
-            position: relative;
-            flex: 0 0 44px;
-            margin-left: auto;
-            width: 44px;
-            height: 44px;
-            background: $ui-surface;
-            border-left: 1px solid $ui-border;
-            color: var(--ui-accent-text);
-            &:before {
-                content: "";
-                position: absolute;
-                width: 14px;
-                height: 4px;
-                border-block: 2px solid currentColor;
-                top: 12px;
-                left: 15px;
-            }
-            &:after {
-                content: "";
-                position: absolute;
-                width: 6px;
-                height: 6px;
-                left: 18px;
-                top: 21px;
-                border: solid currentColor;
-                border-width: 0 2px 2px 0;
-                transform: rotate(45deg);
-                pointer-events: none;
-            }
-            select { opacity: 0; position: absolute; inset: 0; width: 100%; height: 100%; }
-            &:focus-within { outline: 2px solid var(--ui-accent-text); outline-offset: -2px; }
-        }
         .summary-block {
             max-width: 100%;
             box-sizing: border-box;
@@ -8720,9 +8701,12 @@ fieldset.top-tab-content + fieldset.top-tab-content {
 
 @media screen and (max-width: 380px) {
     body.narrow.modern-v2 { min-width: 0; }
+    .narrow.modern-v2 .swipe-tab {
+        font-size: unquote("clamp(14px, 4.4vw, 16px)");
+        .v2-notice-count { margin-left: 4px; padding-inline: 4px; }
+    }
     .narrow.modern-v2 #framecontentTop.v2-topbar {
         padding-inline: 5px;
         gap: 2px;
-        .v2-topbar-spacer { display: none; }
     }
 }

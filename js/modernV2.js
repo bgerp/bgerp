@@ -179,7 +179,7 @@ function v2Init(comboLabels, cellLabels, editorCss, uiLabels) {
         v2InitPortal(uiLabels);
     }
     if ($('body').hasClass('narrow')) {
-        v2InitTabRows(uiLabels);
+        v2InitTabRows();
         if (cellLabels) {
             $('<button type="button" class="v2-search-close">×</button>').attr('aria-label', cellLabels.close)
                 .appendTo($search).on('click', function () { $search.removeClass('open'); });
@@ -721,49 +721,14 @@ function v2InitUserAvatars() {
 
 
 /** Местим само реда на отрязания таб, без вертикално превъртане на страницата. */
-function v2InitTabRows(labels) {
-    // Собственият select на телефона отваря и табовете извън екрана.
-    // Кликът отива към оригиналния таб, включително при AJAX и права само за четене.
-    function tabPicker(row) {
-        if (!labels || row.closest('.alphabet')) return;
-        var picker = row.querySelector(':scope > .v2-tab-picker');
-        if (picker) picker.remove();
-        var holder = row.querySelector('.row-holder');
-        if (!holder || !row.clientWidth ||
-            (row.scrollWidth <= row.clientWidth && holder.scrollWidth <= holder.clientWidth)) return;
-        var tabs = Array.from(holder.querySelectorAll('.tab')).filter(function (tab) {
-            return tab.offsetWidth && tab.closest('.tab-row') === row;
-        });
-        if (tabs.length < 2) return;
-
-        picker = document.createElement('label');
-        picker.className = 'v2-tab-picker';
-        var select = document.createElement('select');
-        select.setAttribute('aria-label', labels.tabs);
-        tabs.forEach(function (tab, i) {
-            var title = tab.querySelector('.tab-title');
-            var option = new Option((title || tab).textContent.trim() || tab.title, i);
-            option.disabled = !tab.querySelector('a');
-            select.add(option);
-            option.selected = tab.classList.contains('selected');
-        });
-        select.onchange = function () {
-            var tab = tabs[select.value];
-            if (tab && tab.querySelector('a')) tab.click();
-        };
-        picker.appendChild(select);
-        row.appendChild(picker);
-    }
-
+function v2InitTabRows() {
     function revealSelected(root) {
-        $(root).find('.tab-row').each(function () { tabPicker(this); });
         $(root).find('.tab-row .tab.selected').each(function () {
             // При основните табове се превърта .tab-row, при вътрешните – .row-holder.
             var row = this.closest('.tab-row');
             var scroller = this.closest('.ef-drag-scroll, .row-holder');
             if (!scroller || scroller.scrollWidth <= scroller.clientWidth) scroller = row;
-            var picker = row.querySelector(':scope > .v2-tab-picker');
-            var width = scroller.clientWidth - (picker && scroller === row ? picker.offsetWidth : 0);
+            var width = scroller.clientWidth;
             if (!width || scroller.scrollWidth <= width) return;
 
             var tab = this.getBoundingClientRect();
