@@ -111,6 +111,14 @@ class aida_Turns extends core_Manager
     );
 
 
+    /** Само тези съобщения за прекъсната връзка могат да се показват на автора в чата. */
+    const CONNECTION_ERRORS = array(
+        'retry' => 'Няма връзка със сървъра на Аида. Опитайте след малко.',
+        'new_dialog' => 'Няма връзка със сървъра на Аида. Започнете нов разговор или опитайте след малко.',
+        'not_repeated' => 'Няма връзка със сървъра на Аида. Въпросът не е повторен автоматично.',
+    );
+
+
     /**
      * Описание на модела
      */
@@ -201,7 +209,7 @@ class aida_Turns extends core_Manager
                 break;
             }
             if (time() > strtotime($rec->deadline) + self::OVERRUN_GRACE + (int) ($rec->progress['credit'] ?? 0)) {
-                self::finish($rec, 'failed', $rec->kind === 'task' ? 'Няма връзка със сървъра на Аида.' : 'Няма връзка със сървъра на Аида. Въпросът не е повторен автоматично.');
+                self::finish($rec, 'failed', $rec->kind === 'task' ? 'Няма връзка със сървъра на Аида.' : self::CONNECTION_ERRORS['not_repeated']);
                 break;
             }
             $pause = self::RETRY[min($attempt++, count(self::RETRY) - 1)];
@@ -220,7 +228,7 @@ class aida_Turns extends core_Manager
         // Започнатият разговор е само на своя сървър
         $canStartNew = $rec->sessionId && aida_Servers::getOtherId($rec->serverId) != $rec->serverId;
 
-        return 'Няма връзка със сървъра на Аида. ' . ($canStartNew ? 'Започнете нов разговор или опитайте след малко.' : 'Опитайте след малко.');
+        return self::CONNECTION_ERRORS[$canStartNew ? 'new_dialog' : 'retry'];
     }
 
 
@@ -473,8 +481,11 @@ class aida_Turns extends core_Manager
     protected static function submit($rec, $params)
     {
         $res = self::submitTo($rec, $params);
-        if (empty($res['error']['notSent']) && ($res['error']['code'] ?? null) !== 'busy') return $res;
         if ($rec->sessionId || !empty($rec->progress['maybeSent'])) return $res;
+        // При спряно обслужване основният отказва още преди да приеме въпроса или темата.
+        $code = $res['error']['code'] ?? null;
+        $stopped = $code === 'not_serving' && !$rec->serverId && in_array($rec->kind, array('chat', 'subject'), true);
+        if (empty($res['error']['notSent']) && $code !== 'busy' && !$stopped) return $res;
         $otherId = aida_Servers::getOtherId($rec->serverId);
         if ($otherId == $rec->serverId) return $res;
         $rec->serverId = $otherId;
