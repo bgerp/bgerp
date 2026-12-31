@@ -75,6 +75,13 @@ class cms_themes_cards_Theme extends cms_FancyTheme
     protected $defaultMenuPosition = 'above';
 
 
+    /** Палитрата на сайта се прилага върху копие на настройките, споделени с вътрешната тема. */
+    public function setInnerForm($form)
+    {
+        parent::setInnerForm(is_object($form) ? clone $form : $form);
+    }
+
+
     public function addEmbeddedFields(core_FieldSet &$form)
     {
         parent::addEmbeddedFields($form);
@@ -128,7 +135,6 @@ class cms_themes_cards_Theme extends cms_FancyTheme
 
     public function prepareWrapper($tpl)
     {
-        // Запазваме настройките на домейна и попълваме само липсващите стойности.
         if (!is_object($this->innerForm ?? null)) {
             $this->innerForm = new stdClass();
         }
@@ -148,6 +154,20 @@ class cms_themes_cards_Theme extends cms_FancyTheme
         if (in_array($palette, array('bordeaux', 'sky', 'navy', 'teal', 'purple', 'sand'))) {
             $tpl->appendOnce(' cms-palette cms-palette-' . $palette, 'BODY_CLASS_NAME');
         }
+    }
+
+
+    /** Порталът на v2 има собствени стилове за формите и партньорските табове. */
+    protected function getInheritedValues($name)
+    {
+        $values = parent::getInheritedValues($name);
+        if ($name === 'assets' && Mode::is('partnerPortalV2')) {
+            $values[] = array('page' => array('exclude' => array(
+                'cms/themes/cards/css/CommerceCheckout.css', 'cms/themes/cards/css/CommerceColab.css',
+            )));
+        }
+
+        return $values;
     }
 
 

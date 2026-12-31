@@ -73,8 +73,23 @@ class library_tests_Registry
         $loop->parentId = $ids[1];
         $this->check(isset(library_Groups::check($loop)['parentId']), 'Group moved into its own subgroup');
 
+        // Дървото от plg_TreeObject: всички разклонения, а не само първото дете на всяко ниво
+        foreach (array('А1', 'А2') as $name) {
+            $group = (object) array('name' => $name, 'parentId' => $ids[1], 'state' => 'active');
+            library_Groups::save($group);
+            $leaf = (object) array('name' => 'Лист ' . $name, 'parentId' => $group->id, 'state' => 'active');
+            library_Groups::save($leaf);
+            $leaves[] = (int) $leaf->id;
+        }
+        $branch = library_Groups::getDescendantArray($ids[0]);
+        $this->check(countR($branch) === 7 && isset($branch[$leaves[0]], $branch[$leaves[1]]), 'All branches');
+        $this->check(array_values(library_Groups::getParentsArray("|{$leaves[1]}|")) == array($leaves[1], (int) $group->id, $ids[1], $ids[0]), 'Parents');
+        $this->check((library_Groups::getPaths()[$leaves[1]] ?? null) === "{$this->tag} » А » А2 » Лист А2", 'Path');
+        $input = cls::get('library_Files')->getFieldType('groups')->renderInput('groups', "|{$leaves[1]}|");
+        $this->check(strpos((string) $input, "data-pup=\"{$group->id}\"") !== false, 'Tree in the form');
+
         $source = $this->file('one.txt', "{$this->tag} first");
-        $rec = (object) array('title' => $this->tag, 'kindId' => library_Kinds::byCode('other')->id, 'origin' => 'own', 'external' => 'ask', 'state' => 'active');
+        $rec = (object) array('title' => $this->tag, 'kindId' => library_Kinds::byCode('other')->id, 'origin' => 'own', 'state' => 'active');
         $this->check(!library_Files::check($rec, $source) && $rec->groups === "|{$unsortedId}|", 'A file without a group is unsorted');
         $rec->_source = $source;
         library_Files::save($rec);
@@ -122,7 +137,7 @@ class library_tests_Registry
             $this->handles[] = $version->fileHnd;
         }
         $main = library_Groups::fetch(array("#name = '[#1#]'", $this->tag));
-        if ($main) foreach (library_Groups::getBranch($main->id) as $id) library_Groups::delete($id);
+        if ($main) foreach (library_Groups::getDescendantArray($main->id) as $id) library_Groups::delete($id);
         foreach (array_filter($this->handles) as $fh) fileman_Files::delete(array("#fileHnd = '[#1#]'", $fh));
     }
 }

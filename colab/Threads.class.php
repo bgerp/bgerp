@@ -50,7 +50,7 @@ class colab_Threads extends core_Manager
     /**
      * Полета, които ще се показват в листов изглед
      */
-    public $listFields = 'RowNumb=№,title=Заглавие,author=Автор,partnerDocLast=Последно,hnd=Номер,partnerDocCnt=Документи,createdOn=Създаване';
+    public $listFields = 'RowNumb=№,title=Заглавие,author=Автор,partnerDocLast=Последно||Last activity,hnd=Номер,partnerDocCnt=Документи,createdOn=Създаване';
     
     
     /**

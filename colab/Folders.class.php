@@ -42,7 +42,7 @@ class colab_Folders extends core_Manager
     /**
      * Полета, които ще се показват в листов изглед
      */
-    public $listFields = 'RowNumb=№,title=Заглавие,type=Тип,last=Последно';
+    public $listFields = 'RowNumb=№,title=Заглавие,type=Тип,last=Последно||Last activity';
     
     
     /**
@@ -287,7 +287,7 @@ class colab_Folders extends core_Manager
         $names = core_Users::getVerbal($cuRec, 'names');
         $nick = core_Users::getVerbal($cuRec, 'nick');
         
-        $data->title = "|Папките на|*  <span style='color:green'>{$names} ({$nick})</span>";
+        $data->title = "|Папките на|*  <span class='green'>{$names} ({$nick})</span>";
     }
     
     

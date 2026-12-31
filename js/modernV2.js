@@ -10,7 +10,19 @@ function v2Init(comboLabels, cellLabels, editorCss, uiLabels) {
     v2InitUserAvatars();
     v2InitComboSuggestions(comboLabels);
     v2InitCellPreviews(cellLabels);
-    document.addEventListener('pointerdown', v2StartTableDrag);
+    document.addEventListener('pointerdown', v2StartDragScroll);
+
+    // След Escape полето запазва фокуса и следващият клик не предизвиква focus.
+    $(document).on('click', 'input.is-datepick:not(.combo), input.hasDatepick:not(.combo)', function () {
+        if (!this.disabled && !this.readOnly) $(this).datepick('show');
+    });
+
+    // Партньорите ползват навигацията и търсенето на сайта.
+    if (document.body.classList.contains('v2-partner')) {
+        v2InitForms(uiLabels);
+        if (document.body.classList.contains('narrow')) v2InitTabRows();
+        return;
+    }
     var $app = $('#main-container');
     var isNarrow = function () {
         return $('body').hasClass('narrow') || $(window).width() < 900;
@@ -27,11 +39,6 @@ function v2Init(comboLabels, cellLabels, editorCss, uiLabels) {
     setTimeout(function () {
         $app.addClass('v2-ready');
     }, 50);
-
-    // След Escape полето запазва фокуса и следващият клик не предизвиква focus.
-    $(document).on('click', 'input.is-datepick:not(.combo), input.hasDatepick:not(.combo)', function () {
-        if (!this.disabled && !this.readOnly) $(this).datepick('show');
-    });
 
     $('.v2-sidebar-toggle').on('click', function (e) {
         e.preventDefault();
@@ -154,7 +161,7 @@ function v2Init(comboLabels, cellLabels, editorCss, uiLabels) {
     if (!isEmbed && cellLabels) v2InitMenuDialogs(cellLabels.close);
     if (!isEmbed) v2InitSidePanel($app, isNarrow);
 
-    // В панела остават само действията по разговора. Другите диалози и списъците се четат на цял екран.
+    // В панела остават действията по разговора и другите диалози (виж openDialogLink). Списъците се четат на цял екран.
     if (isEmbed) {
         if (document.body.classList.contains('narrow')) v2InitMobileQuestion();
         $(document).on('click', 'a[href]', function () {
@@ -181,7 +188,7 @@ function v2Init(comboLabels, cellLabels, editorCss, uiLabels) {
     if ($('body').hasClass('narrow')) {
         v2InitTabRows();
         if (cellLabels) {
-            $('<button type="button" class="v2-search-close">×</button>').attr('aria-label', cellLabels.close)
+            $('<button type="button" class="v2-search-close"></button>').attr('aria-label', cellLabels.close)
                 .appendTo($search).on('click', function () { $search.removeClass('open'); });
         }
     }
@@ -353,7 +360,6 @@ function v2InitPortal(labels) {
     var narrow = document.body.classList.contains('narrow');
     document.querySelectorAll('[id^="blockPortal_"]').forEach(function (block) {
         var notices = block.classList.contains('bgerp_drivers_Notifications');
-        if (narrow && !notices) return;
         var folded = false;
         function prepare() {
             var head = block.querySelector('.portal > .legend');
@@ -1272,6 +1278,40 @@ function v2InitSidePanel($app, isNarrow) {
         return /^\d[a-zA-Z0-9]*$/.test(id) ? id : null;
     }
 
+    // Връзка или бутон на ht::createBtn към разговор. Бутоните с въпрос преди отварянето не се пипат.
+    function dialogLink(element) {
+        var link = element.closest('a[href], [onclick*="/ai_Dialogs/single/"]');
+        if (!link || link.target || link.disabled) return null;
+        var href = link.getAttribute('href');
+        if (href === null) {
+            var click = /^\s*document\.location='([^']+)'/.exec(link.getAttribute('onclick'));
+            href = click && click[1];
+        }
+        if (!href || href.charAt(0) === '#') return null;
+        try { var url = new URL(href, document.baseURI); } catch (e) { return null; }
+        var id = dialogId(url);
+        return id && {source: link, dialog: id, url: url};
+    }
+
+    // Разговорите се отварят в панела от всяко място, за да остане страницата пред потребителя.
+    function openDialogLink(e) {
+        if (e.defaultPrevented || e.button || e.ctrlKey || e.metaKey || e.shiftKey || e.altKey) return;
+        var link = dialogLink(e.target);
+        // Връзките към отворения разговор в самия него са страниците и ходовете му.
+        if (!link || (this !== document && link.dialog === dialogId(this.location))) return;
+        var context = {dialog: link.dialog};
+        if (/^#aiChatQuestion\d+$/.test(link.url.hash)) {
+            // Към определен въпрос: пазим страницата на разговора и мястото в нея.
+            link.url.searchParams.delete('ret_url');
+            link.url.searchParams.set('aidaPanel', '1');
+            context.place = link.url.href;
+        }
+        e.preventDefault();
+        // Пропускаме onclick за презареждане на портала при Назад. Менюто на реда трябва да се затвори.
+        if (!link.source.closest('.rowtoolsGroup')) e.stopPropagation();
+        showPanel(link.source, context);
+    }
+
     function markActiveDialog() {
         $app.find(subjectLinks).each(function () {
             var id = dialogId(this);
@@ -1357,8 +1397,9 @@ function v2InitSidePanel($app, isNarrow) {
         var fresh = source && source.hasAttribute('data-aida-new');
         var url = frame && chatUrl(context);
         var unloaded = frame && !hasChatFrame();
-        var stored = unloaded && readChat();
-        var reload = frame && (fresh || unloaded ||
+        var place = context && context.place;
+        var stored = (unloaded || place) && readChat();
+        var reload = frame && (fresh || unloaded || place ||
             (context && (!input || chatUrl(currentChat()) !== url)));
         var restore = !fresh && stored && (!context || chatUrl(stored) === url);
         if (reload && !restore && ((input && input.value.trim()) || (stored && stored.draft))
@@ -1382,7 +1423,13 @@ function v2InitSidePanel($app, isNarrow) {
                 saveChat(null);
                 setSubject('');
             }
-            loadChat(resume ? chatUrl(resume) : url);
+            // Повторно избраното място е в същия документ: само превъртаме до него.
+            if (place && !unloaded && frame.contentDocument.URL.split('#')[0] === place.split('#')[0]) {
+                resume = null;
+                frame.contentWindow.location.replace(place);
+            } else {
+                loadChat(place || (resume ? chatUrl(resume) : url));
+            }
         } else if (focusOnLoad && input) {
             focusOnLoad = false;
             focusQuestion();
@@ -1460,20 +1507,7 @@ function v2InitSidePanel($app, isNarrow) {
                 if (window.innerWidth < 1300) closePanel();
             });
         }
-        if (dialogList || $app.find('.aiPortal').length) {
-            var dialogLinks = dialogList ? subjectLinks + ', .ai_Dialogs .listRows .rowtoolsGroup a[href]' : '.aiPortal a[href]';
-            $app[0].addEventListener('click', function (e) {
-                if (e.defaultPrevented || e.ctrlKey || e.metaKey || e.shiftKey || e.altKey) return;
-                var link = e.target.closest(dialogLinks);
-                if (!link || link.target) return;
-                var id = dialogId(link);
-                if (!id) return;
-                e.preventDefault();
-                // Пропускаме onclick за презареждане на портала при Назад. В списъка менюто трябва да се затвори.
-                if (!dialogList) e.stopPropagation();
-                showPanel(link, {dialog: id});
-            }, true);
-        }
+        document.addEventListener('click', openDialogLink, true);
         $app[0].addEventListener('mousedown', function (e) {
             clickedRow = documentRow(e.target) || clickedRow;
         }, true);
@@ -1531,6 +1565,7 @@ function v2InitSidePanel($app, isNarrow) {
             activeDocument = doc;
             syncChatLayout();
             doc.addEventListener('keydown', shrinkOnEscape);
+            doc.addEventListener('click', openDialogLink, true);
             doc.defaultView.addEventListener('click', rememberChatView);
             var state = currentChat();
             var input = field();
@@ -1546,7 +1581,7 @@ function v2InitSidePanel($app, isNarrow) {
                 // Два раздела могат да получат еднаква кеширана форма. Ключът е за
                 // едно зареждане на формата и остава същият при повторно изпращане.
                 var clientKey = input.form.elements.clientKey;
-                if (clientKey && (inline || (state && state.dialog && doc.location.search === '?aidaPanel=1'))) {
+                if (clientKey && (inline || (state && state.dialog && /[?&]aidaPanel=1(&|$)/.test(doc.location.search)))) {
                     var bytes = window.crypto.getRandomValues(new Uint8Array(16));
                     clientKey.value = Array.from(bytes, function (n) { return n.toString(16).padStart(2, '0'); }).join('');
                 }
@@ -1558,6 +1593,8 @@ function v2InitSidePanel($app, isNarrow) {
                 watchSubject(doc);
             } else {
                 setSubject('');
+                // Старите записи от документните форми се четат тук, но не се продължават.
+                if (dialogId(doc.location)) newDialog.hidden = false;
             }
             // При първия гласов въпрос диалогът се появява без презареждане на iframe.
             var startForm = doc.querySelector('form.aiChat-newDialog');
@@ -2124,18 +2161,20 @@ function v2ShowMenuDialog(html, closeLabel, className) {
 }
 
 
-/** Хоризонтално влачене с мишка. На сензорен екран браузърът управлява и двете посоки. */
-function v2StartTableDrag(start) {
+/** Хоризонтално влачене с мишка на широки таблици и редове с табове. На сензорен екран браузърът управлява и двете посоки. */
+function v2StartDragScroll(start) {
     if (start.pointerType !== 'mouse' || start.button !== 0 || start.defaultPrevented ||
         start.ctrlKey || start.metaKey || start.shiftKey || start.altKey) return;
 
-    var table = start.target.closest('table');
-    if (!table || !table.closest('.v2-content') || start.target.closest(
+    // Ред с табове в клетка на таблица се влачи сам, не с таблицата.
+    var tabs = start.target.closest('.tab-row');
+    var source = tabs ? start.target : start.target.closest('table');
+    if (!source || !source.closest('.v2-content') || start.target.closest(
         'input, textarea, select, button, label, [contenteditable], [draggable="true"], .ui-sortable, .ui-draggable, .toolbar-btn, .ef-drag-scroll'
     )) return;
 
     // Вложените детайли може да имат собствен скрол или да ползват този на документа.
-    var holder = table.parentElement;
+    var holder = tabs ? source : source.parentElement;
     while (holder && !holder.classList.contains('v2-content')) {
         if (holder.scrollWidth > holder.clientWidth && /^(auto|scroll)$/.test(getComputedStyle(holder).overflowX)) break;
         holder = holder.parentElement;
@@ -2148,7 +2187,7 @@ function v2StartTableDrag(start) {
     var options = {capture: true, signal: listeners.signal};
 
     function stop() {
-        holder.classList.remove('v2-table-dragging');
+        holder.classList.remove('v2-dragging');
         listeners.abort();
     }
 
@@ -2163,14 +2202,14 @@ function v2StartTableDrag(start) {
         var dx = e.clientX - start.clientX;
         if (!dragging) {
             // Задържането преди движение оставя възможност за маркиране на текст.
-            if (e.timeStamp - start.timeStamp > 500) return stop();
+            if (!tabs && e.timeStamp - start.timeStamp > 500) return stop();
             var dy = e.clientY - start.clientY;
             if (Math.max(Math.abs(dx), Math.abs(dy)) < 5) return;
             if (Math.abs(dx) <= Math.abs(dy)) return stop();
 
             dragging = true;
             holder.setPointerCapture(start.pointerId);
-            holder.classList.add('v2-table-dragging');
+            holder.classList.add('v2-dragging');
             var selection = window.getSelection();
             if (selection && holder.contains(selection.anchorNode)) selection.removeAllRanges();
             holder.addEventListener('click', blockClick, options);

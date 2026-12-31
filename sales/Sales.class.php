@@ -1437,24 +1437,25 @@ class sales_Sales extends deals_DealMaster
                 $row->receiptId = pos_Receipts::getHyperlink($receiptId, true);
             }
 
-            // Показване на дефолт дали цените ще са видими
-            if(empty($rec->visiblePricesByAllInThread) && in_array($rec->state, array('draft', 'pending'))){
-                $visiblePrices = ($mvc->areThePricesInThreadVisibleByAll($rec)) ? 'yes' : 'no';
-                $row->visiblePricesByAllInThread =  $mvc->getFieldType('visiblePricesByAllInThread')->toVerbal($visiblePrices);
-            }
-
-            $row->visiblePricesByAllInThread = mb_strtolower($row->visiblePricesByAllInThread ?? '');
-            $row->visiblePricesByAllInThread = ht::createHint("", "Цени и суми в нишката|*: |{$row->visiblePricesByAllInThread}|*");
             if ($cond = cond_Parameters::getParameter($rec->contragentClassId, $rec->contragentId, 'commonConditionSale')) {
                 $row->commonConditionQuote = cls::get('type_Url')->toVerbal($cond);
             }
 
-            $row->detailOrderBy = mb_strtolower($row->detailOrderBy);
-			$row->detailOrderBy = ht::createHint("", "Подреждане артикули по|*: |{$row->detailOrderBy}|*");
-
             if ($tplLang) {
                 core_Lg::pop();
             }
+
+            // Подсказките в статистиката са на езика на интерфейса.
+            $visiblePrices = $rec->visiblePricesByAllInThread ?? null;
+            if (empty($visiblePrices) && in_array($rec->state, array('draft', 'pending'))) {
+                $visiblePrices = $mvc->areThePricesInThreadVisibleByAll($rec) ? 'yes' : 'no';
+            }
+
+            $visibility = $visiblePrices ? $mvc->getFieldType('visiblePricesByAllInThread')->toVerbal($visiblePrices) : tr('По подразбиране');
+            $row->visiblePricesByAllInThread = ht::createHint('', tr('Цени и суми в нишката') . ': ' . mb_strtolower($visibility));
+            $order = $mvc->getVerbal($rec, 'detailOrderBy');
+            $row->detailOrderBy = ht::createHint('', tr('Подреждане артикули по') . ': ' . mb_strtolower($order ?? ''));
+
             $row->transportCurrencyId = $row->currencyId;
             $hiddenTransportCost = sales_TransportValues::calcInDocument($mvc, $rec->id);
             $expectedTransportCost = $mvc->getExpectedTransportCost($rec);

@@ -113,13 +113,13 @@ class cms_DefaultTheme extends cms_ProtoTheme
         if (phpcolor_Adapter::checkColor($baseColor, 'dark')) {
             $mixColor = '#aaa';
             $css .= "\n    #cmsBottom p, #cmsBottom a, #cmsBottom a:hover, #cmsMenu a {color:#fff !important; text-shadow: 0px 0px 2px #000}";
-            $css .= "\n    .vertical .formTitle, .vertical .formGroup, .vertical .formMiddleCaption, .vertical form[method=post] input[type=submit], form[method=post] .formTable input[type=submit] {color:#fff !important;}";
+            $formColor = '#fff';
         } else {
             $mixColor = '#666';
             
             // стилове за тъмен цвят
             $css .= "\n     #cmsBottom p, #cmsBottom a, #cmsBottom a:hover, #cmsMenu a {color:#000 !important; text-shadow: none}";
-            $css .= "\n    .vertical .formTitle, .vertical .formGroup, .vertical .formMiddleCaption, .vertical form[method=post] input[type=submit], form[method=post] .formTable input[type=submit] {color:#000 !important;}";
+            $formColor = '#000';
         }
         
         if (!empty($this->innerForm->activeColor)) {
@@ -180,12 +180,6 @@ class cms_DefaultTheme extends cms_ProtoTheme
             }
         }
         
-        $visitedFontColor = phpcolor_Adapter::changeColor($fontColor, 'mix', 1, '#6611BB');
-        
-        if (strlen($visitedFontColor) != 6) {
-            $visitedFontColor = '660099';
-        }
-        
         $colorObj = new color_Object($bgcolorActive);
         list($tempR, $tempG, $tempB) = array($colorObj->r, $colorObj->g, $colorObj->b);
         
@@ -207,21 +201,16 @@ class cms_DefaultTheme extends cms_ProtoTheme
         $css .= "\n    #cmsBottom {background-color:#{$baseColor}; border-top:1px solid #{$bordercolor} !important;border-bottom:1px solid #{$bordercolor} !important;}";
         $css .= "\n    #cmsMenu {border-top:1px solid #{$bordercolor} !important; border-bottom:1px solid #{$bordercolor} !important;}";
         
-        // цветове на формите в зависимост от основния цвят
-        $css .= "\n    .vertical form[method=post] input[type=submit], form[method=post] .formTable input[type=submit] {background-color:#{$baseColor} !important; border: 1px solid #{$bordercolor} !important}";
-        $css .= "\n    .vertical .formTitle, .vertical .formMiddleCaption, .vertical .formGroup {background-color:#{$baseColor} !important; border-color:#{$bordercolor};}";
-        
         $linkBorder = phpcolor_Adapter::changeColor($bgcolorActive, 'mix', 5, $bordercolor);
         $css .= "\n    .additionalFooter {background-color:#{$background} !important;}";
         
-        // Цвятове за линковете и h2 заглавията
+        // Цветове на навигацията и съдържанието
         $css .= "\n    #cmsNavigation .nav_item a { color: #{$fontColor};}";
         $css .= "\n    .cookies a { color: #{$bgcolorActive} !important;}";
         
-        $css .= "\n    #all #maincontent .richtext a:visited, #all #maincontent .articles-menu a:visited, #all #maincontent .blogm-categories a:visited{ color: #{$visitedFontColor};}";
         $css .= "\n    #cmsNavigation .sel_page a, #cmsNavigation a:hover, .cookies .agree {background-color: #{$bgcolorActive} !important; border: 1px solid #{$linkBorder} !important; color: #{$fontColor}}";
-        $css .= "\n    a:hover, .eshop-group-button:hover .eshop-group-button-title a,.additionalFooter .footer-links, .additionalFooter .footer-links a{color: #{$fontColor} !important;}";
-        $css .= "\n    h2 {background-color:#{$bgcolorActive} !important; padding: 5px 10px;border:none !important}";
+        $css .= "\n    .additionalFooter .footer-links, .additionalFooter .footer-links a{color: #{$fontColor} !important;}";
+        $css .= $this->getContentStyles($baseColor, $bordercolor, $formColor, $fontColor, $bgcolorActive);
         $css .= "\n    .prevNextNav {border:dotted 1px #ccc; background-color:#eee; margin-top:10px;margin-bottom:7px; width:100%; display:table;}";
         $css .= "\n    .prevNextNav div {margin:5px;}";
 

@@ -14,6 +14,10 @@ if (PHP_SAPI !== 'cli') exit(1);
 error_reporting(E_ALL);
 set_error_handler(function ($n, $m, $f, $l) { throw new ErrorException($m, 0, $n, $f, $l); });
 class core_BaseClass { public function __construct($params = null) {} }
+class Mode {
+    public static $partnerPortalV2 = false;
+    public static function is($key) { return $key === 'partnerPortalV2' && self::$partnerPortalV2; }
+}
 class core_FieldSet {
     public $fields = array();
     public function FLD($name, $type, $params) { $this->fields[$name] = array($type, $params); }
@@ -58,6 +62,27 @@ foreach (array('cms_DefaultTheme', 'cms_FancyTheme', 'cms_themes_cards_Theme', '
         $tpl = new EffectTemplate();
         $theme->addAssets($tpl, $section);
         check(!isset($tpl->assets['cms/js/ThemeEffects.js']), "$class legacy $section has no effects");
+    }
+}
+$innerForm = new ReflectionProperty('core_ProtoInner', 'innerForm');
+$innerForm->setAccessible(true);
+foreach (array('cms_themes_cards_Theme', 'cms_themes_editorial_Theme') as $class) {
+    $theme = new $class();
+    $domainForm = (object) array('headerColor' => null, 'innerColor' => '#245ea0');
+    $theme->setInnerForm($domainForm);
+    $settings = $innerForm->getValue($theme);
+    check($settings == $domainForm, "{$class} reads the domain settings");
+    $settings->headerColor = '#142d38';
+    check($domainForm->headerColor === null, "{$class} public palette leaves the domain colors intact");
+
+    foreach (array(false, true, false) as $v2) {
+        Mode::$partnerPortalV2 = $v2;
+        $tpl = new EffectTemplate();
+        $theme->addAssets($tpl, 'page');
+        foreach (array('CommerceCheckout.css', 'CommerceColab.css') as $file) {
+            check(isset($tpl->assets["cms/themes/cards/css/{$file}"]) === !$v2, "{$class} partner form styles");
+        }
+        check(isset($tpl->assets['cms/themes/cards/css/CommerceMenu.css']), "{$class} keeps the public menu");
     }
 }
 $theme = new cms_ProtoTheme();

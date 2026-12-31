@@ -493,7 +493,7 @@ class email_Setup extends core_ProtoSetup
 
         'EMAIL_IMPORT_FROM_DIRECTORY_DOMAIN_TO_OUTGOINGS' => array('text(rows=4)', 'canView=debug, caption=Домейни на получателите във входящите имейли|*&comma;|* |които ще се записват като изходящи->Домейни'),
 
-        'EMAIL_SHOW_HTML_IN_SINGLE' => array('enum(no=Не,yes=Да)', 'caption=Показване на HTML изгледа в сингъла на входящите имейли->Избор, customizeBy=user'),
+        'EMAIL_SHOW_HTML_IN_SINGLE' => array('enum(no=Не,yes=Да)', 'caption=Показване на HTML изгледа в сингъла на входящите имейли->Избор, customizeBy=powerUser'),
 
         'EMAIL_ALLOW_AUTOMATIC_RESPONSE' => array('enum(yes=Да,no=Не)', 'caption=Добавяне на автоматични отговори от профила->Избор'),
 

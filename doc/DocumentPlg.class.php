@@ -723,7 +723,7 @@ class doc_DocumentPlg extends core_Plugin
             // Ако документа е скрит и е оттеглен, показваме от кого
             if (doc_HiddenContainers::isHidden($rec->containerId ?? null)) {
                 if ($state == 'rejected') {
-                    $tpl = new ET(tr('|* |от|* [#user#] |на|* [#date#]'));
+                    $tpl = new ET(' ' . tr('от [#user#] на [#date#]'));
                     $row->state .= $tpl->placeArray(array('user' => crm_Profiles::createLink($rec->modifiedBy), 'date' => dt::mysql2Verbal($rec->modifiedOn)));
                 }
             }
@@ -5243,13 +5243,13 @@ class doc_DocumentPlg extends core_Plugin
             $date = $rejected ? $data->rec->modifiedOn : ($data->rec->activatedOn ?? null);
             $values = array('user' => crm_Profiles::createLink($userId));
             if ($date) {
-                $nTpl = new ET(tr('|* |от|* [#user#] |на|* [#date#]'));
+                $nTpl = new ET(' ' . tr('от [#user#] на [#date#]'));
                 $values['date'] = ht::createElement('span', array(
                     'class' => 'timeSpan',
                     'style' => '--ui-document-time:#' . dt::getColorByTime($date),
                 ), dt::mysql2verbal($date));
             } else {
-                $nTpl = new ET(tr('|* |от|* [#user#]'));
+                $nTpl = new ET(' ' . tr('от [#user#]'));
             }
 
             $data->row->HEADER_STATE = ($data->row->HEADER_STATE ?? '') . $nTpl->placeArray($values);
