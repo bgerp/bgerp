@@ -1511,6 +1511,9 @@ class bgerp_Notifications extends core_Manager
                 'hour' => substr($local, 11, 5),
                 'time' => dt::mysql2verbal($local, 'd.m.y H:i', null, false),
                 'priority' => $rec->priority ?? 'normal',
+                // Същото контекстно меню като в портала (отваряне в нов таб, маркиране, настройки)
+                'menuId' => 'v2NtfMenu' . $rec->id,
+                'menuUrl' => toUrl(array(get_called_class(), 'getContextMenu', $rec->id, 'replaceId' => 'v2NtfMenu' . $rec->id), 'local'),
             );
         }
 
