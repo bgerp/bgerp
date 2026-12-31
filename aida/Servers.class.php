@@ -255,9 +255,10 @@ class aida_Servers extends core_Manager
         }
         // Записва се копие: plg_CryptStore криптира токъна в самия запис
         self::save(clone $rec, 'state,lastError,envFingerprint,installationRef,statusMinutes,tokenExpiresOn,lastCheckOn');
-        if (($code === null || $code === 'not_serving') && $rec->id == (self::getDefault()->id ?? null)) {
-            core_Permanent::set('aidaSeatSync' . $rec->id, empty($res['result']['seatSync']) ? 'no' : 'yes', 100000);
-            if (!empty($res['result']['seatSync'])) aida_plg_Seats::synchronize($rec);
+        if (($code === null || $code === 'not_serving') && !empty($rec->id)) {
+            $sync = $code === null && !empty($res['result']['seatSync']);
+            core_Permanent::set('aidaSeatSync' . $rec->id, $sync ? 'yes' : 'no', 100000);
+            if ($sync) aida_plg_Seats::synchronize($rec);
         }
         if ($code === null && $rec->installationRef && isset($res['result']['usage']) && !cls::load('ai_Setup', true)) {
             aida_Usage::remember($rec, $res['result']['usage']);
