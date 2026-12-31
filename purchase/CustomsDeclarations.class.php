@@ -333,6 +333,20 @@ class purchase_CustomsDeclarations extends deals_CustomsDeclarationMaster
 
 
     /**
+     * Посредникът и покупката от него се добавят към ключовите думи
+     */
+    protected static function on_AfterGetSearchKeywords($mvc, &$res, $rec)
+    {
+        if (!empty($rec->agentFolderId)) {
+            $res .= ' ' . plg_Search::normalizeText(doc_Folders::fetchField($rec->agentFolderId, 'title'));
+        }
+        if (!empty($rec->agentPurchaseId)) {
+            $res .= ' ' . plg_Search::normalizeText(purchase_Purchases::getHandle($rec->agentPurchaseId));
+        }
+    }
+
+
+    /**
      * Линк към покупка, оцветен според състоянието ѝ
      *
      * @param int    $purchaseId
@@ -814,6 +828,7 @@ class purchase_CustomsDeclarations extends deals_CustomsDeclarationMaster
         }
 
         $isRejected = $pRec->state == 'rejected';
+        $agentChanged = ($rec->agentPurchaseId ?? null) != ($isRejected ? null : $pRec->id);
         $rec->agentPurchaseId = $isRejected ? null : $pRec->id;
         $rec->agentFolderId = $isRejected ? null : $pRec->folderId;
 
@@ -821,6 +836,11 @@ class purchase_CustomsDeclarations extends deals_CustomsDeclarationMaster
         $rec->amountAgent = $isPosted ? round(array_sum($this->getAcceptedByAgent($rec)), 2) : 0;
 
         $this->save($rec, 'agentPurchaseId,agentFolderId,amountAgent,modifiedOn,modifiedBy');
+
+        // Посредникът и покупката от него са в ключовите думи (@see on_AfterGetSearchKeywords)
+        if ($agentChanged) {
+            plg_Search::forceUpdateKeywords($this, $rec);
+        }
         if ($isPosted) {
             $this->syncAgentClosing($rec);
         }

@@ -665,6 +665,10 @@ function openNewCurrentTab(lastNotifyTime){
 	if (!current.length) return;
 	if(current.hasClass('bgerp_drivers_Notifications')) {
 		setCookie('notifyTime', lastNotifyTime);
+		// Камбанката избира таба еднократно. При презареждане важи последният избор.
+		if (fromBell) {
+			history.replaceState(history.state, '', location.pathname + location.search);
+		}
 	}
 
 	var id = $(current).attr('id');

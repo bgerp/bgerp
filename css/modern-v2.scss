@@ -90,6 +90,7 @@ $aida-color: #267d83;
     --ui-canvas: #f4f5f7;
     --ui-thread-opened: #e2f3e7;
     --ui-thread-meta: var(--ui-surface);
+    --ui-thread-flash: #ffff80;
     --ui-surface: #fff;
     --ui-border: #e4e7ec;
     --ui-border-strong: #cfd4dc;
@@ -146,6 +147,7 @@ html {
         --ui-canvas: #101722;
         --ui-thread-opened: #12291f;
         --ui-thread-meta: var(--ui-bg-soft);
+        --ui-thread-flash: #50401e;
         --ui-surface: #192331;
         --ui-panel: #192f3b;
         --ui-border: #303f51;
@@ -281,6 +283,14 @@ body {
 @if not $thread-green-inside {
     body:has(.doc_Containers > .thread-opened) {
         background: var(--ui-thread-opened);
+    }
+}
+
+/* оттеглена нишка: страницата е в цвета на състоянието, както зеленото при отворената */
+@media screen {
+    body:has(.doc_Containers > .thread-rejected) {
+        background: $ui-canvas;
+        background: color-mix(in srgb, $st-rejected 13%, #{$ui-canvas});
     }
 }
 
@@ -1849,6 +1859,18 @@ table.listTable:not(.noHoverTable) > tbody > tr:hover, table.listTable:not(.noHo
     opacity: 0.5;
 }
 
+/* Съдържанието на оттегления документ е избледняло, но остава четливо; етикетът му е плътен. */
+@media screen {
+    .single-thread .document:has(> .header.state-rejected) > *:not(.header) {
+        opacity: 0.55;
+    }
+    .modern-v2 .single-thread .document .header.state-rejected .document-title-group .document-state-label {
+        background: $st-rejected;
+        color: #fff;
+        box-shadow: none;
+    }
+}
+
 .soft-rejected {
     background-color: transparent;
     box-shadow: inset 0 0 0 1px rgba($st-rejected, 0.45);
@@ -1933,8 +1955,8 @@ table.listTable:not(.noHoverTable) > tbody > tr:hover, table.listTable:not(.noHo
     }
 }
 
-// $tint, $line, $head, $icon - силата в светлата тема; по-тъмните цветове получават по-ниски.
-@mixin v2-portal-color($c, $tint: 16%, $line: 32%, $head: 0.4, $icon: 0.22) {
+// За по-тъмните цветове намаляваме наситеността на фона, рамката и заглавието в светлата тема.
+@mixin v2-portal-color($c, $tint: 16%, $line: 32%, $head: 0.4) {
     .portal {
         background-color: $ui-surface;
         background-color: color-mix(in srgb, $c $tint, $ui-surface);
@@ -1951,7 +1973,6 @@ table.listTable:not(.noHoverTable) > tbody > tr:hover, table.listTable:not(.noHo
         background: linear-gradient(to bottom, rgba($c, 0.4), rgba($c, 0)) no-repeat;
     }
     --portal-color: #{$c};
-    --portal-icon: #{$icon};
     .portal .legend, .portal table.listTable {
         background: transparent;
     }
@@ -1968,66 +1989,20 @@ table.listTable:not(.noHoverTable) > tbody > tr:hover, table.listTable:not(.noHo
     }
 }
 
-/* Бледа икона според вида на блока зад заглавието му */
-.modern-v2 [id^="blockPortal_"] > .portal > .legend:after {
-    content: "";
-    @include v2-symbol("M12 3a9 9 0 1 0 0 18a9 9 0 1 0 0-18M12 8a4 4 0 1 0 0 8a4 4 0 1 0 0-8");
-    position: absolute;
-    top: 1px;
-    right: 84px;
-    width: 42px;
-    height: 42px;
-    z-index: -1;
-    pointer-events: none;
-    opacity: var(--portal-icon, 0.22);
-    transform: rotate(-12deg);
-    @include v2-symbol-mask;
-    background: var(--portal-color, currentColor);
-}
-
-/* Няма място между заглавието и бутоните (v2PortalIcon) */
-.modern-v2 [id^="blockPortal_"] > .portal > .legend.v2-no-icon:after {
-    display: none;
-}
-
-/* В тъмната тема иконата се изсветлява, иначе тъмните блокове я скриват. */
-.v2-dark .modern-v2 [id^="blockPortal_"] > .portal > .legend:after {
-    background: color-mix(in srgb, var(--portal-color, currentColor), white 48%);
-    opacity: 0.22;
-}
-
-.modern-v2 .bgerp_drivers_Notifications > .portal > .legend:after {
-    @include v2-symbol("M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9M13.7 21a2 2 0 0 1-3.4 0");
-}
-.modern-v2 .bgerp_drivers_Calendar > .portal > .legend:after {
-    @include v2-symbol("M5 5h14a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2zM16 3v4M8 3v4M3 11h18");
-}
-.modern-v2 .bgerp_drivers_Tasks > .portal > .legend:after,
-.modern-v2 .bgerp_drivers_TasksGantt > .portal > .legend:after {
-    @include v2-symbol("M9 11l3 3 8-8M20 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11");
-}
-.modern-v2 .bgerp_drivers_Recently > .portal > .legend:after {
-    @include v2-symbol("M12 3a9 9 0 1 0 0 18a9 9 0 1 0 0-18M12 7v5l3 3");
-}
-
-.modern-v2 .ai_drivers_PortalDialogs > .portal > .legend:after {
-    @include v2-symbol($aida-symbol, black);
-}
-
-.color-lightgray { @include v2-portal-color(#94a3b8, 7%, 32%, 0.22, 0.3); }
+.color-lightgray { @include v2-portal-color(#94a3b8, 7%, 32%, 0.22); }
 // Блокът на Аида е в нейния цвят, докато не му се избере друг освен подразбиращия се.
-.color-lightgray.ai_drivers_PortalDialogs { @include v2-portal-color($aida-color, 9%, 24%, 0.2, 0.2); }
-.color-darkgray { @include v2-portal-color(#333, 11%, 20%, 0.12, 0.11); }
+.color-lightgray.ai_drivers_PortalDialogs { @include v2-portal-color($aida-color, 9%, 24%, 0.2); }
+.color-darkgray { @include v2-portal-color(#333, 11%, 20%, 0.12); }
 .color-lightgreen { @include v2-portal-color(#5fa83f); }
-.color-darkgreen { @include v2-portal-color(#375d26, 11%, 20%, 0.12, 0.11); }
-.color-darkblue { @include v2-portal-color(#261e75, 11%, 20%, 0.12, 0.11); }
-.color-lightblue { @include v2-portal-color(#2085ca, 14%, 26%, 0.2, 0.15); }
-.color-lightred { @include v2-portal-color(#ea5757, 14%, 26%, 0.2, 0.15); }
-.color-darkred { @include v2-portal-color(#6b1e1e, 11%, 20%, 0.12, 0.11); }
-.color-purple { @include v2-portal-color(#6d417b, 11%, 20%, 0.12, 0.11); }
-.color-pink { @include v2-portal-color(#c147aa, 14%, 26%, 0.2, 0.15); }
+.color-darkgreen { @include v2-portal-color(#375d26, 11%, 20%, 0.12); }
+.color-darkblue { @include v2-portal-color(#261e75, 11%, 20%, 0.12); }
+.color-lightblue { @include v2-portal-color(#2085ca, 14%, 26%, 0.2); }
+.color-lightred { @include v2-portal-color(#ea5757, 14%, 26%, 0.2); }
+.color-darkred { @include v2-portal-color(#6b1e1e, 11%, 20%, 0.12); }
+.color-purple { @include v2-portal-color(#6d417b, 11%, 20%, 0.12); }
+.color-pink { @include v2-portal-color(#c147aa, 14%, 26%, 0.2); }
 .color-yellow { @include v2-portal-color(#c9b400); }
-.color-orange { @include v2-portal-color(#E48027, 14%, 26%, 0.2, 0.15); }
+.color-orange { @include v2-portal-color(#E48027, 14%, 26%, 0.2); }
 
 span.color-lightgray, li.color-lightgray { background: #eef0f3; color: #000; }
 span.color-darkgray, li.color-darkgray { background-color: #333; color: #eee; }
@@ -2902,6 +2877,66 @@ $ui-touch-control-height: 38px;
     border: none;
 }
 
+/* Форма в отделен прозорец (applyDialogTheme): заема целия прозорец, а надписите са над полетата.
+   dialog.css и default-theme.css са заредени преди темата, но с по-тежки селектори. */
+@media screen {
+    body.modern-v2.v2-dialog {
+        margin: 0;
+        padding: 0;
+        overflow: auto;
+        background: $ui-surface;
+        color: $ui-text;
+
+        form { margin: 0; }
+        .vertical { margin: 0 !important; }
+        .vertical .formTable {
+            border: none;
+            border-radius: 0;
+            border-spacing: 0;
+        }
+        .vertical .formTable td { max-width: none; }
+        .vertical .formTitle {
+            position: static;
+            padding: 13px 48px 13px 16px;
+            background: $ui-bg-soft !important;
+            border-bottom: 1px solid $ui-border !important;
+            font-size: 1.05em;
+            font-weight: 600;
+            img { vertical-align: -2px; }
+        }
+        .vertical .formSection { padding: 12px 16px 4px; }
+        .vertical .formToolbar {
+            padding: 12px 16px !important;
+            border-top: 1px solid $ui-border !important;
+        }
+        .vFormField, .vFormField > tbody, .vFormField > tbody > tr, .vFormField > tbody > tr > td {
+            display: block;
+            width: 100%;
+            box-sizing: border-box;
+            text-align: left;
+        }
+        .vFormField > tbody > tr > td.formFieldCaption { padding: 6px 0 3px !important; }
+        .vFormField > tbody > tr > td.formElement { padding: 0 0 4px !important; }
+        .formElement, .formCell {
+            > input[type="text"], > input[type="email"], > input[type="url"], > textarea {
+                width: 100% !important;
+                max-width: 100%;
+                box-sizing: border-box;
+            }
+            > textarea { resize: vertical; }
+        }
+        .dialog-close {
+            top: 8px;
+            right: 10px;
+            width: 32px;
+            height: 32px;
+            margin: 0;
+            padding: 0 !important;
+            font-size: 14px;
+        }
+    }
+}
+
 
 /* =========================================================================
    Таблици: без вертикални линии, светло заглавие
@@ -3242,6 +3277,88 @@ table.listTable {
     }
 }
 
+/* менюто "Нов документ" в прозорец (v2ShowMenuDialog); doc/tpl/style.css не е зареден в списъка */
+@media screen {
+    .v2-menu-dialog {
+        margin: auto;
+        padding: 0;
+        box-sizing: border-box;
+        width: unquote("min(680px, 100vw - 24px)");
+        max-width: none;
+        max-height: 85vh;
+        overflow: hidden;
+        color: $ui-text;
+        background: $ui-surface;
+        border: 1px solid $ui-border-strong;
+        border-radius: $ui-radius-lg;
+        box-shadow: $ui-shadow-lg;
+        &[open] {
+            display: flex;
+            flex-direction: column;
+        }
+        &::backdrop {
+            background: rgba(16, 24, 40, 0.4);
+        }
+        header {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 12px;
+            padding: 10px 16px;
+            border-bottom: 1px solid $ui-border;
+            background: $ui-bg-soft;
+            strong {
+                min-width: 0;
+                overflow-wrap: anywhere;
+            }
+            button {
+                flex: none;
+                margin: 0;
+                font-size: 21px;
+                line-height: 1;
+                width: 34px;
+                height: 34px;
+                padding: 0 !important;
+            }
+        }
+        .v2-menu-content {
+            overflow: auto;
+            overscroll-behavior: contain;
+            padding: 16px;
+        }
+        // Действията с избраните редове (plg_Select)
+        &.v2-menu-dialog-small { width: unquote("min(380px, 100vw - 24px)"); }
+        .no-border-table {
+            width: 100%;
+            margin: 0;
+            td { padding: 3px 0; }
+            .button {
+                width: 100%;
+                margin: 0;
+                text-align: left;
+            }
+        }
+        .accordian {
+            max-width: none;
+            margin: 0;
+            ul {
+                margin: 0;
+                padding: 0;
+            }
+            li {
+                list-style: none;
+                margin-left: 0;
+            }
+            li.btns-title {
+                cursor: pointer;
+                &.active .plus, &:not(.active) .minus, &:not(.active) + li.dimension {
+                    display: none;
+                }
+            }
+        }
+    }
+}
+
 @mixin cell-preview-mobile() {
     .v2-cell-dialog {
         width: 100%;
@@ -3424,6 +3541,14 @@ body.modern-v2:not(.narrow) :not(.listRows) > table.listTable > tbody > tr > td.
     // Стрелката се вдига до средата на текста в реда
     > .rowtoolsGroup + img.toolbar-btn,
     > .rowtoolsGroup ~ a.linkWithIcon:empty { margin: -7px 0 -3px; }
+}
+
+// На телефона бутонът е 44px, а клетките на детайлите са подравнени горе: средата му е на първия ред текст
+body.modern-v2.narrow :not(.listRows) > table.listTable > tbody > tr > td.rowtools-column {
+    > .rowtoolsGroup + img.toolbar-btn,
+    > #{$single-row-action} {
+        margin: -10px 0;
+    }
 }
 
 .rowtoolsGroup + img.toolbar-btn:hover,
@@ -5362,6 +5487,10 @@ $bookmark-width: 280px;
             &:before { left: unquote("calc(50% - 12px)"); width: 24px; height: 24px; }
         }
     }
+    .narrow.modern-v2 #framecontentTop > a.v2-panel-toggle {
+        text-indent: 44px;
+        &.v2-aida-toggle:before { left: 10px; }
+    }
     #framecontentTop.v2-topbar {
         padding: 0 8px;
         gap: 4px;
@@ -6082,6 +6211,18 @@ html.v2-embed body.narrow .aiChat-askFields div.richEdit textarea[name="question
     }
 }
 
+/* Фиксираният фон на реда покрива оцветяването от flashDocInterpolation. */
+@keyframes v2-document-flash {
+    from { background-color: var(--ui-thread-flash); }
+}
+
+@media screen {
+    .doc_Containers > .single-thread > .listRows > table.listTable > tbody > tr[data-document-handle]:target > td {
+        border-radius: inherit;
+        animation: v2-document-flash 2s ease-in;
+    }
+}
+
 /* отворена нишка: зелени разделители и точка пред заглавието,
    за да се вижда състоянието по цялата дължина на нишката */
 .doc_Containers > .thread-opened > .listRows > table.listTable {
@@ -6101,6 +6242,28 @@ html.v2-embed body.narrow .aiChat-askFields div.richEdit textarea[name="question
         height: 8px;
         border-radius: 50%;
         background: $st-opened;
+        margin-right: 8px;
+    }
+}
+
+/* оттеглена нишка: същото в червено */
+.doc_Containers > .thread-rejected > .listRows > table.listTable {
+    > thead > tr > th {
+        border-bottom-color: rgba($st-rejected, 0.45);
+    }
+    > tbody > tr {
+        border-bottom-color: rgba($st-rejected, 0.45);
+    }
+    > tbody > tr > td:first-child {
+        border-right-color: rgba($st-rejected, 0.45) !important;
+    }
+    > thead > tr > th:first-child:before {
+        content: "";
+        display: inline-block;
+        width: 8px;
+        height: 8px;
+        border-radius: 50%;
+        background: $st-rejected;
         margin-right: 8px;
     }
 }
@@ -6244,6 +6407,10 @@ html.v2-embed body.narrow .aiChat-askFields div.richEdit textarea[name="question
 
 .narrow .doc_Containers > .thread-opened > .listRows > table.listTable > tbody > tr {
     border-color: rgba($st-opened, 0.45);
+}
+
+.narrow .doc_Containers > .thread-rejected > .listRows > table.listTable > tbody > tr {
+    border-color: rgba($st-rejected, 0.45);
 }
 
 @media screen {
@@ -6773,6 +6940,7 @@ html.v2-embed body.narrow .aiChat-askFields div.richEdit textarea[name="question
 
 /* На телефон ширината на филтъра се определя от картата, включително във вложени табове.
    Select2 и общият скрипт задават ширина и максимална ширина в пиксели върху самия елемент. */
+// Вертикалните филтри са с клетки .formCell, а хоризонталните (напр. в папка) - с .hFormField.
 .narrow.modern-v2 .listFilter {
     > form {
         box-sizing: border-box;
@@ -6782,8 +6950,14 @@ html.v2-embed body.narrow .aiChat-askFields div.richEdit textarea[name="question
         table-layout: fixed;
         width: 100%;
     }
+    // Полетата запълват реда си, но в хоризонталния филтър не се разтягат през целия екран.
+    .hFormField {
+        max-width: 300px;
+    }
     .formCell > input[type="text"]:not(.combo),
+    .hFormField > input[type="text"]:not(.combo),
     .formCell > select:not(.select2-hidden-accessible):not(.combo),
+    .hFormField > select:not(.select2-hidden-accessible):not(.combo),
     select + .select2.select2-container,
     .select2-search--inline, .select2-search--inline .select2-search__field {
         box-sizing: border-box;
@@ -6791,8 +6965,11 @@ html.v2-embed body.narrow .aiChat-askFields div.richEdit textarea[name="question
         max-width: 100% !important;
     }
     .formCell > input[type="text"]:only-of-type:not(.combo),
+    .hFormField > input[type="text"]:only-of-type:not(.combo),
     .formCell > select:only-of-type:not(.select2-hidden-accessible):not(.combo),
-    .formCell > select:only-of-type + .select2 {
+    .hFormField > select:only-of-type:not(.select2-hidden-accessible):not(.combo),
+    .formCell > select:only-of-type + .select2,
+    .hFormField > select:only-of-type + .select2 {
         width: 100% !important;
     }
     // Широчината не зависи от избраната стойност - опциите често са по-дълги от нея
@@ -6803,9 +6980,36 @@ html.v2-embed body.narrow .aiChat-askFields div.richEdit textarea[name="question
         width: 100% !important;
         max-width: 100% !important;
     }
+    // Бутонът за избор на дата остава на реда на полето, със същата височина (38px, както полетата долу)
+    // Застъпва рамката на полето с 1px
+    .formCell:has(> input[type="text"]:only-of-type + a > img[src*="/calendarpicker/img"]),
+    .hFormField:has(> input[type="text"]:only-of-type + a > img[src*="/calendarpicker/img"]) {
+        white-space: nowrap;
+        > input[type="text"]:not(.combo) {
+            width: unquote("calc(100% - 37px)") !important;
+        }
+        // Календарът се отваря под връзката, затова тя е висока колкото бутона
+        > a {
+            display: inline-block;
+            vertical-align: top;
+        }
+        > a > img[src*="/calendarpicker/img"] {
+            width: 38px;
+            height: 38px !important;
+            padding: 10px;
+        }
+    }
+    // Комбобоксът ("Ключови думи") получава ширина в пиксели от comboBoxInit().
+    // Видимо е само полето, SELECT-ът е скрит под него. Дата и час в една клетка не се разтягат.
+    .formCell > select.combo + input.combo:only-of-type,
+    .hFormField > select.combo + input.combo:only-of-type {
+        box-sizing: border-box;
+        width: 100% !important;
+        max-width: 100% !important;
+    }
     // Полетата и бутоните са високи колкото едноредовия Select2 (38px)
     .formCell input[type="text"], .formCell input[type="number"], .hFormField input[type="text"], .hFormField input[type="number"],
-    .formCell select:not(.select2-hidden-accessible), .hFormField select:not(.select2-hidden-accessible),
+    .formCell select:not(.select2-hidden-accessible):not([multiple]), .hFormField select:not(.select2-hidden-accessible):not([multiple]),
     .toolbar .button {
         box-sizing: border-box;
         height: $ui-touch-control-height;
@@ -7348,6 +7552,45 @@ fieldset.top-tab-content {
 /* PHPSass не поддържа вложен "+" селектор, затова е отделно */
 fieldset.top-tab-content + fieldset.top-tab-content {
     margin-top: 16px !important;
+}
+
+/* Секциите на справките ("Филтър", "Обобщени резултати", "Предишни версии") са карти със заглавен ред.
+   Само в документи с .reportHolder (frame2/tpl/SingleLayoutReport.shtml). */
+@media screen {
+    .modern-v2 .document:has(.reportHolder) fieldset.detail-info {
+        box-sizing: border-box;
+        min-width: 0;
+        margin-top: 12px;
+        padding: 8px 14px 10px;
+        border: 1px solid $ui-border;
+        border-radius: $ui-radius;
+        background: $ui-surface;
+        // Плаващият legend влиза в картата, вместо да прекъсва рамката ѝ.
+        > legend {
+            float: left;
+            box-sizing: border-box;
+            width: unquote("calc(100% + 28px)");
+            margin: -8px -14px 8px;
+            padding: 7px 14px;
+            border-bottom: 1px solid $ui-border;
+            border-radius: 7px 7px 0 0;
+            background: $ui-bg-soft;
+            color: $ui-text-muted;
+            font-weight: 600;
+            line-height: 1.4;
+            text-transform: uppercase;
+            letter-spacing: 0.05em;
+            white-space: normal;
+            small, b { font-size: inherit; font-weight: inherit; }
+            &.groupTitle { font-size: 0.78em; }
+        }
+        > legend + * { clear: both; }
+        .invoice-report-filter-row, .invoice-report-filter-flags { border-color: $ui-border; }
+    }
+    .modern-v2 .document .reportHolder tr.group-by-field-row {
+        background-color: $ui-bg-muted !important;
+        color: $ui-heading;
+    }
 }
 
 .portal.acc-summary, .top-tab-content .detail-info {
@@ -8695,6 +8938,22 @@ fieldset.top-tab-content + fieldset.top-tab-content {
                 box-sizing: border-box;
             }
             .v2-search { height: 44px; max-width: 420px; box-sizing: border-box; }
+            // Цялата площ на лупата фокусира полето и отваря търсенето.
+            .v2-search:not(.open) {
+                flex: 0 0 44px;
+                min-width: 44px;
+                padding: 0;
+                justify-content: center;
+                .v2-search-icon { position: absolute; pointer-events: none; }
+                input.search-input-modern {
+                    width: 100%;
+                    height: 100%;
+                    padding: 0;
+                    opacity: 0;
+                    cursor: pointer;
+                    &::-webkit-search-cancel-button { display: none; }
+                }
+            }
             .v2-search.open {
                 padding-right: 3px;
                 input { font-size: 16px; }
@@ -8855,10 +9114,13 @@ fieldset.top-tab-content + fieldset.top-tab-content {
 
 @media screen and (max-width: 380px) {
     body.narrow.modern-v2 { min-width: 0; }
+    .narrow.modern-v2 .swipe-tab {
+        font-size: unquote("clamp(14px, 4.4vw, 16px)");
+        .v2-notice-count { margin-left: 4px; padding-inline: 4px; }
+    }
     .narrow.modern-v2 #framecontentTop.v2-topbar {
         padding-inline: 5px;
         gap: 2px;
-        .v2-topbar-spacer { display: none; }
     }
 }
 

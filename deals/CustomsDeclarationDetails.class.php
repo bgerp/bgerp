@@ -35,6 +35,12 @@ abstract class deals_CustomsDeclarationDetails extends doc_Detail
 
 
     /**
+     * Колоните за теглата се скриват, ако никой ред няма тегло
+     */
+    public $hideListFieldsIfEmpty = 'weight,netWeight';
+
+
+    /**
      * Поле за мярката - теглата се смятат от store_plg_TransportDataDetail
      */
     public $packagingFld = 'measureId';

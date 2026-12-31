@@ -104,6 +104,12 @@ abstract class deals_CustomsDeclarationMaster extends deals_DealBase
 
 
     /**
+     * Шаблон за единичния изглед в тесен режим
+     */
+    public $singleLayoutFileNarrow = 'deals/tpl/SingleLayoutCustomsDeclarationNarrow.shtml';
+
+
+    /**
      * Кои полета ще виждаме в листовия изглед
      */
     public $listFields = 'valior=Дата,title=Документ,mrn=MRN,invoiceId=Фактура,partnerName=Контрагент,invoiceCurrencyId=Валута,customsValue=Митническа стойност,folderId=Папка,state=Състояние,createdOn=Създаване->На,createdBy=Създаване->От';
@@ -327,6 +333,33 @@ abstract class deals_CustomsDeclarationMaster extends deals_DealBase
         }
 
         return self::getAddParams($companyId, $Source->that);
+    }
+
+
+    /**
+     * Къде и от какво се създава декларацията - упътване за Аида, когато създаването е отказано
+     *
+     * @return string
+     */
+    public static function getAddDestinationHint()
+    {
+        $companyId = self::getCustomsCompanyId();
+        if (empty($companyId)) {
+
+            return 'No customs company is selected in the settings of package "crm", so this document cannot be created in any folder. Do not try other folders or another document type instead: tell the user that an administrator has to select the customs company there.';
+        }
+
+        $companyRec = crm_Companies::fetch($companyId);
+        if (!doc_Folders::haveRightToObject($companyRec)) {
+
+            return 'It is created only in the folder of the customs company selected in the settings of package "crm", and the executing user has no access to that folder. Do not try other folders or another document type instead: tell the user.';
+        }
+
+        $folder = !empty($companyRec->folderId) ? "folder #F{$companyRec->folderId} ({$companyRec->name})" : "the folder of company {$companyRec->name}";
+        $invoiceTitle = mb_strtolower(cls::get(cls::get(get_called_class())->invoiceClass)->singleTitle);
+
+        return "It is created only in {$folder}, the customs company selected in the settings of package \"crm\"; no other folder accepts it, even of a company with the same name. "
+            . "For a declaration of invoiced goods pass the invoice ({$invoiceTitle}) as the source, not the deal: it must be active, for a counterparty outside the EU, in a currency other than BGN and without another declaration.";
     }
 
 
@@ -1523,6 +1556,10 @@ abstract class deals_CustomsDeclarationMaster extends deals_DealBase
                     $row->{$fld} = ht::styleNumber($mvc->getFieldType($fld)->toVerbal($totals[$fld]), $totals[$fld]);
                 }
             }
+
+            // Без плащания платеното е 0 в сиво
+            $amountPaid = round($rec->amountPaid ?? 0, 2);
+            $row->amountPaid = ht::styleNumber($mvc->getFieldType('amountPaid')->toVerbal($amountPaid), $amountPaid);
         }
 
         if (isset($fields['-list']) || isset($fields['-single'])) {
@@ -1620,7 +1657,7 @@ abstract class deals_CustomsDeclarationMaster extends deals_DealBase
     public function loadSetupData()
     {
         $tplArr = array();
-        $tplArr[] = array('name' => $this->singleTitle, 'content' => $this->singleLayoutFile, 'lang' => 'bg');
+        $tplArr[] = array('name' => $this->singleTitle, 'content' => $this->singleLayoutFile, 'narrowContent' => $this->singleLayoutFileNarrow, 'lang' => 'bg');
 
         return doc_TplManager::addOnce($this, $tplArr);
     }

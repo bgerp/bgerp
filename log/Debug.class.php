@@ -772,6 +772,11 @@ class log_Debug extends core_Manager
         // Добавяме клас към бодито
         $tpl->append('dialog-window', 'BODY_CLASS_NAME');
         
+        // Съобщението за успешно изпращане има собствено оформление
+        if (empty($closeAfter) && core_page_Wrapper::getInternalTheme() === 'core_page_InternalV2') {
+            cls::get('core_page_InternalV2')->applyDialogTheme($tpl);
+        }
+        
         $tpl->append("<button onclick='javascript:window.close();' class='dialog-close'>X</button>");
         
         return $tpl;

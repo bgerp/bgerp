@@ -87,7 +87,7 @@ class type_Set extends core_Type
     {
         $values = type_Set::toArray($value);
         $attr['type'] = 'checkbox';
-        $attr['class'] .= ' checkbox';
+        $attr['class'] = ($attr['class'] ?? '') . ' checkbox';
         
         // Определяме броя на колоните, ако не са зададени.
         $maxChars = $this->params['maxChars'] ?? null;

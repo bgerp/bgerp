@@ -158,6 +158,7 @@ function v2Init(comboLabels, cellLabels, editorCss, uiLabels) {
     }
 
     var isEmbed = document.documentElement.classList.contains('v2-embed');
+    if (!isEmbed && cellLabels) v2InitMenuDialogs(cellLabels.close);
     if (!isEmbed) v2InitSidePanel($app, isNarrow);
 
     // В панела остават действията по разговора и другите диалози (виж openDialogLink). Списъците се четат на цял екран.
@@ -240,7 +241,7 @@ function v2InitForms(labels) {
     var initial = new WeakMap();
     var errorId = 0;
 
-    function prepare(form) {
+    function prepare(form, previous) {
         if (narrow && form.closest('.listFilter')) return;
         if (form.method !== 'post' || !form.querySelector('.vertical .formTable')) return;
         var buttons = form.querySelectorAll('.formToolbar input[type="submit"]:not(:disabled):not(.btn-disabled)');
@@ -279,22 +280,39 @@ function v2InitForms(labels) {
         // Пазим само стойността при отваряне на обикновено поле за редактиране.
         var id = form.elements.namedItem('id');
         if (!id || !id.value || !(form.getAttribute('id') || '').endsWith('-EditForm')) return;
+        var previousId = previous instanceof HTMLFormElement && previous.elements.namedItem('id');
+        var sameRecord = previousId && previousId.value === id.value && previous.getAttribute('id') === form.getAttribute('id');
         var fields = form.querySelectorAll('.vFormField input, .vFormField textarea, .vFormField select');
         fields.forEach(function (field) {
             if (initial.has(field) || !field.name || field.readOnly || field.disabled || field.multiple ||
                 !/^(text|search|email|tel|url|number|date|time|textarea|select-one)$/.test(field.type) ||
                 field.matches('.combo, .inputError, [autocomplete="one-time-code"]') || field.closest('.richEdit') ||
                 !field.closest('.formElement, .formCell')) return;
+
+            // При refreshForm пренасяме стойността, но бутонът трябва да работи с новото поле.
+            var before = sameRecord && previous.elements.namedItem(field.name);
+            var old = before && before.name === field.name && before.type === field.type && initial.get(before);
+            if (old) {
+                initial.set(field, {value: old.value, text: old.text});
+                updateUndo(field);
+                return;
+            }
             var option = field.selectedOptions && field.selectedOptions[0];
             initial.set(field, {value: field.value, text: option ? option.text : field.value});
         });
     }
 
-    $(document).on('input.v2Undo change.v2Undo', 'form .vFormField :input', function () {
-        var field = this;
+    function canRestore(field, value) {
+        if (field.disabled || field.readOnly) return false;
+        return !field.options || Array.from(field.options).some(function (option) {
+            return option.value === value && !option.matches(':disabled');
+        });
+    }
+
+    function updateUndo(field) {
         var old = initial.get(field);
         if (!old) return;
-        var changed = field.value !== old.value;
+        var changed = field.value !== old.value && canRestore(field, old.value);
         field.classList.toggle('v2-changed', changed);
         if (!changed) {
             if (old.button) old.button.remove();
@@ -307,8 +325,7 @@ function v2InitForms(labels) {
             var preview = old.text.length > 50 ? old.text.slice(0, 49) + '…' : old.text;
             button.textContent = old.value ? labels.undo + ' "' + preview + '"' : labels.empty;
             button.onclick = function () {
-                if (field.disabled || field.readOnly) return;
-                if (field.options && !Array.from(field.options).some(function (o) { return o.value === old.value; })) return;
+                if (!canRestore(field, old.value)) return;
                 field.value = old.value;
                 field.focus();
                 field.dispatchEvent(new Event('input', {bubbles:true}));
@@ -317,6 +334,10 @@ function v2InitForms(labels) {
             old.button = button;
         }
         if (!old.button.isConnected) field.closest('.formElement, .formCell').appendChild(old.button);
+    }
+
+    $(document).on('input.v2Undo change.v2Undo', 'form .vFormField :input', function () {
+        updateUndo(this);
     });
 
     var content = document.querySelector('.v2-content');
@@ -326,7 +347,7 @@ function v2InitForms(labels) {
         changes.forEach(function (change) {
             change.addedNodes.forEach(function (node) {
                 if (node.nodeType !== 1 || !node.isConnected) return;
-                if (node.matches('form')) prepare(node);
+                if (node.matches('form')) prepare(node, change.removedNodes[0]);
                 else if (node.childElementCount) node.querySelectorAll('form').forEach(prepare);
             });
         });
@@ -340,16 +361,10 @@ function v2InitPortal(labels) {
     document.querySelectorAll('[id^="blockPortal_"]').forEach(function (block) {
         var notices = block.classList.contains('bgerp_drivers_Notifications');
         var folded = false;
-        var headSize = new ResizeObserver(function () {
-            v2PortalIcon(block.querySelector('.portal > .legend'));
-        });
         function prepare() {
             var head = block.querySelector('.portal > .legend');
-            headSize.disconnect();
             if (!head) return;
             var panel = head.parentElement;
-            // Полето за търсене се отваря, без да променя размера на заглавната лента
-            [head].concat(Array.from(head.querySelectorAll(':scope > *, .hFormField'))).forEach(function (el) { headSize.observe(el); });
             if (notices) {
                 var place = narrow ? document.getElementById('tab_' + block.id) : head.firstElementChild;
                 if (place) {
@@ -386,27 +401,6 @@ function v2InitPortal(labels) {
         prepare();
         new MutationObserver(prepare).observe(block, {childList:true});
     });
-}
-
-
-/** Бледата икона на блока се показва само ако не застъпва заглавието и бутоните до него. */
-function v2PortalIcon(head) {
-    if (!head) return;
-    var icon = getComputedStyle(head, '::after');
-    var right = head.getBoundingClientRect().right - parseFloat(icon.right);
-    var left = right - parseFloat(icon.width);
-    var range = document.createRange();
-    var hidden = Array.from(head.childNodes).some(function (node) {
-        if (node.nodeType === 1 && node.matches('.v2-block-toggle, .clearfix21')) return false;
-        // Формата за търсене е на целия ред, затова гледаме самите ѝ полета
-        var items = node.nodeType === 1 && node.matches('form') ? Array.from(node.querySelectorAll('input:not([type="hidden"])')) : [node];
-        return items.some(function (item) {
-            range.selectNodeContents(item);
-            var rects = item.nodeType === 1 ? [item.getBoundingClientRect()] : Array.from(range.getClientRects());
-            return rects.some(function (r) { return r.width && r.left < right && r.right > left; });
-        });
-    });
-    head.classList.toggle('v2-no-icon', hidden);
 }
 
 
@@ -2060,6 +2054,110 @@ function v2ShowCellPreview(box, labels) {
     dialog.showModal();
     place();
     window.addEventListener('resize', place);
+}
+
+
+/** Бутоните "Нов..." в папка, "Добави..." в нишка и "С избраните ..." отварят менютата си в прозорец. При проблем остава обикновената страница. */
+function v2InitMenuDialogs(closeLabel) {
+    if (!window.HTMLDialogElement || !HTMLDialogElement.prototype.showModal) return;
+    var loading = false;
+
+    async function open(address, className) {
+        if (loading) return;
+        loading = true;
+        try {
+            var url = new URL(address, document.baseURI);
+            url.searchParams.set('ajax_mode', '1');
+            // Отказ от формата на новия документ връща в папката или нишката, а не в менюто
+            var parentUrl = typeof getEfae == 'function' && getEfae().getParentUrl();
+            if (parentUrl) url.searchParams.set('parentUrl', parentUrl);
+            var response = await fetch(url);
+            var result = response.ok && await response.json();
+            // Сървърът може да върне пренасочване със съобщение, напр. когато няма достъпни действия
+            var redirect = Array.isArray(result) && result.find(function (cmd) { return cmd.func === 'redirect'; });
+            if (redirect) {
+                document.location = redirect.arg.url;
+                return;
+            }
+            if (!result || !result.html) throw new Error('No menu');
+            v2ShowMenuDialog(result.html, closeLabel, className);
+        } catch (err) {
+            document.location = address;
+        } finally {
+            loading = false;
+        }
+    }
+
+    // Прихващаме преди вградения onclick на бутона, който сменя страницата
+    document.addEventListener('click', function (e) {
+        var btn = e.target.closest && e.target.closest('[onclick*="/ShowDocMenu/"]');
+        var match = btn && btn.getAttribute('onclick').match(/document\.location\s*=\s*'([^']+)'/);
+        if (!match || btn.disabled) return;
+        e.preventDefault();
+        e.stopPropagation();
+        open(match[1]);
+    }, true);
+
+    document.addEventListener('submit', function (e) {
+        var btn = e.submitter;
+        if (!btn || btn.name !== 'Cmd[with_selected]') return;
+        e.preventDefault();
+        e.stopPropagation();
+        // Същият адрес, който би отворил браузърът при изпращане на формата
+        var url = new URL(e.target.getAttribute('action'), document.baseURI);
+        url.search = new URLSearchParams(new FormData(e.target)).toString();
+        url.searchParams.append(btn.name, btn.value);
+        open(url.href, 'v2-menu-dialog-small');
+    }, true);
+}
+
+
+function v2ShowMenuDialog(html, closeLabel, className) {
+    var dialog = document.createElement('dialog');
+    dialog.className = 'v2-menu-dialog' + (className ? ' ' + className : '');
+    dialog.setAttribute('aria-labelledby', 'v2-menu-title');
+    dialog.innerHTML = '<header><strong id="v2-menu-title"></strong><button type="button">×</button></header>' +
+        '<div class="v2-menu-content"></div>';
+    var close = dialog.querySelector('header button');
+    var content = dialog.querySelector('.v2-menu-content');
+    close.setAttribute('aria-label', closeLabel);
+    close.onclick = function () { dialog.close(); };
+    content.innerHTML = html;
+    var title = content.querySelector('.listTitle');
+    if (title) {
+        dialog.querySelector('strong').append(...title.childNodes);
+        title.remove();
+    }
+
+    // Отворена е само една група, както в страницата с менюто
+    var groups = content.querySelectorAll('.btns-title');
+    function openGroup(group) {
+        groups.forEach(function (el) {
+            el.classList.toggle('active', el === group);
+            el.setAttribute('aria-expanded', el === group);
+        });
+    }
+    groups.forEach(function (group) {
+        group.tabIndex = 0;
+        group.setAttribute('role', 'button');
+        group.onclick = function () { openGroup(group); };
+        group.onkeydown = function (e) {
+            if (e.key !== 'Enter' && e.key !== ' ') return;
+            e.preventDefault();
+            openGroup(group);
+        };
+    });
+    if (groups.length) openGroup(groups[0]);
+
+    dialog.onkeydown = function (e) { e.stopPropagation(); };
+    dialog.onclick = function (e) {
+        if (e.target !== dialog) return;
+        var r = dialog.getBoundingClientRect();
+        if (e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom) dialog.close();
+    };
+    dialog.onclose = function () { dialog.remove(); };
+    document.body.appendChild(dialog);
+    dialog.showModal();
 }
 
 

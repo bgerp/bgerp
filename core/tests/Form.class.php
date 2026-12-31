@@ -221,6 +221,29 @@ class core_tests_Form extends unit_Class
     }
 
 
+    /** Във v2 номерата на секциите са локални за формата. */
+    public static function test_FormGroupScope(core_Form $Form)
+    {
+        $form = clone $Form;
+        $form->FLD('detail', 'varchar', 'caption=Подробности->Бележка,autohide=any');
+        $handlers = array(
+            'core_page_InternalModern' => 'toggleFormGroup(1);',
+            'core_page_InternalV2' => "toggleFormGroup(1, this.closest('form'));",
+        );
+        foreach ($handlers as $wrapper => $handler) {
+            Mode::push('wrapper', $wrapper);
+            Mode::push('javascript', 'yes');
+            try {
+                $html = $form->renderFieldsLayout(array('detail' => $form->fields['detail']), array())->getContent();
+                ut::expectEqual(strpos($html, $handler) !== false, true);
+            } finally {
+                Mode::pop('javascript');
+                Mode::pop('wrapper');
+            }
+        }
+    }
+
+
     /**
      * Служебната стойност запазва вече зададена mandatory парола
      */

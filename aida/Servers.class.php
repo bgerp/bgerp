@@ -418,7 +418,13 @@ class aida_Servers extends core_Manager
     protected static function on_AfterRecToVerbal($mvc, &$row, $rec)
     {
         if (($main = self::getDefault()) && $rec->id != $main->id) $row->name .= ' (' . tr('резервен') . ')';
-        if ($rec->lastError) $row->lastError = core_Type::escape(self::getErrorText($rec->lastError));
+        if (!empty($rec->lastError)) {
+            $row->lastError = core_Type::escape(self::getErrorText($rec->lastError));
+            // Спряното обслужване не отменя одобрението на връзката.
+            if (isset($row->state) && ($rec->state ?? null) === 'approved' && $rec->lastError === 'not_serving') {
+                $row->state = tr('Спряно обслужване');
+            }
+        }
         $links = array();
         foreach (array('connect' => strlen($rec->token ?? '') ? 'Нов токън' : 'Въвеждане на токън', 'check' => 'Проверка', 'moved' => 'Инсталацията е преместена', 'disconnect' => 'Прекъсване') as $action => $caption) {
             if ($mvc->haveRightFor($action, $rec)) $links[] = ht::createLink(tr($caption), array($mvc, $action, $rec->id), $action === 'disconnect' ? 'Токънът ще бъде изтрит. Да се прекъсне ли връзката?' : false);
