@@ -6762,6 +6762,25 @@ html.v2-embed body.narrow .aiChat-askFields div.richEdit textarea[name="question
     .hFormField > select:only-of-type + .select2 {
         width: 100% !important;
     }
+    // Бутонът за избор на дата остава на реда на полето, със същата височина (38px, както полетата долу)
+    // Застъпва рамката на полето с 1px
+    .formCell:has(> input[type="text"]:only-of-type + a > img[src*="/calendarpicker/img"]),
+    .hFormField:has(> input[type="text"]:only-of-type + a > img[src*="/calendarpicker/img"]) {
+        white-space: nowrap;
+        > input[type="text"]:not(.combo) {
+            width: unquote("calc(100% - 37px)") !important;
+        }
+        // Календарът се отваря под връзката, затова тя е висока колкото бутона
+        > a {
+            display: inline-block;
+            vertical-align: top;
+        }
+        > a > img[src*="/calendarpicker/img"] {
+            width: 38px;
+            height: 38px !important;
+            padding: 10px;
+        }
+    }
     // Комбобоксът ("Ключови думи") получава ширина в пиксели от comboBoxInit().
     // Видимо е само полето, SELECT-ът е скрит под него. Дата и час в една клетка не се разтягат.
     .formCell > select.combo + input.combo:only-of-type,
