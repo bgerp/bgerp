@@ -97,8 +97,7 @@ function editor(value = '', start = value.length, end = start) {
     runInNewContext(script('richtextPaste'), context);
     const messages = {tooLarge: 'size', notAllowed: 'access', maxFiles: 20, maxBytes: 500,
         cancel: 'cancel', retry: 'retry', skip: 'skip', limit: 'limit', queueFull: 'full', uploaded: 'uploaded',
-        attach: 'attach', resume: 'resume', select: 'select', mismatch: 'mismatch', error: 'error',
-        deleteImage: 'delete', deleting: 'deleting', deleteError: 'delete failed', dismiss: 'dismiss'};
+        attach: 'attach', resume: 'resume', select: 'select', mismatch: 'mismatch', error: 'error'};
     context.bindRichtextPaste(messages);
     function paste(text, files = [], html = '') {
         const clipboardData = {files, getData: type => ({'text/plain': text, 'text/html': html})[type] || ''};
@@ -734,32 +733,43 @@ test('След „Качи“ картинките не искат второ п
 
 function galleryEditor(...args) {
     const view = editor(...args);
+    const {context, field} = view;
     const timers = new Map();
-    view.context.setTimeout = (fn, delay) => { timers.set(fn, delay); return fn; };
-    view.context.clearTimeout = fn => timers.delete(fn);
-    view.context.filemanUploadClient = () => ({
-        init: async () => ({ok:true}),
+    context.setTimeout = (fn, delay) => { timers.set(fn, delay); return fn; };
+    context.clearTimeout = fn => timers.delete(fn);
+    context.filemanUploadClient = () => ({
+        init: async ({name}) => ({ok:true, uploadId:name}),
         send: async file => ({ok:true, title:file.name, deleteUrl:'/gallery/delete/' + file.name})
     });
-    return {...view, timers};
+    field.tagName = 'TEXTAREA';
+    context.document.querySelectorAll = selector => selector.startsWith('textarea') ? [field] : [];
+    context.window.confirm = () => true;
+    runInNewContext(script('uploadCenter'), context);
+    const recent = context.window.filemanUploadCenter = context.filemanRecentUploads({
+        undoUrl:'/undo', deleteImage:'delete', undoBlocked:'blocked', undoUnknown:'delete failed'
+    }, () => {}, () => {});
+    const deletion = name => recent.deletion(field, ['[img=#' + name + ']']);
+    const run = command => command.run(() => true, (index, remove) => remove());
+    return {...view, timers, deletion, run};
 }
 
-test('Изтриването изчаква сървъра, пази въведения текст и засяга само избраната картинка', async () => {
-    const {field, context, rows, paste, timers} = galleryEditor('преди');
+test('Само диалогът предлага изтриване и изчаква сървъра за избраната картинка', async () => {
+    const {field, context, rows, paste, timers, deletion, run} = galleryEditor('преди');
     let done;
     const calls = [];
     context.fetch = (url, opts) => {
-        calls.push([url, opts.method, opts.mode, opts.redirect]);
+        calls.push([url, opts.method, opts.mode, opts.redirect, opts.signal instanceof AbortSignal]);
         return new Promise(resolve => {done = resolve;});
     };
     paste('', [{name:'a.png'}, {name:'b.png'}]);
     await settle();
-    assert.equal(rows.length, 2);
+    assert.equal(rows.length, 0);
     assert.equal(field.form.deferRichtextRefresh, undefined);
-    const del = rows[0].buttons.delete;
-    const pending = del.onclick();
-    await del.onclick();
-    assert.deepEqual(calls, [['/gallery/delete/a.png', 'POST', 'same-origin', 'error']]);
+    const del = deletion('a.png');
+    assert.equal(del.label, 'delete');
+    const pending = run(del);
+    assert.equal(await run(del), 'blocked');
+    assert.deepEqual(calls, [['/gallery/delete/a.png', 'POST', 'same-origin', 'error', true]]);
     assert.equal(field.form.dispatchEvent(new Event('submit', {cancelable:true})), false);
     field.value = 'още ' + field.value + 'край';
     assert.match(field.value, /a\.png/);
@@ -767,22 +777,23 @@ test('Изтриването изчаква сървъра, пази въвед�
     await pending;
     assert.doesNotMatch(field.value, /a\.png/);
     assert.equal(field.value, 'още преди\n\n[img=#b.png]\n\nкрай');
-    assert.equal(rows.length, 1);
+    assert.ok(deletion('b.png'));
     assert.equal(field.form.dispatchEvent(new Event('submit', {cancelable:true})), true);
-    assert.equal(rows.length, 0);
+    assert.equal(deletion('b.png'), undefined);
     assert.equal(timers.size, 0);
 });
 
 test('Изтриването пази съседния текст и при преместен или премахнат маркер', async () => {
-    for (const [edited, expected] of [[null, 'преди след'], ['А[img=#a.png]Б', 'АБ'], ['друг текст', 'друг текст']]) {
-        const {field, context, rows, paste} = galleryEditor('преди след', 6);
+    for (const [edited, expected, requests] of [[null, 'преди след', 1], ['А[img=#a.png]Б', 'АБ', 1], ['друг текст', 'друг текст', 0]]) {
+        const {field, context, rows, paste, deletion, run} = galleryEditor('преди след', 6);
         let deleted = 0;
         context.fetch = async () => { ++deleted; return {ok:true, json:async () => ({ok:true})}; };
         paste('', [{name:'a.png'}]);
         await settle();
+        const del = deletion('a.png');
         if (edited !== null) field.value = edited;
-        await rows[0].buttons.delete.onclick();
-        assert.equal(deleted, 1);
+        await run(del);
+        assert.equal(deleted, requests);
         assert.equal(field.value, expected);
         assert.equal(rows.length, 0);
     }
@@ -791,33 +802,33 @@ test('Изтриването пази съседния текст и при пр
 test('Отказът и изгубеният отговор оставят маркера и освобождават формата', async () => {
     for (const fetch of [async () => ({ok:false}), async () => ({ok:true, json:async () => ({ok:false})}),
         async () => { throw Error('network'); }]) {
-        const {field, context, rows, paste, timers} = galleryEditor();
+        const {field, context, rows, paste, deletion, run} = galleryEditor();
         context.fetch = fetch;
         paste('', [{name:'a.png'}]);
         await settle();
         const before = field.value;
-        await rows[0].buttons.delete.onclick();
-        assert.match(rows[0].line.textContent, /delete failed/);
+        assert.match(await run(deletion('a.png')), /delete failed/);
+        assert.equal(rows.length, 0);
         assert.equal(field.value, before);
         assert.equal(field.form.deferRichtextRefresh, undefined);
-        rows[0].buttons['×'].onclick();
-        assert.equal(timers.size, 0);
+        assert.equal(deletion('a.png'), undefined);
     }
 });
 
-test('Затварянето и изтичането на 30 секунди скриват само бутоните', async () => {
-    const {field, context, rows, paste, timers} = galleryEditor();
+test('След 30 секунди командата в диалога изтича, а картинката остава в текста', async () => {
+    const {field, context, rows, paste, deletion, run} = galleryEditor();
     let calls = 0;
+    let now = Date.now();
+    context.Date = {now: () => now};
     context.fetch = () => { ++calls; };
     paste('', [{name:'a.png'}]);
     await settle();
-    paste('', [{name:'b.png'}]);
-    await settle();
     const before = field.value;
-    assert.deepEqual([...timers.values()], [30000, 30000]);
-    rows[0].buttons['×'].onclick();
-    assert.equal(rows.length, 1);
-    [...timers.keys()][0]();
+    const del = deletion('a.png');
+    assert.equal(del.expires, now + 30000);
+    now += 30000;
+    assert.equal(deletion('a.png'), undefined);
+    assert.equal(await run(del), 'blocked');
     assert.equal(rows.length, 0);
     assert.equal(field.value, before);
     assert.equal(calls, 0);
@@ -945,7 +956,8 @@ test('Индикаторът получава двата маркера, а из
     assert.equal(offered.length, 2);
     assert.equal(offered[0][0], field);
     assert.deepEqual({...offered[0][2]}, {title:'photo'});
-    assert.ok(rows[0].buttons.delete);
+    assert.equal(rows.length, 0);
+    assert.ok(offered[0][6].available());
     const [target, data, result, previous, callback, inserted] = offered[1];
     assert.equal(target, field);
     assert.equal(data.uploadId, 'session');
