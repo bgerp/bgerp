@@ -281,13 +281,18 @@ abstract class embed_Manager extends core_Master
         $mvc = cls::get(get_called_class());
         
         if (is_array($fields)) {
-            if ($driver = static::getDriver($rec)) {
+            // Полетата на драйвера се сглобяват бавно - само ако има стойност, която моделът не е показал
+            $missing = array_filter($fields, function ($caption, $name) use ($row, $rec) {
+                return $caption && !isset($row->{$name}) && isset($rec->{$name});
+            }, ARRAY_FILTER_USE_BOTH);
+            
+            if ($missing && ($driver = static::getDriver($rec))) {
                 $fieldset = cls::get('core_Fieldset');
                 $driver->addFields($fieldset);
                 $driver->invoke('AfterAddFields', array($mvc, &$fieldset));
                 
                 foreach ($fieldset->fields as $name => $field) {
-                    if (!isset($row->{$name}) && ($fields[$name] ?? null) && isset($rec->{$name})) {
+                    if (isset($missing[$name])) {
                         $row->{$name} = $field->type->toVerbal($rec->{$name});
                     }
                 }
