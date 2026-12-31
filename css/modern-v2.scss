@@ -61,8 +61,8 @@ $st-debit: #16a34a;
 $st-credit: #dc2626;
 $st-late: #dc2626;
 
-// Отворена нишка: false - зеленият фон е на страницата; true - вътре в документите (в разработка).
-$thread-green-inside: false;
+// Отворена нишка: false - зеленият фон е на страницата; true - вътре в документите.
+$thread-green-inside: true;
 
 // Монохромни SVG икони, които следват цвета на елемента при смяна на темата.
 @mixin v2-symbol($path, $fill: none) {
@@ -1567,8 +1567,10 @@ select.tab-control, select.tab-control option {
         &, .background-holder, .externalPage #maincontent {
             background-color: $ui-canvas !important;
         }
-        &:has(.doc_Containers > .thread-opened) .externalPage #maincontent {
-            background-color: var(--ui-thread-opened) !important;
+        @if not $thread-green-inside {
+            &:has(.doc_Containers > .thread-opened) .externalPage #maincontent {
+                background-color: var(--ui-thread-opened) !important;
+            }
         }
         .externalPage {
             font: inherit;
@@ -3752,6 +3754,15 @@ body.modern-v2.narrow :not(.listRows) > table.listTable > tbody > tr > td.rowtoo
     }
 }
 
+// Запитването и стрелката към артикула се подравняват с името му.
+body.v2-partner td.rowtools-column:has(~ td .productName) > #{$single-row-action} {
+    transform: translateY(-2px);
+}
+
+body.modern-v2 .productName + a > .anchor-arrow:not(.front) {
+    vertical-align: -3px;
+}
+
 .rowtoolsGroup + img.toolbar-btn:hover,
 .rowtoolsGroup.iw-dropdown-open + img.toolbar-btn,
 td.rowtools-column > span > a.linkWithIcon:hover,
@@ -4018,7 +4029,7 @@ td.rowtools-column > a.linkWithIcon:focus-visible {
                 }
                 // core_TableView поставя всеки запис в отделен tbody.
                 > tbody + tbody > tr > td { border-top: 1px solid $ui-border; }
-                tr.logs-type-info, tr.logs-type-read { background-color: $ui-surface; }
+                tr.logs-type-info, tr.logs-type-read { background-color: transparent; }
                 tr.row-state-returned {
                     background-color: rgba($st-rejected, 0.09);
                     --ui-row-hover: rgba($st-rejected, 0.15);
@@ -6367,7 +6378,7 @@ html.v2-embed body.narrow .aiChat-askFields div.richEdit textarea[name="question
                     gap: 4px;
                     padding: 4px 7px;
                     min-height: 18px;
-                    background: $ui-bg-muted;
+                    background: var(--ui-shade);
                     border-radius: $ui-radius-sm;
                     color: $ui-text-soft;
                 }
@@ -6478,17 +6489,75 @@ html.v2-embed body.narrow .aiChat-askFields div.richEdit textarea[name="question
     }
 }
 
-/* отворена нишка: зеленият фон е в документите, а блоковете в тях са полупрозрачни и се смесват с него */
-@if $thread-green-inside {
-    html {
-        --ui-thread-veil: #{rgba(#fff, 0.7)};
-        --ui-thread-shade: #{rgba(#000, 0.08)};
-    }
-    @media screen {
-        html.v2-dark {
-            --ui-thread-veil: #{rgba(#fff, 0.06)};
-            --ui-thread-shade: #{rgba(#fff, 0.1)};
+/* В нишката фонът под документа се променя при преход по #номер и при отворена нишка.
+   Само подложките пропускат цвета му. Менютата и плаващите заглавия остават плътни. */
+@media screen {
+    .modern-v2 .single-thread .document {
+        --ui-doc-surface: color-mix(in srgb, var(--ui-surface) 60%, transparent);
+        --ui-doc-accent: color-mix(in srgb, var(--ui-accent-soft) 75%, transparent);
+        --ui-bg-soft: var(--ui-shade-soft);
+        --ui-bg-muted: var(--ui-shade);
+        --ui-bg-hover: var(--ui-control-hover);
+        --ui-disabled: var(--ui-shade);
+        --ui-section-bg: var(--ui-shade);
+
+        table.listTable, .vertical .formSection, .vertical .formToolbar,
+        .tab-control:not(.alphabet) > .tab-page, .summary-group, .portal > .legend,
+        &:has(.reportHolder) fieldset.detail-info {
+            background-color: var(--ui-doc-surface);
         }
+
+        // Една подложка за цялата карта, дори когато в нея има друга таблица.
+        table.listTable table.listTable, .summary-group table.listTable, .formSection table.listTable,
+        &:has(.reportHolder) fieldset.detail-info table.listTable,
+        .listRows > table.listTable > tbody, .listRows > table.listTable > tfoot,
+        .typeTable td:not(.formTypeTable) {
+            background-color: transparent;
+        }
+        .custom-header-bg b, td.td-clamp[style*="background:#fff;"] {
+            background-color: transparent !important;
+        }
+
+        // Старите шаблони ползват и фиксирани сиви фонове, включително в самите клетки.
+        .border-table th, .products-table th, .quote-header td.gray-bg, .custom-header-bg, .custom-bg-block, .cCode,
+        .job-head, .jobByproductCaption, .documentHtml th, .lineFeature,
+        .sale-summary table .sum-th, .lineSummary .sum-th, .details .shipment-th, .details .safeKeepingDetail,
+        .typeTable .formTypeTable, .cell[style*="background-color:#eee"], .blast-table > div[style^="background-color:#ddd"],
+        .reportTableDataTotal, .newCol, .stageCol, td.wasteCol, td.amountCell {
+            background-color: var(--ui-shade) !important;
+        }
+        .groupList > a.group-link, div.attachments .aHeader, .reportLogHolder, .jobWasteTotal, .product-rel-tabs-info {
+            background-color: var(--ui-shade-soft);
+        }
+        .groupList > a.group-link:hover { background-color: var(--ui-shade); }
+        .reportDebugStats { background-color: var(--ui-shade-soft) !important; }
+        .portal > .legend[style*="background-color:#ffc"], .documentHtml tr {
+            background-color: rgba(255, 220, 0, 0.14) !important;
+            color: $ui-heading !important;
+        }
+        tr.group-by-field-row, .costObjectCoverClassRow > td {
+            background-color: var(--ui-shade) !important;
+            color: $ui-heading !important;
+        }
+        form .vertical .formTitle {
+            background: linear-gradient(to right, var(--ui-doc-accent), var(--ui-shade-soft)) !important;
+        }
+        .listFilter form .vertical .formTitle { background: var(--ui-shade-soft) !important; }
+        .product-rel-tabs-info { color: $ui-text; }
+    }
+    // Банковите бланки са с тъмен текст върху хартия и в тъмната тема.
+    html:not(.v2-dark) .single-thread .document .belejka_container {
+        .belejka_header, .bg_white { background-color: var(--ui-doc-surface); }
+    }
+    html.v2-dark .single-thread .document {
+        tr.zebra0 { background-color: transparent; }
+        tr.zebra1 { background-color: var(--ui-shade-soft); }
+    }
+}
+
+/* Отворена нишка със зелен фон вътре в документите. */
+@if $thread-green-inside {
+    @media screen {
         .doc_Containers > .thread-opened > .listRows > table.listTable {
             > thead > tr > th {
                 background: var(--ui-thread-opened);
@@ -6502,23 +6571,9 @@ html.v2-embed body.narrow .aiChat-askFields div.richEdit textarea[name="question
             .document {
                 background-color: transparent;
             }
-            // Цветът на състоянието е върху светлата основа, за да не се замърсява от зеленото.
+            // Неутрална основа под цвета на състоянието.
             .document .header[class*="state-"] {
-                background: linear-gradient(var(--ui-doc-tint, transparent), var(--ui-doc-tint, transparent)), var(--ui-thread-veil) !important;
-            }
-            .antetka, .document table.listTable, .share-recipient, div.attachments .aHeader,
-            ul.history.summary li > a, ul.history.summary li > span {
-                background: var(--ui-thread-veil);
-            }
-            // Таблицата вече е полупрозрачна, втори слой би я избелил.
-            .document table.listTable > thead > tr > th, .document table.listTable > tbody > tr > td.v2-cell-long {
-                background-color: transparent;
-            }
-            .document .custom-header-bg, .sale-summary table .sum-th {
-                background-color: var(--ui-thread-shade) !important;
-                b {
-                    background-color: transparent !important;
-                }
+                background: linear-gradient(var(--ui-doc-tint, transparent), var(--ui-doc-tint, transparent)), var(--ui-doc-surface) !important;
             }
         }
     }
@@ -7928,6 +7983,23 @@ fieldset.top-tab-content + fieldset.top-tab-content {
 
 /* Общите стилове и отделните пакети все още задават цветове за светъл фон. */
 @media screen {
+    // Вградените фонове на сумите и нулевите количества следват палитрата на документа.
+    html.v2-dark, .modern-v2 .single-thread .document {
+        table.listTable > tbody > tr {
+            &[style*="background-color:#eee;"], &[style="background-color:#eee"], &[style="background-color: #eee"],
+            &[style="background-color:#efefef" i], > td[colspan][style*="background: #eee;"] {
+                background-color: $ui-bg-muted !important;
+            }
+            &[style*="background-color:#f1f1f1;color:#777"] {
+                background-color: $ui-bg-soft !important;
+                color: $ui-text-muted !important;
+            }
+            &.group-by-field-row > td[style^="background-color:#dde8f3;"] {
+                background-color: var(--ui-doc-accent, var(--ui-accent-soft)) !important;
+            }
+        }
+    }
+
     html.v2-dark {
         // Резервните стойности в PHP и шаблоните остават за светла тема и печат.
         --ui-positive: #7de2a1;
@@ -8282,16 +8354,8 @@ fieldset.top-tab-content + fieldset.top-tab-content {
             border-color: $ui-border-strong;
         }
 
-        // Редове „Общо“ и редове с нулево количество в документите и справките.
         table.listTable > tbody > tr {
-            &[style*="background-color:#eee;"], &[style="background-color:#eee"], &[style="background-color: #eee"],
-            &[style="background-color:#efefef" i], &[style="background-color:#aaa; color:white;"] {
-                background-color: $ui-bg-muted !important;
-            }
-            &[style*="background-color:#f1f1f1;color:#777"] {
-                background-color: $ui-bg-soft !important;
-                color: $ui-text-muted !important;
-            }
+            &[style="background-color:#aaa; color:white;"] { background-color: $ui-bg-muted !important; }
             // Справките за натоварване и наличности различават редовете по цвят.
             &[style="background-color:#99ffff;"], &[style="background-color:#9ff"] {
                 background-color: #193b40 !important;
@@ -8304,10 +8368,6 @@ fieldset.top-tab-content + fieldset.top-tab-content {
             // При движенията фонът на реда е вграден с !important. Оцветяваме клетките.
             &[style="background-color:#cfc !important;"] > td { background-color: #203d34; }
             &[style="background-color:#fdd !important;"] > td { background-color: var(--ui-error-bg); }
-            > td[colspan][style*="background: #eee;"] { background-color: $ui-bg-muted !important; }
-            &.group-by-field-row > td[style^="background-color:#dde8f3;"] {
-                background-color: var(--ui-accent-soft) !important;
-            }
         }
         .listTable {
             td > span[style="color:green"]:not(.richtext *), td > span[style="color:green;"]:not(.richtext *),
@@ -8768,7 +8828,7 @@ fieldset.top-tab-content + fieldset.top-tab-content {
     .modern-v2 .v2-content:not(.printing) .document {
         table.business-doc-summary-table, table[id="business-doc-summary-table"] {
             > tbody > tr.nowrap:has(> td.info-right + td.aright:last-child > b:not(.lighterBold)):not(:has(~ tr.nowrap)) > td {
-                background-color: var(--ui-accent-soft) !important;
+                background-color: var(--ui-doc-accent, var(--ui-accent-soft)) !important;
                 color: var(--ui-accent-text);
                 font-weight: 600;
                 padding-top: 6px !important;

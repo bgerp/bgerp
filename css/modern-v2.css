@@ -187,9 +187,6 @@ body {
 /*
  * отворена нишка: зеленият фон е на цялата страница, вместо рамка около документите
  */
-  body:has(.doc_Containers > .thread-opened) {
-    background: var(--ui-thread-opened); }
-
 /*
  * оттеглена нишка: страницата е в цвета на състоянието, както зеленото при отворената
  */
@@ -1354,8 +1351,6 @@ select.tab-control option {
     body.v2-partner .externalPage #maincontent,
     body.v2-partner {
       background-color: var(--ui-canvas) !important; }
-    body.v2-partner:has(.doc_Containers > .thread-opened) .externalPage #maincontent {
-      background-color: var(--ui-thread-opened) !important; }
     body.v2-partner .externalPage {
       font: inherit;
       color: var(--ui-text); }
@@ -4379,6 +4374,12 @@ td.rowtools-column > .rowtoolsGroup ~ a.linkWithIcon:empty {
   body.modern-v2.narrow :not(.listRows) > table.listTable > tbody > tr > td.rowtools-column > span:only-child > a.linkWithIcon:only-child:empty {
     margin: -10px 0; }
 
+body.v2-partner td.rowtools-column:has(~ td .productName) > span:only-child > a.linkWithIcon:only-child:empty {
+  transform: translateY(-2px); }
+
+body.modern-v2 .productName + a > .anchor-arrow:not(.front) {
+  vertical-align: -3px; }
+
 .rowtoolsGroup + img.toolbar-btn:hover,
 .rowtoolsGroup.iw-dropdown-open + img.toolbar-btn,
 td.rowtools-column > span > a.linkWithIcon:hover,
@@ -4625,7 +4626,7 @@ td.rowtools-column > a.linkWithIcon:focus-visible {
           border-top: 1px solid var(--ui-border); }
         .single-thread .document .docStatistic .detail-info.log > .groupList > table.listTable tr.logs-type-info,
         .single-thread .document .docStatistic .detail-info.log > .groupList > table.listTable tr.logs-type-read {
-          background-color: var(--ui-surface); }
+          background-color: rgba(0, 0, 0, 0); }
         .single-thread .document .docStatistic .detail-info.log > .groupList > table.listTable tr.row-state-returned {
           background-color: rgba(220, 38, 38, 0.09);
           --ui-row-hover: rgba(220, 38, 38, 0.15); }
@@ -5441,6 +5442,7 @@ h2 .button.btn-settings {
     --ui-doc-action-hover: rgba(8, 145, 178, 0.14);
     --ui-doc-outline: rgba(8, 145, 178, 0.5);
     --ui-doc-label: #056177;
+    --ui-doc-tint: rgba(8, 145, 178, 0.08);
     background: rgba(8, 145, 178, 0.08) !important;
     box-shadow: inset 4px 0 0 #0891b2;
     color: #056177;
@@ -5453,6 +5455,7 @@ h2 .button.btn-settings {
     --ui-doc-action-hover: rgba(234, 122, 18, 0.14);
     --ui-doc-outline: rgba(234, 122, 18, 0.5);
     --ui-doc-label: #b15c0e;
+    --ui-doc-tint: rgba(234, 122, 18, 0.08);
     background: rgba(234, 122, 18, 0.08) !important;
     box-shadow: inset 4px 0 0 #ea7a12;
     color: #b15c0e;
@@ -5465,6 +5468,7 @@ h2 .button.btn-settings {
     --ui-doc-action-hover: rgba(22, 163, 74, 0.14);
     --ui-doc-outline: rgba(22, 163, 74, 0.5);
     --ui-doc-label: #0f6d32;
+    --ui-doc-tint: rgba(22, 163, 74, 0.08);
     background: rgba(22, 163, 74, 0.08) !important;
     box-shadow: inset 4px 0 0 #16a34a;
     color: #0f6d32;
@@ -5477,6 +5481,7 @@ h2 .button.btn-settings {
     --ui-doc-action-hover: rgba(147, 51, 234, 0.14);
     --ui-doc-outline: rgba(147, 51, 234, 0.5);
     --ui-doc-label: #7415cb;
+    --ui-doc-tint: rgba(147, 51, 234, 0.08);
     background: rgba(147, 51, 234, 0.08) !important;
     box-shadow: inset 4px 0 0 #9333ea;
     color: #7415cb;
@@ -5489,6 +5494,7 @@ h2 .button.btn-settings {
     --ui-doc-action-hover: rgba(107, 114, 128, 0.14);
     --ui-doc-outline: rgba(107, 114, 128, 0.5);
     --ui-doc-label: #4f545f;
+    --ui-doc-tint: rgba(107, 114, 128, 0.08);
     background: rgba(107, 114, 128, 0.08) !important;
     box-shadow: inset 4px 0 0 #6b7280;
     color: #4f545f;
@@ -5502,6 +5508,7 @@ h2 .button.btn-settings {
     --ui-doc-action-hover: rgba(201, 138, 0, 0.14);
     --ui-doc-outline: rgba(201, 138, 0, 0.5);
     --ui-doc-label: #8c6000;
+    --ui-doc-tint: rgba(201, 138, 0, 0.08);
     background: rgba(201, 138, 0, 0.08) !important;
     box-shadow: inset 4px 0 0 #c98a00;
     color: #8c6000;
@@ -5516,6 +5523,7 @@ h2 .button.btn-settings {
     --ui-doc-action-hover: rgba(220, 38, 38, 0.14);
     --ui-doc-outline: rgba(220, 38, 38, 0.5);
     --ui-doc-label: #a91b1b;
+    --ui-doc-tint: rgba(220, 38, 38, 0.08);
     background: rgba(220, 38, 38, 0.08) !important;
     box-shadow: inset 4px 0 0 #dc2626;
     color: #a91b1b;
@@ -5528,6 +5536,7 @@ h2 .button.btn-settings {
     --ui-doc-action-hover: rgba(101, 163, 13, 0.14);
     --ui-doc-outline: rgba(101, 163, 13, 0.5);
     --ui-doc-label: #426a08;
+    --ui-doc-tint: rgba(101, 163, 13, 0.08);
     background: rgba(101, 163, 13, 0.08) !important;
     box-shadow: inset 4px 0 0 #65a30d;
     color: #426a08;
@@ -5540,6 +5549,7 @@ h2 .button.btn-settings {
     --ui-doc-action-hover: rgba(21, 128, 61, 0.14);
     --ui-doc-outline: rgba(21, 128, 61, 0.5);
     --ui-doc-label: #0c4b24;
+    --ui-doc-tint: rgba(21, 128, 61, 0.08);
     background: rgba(21, 128, 61, 0.08) !important;
     box-shadow: inset 4px 0 0 #15803d;
     color: #0c4b24;
@@ -5552,6 +5562,7 @@ h2 .button.btn-settings {
     --ui-doc-action-hover: rgba(2, 132, 199, 0.14);
     --ui-doc-outline: rgba(2, 132, 199, 0.5);
     --ui-doc-label: #015c8a;
+    --ui-doc-tint: rgba(2, 132, 199, 0.08);
     background: rgba(2, 132, 199, 0.08) !important;
     box-shadow: inset 4px 0 0 #0284c7;
     color: #015c8a;
@@ -5564,6 +5575,7 @@ h2 .button.btn-settings {
     --ui-doc-action-hover: rgba(79, 70, 229, 0.14);
     --ui-doc-outline: rgba(79, 70, 229, 0.5);
     --ui-doc-label: #271dd0;
+    --ui-doc-tint: rgba(79, 70, 229, 0.08);
     background: rgba(79, 70, 229, 0.08) !important;
     box-shadow: inset 4px 0 0 #4f46e5;
     color: #271dd0;
@@ -5576,6 +5588,7 @@ h2 .button.btn-settings {
     --ui-doc-action-hover: rgba(181, 137, 0, 0.14);
     --ui-doc-outline: rgba(181, 137, 0, 0.5);
     --ui-doc-label: #785b00;
+    --ui-doc-tint: rgba(181, 137, 0, 0.08);
     background: rgba(181, 137, 0, 0.08) !important;
     box-shadow: inset 4px 0 0 #b58900;
     color: #785b00;
@@ -5680,10 +5693,6 @@ h2 .button.btn-settings {
 /*
  * отворена нишка: зеленото е в заглавието на таблицата, не във фона на редовете
  */
-  .doc_Containers > .thread-opened > .listRows > table.listTable > tbody > tr,
-  .doc_Containers > .thread-opened > .listRows > table.listTable > tbody > tr:hover {
-    background-color: var(--ui-surface); }
-
 .thread-opened > div > table.listTable > tbody > tr > td {
   border-color: var(--ui-border); }
 
@@ -7031,7 +7040,7 @@ html.v2-embed body.narrow .aiChat-askFields div.richEdit textarea[name="question
           gap: 4px;
           padding: 4px 7px;
           min-height: 18px;
-          background: var(--ui-bg-muted);
+          background: var(--ui-shade);
           border-radius: 6px;
           color: var(--ui-text-soft); }
         .doc_Containers > .single-thread > .listRows > table.listTable > tbody > tr > td:first-child ul.history.summary li a:hover {
@@ -7141,8 +7150,110 @@ html.v2-embed body.narrow .aiChat-askFields div.richEdit textarea[name="question
     margin-right: 8px; }
 
 /*
- * отворена нишка: зеленият фон е в документите, а блоковете в тях са полупрозрачни и се смесват с него
+ * В нишката фонът под документа се променя при преход по #номер и при отворена нишка.
+ * Само подложките пропускат цвета му. Менютата и плаващите заглавия остават плътни.
  */
+@media screen {
+  .modern-v2 .single-thread .document {
+    --ui-doc-surface: color-mix(in srgb, var(--ui-surface) 60%, rgba(0, 0, 0, 0));
+    --ui-doc-accent: color-mix(in srgb, var(--ui-accent-soft) 75%, rgba(0, 0, 0, 0));
+    --ui-bg-soft: var(--ui-shade-soft);
+    --ui-bg-muted: var(--ui-shade);
+    --ui-bg-hover: var(--ui-control-hover);
+    --ui-disabled: var(--ui-shade);
+    --ui-section-bg: var(--ui-shade); }
+    .modern-v2 .single-thread .document table.listTable,
+    .modern-v2 .single-thread .document .vertical .formSection,
+    .modern-v2 .single-thread .document .vertical .formToolbar,
+    .modern-v2 .single-thread .document .tab-control:not(.alphabet) > .tab-page,
+    .modern-v2 .single-thread .document .summary-group,
+    .modern-v2 .single-thread .document .portal > .legend,
+    .modern-v2 .single-thread .document:has(.reportHolder) fieldset.detail-info {
+      background-color: var(--ui-doc-surface); }
+    .modern-v2 .single-thread .document table.listTable table.listTable,
+    .modern-v2 .single-thread .document .summary-group table.listTable,
+    .modern-v2 .single-thread .document .formSection table.listTable,
+    .modern-v2 .single-thread .document .listRows > table.listTable > tbody,
+    .modern-v2 .single-thread .document .listRows > table.listTable > tfoot,
+    .modern-v2 .single-thread .document .typeTable td:not(.formTypeTable),
+    .modern-v2 .single-thread .document:has(.reportHolder) fieldset.detail-info table.listTable {
+      background-color: rgba(0, 0, 0, 0); }
+    .modern-v2 .single-thread .document .custom-header-bg b,
+    .modern-v2 .single-thread .document td.td-clamp[style*="background:#fff;"] {
+      background-color: rgba(0, 0, 0, 0) !important; }
+    .modern-v2 .single-thread .document .border-table th,
+    .modern-v2 .single-thread .document .products-table th,
+    .modern-v2 .single-thread .document .quote-header td.gray-bg,
+    .modern-v2 .single-thread .document .custom-header-bg,
+    .modern-v2 .single-thread .document .custom-bg-block,
+    .modern-v2 .single-thread .document .cCode,
+    .modern-v2 .single-thread .document .job-head,
+    .modern-v2 .single-thread .document .jobByproductCaption,
+    .modern-v2 .single-thread .document .documentHtml th,
+    .modern-v2 .single-thread .document .lineFeature,
+    .modern-v2 .single-thread .document .sale-summary table .sum-th,
+    .modern-v2 .single-thread .document .lineSummary .sum-th,
+    .modern-v2 .single-thread .document .details .shipment-th,
+    .modern-v2 .single-thread .document .details .safeKeepingDetail,
+    .modern-v2 .single-thread .document .typeTable .formTypeTable,
+    .modern-v2 .single-thread .document .cell[style*="background-color:#eee"],
+    .modern-v2 .single-thread .document .blast-table > div[style^="background-color:#ddd"],
+    .modern-v2 .single-thread .document .reportTableDataTotal,
+    .modern-v2 .single-thread .document .newCol,
+    .modern-v2 .single-thread .document .stageCol,
+    .modern-v2 .single-thread .document td.wasteCol,
+    .modern-v2 .single-thread .document td.amountCell {
+      background-color: var(--ui-shade) !important; }
+    .modern-v2 .single-thread .document .groupList > a.group-link,
+    .modern-v2 .single-thread .document div.attachments .aHeader,
+    .modern-v2 .single-thread .document .reportLogHolder,
+    .modern-v2 .single-thread .document .jobWasteTotal,
+    .modern-v2 .single-thread .document .product-rel-tabs-info {
+      background-color: var(--ui-shade-soft); }
+    .modern-v2 .single-thread .document .groupList > a.group-link:hover {
+      background-color: var(--ui-shade); }
+    .modern-v2 .single-thread .document .reportDebugStats {
+      background-color: var(--ui-shade-soft) !important; }
+    .modern-v2 .single-thread .document .portal > .legend[style*="background-color:#ffc"],
+    .modern-v2 .single-thread .document .documentHtml tr {
+      background-color: rgba(255, 220, 0, 0.14) !important;
+      color: var(--ui-heading) !important; }
+    .modern-v2 .single-thread .document tr.group-by-field-row,
+    .modern-v2 .single-thread .document .costObjectCoverClassRow > td {
+      background-color: var(--ui-shade) !important;
+      color: var(--ui-heading) !important; }
+    .modern-v2 .single-thread .document form .vertical .formTitle {
+      background: linear-gradient(to right, var(--ui-doc-accent), var(--ui-shade-soft)) !important; }
+    .modern-v2 .single-thread .document .listFilter form .vertical .formTitle {
+      background: var(--ui-shade-soft) !important; }
+    .modern-v2 .single-thread .document .product-rel-tabs-info {
+      color: var(--ui-text); }
+
+    html:not(.v2-dark) .single-thread .document .belejka_container .belejka_header,
+    html:not(.v2-dark) .single-thread .document .belejka_container .bg_white {
+      background-color: var(--ui-doc-surface); }
+
+    html.v2-dark .single-thread .document tr.zebra0 {
+      background-color: rgba(0, 0, 0, 0); }
+    html.v2-dark .single-thread .document tr.zebra1 {
+      background-color: var(--ui-shade-soft); } }
+
+/*
+ * Отворена нишка със зелен фон вътре в документите.
+ */
+  @media screen {
+    .doc_Containers > .thread-opened > .listRows > table.listTable > thead > tr > th {
+        background: var(--ui-thread-opened); }
+      .doc_Containers > .thread-opened > .listRows > table.listTable > tbody > tr {
+        background: var(--ui-thread-opened) !important; }
+        .doc_Containers > .thread-opened > .listRows > table.listTable > tbody > tr > td,
+        .doc_Containers > .thread-opened > .listRows > table.listTable > tbody > tr > td:first-child {
+          background: rgba(0, 0, 0, 0); }
+      .doc_Containers > .thread-opened > .listRows > table.listTable .document {
+        background-color: rgba(0, 0, 0, 0); }
+      .doc_Containers > .thread-opened > .listRows > table.listTable .document .header[class*="state-"] {
+        background: linear-gradient(var(--ui-doc-tint, rgba(0, 0, 0, 0)), var(--ui-doc-tint, rgba(0, 0, 0, 0))), var(--ui-doc-surface) !important; } }
+
 /*
  * редът "видяно от" под документите
  */
@@ -8646,6 +8757,25 @@ fieldset.top-tab-content + fieldset.top-tab-content {
  * Общите стилове и отделните пакети все още задават цветове за светъл фон.
  */
 @media screen {
+  html.v2-dark table.listTable > tbody > tr > td[colspan][style*="background: #eee;"],
+      .modern-v2 .single-thread .document table.listTable > tbody > tr > td[colspan][style*="background: #eee;"],
+      html.v2-dark table.listTable > tbody > tr[style*="background-color:#eee;"],
+      .modern-v2 .single-thread .document table.listTable > tbody > tr[style*="background-color:#eee;"],
+      html.v2-dark table.listTable > tbody > tr[style="background-color:#eee"],
+      .modern-v2 .single-thread .document table.listTable > tbody > tr[style="background-color:#eee"],
+      html.v2-dark table.listTable > tbody > tr[style="background-color: #eee"],
+      .modern-v2 .single-thread .document table.listTable > tbody > tr[style="background-color: #eee"],
+      html.v2-dark table.listTable > tbody > tr[style="background-color:#efefef" i],
+      .modern-v2 .single-thread .document table.listTable > tbody > tr[style="background-color:#efefef" i] {
+        background-color: var(--ui-bg-muted) !important; }
+      html.v2-dark table.listTable > tbody > tr[style*="background-color:#f1f1f1;color:#777"],
+      .modern-v2 .single-thread .document table.listTable > tbody > tr[style*="background-color:#f1f1f1;color:#777"] {
+        background-color: var(--ui-bg-soft) !important;
+        color: var(--ui-text-muted) !important; }
+      html.v2-dark table.listTable > tbody > tr.group-by-field-row > td[style^="background-color:#dde8f3;"],
+      .modern-v2 .single-thread .document table.listTable > tbody > tr.group-by-field-row > td[style^="background-color:#dde8f3;"] {
+        background-color: var(--ui-doc-accent, var(--ui-accent-soft)) !important; }
+
   html.v2-dark {
     --ui-positive: #7de2a1;
     --ui-negative: #ff9197;
@@ -9158,15 +9288,8 @@ fieldset.top-tab-content + fieldset.top-tab-content {
     html.v2-dark .richtext-code-copy:focus {
       background-color: var(--ui-bg-hover);
       border-color: var(--ui-border-strong); }
-      html.v2-dark table.listTable > tbody > tr[style*="background-color:#eee;"],
-      html.v2-dark table.listTable > tbody > tr[style="background-color:#eee"],
-      html.v2-dark table.listTable > tbody > tr[style="background-color: #eee"],
-      html.v2-dark table.listTable > tbody > tr[style="background-color:#efefef" i],
       html.v2-dark table.listTable > tbody > tr[style="background-color:#aaa; color:white;"] {
         background-color: var(--ui-bg-muted) !important; }
-      html.v2-dark table.listTable > tbody > tr[style*="background-color:#f1f1f1;color:#777"] {
-        background-color: var(--ui-bg-soft) !important;
-        color: var(--ui-text-muted) !important; }
       html.v2-dark table.listTable > tbody > tr[style="background-color:#99ffff;"],
       html.v2-dark table.listTable > tbody > tr[style="background-color:#9ff"] {
         background-color: #193b40 !important; }
@@ -9182,10 +9305,6 @@ fieldset.top-tab-content + fieldset.top-tab-content {
         background-color: #203d34; }
       html.v2-dark table.listTable > tbody > tr[style="background-color:#fdd !important;"] > td {
         background-color: var(--ui-error-bg); }
-      html.v2-dark table.listTable > tbody > tr > td[colspan][style*="background: #eee;"] {
-        background-color: var(--ui-bg-muted) !important; }
-      html.v2-dark table.listTable > tbody > tr.group-by-field-row > td[style^="background-color:#dde8f3;"] {
-        background-color: var(--ui-accent-soft) !important; }
       html.v2-dark .listTable td > span[style="color:green"]:not(.richtext *),
       html.v2-dark .listTable td > span[style="color:green;"]:not(.richtext *),
       html.v2-dark .listTable td > i[style="float:left;color:green"],
@@ -9724,7 +9843,7 @@ fieldset.top-tab-content + fieldset.top-tab-content {
 
       .modern-v2 .v2-content:not(.printing) .document table.business-doc-summary-table > tbody > tr.nowrap:has(> td.info-right + td.aright:last-child > b:not(.lighterBold)):not(:has(~ tr.nowrap)) > td,
       .modern-v2 .v2-content:not(.printing) .document table[id="business-doc-summary-table"] > tbody > tr.nowrap:has(> td.info-right + td.aright:last-child > b:not(.lighterBold)):not(:has(~ tr.nowrap)) > td {
-        background-color: var(--ui-accent-soft) !important;
+        background-color: var(--ui-doc-accent, var(--ui-accent-soft)) !important;
         color: var(--ui-accent-text);
         font-weight: 600;
         padding-top: 6px !important;
