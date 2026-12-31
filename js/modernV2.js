@@ -259,6 +259,9 @@ function v2InitForms(labels) {
             var field = form.elements.namedItem(item.dataset.errorFor);
             if (!field) return;
             var controls = field instanceof RadioNodeList ? Array.from(field) : [field];
+            // Служебната празна стойност не е отделно поле с грешка.
+            controls = controls.filter(function (el) { return !el.classList.contains('emptyRadioValue'); });
+            if (!controls.length) return;
             var cell = controls[0].closest('.formElement, .formCell');
             if (!cell || controls.some(function (el) { return el.type === 'hidden' || !cell.contains(el); })) return;
 

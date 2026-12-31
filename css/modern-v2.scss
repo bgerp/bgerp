@@ -7180,7 +7180,7 @@ table.keylist.autoRadioGroup,
     }
     tr { display: contents; }
     br { display: none; }
-    input[type="radio"] { flex-shrink: 0; }
+    input.radiobutton { flex-shrink: 0; }
     label { white-space: normal; overflow-wrap: anywhere; }
 }
 

@@ -82,17 +82,32 @@ class core_tests_Html extends unit_Class
 
 
     /**
-     * Проверява добавянето на празна радио опция без зададен placeholder
+     * Без надпис липсата на избор не заема отделна клетка.
      */
     public static function test_AllowEmptyRadioWithoutPlaceholder(core_Html $Html)
     {
         $options = array('first' => 'Първа', 'second' => 'Втора');
         $html = $Html->createSmartSelect($options, 'choice', null, array('_isAllowEmpty' => true), 4, 4, 3)->getContent();
 
-        ut::expectEqual(substr_count($html, 'type="radio"'), 3);
-        ut::expectEqual(strpos($html, '>' . tr('Без избор') . '</label>') !== false, true);
+        ut::expectEqual(substr_count($html, 'type="radio"'), 2);
+        ut::expectEqual(substr_count($html, '<td '), 2);
+        ut::expectEqual(strpos($html, 'toggleRadioHolder') !== false, true);
+        ut::expectEqual(strpos($html, 'checked="checked"') === false, true);
+        ut::expectEqual(strpos($html, 'value=""') === false, true);
+
+        $options = array('' => (object) array('title' => ' '), 0 => 'Нула', 1 => 'Едно');
+        $html = $Html->createSmartSelect($options, 'choice', null, array(), 4)->getContent();
+        ut::expectEqual(strpos($html, 'checked="checked"') === false, true);
+        $html = $Html->createSmartSelect($options, 'choice', '0', array('onchange' => 'update();'), 4)->getContent();
+        ut::expectEqual(substr_count($html, 'checked="checked"'), 1);
+        ut::expectEqual(substr_count($html, 'onchange="update();"'), 2);
+        ut::expectEqual(strpos($html, 'onclick=') === false, true);
+
+        $options[''] = 'Автоматично';
+        $html = $Html->createSmartSelect($options, 'choice', '', array(), 4)->getContent();
+        ut::expectEqual(strpos($html, 'toggleRadioHolder') === false, true);
+        ut::expectEqual(strpos($html, '>Автоматично</label>') !== false, true);
         ut::expectEqual(self::hasCheckedEmptyRadio($html), true);
-        ut::expectEqual(self::hasGrayEmptyRadioLabel($html), true);
     }
 
 

@@ -3095,14 +3095,18 @@ function moveCursorToEnd(el) {
 function addCmdRefresh(form) {
 
     // Премахва Cmd дефиниции
-    $('[name^="Cmd[default]"]').remove();
-    $('[name^="Cmd[refresh]"]').remove();
+    $(form).find('[name^="Cmd[default]"], [name^="Cmd[refresh]"], [name="_emptyRadio[]"]').remove();
 
     var input = document.createElement("input");
     input.setAttribute("type", "hidden");
     input.setAttribute("name", "Cmd[refresh]");
     input.setAttribute("value", "1");
     form.appendChild(input);
+
+    // Само при refresh различаваме изрично изчистена група от пропуснато поле.
+    $(form).find('input.emptyRadioValue:enabled').each(function () {
+        $('<input type="hidden" name="_emptyRadio[]">').val(this.name).appendTo(form);
+    });
 }
 
 
@@ -3162,7 +3166,7 @@ function refreshForm(form, removeFields) {
         var filteredParams = params;
     } else {
         var filteredParams = params.filter(function (e) {
-            var name = /[^/[]*/.exec(e.name)[0];
+            var name = /[^/[]*/.exec(e.name === '_emptyRadio[]' ? e.value : e.name)[0];
 
             if ($.inArray(name, removeFields) == -1) {
                 return true;
@@ -3393,7 +3397,7 @@ function replaceFormData(frm, data) {
     });
 
     // Зареждаме JS файловете последователно
-    loadFiles(data.js, refreshForm.loadedFiles, frm, data.html);
+    loadFiles(data.js, refreshForm.loadedFiles, frm, data.html).done(radioButtonActions);
 
     // Забраняваме отново кеширането при зареждане по ajax
     $.ajaxSetup({cache: false});
@@ -3412,7 +3416,7 @@ function replaceFormData(frm, data) {
         if (this.name.indexOf('[') == -1 && this.name.indexOf('_') == -1) {
             var matchVisibleElements = ($('*[name="' + this.name + '"]').attr('type') != 'hidden');
             var matchSmartSelects = $('input[name="' + this.name + '"]').attr('type') == 'hidden' && $('select[data-hiddenname="' + this.name + '"]').length;
-            var prevElem = frm.find('input[name="' + this.name + '"][type="hidden"]')
+            var prevElem = frm.find('input[name="' + this.name + '"][type="hidden"]').not('.emptyRadioValue');
             var newElem = $('form').find('input[name="' + this.name + '"]');
             // елементи, които са със същата стойност, но от скрити стават видими
             var matchPrevHidden = prevElem.length && newElem.length && newElem.attr('type') != 'hidden' && prevElem.val() == newElem.val();
@@ -3432,8 +3436,6 @@ function replaceFormData(frm, data) {
             }
         }
     });
-
-    radioButtonActions();
 
     // Показваме нормален курсур
     frm.css('cursor', 'default');
@@ -5236,6 +5238,7 @@ function render_html(data) {
             // Добавяме след последния запис
             idObj.append(html);
         }
+        initToggleRadios(idObj);
     }
 
     // Зареждаме CSS файловете
@@ -6459,10 +6462,72 @@ Experta.prototype.saveBodyId = function () {
 };
 
 
-/*
-    задава началната стойност на радио групите
+/**
+ * Само избраната опция е чекбокс. При празна група изпращаме точно една
+ * празна стойност и при нормален submit, и при serializeArray() за AJAX.
  */
+function syncToggleRadio(group, selected, pendingClick) {
+    group.querySelectorAll('input.radiobutton').forEach(function (input) {
+        if (input !== selected) {
+            input.checked = false;
+        }
+        // Смяната на типа на натиснатия бутон преди change потиска събитието.
+        if (input !== pendingClick) {
+            input.type = input === selected ? 'checkbox' : 'radio';
+        }
+    });
+    group.querySelector('.emptyRadioValue').disabled = !!selected;
+}
+
+
+function toggleRadioAction(event) {
+    const input = event.target;
+    if (!input.matches('input.radiobutton')) return;
+
+    if (event.type === 'keydown') {
+        const step = {ArrowLeft: -1, ArrowUp: -1, ArrowRight: 1, ArrowDown: 1}[event.key];
+        if (!step || event.altKey || event.ctrlKey || event.metaKey) return;
+
+        // Чекбоксът е извън нативната навигация със стрелки на радиогрупата.
+        const inputs = $(this).find('input.radiobutton:enabled:visible');
+        const index = inputs.index(input);
+        if (index < 0) return;
+        event.preventDefault();
+        const next = inputs[(index + step + inputs.length) % inputs.length];
+        next.focus();
+        if (next !== input) next.click();
+        return;
+    }
+
+    syncToggleRadio(this, input.checked ? input : null, event.type === 'click' ? input : null);
+}
+
+
+function initToggleRadios(root) {
+    $(root).find('.toggleRadioHolder').each(function () {
+        const first = this.querySelector('input.radiobutton');
+        if (!first) return;
+
+        if (!this.querySelector('.emptyRadioValue')) {
+            $('<input type="hidden" class="emptyRadioValue" value="">').attr('name', first.name).appendTo(this);
+        }
+        syncToggleRadio(this, this.querySelector('input.radiobutton:checked'));
+        // Преди onchange на полето: филтърът или refreshForm четат формата веднага.
+        this.addEventListener('click', toggleRadioAction, true);
+        this.addEventListener('change', toggleRadioAction, true);
+        this.addEventListener('keydown', toggleRadioAction);
+    });
+}
+
+
+document.addEventListener('reset', function (event) {
+    setTimeout(function () { initToggleRadios(event.target); }, 0);
+});
+
+
+/** Задава началната стойност на радиогрупите и след подмяна на формата. */
 function radioButtonActions() {
+    initToggleRadios(document);
 
     setTimeout(function () {
         // Маркирай първия бутон, ако не е allowEmpty и няма маркиран в групата
@@ -6475,8 +6540,8 @@ function radioButtonActions() {
             }
         });
 
-        // При allowEmpty празната опция е видима и представя липсата на избрана стойност
-        $('.allowEmptyRadioHolder').each(function () {
+        // Групите с изричен надпис като „Всички“ запазват празната си опция.
+        $('.allowEmptyRadioHolder:not(.toggleRadioHolder)').each(function () {
             const radiosInGroup = $(this).find('input[type="radio"]:visible');
             if (!radiosInGroup.filter(':checked').length) {
                 radiosInGroup.filter('[value=""]').first().prop('checked', true);
@@ -7256,7 +7321,7 @@ function render_markSelectedChecboxes() {
     var checkboxIdNameTime = null;
     var isChecked = null;
     var checkboxParent = null;
-    $('input[type="checkbox"]').click(function (e) {
+    $('input[type="checkbox"]:not(.radiobutton)').click(function (e) {
 
         if (e.shiftKey && e.originalEvent) {
             var currentTableInst = $('#' + $(this).attr('id')).parents("table:first");
@@ -7270,7 +7335,7 @@ function render_markSelectedChecboxes() {
                 if (diff <= 30) {
                     var parentTable = $('#' + checkboxIdName).parents("table:first");
 
-                    var allCheckboxes = $('input[type="checkbox"]', parentTable);
+                    var allCheckboxes = $('input[type="checkbox"]:not(.radiobutton)', parentTable);
 
                     var isRightWay = true;
                     for (var i = 0; i < allCheckboxes.length; i++) {
@@ -7986,7 +8051,7 @@ function copyPlaceholderAsValOnClick() {
 function getHideableListFilterRows($rows) {
     return $rows.filter(function () {
         return !$(this).find('.select2-src, select, input[type="text"], input:checked').is(function () {
-            if (this.type === 'checkbox') return true;
+            if (this.type === 'checkbox' && !this.classList.contains('radiobutton')) return true;
             var value = $(this).val();
             if (this.type === 'text') return value.trim() !== '';
             return value && value !== 'all' && value.length > 0;

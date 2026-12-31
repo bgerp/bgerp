@@ -217,11 +217,18 @@ class core_Form extends core_FieldSet
             return false;
         }
         
+        // При refresh пропуснатите полета запазват стойността си. Отмаркираната
+        // радиогрупа обаче трябва да изчисти и вече зададена стойност.
+        $emptyRadios = $this->cmd === 'refresh' ? (array) Request::get('_emptyRadio', false) : array();
+
         foreach ($fields as $name => $field) {
 
             expect($this->fields[$name], "Липсващо поле във формата '{$name}'");
 
             $value = Request::get($name, false);
+            $clearRadio = $value === '' && in_array($name, $emptyRadios, true)
+                && empty($field->mandatory) && empty($field->type->params['isReadOnly'])
+                && (!empty($field->type->params['allowEmpty']) || isset($field->options['']) || isset($field->type->options['']));
             $captions = str_replace('->', '|* » |', $field->caption);
             
             // Ако $silent, не сме критични към празните стойности
@@ -261,12 +268,7 @@ class core_Form extends core_FieldSet
             }
             
             // Предаваме някои свойства на полето на типа
-            $options = $field->options ?? null;
-            
-            // Ако във формата има опции, те отиват в типа
-            if (countR($options)) {
-                $type->options = $options;
-            }
+            $options = self::getInputOptions($field, $value);
             
             // Правим проверка, дали избраната стойност е от множеството
             if (is_array($options) && !is_a($type, 'type_Key') && !is_a($type, 'type_Key2')) {
@@ -348,7 +350,7 @@ class core_Form extends core_FieldSet
                 $this->setErrorFromResult($result, $field, $name);
             }
 
-            if ($this->cmd != 'refresh' || is_array($value) || strlen($value ?? '')) {
+            if ($this->cmd != 'refresh' || $clearRadio || is_array($value) || strlen($value ?? '')) {
                 $this->rec->{$name} = $value;
             }
         }
@@ -360,6 +362,26 @@ class core_Form extends core_FieldSet
         }
 
         return $this->rec;
+    }
+
+
+    /**
+     * Предава опциите на типа. Само за проверката добавяме и празния избор,
+     * който createSmartSelect предлага при allowEmpty и setOptions без ключ ''.
+     */
+    private static function getInputOptions($field, $value)
+    {
+        $options = $field->options ?? null;
+        if (countR($options)) {
+            $field->type->options = $options;
+        }
+        if ($value === '' && is_array($options) && $options && !array_key_exists('', $options)
+            && empty($field->mandatory) && !empty($field->type->params['allowEmpty'])
+            && empty($field->type->params['isReadOnly'])) {
+            $options[''] = '';
+        }
+
+        return $options;
     }
     
     
@@ -432,12 +454,7 @@ class core_Form extends core_FieldSet
             $type = $field->type;
             
             // Предаваме някои свойства на полето на типа
-            $options = $field->options ?? null;
-            
-            // Ако във формата има опции, те отиват в типа
-            if (countR($options)) {
-                $type->options = $options;
-            }
+            $options = self::getInputOptions($field, $value);
             
             // Правим проверка, дали избраната стойност е от множеството
             if (is_array($options) && !is_a($type, 'type_Key') && !is_a($type, 'type_Key2')) {
@@ -976,6 +993,9 @@ class core_Form extends core_FieldSet
                 // Рендиране на select или input полето
                 $optionsCount = countR($options);
                 $type->params['isHorizontal'] = $isHorizontal;
+                if (!empty($field->mandatory) && ($optionsCount || $type instanceof type_Enum || $type instanceof type_Key)) {
+                    $attr['#mandatory'] = true;
+                }
                 if ($type instanceof type_Key2) {
                     // И вертикалните филтри са GET. При общ ред пазим размера и на двете полета.
                     $attr['#keepWidth'] = $isGet || !empty($field->width) || !empty($field->inlineTo)

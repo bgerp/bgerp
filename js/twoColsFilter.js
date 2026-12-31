@@ -238,7 +238,7 @@ function render_setTwoColsFilterWidth() {
     });
     // Бутонът и надписът се пренасят заедно, без да се губят обработчиците им.
     $('.twoColsFilter .allowEmptyRadioHolder, .twoColsFilter .notAllowEmptyRadioHolder')
-        .find('input[type=radio]').each(function () {
+        .find('input.radiobutton').each(function () {
             var $radio = $(this);
             var $label = $radio.next('label');
             if ($label.length && !$radio.parent().hasClass('twoColsFilterRadioOption')) {
@@ -246,7 +246,7 @@ function render_setTwoColsFilterWidth() {
             }
             var $cell = $radio.closest('td');
             if ($cell.closest('table').hasClass('keylist')) {
-                var position = $cell.find('input[type=radio]').index(this);
+                var position = $cell.find('input.radiobutton').index(this);
                 $radio.parent('.twoColsFilterRadioOption').css('order',
                     position * $cell.siblings().addBack().length + $cell.index());
             }
@@ -524,7 +524,7 @@ function render_setTwoColsFilterWidth() {
                     });
             }
             var captionWidth = Math.ceil($copy.find('.formFieldCaption').first().outerWidth());
-            var radioSafety = !excludeChoices && $copy.find('input[type=radio]').length ? 2 : 0;
+            var radioSafety = !excludeChoices && $copy.find('input[type=radio], input.radiobutton').length ? 2 : 0;
 
             return {
                 caption: captionWidth,

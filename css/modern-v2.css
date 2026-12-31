@@ -7771,8 +7771,8 @@ table.keylist.autoRadioGroup,
   table.keylist.autoRadioGroup br,
   .narrow.modern-v2 .listFilter table.keylist:has(.twoColsFilterRadioOption) br {
     display: none; }
-  table.keylist.autoRadioGroup input[type="radio"],
-  .narrow.modern-v2 .listFilter table.keylist:has(.twoColsFilterRadioOption) input[type="radio"] {
+  table.keylist.autoRadioGroup input.radiobutton,
+  .narrow.modern-v2 .listFilter table.keylist:has(.twoColsFilterRadioOption) input.radiobutton {
     flex-shrink: 0; }
   table.keylist.autoRadioGroup label,
   .narrow.modern-v2 .listFilter table.keylist:has(.twoColsFilterRadioOption) label {

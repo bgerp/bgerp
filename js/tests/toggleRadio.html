@@ -1,0 +1,121 @@
+<!doctype html>
+<!-- Open in a browser. No installation, login or data required. -->
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>bgERP optional radio groups</title>
+<link rel="stylesheet" href="../../css/common.css">
+<link rel="stylesheet" href="../../css/modern-v2.css">
+<link rel="stylesheet" href="../../css/twoColsFilter.css">
+<body class="wide modern-theme modern-v2">
+<pre id="report">Running…</pre>
+<main class="v2-content">
+    <div class="twoColsFilter"><div class="listFilter">
+        <form id="filter" method="get">
+            <table class="vFormField"><tr class="toggable"><td class="formElement">
+                <div class="allowEmptyRadioHolder toggleRadioHolder">
+                    <input class="radiobutton" type="radio" name="choice" value="all" id="all"><label for="all">All</label>
+                    <input class="radiobutton" type="radio" name="choice" value="0" id="zero"><label for="zero">Zero</label>
+                </div>
+            </td></tr></table>
+        </form>
+    </div></div>
+    <form id="edit" method="post">
+        <div class="vertical">
+            <div class="formError"><ul><li data-error-for="choice">Invalid choice</li></ul></div>
+            <table class="formTable"><tr><td class="formElement">
+                <div class="allowEmptyRadioHolder toggleRadioHolder">
+                    <input class="radiobutton" type="radio" name="choice" value="a" checked id="a"><label for="a">A</label>
+                    <input class="radiobutton" type="radio" name="choice" value="b" id="b"><label for="b">B</label>
+                </div>
+                <div class="allowEmptyRadioHolder">
+                    <input class="radiobutton" type="radio" name="status" value="" checked>All
+                    <input class="radiobutton" type="radio" name="status" value="new">New
+                </div>
+                <div class="notAllowEmptyRadioHolder">
+                    <input class="radiobutton" type="radio" name="required" value="yes" checked>Yes
+                </div>
+            </td></tr></table>
+        </div>
+    </form>
+</main>
+<script src="../../jquery/3.7.1/jquery.min.js"></script>
+<script src="../efCommon.js"></script>
+<script src="../twoColsFilter.js"></script>
+<script src="../modernV2.js"></script>
+<script>
+    const find = selector => document.querySelector(selector);
+    function check(ok, label) {
+        if (!ok) throw Error(label);
+    }
+    function checkValue(form, expected) {
+        const values = new FormData(form).getAll('choice');
+        const ajax = $(form).serializeArray().filter(item => item.name === 'choice');
+        check(values.length === 1 && values[0] === expected, 'FormData: ' + expected);
+        check(ajax.length === 1 && ajax[0].value === expected, 'AJAX: ' + expected);
+        const checked = form.querySelectorAll('input.radiobutton[type=checkbox]:checked');
+        check(expected === '' ? !checked.length : checked.length === 1 && checked[0].value === expected, 'Checked option');
+    }
+    async function run() {
+        const filter = find('#filter'), edit = find('#edit');
+        const replacement = edit.outerHTML;
+        const changes = [];
+        radioButtonActions();
+        radioButtonActions();
+        v2InitForms({});
+        check(find('#a').getAttribute('aria-invalid') === 'true', 'Inline error with an empty value input');
+        checkValue(filter, '');
+        checkValue(edit, 'a');
+        filter.onchange = () => changes.push(new FormData(filter).get('choice'));
+        find('label[for=zero]').click();
+        checkValue(filter, '0');
+        checkValue(edit, 'a');
+        render_setTwoColsFilterWidth();
+        check(find('#zero').closest('.twoColsFilterRadioOption'), 'Wrap the selected option and its label');
+        check(!getHideableListFilterRows($('#filter tr.toggable')).length, 'Keep a filter on zero visible');
+        find('#zero').dispatchEvent(new KeyboardEvent('keydown', {key:'ArrowLeft', bubbles:true, cancelable:true}));
+        checkValue(filter, 'all');
+        check(getHideableListFilterRows($('#filter tr.toggable')).length, 'All does not restrict the filter');
+        find('#all').click();
+        checkValue(filter, '');
+        check(JSON.stringify(changes) === '["0","all",""]', 'One change with the final value per action');
+        find('#b').click();
+        checkValue(edit, 'b');
+        find('#b').click();
+        checkValue(edit, '');
+        const ajax = $.ajax;
+        const requests = [];
+        $.ajax = options => {
+            requests.push(new URLSearchParams(options.data));
+            return $.Deferred().promise();
+        };
+        try {
+            refreshForm(edit);
+            refreshForm(edit, ['choice']);
+        } finally {
+            $.ajax = ajax;
+            edit.inert = false;
+        }
+        check(requests[0].get('choice') === '' && requests[0].get('_emptyRadio[]') === 'choice',
+            'Refresh includes the cleared field');
+        check(!requests[1].has('choice') && !requests[1].has('_emptyRadio[]'), 'Skip the removed field entirely');
+        check(!filter.querySelector('[name="_emptyRadio[]"]'), 'Keep forms independent');
+        edit.reset();
+        await new Promise(resolve => setTimeout(resolve, 0));
+        checkValue(edit, 'a');
+        replaceFormData($(edit), {html:replacement, js:[], css:[], url:location.href});
+        find('#a').click();
+        checkValue(find('#edit'), '');
+        for (const name of ['required', 'status']) {
+            const input = find('input[name=' + name + ']:checked');
+            input.click();
+            check(input.type === 'radio' && input.checked, 'Preserve ' + name);
+        }
+    }
+    run().then(() => find('#report').textContent = 'OK', error => {
+        find('#report').textContent = 'FAIL ' + error.message;
+        throw error;
+    });
+</script>
+</body>
+</html>
