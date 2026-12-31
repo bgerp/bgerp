@@ -108,6 +108,7 @@ class Mode
 class dt
 {
     public static function mysql2verbal($value, $format) { return $value; }
+    public static function mysql2timestamp($value) { return strtotime($value); }
     public static function now() { return '2026-01-03 12:00:00'; }
     public static function verbal2Mysql() { return self::now(); }
 }
@@ -231,6 +232,8 @@ foreach (array(array(), array('current')) as $index => $selection) {
     SharingFixture::check(empty($data->versionUserFields), 'Latest version must retain normal sharing');
     $actual = renderSharing($data);
     SharingFixture::check(strip_tags($actual) === $expected && substr_count($actual, 'data-read-at=') === 2, 'Unexpected latest sharing: ' . $actual);
+    preg_match_all('/data-read-ts=["\'](\d+)["\']/', $actual, $timestamps);
+    SharingFixture::check(array_map('intval', $timestamps[1]) === array(strtotime('2026-01-01 12:30:00'), strtotime('2026-01-02 12:30:00')), 'Only readers must have their first-view timestamps');
 }
 
 $data = prepareSharing(15, array(1), $history, $current);

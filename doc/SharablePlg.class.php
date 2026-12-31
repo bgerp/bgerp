@@ -233,7 +233,10 @@ class doc_SharablePlg extends core_Plugin
                 // Кешът на документа запазва и текстовата дата за класическия изглед.
                 $hint = tr('Прочетено на||Read on') . ' ' . strip_tags(dt::mysql2verbal($seenDate, 'd.m.Y H:i'));
                 $date = mb_strtolower(dt::mysql2verbal($seenDate, 'smartTime'));
-                $readTime = ht::createElement('span', array('data-read-at' => $hint), " ({$date})");
+                $readTime = ht::createElement('span', array(
+                    'data-read-at' => $hint,
+                    'data-read-ts' => dt::mysql2timestamp($seenDate),
+                ), " ({$date})");
             }
 
             $html[] = "<span class='share-recipient'><span style='color:var(--ui-emphasis, black);'>{$nick}</span>{$readTime}</span>";
