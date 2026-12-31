@@ -102,6 +102,7 @@ class aida_Turns extends core_Manager
     /** Обясненията на отказите за питащия */
     const ERRORS = array(
         'no_subscription' => 'Няма наличен абонамент за Аида.',
+        'not_serving' => 'Сървърът на Аида в момента не обслужва други инсталации. Обърнете се към администратора.',
         'conflict' => 'Разговорът е променен междувременно. Отворете го отново.',
         'not_found' => 'Сървърът вече няма този разговор. Започнете нов.',
         'invalid_params' => 'Въпросът не може да бъде изпратен до сървъра на Аида.',
@@ -453,7 +454,10 @@ class aida_Turns extends core_Manager
 
             return $error['code'];
         }
-        if (!empty($error['retryable'])) {
+        // При спряно обслужване не чакаме неприет въпрос или тема. Задачите по разписание опитват пак.
+        $refused = $operation === 'turn.submit' && $error['code'] === 'not_serving'
+            && in_array($rec->kind, array('chat', 'subject'), true) && empty($rec->progress['maybeSent']);
+        if (!$refused && !empty($error['retryable'])) {
             self::save($rec, 'lastError');
 
             return $error['code'];
