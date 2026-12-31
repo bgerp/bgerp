@@ -16,7 +16,7 @@
     	</tr>
     	<!--ET_END group-->
     	<tr>
-    		<td>&nbsp;-&nbsp;</td>
+    		<td class='nowrap'>&nbsp;-&nbsp;</td>
     		<td class="nowrap">[#paramId#]:</td>
     		<td style='padding-left:5px;'><span class="paramVal">[#paramValue#]</span></td>
     		<td>[#tools#]</td>
