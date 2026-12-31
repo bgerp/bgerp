@@ -473,8 +473,11 @@ class aida_Turns extends core_Manager
     protected static function submit($rec, $params)
     {
         $res = self::submitTo($rec, $params);
-        if (empty($res['error']['notSent']) && ($res['error']['code'] ?? null) !== 'busy') return $res;
         if ($rec->sessionId || !empty($rec->progress['maybeSent'])) return $res;
+        // При спряно обслужване основният отказва още преди да приеме въпроса или темата.
+        $code = $res['error']['code'] ?? null;
+        $stopped = $code === 'not_serving' && !$rec->serverId && in_array($rec->kind, array('chat', 'subject'), true);
+        if (empty($res['error']['notSent']) && $code !== 'busy' && !$stopped) return $res;
         $otherId = aida_Servers::getOtherId($rec->serverId);
         if ($otherId == $rec->serverId) return $res;
         $rec->serverId = $otherId;
