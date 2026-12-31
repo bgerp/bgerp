@@ -51,7 +51,7 @@ class type_Text extends core_Type
             setPartIfNot($attr, 'rows', $this->params['rows'] ?? null, 10);
         }
         
-        $attr['class'] .= ' w100';
+        $attr['class'] = ($attr['class'] ?? '') . ' w100';
         
         // Сигнализиране на потребителя, ако въведе по-дълъг текст от допустимото
         $size = $this->params['size'] ??  $this->params[0] ?? $this->dbFieldLen;

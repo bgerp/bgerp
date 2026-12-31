@@ -54,7 +54,7 @@ class location_Type extends type_Varchar
      */
     public function renderInput_($name, $value = '', &$attr = array())
     {
-        $attr['class'] .= ' lnglat';
+        $attr['class'] = ($attr['class'] ?? '') . ' lnglat';
         
         if (empty($attr['id'])) {
             if (empty($attr['name'])) {

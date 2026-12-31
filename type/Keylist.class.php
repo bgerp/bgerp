@@ -391,7 +391,7 @@ class type_Keylist extends core_Type
             $keyListClass .= ' keylist-wide';
         }
         
-        $attr['class'] .= ' ' . $keyListClass ;
+        $attr['class'] = ($attr['class'] ?? '') . ' ' . $keyListClass;
         $tpl = HT::createElement('table', $attr, $html);
         jquery_Jquery::run($tpl, 'keylistActions();', true);
         jquery_Jquery::run($tpl, 'checkForHiddenGroups();', true);
