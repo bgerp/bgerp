@@ -70,7 +70,8 @@ function v2Init(comboLabels, cellLabels, editorCss, uiLabels) {
     });
 
     $(document).on('click', function (e) {
-        if (!$(e.target).closest('.v2-dropdown').length) {
+        // Контекстното меню на известие от списъка не затваря списъка.
+        if (!$(e.target).closest('.v2-dropdown, .iw-contextMenu').length) {
             v2CloseDropdowns();
         }
         if (!$(e.target).closest('.v2-search').length) {
@@ -648,6 +649,7 @@ function v2InitNotifications() {
                         if (item.context) $link.attr(item.context);
                         $link.append($('<time>').attr('title', item.time).text(item.hour), $('<span>').text(item.msg));
                         group.appendChild($link[0]);
+                        bindContextMenu($link, item);
                     });
                 }
                 $status.text(currentItems.length ? '' : labels.empty);
@@ -658,6 +660,20 @@ function v2InitNotifications() {
                 }
             })
             .fail(failed);
+    }
+
+    // Без класа ajaxContext, за да не ги закача повторно getContextMenuFromAjax() след AJAX в портала.
+    function bindContextMenu($link, item) {
+        if (!item.menuId || !item.menuUrl || typeof $.fn.contextMenu !== 'function' || typeof openAjaxMenu !== 'function') return;
+        if (!document.getElementById(item.menuId)) {
+            $('<div class="modal-toolbar" data-sizestyle="context" data-position="context">')
+                .attr('id', item.menuId).css({'min-height': '60px', 'min-width': '140px'}).appendTo('body');
+        }
+        // Плъгинът търси менюто по data-id на реда.
+        $link.attr({'data-id': item.menuId, 'data-url': item.menuUrl});
+        // Съдържанието се зарежда при натискане, за да е готово при отваряне на менюто.
+        $link.one('mousedown touchstart', function () { openAjaxMenu(this); });
+        $link.contextMenu('#' + item.menuId, {triggerOn: 'contextmenu', sizeStyle: 'context', displayAround: 'cursor'});
     }
 
     function modifiedClick(e) {
