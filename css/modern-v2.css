@@ -10379,6 +10379,51 @@ fieldset.top-tab-content + fieldset.top-tab-content {
 @media screen {
   .modern-v2 .singleView > .toolbar + br:has(+ div > h2:first-child) {
       display: none; }
+      .modern-v2 .singleView :is(h1, h2, h3, h2 > div):not(.richtext *)[class^="state-"],
+      .modern-v2 .singleView :is(h1, h2, h3, h2 > div):not(.richtext *)[class*=" state-"] {
+        --ui-state: #6b7280;
+        background-color: rgba(0, 0, 0, 0) !important;
+        background-color: color-mix(in srgb, var(--ui-state) 8%, rgba(0, 0, 0, 0)) !important;
+        box-shadow: inset 4px 0 0 var(--ui-state);
+        border-radius: 6px;
+        padding: 6px 12px !important;
+        overflow-wrap: anywhere;
+        color: var(--ui-heading) !important; }
+        .modern-v2 .singleView :is(h1, h2, h3, h2 > div):not(.richtext *)[class^="state-"]:has(> :is(b[style^="color:green"], span[style^="color:green"], span.green)),
+        .modern-v2 .singleView :is(h1, h2, h3, h2 > div):not(.richtext *)[class*=" state-"]:has(> :is(b[style^="color:green"], span[style^="color:green"], span.green)) {
+          color: var(--ui-text-soft) !important;
+          font-weight: 500; }
+        .modern-v2 .singleView :is(h1, h2, h3, h2 > div):not(.richtext *)[class^="state-"] > :is(b[style^="color:green"], span[style^="color:green"], span.green),
+        .modern-v2 .singleView :is(h1, h2, h3, h2 > div):not(.richtext *)[class*=" state-"] > :is(b[style^="color:green"], span[style^="color:green"], span.green) {
+          color: var(--ui-heading) !important;
+          font-weight: 700; }
+      .modern-v2 .singleView :is(h1, h2, h3, h2 > div):not(.richtext *).state-draft {
+        --ui-state: #0891b2; }
+      .modern-v2 .singleView :is(h1, h2, h3, h2 > div):not(.richtext *).state-active {
+        --ui-state: #ea7a12; }
+      .modern-v2 .singleView :is(h1, h2, h3, h2 > div):not(.richtext *).state-opened {
+        --ui-state: #16a34a; }
+      .modern-v2 .singleView :is(h1, h2, h3, h2 > div):not(.richtext *).state-pending {
+        --ui-state: #9333ea; }
+      .modern-v2 .singleView :is(h1, h2, h3, h2 > div):not(.richtext *).state-stopped,
+      .modern-v2 .singleView :is(h1, h2, h3, h2 > div):not(.richtext *).state-blocked,
+      .modern-v2 .singleView :is(h1, h2, h3, h2 > div):not(.richtext *).state-paused {
+        --ui-state: #c98a00; }
+      .modern-v2 .singleView :is(h1, h2, h3, h2 > div):not(.richtext *).state-rejected,
+      .modern-v2 .singleView :is(h1, h2, h3, h2 > div):not(.richtext *).state-error-email {
+        --ui-state: #dc2626; }
+      .modern-v2 .singleView :is(h1, h2, h3, h2 > div):not(.richtext *).state-waiting {
+        --ui-state: #65a30d; }
+      .modern-v2 .singleView :is(h1, h2, h3, h2 > div):not(.richtext *).state-wakeup {
+        --ui-state: #15803d; }
+      .modern-v2 .singleView :is(h1, h2, h3, h2 > div):not(.richtext *).state-free {
+        --ui-state: #0284c7; }
+      .modern-v2 .singleView :is(h1, h2, h3, h2 > div):not(.richtext *).state-locked {
+        --ui-state: #eab308; }
+      .modern-v2 .singleView :is(h1, h2, h3, h2 > div):not(.richtext *).state-template {
+        --ui-state: #4f46e5; }
+      .modern-v2 .singleView :is(h1, h2, h3, h2 > div):not(.richtext *).state-hidden {
+        --ui-state: #b58900; }
     .modern-v2 .singleView > div > h2:first-child + .listTable {
       border: 1px solid var(--ui-border) !important;
       border-radius: 8px;

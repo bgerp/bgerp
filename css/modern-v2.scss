@@ -9320,6 +9320,45 @@ fieldset.top-tab-content + fieldset.top-tab-content {
         // Разстоянието до заглавието идва от самото него; празният ред го удвоява
         .singleView > .toolbar + br:has(+ div > h2:first-child) { display: none; }
 
+        // plg_State2 задава класа на заглавието, а plg_State обвива текста му в div.
+        // Интерполацията запазва запетаите в :is() при компилиране с PHPSass.
+        $single-heading: ":is(h1, h2, h3, h2 > div):not(.richtext *)";
+        $single-name: ':is(b[style^="color:green"], span[style^="color:green"], span.green)';
+        .singleView #{$single-heading} {
+            &[class^="state-"], &[class*=" state-"] {
+                --ui-state: #{$st-closed};
+                background-color: transparent !important;
+                background-color: color-mix(in srgb, var(--ui-state) 8%, transparent) !important;
+                box-shadow: inset $row-stripe-width 0 0 var(--ui-state);
+                border-radius: $ui-radius-sm;
+                padding: 6px 12px !important;
+                overflow-wrap: anywhere;
+                color: $ui-heading !important;
+
+                // Различаваме името от вида на записа без фиксирания зелен цвят от core_Master.
+                &:has(> #{$single-name}) {
+                    color: $ui-text-soft !important;
+                    font-weight: 500;
+                }
+                > #{$single-name} {
+                    color: $ui-heading !important;
+                    font-weight: 700;
+                }
+            }
+            &.state-draft { --ui-state: #{$st-draft}; }
+            &.state-active { --ui-state: #{$st-active}; }
+            &.state-opened { --ui-state: #{$st-opened}; }
+            &.state-pending { --ui-state: #{$st-pending}; }
+            &.state-stopped, &.state-blocked, &.state-paused { --ui-state: #{$st-stopped}; }
+            &.state-rejected, &.state-error-email { --ui-state: #{$st-rejected}; }
+            &.state-waiting { --ui-state: #{$st-waiting}; }
+            &.state-wakeup { --ui-state: #{$st-wakeup}; }
+            &.state-free { --ui-state: #{$st-free}; }
+            &.state-locked { --ui-state: #{$st-locked}; }
+            &.state-template { --ui-state: #{$st-template}; }
+            &.state-hidden { --ui-state: #{$st-hidden}; }
+        }
+
         .singleView > div > h2:first-child + .listTable {
             border: 1px solid $ui-border !important;
             border-radius: $ui-radius;
