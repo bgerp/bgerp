@@ -181,7 +181,8 @@ class cms_themes_cards_Theme extends cms_FancyTheme
 
 
     /**
-     * Функциите са в CommerceForms.js, затова без него не се викат
+     * Функциите са в CommerceForms.js, затова без него не се викат. Файлът е отложен и в браузъра
+     * може да не се зареди (мрежа, блокер) - тогава страницата остава без подобренията, без JS грешка.
      */
     public function getScripts($section, $jsFiles)
     {
@@ -190,12 +191,18 @@ class cms_themes_cards_Theme extends cms_FancyTheme
             return array();
         }
 
-        return array(
-            'commerceLanguages' => 'initCommerceLanguages();',
-            'commerceSearch' => 'initCommerceSearch(' . json_encode(tr('Изчисти търсенето')) . ');',
-            'commerceNavigation' => 'initCommerceNavigation(' . json_encode(tr('Меню')) . ', ' . json_encode(tr('Категории и филтри')) . ', ' . json_encode(tr('Категории')) . ');',
-            'commerceLogin' => 'initCommerceLogin(' . json_encode(tr('Покажи паролата')) . ', ' . json_encode(tr('Скрий паролата')) . ');',
+        $calls = array(
+            'commerceLanguages' => array('initCommerceLanguages', array()),
+            'commerceSearch' => array('initCommerceSearch', array(tr('Изчисти търсенето'))),
+            'commerceNavigation' => array('initCommerceNavigation', array(tr('Меню'), tr('Категории и филтри'), tr('Категории'))),
+            'commerceLogin' => array('initCommerceLogin', array(tr('Покажи паролата'), tr('Скрий паролата'))),
         );
+        $scripts = array();
+        foreach ($calls as $key => list($function, $args)) {
+            $scripts[$key] = "if (typeof {$function} === 'function') {$function}(" . implode(', ', array_map('json_encode', $args)) . ');';
+        }
+
+        return $scripts;
     }
 
 
