@@ -1556,6 +1556,10 @@ abstract class deals_CustomsDeclarationMaster extends deals_DealBase
                     $row->{$fld} = ht::styleNumber($mvc->getFieldType($fld)->toVerbal($totals[$fld]), $totals[$fld]);
                 }
             }
+
+            // Без плащания платеното е 0 в сиво
+            $amountPaid = round($rec->amountPaid ?? 0, 2);
+            $row->amountPaid = ht::styleNumber($mvc->getFieldType('amountPaid')->toVerbal($amountPaid), $amountPaid);
         }
 
         if (isset($fields['-list']) || isset($fields['-single'])) {
