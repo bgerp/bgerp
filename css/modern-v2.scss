@@ -6624,6 +6624,7 @@ html.v2-embed body.narrow .aiChat-askFields div.richEdit textarea[name="question
 
 /* На телефон ширината на филтъра се определя от картата, включително във вложени табове.
    Select2 и общият скрипт задават ширина и максимална ширина в пиксели върху самия елемент. */
+// Вертикалните филтри са с клетки .formCell, а хоризонталните (напр. в папка) - с .hFormField.
 .narrow.modern-v2 .listFilter {
     > form {
         box-sizing: border-box;
@@ -6633,8 +6634,14 @@ html.v2-embed body.narrow .aiChat-askFields div.richEdit textarea[name="question
         table-layout: fixed;
         width: 100%;
     }
+    // Полетата запълват реда си, но в хоризонталния филтър не се разтягат през целия екран.
+    .hFormField {
+        max-width: 300px;
+    }
     .formCell > input[type="text"]:not(.combo),
+    .hFormField > input[type="text"]:not(.combo),
     .formCell > select:not(.select2-hidden-accessible):not(.combo),
+    .hFormField > select:not(.select2-hidden-accessible):not(.combo),
     select + .select2.select2-container,
     .select2-search--inline, .select2-search--inline .select2-search__field {
         box-sizing: border-box;
@@ -6642,9 +6649,35 @@ html.v2-embed body.narrow .aiChat-askFields div.richEdit textarea[name="question
         max-width: 100% !important;
     }
     .formCell > input[type="text"]:only-of-type:not(.combo),
+    .hFormField > input[type="text"]:only-of-type:not(.combo),
     .formCell > select:only-of-type:not(.select2-hidden-accessible):not(.combo),
-    .formCell > select:only-of-type + .select2 {
+    .hFormField > select:only-of-type:not(.select2-hidden-accessible):not(.combo),
+    .formCell > select:only-of-type + .select2,
+    .hFormField > select:only-of-type + .select2 {
         width: 100% !important;
+    }
+    // Комбобоксът ("Ключови думи") получава ширина в пиксели от comboBoxInit().
+    // Видимо е само полето, SELECT-ът е скрит под него. Дата и час в една клетка не се разтягат.
+    .formCell > select.combo + input.combo:only-of-type,
+    .hFormField > select.combo + input.combo:only-of-type {
+        box-sizing: border-box;
+        width: 100% !important;
+        max-width: 100% !important;
+    }
+    // Височината и отстъпът са като на единичния Select2 в мобилния изглед.
+    // SELECT-ът на комбобокса е със същата височина, защото comboBoxInit() я копира върху полето.
+    .formCell > input[type="text"],
+    .hFormField > input[type="text"],
+    .formCell > select:not(.select2-hidden-accessible):not([multiple]),
+    .hFormField > select:not(.select2-hidden-accessible):not([multiple]) {
+        box-sizing: border-box;
+        height: 38px;
+    }
+    .formCell > input[type="text"]:only-of-type,
+    .hFormField > input[type="text"]:only-of-type,
+    .formCell > select:only-of-type:not(.select2-hidden-accessible):not([multiple]),
+    .hFormField > select:only-of-type:not(.select2-hidden-accessible):not([multiple]) {
+        padding-left: 10px;
     }
     .select2 .select2-selection {
         border-color: $ui-border-strong;
