@@ -1575,7 +1575,17 @@ class core_Manager extends core_Mvc
             $userId = core_Users::getCurrent();
         }
 
+        $key = crc32("{$className}|{$action}") . "|" . (is_scalar($id) ? $id : serialize($id)) . "|" . crc32(serialize($rec));
         $duration = (int) $self->cacheRightsDuration;
+        // Временният преглед зависи от сесията. Не споделяме решението между сесии
+        // и не ползваме предишен отказ, ако разрешението е дадено в същата заявка.
+        if (isset($id, $self->canPsingle) && $self instanceof core_Master && in_array(strtolower($action), array('single', 'psingle'), true)) {
+            $granted = $self->hasPsingleGrant($rec, $userId);
+            $key .= $granted ? '|psingle' : '|direct';
+            if ($granted) {
+                $duration = 0;
+            }
+        }
         $expiration = time() + $duration;
 
         if ($duration > 0 && $userId > 0 && !isset(self::$cacheRights[$userId])) {
@@ -1584,8 +1594,6 @@ class core_Manager extends core_Mvc
                 self::$cacheRights[$userId] = array();
             }
         }
-
-        $key = crc32("{$className}|{$action}") . "|" . (is_scalar($id) ? $id : serialize($id)) . "|" . crc32(serialize($rec));
 
         // При нулев срок кешът важи само за текущия хит.
         if (!isset(self::$cacheRights[$userId][$key]) || !isset($id) ||

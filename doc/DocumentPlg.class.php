@@ -673,7 +673,10 @@ class doc_DocumentPlg extends core_Plugin
      */
     public static function on_AfterGetSingleUrlArray($mvc, &$res, $id)
     {
-        if (!isset($res) || (is_array($res) && empty($res))) {
+        // Кешираният документ може да се отвори в друга сесия без временното разрешение.
+        $temporary = is_array($res) && ($res[1] ?? null) === 'single' && Mode::get('saveObjectsToCid')
+            && $mvc->hasPsingleGrant($id);
+        if (!isset($res) || (is_array($res) && empty($res)) || $temporary) {
             if ($mvc->haveRightFor('viewpsingle', $id)) {
                 if (is_object($id)) {
                     $id = $id->id;
@@ -1671,7 +1674,9 @@ class doc_DocumentPlg extends core_Plugin
             expect($pSingle = Request::get('pUrl'));
             
             list($clsId, $recId, $docId, $fromList) = explode('_', $pSingle) + ['', '', '', ''];
-            
+
+            // Защитената връзка важи само за посочения в нея документ.
+            expect($docId == $data->rec->id);
             expect(cls::load($clsId, true));
             
             if ($clsId == $mvc->getClassId() && ($docId == $recId)) {
@@ -3083,19 +3088,8 @@ class doc_DocumentPlg extends core_Plugin
                         $requiredRoles = 'no_one';
                     }
                     
-                    if ($requiredRoles == 'no_one' && $rec) {
-                        $modeAllowedContainerIdName = $mvc->getAllowedContainerName();
-                        $allowedCidArr = Mode::get($modeAllowedContainerIdName);
-                        
-                        $cId = $rec->containerId ?? null;
-                        
-                        if (!$cId && !empty($rec->id)) {
-                            $cId = $mvc->fetchField($rec->id, 'containerId');
-                        }
-                        
-                        if ($cId && ($allowedCidArr[$cId] ?? null)) {
-                            $requiredRoles = $mvc->getRequiredRoles('psingle', $rec, $userId);
-                        }
+                    if ($requiredRoles == 'no_one' && $rec && $mvc->hasPsingleGrant($rec, $userId)) {
+                        $requiredRoles = $mvc->getRequiredRoles('psingle', $rec, $userId);
                     }
                 } else {
                     if (($requiredRoles != 'every_one') || ($requiredRoles != 'user')) {
@@ -3310,19 +3304,8 @@ class doc_DocumentPlg extends core_Plugin
             }
         }
         
-        if ($action == 'psingle' && $rec) {
-            $modeAllowedContainerIdName = $mvc->getAllowedContainerName();
-            $allowedCidArr = Mode::get($modeAllowedContainerIdName);
-            
-            $cId = $rec->containerId ?? null;
-
-            if (!$cId && ($rec->id ?? null)) {
-                $cId = $mvc->fetchField($rec->id, 'containerId');
-            }
-            
-            if (!$cId || empty($allowedCidArr[$cId])) {
-                $requiredRoles = 'no_one';
-            }
+        if ($action == 'psingle' && $rec && !$mvc->hasPsingleGrant($rec, $userId)) {
+            $requiredRoles = 'no_one';
         }
         
         if ($action == 'pending' && isset($rec)) {

@@ -705,7 +705,7 @@ class core_Master extends core_Manager
         if ($action != 'admin' && $action != 'view' && $action != 'psingle' && !(stripos($action, $pSingleSuffix))) {
             // Ако няма достъп до някое действие, но има достъп до частния сингъл
             // Проверяваме правата за частните действия
-            if ((($userId && !haveRole($requiredRoles, $userId) || ($requiredRoles == 'no_one'))) && $mvc->haveRightFor($pSingleSuffix, $rec)) {
+            if ((($userId && !haveRole($requiredRoles, $userId) || ($requiredRoles == 'no_one'))) && $mvc->haveRightFor($pSingleSuffix, $rec, $userId)) {
                 $pAction = strtolower($action);
                 $pAction = $pAction . 'psingle';
                 
@@ -727,6 +727,26 @@ class core_Master extends core_Manager
     public static function getAllowedContainerName_()
     {
         return 'AllowedContainerIdArr';
+    }
+
+
+    /**
+     * Има ли текущата сесия временно разрешение за преглед на този контейнер?
+     */
+    public function hasPsingleGrant($rec, $userId = null)
+    {
+        $allowed = Mode::get($this->getAllowedContainerName());
+        if (!$allowed || (isset($userId) && $userId != core_Users::getCurrent())) {
+            return false;
+        }
+
+        $containerId = $rec->containerId ?? null;
+        $id = is_object($rec) ? ($rec->id ?? null) : $rec;
+        if (!$containerId && $id) {
+            $containerId = $this->fetchField($id, 'containerId');
+        }
+
+        return $containerId && !empty($allowed[$containerId]);
     }
     
     
