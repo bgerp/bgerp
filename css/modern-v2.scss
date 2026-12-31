@@ -5612,6 +5612,23 @@ html:not(.v2-dark) .modern-v2 #fileDetail .webdrvIframe {
     display: block;
 }
 
+/* Списъкът е около 1200px и расте до целия екран, когато колоните, филтърът или обобщението искат повече */
+@media screen {
+    .wide.modern-v2 .v2-content:not(.printing) .listBlock:not(.doc_Containers):has(.listRows > table.listAction) {
+        width: fit-content;
+        min-width: unquote("min(100%, 1200px)");
+        max-width: 100%;
+        // max-content, защото колона с width: 1% иначе разпъва таблицата до края
+        .listRows > table.listAction {
+            width: max-content;
+            min-width: 100%;
+            max-width: 100%;
+        }
+        // Двуколонният филтър разширява списъка, вместо да излиза извън таблицата
+        > .twoColsFilter.twoColsFilterActive { contain: none; }
+    }
+}
+
 /* линк в компактна колона (напр. "Задание" в операциите): пренася се, но колоната е най-много ~260px */
 .wide .listBlock .listRows > table.listTable > tbody > tr > td.small > a {
     display: inline-block;
