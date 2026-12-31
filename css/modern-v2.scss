@@ -6573,6 +6573,12 @@ html.v2-embed body.narrow .aiChat-askFields div.richEdit textarea[name="question
             color: $ui-link;
             cursor: pointer;
             &:hover, &:focus-visible { background: var(--ui-accent-soft); }
+            &.v2-read-fresh:before {
+                color: color-mix(in srgb, var(--read-minute, #dc0000), var(--read-ten, #b00000) var(--read-progress));
+            }
+            &.v2-read-recent:before {
+                color: color-mix(in srgb, var(--read-ten, #b00000), var(--read-hour, #870e1d) var(--read-progress));
+            }
             &:before {
                 content: "";
                 width: 17px;
@@ -7824,6 +7830,14 @@ fieldset.top-tab-content + fieldset.top-tab-content {
         .vislog-ip > span, .vislog-browser, .vislog-cnt[style*="color:"],
         .antetkaCell .progress[style], a.ajaxContext[style*="color:"] {
             filter: unquote("contrast(0.35) brightness(1.95)");
+        }
+        @supports (color: color-mix(in srgb, red, blue)) {
+            .v2-read-receipt.v2-read-fresh:before, .v2-read-receipt.v2-read-recent:before {
+                --read-minute: #ff7676;
+                --read-ten: #ff918c;
+                --read-hour: #feabb5;
+                filter: none;
+            }
         }
         a.profile[style*="color:#333"] { color: $ui-text !important; }
         // Имената в заглавията на корици, единични изгледи и филтри са зелени в шаблоните.

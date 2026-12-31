@@ -1800,9 +1800,16 @@ function v2InitIcons() {
             eye.type = 'button';
             eye.className = 'v2-read-receipt';
             eye.setAttribute('aria-label', el.dataset.readAt);
-            // Същата скала за време като датата, която иконата замества.
             var time = el.querySelector('.timeSpan, .timespan');
             if (time) eye.style.color = time.style.color;
+            // Само окото има по-отчетливи нюанси между 1, 10 и 60 минути. Подсказката запазва цвета на датата.
+            var minutes = Math.max(1, (Date.now() / 1000 - Number(el.dataset.readTs)) / 60);
+            if (minutes < 60) {
+                var firstTen = minutes < 10;
+                var progress = firstTen ? (minutes - 1) / 9 : (minutes - 10) / 50;
+                eye.classList.add(firstTen ? 'v2-read-fresh' : 'v2-read-recent');
+                eye.style.setProperty('--read-progress', progress * 100 + '%');
+            }
             el.replaceWith(eye);
             return;
         }
