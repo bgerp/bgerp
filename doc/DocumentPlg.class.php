@@ -4746,7 +4746,12 @@ class doc_DocumentPlg extends core_Plugin
         if ($res) {
             $cacheStr .= $res;
         }
-        
+
+        // Състоянието в заглавието на документа има различен HTML във v2.
+        if (core_page_Wrapper::isInternalV2()) {
+            $cacheStr = 'v2|' . $cacheStr;
+        }
+
         $res = md5($cacheStr);
     }
     

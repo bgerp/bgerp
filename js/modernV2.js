@@ -151,6 +151,7 @@ function v2Init(comboLabels, cellLabels, editorCss, uiLabels) {
     }
 
     var isEmbed = document.documentElement.classList.contains('v2-embed');
+    if (!isEmbed && cellLabels) v2InitMenuDialogs(cellLabels.close);
     if (!isEmbed) v2InitSidePanel($app, isNarrow);
 
     // В панела остават само действията по разговора. Другите диалози и списъците се четат на цял екран.
@@ -178,7 +179,7 @@ function v2Init(comboLabels, cellLabels, editorCss, uiLabels) {
         v2InitPortal(uiLabels);
     }
     if ($('body').hasClass('narrow')) {
-        v2InitTabRows(uiLabels);
+        v2InitTabRows();
         if (cellLabels) {
             $('<button type="button" class="v2-search-close">×</button>').attr('aria-label', cellLabels.close)
                 .appendTo($search).on('click', function () { $search.removeClass('open'); });
@@ -233,11 +234,8 @@ function v2InitForms(labels) {
     var initial = new WeakMap();
     var errorId = 0;
 
-    function prepare(form) {
-        if (narrow && form.closest('.listFilter')) {
-            v2InitMobileFilter(form, labels);
-            return;
-        }
+    function prepare(form, previous) {
+        if (narrow && form.closest('.listFilter')) return;
         if (form.method !== 'post' || !form.querySelector('.vertical .formTable')) return;
         var buttons = form.querySelectorAll('.formToolbar input[type="submit"]:not(:disabled):not(.btn-disabled)');
         var main = Array.from(buttons).find(function (b) { return b.name === 'Cmd[save]'; }) || buttons[0];
@@ -245,9 +243,18 @@ function v2InitForms(labels) {
 
         form.querySelectorAll('.formError li[data-error-for]').forEach(function (item) {
             var field = form.elements.namedItem(item.dataset.errorFor);
-            if (!field || !field.closest || field.type === 'hidden') return;
-            var cell = field.closest('.formElement, .formCell');
-            if (!cell || !cell.getClientRects().length) return;
+            if (!field) return;
+            var controls = field instanceof RadioNodeList ? Array.from(field) : [field];
+            var cell = controls[0].closest('.formElement, .formCell');
+            if (!cell || controls.some(function (el) { return el.type === 'hidden' || !cell.contains(el); })) return;
+
+            // Разгъваме само секцията с грешка. Ако полето още е скрито, оставяме съобщението горе.
+            var row = cell.closest('tr.hiddenFormRow');
+            var group = row && row.className.match(/(?:^|\s)fs(\d+)(?:\s|$)/);
+            if (group && !row.getClientRects().length && form.querySelector('.fs-toggle' + group[1] + ':not(.openToggleRow)')) {
+                toggleFormGroup(group[1], form);
+            }
+            if (!cell.getClientRects().length) return;
             var summary = item.closest('.formError');
             var message = document.createElement('div');
             message.id = 'v2-field-error-' + (++errorId);
@@ -255,8 +262,10 @@ function v2InitForms(labels) {
             message.setAttribute('role', 'alert');
             while (item.firstChild) message.appendChild(item.firstChild);
             cell.appendChild(message);
-            field.setAttribute('aria-invalid', 'true');
-            field.setAttribute('aria-describedby', ((field.getAttribute('aria-describedby') || '') + ' ' + message.id).trim());
+            controls.forEach(function (el) {
+                el.setAttribute('aria-invalid', 'true');
+                el.setAttribute('aria-describedby', ((el.getAttribute('aria-describedby') || '') + ' ' + message.id).trim());
+            });
             item.remove();
             if (!summary.querySelector('li')) summary.hidden = true;
         });
@@ -264,22 +273,39 @@ function v2InitForms(labels) {
         // Пазим само стойността при отваряне на обикновено поле за редактиране.
         var id = form.elements.namedItem('id');
         if (!id || !id.value || !(form.getAttribute('id') || '').endsWith('-EditForm')) return;
+        var previousId = previous instanceof HTMLFormElement && previous.elements.namedItem('id');
+        var sameRecord = previousId && previousId.value === id.value && previous.getAttribute('id') === form.getAttribute('id');
         var fields = form.querySelectorAll('.vFormField input, .vFormField textarea, .vFormField select');
         fields.forEach(function (field) {
             if (initial.has(field) || !field.name || field.readOnly || field.disabled || field.multiple ||
                 !/^(text|search|email|tel|url|number|date|time|textarea|select-one)$/.test(field.type) ||
                 field.matches('.combo, .inputError, [autocomplete="one-time-code"]') || field.closest('.richEdit') ||
                 !field.closest('.formElement, .formCell')) return;
+
+            // При refreshForm пренасяме стойността, но бутонът трябва да работи с новото поле.
+            var before = sameRecord && previous.elements.namedItem(field.name);
+            var old = before && before.name === field.name && before.type === field.type && initial.get(before);
+            if (old) {
+                initial.set(field, {value: old.value, text: old.text});
+                updateUndo(field);
+                return;
+            }
             var option = field.selectedOptions && field.selectedOptions[0];
             initial.set(field, {value: field.value, text: option ? option.text : field.value});
         });
     }
 
-    $(document).on('input.v2Undo change.v2Undo', 'form .vFormField :input', function () {
-        var field = this;
+    function canRestore(field, value) {
+        if (field.disabled || field.readOnly) return false;
+        return !field.options || Array.from(field.options).some(function (option) {
+            return option.value === value && !option.matches(':disabled');
+        });
+    }
+
+    function updateUndo(field) {
         var old = initial.get(field);
         if (!old) return;
-        var changed = field.value !== old.value;
+        var changed = field.value !== old.value && canRestore(field, old.value);
         field.classList.toggle('v2-changed', changed);
         if (!changed) {
             if (old.button) old.button.remove();
@@ -292,8 +318,7 @@ function v2InitForms(labels) {
             var preview = old.text.length > 50 ? old.text.slice(0, 49) + '…' : old.text;
             button.textContent = old.value ? labels.undo + ' "' + preview + '"' : labels.empty;
             button.onclick = function () {
-                if (field.disabled || field.readOnly) return;
-                if (field.options && !Array.from(field.options).some(function (o) { return o.value === old.value; })) return;
+                if (!canRestore(field, old.value)) return;
                 field.value = old.value;
                 field.focus();
                 field.dispatchEvent(new Event('input', {bubbles:true}));
@@ -302,6 +327,10 @@ function v2InitForms(labels) {
             old.button = button;
         }
         if (!old.button.isConnected) field.closest('.formElement, .formCell').appendChild(old.button);
+    }
+
+    $(document).on('input.v2Undo change.v2Undo', 'form .vFormField :input', function () {
+        updateUndo(this);
     });
 
     var content = document.querySelector('.v2-content');
@@ -311,50 +340,11 @@ function v2InitForms(labels) {
         changes.forEach(function (change) {
             change.addedNodes.forEach(function (node) {
                 if (node.nodeType !== 1 || !node.isConnected) return;
-                if (node.matches('form')) prepare(node);
+                if (node.matches('form')) prepare(node, change.removedNodes[0]);
                 else if (node.childElementCount) node.querySelectorAll('form').forEach(prepare);
             });
         });
     }).observe(content, {childList:true, subtree:true});
-}
-
-
-/** Съкращаваме приложените условия, без да променяме стойности или "Още филтри". */
-function v2InitMobileFilter(form, labels) {
-    // refreshForm заменя само формата. Запазваме отворения филтър и обновяваме обобщението.
-    var previous = form.previousElementSibling;
-    var expanded = false;
-    if (previous && previous.matches('.v2-filter-toggle')) {
-        expanded = previous.getAttribute('aria-expanded') === 'true';
-        previous.remove();
-    }
-    if (!form.querySelector('input:not([type=hidden]), select') || form.querySelector('.formError, .formWarning')) return;
-    var parts = [];
-    Array.from(form.elements).forEach(function (field) {
-        if (!field.name || field.disabled || !field.value || field.matches('button, [type=hidden], [type=submit], [type=button], [type=password], [type=file]')) return;
-        var text = field.value;
-        if (field.matches('select')) {
-            text = Array.from(field.selectedOptions).map(function (o) { return o.text; }).join(', ');
-        } else if (field.matches('[type=radio], [type=checkbox]')) {
-            if (!field.checked) return;
-            text = field.labels && field.labels.length ? field.labels[0].textContent : field.title;
-        }
-        if (text && !parts.includes(text.trim())) parts.push(text.trim());
-    });
-    var button = document.createElement('button');
-    button.type = 'button';
-    button.className = 'v2-filter-toggle';
-    button.textContent = parts.length ? parts.slice(0, 3).join(' · ') + (parts.length > 3 ? ' +' + (parts.length - 3) : '') : labels.filters;
-    button.setAttribute('aria-label', labels.filters + ' ' + parts.join(', '));
-    if (form.getAttribute('id')) button.setAttribute('aria-controls', form.getAttribute('id'));
-    button.setAttribute('aria-expanded', String(expanded));
-    form.before(button);
-    form.addEventListener('invalid', function () { button.setAttribute('aria-expanded', 'true'); }, true);
-    button.onclick = function () {
-        var open = button.getAttribute('aria-expanded') !== 'true';
-        button.setAttribute('aria-expanded', String(open));
-        if (open && typeof render_setTwoColsFilterWidth === 'function') render_setTwoColsFilterWidth();
-    };
 }
 
 
@@ -731,49 +721,14 @@ function v2InitUserAvatars() {
 
 
 /** Местим само реда на отрязания таб, без вертикално превъртане на страницата. */
-function v2InitTabRows(labels) {
-    // Собственият select на телефона отваря и табовете извън екрана.
-    // Кликът отива към оригиналния таб, включително при AJAX и права само за четене.
-    function tabPicker(row) {
-        if (!labels || row.closest('.alphabet')) return;
-        var picker = row.querySelector(':scope > .v2-tab-picker');
-        if (picker) picker.remove();
-        var holder = row.querySelector('.row-holder');
-        if (!holder || !row.clientWidth ||
-            (row.scrollWidth <= row.clientWidth && holder.scrollWidth <= holder.clientWidth)) return;
-        var tabs = Array.from(holder.querySelectorAll('.tab')).filter(function (tab) {
-            return tab.offsetWidth && tab.closest('.tab-row') === row;
-        });
-        if (tabs.length < 2) return;
-
-        picker = document.createElement('label');
-        picker.className = 'v2-tab-picker';
-        var select = document.createElement('select');
-        select.setAttribute('aria-label', labels.tabs);
-        tabs.forEach(function (tab, i) {
-            var title = tab.querySelector('.tab-title');
-            var option = new Option((title || tab).textContent.trim() || tab.title, i);
-            option.disabled = !tab.querySelector('a');
-            select.add(option);
-            option.selected = tab.classList.contains('selected');
-        });
-        select.onchange = function () {
-            var tab = tabs[select.value];
-            if (tab && tab.querySelector('a')) tab.click();
-        };
-        picker.appendChild(select);
-        row.appendChild(picker);
-    }
-
+function v2InitTabRows() {
     function revealSelected(root) {
-        $(root).find('.tab-row').each(function () { tabPicker(this); });
         $(root).find('.tab-row .tab.selected').each(function () {
             // При основните табове се превърта .tab-row, при вътрешните – .row-holder.
             var row = this.closest('.tab-row');
             var scroller = this.closest('.ef-drag-scroll, .row-holder');
             if (!scroller || scroller.scrollWidth <= scroller.clientWidth) scroller = row;
-            var picker = row.querySelector(':scope > .v2-tab-picker');
-            var width = scroller.clientWidth - (picker && scroller === row ? picker.offsetWidth : 0);
+            var width = scroller.clientWidth;
             if (!width || scroller.scrollWidth <= width) return;
 
             var tab = this.getBoundingClientRect();
@@ -2062,6 +2017,110 @@ function v2ShowCellPreview(box, labels) {
     dialog.showModal();
     place();
     window.addEventListener('resize', place);
+}
+
+
+/** Бутоните "Нов..." в папка, "Добави..." в нишка и "С избраните ..." отварят менютата си в прозорец. При проблем остава обикновената страница. */
+function v2InitMenuDialogs(closeLabel) {
+    if (!window.HTMLDialogElement || !HTMLDialogElement.prototype.showModal) return;
+    var loading = false;
+
+    async function open(address, className) {
+        if (loading) return;
+        loading = true;
+        try {
+            var url = new URL(address, document.baseURI);
+            url.searchParams.set('ajax_mode', '1');
+            // Отказ от формата на новия документ връща в папката или нишката, а не в менюто
+            var parentUrl = typeof getEfae == 'function' && getEfae().getParentUrl();
+            if (parentUrl) url.searchParams.set('parentUrl', parentUrl);
+            var response = await fetch(url);
+            var result = response.ok && await response.json();
+            // Сървърът може да върне пренасочване със съобщение, напр. когато няма достъпни действия
+            var redirect = Array.isArray(result) && result.find(function (cmd) { return cmd.func === 'redirect'; });
+            if (redirect) {
+                document.location = redirect.arg.url;
+                return;
+            }
+            if (!result || !result.html) throw new Error('No menu');
+            v2ShowMenuDialog(result.html, closeLabel, className);
+        } catch (err) {
+            document.location = address;
+        } finally {
+            loading = false;
+        }
+    }
+
+    // Прихващаме преди вградения onclick на бутона, който сменя страницата
+    document.addEventListener('click', function (e) {
+        var btn = e.target.closest && e.target.closest('[onclick*="/ShowDocMenu/"]');
+        var match = btn && btn.getAttribute('onclick').match(/document\.location\s*=\s*'([^']+)'/);
+        if (!match || btn.disabled) return;
+        e.preventDefault();
+        e.stopPropagation();
+        open(match[1]);
+    }, true);
+
+    document.addEventListener('submit', function (e) {
+        var btn = e.submitter;
+        if (!btn || btn.name !== 'Cmd[with_selected]') return;
+        e.preventDefault();
+        e.stopPropagation();
+        // Същият адрес, който би отворил браузърът при изпращане на формата
+        var url = new URL(e.target.getAttribute('action'), document.baseURI);
+        url.search = new URLSearchParams(new FormData(e.target)).toString();
+        url.searchParams.append(btn.name, btn.value);
+        open(url.href, 'v2-menu-dialog-small');
+    }, true);
+}
+
+
+function v2ShowMenuDialog(html, closeLabel, className) {
+    var dialog = document.createElement('dialog');
+    dialog.className = 'v2-menu-dialog' + (className ? ' ' + className : '');
+    dialog.setAttribute('aria-labelledby', 'v2-menu-title');
+    dialog.innerHTML = '<header><strong id="v2-menu-title"></strong><button type="button">×</button></header>' +
+        '<div class="v2-menu-content"></div>';
+    var close = dialog.querySelector('header button');
+    var content = dialog.querySelector('.v2-menu-content');
+    close.setAttribute('aria-label', closeLabel);
+    close.onclick = function () { dialog.close(); };
+    content.innerHTML = html;
+    var title = content.querySelector('.listTitle');
+    if (title) {
+        dialog.querySelector('strong').append(...title.childNodes);
+        title.remove();
+    }
+
+    // Отворена е само една група, както в страницата с менюто
+    var groups = content.querySelectorAll('.btns-title');
+    function openGroup(group) {
+        groups.forEach(function (el) {
+            el.classList.toggle('active', el === group);
+            el.setAttribute('aria-expanded', el === group);
+        });
+    }
+    groups.forEach(function (group) {
+        group.tabIndex = 0;
+        group.setAttribute('role', 'button');
+        group.onclick = function () { openGroup(group); };
+        group.onkeydown = function (e) {
+            if (e.key !== 'Enter' && e.key !== ' ') return;
+            e.preventDefault();
+            openGroup(group);
+        };
+    });
+    if (groups.length) openGroup(groups[0]);
+
+    dialog.onkeydown = function (e) { e.stopPropagation(); };
+    dialog.onclick = function (e) {
+        if (e.target !== dialog) return;
+        var r = dialog.getBoundingClientRect();
+        if (e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom) dialog.close();
+    };
+    dialog.onclose = function () { dialog.remove(); };
+    document.body.appendChild(dialog);
+    dialog.showModal();
 }
 
 
