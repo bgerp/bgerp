@@ -3040,6 +3040,10 @@ function appendQuote(id, line, useParagraph) {
         }
     }
 
+    // Без поле за цитата (напр. смяна на езика във форма без цитиране) няма къде да се добави
+    var quoteEl = id ? get$(id) : null;
+    if (!quoteEl) return;
+
     if (quoteText) {
         var textVal = get$(id).value;
 
@@ -3063,6 +3067,8 @@ function appendQuote(id, line, useParagraph) {
  * Премества курсора в края на полето
  */
 function moveCursorToEnd(el) {
+    if (!el) return;
+
     if (typeof el.selectionStart == "number") {
         el.selectionStart = el.selectionEnd = el.value.length;
     } else if (typeof el.createTextRange != "undefined") {
