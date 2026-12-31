@@ -8561,16 +8561,56 @@ fieldset.top-tab-content + fieldset.top-tab-content {
             overflow-wrap: anywhere;
             color: var(--ui-negative, #b91c1c);
         }
-        button.v2-undo {
+        .v2-undo-popup {
             position: fixed;
             z-index: 890;
+            width: max-content;
+            max-width: unquote("calc(100vw - 20px)");
+            box-sizing: border-box;
+            font-size: 14px;
+            line-height: 1.4;
+            border-radius: $ui-radius-sm;
+            box-shadow: $ui-shadow;
+        }
+        .v2-undo-long {
+            display: flex;
+            width: 29em;
+            background: $ui-surface;
+            border: 1px solid $ui-control-border;
+            button.v2-undo {
+                flex: none;
+                height: auto;
+                border: 0 !important;
+                border-radius: $ui-radius-sm 0 0 $ui-radius-sm !important;
+                box-shadow: none;
+                background: var(--ui-accent-soft);
+            }
+            > span {
+                box-sizing: border-box;
+                padding: 6px 10px;
+                text-align: left;
+                color: $ui-text;
+                white-space: nowrap;
+                overflow: hidden;
+                text-overflow: ellipsis;
+            }
+            &.expanded > span {
+                white-space: pre-wrap;
+                overflow-wrap: anywhere;
+                max-height: unquote("min(8em, var(--undo-space))");
+                overflow: auto;
+                overscroll-behavior: contain;
+            }
+        }
+        button.v2-undo {
             display: flex;
             align-items: center;
             gap: 6px;
+            margin: 0;
             width: max-content;
+            max-width: 100%;
             box-sizing: border-box;
             background: $ui-surface;
-            box-shadow: $ui-shadow;
             font-size: 14px;
             font-weight: 500;
             line-height: 1.4;
@@ -8578,14 +8618,16 @@ fieldset.top-tab-content + fieldset.top-tab-content {
             color: var(--ui-accent-text);
             cursor: pointer;
             > span {
-                max-width: unquote("min(21em, 50vw)");
+                max-width: 24em;
                 white-space: nowrap;
                 text-overflow: ellipsis;
                 overflow: hidden;
             }
             &:before {
                 content: "";
-                flex: 0 0 17px;
+                // Firefox не включва само flex-basis в ширината max-content на бутона.
+                flex: none;
+                width: 17px;
                 height: 17px;
                 @include v2-symbol("M9 14l-4-4 4-4M5 10h11a4 4 0 1 1 0 8h-1");
                 @include v2-symbol-mask;

@@ -241,7 +241,12 @@ function v2InitForms(labels) {
     var narrow = document.body.classList.contains('narrow');
     var initial = new WeakMap();
     var errorId = 0;
-    var undo;
+    var undo, activeSelect2;
+
+    function recordId(form) {
+        var id = form.elements.namedItem('id');
+        return id && id.value || '';
+    }
 
     function prepare(form, previous) {
         if (narrow && form.closest('.listFilter')) return;
@@ -279,21 +284,32 @@ function v2InitForms(labels) {
             if (!summary.querySelector('li')) summary.hidden = true;
         });
 
-        // Пазим само стойността при отваряне на обикновено поле за редактиране.
-        var id = form.elements.namedItem('id');
-        if (!id || !id.value || !(form.getAttribute('id') || '').endsWith('-EditForm')) return;
-        var previousId = previous instanceof HTMLFormElement && previous.elements.namedItem('id');
-        var sameRecord = previousId && previousId.value === id.value && previous.getAttribute('id') === form.getAttribute('id');
+        if (form.closest('.listFilter, #login-form')) return;
+        // И новите записи, и настройките имат начални стойности. Без ID ги пренасяме
+        // само при refreshForm, за да не ги наследи следващият нов запис.
+        var formId = form.getAttribute('id');
+        var id = recordId(form);
+        var sameRecord = formId && previous instanceof HTMLFormElement && previous.getAttribute('id') === formId &&
+            id === recordId(previous) && (id || previous.elements.namedItem('Cmd[refresh]'));
         var fields = form.querySelectorAll('.vFormField input, .vFormField textarea, .vFormField select');
         fields.forEach(function (field) {
-            if (initial.has(field) || !field.name || field.readOnly || field.disabled || field.multiple ||
-                !/^(text|search|email|tel|url|number|date|time|textarea|select-one)$/.test(field.type) ||
-                field.matches('.combo, .inputError, [autocomplete="one-time-code"]') || field.closest('.richEdit') ||
+            if (initial.has(field) || !field.name || field.readOnly || field.multiple ||
+                !/^(text|search|email|tel|url|number|date|time|textarea|select-one|checkbox)$/.test(field.type) ||
+                field.matches(':disabled, select.combo, .inputError, [autocomplete="one-time-code"]') || field.closest('.richEdit') ||
                 !field.closest('.formElement, .formCell')) return;
 
-            // При refreshForm пренасяме началната стойност само за същия запис.
             var before = sameRecord && previous.elements.namedItem(field.name);
             var old = before && before.name === field.name && before.type === field.type && initial.get(before);
+            if (field.type === 'checkbox') {
+                // Всички отметки на едно поле имат обща маркировка и действие.
+                var group = field.closest('table.keylist');
+                if (!group) return;
+                if (!initial.has(group)) initial.set(group, {items: []});
+                initial.get(group).items.push(field);
+                initial.set(field, {group: group, checked: old ? old.checked : field.checked});
+                if (old && old.checked !== field.checked) group.classList.add('v2-changed');
+                return;
+            }
             if (old) {
                 initial.set(field, old);
                 updateUndo(field);
@@ -305,52 +321,127 @@ function v2InitForms(labels) {
     }
 
     function canRestore(field, value) {
-        if (field.disabled || field.readOnly) return false;
+        if (field.matches(':disabled') || field.readOnly) return false;
         return !field.options || Array.from(field.options).some(function (option) {
             return option.value === value && !option.matches(':disabled');
         });
     }
 
+    function changedItem(item) {
+        return item.isConnected && item.checked !== initial.get(item).checked && canRestore(item);
+    }
+
     function updateUndo(field, control) {
         var old = initial.get(field);
         if (!old) return;
-        if (undo && undo.field === field) hideUndo();
-        var changed = field.value !== old.value && canRestore(field, old.value);
+        if (old.group) {
+            field = old.group;
+            old = initial.get(field);
+        }
+        var changed = old.items ? old.items.some(changedItem) : field.value !== old.value && canRestore(field, old.value);
+        if (undo && undo.field === field && (!old.items || !changed)) hideUndo();
         field.classList.toggle('v2-changed', changed);
         if (changed && control) showUndo(field, control, old);
     }
 
     function hideUndo() {
         if (!undo) return;
-        var button = undo.button;
+        if (undo.resize) undo.resize.disconnect();
+        var popup = undo.popup;
         undo = null;
-        button.remove();
+        popup.remove();
         document.removeEventListener('scroll', positionUndo, true);
         $(window).off('resize', positionUndo);
         $(window.visualViewport).off('resize scroll', positionUndo);
     }
 
-    function positionUndo() {
-        if (!undo) return;
+    // При тесен екран или много редове отделяме текста, за да се превърта без връщане.
+    function prepareUndoPreview() {
+        var old = initial.get(undo.field);
+        if (!old.value) return;
+        var popup = undo.popup;
         var button = undo.button;
-        var cell = button.parentElement;
+        var text = button.firstElementChild;
+        // При завъртане на телефона измерваме без старото ограничение от positionAdditionalInfo.
+        popup.style.maxWidth = '';
+        if (text.scrollWidth <= text.clientWidth && old.text.indexOf('\n') === -1) return;
+
+        undo.preview = text;
+        popup.classList.add('v2-undo-long');
+        popup.appendChild(text);
+        text.id = 'v2-undo-value';
+        text.textContent = old.text;
+        button.textContent = labels.undo;
+        button.setAttribute('aria-describedby', text.id);
+        if (narrow || window.matchMedia('(hover: none)').matches) {
+            popup.classList.add('expanded');
+        } else {
+            popup.onpointerenter = button.onfocus = function () {
+                popup.classList.add('expanded');
+                positionUndo();
+            };
+            popup.onpointerleave = function () {
+                if (popup.contains(document.activeElement)) return;
+                popup.classList.remove('expanded');
+                positionUndo();
+            };
+        }
+    }
+
+    function positionUndo(e) {
+        if (!undo || (e && undo.preview && e.target === undo.preview)) return;
+        var popup = undo.popup;
+        var cell = popup.parentElement;
         var rect = undo.control.getBoundingClientRect();
         var bar = document.querySelector('#framecontentTop.v2-topbar');
-        var top = bar ? bar.getBoundingClientRect().bottom : 0;
-        if (!cell || !rect.width || rect.bottom <= top || rect.top >= window.innerHeight) return hideUndo();
+        var view = window.visualViewport;
+        var top = Math.max(view ? view.offsetTop : 0, bar ? bar.getBoundingClientRect().bottom : 0);
+        var bottom = view ? view.offsetTop + view.height : window.innerHeight;
+        if (!cell || !rect.width || rect.bottom <= top || rect.top >= bottom) return hideUndo();
+        // В дълъг Combobox редът за изчистване може да е извън видимата част.
+        var clear = undo.comboClear;
+        var scroll = clear && undo.dropdown.scrollTop;
+        popup.hidden = !!(clear && clear.isConnected && clear.offsetTop >= scroll &&
+            clear.offsetTop + clear.offsetHeight <= scroll + undo.dropdown.clientHeight);
+        if (popup.hidden) return;
+        if (!undo.preview && (!e || e.type === 'resize')) prepareUndoPreview();
         var alignTo = cell.classList.contains('inlineTo') ? undo.control : cell;
-        positionAdditionalInfo(button, undo.control, rect.top > top + button.offsetHeight + 6, alignTo);
+        var anchor = undo.control;
+        var above = rect.top > top + popup.offsetHeight + 6;
+        if (undo.dropdown && undo.dropdown.isConnected) {
+            // От свободната страна на полето, а до ръба на екрана – отвъд списъка.
+            above = undo.dropdown.getBoundingClientRect().top >= rect.top;
+            var space = above ? rect.top - top : bottom - rect.bottom;
+            if (space < undo.minHeight + 16) {
+                anchor = undo.dropdown;
+                above = !above;
+            }
+        } else if (undo.preview) {
+            // Избираме страната преди hover, за да не преместим бутона под мишката.
+            above = rect.top - top >= Math.min(3 * undo.minHeight, bottom - rect.bottom);
+        }
+        if (undo.preview) {
+            // На телефон надписът на полето стои точно над контролата.
+            if (narrow && above && anchor === undo.control && cell.getBoundingClientRect().top - top >= undo.minHeight + 16) {
+                anchor = cell;
+            }
+            var bounds = anchor.getBoundingClientRect();
+            var available = above ? bounds.top - top : bottom - bounds.bottom;
+            popup.style.setProperty('--undo-space', Math.max(undo.minHeight, available - 18) + 'px');
+            undo.preview.tabIndex = undo.preview.scrollHeight > undo.preview.clientHeight ? 0 : -1;
+        }
+        positionAdditionalInfo(popup, anchor, above, alignTo);
 
         // До късо поле ползваме свободното място след него и мерната единица.
-        var spaceEnd = button.getBoundingClientRect().left;
-        if (spaceEnd > rect.right && rect.top >= top && rect.bottom <= window.innerHeight) {
+        var spaceEnd = popup.getBoundingClientRect().left;
+        if (!undo.preview && spaceEnd > rect.right && rect.top >= top && rect.bottom <= bottom) {
             var range = document.createRange();
             range.setStartBefore(undo.control);
-            range.setEndBefore(button);
+            range.setEndBefore(popup);
             var left = range.getBoundingClientRect().right + 10;
             if (left <= spaceEnd) {
-                button.style.left = left + 'px';
-                button.style.top = rect.top + (rect.height - button.offsetHeight) / 2 + 'px';
+                popup.style.left = left + 'px';
+                popup.style.top = rect.top + (rect.height - popup.offsetHeight) / 2 + 'px';
             }
         }
     }
@@ -358,46 +449,124 @@ function v2InitForms(labels) {
     // Балонът се появява при връщане в промененото поле и изчезва при писане.
     function showUndo(field, control, old) {
         hideUndo();
+        if (old.items) {
+            old.text = old.items.filter(function (item) { return initial.get(item).checked; }).map(function (item) {
+                var label = item.labels[0];
+                return label ? label.title || label.textContent.trim() : item.value;
+            }).join(', ');
+            old.value = old.text;
+        }
+        // При празна начална стойност кръстчето на Select2 вече върши същото.
+        if (!old.value && control !== field && $(control).find('.select2-selection__clear:visible:not(:disabled)').length) return;
+
+        var popup = document.createElement('div');
+        popup.className = 'v2-undo-popup';
         var button = document.createElement('button');
         button.type = 'button';
         button.className = 'v2-undo';
-        var preview = old.text.length > 50 ? old.text.slice(0, 49) + '…' : old.text;
         var text = document.createElement('span');
-        text.textContent = old.value ? labels.undo + ' "' + preview + '"' : labels.empty;
+        text.textContent = old.value ? labels.undo + ' "' + old.text + '"' : labels.empty;
         button.appendChild(text);
+        popup.appendChild(button);
         // Запазваме фокуса до click, включително в браузърите, които не фокусират бутони.
-        button.onmousedown = function (e) { e.preventDefault(); };
+        popup.onmousedown = function (e) {
+            e.preventDefault();
+            // Select2 затваря списъка на mousedown извън него и би преместил бутона преди click.
+            if (control.closest('.select2-container--open')) e.stopPropagation();
+        };
+        var focusTarget = old.items ? document.activeElement : control;
         button.onclick = function () {
             hideUndo();
-            if (!canRestore(field, old.value)) return updateUndo(field);
-            field.value = old.value;
-            control.focus();
-            field.dispatchEvent(new Event('input', {bubbles:true}));
-            field.dispatchEvent(new Event('change', {bubbles:true}));
+            var target = field;
+            if (old.items) {
+                var changed = old.items.filter(changedItem);
+                if (!changed.length) return updateUndo(field);
+                changed.forEach(function (item) { item.checked = initial.get(item).checked; });
+                // Един change за цялото поле, включително когато то обновява формата.
+                target = changed[0];
+            } else {
+                if (!canRestore(field, old.value)) return updateUndo(field);
+                if (control.closest('.select2-container--open')) $(field).select2('close');
+                field.value = old.value;
+            }
+            focusTarget.focus();
+            // Изборът в Combobox също изпраща само change. input би започнал ново търсене.
+            if (!target.matches('input.combo')) target.dispatchEvent(new Event('input', {bubbles:true}));
+            target.dispatchEvent(new Event('change', {bubbles:true}));
         };
-        field.closest('.formElement, .formCell').appendChild(button);
-        undo = {field: field, control: control, button: button};
+        field.closest('.formElement, .formCell').appendChild(popup);
+        undo = {field: field, control: control, focusTarget: focusTarget, button: button, popup: popup, minHeight: popup.offsetHeight};
         document.addEventListener('scroll', positionUndo, true);
         $(window).on('resize', positionUndo);
         $(window.visualViewport).on('resize scroll', positionUndo);
         positionUndo();
     }
 
-    $(document).on('input.v2Undo change.v2Undo', 'form .vFormField :input', function (e) {
-        // При избор с докосване следващото натискане отново отваря списъка.
-        var selected = e.type === 'change' && this.type === 'select-one' && document.activeElement === this;
-        updateUndo(this, selected ? this : null);
-    }).on('focusin.v2Undo', 'form .vFormField .v2-changed, form .vFormField .v2-changed + .select2 .select2-selection--single', function () {
-        if (undo && undo.control === this) return;
-        var field = this.matches('.select2-selection--single') ? this.closest('.select2').previousElementSibling : this;
-        updateUndo(field, this);
+    // Select2 мести фокуса в търсачката и го връща при затваряне. Това е едно посещение.
+    function enterSelect2(control) {
+        if (!control || control === activeSelect2) return;
+        activeSelect2 = control;
+        if (!undo || undo.control !== control) updateUndo(control.closest('.select2').previousElementSibling, control);
+    }
+
+    $(document).on('input.v2Undo change.v2Undo datepick:select.v2Undo', 'form .vFormField :input', function () {
+        updateUndo(this);
+    }).on('mousedown.v2Undo', 'form .vFormField table.keylist.v2-changed label', function (e) {
+        // Клик върху надпис първо мести фокуса извън групата, после върху отметката.
+        if (this.closest('table.keylist').contains(document.activeElement)) e.preventDefault();
+    }).on('click.v2Undo', 'form .vFormField .invert-checkbox', function () {
+        updateUndo(this.closest('table.keylist'));
+    }).on('focusin.v2Undo', 'form .vFormField .v2-changed:not(.select2-hidden-accessible)', function (e) {
+        if (this.contains(e.relatedTarget)) return;
+        if (!undo || undo.control !== this) updateUndo(this, this);
+    }).on('combo:open.v2Undo', 'form .vFormField input.combo', function (e, list, clear) {
+        if (!undo || undo.field !== this) return;
+        if (!initial.get(this).value) undo.comboClear = clear;
+        undo.dropdown = list;
+        positionUndo();
+    }).on('datepick:show.v2Undo', 'form .vFormField input.jqDateInput', function (e, picker) {
+        var field = this;
+        // Datepick добавя календара и избира посоката му след onShow.
+        requestAnimationFrame(function () {
+            if (!undo || undo.field !== field || !picker.isConnected) return;
+            if (!initial.get(field).value && $(picker).find('.datepick-cmd-clear:visible:not(.datepick-disabled)').length) {
+                return hideUndo();
+            }
+            undo.dropdown = picker.closest('.datepick-popup');
+            positionUndo();
+        });
+    }).on('focusin.v2Undo', 'form .vFormField select + .select2 .select2-selection--single', function () {
+        enterSelect2(this);
+    }).on('select2:open.v2Undo select2:unselecting.v2Undo', 'form .vFormField select', function (e) {
+        if (!initial.has(this)) return;
+        var control = this.nextElementSibling.querySelector('.select2-selection--single');
+        if (!control) return;
+        // Кръстчето за изчистване променя стойността преди полето да получи фокуса.
+        if (e.type === 'select2:unselecting') {
+            activeSelect2 = control;
+            return;
+        }
+        enterSelect2(control);
+        if (!undo || undo.field !== this) return;
+        // Резултатите от AJAX могат да обърнат посоката на вече отворения списък.
+        var results = document.getElementById(control.getAttribute('aria-owns'));
+        undo.dropdown = results && results.closest('.select2-dropdown');
+        if (undo.dropdown) {
+            if (!undo.resize) undo.resize = new ResizeObserver(positionUndo);
+            undo.resize.observe(undo.dropdown);
+        }
+        positionUndo();
     }).on('focusout.v2Undo', function (e) {
-        if (!undo || (e.target !== undo.control && e.target !== undo.button)) return;
-        if (e.relatedTarget !== undo.control && e.relatedTarget !== undo.button) hideUndo();
+        if (e.target === activeSelect2) {
+            if (activeSelect2.closest('.select2-container--open')) return;
+            activeSelect2 = null;
+        }
+        if (!undo || (!undo.control.contains(e.target) && !undo.popup.contains(e.target))) return;
+        if (!undo.control.contains(e.relatedTarget) && !undo.popup.contains(e.relatedTarget)) hideUndo();
     }).on('keydown.v2Undo', function (e) {
         if (undo && e.key === 'Escape') {
             e.preventDefault();
-            if (e.target === undo.button) undo.control.focus();
+            if (undo.popup.contains(e.target)) undo.focusTarget.focus();
             hideUndo();
         }
     });
@@ -406,6 +575,7 @@ function v2InitForms(labels) {
     if (!content) return;
     content.querySelectorAll('form').forEach(prepare);
     new MutationObserver(function (changes) {
+        if (activeSelect2 && !activeSelect2.isConnected) activeSelect2 = null;
         if (undo && (!undo.control.isConnected || !undo.button.isConnected)) hideUndo();
         changes.forEach(function (change) {
             change.addedNodes.forEach(function (node) {
@@ -943,7 +1113,7 @@ function v2InitComboSuggestions(labels) {
         var fromServer = query && input.savedValue === query;
         var words = query.toLowerCase().trim().split(/\s+/).filter(Boolean);
         var previous = searchFinished && active ? active.option.value : null;
-        var selected, highlighted, rows = document.createDocumentFragment();
+        var selected, highlighted, clear, rows = document.createDocumentFragment();
         active = null;
         input.removeAttribute('aria-activedescendant');
         $.each(select.options, function (index, option) {
@@ -962,6 +1132,7 @@ function v2InitComboSuggestions(labels) {
             row.textContent = (group ? group + ' › ' : '') + (label || labels.clear);
             row.option = option;
             rows.appendChild(row);
+            if (!label) clear = row;
             if (current && option.value) selected = row;
             if (option.value === previous) highlighted = row;
         });
@@ -976,6 +1147,7 @@ function v2InitComboSuggestions(labels) {
         list[0].scrollTop = selected ? selected.offsetTop - (list[0].clientHeight - selected.offsetHeight) / 2 : 0;
         if (highlighted) highlight(highlighted);
         else if (selected && !filtering) highlight(selected);
+        if (!filtering) $(input).trigger('combo:open', [list[0], clear]);
     }
 
     function open(field, filter) {
@@ -1038,7 +1210,7 @@ function v2InitComboSuggestions(labels) {
         open(this, true);
     }).on('comboOptionsUpdated', fields, function () {
         if (input === this) render(true);
-    }).on('focusout', fields, function () {
+    }).on('focusout change', fields, function () {
         if (input === this) close();
     }).on('keydown', fields, function (e) {
         if (e.originalEvent && e.originalEvent.isComposing) return;

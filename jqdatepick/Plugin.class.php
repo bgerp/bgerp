@@ -46,6 +46,7 @@ class jqdatepick_Plugin extends core_Plugin
         $alignment = Mode::is('screenMode', 'narrow') ? 'top' : 'bottom';
         
         // Във v2 'bottom' обръща календара нагоре при нужда, а шестте реда запазват височината при смяна на месеца.
+        // Изчистването не изпраща change. Уведомяваме формата, без да задействаме допълнителен onchange.
         jquery_Jquery::run($tpl, "
             var options = {
                 renderer: $.datepick.weekOfYearRenderer,
@@ -58,6 +59,12 @@ class jqdatepick_Plugin extends core_Plugin
                 options.fixedWeeks = true;
                 options.showOtherMonths = true;
                 options.showSpeed = 0;
+                options.onShow = function (picker) {
+                    $(this).trigger('datepick:show', [picker[0]]);
+                };
+                options.onSelect = function () {
+                    $(this).trigger('datepick:select');
+                };
             }
             $('#{$attr['id']}').datepick(options);
         ");
