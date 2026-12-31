@@ -26,6 +26,7 @@ html {
   --ui-canvas: #f4f5f7;
   --ui-thread-opened: #e2f3e7;
   --ui-thread-meta: var(--ui-surface);
+  --ui-thread-flash: #ffff80;
   --ui-surface: white;
   --ui-border: #e4e7ec;
   --ui-border-strong: #cfd4dc;
@@ -77,6 +78,7 @@ html {
     --ui-canvas: #101722;
     --ui-thread-opened: #12291f;
     --ui-thread-meta: var(--ui-bg-soft);
+    --ui-thread-flash: #50401e;
     --ui-surface: #192331;
     --ui-panel: #192f3b;
     --ui-border: #303f51;
@@ -6600,6 +6602,18 @@ html.v2-embed body.narrow .aiChat-askFields div.richEdit textarea[name="question
         padding: 0 !important; }
     .doc_Containers > .single-thread > .listRows > table.listTable > tbody > tr > td:nth-child(2) .document .header {
       margin-bottom: 10px; }
+
+/*
+ * Фиксираният фон на реда покрива оцветяването от flashDocInterpolation.
+ */
+@keyframes v2-document-flash {
+    from {
+    background-color: var(--ui-thread-flash); }
+ }
+@media screen {
+  .doc_Containers > .single-thread > .listRows > table.listTable > tbody > tr[data-document-handle]:target > td {
+    border-radius: inherit;
+    animation: v2-document-flash 2s ease-in; } }
 
 /*
  * отворена нишка: зелени разделители и точка пред заглавието,
