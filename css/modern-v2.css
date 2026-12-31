@@ -162,6 +162,14 @@ body {
   body:has(.doc_Containers > .thread-opened) {
     background: var(--ui-thread-opened); }
 
+/*
+ * оттеглена нишка: страницата е в цвета на състоянието, както зеленото при отворената
+ */
+@media screen {
+  body:has(.doc_Containers > .thread-rejected) {
+    background: var(--ui-canvas);
+    background: color-mix(in srgb, #dc2626 13%, var(--ui-canvas)); } }
+
 body.wide {
   font-size: 15px; }
 
@@ -2128,6 +2136,18 @@ table.listTable:not(.noHoverTable) > tbody.rowBlock:hover > tr {
 .state-rejected .document img,
 .state-rejected .anchor-arrow {
   opacity: 0.5; }
+
+/*
+ * Съдържанието на оттегления документ е избледняло, но остава четливо; етикетът му е плътен.
+ */
+@media screen {
+  .single-thread .document:has(> .header.state-rejected) > *:not(.header) {
+    opacity: 0.55; }
+
+  .modern-v2 .single-thread .document .header.state-rejected .document-title-group .document-state-label {
+    background: #dc2626;
+    color: white;
+    box-shadow: none; } }
 
 .soft-rejected {
   background-color: rgba(0, 0, 0, 0);
@@ -6647,6 +6667,24 @@ html.v2-embed body.narrow .aiChat-askFields div.richEdit textarea[name="question
     margin-right: 8px; }
 
 /*
+ * оттеглена нишка: същото в червено
+ */
+  .doc_Containers > .thread-rejected > .listRows > table.listTable > thead > tr > th {
+    border-bottom-color: rgba(220, 38, 38, 0.45); }
+  .doc_Containers > .thread-rejected > .listRows > table.listTable > tbody > tr {
+    border-bottom-color: rgba(220, 38, 38, 0.45); }
+  .doc_Containers > .thread-rejected > .listRows > table.listTable > tbody > tr > td:first-child {
+    border-right-color: rgba(220, 38, 38, 0.45) !important; }
+  .doc_Containers > .thread-rejected > .listRows > table.listTable > thead > tr > th:first-child:before {
+    content: "";
+    display: inline-block;
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background: #dc2626;
+    margin-right: 8px; }
+
+/*
  * отворена нишка: зеленият фон е в документите, а блоковете в тях са полупрозрачни и се смесват с него
  */
 /*
@@ -6745,6 +6783,9 @@ html.v2-embed body.narrow .aiChat-askFields div.richEdit textarea[name="question
 
 .narrow .doc_Containers > .thread-opened > .listRows > table.listTable > tbody > tr {
   border-color: rgba(22, 163, 74, 0.45); }
+
+.narrow .doc_Containers > .thread-rejected > .listRows > table.listTable > tbody > tr {
+  border-color: rgba(220, 38, 38, 0.45); }
 
 @media screen {
   .document .header .document-state > .timeSpan {
