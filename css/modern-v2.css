@@ -7287,6 +7287,8 @@ html.v2-embed body.narrow .aiChat-askFields div.richEdit textarea[name="question
     max-width: 300px; }
   .narrow.modern-v2 .listFilter .formCell > input[type="text"]:not(.combo),
   .narrow.modern-v2 .listFilter .hFormField > input[type="text"]:not(.combo),
+  .narrow.modern-v2 .listFilter .formCell > input[type="number"],
+  .narrow.modern-v2 .listFilter .hFormField > input[type="number"],
   .narrow.modern-v2 .listFilter .formCell > select:not(.select2-hidden-accessible):not(.combo),
   .narrow.modern-v2 .listFilter .hFormField > select:not(.select2-hidden-accessible):not(.combo),
   .narrow.modern-v2 .listFilter select + .select2.select2-container,
@@ -7297,6 +7299,8 @@ html.v2-embed body.narrow .aiChat-askFields div.richEdit textarea[name="question
     max-width: 100% !important; }
   .narrow.modern-v2 .listFilter .formCell > input[type="text"]:only-of-type:not(.combo),
   .narrow.modern-v2 .listFilter .hFormField > input[type="text"]:only-of-type:not(.combo),
+  .narrow.modern-v2 .listFilter .formCell > input[type="number"]:only-of-type,
+  .narrow.modern-v2 .listFilter .hFormField > input[type="number"]:only-of-type,
   .narrow.modern-v2 .listFilter .formCell > select:only-of-type:not(.select2-hidden-accessible):not(.combo),
   .narrow.modern-v2 .listFilter .hFormField > select:only-of-type:not(.select2-hidden-accessible):not(.combo),
   .narrow.modern-v2 .listFilter .formCell > select:only-of-type + .select2,
@@ -7324,12 +7328,16 @@ html.v2-embed body.narrow .aiChat-askFields div.richEdit textarea[name="question
     max-width: 100% !important; }
   .narrow.modern-v2 .listFilter .formCell > input[type="text"],
   .narrow.modern-v2 .listFilter .hFormField > input[type="text"],
+  .narrow.modern-v2 .listFilter .formCell > input[type="number"],
+  .narrow.modern-v2 .listFilter .hFormField > input[type="number"],
   .narrow.modern-v2 .listFilter .formCell > select:not(.select2-hidden-accessible):not([multiple]),
   .narrow.modern-v2 .listFilter .hFormField > select:not(.select2-hidden-accessible):not([multiple]) {
     box-sizing: border-box;
     height: 38px; }
   .narrow.modern-v2 .listFilter .formCell > input[type="text"]:only-of-type,
   .narrow.modern-v2 .listFilter .hFormField > input[type="text"]:only-of-type,
+  .narrow.modern-v2 .listFilter .formCell > input[type="number"]:only-of-type,
+  .narrow.modern-v2 .listFilter .hFormField > input[type="number"]:only-of-type,
   .narrow.modern-v2 .listFilter .formCell > select:only-of-type:not(.select2-hidden-accessible):not([multiple]),
   .narrow.modern-v2 .listFilter .hFormField > select:only-of-type:not(.select2-hidden-accessible):not([multiple]) {
     padding-left: 10px; }

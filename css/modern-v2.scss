@@ -6746,6 +6746,8 @@ html.v2-embed body.narrow .aiChat-askFields div.richEdit textarea[name="question
     }
     .formCell > input[type="text"]:not(.combo),
     .hFormField > input[type="text"]:not(.combo),
+    .formCell > input[type="number"],
+    .hFormField > input[type="number"],
     .formCell > select:not(.select2-hidden-accessible):not(.combo),
     .hFormField > select:not(.select2-hidden-accessible):not(.combo),
     select + .select2.select2-container,
@@ -6756,6 +6758,8 @@ html.v2-embed body.narrow .aiChat-askFields div.richEdit textarea[name="question
     }
     .formCell > input[type="text"]:only-of-type:not(.combo),
     .hFormField > input[type="text"]:only-of-type:not(.combo),
+    .formCell > input[type="number"]:only-of-type,
+    .hFormField > input[type="number"]:only-of-type,
     .formCell > select:only-of-type:not(.select2-hidden-accessible):not(.combo),
     .hFormField > select:only-of-type:not(.select2-hidden-accessible):not(.combo),
     .formCell > select:only-of-type + .select2,
@@ -6793,6 +6797,8 @@ html.v2-embed body.narrow .aiChat-askFields div.richEdit textarea[name="question
     // SELECT-ът на комбобокса е със същата височина, защото comboBoxInit() я копира върху полето.
     .formCell > input[type="text"],
     .hFormField > input[type="text"],
+    .formCell > input[type="number"],
+    .hFormField > input[type="number"],
     .formCell > select:not(.select2-hidden-accessible):not([multiple]),
     .hFormField > select:not(.select2-hidden-accessible):not([multiple]) {
         box-sizing: border-box;
@@ -6800,6 +6806,8 @@ html.v2-embed body.narrow .aiChat-askFields div.richEdit textarea[name="question
     }
     .formCell > input[type="text"]:only-of-type,
     .hFormField > input[type="text"]:only-of-type,
+    .formCell > input[type="number"]:only-of-type,
+    .hFormField > input[type="number"]:only-of-type,
     .formCell > select:only-of-type:not(.select2-hidden-accessible):not([multiple]),
     .hFormField > select:only-of-type:not(.select2-hidden-accessible):not([multiple]) {
         padding-left: 10px;
