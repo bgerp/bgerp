@@ -499,7 +499,7 @@ class core_page_InternalV2 extends core_page_InternalModern
         $data->searchTitle = ht::escapeAttr(tr('Търсене'));
         $data->recentTitle = ht::escapeAttr(tr('Последни търсения'));
         
-        $key = 'intrnalV2Tpl-' . filemtime(__FILE__);
+        $key = self::getTemplateCacheKey(__FILE__);
         
         if (($tpl = core_Cache::get($key, 'page')) === false) {
             $menuImg = ht::createElement('img', array('src' => sbf('img/menu.png', ''), 'class' => 'menuIcon', 'alt' => 'menu'));
