@@ -7179,6 +7179,10 @@ html.v2-embed body.narrow .aiChat-askFields div.richEdit textarea[name="question
       .document div.sharing-history button.v2-read-receipt:hover,
       .document div.sharing-history button.v2-read-receipt:focus-visible {
         background: var(--ui-accent-soft); }
+      .document div.sharing-history button.v2-read-receipt.v2-read-fresh:before {
+        color: color-mix(in srgb, var(--read-minute, #dc0000), var(--read-ten, #b00000) var(--read-progress)); }
+      .document div.sharing-history button.v2-read-receipt.v2-read-recent:before {
+        color: color-mix(in srgb, var(--read-ten, #b00000), var(--read-hour, #870e1d) var(--read-progress)); }
       .document div.sharing-history button.v2-read-receipt:before {
         content: "";
         width: 17px;
@@ -8560,6 +8564,15 @@ fieldset.top-tab-content + fieldset.top-tab-content {
     html.v2-dark .antetkaCell .progress[style],
     html.v2-dark a.ajaxContext[style*="color:"] {
       filter: contrast(0.35) brightness(1.95); }
+    @supports (color: color-mix(in srgb,
+    red,
+    blue)) {
+      html.v2-dark .v2-read-receipt.v2-read-fresh:before,
+      html.v2-dark .v2-read-receipt.v2-read-recent:before {
+        --read-minute: #ff7676;
+        --read-ten: #ff918c;
+        --read-hour: #feabb5;
+        filter: none; } }
     html.v2-dark a.profile[style*="color:#333"] {
       color: var(--ui-text) !important; }
     html.v2-dark h2[style="color:green"]:not(.richtext *),
