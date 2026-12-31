@@ -123,12 +123,14 @@ class core_Plugins extends core_Manager
      */
     public static function on_AfterInputEditForm($mvc, $form)
     {
-        if ($form->rec->plugin && !cls::load($form->rec->plugin, true)) {
-            $form->setError('plugin', "Плъгинът|* {$rec->plugin} |не съществува");
+        // Преди изпращане на формата полетата още липсват
+        $rec = $form->rec;
+        if (!empty($rec->plugin) && !cls::load($rec->plugin, true)) {
+            $form->setError('plugin', '|Плъгинът|* ' . core_Type::escape($rec->plugin) . ' |не съществува');
         }
-        
-        if ($form->rec->class && !cls::load($form->rec->class, true)) {
-            $form->setError('class', "Класът|* {$rec->class} |не съществува");
+
+        if (!empty($rec->class) && !cls::load($rec->class, true)) {
+            $form->setError('class', '|Класът|* ' . core_Type::escape($rec->class) . ' |не съществува');
         }
     }
     
