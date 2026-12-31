@@ -7632,6 +7632,8 @@ html.v2-embed body.narrow .aiChat-askFields div.richEdit textarea[name="question
     max-width: 300px; }
   .narrow.modern-v2 .listFilter .formCell > input[type="text"]:not(.combo),
   .narrow.modern-v2 .listFilter .hFormField > input[type="text"]:not(.combo),
+  .narrow.modern-v2 .listFilter .formCell > input[type="number"],
+  .narrow.modern-v2 .listFilter .hFormField > input[type="number"],
   .narrow.modern-v2 .listFilter .formCell > select:not(.select2-hidden-accessible):not(.combo),
   .narrow.modern-v2 .listFilter .hFormField > select:not(.select2-hidden-accessible):not(.combo),
   .narrow.modern-v2 .listFilter select + .select2.select2-container,
@@ -7642,6 +7644,8 @@ html.v2-embed body.narrow .aiChat-askFields div.richEdit textarea[name="question
     max-width: 100% !important; }
   .narrow.modern-v2 .listFilter .formCell > input[type="text"]:only-of-type:not(.combo),
   .narrow.modern-v2 .listFilter .hFormField > input[type="text"]:only-of-type:not(.combo),
+  .narrow.modern-v2 .listFilter .formCell > input[type="number"]:only-of-type,
+  .narrow.modern-v2 .listFilter .hFormField > input[type="number"]:only-of-type,
   .narrow.modern-v2 .listFilter .formCell > select:only-of-type:not(.select2-hidden-accessible):not(.combo),
   .narrow.modern-v2 .listFilter .hFormField > select:only-of-type:not(.select2-hidden-accessible):not(.combo),
   .narrow.modern-v2 .listFilter .formCell > select:only-of-type + .select2,
@@ -7653,21 +7657,23 @@ html.v2-embed body.narrow .aiChat-askFields div.richEdit textarea[name="question
     box-sizing: border-box;
     width: 100% !important;
     max-width: 100% !important; }
+    .narrow.modern-v2 .listFilter .formCell > input[type="text"] + a:has(> img[src*="/calendarpicker/img"]),
+    .narrow.modern-v2 .listFilter .hFormField > input[type="text"] + a:has(> img[src*="/calendarpicker/img"]) {
+      display: inline-block;
+      vertical-align: top; }
+    .narrow.modern-v2 .listFilter .formCell > input[type="text"] + a > img[src*="/calendarpicker/img"],
+    .narrow.modern-v2 .listFilter .hFormField > input[type="text"] + a > img[src*="/calendarpicker/img"] {
+      width: 38px;
+      height: 38px !important;
+      padding: 10px; }
   .narrow.modern-v2 .listFilter .formCell:has(> input[type="text"]:only-of-type + a > img[src*="/calendarpicker/img"]),
   .narrow.modern-v2 .listFilter .hFormField:has(> input[type="text"]:only-of-type + a > img[src*="/calendarpicker/img"]) {
     white-space: nowrap; }
     .narrow.modern-v2 .listFilter .formCell:has(> input[type="text"]:only-of-type + a > img[src*="/calendarpicker/img"]) > input[type="text"]:not(.combo),
     .narrow.modern-v2 .listFilter .hFormField:has(> input[type="text"]:only-of-type + a > img[src*="/calendarpicker/img"]) > input[type="text"]:not(.combo) {
       width: calc(100% - 37px) !important; }
-    .narrow.modern-v2 .listFilter .formCell:has(> input[type="text"]:only-of-type + a > img[src*="/calendarpicker/img"]) > a,
-    .narrow.modern-v2 .listFilter .hFormField:has(> input[type="text"]:only-of-type + a > img[src*="/calendarpicker/img"]) > a {
-      display: inline-block;
-      vertical-align: top; }
-    .narrow.modern-v2 .listFilter .formCell:has(> input[type="text"]:only-of-type + a > img[src*="/calendarpicker/img"]) > a > img[src*="/calendarpicker/img"],
-    .narrow.modern-v2 .listFilter .hFormField:has(> input[type="text"]:only-of-type + a > img[src*="/calendarpicker/img"]) > a > img[src*="/calendarpicker/img"] {
-      width: 38px;
-      height: 38px !important;
-      padding: 10px; }
+  .narrow.modern-v2 .listFilter .formCell > select.shortSelect {
+    margin-bottom: 6px; }
   .narrow.modern-v2 .listFilter .formCell > select.combo + input.combo:only-of-type,
   .narrow.modern-v2 .listFilter .hFormField > select.combo + input.combo:only-of-type {
     box-sizing: border-box;
@@ -7682,6 +7688,13 @@ html.v2-embed body.narrow .aiChat-askFields div.richEdit textarea[name="question
   .narrow.modern-v2 .listFilter .toolbar .button {
     box-sizing: border-box;
     height: 38px; }
+  .narrow.modern-v2 .listFilter .formCell > input[type="text"]:only-of-type,
+  .narrow.modern-v2 .listFilter .hFormField > input[type="text"]:only-of-type,
+  .narrow.modern-v2 .listFilter .formCell > input[type="number"]:only-of-type,
+  .narrow.modern-v2 .listFilter .hFormField > input[type="number"]:only-of-type,
+  .narrow.modern-v2 .listFilter .formCell > select:only-of-type:not(.select2-hidden-accessible):not([multiple]),
+  .narrow.modern-v2 .listFilter .hFormField > select:only-of-type:not(.select2-hidden-accessible):not([multiple]) {
+    padding-left: 10px; }
   .narrow.modern-v2 .listFilter .formCell input[type="email"],
   .narrow.modern-v2 .listFilter .hFormField input[type="email"] {
     box-sizing: border-box;

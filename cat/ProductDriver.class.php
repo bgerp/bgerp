@@ -437,7 +437,7 @@ abstract class cat_ProductDriver extends core_BaseClass
                         } elseif (($field->singleCaption ?? null)) {
                             $caption = tr(($field->singleCaption ?? null));
                         } else {
-                            $dhtml = new ET("<tr><td>&nbsp;-&nbsp;</td> <td> {$caption}:</td><td style='padding-left:5px; font-weight:bold;'>" . $data->row->{$name} . " {$unit}[#{$name}#]</td></tr>");
+                            $dhtml = new ET("<tr><td class='nowrap'>&nbsp;-&nbsp;</td> <td> {$caption}:</td><td style='padding-left:5px; font-weight:bold;'>" . $data->row->{$name} . " {$unit}[#{$name}#]</td></tr>");
                         }
                         $tpl->append($dhtml, 'INFO');
                     }
