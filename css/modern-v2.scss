@@ -3332,6 +3332,14 @@ body.modern-v2:not(.narrow) :not(.listRows) > table.listTable > tbody > tr > td.
     > .rowtoolsGroup ~ a.linkWithIcon:empty { margin: -7px 0 -3px; }
 }
 
+// На телефона бутонът е 44px, а клетките на детайлите са подравнени горе: средата му е на първия ред текст
+body.modern-v2.narrow :not(.listRows) > table.listTable > tbody > tr > td.rowtools-column {
+    > .rowtoolsGroup + img.toolbar-btn,
+    > #{$single-row-action} {
+        margin: -10px 0;
+    }
+}
+
 .rowtoolsGroup + img.toolbar-btn:hover,
 .rowtoolsGroup.iw-dropdown-open + img.toolbar-btn,
 td.rowtools-column > span > a.linkWithIcon:hover,
