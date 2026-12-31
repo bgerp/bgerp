@@ -7361,16 +7361,6 @@ div.folder-cover.cms-cover {
 }
 
 @media screen {
-    // В широкия профил статусът е върху градиент. Датите и заместниците
-    // имат нужда от същия фон като в останалата част на визитката.
-    .wide .user-profile .user-title .personStatus {
-        background: $ui-surface;
-        color: $ui-text-soft !important;
-        text-shadow: none;
-        padding: 2px 6px;
-        border-radius: $ui-radius-sm;
-        width: fit-content;
-    }
     // Външната корица си остава на място. Само секцията с широка таблица се превърта.
     .narrow .v2-content {
         // В детайлите старият стил изисква лента дори при един къс ред.
@@ -7410,54 +7400,37 @@ div.folder-cover.cms-cover {
             // Списъкът е с една колона и не изисква зададените от шаблона 440px.
             > table { min-width: 0 !important; }
         }
-    }
-    .narrow .v2-content, .v2-partner .v2-content {
-        .user-profile {
-            display: block;
-            background: $ui-surface !important;
-            border: 1px solid $ui-border;
-            border-radius: $ui-radius;
-            .user-title {
-                height: auto;
-                padding: 12px;
-                align-items: center;
-                gap: 12px;
-                text-shadow: none;
-                color: $ui-heading;
-                background: $ui-bg-soft;
-                .nickBlock { min-width: 0; white-space: normal; }
-                .user-name { font-size: 1.05em; }
-                .personStatus, .linkWithIcon:not(.profile) {
-                    color: $ui-text-soft !important;
-                }
-            }
-            .profile-image > div, .profile-image > a {
-                position: static;
-                --avatar-size: 60px;
-                width: var(--avatar-size);
-                height: var(--avatar-size);
-                border: 2px solid $ui-surface;
-                .v2-avatar-initial { --avatar-size: inherit; }
-            }
-            .detail-info {
-                line-height: 1.45;
-                .groupTitle { background: $ui-surface; }
-            }
+        .user-profile .detail-info > .groupList .vislog {
+            display: inline-flex;
+            flex-wrap: wrap;
+            max-width: 100%;
+            white-space: normal;
         }
     }
-    // В партньорския портал профилът съдържа контакти, данни за вход и фирми.
-    body.v2-partner .v2-content .user-profile {
+
+    // Един и същ профил за вътрешната част и портала. Ширината зависи от детайлите.
+    .modern-v2 .v2-content .user-profile {
+        display: block;
         box-sizing: border-box;
         width: 34em;
         max-width: 100%;
+        background: $ui-surface !important;
+        border: 1px solid $ui-border;
         border-radius: $ui-radius-lg;
         box-shadow: $ui-shadow;
         overflow-wrap: anywhere;
+        &:has(.log-tabs, .colabFolders, .listTable) { width: 760px; }
         .user-title {
+            height: auto;
+            padding: 12px;
+            align-items: center;
+            gap: 12px;
+            text-shadow: none;
+            color: $ui-heading;
             background: $ui-title-gradient !important;
             border-bottom: 1px solid $ui-border;
             border-radius: $ui-radius-lg $ui-radius-lg 0 0;
-            .nickBlock { flex: 1; }
+            .nickBlock { flex: 1; min-width: 0; white-space: normal; }
             .user-name {
                 display: flex;
                 justify-content: space-between;
@@ -7465,6 +7438,13 @@ div.folder-cover.cms-cover {
                 gap: 8px;
                 font-size: 1.2em;
                 line-height: 1.3;
+            }
+            .personStatus, .linkWithIcon:not(.profile) { color: $ui-text-soft !important; }
+            .personStatus {
+                background: $ui-surface;
+                padding: 2px 6px;
+                border-radius: $ui-radius-sm;
+                width: fit-content;
             }
             .profile-editLink a {
                 display: block;
@@ -7478,25 +7458,36 @@ div.folder-cover.cms-cover {
                 &:hover, &:focus { background-color: $ui-control-hover; }
             }
         }
-        .v2-avatar-initial { background: $ui-surface; }
+        .profile-image > div, .profile-image > a {
+            position: static;
+            --avatar-size: 60px;
+            width: var(--avatar-size);
+            height: var(--avatar-size);
+            border: 2px solid $ui-surface;
+            .v2-avatar-initial { --avatar-size: inherit; background: $ui-surface; }
+        }
         .inner-holder { padding: 14px 12px 0; }
         .inner-holder > fieldset.detail-info {
             @include v2-cover-section;
             font-size: 1em;
+            line-height: 1.45;
             > legend.groupTitle {
                 color: var(--ui-accent-text);
                 background: none;
             }
         }
-        .groupList > table {
+        // Логовете в табовете си запазват собственото подравняване на колоните.
+        .detail-info > .groupList > table {
             width: 100%;
             td { padding: 3px 0; overflow-wrap: anywhere; }
             td.dt {
                 width: 36%;
+                min-width: 7em;
                 padding-right: 12px;
                 text-align: left;
                 line-height: 1.5;
                 white-space: normal;
+                overflow-wrap: normal;
                 color: $ui-text-soft;
             }
         }
@@ -7507,15 +7498,25 @@ div.folder-cover.cms-cover {
                 justify-content: space-between;
             }
             tr + tr { border-top: 1px solid $ui-border; }
-            .groupList td.dt { width: auto; color: $ui-text !important; }
+            .groupList > table td.dt { width: auto; overflow-wrap: anywhere; color: $ui-text !important; }
         }
     }
-    body.wide.v2-partner .v2-content .user-profile {
+    .wide.modern-v2 .v2-content .user-profile {
         .user-title { padding: 16px 20px; gap: 16px; }
         .user-title .user-name { font-size: 1.35em; }
-        .profile-image > div { --avatar-size: 72px; }
+        .profile-image > div, .profile-image > a { --avatar-size: 72px; }
         .inner-holder { padding: 18px 20px 2px; }
-        .detail-info:not(.profile-companies) .groupList td.dt { width: 32%; }
+        .detail-info:not(.profile-companies) > .groupList td.dt { width: 10em; }
+    }
+}
+
+@media screen and (max-width: 380px) {
+    // На тесен екран дългите стойности (роли, адрес, последен вход) ползват целия ред.
+    .modern-v2 .v2-content .user-profile .detail-info:not(.profile-companies) > .groupList > table td {
+        display: block;
+        width: auto;
+        padding: 0 0 7px;
+        &.dt { font-size: 0.86em; padding: 0; }
     }
 }
 
