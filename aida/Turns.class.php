@@ -111,6 +111,14 @@ class aida_Turns extends core_Manager
     );
 
 
+    /** Само тези съобщения за прекъсната връзка могат да се показват на автора в чата. */
+    const CONNECTION_ERRORS = array(
+        'retry' => 'Няма връзка със сървъра на Аида. Опитайте след малко.',
+        'new_dialog' => 'Няма връзка със сървъра на Аида. Започнете нов разговор или опитайте след малко.',
+        'not_repeated' => 'Няма връзка със сървъра на Аида. Въпросът не е повторен автоматично.',
+    );
+
+
     /**
      * Описание на модела
      */
@@ -201,7 +209,7 @@ class aida_Turns extends core_Manager
                 break;
             }
             if (time() > strtotime($rec->deadline) + self::OVERRUN_GRACE + (int) ($rec->progress['credit'] ?? 0)) {
-                self::finish($rec, 'failed', $rec->kind === 'task' ? 'Няма връзка със сървъра на Аида.' : 'Няма връзка със сървъра на Аида. Въпросът не е повторен автоматично.');
+                self::finish($rec, 'failed', $rec->kind === 'task' ? 'Няма връзка със сървъра на Аида.' : self::CONNECTION_ERRORS['not_repeated']);
                 break;
             }
             $pause = self::RETRY[min($attempt++, count(self::RETRY) - 1)];
@@ -220,7 +228,7 @@ class aida_Turns extends core_Manager
         // Започнатият разговор е само на своя сървър
         $canStartNew = $rec->sessionId && aida_Servers::getOtherId($rec->serverId) != $rec->serverId;
 
-        return 'Няма връзка със сървъра на Аида. ' . ($canStartNew ? 'Започнете нов разговор или опитайте след малко.' : 'Опитайте след малко.');
+        return self::CONNECTION_ERRORS[$canStartNew ? 'new_dialog' : 'retry'];
     }
 
 

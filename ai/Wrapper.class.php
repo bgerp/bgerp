@@ -59,7 +59,7 @@ class ai_Wrapper extends plg_ProtoWrapper
     }
 
 
-    /** Само авторът вижда указанията за обслужване, място и абонамент. Другите откази и диагностиката остават скрити. */
+    /** Само авторът вижда указанията за връзка, обслужване, място и абонамент. Другите откази и диагностиката остават скрити. */
     public static function on_AfterPrepareDisplayText($mvc, &$text, $field, $rec)
     {
         if (!($mvc instanceof ai_DialogTurns) || $field !== 'error' || ($rec->state ?? null) !== 'failed') return;
@@ -70,7 +70,7 @@ class ai_Wrapper extends plg_ProtoWrapper
         // Кодът no_subscription се използва и за други ограничения, включително лични лимити.
         $reason = $rec->error ?? null;
         $noSeat = 'Нямате активно място за Аида. Обърнете се към администратора.';
-        if ($reason === $noSeat || $reason === aida_Turns::ERRORS['not_serving']) {
+        if ($reason === $noSeat || $reason === aida_Turns::ERRORS['not_serving'] || in_array($reason, aida_Turns::CONNECTION_ERRORS, true)) {
             $text = tr($reason);
         } elseif ($reason === aida_Turns::ERRORS['no_subscription']
             || $reason === 'Няма наличен ресурс за Аида. Необходимо е добавяне на ресурс или подновяване на абонамента.') {
