@@ -11,14 +11,36 @@
  * @since     v 0.1
  */
 
+@media screen {
+    html.v2-dark .deal-documents {
+        --deal-documents-summary-bg: var(--ui-bg-soft);
+        --deal-documents-total-bg: var(--ui-bg-muted);
+        --deal-documents-border: var(--ui-border-strong);
+        --deal-documents-muted: var(--ui-text-muted);
+    }
+
+    /* ht::createLink задава зелено в style. Неосчетоводените документи остават приглушени. */
+    html.v2-dark .deal-documents :where(a[target="_blank"]) {
+        color: var(--ui-positive) !important;
+    }
+
+    html.v2-dark .deal-documents .deal-documents-running-value {
+        opacity: 1;
+    }
+
+    html.v2-dark .deal-documents .deal-documents-running-repeated {
+        opacity: 0.8;
+    }
+}
+
 .deal-documents .listTable > tfoot > tr > td,
 .deal-documents .listTable > tbody > tr > td.deal-documents-running-balance {
-    background-color: #f5f5f5;
+    background-color: var(--deal-documents-summary-bg, #f5f5f5);
 }
 
 .deal-documents .listTable > tfoot > tr > td {
-    border: 1px solid #bbb;
-    border-top: 4px double #bbb;
+    border: 1px solid var(--deal-documents-border, #bbb);
+    border-top: 4px double var(--deal-documents-border, #bbb);
     background-clip: padding-box;
     padding: 4px 3px 3px;
     font-weight: bold;
@@ -26,7 +48,7 @@
 
 .deal-documents .listTable > tfoot > tr > td.deal-documents-balance-total,
 .deal-documents .listTable > thead > tr > th.deal-documents-balance-total {
-    background-color: #d5d5d5;
+    background-color: var(--deal-documents-total-bg, #d5d5d5);
 }
 
 .deal-documents .deal-documents-currency,
@@ -50,7 +72,7 @@
 .deal-documents-purchase .deal-documents-settled,
 .deal-documents-sale .deal-documents-settled .deal-documents-negative,
 .deal-documents-purchase .deal-documents-delivered .deal-documents-negative {
-    color: #b22;
+    color: var(--ui-negative, #b22);
 }
 
 .deal-documents .deal-documents-incoming,
@@ -58,30 +80,30 @@
 .deal-documents-purchase .deal-documents-delivered,
 .deal-documents-sale .deal-documents-delivered .deal-documents-negative,
 .deal-documents-purchase .deal-documents-settled .deal-documents-negative {
-    color: #38761d;
+    color: var(--ui-positive, #38761d);
 }
 
 .deal-documents .deal-documents-balance-legend {
-    color: #aaa;
+    color: var(--deal-documents-muted, #aaa);
     font-size: 85%;
     font-weight: normal;
 }
 
 .deal-documents .deal-documents-neutral {
-    color: #000;
+    color: var(--ui-secondary, #000);
 }
 
 .deal-documents-balance-legend .deal-documents-incoming {
-    color: #4e7935;
+    color: var(--ui-positive, #4e7935);
 }
 
 .deal-documents-balance-legend .deal-documents-outgoing,
 .deal-documents .deal-documents-invoice-mismatch {
-    color: #9b5858;
+    color: var(--ui-negative, #9b5858);
 }
 
 .deal-documents-balance-legend .deal-documents-neutral {
-    color: #aaa;
+    color: var(--deal-documents-muted, #aaa);
 }
 
 .deal-documents .deal-documents-icon {
@@ -98,7 +120,7 @@
 
 .deal-documents td.deal-documents-invoiced,
 .deal-documents td.deal-documents-today {
-    color: #666;
+    color: var(--ui-secondary, #666);
 }
 
 .deal-documents .deal-documents-line {
@@ -148,7 +170,7 @@
     content: '';
     position: absolute;
     inset: 0;
-    background: linear-gradient(225deg, #888 50%, transparent 50%) top right / 6px 6px no-repeat;
+    background: linear-gradient(225deg, var(--deal-documents-muted, #888) 50%, transparent 50%) top right / 6px 6px no-repeat;
     cursor: auto;
 }
 
@@ -157,9 +179,9 @@
 .deal-documents .deal-documents-unposted a,
 .deal-documents .deal-documents-unposted small,
 .deal-documents .deal-documents-unposted .deal-documents-negative {
-    color: #888;
+    color: var(--deal-documents-muted, #888);
 }
 
 .deal-documents .deal-documents-unposted a[target="_blank"] {
-    color: #888 !important;
+    color: var(--deal-documents-muted, #888) !important;
 }
