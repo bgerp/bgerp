@@ -2813,8 +2813,10 @@ class doc_DocumentPlg extends core_Plugin
 
         // Ако възникне изключение
         try {
-            // Подготвяме данните за единичния изглед
+            // Подготвяме данните за единичния изглед. Бутоните се пропускат, когато няма да се показват
+            Mode::push('skipSingleToolbar', empty($options->withToolbar));
             $data = $mvc->prepareDocument($id, $options);
+            Mode::pop('skipSingleToolbar');
             
             $data->noDetails = $options->noDetails ?? null;
             $data->noToolbar = !($options->withToolbar ?? null);
@@ -3421,6 +3423,7 @@ class doc_DocumentPlg extends core_Plugin
 
 //        if($data->threadCachedView === FALSE) {
         // Подготвяме данните за единичния изглед
+        $data->skipToolbar = Mode::is('skipSingleToolbar');
         $mvc->prepareSingle($data);
 
 //        }

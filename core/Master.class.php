@@ -206,7 +206,11 @@ class core_Master extends core_Manager
         $this->prepareSingleTitle($data);
         
         // Подготвяме лентата с инструменти
-        $this->prepareSingleToolbar($data);
+        if (empty($data->skipToolbar)) {
+            $this->prepareSingleToolbar($data);
+        } else {
+            $data->toolbar = cls::get('core_Toolbar');
+        }
         
         // Подготвяме детайлите
         if (countR($data->details)) {
