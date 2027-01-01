@@ -8453,6 +8453,33 @@ fieldset.top-tab-content + fieldset.top-tab-content {
         .document {
             background-color: $ui-surface;
             border-color: $ui-border;
+            --ui-doc-border: var(--ui-border-strong);
+
+            // Еднаква мрежа за заглавната част и редовете на документа.
+            #invoice-info, .details .safeKeepingDetail, .details .listToolbar,
+            .products-table, .jobTable, .jobTable > tbody > tr > td,
+            .jobHeaderColumns.jobHeaderPaired > div + div::before,
+            table.listTable, table.listTable > thead > tr > th, table.listTable > tbody > tr > td {
+                border-color: $ui-border-strong;
+            }
+            // Между две таблици .lines добавя още 3px към двете съседни рамки.
+            .lines:empty { border-color: transparent; }
+            .innerTable hr:not(.richtext *) {
+                border: 0;
+                border-top: 1px solid $ui-border-strong;
+                opacity: 1;
+            }
+            // Старите шаблони задават светли рамки с !important или директно върху клетката.
+            .quote-header .cell, .products-table > tbody > tr > td, .jobTable .job-head,
+            .special-borders td, .footer-notes td[style*="border-right:1px solid #999"] {
+                border-color: $ui-border-strong !important;
+            }
+            .planning_ProductionTaskDetails table.listTable > tbody > tr:first-child > td {
+                border-top-color: $ui-border-strong !important;
+            }
+            .trans_LineDetails .rowBlock:last-child > tr:last-child > td {
+                border-bottom-color: $ui-border-strong !important;
+            }
             .cell[style*="background-color:#eee"] {
                 background-color: $ui-bg-muted !important;
             }

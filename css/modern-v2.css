@@ -9404,7 +9404,35 @@ fieldset.top-tab-content + fieldset.top-tab-content {
       border-color: var(--ui-border); }
     html.v2-dark .document {
       background-color: var(--ui-surface);
-      border-color: var(--ui-border); }
+      border-color: var(--ui-border);
+      --ui-doc-border: var(--ui-border-strong); }
+      html.v2-dark .document #invoice-info,
+      html.v2-dark .document .details .safeKeepingDetail,
+      html.v2-dark .document .details .listToolbar,
+      html.v2-dark .document .products-table,
+      html.v2-dark .document .jobTable,
+      html.v2-dark .document .jobTable > tbody > tr > td,
+      html.v2-dark .document .jobHeaderColumns.jobHeaderPaired > div + div::before,
+      html.v2-dark .document table.listTable,
+      html.v2-dark .document table.listTable > thead > tr > th,
+      html.v2-dark .document table.listTable > tbody > tr > td {
+        border-color: var(--ui-border-strong); }
+      html.v2-dark .document .lines:empty {
+        border-color: rgba(0, 0, 0, 0); }
+      html.v2-dark .document .innerTable hr:not(.richtext *) {
+        border: 0;
+        border-top: 1px solid var(--ui-border-strong);
+        opacity: 1; }
+      html.v2-dark .document .quote-header .cell,
+      html.v2-dark .document .products-table > tbody > tr > td,
+      html.v2-dark .document .jobTable .job-head,
+      html.v2-dark .document .special-borders td,
+      html.v2-dark .document .footer-notes td[style*="border-right:1px solid #999"] {
+        border-color: var(--ui-border-strong) !important; }
+      html.v2-dark .document .planning_ProductionTaskDetails table.listTable > tbody > tr:first-child > td {
+        border-top-color: var(--ui-border-strong) !important; }
+      html.v2-dark .document .trans_LineDetails .rowBlock:last-child > tr:last-child > td {
+        border-bottom-color: var(--ui-border-strong) !important; }
       html.v2-dark .document .cell[style*="background-color:#eee"] {
         background-color: var(--ui-bg-muted) !important; }
       html.v2-dark .document .custom-header-bg > span[style*="color:#000"] {

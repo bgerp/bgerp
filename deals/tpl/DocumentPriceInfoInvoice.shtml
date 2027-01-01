@@ -55,7 +55,7 @@
       </td>
    </tr>
    <tr class='nowrap'>
-      <td class='centered' style="border-right: 1px solid #ccc !important;">|Ставка|*</td>
+      <td class='centered' style="border-right: 1px solid #ccc !important; border-right-color: var(--ui-doc-border, #ccc) !important;">|Ставка|*</td>
       <td class='aright'>|Данъчна основа|*:</td>
       <td class='info-right'><span class='cCode'>[#vatBaseCurrencyId#]</span></td>
       <td class='aright'><b class="lighterBold">[#vatBaseAmount#]</b></td>
@@ -63,7 +63,7 @@
    <!--ET_END vatBaseAmount-->
    <!--ET_BEGIN vatPercentBlock-->
    <tr class='nowrap'>
-      <td class='centered' style="border-right: 1px solid #ccc !important;"><b>|ДДС|* [#vatPercent#]</b></td>
+      <td class='centered' style="border-right: 1px solid #ccc !important; border-right-color: var(--ui-doc-border, #ccc) !important;"><b>|ДДС|* [#vatPercent#]</b></td>
       <td class='aright'>|ДДС|*:</td>
       <td class='info-right'><span class='cCode'>[#vatAmountCurrencyId#]</span></td>
       <td class='aright'><b class="lighterBold">[#vatAmount#]</b></td>
