@@ -1599,12 +1599,17 @@ tr.state-closed {
   tr.state-closed > td:first-child {
     box-shadow: inset 4px 0 0 #6b7280; }
 
-tr.state-stopped,
+tr.state-stopped {
+  --ui-row-hover: rgba(255, 187, 51, 0.75);
+  --ui-row-action-hover: rgba(255, 187, 51, 0.77);
+  background-color: rgba(255, 187, 51, 0.7) !important; }
+  tr.state-stopped > td:first-child {
+    box-shadow: inset 4px 0 0 #ffbb33; }
+
 tr.state-blocked {
   --ui-row-hover: rgba(201, 138, 0, 0.12);
   --ui-row-action-hover: rgba(201, 138, 0, 0.14);
   background-color: rgba(201, 138, 0, 0.07) !important; }
-  tr.state-stopped > td:first-child,
   tr.state-blocked > td:first-child {
     box-shadow: inset 4px 0 0 #c98a00; }
 
@@ -1705,6 +1710,47 @@ tr.state-removed {
   background-color: rgba(107, 114, 128, 0.07) !important; }
   tr.state-removed > td:first-child {
     box-shadow: inset 4px 0 0 #6b7280; }
+
+@media screen {
+  html.v2-dark tr.state-stopped {
+    --ui-row-hover: rgba(255, 187, 51, 0.23);
+    --ui-row-action-hover: rgba(255, 187, 51, 0.25);
+    background-color: rgba(255, 187, 51, 0.18) !important; }
+  html.v2-dark tr.state-stopped > td:first-child {
+    box-shadow: inset 4px 0 0 #ffbb33; }
+
+    #optimizationIdleReport .targetTimeOrderTable tr.state-active > td,
+    #optimizationIdleReport .targetTimeOrderTable tr.state-stopped > td {
+      background-color: rgba(0, 0, 0, 0); }
+
+  .modern-v2 div.document-handler.state-stopped:not(:has(*)),
+  .modern-v2 .planning-stopped,
+  .modern-v2 .document .header.state-stopped .document-title-group .document-state-label {
+    display: inline-block;
+    vertical-align: middle;
+    padding: 1px 6px;
+    border-radius: 5px;
+    background-color: #ffbb33 !important;
+    color: #301b00;
+    box-shadow: inset 0 0 0 1px rgba(173, 116, 0, 0.65);
+    font-size: 0.87em;
+    line-height: 1.4;
+    font-weight: 700;
+    white-space: nowrap; }
+    .modern-v2 div.document-handler.state-stopped:not(:has(*)):not(.document-handler),
+    .modern-v2 .planning-stopped:not(.document-handler),
+    .modern-v2 .document .header.state-stopped .document-title-group .document-state-label:not(.document-handler) {
+      text-transform: uppercase; }
+    .modern-v2 div.document-handler.state-stopped:not(:has(*)):before,
+    .modern-v2 .planning-stopped:before,
+    .modern-v2 .document .header.state-stopped .document-title-group .document-state-label:before {
+      content: "";
+      display: inline-block;
+      box-sizing: content-box;
+      width: 0.2em;
+      height: 0.8em;
+      border-inline: 0.24em solid currentColor;
+      margin-inline-end: 0.4em; } }
 
 /*
  * извън редовете на таблици: без фон; етикетите (span, номер на документ) са с рамка, линковете - с точка
@@ -1912,11 +1958,11 @@ span.state-blocked,
 
 span.state-stopped,
 .document-handler.state-stopped {
-  --ui-state: #c98a00;
+  --ui-state: #ad7400;
   background-color: rgba(0, 0, 0, 0) !important;
-  color: #c98a00;
-  color: color-mix(in srgb, #c98a00, white var(--ui-tint, 0%));
-  box-shadow: inset 0 0 0 1px rgba(201, 138, 0, 0.45);
+  color: #ad7400;
+  color: color-mix(in srgb, #ad7400, var(--ui-label-target, var(--ui-heading)) var(--ui-tint, 40%));
+  box-shadow: inset 0 0 0 1px rgba(173, 116, 0, 0.45);
   border-radius: 5px;
   padding: 0 5px; }
 
@@ -2192,17 +2238,27 @@ a.state-credit {
     margin-left: 6px;
     vertical-align: middle; }
 
-a.state-blocked,
-a.state-stopped {
+a.state-blocked {
   background-color: rgba(0, 0, 0, 0) !important; }
-  a.state-blocked:after,
-  a.state-stopped:after {
+  a.state-blocked:after {
     content: "";
     display: inline-block;
     width: 7px;
     height: 7px;
     border-radius: 50%;
     background: #c98a00;
+    margin-left: 6px;
+    vertical-align: middle; }
+
+a.state-stopped {
+  background-color: rgba(0, 0, 0, 0) !important; }
+  a.state-stopped:after {
+    content: "";
+    display: inline-block;
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    background: #ffbb33;
     margin-left: 6px;
     vertical-align: middle; }
 
@@ -2246,7 +2302,10 @@ option.state-closed {
   color: color-mix(in srgb, #6b7280, white var(--ui-tint, 0%));
   background: rgba(0, 0, 0, 0); }
 
-option.state-stopped,
+option.state-stopped {
+  color: var(--ui-warning, #784300);
+  background: rgba(0, 0, 0, 0); }
+
 option.state-blocked {
   color: #c98a00;
   color: color-mix(in srgb, #c98a00, white var(--ui-tint, 0%));
@@ -2310,8 +2369,7 @@ option.state-hidden {
   color: color-mix(in srgb, #6b7280, white var(--ui-tint, 0%)); }
 
 .state-stopped-link > a {
-  color: #c98a00;
-  color: color-mix(in srgb, #c98a00, white var(--ui-tint, 0%)); }
+  color: var(--ui-warning, #784300); }
 
 .state-late-link > a {
   color: #dc2626;
@@ -2341,7 +2399,7 @@ option.state-hidden {
   .stateIndicator.state-closed {
     background: #6b7280 !important; }
   .stateIndicator.state-stopped {
-    background: #c98a00 !important; }
+    background: #ffbb33 !important; }
   .stateIndicator.state-wakeup {
     background: #15803d !important; }
 
@@ -5503,7 +5561,19 @@ h2 .button.btn-settings {
   .document .header.state-closed span:not(.timeSpan) {
     color: #4f545f;
     color: color-mix(in srgb, #4f545f, white var(--ui-tint, 0%)); }
-  .document .header.state-stopped,
+  .document .header.state-stopped {
+    --ui-doc-action-hover: rgba(173, 116, 0, 0.14);
+    --ui-doc-outline: rgba(173, 116, 0, 0.5);
+    --ui-doc-label: #704b00;
+    --ui-doc-tint: rgba(173, 116, 0, 0.08);
+    background: rgba(173, 116, 0, 0.08) !important;
+    box-shadow: inset 4px 0 0 #ad7400;
+    color: #704b00;
+    color: color-mix(in srgb, #704b00, white var(--ui-tint, 0%)); }
+  .document .header.state-stopped a:not(.profile),
+  .document .header.state-stopped span:not(.timeSpan) {
+    color: #704b00;
+    color: color-mix(in srgb, #704b00, white var(--ui-tint, 0%)); }
   .document .header.state-blocked {
     --ui-doc-action-hover: rgba(201, 138, 0, 0.14);
     --ui-doc-outline: rgba(201, 138, 0, 0.5);
@@ -5513,8 +5583,6 @@ h2 .button.btn-settings {
     box-shadow: inset 4px 0 0 #c98a00;
     color: #8c6000;
     color: color-mix(in srgb, #8c6000, white var(--ui-tint, 0%)); }
-  .document .header.state-stopped a:not(.profile),
-  .document .header.state-stopped span:not(.timeSpan),
   .document .header.state-blocked a:not(.profile),
   .document .header.state-blocked span:not(.timeSpan) {
     color: #8c6000;
@@ -5644,11 +5712,11 @@ h2 .button.btn-settings {
   padding: 0 5px; }
 
 .document .state.state-stopped {
-  --ui-state: #c98a00;
+  --ui-state: #ad7400;
   background-color: rgba(0, 0, 0, 0) !important;
-  color: #c98a00;
-  color: color-mix(in srgb, #c98a00, var(--ui-label-target, var(--ui-heading)) var(--ui-tint, 34%));
-  box-shadow: inset 0 0 0 1px rgba(201, 138, 0, 0.45);
+  color: #ad7400;
+  color: color-mix(in srgb, #ad7400, var(--ui-label-target, var(--ui-heading)) var(--ui-tint, 40%));
+  box-shadow: inset 0 0 0 1px rgba(173, 116, 0, 0.45);
   border-radius: 5px;
   padding: 0 5px; }
 
@@ -8151,10 +8219,13 @@ div.folder-cover {
   div.folder-cover.state-closed > .inner-folder > .block_title {
     color: #4f545f;
     color: color-mix(in srgb, #4f545f, white var(--ui-tint, 0%)); }
-  div.folder-cover.state-stopped,
+  div.folder-cover.state-stopped {
+    box-shadow: inset 0 3px 0 #ad7400, 0 1px 2px rgba(16, 24, 40, 0.05), 0 1px 3px rgba(16, 24, 40, 0.06); }
+  div.folder-cover.state-stopped > .inner-folder > .block_title {
+    color: #704b00;
+    color: color-mix(in srgb, #704b00, white var(--ui-tint, 0%)); }
   div.folder-cover.state-blocked {
     box-shadow: inset 0 3px 0 #c98a00, 0 1px 2px rgba(16, 24, 40, 0.05), 0 1px 3px rgba(16, 24, 40, 0.06); }
-  div.folder-cover.state-stopped > .inner-folder > .block_title,
   div.folder-cover.state-blocked > .inner-folder > .block_title {
     color: #8c6000;
     color: color-mix(in srgb, #8c6000, white var(--ui-tint, 0%)); }
@@ -10795,8 +10866,9 @@ fieldset.top-tab-content + fieldset.top-tab-content {
       .modern-v2 .singleView :is(h1, h2, h3, h2 > div):not(.richtext *).state-pending {
         --ui-state: #9333ea; }
       .modern-v2 .singleView :is(h1, h2, h3, h2 > div):not(.richtext *).state-stopped,
-      .modern-v2 .singleView :is(h1, h2, h3, h2 > div):not(.richtext *).state-blocked,
       .modern-v2 .singleView :is(h1, h2, h3, h2 > div):not(.richtext *).state-paused {
+        --ui-state: #ffbb33; }
+      .modern-v2 .singleView :is(h1, h2, h3, h2 > div):not(.richtext *).state-blocked {
         --ui-state: #c98a00; }
       .modern-v2 .singleView :is(h1, h2, h3, h2 > div):not(.richtext *).state-rejected,
       .modern-v2 .singleView :is(h1, h2, h3, h2 > div):not(.richtext *).state-error-email {

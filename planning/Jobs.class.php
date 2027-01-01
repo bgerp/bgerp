@@ -1500,6 +1500,7 @@ class planning_Jobs extends core_Master
         }
 
         if (isset($fields['-list'])) {
+            $row->title = planning_plg_StateManager::markStopped($row->title, $rec->state ?? null);
             $row->productId = (!empty($fields['__isDetail'])) ? cat_Products::getLink($rec->productId, 0) : cat_Products::getHyperlink($rec->productId, true);
             if ($rec->quantityNotStored > 0) {
                 if (planning_DirectProductionNote::haveRightFor('add', (object) array('originId' => $rec->containerId))) {

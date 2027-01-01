@@ -45,7 +45,9 @@ $st-active: #ea7a12;
 $st-opened: #16a34a;
 $st-pending: #9333ea;
 $st-closed: #6b7280;
-$st-stopped: #c98a00;
+$st-stopped: #ffbb33;
+$st-stopped-accent: darken($st-stopped, 26%);
+$st-blocked: #c98a00;
 $st-rejected: #dc2626;
 $st-waiting: #65a30d;
 $st-wakeup: #15803d;
@@ -222,10 +224,10 @@ html {
 
 /* Ред със състояние: плътна лента отляво и лек фон в същия цвят. */
 $row-stripe-width: 4px;
-@mixin v2-row($c) {
-    --ui-row-hover: #{rgba($c, 0.12)};
-    --ui-row-action-hover: #{rgba($c, 0.14)};
-    background-color: rgba($c, 0.07) !important;
+@mixin v2-row($c, $tint: 0.07) {
+    --ui-row-hover: #{rgba($c, $tint + 0.05)};
+    --ui-row-action-hover: #{rgba($c, $tint + 0.07)};
+    background-color: rgba($c, $tint) !important;
     > td:first-child {
         box-shadow: inset $row-stripe-width 0 0 $c;
     }
@@ -1779,7 +1781,9 @@ tr.state-active { @include v2-row($st-active); }
 tr.state-opened { @include v2-row($st-opened); }
 tr.state-pending { @include v2-row($st-pending); }
 tr.state-closed { @include v2-row($st-closed); }
-tr.state-stopped, tr.state-blocked { @include v2-row($st-stopped); }
+// Познатият оранжев фон от класическата тема отличава спряната работа от активната.
+tr.state-stopped { @include v2-row($st-stopped, 0.70); }
+tr.state-blocked { @include v2-row($st-blocked); }
 tr.state-rejected { @include v2-row($st-rejected); }
 tr.state-waiting { @include v2-row($st-waiting); }
 tr.state-wakeup { @include v2-row($st-wakeup); }
@@ -1794,6 +1798,43 @@ tr.state-edited { @include v2-row($st-edited); }
 tr.state-debit { @include v2-row($st-debit); }
 tr.state-credit { @include v2-row($st-credit); }
 tr.state-removed { @include v2-row($st-closed); }
+
+@media screen {
+    html.v2-dark tr.state-stopped { @include v2-row($st-stopped, 0.18); }
+
+    // Фиксираните фонове на клетките при сравнение на планове скриват цвета на реда.
+    #optimizationIdleReport .targetTimeOrderTable {
+        tr.state-active > td, tr.state-stopped > td { background-color: transparent; }
+    }
+
+    // В списъците на нишки и в търсенето понякога се вижда само номерът на документа.
+    .modern-v2 div.document-handler.state-stopped:not(:has(*)),
+    .modern-v2 .planning-stopped,
+    .modern-v2 .document .header.state-stopped .document-title-group .document-state-label {
+        display: inline-block;
+        vertical-align: middle;
+        padding: 1px 6px;
+        border-radius: 5px;
+        background-color: $st-stopped !important;
+        color: #301b00;
+        box-shadow: inset 0 0 0 1px rgba($st-stopped-accent, 0.65);
+        font-size: 0.87em;
+        line-height: 1.4;
+        font-weight: 700;
+        white-space: nowrap;
+        &:not(.document-handler) { text-transform: uppercase; }
+
+        &:before {
+            content: "";
+            display: inline-block;
+            box-sizing: content-box;
+            width: 0.2em;
+            height: 0.8em;
+            border-inline: 0.24em solid currentColor;
+            margin-inline-end: 0.4em;
+        }
+    }
+}
 
 /* извън редовете на таблици: без фон; етикетите (span, номер на документ) са с рамка, линковете - с точка */
 .state-draft:not(tr):not(td):not(th):not(option), .state-active:not(tr):not(td):not(th):not(option), .state-opened:not(tr):not(td):not(th):not(option), .state-pending:not(tr):not(td):not(th):not(option), .state-closed:not(tr):not(td):not(th):not(option), .state-rejected:not(tr):not(td):not(th):not(option), .state-waiting:not(tr):not(td):not(th):not(option), .state-wakeup:not(tr):not(td):not(th):not(option), .state-free:not(tr):not(td):not(th):not(option), .state-template:not(tr):not(td):not(th):not(option), .state-hidden:not(tr):not(td):not(th):not(option), .state-revert:not(tr):not(td):not(th):not(option), .state-created:not(tr):not(td):not(th):not(option), .state-restore:not(tr):not(td):not(th):not(option), .state-edited:not(tr):not(td):not(th):not(option), .state-debit:not(tr):not(td):not(th):not(option), .state-credit:not(tr):not(td):not(th):not(option), .state-blocked:not(tr):not(td):not(th):not(option), .state-removed:not(tr):not(td):not(th):not(option) {
@@ -1817,8 +1858,8 @@ span.state-restore, .document-handler.state-restore { @include v2-label($st-rest
 span.state-edited, .document-handler.state-edited { @include v2-label($st-edited); }
 span.state-debit, .document-handler.state-debit { @include v2-label($st-debit); }
 span.state-credit, .document-handler.state-credit { @include v2-label($st-credit); }
-span.state-blocked, .document-handler.state-blocked { @include v2-label($st-stopped); }
-span.state-stopped, .document-handler.state-stopped { @include v2-label($st-stopped); }
+span.state-blocked, .document-handler.state-blocked { @include v2-label($st-blocked); }
+span.state-stopped, .document-handler.state-stopped { @include v2-label($st-stopped-accent, 40%); }
 span.state-removed, .document-handler.state-removed { @include v2-label($st-closed); }
 
 /* номер на документ: мек фон в цвета на състоянието вместо сива рамка */
@@ -1893,7 +1934,8 @@ a.state-restore { @include v2-dot($st-restore); }
 a.state-edited { @include v2-dot($st-edited); }
 a.state-debit { @include v2-dot($st-debit); }
 a.state-credit { @include v2-dot($st-credit); }
-a.state-blocked, a.state-stopped { @include v2-dot($st-stopped); }
+a.state-blocked { @include v2-dot($st-blocked); }
+a.state-stopped { @include v2-dot($st-stopped); }
 a.state-removed { @include v2-dot($st-closed); }
 
 /* опции в селект */
@@ -1902,7 +1944,8 @@ option.state-active { @include v2-tinted-text($st-active); background: transpare
 option.state-opened { @include v2-tinted-text($st-opened); background: transparent; }
 option.state-pending { @include v2-tinted-text($st-pending); background: transparent; }
 option.state-closed { @include v2-tinted-text($st-closed); background: transparent; }
-option.state-stopped, option.state-blocked { @include v2-tinted-text($st-stopped); background: transparent; }
+option.state-stopped { color: var(--ui-warning, #784300); background: transparent; }
+option.state-blocked { @include v2-tinted-text($st-blocked); background: transparent; }
 option.state-rejected { @include v2-tinted-text($st-rejected); background: transparent; }
 option.state-waiting { @include v2-tinted-text($st-waiting); background: transparent; }
 option.state-wakeup { @include v2-tinted-text($st-wakeup); background: transparent; }
@@ -1921,7 +1964,7 @@ option.state-hidden { @include v2-tinted-text($st-hidden); background: transpare
 .state-opened-link > a { @include v2-tinted-text($st-opened); }
 .state-pending-link > a { @include v2-tinted-text($st-pending); }
 .state-closed-link > a { @include v2-tinted-text($st-closed); }
-.state-stopped-link > a { @include v2-tinted-text($st-stopped); }
+.state-stopped-link > a { color: var(--ui-warning, #784300); }
 .state-late-link > a { @include v2-tinted-text($st-late); }
 .state-rejected-link > a { @include v2-tinted-text($st-rejected); }
 .state-waiting-link > a { @include v2-tinted-text($st-waiting); }
@@ -4905,7 +4948,8 @@ h2 .button.btn-settings {
     &.state-opened { @include v2-doc-header($st-opened); }
     &.state-pending { @include v2-doc-header($st-pending); }
     &.state-closed { @include v2-doc-header($st-closed); }
-    &.state-stopped, &.state-blocked { @include v2-doc-header($st-stopped); }
+    &.state-stopped { @include v2-doc-header($st-stopped-accent); }
+    &.state-blocked { @include v2-doc-header($st-blocked); }
     &.state-rejected { @include v2-doc-header($st-rejected); }
     &.state-waiting { @include v2-doc-header($st-waiting); }
     &.state-wakeup { @include v2-doc-header($st-wakeup); }
@@ -4919,7 +4963,7 @@ h2 .button.btn-settings {
 .document .state.state-opened { @include v2-label($st-opened, 26%); }
 .document .state.state-pending { @include v2-label($st-pending); }
 .document .state.state-closed { @include v2-label($st-closed, 12%); }
-.document .state.state-stopped { @include v2-label($st-stopped, 34%); }
+.document .state.state-stopped { @include v2-label($st-stopped-accent, 40%); }
 .document .state.state-rejected { @include v2-label($st-rejected, 15%); }
 .document .state.state-template { @include v2-label($st-template); }
 .document .state {
@@ -7499,7 +7543,8 @@ div.folder-cover {
     &.state-opened { @include v2-cover-state($st-opened); }
     &.state-pending { @include v2-cover-state($st-pending); }
     &.state-closed { @include v2-cover-state($st-closed); }
-    &.state-stopped, &.state-blocked { @include v2-cover-state($st-stopped); }
+    &.state-stopped { @include v2-cover-state($st-stopped-accent); }
+    &.state-blocked { @include v2-cover-state($st-blocked); }
     &.state-rejected { @include v2-cover-state($st-rejected); }
     &.state-waiting { @include v2-cover-state($st-waiting); }
     &.state-wakeup { @include v2-cover-state($st-wakeup); }
@@ -9689,7 +9734,8 @@ fieldset.top-tab-content + fieldset.top-tab-content {
             &.state-active { --ui-state: #{$st-active}; }
             &.state-opened { --ui-state: #{$st-opened}; }
             &.state-pending { --ui-state: #{$st-pending}; }
-            &.state-stopped, &.state-blocked, &.state-paused { --ui-state: #{$st-stopped}; }
+            &.state-stopped, &.state-paused { --ui-state: #{$st-stopped}; }
+            &.state-blocked { --ui-state: #{$st-blocked}; }
             &.state-rejected, &.state-error-email { --ui-state: #{$st-rejected}; }
             &.state-waiting { --ui-state: #{$st-waiting}; }
             &.state-wakeup { --ui-state: #{$st-wakeup}; }

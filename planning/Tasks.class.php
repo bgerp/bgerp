@@ -799,6 +799,7 @@ class planning_Tasks extends core_Master
             }
 
             $row->jobState = $origin->fetchField('state');
+            $row->originId = planning_plg_StateManager::markStopped($row->originId, $row->jobState);
 
             if (isset($rec->wasteProductId)) {
                 $row->wasteProductId = cat_Products::getHyperlink($rec->wasteProductId, true);
@@ -3874,7 +3875,7 @@ JS
         $jobRecs = array();
         $jQuery = planning_Jobs::getQuery();
         $jQuery->in("containerId", arr::extractValuesFromArray($data->recs, 'originId'));
-        $jQuery->show('id,containerId,productId,dueDate,quantityInPack,quantity,packagingId,saleId');
+        $jQuery->show('id,containerId,productId,dueDate,quantityInPack,quantity,packagingId,saleId,state');
 
         while ($jRec = $jQuery->fetch()) {
             $jobRecs[$jRec->containerId] = $jRec;
@@ -4104,6 +4105,7 @@ JS
                 $row->title->append($inlineTags[$rec->containerId] ?? '');
             }
 
+            $row->title = planning_plg_StateManager::markStopped($row->title, $rec->state, $jobRecs[$rec->originId]->state ?? null);
             $row->jobQuantity = $quantityStr;
             $row->plannedQuantity = $row->plannedQuantity . ($haveDiffMeasure ? " <span class='small'>" . cat_UoM::getSmartName($rec->measureId, $rec->plannedQuantity) . "</span>" : '');
 

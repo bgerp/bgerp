@@ -83,6 +83,25 @@ class planning_plg_StateManager extends core_Plugin
 
         setPartIfNot($mvc, 'statesCanClose', array('active', 'wakeup', 'stopped'));
     }
+
+
+    /**
+     * Показва спирането до заглавието дори когато колоната за състояние не се вижда.
+     * Операция на заявка може да запази състоянието си при спиране на заданието.
+     */
+    public static function markStopped($title, $state, $jobState = null)
+    {
+        if (($state !== 'stopped' && $jobState !== 'stopped') || !core_page_Wrapper::isInternalV2()) {
+            return $title;
+        }
+
+        $label = tr('Спряно');
+        if ($state !== 'stopped') {
+            $label = tr('Задание') . ': ' . $label;
+        }
+
+        return new ET('<span class="planning-stopped">[#1#]</span> [#2#]', $label, $title);
+    }
     
     
     /**
