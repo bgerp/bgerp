@@ -139,23 +139,9 @@ class newsbar_News extends core_Master
      */
     public static function getTopNews()
     {
-        // Правим заявка към базата
-        $query = static::getQuery();
+        $news = static::getAllNews();
         
-        $nowTime = dt::now();
-        
-        $query->groupBy('RAND()');
-        $query->limit(1);
-        
-        $domainId = cms_Domains::getPublicDomain('id');
-        $query->where("#state = 'active'");
-        $query->where("#startTime <= '{$nowTime}' AND  #endTime >= '{$nowTime}'");
-        $query->where("#domainId = '{$domainId}'");
-        
-        $news = $query->fetch();
-        
-        // Връщаме стринг от всички новини
-        return $news;
+        return reset($news);
     }
     
     
@@ -176,13 +162,19 @@ class newsbar_News extends core_Master
             
             $domainId = cms_Domains::getPublicDomain('id');
             $query->where("#state = 'active'");
-            $query->where(array("#startTime <= '[#1#]' AND  #endTime >= '[#1#]'", $nowTime));
+            $query->where(array("#startTime <= '[#1#]' AND (#endTime >= '[#1#]' OR #repeat != 'no')", $nowTime));
             $query->where(array("#domainId = '[#1#]'", $domainId));
             
             $query->XPR('order', 'double', 'RAND()');
             $query->orderBy('order');
             
-            $resArr = $query->fetchAll();
+            $resArr = array();
+            while ($rec = $query->fetch()) {
+                list($start, $end) = self::getPeriod($rec, $nowTime);
+                if ($start <= $nowTime && $end >= $nowTime) {
+                    $resArr[$rec->id] = $rec;
+                }
+            }
         }
         
         return $resArr;
@@ -255,36 +247,8 @@ class newsbar_News extends core_Master
                 $form->setError('news, newsHtml', 'Трябва да има попълнен текст за новина');
             }
             
-            if (!empty($form->rec->repeat)) {
-                
-                // изчисляваме повторенията на новината
-                switch ($form->rec->repeat) {
-                    
-                    case 'no':
-                        $form->rec->newStartTime = $form->rec->startTime;
-                        $form->rec->newEndTime = $form->rec->endTime;
-                        break;
-                        
-                    case 'weekly':
-                        self::calcRepeatWeekly($form->rec);
-                        break;
-                        
-                    case 'monthly':
-                        self::calcRepeatМonthly($form->rec);
-                        break;
-                        
-                    case 'monthlyEnd':
-                        self::calcRepeatМonthlyEnd($form->rec);
-                        break;
-                        
-                    case 'yearly':
-                        self::calcRepeatYearly($form->rec);
-                        break;
-                        
-                    case 'yearlyEaster':
-                        self::calcRepeatByEaster($form->rec);
-                        break;
-                }
+            if (!$form->gotErrors()) {
+                list($form->rec->newStartTime, $form->rec->newEndTime) = self::getPeriod($form->rec);
             }
         }
     }
@@ -417,6 +381,13 @@ class newsbar_News extends core_Master
     public static function on_AfterRecToVerbal($mvc, &$row, $rec)
     {
         $row->news = self::generateHTML($rec)->getContent();
+        
+        // Записаният период е от последната редакция, затова показваме текущия
+        if (($rec->repeat ?? 'no') != 'no' && !empty($rec->startTime) && !empty($rec->endTime)) {
+            list($start, $end) = self::getPeriod($rec);
+            $row->newStartTime = $mvc->getFieldType('newStartTime')->toVerbal($start);
+            $row->newEndTime = $mvc->getFieldType('newEndTime')->toVerbal($end);
+        }
     }
     
     
@@ -470,152 +441,100 @@ class newsbar_News extends core_Master
     
     
     /**
-     * Изчисляване на повторението на новината ежемесечно
+     * Текущият период на показване, а ако е минал - следващият според повторението
      *
-     * @param data $rec
-     */
-    public static function calcRepeatWeekly($rec){
-        
-        // Намираме понеделнка на седмицата, в която е започнала новината
-        $mondayStart = date('Y-m-d 00:00', strtotime('monday this week',  dt::mysql2timestamp($rec->startTime)));
-        
-        // Намираме текущия понеделник
-        $mondayNow = date('Y-m-d 00:00', strtotime('monday this week',  dt::mysql2timestamp(dt::now())));
-        
-        // Намираме разликата между деня на започване на новината и понеделника в същата седмица
-        $deffSec = dt::secsBetween($rec->startTime, $mondayStart);
-        
-        // Намираме продължителността на новината
-        $durationSec = dt::secsBetween($rec->endTime, $rec->startTime);
-        
-        // Новото начало е към текущия понеделник добавяме изчислената разлика
-        // от началото на новината до понеделника  неговата седмица
-        $newStart = dt::addSecs($deffSec, $mondayNow);
-        
-        // Новият край е новото начало с добавена продължителност на новината
-        $newEnd = dt::addSecs($durationSec, $newStart);
-        
-        $rec->newStartTime = $newStart;
-        $rec->newEndTime = $newEnd;
-        
-        self::save($rec, 'newStartTime,newEndTime');
-    }
-    
-    
-    /**
-     * Изчисляване на повторението на новината ежемесечно
+     * @param stdClass    $rec
+     * @param string|null $now
      *
-     * @param data $rec
+     * @return array - начало и край
      */
-    public static function calcRepeatМonthly($rec){
+    public static function getPeriod($rec, $now = null)
+    {
+        $now = $now ?: dt::now();
+        $start = $rec->startTime ?? null;
+        $end = $rec->endTime ?? null;
+        $repeat = $rec->repeat ?? 'no';
         
-        // Намираме първият ден от месеца, в който е започнала новината
-        $firstDayOfMonthStart = date('Y-m-d 00:00', strtotime('first day of this month',  dt::mysql2timestamp($rec->startTime)));
-        
-        // Намираме текущия първи ден на месеца
-        $firstDayOfMonthNow = date('Y-m-d 00:00', strtotime('first day of this month',  dt::mysql2timestamp(dt::now())));
-        
-        // Намираме разликата между деня на започване на новината и първия ден от месеца
-        $deffSec = dt::secsBetween($rec->startTime, $firstDayOfMonthStart);
-        
-        // Намираме продължителността на новината
-        $durationSec = dt::secsBetween($rec->endTime, $rec->startTime);
-        
-        // Новото начало е към текущия първи ден да добавяме изчислената разлика
-        $newStart = dt::addSecs($deffSec, $firstDayOfMonthNow);
-        
-        // Новият край е новото начало с добавена продължителност на новината
-        $newEnd = dt::addSecs($durationSec, $newStart);
-        
-        $rec->newStartTime = $newStart;
-        $rec->newEndTime = $newEnd;
-        
-        self::save($rec, 'newStartTime,newEndTime');
-    }
-    
-    
-    /**
-     * Изчисляване на повторението на новината ежемесечно спрямо края на месеца
-     *
-     * @param data $rec
-     */
-    public static function calcRepeatМonthlyEnd($rec){
-        
-        // Намираме последни ден от месеца, в който е започнала новината
-        $lastDayOfMonthStart = date('Y-m-d 00:00', strtotime('last day of this month',  dt::mysql2timestamp($rec->startTime)));
-        
-        // Намираме текущия последен ден на месеца
-        $lastDayOfMonthNow = date('Y-m-d 00:00', strtotime('last day of this month',  dt::mysql2timestamp(dt::now())));
-        
-        // Намираме разликата между деня на започване на новината и последния ден от месеца
-        $deffSec = dt::secsBetween($lastDayOfMonthStart, $rec->startTime);
-        
-        // Намираме продължителността на новината
-        $durationSec = dt::secsBetween($rec->endTime, $rec->startTime);
-        
-        // Новото начало е към текущия последен ден да добавяме изчислената разлика
-        $newStart = dt::addSecs(-($deffSec), $lastDayOfMonthNow);
-        
-        // Новият край е новото начало с добавена продължителност на новината
-        $newEnd = dt::addSecs($durationSec, $newStart);
-        
-        $rec->newStartTime = $newStart;
-        $rec->newEndTime = $newEnd;
-        
-        self::save($rec, 'newStartTime,newEndTime');
-    }
-    
-    
-    /**
-     * Изчисляване на повторението на новината ежегодно спрямо Великден
-     *
-     * @param data $rec
-     */
-    public static function calcRepeatByEaster($rec){
-        
-        // Вземаме от конфигурационната константа, кой великден ще търсим
-        $Easter = newsbar_Setup::get('EASTER');
-        
-        // През коя година е започнала новината
-        $Year = date('Y', dt::mysql2timestamp($rec->startTime));
-        
-        // Коя година сме сега
-        $YearNow = date('Y', dt::mysql2timestamp(dt::now()));
-        
-        
-        // изчисляваме Великден
-        switch ($Easter) {
-            case 'Orthodox':
-                // изчисляваме кога е започнал Великден спрямо константата
-                $EasterStartYear = date('Y-m-d 00:00', dt::getOrthodoxEasterTms($Year));
-                
-                // изчисляваме кога е започнал Великден спрямо константата текущата година
-                $EasterThisYear = date('Y-m-d 00:00', dt::getOrthodoxEasterTms($YearNow));
-                break;
-            case 'Easter':
-                // изчисляваме кога е започнал Великден спрямо константата
-                $EasterStartYear = date('Y-m-d 00:00', dt::getEasterTms($Year));
-                
-                // изчисляваме кога е започнал Великден спрямо константата текущата година
-                $EasterThisYear = date('Y-m-d 00:00', dt::getEasterTms($YearNow));
-                break;
+        if (!$repeat || $repeat == 'no' || !$start || !$end || $end >= $now) {
+            
+            return array($start, $end);
         }
         
-        // Намираме разликата между деня на започване на новината и стартовия Великден
-        $deffSec = dt::secsBetween($rec->startTime, $EasterStartYear);
+        list($year, $month) = explode('-', $start);
+        list($nowYear, $nowMonth) = explode('-', $now);
         
-        // Намираме продължителността на новината
-        $durationSec = dt::secsBetween($rec->endTime, $rec->startTime);
+        switch ($repeat) {
+            case 'weekly':
+                $num = (int) floor(self::getDaysBetween($now, $start) / 7);
+                break;
+            case 'monthly':
+            case 'monthlyEnd':
+                $num = ($nowYear - $year) * 12 + $nowMonth - $month;
+                break;
+            default:
+                $num = $nowYear - $year;
+        }
         
-        // Новото начало е към текущия Великден да добавяме изчислената разлика
-        $newStart = dt::addSecs($deffSec, $EasterThisYear);
+        // Предишното повторение може още да тече, например през Нова година
+        $num = max($num - 1, 0);
+        do {
+            $newStart = self::getRepeatStart($start, $repeat, $num++);
+            
+            // Местим с цели дни, за да се запази часът при смяна на лятното време
+            $newEnd = dt::addDays(self::getDaysBetween($newStart, $start), $end);
+        } while ($newEnd < $now);
         
-        // Новият край е новото начало с добавена продължителност на новината
-        $newEnd = dt::addSecs($durationSec, $newStart);
-        
-        $rec->newStartTime = $newStart;
-        $rec->newEndTime = $newEnd;
-        
-        self::save($rec, 'newStartTime,newEndTime');
+        return array($newStart, $newEnd);
+    }
+    
+    
+    /**
+     * Началото на поредното повторение
+     *
+     * @param string $start  - първото начало
+     * @param string $repeat
+     * @param int    $num    - кое поред е повторението
+     *
+     * @return string
+     */
+    protected static function getRepeatStart($start, $repeat, $num)
+    {
+        switch ($repeat) {
+            case 'weekly':
+                
+                return dt::addDays(7 * $num, $start);
+            case 'monthly':
+                
+                return dt::addMonths($num, $start);
+            case 'monthlyEnd':
+                list($date, $time) = explode(' ', $start) + array('', '00:00:00');
+                $toEnd = date('t', strtotime($date)) - date('j', strtotime($date));
+                $month = strtotime(dt::addMonths($num, date('Y-m-01', strtotime($date)), false));
+                
+                return date('Y-m-', $month) . str_pad(max(date('t', $month) - $toEnd, 1), 2, '0', STR_PAD_LEFT) . ' ' . $time;
+            case 'yearlyEaster':
+                $year = (int) $start;
+                $method = newsbar_Setup::get('EASTER') == 'Easter' ? 'getEasterTms' : 'getOrthodoxEasterTms';
+                $days = self::getDaysBetween(date('Y-m-d', dt::$method($year + $num)), date('Y-m-d', dt::$method($year)));
+                
+                return dt::addDays($days, $start);
+            default:
+                
+                return dt::addMonths(12 * $num, $start);
+        }
+    }
+    
+    
+    /**
+     * Дните между две дати без часовете - с тях закръгляването се мести при лятно време
+     *
+     * @param string $date1
+     * @param string $date2
+     *
+     * @return int
+     */
+    protected static function getDaysBetween($date1, $date2)
+    {
+        return (int) dt::daysBetween(substr($date1, 0, 10), substr($date2, 0, 10));
     }
 }
