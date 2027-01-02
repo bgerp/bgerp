@@ -152,6 +152,13 @@ class aida_Skills extends core_Master
             $source = (string) @file_get_contents($file);
             if (trim($source) === '') continue;
             $new = aida_utility_SkillFile::parse($source);
+            // Умението за партньори не е за Аида на колегите
+            if ($new && $new['audience'] === aida_utility_SkillFile::PARTNER) continue;
+            if ($new && $new['audience'] === aida_utility_SkillFile::ALL) {
+                $new['content'] = aida_utility_SkillFile::forAudience($new['content'], aida_utility_SkillFile::INTERNAL);
+                $new['description'] = aida_utility_SkillFile::forAudience($new['description'], aida_utility_SkillFile::INTERNAL);
+                if ($new['content'] === null || $new['description'] === null) $new = null;
+            }
             $name = $new ? preg_replace('/\s+/u', '_', mb_strtolower(trim($new['name']))) : '';
             if (!aida_utility_SkillSet::isName($name) || $new['description'] === '' || mb_strlen($new['description']) > aida_utility_SkillSet::MAX_DESCRIPTION
                 || $new['content'] === '' || mb_strlen($new['content']) > aida_utility_SkillSet::MAX_CONTENT) {

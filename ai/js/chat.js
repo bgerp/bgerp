@@ -465,6 +465,9 @@ function aiChatScrollToLatestOnEntry() {
         if (header && /^(fixed|sticky)$/.test(window.getComputedStyle(header).position)) {
             offset += Math.max(0, header.getBoundingClientRect().bottom);
         }
+        // Закованият ред на портала за партньори
+        var partnerHead = document.querySelector('.aiPartner-head');
+        if (partnerHead) offset += partnerHead.offsetHeight;
         latest.style.scrollMarginTop = offset + 'px';
         latest.scrollIntoView({block: 'start', behavior: 'auto'});
     });

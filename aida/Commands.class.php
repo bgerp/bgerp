@@ -102,6 +102,7 @@ class aida_Commands
      *                          archiveLimits: функция с границите за разархивиране (виж aida_utility_Archive::LIMITS).
      *                          isolated, continuation, worker: как се изпълнява действие с документ (виж aida_DocumentStateRunner).
      *                          Попълва се в самата инсталация, не идва от сървъра
+     *                          partner: обхватът на разговор с партньор (виж aida_PartnerAccess::run()).
      *                          requestKey: ключът на заявката при запис - повторената заявка връща готовия резултат
      *
      * @return array данните или array('error' => array('code', 'message', ...))
@@ -118,6 +119,8 @@ class aida_Commands
         if ($invalid) return self::error('invalid_params', implode(' ', $invalid), array('invalidParams' => array_keys($invalid)));
         // Част от проверките в ядрото са само за текущия потребител
         if ((int) ($context['userId'] ?? 0) !== (int) core_Users::getCurrent()) return self::error('forbidden', 'The asking user is not the current one.');
+        // Партньорът работи само в обхвата на разговора си; без него няма достъп до нищо
+        if (!empty($context['partner']) || aida_PartnerAccess::isPartner()) return aida_PartnerAccess::run($command, $args, $context);
 
         if ($contract['write'] && !empty($context['requestKey'])) return self::runOnce($command, $contract, $args, $context);
 

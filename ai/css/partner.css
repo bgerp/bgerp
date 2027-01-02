@@ -1,0 +1,39 @@
+/* Само разположението в портала. Балоните, картите, полето и индикацията са от chat.css - общи с екрана на колегите. */
+.aiPartner { max-width: 900px; margin: 0 auto; padding: 8px 12px; box-sizing: border-box; font-size: 15px; line-height: 1.45; }
+.aiPartner form.aiChat-newDialog .aiChat-start { max-width: none; margin: 12px 0 28px; }
+.aiPartner .aiChat-startCaption:empty { display: none; }
+/* Изходът към другите разговори остава пред очите и при дълъг отговор */
+.aiPartner-head { position: sticky; top: var(--partner-topbar, 0); z-index: 5; display: flex; align-items: center; gap: 14px; padding: 8px 0 12px; background: var(--ui-canvas, #fff); border-bottom: 1px solid var(--ui-border, #e6eeed); }
+.aiPartner-head .aiChat-welcomeAvatar { flex-basis: 48px; width: 48px; height: 48px; }
+.aiPartner .aiPartner-subject { flex: 1 1 auto; min-width: 0; font-size: 1.15em; font-weight: bold; line-height: 1.3; overflow-wrap: anywhere; }
+.aiPartner-links { display: flex; flex: 0 0 auto; gap: 8px; }
+.aiPartner a.aiPartner-btn, .aiPartner button.aiPartner-btn { display: inline-block; box-sizing: border-box; min-height: 36px; margin: 0; padding: 7px 14px; border: 1px solid #bdcecf; border-radius: 12px !important;
+    background: var(--ui-surface, #fff); box-shadow: none; text-shadow: none; color: var(--ui-text, #275b61); font: inherit; text-decoration: none; cursor: pointer; }
+.aiPartner a.aiPartner-btn:hover, .aiPartner button.aiPartner-btn:hover { border-color: #267d83; background: var(--ui-bg-hover, #f1f6f5); }
+.aiPartner .aiChat-aida > .aiChat-head { display: flex; align-items: center; gap: 6px; margin-bottom: 8px; }
+.aiPartner .aiChat-aida > .aiChat-head .aiChat-welcomeAvatar { flex-basis: 28px; width: 28px; height: 28px; box-shadow: none; }
+.aiPartner .aiChat-aida > .aiChat-head > button.aiChat-copy { order: 1; margin-left: auto !important; }
+.aiPartner-hint { margin: 8px 0 12px; color: var(--ui-text-muted, #586b70); font-size: 0.92em; }
+.aiPartner-action { margin: 0; }
+.aiPartner .aiChat-body { overflow-x: auto; }
+.aiPartner .aiChat-body > .aiPartner-action { margin-top: 12px; }
+.aiPartner .aiPartner-title { margin: 0 0 4px; scroll-margin-top: 12px; font-size: 1.15em; font-weight: bold; }
+.aiPartner .aiPartner-dialogs { list-style: none; margin: 0; padding: 0; }
+.aiPartner-dialogs li { display: flex; justify-content: space-between; gap: 12px; margin: 0; padding: 10px 0; border-bottom: 1px solid var(--ui-border, #e6eeed); overflow-wrap: anywhere; }
+.aiPartner-date { flex: none; color: #647b80; font-size: 0.92em; }
+.aiPartner .aiChat-suggestion button { border-radius: 16px !important; }
+.aiPartner .aiChat-suggestionOptions { flex-flow: row wrap; }
+.aiPartner-folder { margin-bottom: 14px; }
+/* Фонът на надписа е от chat.css */
+html:not(.v2-embed) body.modern-v2 .aiPartner .aiChat-composer .aiChat-askLabel { color: var(--ui-text-soft); }
+/* Във Firefox полето с въведен текст получава друг фон от общите стилове */
+.modern-v2 .aiPartner .aiChat-composer .aiChat-askFields div.richEdit textarea:not(.inputError) { background: transparent !important; }
+.v2-dark .aiPartner .aiChat-composer { background: var(--ui-surface); border-color: var(--ui-border-strong); }
+@media (max-width: 700px) {
+    .aiPartner { padding: 4px 0; }
+    .aiPartner-head { flex-wrap: wrap; }
+    .aiPartner-head .aiPartner-subject { display: -webkit-box; flex-basis: calc(100% - 62px); overflow: hidden; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
+    .aiPartner-links { flex: 1 1 100%; }
+}
+/* Там горната лента на портала стои на върха (cms/css/partnerPanel.css) */
+@media (max-width: 1000px) { .partner-app .aiPartner-head { position: static; } }

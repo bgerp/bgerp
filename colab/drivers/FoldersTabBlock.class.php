@@ -78,4 +78,11 @@ class colab_drivers_FoldersTabBlock extends core_BaseClass
 
         return $res;
     }
+
+
+    /** Както табът - само при повече от една папка (виж displayTab()) */
+    public function getPanelItem()
+    {
+        return array('title' => 'Папки||Folders', 'url' => array('colab_Folders', 'list'), 'icon' => 'img/16/folder-icon.png', 'order' => 1);
+    }
 }

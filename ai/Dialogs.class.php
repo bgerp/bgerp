@@ -939,6 +939,56 @@ class ai_Dialogs extends core_Master
 
 
     /**
+     * Рамката на полето под разговора, обща с портала за партньори (виж ai_PartnerDialogs): етикетът е над полето
+     * (layout - рамката, fieldsLayout - полетата по име)
+     */
+    public static function setFollowUpLayout($form, $label)
+    {
+        $form->layout = new ET("<form <!--ET_BEGIN CLASS-->class='[#CLASS#]'<!--ET_END CLASS--> [#FORM_ATTR#] <!--ET_BEGIN ON_SUBMIT-->onSubmit=\"[#ON_SUBMIT#]\"<!--ET_END ON_SUBMIT-->>"
+            . "<div class='aiChat-ask'>[#FORM_INFO#]<!--ET_BEGIN FORM_ERROR-->[#FORM_ERROR#]<!--ET_END FORM_ERROR-->[#FORM_HIDDEN#]"
+            . "<div class='aiChat-composer'><div class='aiChat-askFields'>[#FORM_FIELDS#]</div>"
+            . "<!--ET_BEGIN FORM_TOOLBAR--><div class='aiChat-askToolbar'>[#RUN_SETTINGS#][#FORM_TOOLBAR#]</div><!--ET_END FORM_TOOLBAR--></div></div></form>");
+        $form->fieldsLayout = new ET("<label class='aiChat-askLabel'>" . tr($label) . '</label>[#question#]');
+    }
+
+
+    /** Рамката на формата за нов разговор, обща с портала за партньори */
+    public static function setStartLayout($form)
+    {
+        $form->layout = new ET("<form class='{$form->class}' [#FORM_ATTR#] <!--ET_BEGIN ON_SUBMIT-->onSubmit=\"[#ON_SUBMIT#]\"<!--ET_END ON_SUBMIT-->>"
+            . "<div class='aiChat-start'><div class='aiChat-startCaption'>[#FORM_TITLE#]</div>[#FORM_INFO#]"
+            . "<!--ET_BEGIN FORM_ERROR-->[#FORM_ERROR#]<!--ET_END FORM_ERROR-->[#FORM_HIDDEN#]"
+            . "<div class='aiChat-composer'>[#FORM_FIELDS#]<div class='aiChat-askToolbar'>[#RUN_SETTINGS#][#FORM_TOOLBAR#]</div></div></div></form>");
+        $form->fieldsLayout = new ET("<div class='aiChat-askFields'><label class='aiChat-askLabel'>"
+            . tr('Въпрос') . '</label>[#question#]</div>');
+    }
+
+
+    /**
+     * Приветствието над формата за нов разговор, обща с портала за партньори
+     *
+     * @param string $title    Готов HTML
+     * @param string $subtitle Готов HTML
+     */
+    public static function renderWelcomeHeader($title, $subtitle)
+    {
+        return "<div class='aiChat-welcomeHeader'>" . self::renderAidaAvatar() . "<div><div class='aiChat-welcomeTitle'>{$title}</div>"
+            . "<div class='aiChat-welcomeSubtitle'>{$subtitle}</div></div></div>";
+    }
+
+
+    /** Картинката от профила на Аида; без нея - първата буква */
+    public static function renderAidaAvatar($size = 56)
+    {
+        $aidaId = ai_DialogExtras::getAidaId();
+        $aidaUser = $aidaId > 0 ? core_Users::fetch($aidaId) : null;
+        $avatar = !empty($aidaUser->avatar) ? (string) avatar_Plugin::getImg($aidaId, null, $size, $size) : 'А';
+
+        return "<span class='aiChat-welcomeAvatar' aria-hidden='true'>{$avatar}</span>";
+    }
+
+
+    /**
      * Полето за нов въпрос под разговора - като в чат; изпраща към act_Ask. Липсва, докато
      * Аида работи (лентата има „Спри“), и за потребители без право да питат
      *
@@ -982,13 +1032,7 @@ class ai_Dialogs extends core_Master
         $form->setDefault('answerTo', (int) ($waiting->id ?? 0));
         self::addQuestionSubmit($form, $waiting);
 
-        // Собствен маркъп на формата: без таблицата, заглавието и фона на стандартната - етикетът
-        // е над полето (layout - рамката, fieldsLayout - полетата по име)
-        $form->layout = new ET("<form <!--ET_BEGIN CLASS-->class='[#CLASS#]'<!--ET_END CLASS--> [#FORM_ATTR#] <!--ET_BEGIN ON_SUBMIT-->onSubmit=\"[#ON_SUBMIT#]\"<!--ET_END ON_SUBMIT-->>"
-            . "<div class='aiChat-ask'>[#FORM_INFO#]<!--ET_BEGIN FORM_ERROR-->[#FORM_ERROR#]<!--ET_END FORM_ERROR-->[#FORM_HIDDEN#]"
-            . "<div class='aiChat-composer'><div class='aiChat-askFields'>[#FORM_FIELDS#]</div>"
-            . "<!--ET_BEGIN FORM_TOOLBAR--><div class='aiChat-askToolbar'>[#RUN_SETTINGS#][#FORM_TOOLBAR#]</div><!--ET_END FORM_TOOLBAR--></div></div></form>");
-        $form->fieldsLayout = new ET("<label class='aiChat-askLabel'>" . tr($label) . '</label>[#question#]');
+        self::setFollowUpLayout($form, $label);
         self::prepareRunSettings($form, $rec->id ?? null);
         $form->layout->replace(self::renderRunSettings($form), 'RUN_SETTINGS');
         if (!$waiting) $mvc->invoke('PrepareFollowUpForm', array($form, $rec));
@@ -1474,14 +1518,9 @@ class ai_Dialogs extends core_Master
             $company = class_exists('crm_Companies') ? crm_Companies::fetchOurCompany() : null;
             $companyName = trim((string) ($company->name ?? ''));
             $place = $companyName !== '' ? 'в системата на <strong>' . type_Varchar::escape($companyName) . '</strong>' : 'в системата';
-            $aidaId = ai_DialogExtras::getAidaId();
-            $aidaUser = $aidaId > 0 ? core_Users::fetch($aidaId) : null;
-            $avatar = !empty($aidaUser->avatar) ? (string) avatar_Plugin::getImg($aidaId, null, 56, 56) : 'А';
             $showWelcomeDetails = self::count(array("#kind = 'chat' AND #createdBy = [#1#]", core_Users::getCurrent()), 10) < 10;
             $form->info = "<div class='aiChat-welcome'>"
-                . "<div class='aiChat-welcomeHeader'><span class='aiChat-welcomeAvatar' aria-hidden='true'>{$avatar}</span>"
-                . "<div><div class='aiChat-welcomeTitle'>Здравейте, аз съм Аида.</div>"
-                . "<div class='aiChat-welcomeSubtitle'>Вашият помощник {$place}.</div></div></div>";
+                . self::renderWelcomeHeader('Здравейте, аз съм Аида.', "Вашият помощник {$place}.");
             $form->info .= ai_DialogContext::renderRecentDialogs($context);
             if ($showWelcomeDetails) {
                 $form->info .= "<p class='aiChat-welcomeLead'>Попитайте ме или ми възложете задача. Мога да:</p>"
@@ -1496,17 +1535,12 @@ class ai_Dialogs extends core_Master
             }
             $form->info .= '</div>';
         }
-        $form->layout = new ET("<form class='{$form->class}' [#FORM_ATTR#] <!--ET_BEGIN ON_SUBMIT-->onSubmit=\"[#ON_SUBMIT#]\"<!--ET_END ON_SUBMIT-->>"
-            . "<div class='aiChat-start'><div class='aiChat-startCaption'>[#FORM_TITLE#]</div>[#FORM_INFO#]"
-            . "<!--ET_BEGIN FORM_ERROR-->[#FORM_ERROR#]<!--ET_END FORM_ERROR-->[#FORM_HIDDEN#]"
-            . "<div class='aiChat-composer'>[#FORM_FIELDS#]<div class='aiChat-askToolbar'>[#RUN_SETTINGS#][#FORM_TOOLBAR#]</div></div></div></form>");
+        self::setStartLayout($form);
         if ($contextLink = ai_DialogContext::getLink($context)) {
             // Заглавието се превежда на части, разделени с „|“
             $form->title .= ' |за|* ' . str_replace('|', '&#124;', $contextLink);
         }
         $form->FLD('question', 'richtext(rows=6, bucket=aiDialogs, passage)', 'caption=Въпрос,mandatory');
-        $form->fieldsLayout = new ET("<div class='aiChat-askFields'><label class='aiChat-askLabel'>"
-            . tr('Въпрос') . '</label>[#question#]</div>');
         // Повторно изпращане на същата форма (двойно натискане, презареждане) не създава втори ход
         $form->FLD('inputMode', 'enum(text=Текст,voice=Глас)', 'input=hidden');
         $form->setDefault('inputMode', 'text');

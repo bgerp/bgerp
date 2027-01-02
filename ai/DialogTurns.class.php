@@ -453,6 +453,13 @@ class ai_DialogTurns extends core_Detail
         $failed = $turn->state === 'failed';
         $asking = $turn->state === 'waiting';
         $owner = (int) ($dialog->createdBy ?? 0);
+        if (ai_DialogAccess::isPartner($dialog->id ?? null)) {
+            // Партньорът отваря разговора си в портала; причината за неуспеха не е за него
+            if (in_array($owner, array_map('intval', $skipUsers), true)) return $sent;
+            bgerp_Notifications::add(($asking ? '|Аида има въпрос към вас в|*' : '|Аида ви отговори в|*') . " „{$subject}“", array('ai_PartnerDialogs', 'single', $dialog->id), $owner);
+
+            return array($owner);
+        }
         foreach (self::getRecipients($dialog, $onlyOwner) as $userId) {
             if (in_array($userId, array_map('intval', $skipUsers), true)) {
                 continue;
@@ -747,27 +754,39 @@ class ai_DialogTurns extends core_Detail
      * @param string|null $clientKey  Ключ на заявката от формата
      * @param array       $options    answerTo - очакваният отворен въпрос на Аида; 0 - не се отговаря на въпрос;
      *                                skipUserLimit - без лимита на потребителя (ход, пуснат от инструмент на Аида в друг разговор);
-     *                                forceAnswer - answerTo се записва без проверка (повторен отговор)
+     *                                forceAnswer - answerTo се записва без проверка (повторен отговор);
+     *                                partnerFolderId - нов партньорски разговор в тази папка (виж ai_PartnerDialogs)
      *
      * @return stdClass  Записът на хода - обикновено в състояние 'pending'
      */
     public static function ask($dialogId, $question, $context = array(), $clientKey = null, $options = array())
     {
-        if (!ai_DialogExtras::canUseAi()) {
+        // Папката на партньорски разговор идва от записа му, а на нов - от страницата му в портала
+        $partnerFolderId = $dialogId ? ai_DialogAccess::getFolderId($dialogId) : (int) ($options['partnerFolderId'] ?? 0);
+        if ($partnerFolderId) {
+            ai_PartnerDialogs::requireUse($partnerFolderId);
+            $options = array_diff_key($options, array('partnerFolderId' => true, 'debug' => true, 'skipUserLimit' => true, 'runSettings' => true));
+            $context = array();
+        } elseif (!ai_DialogExtras::canUseAi()) {
             error('Нямате право да ползвате AI');
         }
         $question = trim((string) $question);
         if ($question === '') {
             error('Липсва въпрос');
         }
-        ai_DialogEngine::checkReady();
-        if (empty($context['domainId'])) {
-            $context['domainId'] = ai_DialogContext::getSessionDomainId();
+        if (!$partnerFolderId) {
+            ai_DialogEngine::checkReady();
+            if (empty($context['domainId'])) {
+                $context['domainId'] = ai_DialogContext::getSessionDomainId();
+            }
+            if (empty($context['ownCompanyId'])) {
+                $context['ownCompanyId'] = ai_DialogContext::getSessionOwnCompanyId();
+            }
+            $context = ai_DialogContext::verify($context);
         }
-        if (empty($context['ownCompanyId'])) {
-            $context['ownCompanyId'] = ai_DialogContext::getSessionOwnCompanyId();
-        }
-        $context = ai_DialogContext::verify($context);
+        $canAsk = function ($dialog = null) use ($partnerFolderId) {
+            return $partnerFolderId ? ai_PartnerDialogs::canAsk($dialog) : ai_Dialogs::haveRightFor('ask', $dialog);
+        };
 
         $userId = core_Users::getCurrent();
         // Only the owner can submit. One admission lock covers retries and the user's parallel limit across dialogs.
@@ -778,7 +797,7 @@ class ai_DialogTurns extends core_Detail
         try {
             $dialog = null;
             $answerTo = null;
-            if (!$dialogId && !ai_Dialogs::haveRightFor('ask')) {
+            if (!$dialogId && !$canAsk()) {
                 error('Нямате право на разговори с Аида');
             }
             if ($dialogId) {
@@ -786,7 +805,7 @@ class ai_DialogTurns extends core_Detail
                 if (!$dialog || ($dialog->kind ?? null) !== 'chat') {
                     error('Няма такъв разговор');
                 }
-                if (!ai_Dialogs::haveRightFor('ask', $dialog)) {
+                if (!$canAsk($dialog)) {
                     error('Само собственикът може да задава въпроси в разговора');
                 }
                 if ($existing = self::fetchByClientKey($dialog->id, $clientKey)) {
@@ -826,7 +845,7 @@ class ai_DialogTurns extends core_Detail
                 $existing = self::fetch(array("#createdBy = [#1#] AND #no = 1 AND #clientKey = '[#2#]'", (int) $userId, $clientKey), '*', false);
                 if ($existing) {
                     $existingDialog = ai_Dialogs::fetch($existing->dialogId ?? null, '*', false);
-                    if (!$existingDialog || ($existingDialog->kind ?? null) !== 'chat' || !ai_Dialogs::haveRightFor('ask', $existingDialog)) {
+                    if (!$existingDialog || ($existingDialog->kind ?? null) !== 'chat' || !$canAsk($existingDialog)) {
                         error('Нямате право на въпроси в разговора');
                     }
 
@@ -843,6 +862,8 @@ class ai_DialogTurns extends core_Detail
                     $dialog->debug = 'yes';
                 }
                 ai_Dialogs::save($dialog);
+                // Преди първия ход: без записан режим разговорът би бил вътрешен
+                if ($partnerFolderId) ai_DialogAccess::setMode($dialog->id, ai_DialogAccess::PARTNER, $partnerFolderId);
             }
 
             $turn = (object) array('dialogId' => $dialog->id ?? null, 'no' => self::getNextNo($dialog->id ?? null), 'question' => $question,
@@ -1024,13 +1045,16 @@ class ai_DialogTurns extends core_Detail
             }
             $dialog = ai_Dialogs::fetch($turn->dialogId, '*', false);
             expect($dialog, 'Липсва разговорът на хода');
-            ai_DialogAccess::requireInternal($dialog->id);
+            $partnerFolderId = ai_DialogAccess::getFolderId($dialog->id);
+            if (!$partnerFolderId) ai_DialogAccess::requireInternal($dialog->id);
             $user = core_Users::fetch($turn->createdBy);
             if (!$user || ($user->state ?? null) !== 'active') {
                 error('Потребителят на разговора не е активен');
             }
 
             $sudo = core_Users::sudo($turn->createdBy);
+            // Достъпът може да е отнет след изпращането
+            if ($partnerFolderId) ai_PartnerDialogs::requireUse($partnerFolderId);
             if (!empty($turn->mcpTokenId)) {
                 if (!ai_DialogExtras::isTokenUsable($turn->mcpTokenId, $turn->createdBy)) {
                     self::finish($turn, $dialog, array('error' => 'MCP токънът вече няма достъп'));
@@ -1084,7 +1108,8 @@ class ai_DialogTurns extends core_Detail
     protected static function startSubject($turn, $dialog)
     {
         $question = (string) ($turn->question ?? '');
-        if ((int) ($turn->no ?? 0) !== 1 || ($dialog->subjectByUser ?? 'no') === 'yes'
+        // Темата на партньорски разговор остава началото на въпроса
+        if ((int) ($turn->no ?? 0) !== 1 || ai_DialogAccess::isPartner($dialog->id) || ($dialog->subjectByUser ?? 'no') === 'yes'
             || (string) ($dialog->subject ?? '') !== ai_Dialogs::makeSubject($question)) {
 
             return null;
@@ -1221,7 +1246,7 @@ class ai_DialogTurns extends core_Detail
                     $request['answer']['result'] = ai_DialogExtras::completeTaskProposal($turn, $dialog);
                 }
             }
-            $changes = ai_DialogReferences::getChangedReads($dialog->id);
+            $changes = ai_DialogAccess::isPartner($dialog->id) ? array('versions' => array(), 'handles' => array()) : ai_DialogReferences::getChangedReads($dialog->id);
             $noticeVersions = $changes['versions'];
             if ($changes['handles']) {
                 $request['changes'] = array('documents' => $changes['states'], 'more' => $changes['more']);
@@ -1238,7 +1263,10 @@ class ai_DialogTurns extends core_Detail
             });
         }
 
-        $request += array('userId' => (int) $turn->createdBy, 'debug' => ($dialog->debug ?? 'no') === 'yes', 'values' => self::buildValues())
+        $partnerFolderId = ai_DialogAccess::getFolderId($dialog->id);
+        if ($partnerFolderId) $request['partner'] = true;
+        $request += array('userId' => (int) $turn->createdBy, 'debug' => ($dialog->debug ?? 'no') === 'yes',
+            'values' => $partnerFolderId ? ai_PartnerDialogs::getPromptValues($partnerFolderId) : self::buildValues())
             + self::getQuestionData($turn, (int) ($turn->no ?? 0) === 1);
 
         return ai_DialogEngine::runTurn($request, function ($step) use ($turn, $dialog) {
@@ -1342,7 +1370,7 @@ class ai_DialogTurns extends core_Detail
 
         // Цитираните във въпроса документи - връзки „споменат“ (виж ai_DialogReferences). Документите
         // в отговора не са връзки: Аида често изброява много документи, без разговорът да е за тях
-        if (class_exists('ai_DialogReferences')) {
+        if (class_exists('ai_DialogReferences') && !ai_DialogAccess::isPartner($turn->dialogId)) {
             ai_DialogReferences::collectFromText($turn->dialogId, $turn->id, $turn->question);
         }
     }
@@ -1813,6 +1841,11 @@ class ai_DialogTurns extends core_Detail
      */
     protected static function getQuestionData($turn, $isFirst = false)
     {
+        // Партньорът няма вътрешен контекст, бриф и настройки за предложения
+        if (ai_DialogAccess::isPartner($turn->dialogId ?? null)) {
+
+            return array('question' => (string) ($turn->question ?? ''), 'context' => array(), 'dictated' => false, 'readAloud' => false, 'suggestions' => 0);
+        }
         $context = self::getTurnContext($turn);
         if ($isFirst) {
             $context['brief'] = ai_DialogContext::describeBrief($turn->context ?? null);
@@ -2097,14 +2130,10 @@ class ai_DialogTurns extends core_Detail
                     }
                 }
             } else {
-                $body = "<div class='aiChat-working'><span class='aiChat-workingText'>" . tr(self::getWorkingStatus($dialog, $rec)) . '</span></div>';
+                $body = self::renderWorking($dialog, $rec);
             }
             if (in_array($state, array('pending', 'running'), true)) {
-                $elapsed = max(0, dt::secsBetween(dt::now(), $rec->createdOn ?? $rec->startedOn ?? null));
-                $min = ht::escapeAttr(tr('мин.'));
-                $sec = ht::escapeAttr(tr('сек.'));
-                $duration = ($elapsed >= 60 ? intdiv($elapsed, 60) . " {$min} " : '') . ($elapsed % 60) . " {$sec}";
-                $time = "<span class='aiChat-elapsed' data-elapsed='{$elapsed}' data-min='{$min}' data-sec='{$sec}'>{$duration}</span>";
+                $time = self::renderElapsed($rec);
             } else {
                 $time = $this->getVerbal($rec, !empty($rec->finishedOn) ? 'finishedOn' : 'startedOn');
             }
@@ -2183,8 +2212,27 @@ class ai_DialogTurns extends core_Detail
     }
 
 
+    /** Какво прави Аида в момента; обновява се от aiChatSetWorkingStatus(). Общо с портала за партньори */
+    public static function renderWorking($dialog, $rec)
+    {
+        return "<div class='aiChat-working'><span class='aiChat-workingText'>" . tr(self::getWorkingStatus($dialog, $rec)) . '</span></div>';
+    }
+
+
+    /** Часовникът на изпълнявания въпрос; върви от aiChatInitLive(). Общ с портала за партньори */
+    public static function renderElapsed($rec)
+    {
+        $elapsed = max(0, dt::secsBetween(dt::now(), $rec->createdOn ?? $rec->startedOn ?? null));
+        $min = ht::escapeAttr(tr('мин.'));
+        $sec = ht::escapeAttr(tr('сек.'));
+        $duration = ($elapsed >= 60 ? intdiv($elapsed, 60) . " {$min} " : '') . ($elapsed % 60) . " {$sec}";
+
+        return "<span class='aiChat-elapsed' data-elapsed='{$elapsed}' data-min='{$min}' data-sec='{$sec}'>{$duration}</span>";
+    }
+
+
     /** Бутон за копиране на балончето извън менюто. */
-    protected static function renderCopyButton()
+    public static function renderCopyButton()
     {
         if (Mode::isReadOnly() || Mode::is('printing') || Mode::is('text', 'plain')) return '';
 
@@ -2195,7 +2243,7 @@ class ai_DialogTurns extends core_Detail
 
 
     /** Shared expansion control for user questions and Aida replies. */
-    protected static function renderMessageBody($id, $body, $isAnswer = false)
+    public static function renderMessageBody($id, $body, $isAnswer = false)
     {
         // Repair each fragment before it can consume the next message's closing tags.
         // libxml's HTML4 parser leaves divs open across </li>; neutral tags close at list boundaries.
@@ -2232,10 +2280,11 @@ class ai_DialogTurns extends core_Detail
      * @param stdClass|null $dialog
      * @param stdClass|null $answer     Ходът с отговора, ако има
      * @param bool          $cancelled  Въпросът е отказан със „Спри“
+     * @param callable|null $renderBtn  Порталът за партньори сам е проверил, че въпросът е отворен, и дава своите бутони
      *
      * @return string
      */
-    protected static function renderAskCard($rec, $dialog, $answer = null, $cancelled = false)
+    public static function renderAskCard($rec, $dialog, $answer = null, $cancelled = false, $renderBtn = null)
     {
         $ask = (array) ($rec->ask ?? array());
         $options = array_values((array) ($ask['options'] ?? array()));
@@ -2246,7 +2295,7 @@ class ai_DialogTurns extends core_Detail
 
             return "<div class='aiChat-pending'>{$question}</div>";
         }
-        $open = !$cancelled && !$answer && $dialog && ai_Dialogs::haveRightFor('ask', $dialog) && ($waiting = self::getWaitingTurn($dialog->id)) && (int) $waiting->id === (int) $rec->id && !ai_Dialogs::getQuestionBlock();
+        $open = $renderBtn || !$cancelled && !$answer && $dialog && ai_Dialogs::haveRightFor('ask', $dialog) && ($waiting = self::getWaitingTurn($dialog->id)) && (int) $waiting->id === (int) $rec->id && !ai_Dialogs::getQuestionBlock();
         $picked = $answer ? self::pickedOption($ask, $answer->question) : null;
 
         $html = "<div class='aiChat-card'><div class='aiChat-cardQuestion'>{$question}</div>";
@@ -2254,7 +2303,9 @@ class ai_DialogTurns extends core_Detail
             $html .= "<div class='aiChat-cardOptions'>";
             foreach ($options as $i => $option) {
                 $label = type_Varchar::escape((string) $option);
-                if ($open) {
+                if ($renderBtn) {
+                    $html .= $renderBtn($i, $label);
+                } elseif ($open) {
                     $html .= ht::createBtn($label, array('ai_Dialogs', 'answer', $rec->id, 'option' => $i, 'ret_url' => true), false, false, array('class' => 'aiChat-cardBtn', 'title' => tr('Отговор на Аида')));
                 } else {
                     $html .= "<span class='aiChat-cardOption" . ($picked === $i ? ' aiChat-cardChosen' : '') . "'>{$label}</span>";

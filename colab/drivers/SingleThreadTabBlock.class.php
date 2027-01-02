@@ -81,4 +81,11 @@ class colab_drivers_SingleThreadTabBlock extends core_BaseClass
 
         return $res;
     }
+
+
+    /** В левия панел темите и нишката са едно място - „Документи“ (colab_drivers_ThreadTabBlock) */
+    public function getPanelItem()
+    {
+        return null;
+    }
 }

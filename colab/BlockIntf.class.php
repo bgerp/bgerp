@@ -59,4 +59,20 @@ class colab_BlockIntf extends core_BaseClass
     {
         return $this->class->displayTab();
     }
+
+
+    /**
+     * Как се показва блокът в левия панел на портала (cms_ExternalWrapper::renderPanel()); по желание
+     *
+     * Ключове: title, url, icon; classes - контролери, при които е избран (по подразбиране този от url); active - изрично;
+     * order - ред в панела, без него е след останалите; count - HTML след надписа; place - 'user' за реда на потребителя; section - заглавие на отделна група; list - HTML под връзката в нея.
+     *
+     * @return array|null null - не се показва
+     */
+    public function getPanelItem()
+    {
+        if (method_exists($this->class, 'getPanelItem')) return $this->class->getPanelItem();
+
+        return array('title' => $this->getBlockTabName(), 'url' => $this->getBlockTabUrl());
+    }
 }

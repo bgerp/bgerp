@@ -1661,8 +1661,7 @@ select.tab-control, select.tab-control option {
                 }
             }
         }
-        #nCntLink .noNtf, #nCntLink.noNtf { display: none; }
-        #notificationCountStatus a, #nCntLink .haveNtf, #nCntLink.haveNtf {
+        #notificationCountStatus a {
             position: static;
             padding: 2px 6px;
             border: none !important;

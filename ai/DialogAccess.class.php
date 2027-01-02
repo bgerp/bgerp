@@ -42,6 +42,9 @@ class ai_DialogAccess extends core_Manager
         // Не е enum: непознат режим трябва да се прочете такъв, какъвто е, за да бъде отказан
         $this->FLD('mode', 'varchar(16)', 'caption=Режим, mandatory, notNull, input=none');
 
+        // Папката, в която работи партньорският разговор; не се сменя
+        $this->FLD('folderId', 'key(mvc=doc_Folders,select=title,allowEmpty)', 'caption=Папка, input=none');
+
         $this->setDbUnique('dialogId');
     }
 
@@ -91,8 +94,8 @@ class ai_DialogAccess extends core_Manager
     }
 
 
-    /** Записва режима на нов разговор. Записан режим не се сменя. */
-    public static function setMode($dialogId, $mode)
+    /** Записва режима на нов разговор, а за партньорския - и папката му. Записан режим не се сменя. */
+    public static function setMode($dialogId, $mode, $folderId = null)
     {
         $dialogId = (int) $dialogId;
         if ($dialogId <= 0 || !in_array($mode, array(self::INTERNAL, self::PARTNER), true)) error('Непознат режим на достъп');
@@ -102,7 +105,7 @@ class ai_DialogAccess extends core_Manager
         if ($current !== self::INTERNAL) error('Режимът на достъп на разговора не може да се смени');
 
         // Без таблица записът спира с грешка: партньорски разговор не бива да остане като вътрешен
-        self::save((object) array('dialogId' => $dialogId, 'mode' => $mode));
+        self::save((object) array('dialogId' => $dialogId, 'mode' => $mode, 'folderId' => $folderId ?: null));
         self::$modes[$dialogId] = $mode;
     }
 
@@ -125,6 +128,59 @@ class ai_DialogAccess extends core_Manager
         $userId = isset($userId) ? (int) $userId : (int) core_Users::getCurrent();
 
         return $userId > 0 && core_Users::haveRole('aiMaster', $userId);
+    }
+
+
+    /** Партньорски ли е разговорът */
+    public static function isPartner($dialogId)
+    {
+        return self::getMode($dialogId) === self::PARTNER;
+    }
+
+
+    /** Папката на партньорски разговор или null */
+    public static function getFolderId($dialogId)
+    {
+        if (!self::isPartner($dialogId)) return null;
+
+        return (int) self::fetchField(array('#dialogId = [#1#]', (int) $dialogId), 'folderId', false) ?: null;
+    }
+
+
+    /**
+     * Обхватът на Аида в партньорски разговор (виж aida_PartnerAccess::run())
+     *
+     * @param int|null $sessionId сесията на разговора
+     *
+     * @return array|null null - не е партньорски разговор на текущия потребител
+     */
+    public static function getPartnerScope($sessionId)
+    {
+        $dialog = $sessionId ? ai_Dialogs::getDialogOfSession((int) $sessionId) : null;
+        $userId = (int) core_Users::getCurrent();
+        $folderId = $dialog && (int) ($dialog->createdBy ?? 0) === $userId ? self::getFolderId($dialog->id) : null;
+        if (!$folderId) return null;
+
+        $containerIds = array();
+        $query = ai_DialogReferences::getQuery();
+        $query->where(array("#dialogId = [#1#] AND #kind = 'created'", (int) $dialog->id));
+        $query->show('containerId');
+        while ($rec = $query->fetch()) $containerIds[] = (int) $rec->containerId;
+
+        // Само качените от него файлове: чужд номер, написан във въпроса, не отваря нищо
+        $files = array();
+        $query = ai_DialogTurns::getQuery();
+        $query->where(array('#dialogId = [#1#] AND #createdBy = [#2#]', (int) $dialog->id, $userId));
+        $query->show('question');
+        while ($rec = $query->fetch()) {
+            if (preg_match_all('/\[file=([a-zA-Z0-9]+)/u', (string) ($rec->question ?? ''), $match)) $files = array_merge($files, $match[1]);
+        }
+        $files = array_filter(array_unique($files), function ($fh) use ($userId) {
+            return (int) (fileman_Files::fetchByFh($fh)->createdBy ?? 0) === $userId;
+        });
+
+        return array('folderId' => $folderId, 'containerIds' => $containerIds, 'files' => array_values($files),
+            'productTypes' => ai_PartnerDialogs::getSettings()['productTypes'] ?? array());
     }
 
 

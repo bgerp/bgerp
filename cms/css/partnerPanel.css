@@ -1,0 +1,89 @@
+/* Левият панел на партньорския портал в съвременната тема (cms_ExternalWrapper). Цветовете са от css/modern-v2.scss. */
+.partner-burger, .partner-backdrop, .partner-close { display: none; }
+@media screen {
+    /* Лентата е закована горе: лепкавите заглавия и котвите остават под нея */
+    html:has(body.partner-app) { scroll-padding-top: 62px; }
+    /* Фонът продължава панела до края на страницата, когато тя е по-висока от прозореца (снимка на цяла страница) */
+    body.partner-app { --partner-topbar: 54px; padding-top: var(--partner-topbar) !important; padding-left: 264px !important; background-image: linear-gradient(to right, var(--ui-surface) 263px, var(--ui-border) 263px, var(--ui-border) 264px, transparent 264px) !important; background-repeat: repeat-y !important; }
+    /* Футърът е на публичния сайт */
+    body.partner-app :is(#cmsBottom, .additionalFooter) { display: none !important; }
+    .partner-panel { position: fixed; z-index: 1000; top: 0; bottom: 0; left: 0; box-sizing: border-box; display: flex; flex-direction: column; width: 264px; padding: 0 10px 10px;
+        background: var(--ui-surface); border-right: 1px solid var(--ui-border); color: var(--ui-text); font-size: 14px; line-height: 1.4; text-align: left; }
+    .partner-brand { display: flex; flex: none; align-items: center; justify-content: space-between; gap: 8px; box-sizing: border-box; height: var(--partner-topbar); margin: 0 -10px 10px; padding: 0 10px 0 20px; background: var(--ui-accent-strong); }
+    .partner-site { overflow: hidden; color: #fff; font-size: 19px; font-weight: 700; letter-spacing: -0.01em; text-overflow: ellipsis; white-space: nowrap; }
+    .partner-nav { display: flex; flex: none; flex-direction: column; gap: 2px; }
+    body.partner-app a.partner-link { display: flex !important; align-items: center; gap: 8px; box-sizing: border-box; min-height: 38px; margin: 0; padding: 8px 10px 8px 36px !important;
+        border: none; border-radius: 6px; background-position: 11px center !important; background-repeat: no-repeat !important; color: var(--ui-text-soft) !important; font-weight: 500; text-decoration: none; white-space: normal; }
+    body.partner-app a.partner-link:hover { background-color: var(--ui-bg-hover); }
+    body.partner-app a.partner-link.selected { background-color: var(--ui-accent-soft); color: var(--ui-accent-text) !important; font-weight: 600; }
+    /* Отметката отляво е като в менюто на колегите */
+    body.partner-app .partner-panel a:is(.partner-link, .partner-item).selected { box-shadow: inset 3px 0 var(--ui-accent-strong-text, var(--ui-accent-strong)); }
+    :is(.partner-panel, .partner-user) :is(a, button):focus-visible, .partner-burger:focus-visible { outline: 2px solid var(--ui-link); outline-offset: -2px; }
+    .partner-linkText { flex: 1 1 auto; min-width: 0; overflow-wrap: anywhere; }
+    .partner-sections { display: flex; flex: 1 1 auto; flex-direction: column; min-height: 0; }
+    /* Превърта се само списъкът, „Нов разговор“ остава пред очите */
+    .partner-list { flex: 1 1 auto; min-height: 0; margin: 4px -10px 0; padding: 0 10px; overflow-y: auto; scrollbar-width: thin; scrollbar-color: var(--ui-border-strong) transparent; }
+    .partner-sectionTitle { padding: 18px 10px 6px; color: var(--ui-text-muted); font-size: 12px; font-weight: 600; }
+    body.partner-app .partner-panel a.partner-item { display: block; box-sizing: border-box; margin: 0 0 2px; padding: 7px 10px; border: none; border-radius: 6px; color: var(--ui-text) !important; text-decoration: none; white-space: normal; }
+    body.partner-app .partner-panel a.partner-item:hover { background-color: var(--ui-bg-hover); }
+    body.partner-app .partner-panel a.partner-item.selected { background-color: var(--ui-accent-soft); color: var(--ui-accent-text) !important; }
+    .partner-itemText { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    body.partner-app .partner-panel :is(.partner-itemDate, .partner-itemStatus) { display: block; color: var(--ui-text-muted) !important; font-size: 12px; }
+    body.partner-app .partner-panel .partner-itemDate span { color: inherit !important; }
+    .partner-itemStatus { font-weight: 600; }
+    body.partner-app .partner-panel .partner-itemStatus.is-waiting { color: #b54708 !important; }
+    body.partner-app .partner-panel .partner-itemStatus.is-active { color: var(--ui-link) !important; }
+    .v2-dark body.partner-app .partner-panel .partner-itemStatus.is-waiting { color: #fdb022 !important; }
+    /* Горната лента е като на колегите (#framecontentTop в modern-v2.scss) */
+    .partner-topbar { position: fixed; z-index: 900; top: 0; right: 0; left: 264px; display: flex; align-items: center; gap: 10px; box-sizing: border-box; height: var(--partner-topbar); padding: 0 20px;
+        background: var(--ui-surface); border-top: 4px solid var(--ui-accent-strong); border-bottom: 1px solid var(--ui-border); }
+    .partner-topbar > .partner-site { display: none; }
+    .partner-user { display: flex; flex: 1 1 auto; align-items: center; justify-content: flex-end; gap: 4px; min-width: 0; font-size: 14px; }
+    body.partner-app .partner-user a.partner-link { padding: 8px 10px 8px 32px !important; background-position: 9px center !important; }
+    body.partner-app .partner-user a.partner-siteLink { margin-right: auto; }
+    .partner-user .v2-notify { margin: 0 4px; }
+    .partner-user .v2-notify > a { border-radius: 999px; }
+    .partner-user .v2-notify > a[aria-current] { box-shadow: inset 0 0 0 1px var(--ui-link); }
+    body.partner-app .partner-user a.partner-profile { padding: 3px 10px 3px 4px !important; }
+    .partner-profile :is(img, .avatar, .hgsImage) { flex: none; width: 32px !important; height: 32px !important; min-height: 0 !important; margin: 0; border-radius: 50%; object-fit: cover; }
+    body.partner-app .partner-user button.v2-theme-toggle { flex: none; width: 36px; height: 36px; margin: 0; border: none !important; box-shadow: none; background-color: transparent; }
+    body.partner-app .partner-user button.v2-theme-toggle:hover { background-color: var(--ui-bg-hover); }
+    body.partner-app .centerContent { box-sizing: border-box; width: auto !important; min-width: 0 !important; max-width: 100% !important; }
+    .partner-main { padding: 8px 0 20px; }
+    /* Профилът, изходът и известията са в панела; остава само количката, ако сайтът има такава */
+    body.partner-app .commerce-account-bar, body.partner-app .logoutBlock:not(:has(#cart-external-status > *)) { display: none !important; }
+    body.partner-app .logoutBlock > :not(#cart-external-status) { display: none !important; }
+    /* Банерът е на публичния сайт. Остава само ако количката е в него. */
+    body.partner-app :is(.externalPage > header, #cmsTop):not(:has(#cart-external-status > *)) { display: none !important; }
+}
+@media screen and (max-width: 1000px) {
+    body.partner-app { padding-left: 0 !important; background-image: none !important; }
+    .partner-topbar { left: 0; gap: 6px; padding: 0 6px 0 0; }
+    .partner-burger, .partner-close { box-sizing: border-box; flex: none; width: 44px; height: 44px; margin: 0; padding: 0; border: none !important; border-radius: 8px; background: transparent !important; box-shadow: none !important;
+        color: var(--ui-text) !important; cursor: pointer; }
+    .partner-burger { position: relative; display: block; }
+    .partner-topbar > .partner-site { display: block; flex: 0 1 auto; min-width: 0; padding: 2px 9px; border-radius: 999px; background: var(--ui-accent-strong); font-size: 14px; }
+    .partner-brand .partner-close { color: #fff !important; }
+    .partner-burger span, .partner-burger span::before, .partner-burger span::after { position: absolute; left: 12px; width: 20px; height: 2px; border-radius: 1px; background: currentColor; content: ''; }
+    .partner-burger span { top: 21px; }
+    .partner-burger span::before { left: 0; top: -6px; }
+    .partner-burger span::after { left: 0; top: 6px; }
+    .partner-close { display: block; font-size: 28px !important; line-height: 1 !important; }
+    .partner-panel { width: 290px; max-width: 86vw; visibility: hidden; transform: translateX(-100%); transition: transform 0.2s ease, visibility 0.2s; }
+    .partner-panel-open .partner-panel { visibility: visible; transform: none; transition: transform 0.2s ease; }
+    .partner-panel-open .partner-backdrop { position: fixed; z-index: 999; inset: 0; display: block; background: rgba(16, 24, 40, 0.45); }
+    body.partner-app .centerContent { padding-inline: 12px !important; }
+    body.partner-app .v2-content { padding-inline: 0 !important; }
+    body.partner-app .partner-main { margin: 0 !important; padding: 12px 0 !important; }
+    /* Само иконите, за да се събере името на сайта */
+    .partner-user .partner-linkText { display: none; }
+    body.partner-app .partner-user a:is(.partner-logout, .partner-siteLink, .partner-camera) { width: 34px; padding: 0 !important; background-position: center !important; }
+    body.partner-app .partner-user a.partner-siteLink { margin-right: 0; }
+    body.partner-app .partner-user a.partner-profile { padding: 3px !important; }
+    .partner-user { flex-shrink: 0; gap: 0; }
+    .partner-user .v2-notify { margin: 0 2px; }
+}
+@media (prefers-reduced-motion: reduce) { .partner-panel { transition: none; } }
+/* До менюто и иконите името вече не се чете */
+@media screen and (max-width: 360px) { .partner-topbar > .partner-site { display: none; } }
+@media print { .partner-panel, .partner-topbar { display: none; } }

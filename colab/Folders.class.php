@@ -264,6 +264,32 @@ class colab_Folders extends core_Manager
     
     
     /**
+     * Папката, с която почва „Документи“ в левия панел: последно променената на фирма, а без такава - на лице
+     *
+     * @return int|null null - няма споделени папки
+     */
+    public static function getDefaultFolderId()
+    {
+        $folders = self::getSharedFolders();
+        if (!countR($folders)) return null;
+
+        $companyClassId = core_Classes::getId('crm_Companies');
+        $query = doc_Folders::getQuery();
+        $query->in('id', array_keys($folders));
+        $query->orderBy('#last', 'DESC');
+        $query->show('id,coverClass,last');
+        $res = null;
+        while ($rec = $query->fetch()) {
+            if (!colab_Threads::haveRightFor('list', (object) array('folderId' => $rec->id))) continue;
+            if ($rec->coverClass == $companyClassId) return $rec->id;
+            $res = $res ?? $rec->id;
+        }
+
+        return $res;
+    }
+
+
+    /**
      * Броя на споделените папки на потребителя
      */
     public static function getSharedFoldersCount()
@@ -287,7 +313,8 @@ class colab_Folders extends core_Manager
         $names = core_Users::getVerbal($cuRec, 'names');
         $nick = core_Users::getVerbal($cuRec, 'nick');
         
-        $data->title = "|Папките на|*  <span class='green'>{$names} ({$nick})</span>";
+        $data->title = cms_ExternalWrapper::isPartnerPortalV2($mvc) ? 'Папки||Folders'
+            : "|Папките на|*  <span class='green'>{$names} ({$nick})</span>";
     }
     
     

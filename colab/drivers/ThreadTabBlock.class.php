@@ -70,4 +70,21 @@ class colab_drivers_ThreadTabBlock extends core_BaseClass
 
         return false;
     }
+
+
+    /** Темите в папката на отворената нишка, иначе в последно отворената папка */
+    public function getPanelItem()
+    {
+        $threadId = Request::get('threadId', 'key(mvc=doc_Threads)');
+        $folderId = $threadId ? doc_Threads::fetchField($threadId, 'folderId') : null;
+        if ($folderId && colab_Threads::haveRightFor('list', (object) array('folderId' => $folderId))) {
+            Mode::setPermanent('lastFolderId', $folderId);
+            $url = array('colab_Threads', 'list', 'folderId' => $folderId);
+        } else {
+            $url = $this->getBlockTabUrl();
+            if (!$url && ($folderId = colab_Folders::getDefaultFolderId())) $url = array('colab_Threads', 'list', 'folderId' => $folderId);
+        }
+
+        return $url ? array('title' => 'Документи||Documents', 'url' => $url, 'icon' => 'img/16/page_white_text.png', 'order' => 2, 'forDocuments' => true) : null;
+    }
 }

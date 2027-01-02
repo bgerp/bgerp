@@ -61,4 +61,11 @@ class colab_drivers_ProfileTabBlock extends core_BaseClass
     {
         return true;
     }
+
+
+    public function getPanelItem()
+    {
+        return array('title' => 'Профил||Profile', 'url' => $this->getBlockTabUrl(), 'icon' => 'img/16/user-black.png',
+            'classes' => array('cms_Profiles', 'core_Settings', 'pwa_PushSubscriptions'), 'place' => 'user');
+    }
 }

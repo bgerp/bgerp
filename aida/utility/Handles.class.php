@@ -198,7 +198,7 @@ class aida_utility_Handles
                 return $result;
             }
             // Проверка за права
-            if (!doc_Folders::haveRightToObject($folderRec, $cu)) {
+            if (!doc_Folders::haveRightToObject($folderRec, $cu) && !aida_PartnerAccess::hasFolder($folderId)) {
                 $result->type = 'error';
                 $result->error = "Потребителят няма достъп до папката";
                 return $result;

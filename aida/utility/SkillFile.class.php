@@ -4,7 +4,7 @@
 /**
  * Умение на Аида във файл на пакет: {пакет}/skills/*.skill.txt
  *
- * Редовете name, description, по избор requiresPacks, tools, requires и visualGroups, накрая content.
+ * Редовете name, description, по избор audience (partner - за Аида в портала за партньори, all - за двете), requiresPacks, tools, requires и visualGroups, накрая content.
  *
  * @category  bgerp
  * @package   aida
@@ -15,6 +15,12 @@
  */
 class aida_utility_SkillFile
 {
+    /** За кого е умението: за Аида на колегите, само за Аида в портала за партньори или за двете */
+    const INTERNAL = 'internal';
+    const PARTNER = 'partner';
+    const ALL = 'all';
+
+
     /**
      * @param string $source
      *
@@ -23,9 +29,41 @@ class aida_utility_SkillFile
     public static function parse($source)
     {
         $source = preg_replace('/^\xEF\xBB\xBF/', '', str_replace(array("\r\n", "\r"), "\n", (string) $source));
-        if (!preg_match('/\A\s*name:[ \t]*([^\n]+)\n\s*description:[ \t]*(.*?)\n\s*(?:requiresPacks:[ \t]*(.*?)\n\s*)?(?:tools:[ \t]*(.*?)\n\s*)?(?:requires:[ \t]*(.*?)\n\s*)?(?:visualGroups:[ \t]*(.*?)\n\s*)?content:[ \t]*\n(.*)\z/s', $source, $m)) return null;
+        if (!preg_match('/\A\s*name:[ \t]*([^\n]+)\n\s*description:[ \t]*(.*?)\n\s*(?:audience:[ \t]*([^\n]*)\n\s*)?(?:requiresPacks:[ \t]*(.*?)\n\s*)?(?:tools:[ \t]*(.*?)\n\s*)?(?:requires:[ \t]*(.*?)\n\s*)?(?:visualGroups:[ \t]*(.*?)\n\s*)?content:[ \t]*\n(.*)\z/s', $source, $m)) return null;
 
-        return array('name' => $m[1], 'description' => trim(self::joinLines($m[2])), 'requiresPacks' => self::joinLines($m[3]), 'tools' => $m[4], 'requires' => $m[5], 'visualGroups' => $m[6], 'content' => trim(self::joinLines($m[7])));
+        return array('name' => $m[1], 'description' => trim(self::joinLines($m[2])), 'audience' => strtolower(trim($m[3])) ?: self::INTERNAL,
+            'requiresPacks' => self::joinLines($m[4]), 'tools' => $m[5], 'requires' => $m[6], 'visualGroups' => $m[7], 'content' => trim(self::joinLines($m[8])));
+    }
+
+
+    /**
+     * Текстът на общо умение за едната Аида: без частите между <internal> и </internal> или <partner> и </partner>,
+     * които са за другата
+     *
+     * @param string $text
+     * @param string $audience INTERNAL или PARTNER
+     *
+     * @return string|null null - сбъркани тагове
+     */
+    public static function forAudience($text, $audience)
+    {
+        $res = '';
+        $open = null;
+        // Тагът, който е сам на ред, не оставя празен ред
+        foreach (preg_split('~((?:(?<=\n)|\A)[ \t]*</?(?:internal|partner)>[ \t]*(?:\n|\z)|</?(?:internal|partner)>)~i', str_replace(array("\r\n", "\r"), "\n", (string) $text), -1, PREG_SPLIT_DELIM_CAPTURE) as $i => $part) {
+            if ($i % 2 === 0) {
+                if ($open === null || $open === $audience) $res .= $part;
+                continue;
+            }
+            $tag = strtolower(trim($part));
+            $name = trim($tag, '</>');
+            if (($tag[1] === '/') !== ($open !== null) || ($open !== null && $open !== $name)) return null;
+            $open = $open === null ? $name : null;
+        }
+        // Написан с грешка таг не бива да остави вътрешен текст в общата част
+        if ($open !== null || preg_match('~<\s*/?\s*(?:internal|partner)\b~i', $res)) return null;
+
+        return trim(preg_replace('/\n{3,}/', "\n\n", $res));
     }
 
 

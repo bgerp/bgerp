@@ -697,6 +697,7 @@ class aida_utility_DocumentRows extends aida_utility_DocumentEdit
         );
         if ($createProduct) {
             $result['variant'] = 'createProduct';
+            $result += aida_utility_ProductInfo::getOrderQuantity($params);
             $result['note'] = 'One form makes the new product and its row: pass these fields with ' . self::CREATE_PRODUCT_PARAM . '="yes" to ' . aida_Commands::name('documents.addRow') . '.';
         }
         $parameterErrors = self::collectNonWritableProvidedParams($form, $params, $Detail);

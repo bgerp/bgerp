@@ -281,7 +281,10 @@ class colab_Threads extends core_Manager
      */
     public function prepareTitle(&$data)
     {
-        $title = new ET("<div class='path-title'>[#folder#] ([#folderCover#])<!--ET_BEGIN threadTitle--> » [#threadTitle#]<!--ET_END threadTitle--></div>");
+        $v2 = cms_ExternalWrapper::isPartnerPortalV2($this);
+        $all = $v2 && colab_Folders::getSharedFoldersCount() > 1
+            ? ht::createLink(tr('Папки||Folders'), array('colab_Folders', 'list')) . ' » ' : '';
+        $title = new ET("<div class='path-title'>{$all}[#folder#]<!--ET_BEGIN folderCover--> ([#folderCover#])<!--ET_END folderCover--><!--ET_BEGIN threadTitle--> » [#threadTitle#]<!--ET_END threadTitle--></div>");
         
         $data->folderId = !empty($data->folderId) ? $data->folderId : Request::get('folderId', 'key(mvc=doc_Folders)');
         
@@ -292,7 +295,7 @@ class colab_Threads extends core_Manager
         expect($folderRec = doc_Folders::fetch($data->folderId));
         $coverType = doc_Folders::recToVerbal($folderRec)->type;
         $title->replace($folderTitle, 'folder');
-        $title->replace($coverType, 'folderCover');
+        if (!$v2) $title->replace($coverType, 'folderCover');
         
         if (!empty($data->threadRec->firstContainerId)) {
             $document = $this->Containers->getDocument($data->threadRec->firstContainerId);
@@ -521,7 +524,8 @@ class colab_Threads extends core_Manager
             $cuEmail = core_Users::fetchField($cu, 'email');
             $dummyQuery = clone $res;
             $dummyQuery->show('id,firstContainerId,createdBy');
-            while ($rec = $dummyQuery->fetchAndCache()) {
+            // Без fetchAndCache(): непълният запис би останал в кеша на нишките като цял
+            while ($rec = $dummyQuery->fetch()) {
                 if($rec->createdBy == 0 && !$this->canNonPowerPartnerSeeAnonymDocument($rec, $cuEmail)) continue;
                 $availableRecs[$rec->id] = $rec->id;
             }

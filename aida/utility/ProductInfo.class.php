@@ -35,6 +35,26 @@ class aida_utility_ProductInfo
 
 
     /**
+     * Най-малкото количество за поръчка на вида изделие и мярката му
+     *
+     * @param array $params
+     *
+     * @return array празно, ако видът още не е избран
+     */
+    public static function getOrderQuantity($params)
+    {
+        $driver = $params['innerClass'] ?? null;
+        if (!is_scalar($driver) || !cls::load($driver, true)) return array();
+        $Driver = cls::get($driver);
+        if (!($Driver instanceof cat_ProductDriver)) return array();
+        $moq = $Driver->getMoq(null, 'sell', $params);
+        $uomId = $Driver->getDefaultUomId();
+
+        return ($moq > 0 ? array('minQuantity' => (float) $moq) : array()) + ($uomId ? array('quantityMeasure' => cat_UoM::getShortName($uomId)) : array());
+    }
+
+
+    /**
      * Информация за артикул или за списък от артикули по ид, код, баркод или хендлър
      *
      * @param array $params

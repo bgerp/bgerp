@@ -77,4 +77,11 @@ class colab_drivers_NotificationTabBlock extends core_BaseClass
 
         return false;
     }
+
+
+    /** Броячът е със същото id като в таба, за да се обновява от bgerp_Notifications */
+    public function getPanelItem()
+    {
+        return array('title' => 'Известия||Notifications', 'url' => $this->getBlockTabUrl(), 'place' => 'bell');
+    }
 }

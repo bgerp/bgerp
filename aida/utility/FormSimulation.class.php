@@ -1091,6 +1091,15 @@ class aida_utility_FormSimulation extends aida_utility_FormValues
         if (!empty($field->placeholder)) {
             $schema['placeholder'] = tr($field->placeholder);
         }
+        // При избор от списък без примерна стойност плейсхолдърът казва какво значи празното поле
+        if (isset($schema['placeholder']) && $schema['valueSource'] === 'empty' && !$mandatory && !$isReadOnly) {
+            if (mb_substr($schema['placeholder'], 0, 1) === '≈') {
+                $schema['emptyMeans'] = 'the same as: ' . trim(mb_substr($schema['placeholder'], 1));
+            } elseif ($fType instanceof type_Enum) {
+                $schema['emptyMeans'] = $schema['placeholder'];
+            }
+            if (isset($schema['emptyMeans'])) unset($schema['placeholder']);
+        }
         if (!empty($field->hint)) {
             $schema['hint'] = tr($field->hint);
         }

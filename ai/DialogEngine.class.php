@@ -61,6 +61,13 @@ class ai_DialogEngine
     }
 
 
+    /** Аида в портала за партньори още работи само в инсталация със smart */
+    public static function getPartnerSettings()
+    {
+        return null;
+    }
+
+
     /** Общият срок на агента в секунди; 0 - без собствен срок */
     public static function getAgentRunSeconds()
     {

@@ -65,4 +65,10 @@ class colab_drivers_SearchTabBlock extends core_BaseClass
 
         return false;
     }
+
+
+    public function getPanelItem()
+    {
+        return array('title' => 'Търсене||Search', 'url' => $this->getBlockTabUrl(), 'icon' => 'img/16/find.png', 'order' => 3);
+    }
 }

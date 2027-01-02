@@ -430,7 +430,7 @@ class aida_utility_DocumentForm extends aida_utility_FormSimulation
             'hasRefreshTriggers' => $fieldsSchema['hasRefreshTriggers'],
             'providedParams'     => array_keys((array) $params),
             'fields'             => $fieldsSchema['fields'],
-        );
+        ) + aida_utility_ProductInfo::getOrderQuantity((array) $params);
         if ($parameterErrors) $result['parameterErrors'] = $parameterErrors;
 
         if (!$canCreate) {
