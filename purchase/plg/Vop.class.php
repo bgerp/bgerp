@@ -494,7 +494,7 @@ class purchase_plg_Vop extends core_Plugin
             }
             $form->toolbar->addSbBtn('Генериране', 'generate', 'ef_icon = img/16/star_2.png, title = Записване на номерата и датите на протоколите');
         } else {
-            $form->toolbar->addSbBtn('Напред', 'preview', 'ef_icon = img/16/arrow_right.png, title = Преглед на протоколите, които ще се генерират');
+            $form->toolbar->addSbBtn('Напред', 'preview', 'class=btn-next fright, ef_icon=img/16/arrow_right.png, title = Преглед на протоколите, които ще се генерират');
         }
         $form->toolbar->addBtn('Отказ', $retUrl, 'ef_icon = img/16/close-red.png, title=Прекратяване на действията');
 

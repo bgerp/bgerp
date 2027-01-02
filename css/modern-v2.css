@@ -790,6 +790,8 @@ body > *,
       background-position: 10px center !important; }
       .v2-search .v2-search-types a:hover {
         background-color: var(--ui-bg-hover); }
+    .v2-search .v2-search-types a.linkWithIcon {
+      padding-left: 34px !important; }
   .v2-search.open .v2-search-types {
     display: block; }
   .v2-search .v2-search-recent {
@@ -10713,6 +10715,9 @@ fieldset.top-tab-content + fieldset.top-tab-content {
           order: 2; }
         .narrow.modern-v2 form[method="post"] .vertical .formToolbar > .toolbar:has(> .fright + .fright) > .fright:nth-last-child(3) {
           order: 3; }
+      .narrow.modern-v2 form[method="post"] .vertical .formToolbar > .toolbar:not(:has(> .fright + .fright)) > .fright[data-nav-arrow="right"] {
+        order: 1;
+        margin-left: auto; }
       .narrow.modern-v2 .listFilter form.simpleForm .vertical .formSection {
         padding-left: 0;
         padding-right: 0; }

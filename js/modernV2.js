@@ -1782,6 +1782,14 @@ function v2InitSidePanel($app, isNarrow) {
     }
 
     if (frame) {
+        // На телефон панелът с клавиатурата закрива цялата страница. Щом се пише в поле на самата страница,
+        // напр. търсенето, той се прибира. Разговорът и черновата остават в рамката.
+        $app.children('.v2-main').on('focusin', 'input, textarea, [contenteditable="true"]', function () {
+            if (!$app.hasClass('v2-panel-open') || !window.matchMedia('(max-width: 600px)').matches
+                || $(this).is(':checkbox, :radio, :button, :submit, :file')) return;
+            if (history.state && history.state.v2AidaReturn) setPanelHistory(null);
+            setOpen(false, false);
+        });
         // На телефон клавиатурата може да намали само видимата част на страницата, не и iframe-а.
         var viewport = window.visualViewport;
         if (viewport && document.body.classList.contains('narrow')) {

@@ -193,7 +193,7 @@ class wbarcode_plg_AddByBarcode extends core_Plugin
 
         $form->title = 'Добавяне по баркод в|*' . ' <b>' . $mvc->Master->getFormTitleLink($masterId) . '</b>';
         $form->info = static::getScanInfo($mvc, $masterId);
-        $form->toolbar->addSbBtn('Напред', 'save', 'id=save,ef_icon=img/16/arrow_right.png', 'title=Разчитане на баркода и записване на реда');
+        $form->toolbar->addSbBtn('Напред', 'save', 'id=save,class=btn-next fright, ef_icon=img/16/arrow_right.png', 'title=Разчитане на баркода и записване на реда');
         $form->toolbar->addBtn('Отказ', $retUrl, 'id=cancel,ef_icon=img/16/close-red.png', 'title=Прекратяване на действията');
 
         $form->input();

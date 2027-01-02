@@ -89,7 +89,7 @@ class support_plg_IssueSource extends core_Plugin
                 }
             }
 
-            $form->toolbar->addSbBtn('Напред', 'save', 'ef_icon = img/16/arrow_right.png, title = Напред');
+            $form->toolbar->addSbBtn('Напред', 'save', 'class=btn-next fright, ef_icon=img/16/arrow_right.png, title = Напред');
             $form->toolbar->addBtn('Отказ', getRetUrl(), 'ef_icon = img/16/close-red.png, title=Прекратяване на действията');
 
 

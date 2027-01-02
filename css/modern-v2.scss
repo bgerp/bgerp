@@ -955,6 +955,8 @@ body > *, .v2-sidebar > * {
                 background-color: $ui-bg-hover;
             }
         }
+        // Общото отстояние на телефон (.narrow a.linkWithIcon) долепя текста до иконата
+        a.linkWithIcon { padding-left: 34px !important; }
     }
     &.open .v2-search-types {
         display: block;
@@ -9603,6 +9605,8 @@ fieldset.top-tab-content + fieldset.top-tab-content {
                 > .fright:nth-last-child(2) { order: 2; }
                 > .fright:nth-last-child(3) { order: 3; }
             }
+            // „Напред“ е вдясно, както на широк екран
+            .formToolbar > .toolbar:not(:has(> .fright + .fright)) > .fright[data-nav-arrow="right"] { order: 1; margin-left: auto; }
         }
         // Филтърът без рамка започва на линията на списъка
         .listFilter form.simpleForm .vertical {

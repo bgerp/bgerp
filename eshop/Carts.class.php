@@ -3419,7 +3419,7 @@ class eshop_Carts extends core_Master
             }
         }
         
-        $form->toolbar->addSbBtn('Напред', 'save', 'ef_icon = img/16/arrow_right.png, title = Създаване на нова продажба');
+        $form->toolbar->addSbBtn('Напред', 'save', 'class=btn-next fright, ef_icon=img/16/arrow_right.png, title = Създаване на нова продажба');
         $form->toolbar->addBtn('Отказ', getRetUrl(), 'ef_icon = img/16/close-red.png, title=Прекратяване на действията');
         $tpl = $this->renderWrapping($form->renderHtml());
         core_Form::preventDoubleSubmission($tpl, $form);

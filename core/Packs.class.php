@@ -254,7 +254,7 @@ class core_Packs extends core_Manager
         $form->info = $info . '</ol></div>';
         
         $retUrl = getRetUrl();
-        $form->toolbar->addSbBtn('Продължи', 'default', 'ef_icon = img/16/arrow_refresh.png, title=Нова проверка и инсталиране, ако нищо не липсва');
+        $form->toolbar->addSbBtn('Продължи', 'default', 'class=btn-next fright, ef_icon=img/16/arrow_right.png, title=Нова проверка и инсталиране, ако нищо не липсва');
         $form->toolbar->addBtn('Отказ', $retUrl ? $retUrl : array($this), 'ef_icon = img/16/close-red.png, title=Прекратяване на действията');
         
         return $this->renderWrapping($form->renderHtml());
