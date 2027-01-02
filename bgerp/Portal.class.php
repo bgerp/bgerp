@@ -182,16 +182,11 @@ class bgerp_Portal extends embed_Manager
             return $resArr;
         }
         
-        // Ако е инсталиран пакета за партньори
-        // И текущия потребител е контрактор, но не е powerUser
-        if (core_Users::haveRole('partner')) {
-            if ((core_Packs::isInstalled('colab'))) {
-                $folderId = colab_FolderToPartners::getLastSharedContragentFolder();
-                
-                if ($folderId) {
-                    
-                    return new Redirect(array('colab_Threads', 'list', 'folderId' => $folderId));
-                }
+        // Порталът на партньора са известията му - така общото приложение (PWA) тръгва от един адрес
+        if (core_Users::haveRole('partner') && !core_Users::isPowerUser()) {
+            if (colab_Notifications::haveRightFor('show')) {
+
+                return new Redirect(array('colab_Notifications', 'Show'));
             }
             
             // Редирект към профила на партньора

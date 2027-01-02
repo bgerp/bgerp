@@ -174,8 +174,12 @@ class pwa_SubscribePlg extends core_Plugin
 
             $enumOpt = array();
             $enumOpt['yesWorking'] = 'Да, предимно в работно време';
-            $enumOpt['yesSet'] = 'Да, искам да ги настроя';
-            $enumOpt['no'] = 'Не, не желая';
+            $enumOpt['yesSet'] = 'Да, искам да ги настроя||Yes, I want to set them up';
+            $enumOpt['no'] = 'Не, не желая||No, thanks';
+            $isPartner = core_Users::isContractor();
+            if ($isPartner) {
+                $enumOpt['yesWorking'] = 'Да||Yes';
+            }
 
             $form->FNC('subscribe', 'enum', 'caption=Желаете ли да получавате известия на това устройство?->Избор,silent,input,maxRadio=4,mandatory, columns=1');
             $form->FNC('force', 'enum(no,yes)', 'input=hidden, silent');
@@ -230,7 +234,7 @@ class pwa_SubscribePlg extends core_Plugin
                     ? tr('Абонаментът за известия на това устройство вече не работи. Натиснете "Поднови известията", за да бъде създаден отново.')
                     : tr('Натиснете "Разреши известията" и потвърдете системния въпрос на браузъра или устройството.');
             } else {
-                $form->toolbar->addSbBtn('Продължи', 'default', 'id=filter', 'ef_icon = img/16/move.png');
+                $form->toolbar->addSbBtn('Продължи', 'default', 'id=filter', 'class=btn-next fright, ef_icon=img/16/arrow_right.png');
             }
 
             $tpl = $form->renderHtml();
@@ -276,7 +280,14 @@ class pwa_SubscribePlg extends core_Plugin
                 $tpl->push('pwa/css/profile.css', 'CSS');
             }
 
-            $res =  $mvc->renderWrapping($tpl);
+            if ($isPartner) {
+                // Партньорът вижда екрана във вида на портала си
+                $Profiles = cls::get('cms_Profiles');
+                $Profiles->currentTab = 'Профил';
+                $res = $Profiles->renderWrapping($tpl, (object) array('pageTitle' => tr($form->title)));
+            } else {
+                $res = $mvc->renderWrapping($tpl);
+            }
 
             return false;
         }

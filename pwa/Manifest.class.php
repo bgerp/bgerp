@@ -64,13 +64,13 @@ class pwa_Manifest extends core_Mvc
     
         $shortcuts = array(
             (object) array(
-                'name' => 'Сканиране на баркод',
-                'short_name' => 'Баркод',
-                'description' => 'Сканиране и търсене на информация за баркод',
-                'url' => '/barcode_Search',
+                'name' => 'Камера',
+                'short_name' => 'Камера',
+                'description' => 'Снимане, сканиране на баркод и избор на действие',
+                'url' => '/fileman_Camera',
                 'icons' => array(
                     (object) array(
-                        'src' => sbf('pwa/icons/barcode-scan.png', ''),
+                        'src' => sbf('pwa/icons/camera.png', ''),
                         'sizes' => '512x512',
                     ),
                  ),

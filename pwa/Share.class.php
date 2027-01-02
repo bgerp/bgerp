@@ -379,12 +379,16 @@ class pwa_Share extends core_Mvc
                 }
             }
 
+            // Текстът към файловете е само за разговора с Аида; бележката на служителите остава без него
+            $textKey = strlen($desc) ? self::storeSharedText($desc, '') : null;
+
             return new Redirect(array(
                 'pwa_Share',
                 'SaveTargetFiles',
                 'fileKey' => $fileKey,
                 'key' => $key,
-                'remoteKey' => $remoteKey
+                'remoteKey' => $remoteKey,
+                'textKey' => $textKey
             ));
         }
 
@@ -1890,6 +1894,7 @@ class pwa_Share extends core_Mvc
         $fileKey = Request::get('fileKey');
         $key = Request::get('key');
         $remoteKey = Request::get('remoteKey');
+        $textKey = Request::get('textKey');
 
         if (!haveRole('user')) {
             
@@ -1899,11 +1904,13 @@ class pwa_Share extends core_Mvc
                 'fileKey' => $fileKey,
                 'key' => $key,
                 'remoteKey' => $remoteKey,
+                'textKey' => $textKey,
                 'force' => true
             )));
         }
 
         $fArr = array();
+        $remoteData = null;
         if ($fileKey) {
             try {
                 $fArr = self::claimSharedFiles($fileKey);
@@ -1917,7 +1924,6 @@ class pwa_Share extends core_Mvc
         }
 
         if ($remoteKey) {
-            $remoteData = null;
             try {
                 // Cache binding-ът се проверява и ключът се консумира преди
                 // мрежовата заявка, така refresh не може да свали два пъти.
@@ -1960,7 +1966,10 @@ class pwa_Share extends core_Mvc
                             : $remoteData->url;
                         $key = self::storeSharedUrlAsText($fallbackBody, $remoteData->name ?? '');
                         $fallbackStored = true;
-                        self::showSharedUrlFallbackStatus();
+                        // Съобщението е за бележка, а партньорът вижда адреса във въпроса си
+                        if (!core_Users::isContractor()) {
+                            self::showSharedUrlFallbackStatus();
+                        }
                     } catch (core_exception_Redirect $fallbackError) {
                         throw $fallbackError;
                     } catch (Throwable $fallbackError) {
@@ -1984,6 +1993,11 @@ class pwa_Share extends core_Mvc
             }
         }
 
+        if (core_Users::isContractor()) {
+
+            return self::shareToAida($fArr, array($textKey, $key), $remoteData->url ?? '');
+        }
+
         $hasTextKey = is_string($key) && preg_match('/^[a-f0-9]{32}$/D', $key);
         if ($hasTextKey || !$fArr) {
             $defFolder = doc_Folders::getDefaultFolder(core_Users::getCurrent());
@@ -2001,6 +2015,60 @@ class pwa_Share extends core_Mvc
     }
     
     
+    /**
+     * Споделеното от партньор отваря нов разговор с Аида с попълнен въпрос
+     *
+     * @param array  $fArr     - манипулатори на файловете
+     * @param array  $textKeys - ключове от storeSharedText()
+     * @param string $url      - споделеният адрес, ако има такъв
+     *
+     * @return Redirect
+     */
+    protected static function shareToAida($fArr, $textKeys, $url = '')
+    {
+        if (!cls::load('ai_PartnerDialogs', true) || !ai_PartnerDialogs::canAsk()) {
+
+            // Направо към известията: при второ пренасочване съобщението се губи
+            return new Redirect(array('colab_Notifications', 'Show'),
+                tr('Споделеното не може да се отвори, защото нямате достъп до Аида||The shared content cannot be opened because you do not have access to Aida'), 'warning');
+        }
+
+        // Служебните заглавия не казват нищо на Аида
+        $skip = array('', tr('Споделен текст'), tr('Споделен адрес'));
+        $parts = array();
+        $add = function ($text) use (&$parts, $skip) {
+            $text = trim((string) $text);
+            if (!in_array($text, $skip, true) && strpos(implode("\n", $parts), $text) === false) {
+                $parts[] = $text;
+            }
+        };
+        foreach ($textKeys as $textKey) {
+            $shared = self::consumeSharedText($textKey);
+            $add($shared['subject'] ?? '');
+            $add($shared['body'] ?? '');
+        }
+        $add($url);
+
+        $cu = core_Users::getCurrent();
+        foreach ($fArr as $fh) {
+            $fRec = fileman_Files::fetchByFh($fh);
+            // Аида чете само файлове на самия партньор, а споделеният преди вход е анонимен
+            if ($fRec->createdBy != $cu) {
+                $fh = fileman_Files::copy($fh, 'aiDialogs');
+                $fRec = fileman_Files::fetchByFh($fh);
+            }
+            $parts[] = "[file={$fh}]{$fRec->name}[/file]";
+        }
+
+        $res = array('ai_PartnerDialogs', 'list');
+        if ($parts) {
+            $res['shareKey'] = self::storeSharedText(implode("\n\n", $parts), '');
+        }
+
+        return new Redirect($res);
+    }
+
+
     /**
      * Помощен екшън за редирект към портала
      * 

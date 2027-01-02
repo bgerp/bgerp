@@ -236,6 +236,11 @@ class colab_Setup extends core_ProtoSetup
             $html .= $Plugins->installPlugin("Colab плъгин за {$title}", 'colab_plg_CreateDocument', $docName, 'private');
         }
         
+        foreach (arr::make(colab_plg_PortalRedirect::CLASSES) as $class) {
+            if (!cls::load($class, true)) continue;
+            $html .= $Plugins->installPlugin("Отваряне в партньорския портал - {$class}", 'colab_plg_PortalRedirect', $class, 'private');
+        }
+
         $html .= core_Roles::addOnce('distributor', null, 'external');
         $html .= core_Roles::addOnce('agent', null, 'external');
         

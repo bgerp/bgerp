@@ -6710,6 +6710,19 @@ function render_reload() {
     location.reload();
 }
 
+
+/**
+ * Презарежда страницата, когато потребителят я гледа: скрит таб не бива да отчита новото за видяно
+ */
+function render_reloadVisible() {
+    if (document.hidden !== true) {
+        location.reload();
+    } else if (!render_reloadVisible.isWaiting) {
+        render_reloadVisible.isWaiting = true;
+        document.addEventListener('visibilitychange', render_reloadVisible);
+    }
+}
+
 /**
  * Намаляващ брояч на време
  */

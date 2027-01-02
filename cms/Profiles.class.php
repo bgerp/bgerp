@@ -217,6 +217,12 @@ class cms_Profiles extends core_Master
      */
     public function act_EditProfile()
     {
+        // Служителите редактират данните си от вътрешния профил
+        if (core_Users::isPowerUser() && ($url = crm_Profiles::getUrl(core_Users::getCurrent()))) {
+
+            return new Redirect($url);
+        }
+
         requireRole('partner');
         
         $form = cls::get('core_Form');

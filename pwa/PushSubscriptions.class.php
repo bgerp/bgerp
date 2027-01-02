@@ -26,6 +26,18 @@ class pwa_PushSubscriptions extends core_Manager
 
 
     /**
+     * Изборът на партньор, докато не е посочил друг
+     */
+    const PARTNER_DEFAULT_MODE = 'day';
+
+
+    /**
+     * След колко секунди партньорът получава отговора на Аида, ако не го е отворил
+     */
+    const PARTNER_DIALOG_DELAY = 15;
+
+
+    /**
      * Кой има права да се абонира в модела?
      */
     public $canSubscribe = 'user';
@@ -60,7 +72,7 @@ class pwa_PushSubscriptions extends core_Manager
     /**
      * Кой има право да го променя?
      */
-    public $canEdit = 'powerUser';
+    public $canEdit = 'powerUser, partner';
 
 
     /**
@@ -109,6 +121,16 @@ class pwa_PushSubscriptions extends core_Manager
                                      'allWorking' => '1 час',
                                      'groupNotify' => 'yes',
                                      'forceNotify' => 'no');
+
+
+    /**
+     * Кога партньорът получава известията - полетата, които не са "Никога"
+     * Разговорите му с Аида не зависят от избора
+     */
+    protected $partnerModes = array('always' => array('allWorking' => '1 мин', 'allNonWorking' => '1 мин', 'allNight' => '1 мин'),
+                                    'day' => array('allWorking' => '1 мин', 'allNonWorking' => '1 мин'),
+                                    'working' => array('allWorking' => '1 мин'),
+                                    'dialogs' => array());
 
 
     /**
@@ -887,6 +909,26 @@ class pwa_PushSubscriptions extends core_Manager
      */
     protected function haveDefaultSubscriptionPreferences($rec)
     {
+        if ($this->hasSubscriptionPreferences($rec, $this->defaultValues)) {
+
+            return true;
+        }
+
+        return core_Users::isContractor($rec->userId)
+            && $this->hasSubscriptionPreferences($rec, $this->getPartnerPreferences(self::PARTNER_DEFAULT_MODE));
+    }
+
+
+    /**
+     * Проверява дали настройките на абонамента са точно подадените
+     *
+     * @param stdClass $rec
+     * @param array    $preferences - липсващите полета са "Никога"
+     *
+     * @return bool
+     */
+    protected function hasSubscriptionPreferences($rec, $preferences)
+    {
         foreach ($this->getSubscriptionPreferenceFields() as $field) {
             $value = isset($rec->{$field}) ? $rec->{$field} : null;
 
@@ -896,7 +938,7 @@ class pwa_PushSubscriptions extends core_Manager
                 continue;
             }
 
-            if ((string) $value !== (string) $this->getSubscriptionPreferenceDefault($field)) {
+            if ((string) $value !== (string) ($preferences[$field] ?? $this->neverValue)) {
 
                 return false;
             }
@@ -1121,28 +1163,63 @@ class pwa_PushSubscriptions extends core_Manager
 
 
     /**
-     * Връща стойността по подразбиране на поле с настройка за известяване
+     * Настройките за известяване, които отговарят на избора на партньора
      *
-     * @param string $field
+     * @param string $mode
      *
-     * @return string
+     * @return array
      */
-    protected function getSubscriptionPreferenceDefault($field)
+    protected function getPartnerPreferences($mode)
     {
-        return isset($this->defaultValues[$field]) ? $this->defaultValues[$field] : $this->neverValue;
+        $preferences = $this->partnerModes[$mode] ?? $this->partnerModes[self::PARTNER_DEFAULT_MODE];
+
+        return $preferences + array('groupNotify' => 'yes', 'forceNotify' => 'no');
     }
 
 
     /**
-     * Задава началните настройки на абонамент за нов потребител
+     * Кой избор на партньора отговаря на настройките на абонамента
+     *
+     * @param stdClass $rec
+     *
+     * @return string
+     */
+    protected function getPartnerMode($rec)
+    {
+        foreach (array_keys($this->partnerModes) as $mode) {
+            if (isset($rec->allWorking) && $this->hasSubscriptionPreferences($rec, $this->getPartnerPreferences($mode))) {
+
+                return $mode;
+            }
+        }
+
+        return self::PARTNER_DEFAULT_MODE;
+    }
+
+
+    /**
+     * Записва в абонамента подадените настройки за известяване
+     *
+     * @param stdClass $rec
+     * @param array    $preferences - липсващите полета са "Никога"
+     */
+    protected function setSubscriptionPreferences($rec, $preferences)
+    {
+        foreach ($this->getSubscriptionPreferenceFields() as $field) {
+            $rec->{$field} = $preferences[$field] ?? $this->neverValue;
+        }
+    }
+
+
+    /**
+     * Задава началните настройки на абонамент за текущия потребител
      *
      * @param stdClass $rec
      */
     protected function setDefaultSubscriptionPreferences($rec)
     {
-        foreach ($this->getSubscriptionPreferenceFields() as $field) {
-            $rec->{$field} = $this->getSubscriptionPreferenceDefault($field);
-        }
+        $this->setSubscriptionPreferences($rec, core_Users::isContractor()
+            ? $this->getPartnerPreferences(self::PARTNER_DEFAULT_MODE) : $this->defaultValues);
     }
 
 
@@ -1204,11 +1281,73 @@ class pwa_PushSubscriptions extends core_Manager
      */
     protected static function on_AfterPrepareEditForm($mvc, &$data)
     {
-        foreach ($mvc->defaultValues as $fName => $fVal) {
-            $data->form->setDefault($fName, $fVal);
+        if (core_Users::isContractor()) {
+            $mvc->preparePartnerForm($data->form);
+        } else {
+            foreach ($mvc->defaultValues as $fName => $fVal) {
+                $data->form->setDefault($fName, $fVal);
+            }
         }
 
         $mvc->rememberSubscriptionSettingsVisit(isset($data->form->rec->id) ? $data->form->rec->id : null);
+    }
+
+
+    /**
+     * Партньорът избира само кога да получава известия, във вида на портала
+     *
+     * @param core_Form $form
+     */
+    protected function preparePartnerForm($form)
+    {
+        foreach ($this->getSubscriptionPreferenceFields() as $field) {
+            $form->setField($field, 'input=none');
+        }
+
+        $options = array('always' => tr('По всяко време||At any time'),
+            'day' => tr('Без нощта - от 22 до 8 часа||Except at night, from 10 pm to 8 am'),
+            'working' => tr('Само в работно време||Only during working hours'));
+        if (cls::load('ai_PartnerDialogs', true) && ai_PartnerDialogs::canAsk()) {
+            $options['dialogs'] = tr('Само отговорите на Аида||Only replies from Aida');
+            $form->info = tr('Отговорите на Аида идват веднага при всеки избор.||Replies from Aida arrive right away with every option.');
+        }
+        $form->FNC('partnerMode', 'enum', 'caption=Кога да получавате известия||When to receive notifications,input,mandatory,maxRadio=4,columns=1');
+        $form->setOptions('partnerMode', $options);
+
+        $mode = $this->getPartnerMode($form->rec);
+        $form->setDefault('partnerMode', isset($options[$mode]) ? $mode : self::PARTNER_DEFAULT_MODE);
+
+        plg_ProtoWrapper::changeWrapper($this, 'cms_ExternalWrapper');
+        $this->currentTab = 'Профил';
+    }
+
+
+    /**
+     * След въвеждане на формата изборът на партньора става настройки на абонамента
+     *
+     * @param core_Mvc  $mvc
+     * @param core_Form $form
+     */
+    protected static function on_AfterInputEditForm($mvc, &$form)
+    {
+        if ($form->isSubmitted() && core_Users::isContractor() && isset($form->rec->partnerMode)) {
+            $mvc->setSubscriptionPreferences($form->rec, $mvc->getPartnerPreferences($form->rec->partnerMode));
+        }
+    }
+
+
+    /**
+     * За партньора екранът е настройка, а не запис в системата
+     *
+     * @param core_Mvc      $mvc
+     * @param stdClass|null $res
+     * @param stdClass      $data
+     */
+    protected static function on_AfterPrepareEditTitle($mvc, &$res, $data)
+    {
+        if (core_Users::isContractor()) {
+            $data->form->title = 'Настройки за известия||Notification settings';
+        }
     }
 
 
@@ -1341,6 +1480,12 @@ class pwa_PushSubscriptions extends core_Manager
         $query->EXT('uState', 'core_Users', 'externalName=state, externalKey=userId');
         $query->where("#uState = 'active'");
         while ($rec = $query->fetch()) {
+            // Старите абонаменти на партньори са с настройките за служители, които те не са избирали
+            $rec->_isPartner = core_Users::isContractor($rec->userId);
+            if ($rec->_isPartner && $this->hasSubscriptionPreferences($rec, $this->defaultValues)) {
+                $this->setSubscriptionPreferences($rec, $this->getPartnerPreferences(self::PARTNER_DEFAULT_MODE));
+            }
+
             $uArr[$rec->userId][$rec->brid] = $rec;
             $allUsersArr[$rec->userId] = $rec->userId;
         }
@@ -1413,7 +1558,6 @@ class pwa_PushSubscriptions extends core_Manager
             $daysFieldArr['share'] = 'share' . $dayTime;
             $daysFieldArr['all'] = 'all' . $dayTime;
 
-            $mDate = null;
             foreach ($nArr as $priority => $nArr2) {
                 foreach ($nArr2 as $msgObj) {
                     $pMsgHash = md5($msgObj->msg . '|' . $msgObj->url . '|' . $msgObj->priority . '|' . $msgObj->customUrl);
@@ -1422,12 +1566,6 @@ class pwa_PushSubscriptions extends core_Manager
                         $isForceNotify = (($uRec->forceNotify == 'yes') || ($uRec->forceNotify == 'yesAll')) ? true : false;
 
                         $mField = $isForceNotify ? 'modifiedOn' : 'activatedOn';
-
-                        setIfNot($mDate, $msgObj->{$mField});
-
-                        if (strtotime($msgObj->{$mField}) > strtotime($mDate)) {
-                            $mDate = $msgObj->{$mField};
-                        }
 
                         // Проверяваме дали преди това има изпратено известие
                         $showUrlHash = md5($msgObj->url . '|' . $userId . '|' . $brid);
@@ -1454,12 +1592,14 @@ class pwa_PushSubscriptions extends core_Manager
                             }
                         }
 
-                        $mustSend = false;
+                        // Партньорът чака отговора на Аида в разговора си - без значение колко е часът
+                        $mustSend = $uRec->_isPartner && (stripos($msgObj->url, 'ai_PartnerDialogs/single') !== false)
+                            && (dt::subtractSecs(self::PARTNER_DIALOG_DELAY) > $msgObj->activatedOn);
 
                         // Спрямо настройките, определяме дали трябва да се изпрати известие за тази нотификация
                         $msg = $msgObj->msg;
                         $msgLower = mb_strtolower($msg);
-                        foreach ($daysFieldArr as $fType => $fName) {
+                        foreach ($mustSend ? array() : $daysFieldArr as $fType => $fName) {
                             if ($fType == 'doc') {
                                 $correctDoc = false;
                                 if ((strpos($msgLower, '|добави|') !== false) || (strpos($msgLower, '|хареса') !== false)
@@ -1561,10 +1701,14 @@ class pwa_PushSubscriptions extends core_Manager
 
                         if ($isGroup) {
                             $tag = 'ntfGroup';
-                            $pMsgHash = $mDate;
+                            $pMsgHash = $msgObj->{$mField};
                         }
 
                         $bt = $tag . '|' . $brid;
+
+                        // Всяко известие от групата се помни отделно
+                        $hashArr = $allNotifyArr[$userId][$bt]['hashArr'] ?? array();
+                        $hashArr[$showUrlHash] = $pMsgHash;
 
                         if (!empty($allNotifyArr[$userId][$bt]['msg'])) {
                             $msg = $allNotifyArr[$userId][$bt]['msg'] . "\n" . $msg;
@@ -1572,7 +1716,7 @@ class pwa_PushSubscriptions extends core_Manager
                         }
 
                         $allNotifyArr[$userId][$bt] = array('msgTitle' => $msgTitle, 'msg' => $msg, 'urlArr' => $urlArr,
-                            'brid' => $brid, 'tag' => $tag, 'showUrlHash' => $showUrlHash, 'pMsgHash' => $pMsgHash,
+                            'brid' => $brid, 'tag' => $tag, 'hashArr' => $hashArr,
                             'uRec' => $uRec, 'isGroup' => $isGroup);
                     }
                 }
@@ -1582,9 +1726,18 @@ class pwa_PushSubscriptions extends core_Manager
         foreach ($allNotifyArr as $userId => $tArr) {
             foreach ($tArr as $uNotifyArr) {
                 if ($uNotifyArr['isGroup']) {
-                    $prevMsgHash = core_Permanent::get('pwa_' . $uNotifyArr['showUrlHash']);
+                    // Групата се праща, само ако в нея има неизпратено известие
+                    $haveNew = false;
+                    foreach ($uNotifyArr['hashArr'] as $showUrlHash => $pMsgHash) {
+                        $prevMsgHash = core_Permanent::get('pwa_' . $showUrlHash);
+                        if (!$prevMsgHash || (strtotime($prevMsgHash) < strtotime($pMsgHash))) {
+                            $haveNew = true;
 
-                    if ($prevMsgHash && (strtotime($prevMsgHash) >= strtotime($uNotifyArr['pMsgHash']))) {
+                            break;
+                        }
+                    }
+
+                    if (!$haveNew) {
 
                         continue;
                     }
@@ -1606,7 +1759,9 @@ class pwa_PushSubscriptions extends core_Manager
 //                    self::logDebug("{$resStatusMsg} изпращане на известие - '{$msgTitle}': '{$msg}'", $uRec->id, 7);
                 }
 
-                core_Permanent::set('pwa_' . $uNotifyArr['showUrlHash'], $uNotifyArr['pMsgHash'], $lifetime);
+                foreach ($uNotifyArr['hashArr'] as $showUrlHash => $pMsgHash) {
+                    core_Permanent::set('pwa_' . $showUrlHash, $pMsgHash, $lifetime);
+                }
             }
         }
     }
@@ -1670,9 +1825,9 @@ class pwa_PushSubscriptions extends core_Manager
     {
         if (($action == 'edit') && $rec) {
             if ($rec->userId == $userId) {
-                // canEdit=powerUser е минималната роля и не се
-                // понижава до user за собствения запис.
-                if (!haveRole('powerUser', $userId)) {
+                // Собственият запис не се отваря за всеки user:
+                // партньорът вижда опростената форма
+                if (!haveRole('powerUser', $userId) && !core_Users::isContractor($userId)) {
                     $requiredRoles = 'no_one';
                 }
             } elseif (!haveRole('admin', $userId)) {

@@ -34,10 +34,25 @@ class colab_Notifications extends core_Manager
 
 
     /**
+     * Без действие се отварят известията
+     */
+    public function act_Default()
+    {
+        return new Redirect(array($this, 'Show'));
+    }
+
+
+    /**
      * Екшън за визуализиране на партньорските нотификации
      */
     function act_Show()
     {
+        // Служителите виждат известията си в портала
+        if (core_Users::isPowerUser()) {
+
+            return new Redirect(array('bgerp_Portal', 'Show', '#' => 'notificationsPortal'));
+        }
+
         self::requireRightFor('show');
         Mode::setPermanent('loadNotificationCount', bgerp_Notifications::getOpenCnt());
 
@@ -61,6 +76,9 @@ class colab_Notifications extends core_Manager
         core_Ajax::subscribe($tpl, array($this, 'refreshNotificationList'), 'refreshNotificationList', 5000);
         Mode::set('currentExternalTab', 'colab_Notifications');
 
+        // Както в портала на служителите: за видяното тук не се праща PUSH
+        bgerp_LastTouch::set('portal');
+
         return $tpl;
     }
 
@@ -79,7 +97,7 @@ class colab_Notifications extends core_Manager
 
                 if ($cu) {
                     $obj = new stdClass();
-                    $obj->func = 'reload';
+                    $obj->func = 'reloadVisible';
 
                     $res[] = $obj;
                 }

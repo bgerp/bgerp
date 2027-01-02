@@ -1326,10 +1326,10 @@ class pwa_Settings extends core_Manager
         $form->setDefault('scope', '/');
         $form->setDefault('orientation', 'any');
 
-        $form->setDefault('sc1Name', 'Сканиране на баркод');
-        $form->setDefault('sc1ShortName', 'Баркод');
-        $form->setDefault('sc1Description', 'Сканиране и търсене на информация за баркод');
-        $form->setDefault('sc1Url', '/barcode_Search');
+        $form->setDefault('sc1Name', 'Камера');
+        $form->setDefault('sc1ShortName', 'Камера');
+        $form->setDefault('sc1Description', 'Снимане, сканиране на баркод и избор на действие');
+        $form->setDefault('sc1Url', '/fileman_Camera');
 
         $form->setDefault('state', 'active');
     }

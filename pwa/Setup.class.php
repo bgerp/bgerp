@@ -127,6 +127,7 @@ class pwa_Setup extends core_ProtoSetup
         'migrate::updateSettings2509',
         'migrate::updateState2516',
         'migrate::renewTruncatedEndpoints2608',
+        'migrate::replaceBarcodeShortcut2701',
     );
 
 
@@ -388,12 +389,12 @@ class pwa_Setup extends core_ProtoSetup
 //            $nRec->orientation = 'any';
             $nRec->scope = '/';
 
-            $nRec->sc1Name = 'Сканиране на баркод';
-            $nRec->sc1ShortName = 'Баркод';
-            $nRec->sc1Description = 'Сканиране и търсене на информация за баркод';
-            $nRec->sc1Url = '/barcode_Search';
+            $nRec->sc1Name = 'Камера';
+            $nRec->sc1ShortName = 'Камера';
+            $nRec->sc1Description = 'Снимане, сканиране на баркод и избор на действие';
+            $nRec->sc1Url = '/fileman_Camera';
 
-            if ($scIcon = getFullPath('pwa/icons/barcode-scan.png')) {
+            if ($scIcon = getFullPath('pwa/icons/camera.png')) {
                 $nRec->sc1Icon = fileman::absorbStr(file_get_contents($scIcon), 'pwaZip', 'scIcon.png');
             }
 
@@ -455,6 +456,34 @@ class pwa_Setup extends core_ProtoSetup
             $rec->state = 'stopped';
             $savedId = $Subscriptions->save($rec, 'state,modifiedOn,modifiedBy');
             expect($savedId !== false, 'Не може да се маркира отрязаният PUSH endpoint за подновяване');
+        }
+    }
+
+
+    /**
+     * Прекият път „Баркод“ става „Камера“. Променените на ръка остават
+     */
+    function replaceBarcodeShortcut2701()
+    {
+        $Settings = cls::get('pwa_Settings');
+        $query = $Settings->getQuery();
+        $icon = null;
+
+        while ($rec = $query->fetch()) {
+            for ($i = 1; $Settings->getField("sc{$i}Name", false); $i++) {
+                $url = strtolower(rtrim(trim($rec->{"sc{$i}Url"} ?? ''), '/'));
+                if ($url !== '/barcode_search' || trim($rec->{"sc{$i}Name"} ?? '') !== 'Сканиране на баркод') {
+
+                    continue;
+                }
+
+                $icon = $icon ?: fileman::absorb(getFullPath('pwa/icons/camera.png'), 'pwa', 'camera.png');
+                $rec->{"sc{$i}Name"} = $rec->{"sc{$i}ShortName"} = 'Камера';
+                $rec->{"sc{$i}Description"} = 'Снимане, сканиране на баркод и избор на действие';
+                $rec->{"sc{$i}Url"} = '/fileman_Camera';
+                $rec->{"sc{$i}Icon"} = $icon;
+                $Settings->save($rec, "sc{$i}Name,sc{$i}ShortName,sc{$i}Description,sc{$i}Url,sc{$i}Icon");
+            }
         }
     }
 }
