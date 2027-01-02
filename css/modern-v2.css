@@ -9680,6 +9680,7 @@ fieldset.top-tab-content + fieldset.top-tab-content {
     html.v2-dark .aiChat-welcome,
     html.v2-dark .aiChat-settingsPanel,
     html.v2-dark .aiChat-welcomeFeatures li,
+    html.v2-dark form.aiChat-newDialog .aiChat-welcomeFeatures li,
     html.v2-dark .aiChat-suggestion button,
     html.v2-dark .aiChat-aida {
       background: var(--ui-bg-soft);
@@ -9708,10 +9709,10 @@ fieldset.top-tab-content + fieldset.top-tab-content {
     html.v2-dark:not(.v2-embed) body.modern-v2 .aiChat-composer {
       background: var(--ui-bg-soft);
       border-color: var(--ui-border-strong);
+      --aiChat-field: var(--ui-bg-soft);
       &: focus-within;
       &-border-color: #51adb2; }
       html.v2-dark:not(.v2-embed) body.modern-v2 .aiChat-composer .aiChat-askLabel {
-        background: var(--ui-bg-soft);
         color: var(--ui-text); }
       html.v2-dark:not(.v2-embed) body.modern-v2 .aiChat-composer:has(.inputError) {
         border-color: var(--ui-negative); }
@@ -9747,7 +9748,8 @@ fieldset.top-tab-content + fieldset.top-tab-content {
     html.v2-dark .aiChat-commentShared {
       color: var(--ui-text-soft); }
     html.v2-dark .aiChat-welcomeTitle,
-    html.v2-dark .aiChat-welcomeFeatures strong {
+    html.v2-dark .aiChat-welcomeFeatures strong,
+    html.v2-dark form.aiChat-newDialog .aiChat-welcomeFeatures strong {
       color: var(--ui-text); }
     html.v2-dark .aiChat-composer .aiChat-askToolbar .button:not([name="Cmd[save]"]) {
       color: var(--ui-text-soft) !important; }
@@ -9762,6 +9764,8 @@ fieldset.top-tab-content + fieldset.top-tab-content {
     html.v2-dark .aiChat-startCaption,
     html.v2-dark .aiChat-welcomeSubtitle,
     html.v2-dark .aiChat-welcomeLead,
+    html.v2-dark form.aiChat-newDialog .aiChat-welcomeLead,
+    html.v2-dark form.aiChat-newDialog .aiChat-welcomeExamples span,
     html.v2-dark .aiChat-welcomeExamples span,
     html.v2-dark .aiChat-welcomeFeatures span,
     html.v2-dark .aiChat-settingScale,

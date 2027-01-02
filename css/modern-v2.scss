@@ -8660,7 +8660,7 @@ fieldset.top-tab-content + fieldset.top-tab-content {
 
         // Аида в панела и на цяла страница
         .aiChat-welcome, .aiChat-settingsPanel,
-        .aiChat-welcomeFeatures li, .aiChat-suggestion button, .aiChat-aida {
+        .aiChat-welcomeFeatures li, form.aiChat-newDialog .aiChat-welcomeFeatures li, .aiChat-suggestion button, .aiChat-aida {
             background: $ui-bg-soft;
             border-color: $ui-border;
             color: $ui-text;
@@ -8681,7 +8681,8 @@ fieldset.top-tab-content + fieldset.top-tab-content {
         &:not(.v2-embed) body.modern-v2 .aiChat-composer {
             background: $ui-bg-soft;
             border-color: $ui-border-strong;
-            .aiChat-askLabel { background: $ui-bg-soft; color: $ui-text; }
+            --aiChat-field: #{$ui-bg-soft};
+            .aiChat-askLabel { color: $ui-text; }
             &:focus-within { border-color: #51adb2; }
             &:has(.inputError) {
                 border-color: var(--ui-negative);
@@ -8709,13 +8710,14 @@ fieldset.top-tab-content + fieldset.top-tab-content {
         .aiChat-cardOption { border-color: $ui-border-strong; color: $ui-text-soft; }
         .aiChat-cardChosen { background: #12392e; border-color: #347259; color: #7de2a1; }
         .aiChat-cardHint, .aiChat-commentShared { color: $ui-text-soft; }
-        .aiChat-welcomeTitle, .aiChat-welcomeFeatures strong { color: $ui-text; }
+        .aiChat-welcomeTitle, .aiChat-welcomeFeatures strong, form.aiChat-newDialog .aiChat-welcomeFeatures strong { color: $ui-text; }
         .aiChat-composer .aiChat-askToolbar .button:not([name="Cmd[save]"]) {
             color: $ui-text-soft !important;
             &:hover { background-color: $ui-bg-hover !important; }
         }
         .aiChat-context, .aiChat-head, .aiChat-meta, .aiChat-note, .aiChat-working,
         .aiChat-pending, .aiChat-startCaption, .aiChat-welcomeSubtitle, .aiChat-welcomeLead,
+        form.aiChat-newDialog .aiChat-welcomeLead, form.aiChat-newDialog .aiChat-welcomeExamples span,
         .aiChat-welcomeExamples span, .aiChat-welcomeFeatures span, .aiChat-settingScale,
         .aiChat-settingHeading output, .aiPortal-time, .aiPortal-empty { color: $ui-text-soft; }
     }
