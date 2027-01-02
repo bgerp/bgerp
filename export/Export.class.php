@@ -205,6 +205,9 @@ class export_Export extends core_Mvc
             }
 
             static::linkExportedFile($dRec, $eRes);
+
+            // Страницата с резултата е обикновена, а не част от експорта - иначе губи съвременната тема
+            Mode::set('exporting', false);
         } else {
             $form->toolbar->addSbBtn('Генериране', 'save', 'ef_icon = img/16/world_link.png, title = ' . tr('Генериране на линк за сваляне'));
             $form->toolbar->addBtn('Отказ', $retUrl, 'ef_icon = img/16/close-red.png, title= ' . tr('Прекратяване на действията'));
