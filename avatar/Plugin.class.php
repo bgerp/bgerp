@@ -65,22 +65,22 @@ class avatar_Plugin extends core_Plugin
         }
         $attr['style'] = "width: {$width}px; min-height: {$minHeight}px";
         
-        $url = self::getUrl($userId, $email, $width);
-        $attr['src'] = $url;
         if ($userId > 0) {
             $userRec = core_Users::fetch($userId);
             $attr += self::getInitialsAttr($userRec->names ?? $userRec->nick ?? '');
         }
+        $haveInitials = !empty($attr['data-avatar-initials']);
+        $attr['src'] = self::getUrl($userId, $email, $width, $haveInitials);
         
         // За малките аватари браузърът избира според текущия екран и увеличението,
         // дори когато още нямаме devicePixelRatio или той се е променил.
         $compactAvatar = $userId > 0 && $width <= 60 && !Mode::isReadOnly()
             && core_page_Wrapper::getInternalTheme() === 'core_page_InternalV2';
         if ($compactAvatar || log_Browsers::isRetina()) {
-            $urlX2 = self::getUrl($userId, $email, $width * 2);
+            $urlX2 = self::getUrl($userId, $email, $width * 2, $haveInitials);
             $attr['srcset'] = "{$urlX2} 2x";
             if ($compactAvatar) {
-                $urlX4 = self::getUrl($userId, $email, $width * 4);
+                $urlX4 = self::getUrl($userId, $email, $width * 4, $haveInitials);
                 $attr['srcset'] .= ", {$urlX4} 4x";
             }
         }
@@ -115,7 +115,7 @@ class avatar_Plugin extends core_Plugin
     /**
      * Връща URL към аватара с посочените параметри
      */
-    public static function getUrl($userId, $email = null, $width = null)
+    public static function getUrl($userId, $email = null, $width = null, $haveInitials = false)
     {
         $imgUrl = null;
         if ($userId < 0) {
@@ -125,14 +125,14 @@ class avatar_Plugin extends core_Plugin
             // Ако се търси аватара на потребител на системата
             $userRec = core_Users::fetch($userId);
             
-            if ($userRec->avatar) {
+            if (!empty($userRec->avatar)) {
                 $key = md5($userId . '@/@' . EF_SALT) . "_{$width}.png";
                 $imgInst = new thumb_Img(array($userRec->avatar, $width, round($width * 1.5), 'fileman', 'isAbsolute' => false, 'mode' => 'small-no-change', 'verbalName' => $key));
                 $imgUrl = $imgInst->getUrl('forced');
             } else {
-                $imgUrl = avatar_Gravatar::getUrl($userRec->email, $width);
+                $imgUrl = avatar_Gravatar::getUrl($userRec->email ?? '', $width, $haveInitials);
             }
-        } elseif ($email = strtolower(trim($email))) {
+        } elseif ($email = strtolower(trim($email ?? ''))) {
             $imgUrl = avatar_Gravatar::getUrl($email, $width);
         }
         

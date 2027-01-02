@@ -690,14 +690,15 @@ class crm_Persons extends core_Master
 
                 // Ако няма открит аватар
                 if (!$haveAvatar) {
+                    $initialsAttr = avatar_Plugin::getInitialsAttr($rec->name ?? '');
                     if (!empty($rec->email)) {
                         $emlArr = type_Emails::toArray($rec->email);
-                        $imgUrl = !empty($emlArr[0]) ? avatar_Gravatar::getUrl($emlArr[0], 120) : null;
+                        $imgUrl = !empty($emlArr[0]) ? avatar_Gravatar::getUrl($emlArr[0], 120, !empty($initialsAttr)) : null;
                     } elseif (!empty($rec->buzEmail)) {
                         $emlArr = type_Emails::toArray($rec->buzEmail);
-                        $imgUrl = !empty($emlArr[0]) ? avatar_Gravatar::getUrl($emlArr[0], 120) : null;
+                        $imgUrl = !empty($emlArr[0]) ? avatar_Gravatar::getUrl($emlArr[0], 120, !empty($initialsAttr)) : null;
                     } elseif (!Mode::is('screenMode', 'narrow')) {
-                        $imgUrl = avatar_Gravatar::getDefaultImage(true);
+                        $imgUrl = avatar_Gravatar::getDefaultImage(true, !empty($initialsAttr));
                     }
 
                     if ($imgUrl) {
@@ -705,7 +706,7 @@ class crm_Persons extends core_Master
                         $imgUrl = trim($imgUrl, "'");
 
                         $imgAttr = array('class' => 'hgsImage', 'src' => $imgUrl, 'alt' => 'no image');
-                        $row->image = ht::createElement('img', $imgAttr + avatar_Plugin::getInitialsAttr($rec->name ?? ''));
+                        $row->image = ht::createElement('img', $imgAttr + $initialsAttr);
                     }
                 }
             }
