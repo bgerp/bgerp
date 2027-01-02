@@ -369,6 +369,11 @@ class support_TaskType extends core_Mvc
             }
         }
         
+        // Снимката от екрана „Камера“
+        if (empty($rec->id) && ($fileTag = fileman_Camera::getFileTag(Request::get('fh', 'varchar')))) {
+            $form->setDefault('description', $fileTag);
+        }
+
         $foldersArr = array();
         
         // Ограничаваме избора на компоненти и типове, само до тези, които ги има в системата

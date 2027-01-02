@@ -32,6 +32,7 @@ class incoming_Documents extends core_Master
         
         // Интерфейс за създаване на входящ документ
         'fileman_FileActionsIntf',
+        'fileman_CameraIntf',
     );
     
     
@@ -500,5 +501,19 @@ class incoming_Documents extends core_Master
     {
         // Инсталиране на кофата
         $res .= fileman_Buckets::createBucket('Documents', 'Файлове във входящите документи', null, '300 MB', 'user', 'user');
+    }
+
+
+    /**
+     * Входящ документ от снимка
+     *
+     * @see fileman_CameraIntf
+     */
+    public function getCameraActions()
+    {
+        if (!$this->haveRightFor('add')) return array();
+
+        return array('incoming' => array('title' => 'Входящ документ', 'icon' => $this->singleIcon,
+            'url' => array($this, 'add', 'fh' => fileman_Camera::FILE), 'pages' => 'pdf', 'order' => 40));
     }
 }

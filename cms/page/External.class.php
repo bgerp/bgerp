@@ -141,6 +141,12 @@ class cms_page_External extends core_page_Active
         $user = ht::createLink($nick, array('cms_Profiles', 'single'), false, "ef_icon=img/16/user-black.png,title=Към профила,{$selectedProfileClass}");
         $logout = ht::createLink(tr('Изход||Log out'), array('core_Users', 'logout'), false, 'ef_icon=img/16/logout.png,title=Изход от системата');
 
+        // В новата тема връзката е в горния ред на cms_ExternalWrapper
+        if (Mode::is('partnerPortal') && !Mode::is('partnerPortalV2') && fileman_Camera::haveRightFor('list')) {
+            $camera = tr('Камера||Camera');
+            $user = ht::createLink('', array('fileman_Camera', 'ret_url' => true), false, array('ef_icon' => 'img/16/camera.png', 'class' => 'touchOnly', 'title' => $camera, 'aria-label' => $camera)) . $user;
+        }
+
         if (Mode::is('partnerPortalV2')) {
             $theme = cls::get('core_page_InternalV2');
             $theme->applyTheme($this);

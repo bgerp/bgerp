@@ -1,0 +1,53 @@
+/* Екран „Камера“ */
+.camera { position: fixed; inset: 0; z-index: 1000; display: flex; flex-direction: column; background: #111; color: #fff; font: 16px/1.4 system-ui, sans-serif; user-select: none; -webkit-user-select: none; }
+.camera [hidden] { display: none !important; }
+.camera button, .camera label, .camera a { -webkit-tap-highlight-color: transparent; cursor: pointer; }
+.camera-top, .camera-bottom { display: flex; align-items: center; flex: none; }
+.camera-top { gap: 8px; padding: calc(8px + env(safe-area-inset-top)) 12px 8px; }
+.camera-bottom { justify-content: space-around; padding: 16px 12px calc(20px + env(safe-area-inset-bottom)); }
+.camera-space { flex: 1; }
+.camera .camera-icon { position: relative; box-sizing: border-box; width: 48px; height: 48px; margin: 0; padding: 11px; border: 0; border-radius: 50%; background: #2b2b2b; color: #fff; overflow: hidden; }
+.camera-icon svg { display: block; width: 26px; height: 26px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.camera-icon input { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; }
+.camera .camera-torch[aria-pressed=true] { background: #ffd34d; color: #111; }
+.camera .camera-shot { box-sizing: border-box; width: 76px; height: 76px; padding: 0; border: 5px solid #111; border-radius: 50%; background: #fff; box-shadow: 0 0 0 4px #fff; }
+.camera .camera-shot:active { background: #ccc; }
+.camera .camera-shot:disabled { opacity: .35; }
+.camera button:focus-visible, .camera a:focus-visible, .camera label:focus-within { outline: 3px solid #6cb6ff; outline-offset: 2px; }
+.camera-view { position: relative; flex: 1; min-height: 0; overflow: hidden; }
+.camera-view video, .camera-photo { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; }
+.camera.front .camera-view video { transform: scaleX(-1); }
+.camera-message { position: absolute; left: 24px; right: 24px; top: 50%; margin: 0; transform: translateY(-50%); text-align: center; }
+.camera-message:not(:empty) { padding: 12px 16px; border-radius: 12px; background: rgba(0, 0, 0, .75); }
+.camera .camera-code { position: absolute; left: 50%; bottom: 16px; max-width: calc(100% - 32px); display: flex; gap: 12px; align-items: center; min-height: 48px; padding: 8px 20px; border: 0; border-radius: 24px; transform: translateX(-50%); background: #fff; color: #111; font: inherit; }
+.camera-code span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.camera-code b { color: #0b62b8; }
+.camera-actions { flex: none; max-height: 55%; overflow: auto; box-sizing: border-box; width: 100%; max-width: 560px; margin: 0 auto; padding: 8px 8px calc(12px + env(safe-area-inset-bottom)); border-radius: 16px 16px 0 0; background: #fff; }
+.camera .camera-actions button { position: relative; display: flex; align-items: center; gap: 14px; width: 100%; min-height: 52px; padding: 8px 14px; border: 0; border-radius: 10px; background: linear-gradient(#dcebfa, #dcebfa) no-repeat 0 0 / var(--done, 0) 100%; color: #1b1b1b; font: inherit; text-align: left; }
+@media (hover: hover) { .camera .camera-actions button:hover { background-color: #f2f2f2; } }
+.camera-actions img { width: 22px; height: 22px; }
+.camera-actions.busy button:not(.active) { opacity: .4; }
+.camera .camera-done { min-height: 48px; padding: 0 18px; border: 0; border-radius: 24px; background: #fff; color: #111; font: inherit; }
+.camera-pages { display: flex; flex: none; gap: 8px; align-items: center; justify-content: safe center; padding: 10px 12px; overflow-x: auto; }
+.camera .camera-pages button { flex: none; box-sizing: border-box; width: 52px; height: 52px; padding: 0; border: 2px solid transparent; border-radius: 8px; background: #2b2b2b; color: #fff; overflow: hidden; }
+.camera .camera-pages button[aria-pressed=true] { border-color: #fff; }
+.camera-pages img { display: block; width: 100%; height: 100%; object-fit: cover; }
+.camera-add svg { display: block; width: 24px; margin: auto; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; }
+.camera-crop { position: absolute; box-sizing: border-box; border: 2px solid #fff; box-shadow: 0 0 0 9999px rgba(0, 0, 0, .6); cursor: move; touch-action: none; outline-offset: 2px; }
+.camera-crop:focus-visible { outline: 3px solid #6cb6ff; }
+.camera-crop.round::after { content: ""; position: absolute; inset: 0; border: 2px solid #fff; border-radius: 50%; }
+.camera-crop i { position: absolute; z-index: 1; width: 44px; height: 44px; margin: -22px; touch-action: none; }
+.camera-crop i::after { content: ""; position: absolute; inset: 13px; border-radius: 50%; background: #fff; box-shadow: 0 0 3px #000; }
+.camera-crop i[data-x="0"] { left: 0; cursor: nwse-resize; } .camera-crop i[data-x="1"] { left: 100%; cursor: nesw-resize; }
+.camera-crop i[data-y="0"] { top: 0; } .camera-crop i[data-y="1"] { top: 100%; }
+.camera-crop i[data-x="0"][data-y="1"] { cursor: nesw-resize; } .camera-crop i[data-x="1"][data-y="1"] { cursor: nwse-resize; }
+.camera-cropbar { display: flex; flex: none; justify-content: space-between; gap: 12px; padding: 16px 16px calc(20px + env(safe-area-inset-bottom)); }
+.camera .camera-cropbar button { min-height: 48px; padding: 0 22px; border: 0; border-radius: 24px; background: #2b2b2b; color: #fff; font: inherit; }
+.camera .camera-cropbar .camera-crop-save { background: #fff; color: #111; }
+.camera .camera-cropbar button:disabled { opacity: .5; }
+.camera.cropping .camera-photo { inset: 28px; width: calc(100% - 56px); height: calc(100% - 56px); }
+.camera:not(.taken) .camera-back, .camera:not(.taken) .camera-photo, .camera:not(.taken) .camera-pages, .camera:not(.taken) .camera-actions,
+.camera:not(.taken) .camera-crop-open, .camera:not(.taken) .camera-delete, .camera:not(.cropping) .camera-cropbar,
+.camera.many .camera-back, .camera:not(.many) .camera-delete,
+.camera.cropping .camera-top > *, .camera.cropping .camera-pages, .camera.cropping .camera-actions,
+.camera.taken .camera-close, .camera.taken .camera-native, .camera.taken .camera-torch, .camera.taken .camera-done, .camera.taken .camera-bottom, .camera.taken .camera-code, .camera.taken video { display: none; }

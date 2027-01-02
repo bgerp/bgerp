@@ -19,7 +19,7 @@ class purchase_Invoices extends deals_InvoiceMaster
     /**
      * Поддържани интерфейси
      */
-    public $interfaces = 'doc_DocumentIntf, email_DocumentIntf, acc_TransactionSourceIntf=purchase_transaction_Invoice, bgerp_DealIntf, deals_InvoiceSourceIntf, fileman_FileActionsIntf, deals_CustomsDeclarationSourceIntf';
+    public $interfaces = 'doc_DocumentIntf, email_DocumentIntf, acc_TransactionSourceIntf=purchase_transaction_Invoice, bgerp_DealIntf, deals_InvoiceSourceIntf, fileman_FileActionsIntf, fileman_CameraIntf, deals_CustomsDeclarationSourceIntf';
     
     
     /**
@@ -1212,5 +1212,19 @@ class purchase_Invoices extends deals_InvoiceMaster
         }
         
         return $place;
+    }
+
+
+    /**
+     * Входяща фактура от снимка
+     *
+     * @see fileman_CameraIntf
+     */
+    public function getCameraActions()
+    {
+        if (!$this->haveRightFor('createfromfile')) return array();
+
+        return array('incomingInv' => array('title' => 'Входяща фактура', 'icon' => $this->singleIcon,
+            'url' => array($this, 'createFromFile', 'fh' => fileman_Camera::FILE), 'pages' => 'pdf', 'order' => 30));
     }
 }

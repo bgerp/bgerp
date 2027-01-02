@@ -23,6 +23,12 @@ class barcode_Search extends core_Manager
 
 
     /**
+     * Поддържани интерфейси
+     */
+    public $interfaces = 'fileman_CameraIntf';
+
+
+    /**
      * Зареждане на плъгини
      */
     public $loadList = 'doc_Wrapper, recently_Plugin';
@@ -315,5 +321,24 @@ class barcode_Search extends core_Manager
         }
         
         return new Redirect($retUrl);
+    }
+
+
+    /**
+     * Отваряне на разпознатия от камерата баркод
+     *
+     * @see fileman_CameraIntf
+     */
+    public function getCameraActions()
+    {
+        $url = null;
+        if ($this->haveRightFor('list')) {
+            $url = array($this, 'search' => fileman_Camera::CODE);
+        } elseif (cls::load('colab_Search', true) && colab_Search::haveRightFor('list')) {
+            // Партньорът търси кода в портала
+            $url = array('colab_Search', 'list', 'search' => fileman_Camera::CODE);
+        }
+
+        return $url ? array('barcode' => array('type' => 'code', 'title' => 'Баркод', 'url' => $url)) : array();
     }
 }

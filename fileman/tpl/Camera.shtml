@@ -1,0 +1,32 @@
+<div class="camera" id="camera" data-upload="[#UPLOAD#]" data-code-url="[#CODE_URL#]" data-code-library="[#CODE_LIBRARY#]" data-max-pages="[#MAX_PAGES#]">
+    <div class="camera-top">
+        <a class="camera-icon camera-close" href="[#CLOSE#]" title="|Затваряне||Close|*" aria-label="|Затваряне||Close|*"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></a>
+        <button type="button" class="camera-icon camera-back" title="|Нова снимка||New photo|*" aria-label="|Нова снимка||New photo|*"><svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></button>
+        <span class="camera-space"></span>
+        <button type="button" class="camera-done" hidden><span>|Готово||Done|*</span> <b></b></button>
+        <button type="button" class="camera-icon camera-crop-open" title="|Изрязване||Crop|*" aria-label="|Изрязване||Crop|*"><svg viewBox="0 0 24 24"><path d="M7 2v13a2 2 0 002 2h13M2 7h13a2 2 0 012 2v13"/></svg></button>
+        <button type="button" class="camera-icon camera-delete" title="|Премахване на снимката||Remove photo|*" aria-label="|Премахване на снимката||Remove photo|*"><svg viewBox="0 0 24 24"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v5M14 11v5"/></svg></button>
+        <button type="button" class="camera-icon camera-torch" title="|Светкавица||Light|*" aria-label="|Светкавица||Light|*" aria-pressed="false" hidden><svg viewBox="0 0 24 24"><path d="M13 3L5 14h6l-1 7 8-11h-6z"/></svg></button>
+        <label class="camera-icon camera-native" title="|Камера на телефона, за дребен текст||Phone camera, for small print|*"><input type="file" accept="image/*" capture="environment" aria-label="|Камера на телефона, за дребен текст||Phone camera, for small print|*"><svg viewBox="0 0 24 24"><path d="M4 8V5a1 1 0 011-1h3M16 4h3a1 1 0 011 1v3M20 16v3a1 1 0 01-1 1h-3M8 20H5a1 1 0 01-1-1v-3M8 10h8M8 14h5"/></svg></label>
+    </div>
+    <div class="camera-view">
+        <video playsinline muted autoplay></video>
+        <img class="camera-photo" alt="|Снимката||The photo|*">
+        <div class="camera-crop" tabindex="0" role="group" aria-label="|Област за изрязване. Стрелките я местят, а с Shift променят размера||Crop area. Arrow keys move it, with Shift they resize it|*" hidden><i data-x="0" data-y="0"></i><i data-x="1" data-y="0"></i><i data-x="0" data-y="1"></i><i data-x="1" data-y="1"></i></div>
+        <p class="camera-message" role="alert"></p>
+        <button type="button" class="camera-code" aria-live="polite" hidden><span></span><b>|Отвори||Open|*</b></button>
+    </div>
+    <div class="camera-bottom">
+        <label class="camera-icon" title="|Избор на снимка||Choose a photo|*"><input type="file" accept="image/*" aria-label="|Избор на снимка||Choose a photo|*"><svg viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="16" rx="2"/><circle cx="9" cy="9" r="1.5"/><path d="M4 16l5-4 4 3 3-3 4 4"/></svg></label>
+        <button type="button" class="camera-shot" title="|Снимане||Take photo|*" aria-label="|Снимане||Take photo|*" disabled></button>
+        <button type="button" class="camera-icon camera-switch" title="|Предна или задна камера||Front or back camera|*" aria-label="|Предна или задна камера||Front or back camera|*"><svg viewBox="0 0 24 24"><path d="M4 11a8 8 0 0114-4l2 2M20 4v5h-5M20 13a8 8 0 01-14 4l-2-2M4 20v-5h5"/></svg></button>
+    </div>
+    <div class="camera-cropbar">
+        <button type="button" class="camera-crop-cancel">|Отказ||Cancel|*</button>
+        <button type="button" class="camera-crop-save"></button>
+    </div>
+    <div class="camera-pages"><button type="button" class="camera-add" title="|Още една снимка||Add another photo|*" aria-label="|Още една снимка||Add another photo|*"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg></button></div>
+    <div class="camera-actions">[#ACTIONS#]</div>
+    <div id="cameraCodeReader" hidden></div>
+    <div class="camera-texts" hidden data-denied="|Няма достъп до камерата. Разрешете я в настройките на браузъра или изберете снимка с бутоните||No access to the camera. Allow it in the browser settings or choose a photo with the buttons|*" data-none="|Няма камера. Изберете снимка с бутона долу вляво||No camera found. Choose a photo with the button at the bottom left|*" data-failed="|Камерата не се включи. Затворете другите програми, които я ползват, и опитайте отново||The camera did not start. Close other apps that use it and try again|*" data-image="|Файлът не може да се отвори като снимка||The file cannot be opened as a photo|*" data-upload="|Снимката не е качена. Опитайте отново||The photo was not uploaded. Please try again|*" data-name="|Снимка||Photo|*" data-names="|Снимки||Photos|*" data-crop="|Изрежи||Crop|*" data-avatar="|Запази в профила||Save to profile|*"></div>
+</div>

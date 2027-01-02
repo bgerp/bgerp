@@ -24,6 +24,12 @@ class ai_Dialogs extends core_Master
 
 
     /**
+     * Поддържани интерфейси
+     */
+    public $interfaces = 'core_ManagerIntf, fileman_CameraIntf';
+
+
+    /**
      * Заглавие на мениджъра
      */
     public $singleTitle = 'Диалог';
@@ -1568,6 +1574,10 @@ class ai_Dialogs extends core_Master
                 $form->setDefault('question', $copyTurn->question ?? '');
             }
         }
+        // Снимката от екрана „Камера“ чака въпроса към нея
+        if (!$rec && cls::load('fileman_Camera', true) && ($fileTag = fileman_Camera::getFileTag(Request::get('fh', 'varchar')))) {
+            $form->setDefault('question', $fileTag);
+        }
         $form->input();
         if ($context === null) {
             $form->setError('question', 'Обектът, от който е зададен въпросът, липсва или нямате достъп до него. Въпросът не е изпратен');
@@ -2181,5 +2191,23 @@ class ai_Dialogs extends core_Master
         $dialogId = str::phpToMysqlName('dialogId');
         $query->XPR('lastQuestionOn', 'datetime', "COALESCE((SELECT MAX(`{$createdOn}`) FROM `{$turns->dbTableName}` WHERE `{$dialogId}` = #id), #createdOn)");
         $query->orderBy('lastQuestionOn', 'DESC');
+    }
+
+
+    /**
+     * Нов разговор с Аида за снимката
+     *
+     * @see fileman_CameraIntf
+     */
+    public function getCameraActions()
+    {
+        $url = null;
+        if ($this->haveRightFor('ask')) {
+            $url = array($this, 'ask', 'fh' => fileman_Camera::FILE);
+        } elseif (core_Users::isContractor() && cls::load('ai_PartnerDialogs', true) && ai_PartnerDialogs::canAsk()) {
+            $url = array('ai_PartnerDialogs', 'list', 'fh' => fileman_Camera::FILE);
+        }
+
+        return $url ? array('aida' => array('title' => 'Попитай Аида||Ask Aida', 'icon' => 'img/16/chat.png', 'url' => $url, 'order' => 10)) : array();
     }
 }

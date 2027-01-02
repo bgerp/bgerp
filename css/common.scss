@@ -4483,3 +4483,10 @@ $noticeColor: #1976D2;
     line-height: 16px;
     margin-bottom: 0;
 }
+
+/* Връзки само за телефон и таблет, напр. към камерата */
+@media (pointer: fine), (pointer: none) {
+    html body a.touchOnly.touchOnly {
+        display: none !important;
+    }
+}

@@ -561,6 +561,10 @@ class core_page_InternalModern extends core_page_Active
             $column .= ht::createLink(tr('Баркод'), array('barcode_Search', 'list'), null, $attr);
         }
         
+        if (fileman_Camera::haveRightFor('list')) {
+            $column .= ht::createLink(tr('Камера||Camera'), array('fileman_Camera', 'ret_url' => true), null, array('ef_icon' => 'img/16/camera.png', 'class' => 'touchOnly'));
+        }
+        
         // Бутон за търсене по баркод
         if (help_Info::haveRightFor('list') && core_Packs::isInstalled('help')) {
             $attr['ef_icon'] = 'img/16/help_icon.png';

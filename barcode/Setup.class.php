@@ -34,5 +34,5 @@ class barcode_Setup extends core_ProtoSetup
     /**
      * @var string
      */
-    public $defClasses = 'barcode_Links';
+    public $defClasses = 'barcode_Links, barcode_Search';
 }

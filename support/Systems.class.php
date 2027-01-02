@@ -92,7 +92,7 @@ class support_Systems extends core_Master
     /**
      * Интерфейси, поддържани от този мениджър
      */
-    public $interfaces = 'doc_FolderIntf, support_IssueIntf';
+    public $interfaces = 'doc_FolderIntf, support_IssueIntf, fileman_CameraIntf';
 
 
     /**
@@ -700,5 +700,78 @@ class support_Systems extends core_Master
         $data->listFields['modified'] = 'Последно';
         $data->listTableMvc->FNC('btns', 'varchar', 'tdClass=leftCol');
         arr::placeInAssocArray($data->listFields, array('btns' => 'Сигнали'), null, 'groupId');
+    }
+
+
+    /**
+     * Сигнал за поддръжка от снимка
+     *
+     * @see fileman_CameraIntf
+     */
+    public function getCameraActions()
+    {
+        if (!self::getSystemsForSignal()) return array();
+
+        return array('signal' => array('title' => 'Сигнал за поддръжка||Support issue', 'icon' => 'img/16/support.png',
+            'url' => array($this, 'newSignal', 'fh' => fileman_Camera::FILE), 'order' => 20));
+    }
+
+
+    /**
+     * Системите, в които текущият потребител може да пусне сигнал
+     *
+     * @return array - id => име
+     */
+    private static function getSystemsForSignal()
+    {
+        $res = array();
+        if (!cal_Tasks::haveRightFor('add')) return $res;
+
+        $query = self::getQuery();
+        $query->where("#state != 'rejected' AND #folderId IS NOT NULL");
+        $query->orderBy('name');
+        while ($rec = $query->fetch()) {
+            if (doc_Folders::haveRightFor('single', $rec->folderId) && cal_Tasks::haveRightFor('add', (object) array('folderId' => $rec->folderId))) {
+                $res[$rec->id] = $rec->name;
+            }
+        }
+
+        return $res;
+    }
+
+
+    /**
+     * Избор на система за сигнал със снимка. При само една достъпна се отваря направо сигналът
+     */
+    public function act_NewSignal()
+    {
+        requireRole('powerUser');
+        $systems = self::getSystemsForSignal();
+        expect($systems, 'Няма система за поддръжка, в която да пуснете сигнал');
+        $lastKey = 'supportLastSignalSystem|' . core_Users::getCurrent();
+
+        $form = cls::get('core_Form');
+        $form->title = 'Сигнал за поддръжка||Support issue';
+        $form->FNC('fh', 'varchar(255)', 'input=hidden,silent');
+        $form->FNC('systemId', 'int(maxRadio=30,columns=1)', 'caption=Система,input,mandatory');
+        $form->setOptions('systemId', $systems);
+        $form->input(null, 'silent');
+        $last = core_Permanent::get($lastKey);
+        $form->setDefault('systemId', isset($systems[$last]) ? $last : key($systems));
+        $form->input();
+
+        if (countR($systems) == 1 || $form->isSubmitted()) {
+            $systemId = countR($systems) == 1 ? key($systems) : $form->rec->systemId;
+            expect(isset($systems[$systemId]));
+            core_Permanent::set($lastKey, $systemId, 60 * 24 * 365);
+
+            return new Redirect(array('cal_Tasks', 'add', cls::get('cal_Tasks')->driverClassField => support_TaskType::getClassId(),
+                'folderId' => self::fetchField($systemId, 'folderId'), 'fh' => $form->rec->fh ?? null));
+        }
+
+        $form->toolbar->addSbBtn('Напред||Next', 'default', 'id=save, class=btn-next fright, ef_icon=img/16/arrow_right.png');
+        $form->toolbar->addBtn('Отказ', getRetUrl() ?: array('fileman_Camera'), 'ef_icon=img/16/close-red.png');
+
+        return $this->renderWrapping($form->renderHtml());
     }
 }

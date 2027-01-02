@@ -18,7 +18,7 @@ class crm_Profiles extends core_Master
     /**
      * Интерфейси, поддържани от този мениджър
      */
-    public $interfaces = 'crm_ProfileIntf, core_SettingsIntf';
+    public $interfaces = 'crm_ProfileIntf, core_SettingsIntf, fileman_CameraIntf';
     
     
      /**
@@ -1887,5 +1887,51 @@ class crm_Profiles extends core_Master
         core_Users::logWrite($logMsg, $rec->userId);
 
         followRetUrl(null, $msg);
+    }
+
+
+    /**
+     * Снимка за собствения профил от предната камера
+     *
+     * @see fileman_CameraIntf
+     */
+    public function getCameraActions()
+    {
+        if (!cls::get('core_Users')->getField('avatar', false) || !self::getProfileId(core_Users::getCurrent())) return array();
+
+        return array('avatar' => array('title' => 'Моята снимка в профила||My profile photo', 'icon' => $this->singleIcon,
+            'url' => array($this, 'setPhoto', 'fh' => fileman_Camera::FILE, 'Cf' => Request::getSessHash('setPhoto', 16)),
+            'crop' => 'avatar', 'order' => 5));
+    }
+
+
+    /**
+     * Сменя снимката в профила на текущия потребител
+     */
+    public function act_SetPhoto()
+    {
+        requireRole('user');
+        expect(hash_equals(Request::getSessHash('setPhoto', 16), (string) Request::get('Cf', 'varchar')), 'Невалидна заявка');
+
+        $userId = core_Users::getCurrent();
+        $fRec = fileman_Files::fetchByFh(Request::get('fh', 'varchar(32)'));
+        expect($fRec && $fRec->createdBy == $userId && strtolower(fileman_Files::getExt($fRec->name)) === 'jpg', 'Невалидна снимка');
+
+        expect($userRec = core_Users::fetch($userId));
+        $userRec->avatar = $fRec->fileHnd;
+        core_Users::save($userRec, 'avatar');
+
+        // Снимката във визитката е с предимство и при запис на визитката би върнала старата
+        $person = self::getProfile($userId);
+        if (!empty($person->photo)) {
+            $person->photo = $fRec->fileHnd;
+            $person->_skipUserUpdate = true;
+            crm_Persons::save($person, 'photo');
+        }
+        $this->logWrite('Смяна на снимката в профила', self::getProfileId($userId));
+
+        $url = core_Users::isPowerUser($userId) ? self::getUrl($userId) : array('cms_Profiles', 'single');
+
+        return new Redirect($url, '|Снимката в профила е сменена||Your profile photo has been changed');
     }
 }

@@ -304,6 +304,9 @@ class fileman_Setup extends core_ProtoSetup
 
         'fileman_import_Base64',
 
+        // Снимане от браузъра
+        'fileman_Camera',
+
         'migrate::fixLastUse2338',
         'migrate::numberVersions2651',
         'migrate::markFileHistory2651',
@@ -362,6 +365,9 @@ class fileman_Setup extends core_ProtoSetup
         
         // Кофа за файлове качени от архиви
         $html .= $Buckets->createBucket('fileIndex', 'Генерирани от разглеждането на файловете', '', '100MB', 'user', 'user');
+
+        // Кофа за снимките от екрана „Камера“
+        $html .= $Buckets->createBucket(fileman_Camera::BUCKET, 'Снимки от камерата', 'jpg,pdf', '100MB', 'user', 'user');
 
         $rec = new stdClass();
         $rec->systemId = 'DeleteOldIndexes';
