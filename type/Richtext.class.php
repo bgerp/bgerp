@@ -1597,7 +1597,7 @@ class type_Richtext extends type_Blob
             );
             foreach ($alignments as $align => $caption) {
                 $alignmentTitle = ht::escapeAttr(tr($caption));
-                $icon = sbf("img/{$size}/align-{$align}.png");
+                $icon = sbf("img/{$size}/align-{$align}.png", '');
                 $toolbarArr->add("<a class=rtbutton title='{$alignmentTitle}' onclick=\"s('[a{$align}]', '[/a{$align}]', document.getElementById('{$formId}'))\"><img src='{$icon}' height='15' width='15' alt='{$alignmentTitle}'/></a>", 'TBL_GROUP2');
             }
             $toolbarArr->add('</span>', 'TBL_GROUP2');
