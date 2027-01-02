@@ -125,16 +125,27 @@ class barcode_Search extends core_Manager
             $tableTpl = new ET("<div class='barcodeSearchHolder' style='margin-top: 20px;'><table class='listTable barcodeSearch'>");
             $resArr = array ();
             
-            foreach ($intfArr as $intfClsId => $intfCls) {
-                if (! cls::load($intfClsId, true)) {
-                    continue;
+            // Ако целият код не е намерен, а е GS1 - търси се по номера на артикула в него
+            $gs1Ean = gs1_ElementString::getEan($form->rec->search);
+            foreach (array_filter(array($form->rec->search, $gs1Ean)) as $code) {
+                if ($code === $gs1Ean && ($pRec = cat_Products::getByCode($code)) && cat_Products::haveRightFor('single', $pRec->productId)) {
+
+                    return new Redirect(array('cat_Products', 'single', $pRec->productId));
                 }
-                
-                $clsInst = cls::get($intfClsId);
-                
-                $Intf = cls::getInterface('barcode_SearchIntf', $clsInst);
-                
-                $resArr = array_merge($resArr, $Intf->searchByCode($form->rec->search));
+
+                foreach ($intfArr as $intfClsId => $intfCls) {
+                    if (! cls::load($intfClsId, true)) {
+                        continue;
+                    }
+
+                    $clsInst = cls::get($intfClsId);
+
+                    $Intf = cls::getInterface('barcode_SearchIntf', $clsInst);
+
+                    $resArr = array_merge($resArr, $Intf->searchByCode($code));
+                }
+
+                if (!empty($resArr)) break;
             }
             
             if (! empty($resArr)) {
@@ -160,6 +171,9 @@ class barcode_Search extends core_Manager
         }
 
         $tpl = $form->renderHtml();
+
+        // Хоризонталната форма не показва заглавието си
+        $tpl->prepend("<div class='listTitle'>" . tr($form->title) . '</div>');
 
         if($useHtml5Camera) {
             $tpl->push('barcode/js/html5.js', 'JS');
@@ -198,7 +212,7 @@ class barcode_Search extends core_Manager
         $tpl->append($a);
 
         if ($haveRes === false) {
-            $tpl->append(tr('Няма открити съвпадения'));
+            $tpl->append(tr('Няма открити съвпадения') . (!empty($gs1Ean) ? " (EAN {$gs1Ean})" : ''));
         } elseif ($haveRes) {
             $tpl->append($tableTpl);
         }
